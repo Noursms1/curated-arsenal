@@ -3,10 +3,11 @@
 
 Three gates, in order, and all of them fail closed:
 
-  1. A shared secret in the X-Arsenal-Key header (or a Bearer token).
-     If ARSENAL_API_KEY is unset or shorter than MIN_KEY_LENGTH the route
-     answers 503 and runs nothing, so a misconfigured deploy is closed
-     rather than open.
+  1. A per-caller key in the X-Arsenal-Key header (or a Bearer token),
+     checked against the hashes committed in config/api_keys.json
+     (engine.keys). An unknown or revoked key is refused, and a key file with
+     no active key answers 503 and runs nothing, so a misconfigured deploy is
+     closed rather than open.
 
   2. A per-caller sliding-window rate limit. Tool routes are limited per
      caller and, once a program resolves, per program as well, because
@@ -35,11 +36,10 @@ from flask import g, jsonify, request
 
 from . import contract
 from .engagements import EngagementStore
+from .keys import KeyStore
 from .scope import Authorization, ScopeDenied, ScopeError
 
-API_KEY_ENV = "ARSENAL_API_KEY"
 API_KEY_HEADER = "X-Arsenal-Key"
-MIN_KEY_LENGTH = 24
 GLOBAL_LIMIT_ENV = "ARSENAL_RATE_LIMIT_PER_MINUTE"
 DEFAULT_GLOBAL_LIMIT = 12
 WINDOW_SECONDS = 60
@@ -62,16 +62,6 @@ class ApiDenied(Exception):
         self.http_status = http_status
         self.detail = detail or {}
         self.headers = headers or {}
-
-
-def configured_key() -> str:
-    """The server's shared secret, or "" when it is not usable."""
-    key = os.environ.get(API_KEY_ENV, "").strip()
-    return key if len(key) >= MIN_KEY_LENGTH else ""
-
-
-def key_is_configured() -> bool:
-    return bool(configured_key())
 
 
 def _hash_caller(value: str) -> str:
@@ -148,6 +138,7 @@ class ApiCall:
     caller_id: str
     authenticated: bool
     engagements: Optional[EngagementStore] = None
+    key_label: Optional[str] = None
     authorization: Optional[Authorization] = None
     tool_id: Optional[str] = None
     tool_version: Optional[str] = None
@@ -241,15 +232,26 @@ def _start_call(authenticated: bool, caller_id: str) -> ApiCall:
     )
 
 
-def _authenticate() -> str:
-    """Verify the shared secret. Returns the caller id used for rate limiting."""
-    key = configured_key()
-    if not key:
+def _authenticate(key_store: Optional[KeyStore]) -> str:
+    """Resolve the presented key to a caller label.
+
+    Returns the caller id used for rate limiting. Fails closed: no key file, no
+    active key, an unknown key and a revoked key all stop the request.
+    """
+    if key_store is None:
         raise ApiDenied(
             "not_configured",
-            "Tool execution is disabled on this deployment: no server API key is configured.",
+            "Tool execution is disabled on this deployment: no API key store is configured.",
             503,
-            {"reason": "api_key_not_configured"},
+            {"reason": "api_key_store_missing"},
+        )
+    if not key_store.active_keys:
+        raise ApiDenied(
+            "not_configured",
+            "Tool execution is disabled on this deployment: config/api_keys.json "
+            "holds no active key. Issue one with scripts/add_key.py.",
+            503,
+            {"reason": "no_active_api_keys"},
         )
     supplied = request.headers.get(API_KEY_HEADER, "")
     if not supplied:
@@ -258,12 +260,16 @@ def _authenticate() -> str:
             supplied = header[7:].strip()
     if not supplied:
         raise ApiDenied("unauthorized", "Missing API key.", 401)
-    if not hmac.compare_digest(supplied.strip(), key):
-        raise ApiDenied("unauthorized", "Invalid API key.", 401)
-    return "key:" + _hash_caller(key)
+    label = key_store.lookup(supplied)
+    if label is None:
+        raise ApiDenied("unauthorized", "Unknown or revoked API key.", 401)
+    return "key:" + label
 
 
-def tool_route(store_factory: Callable[[], EngagementStore]):
+def tool_route(
+    store_factory: Callable[[], EngagementStore],
+    key_store_factory: Callable[[], KeyStore],
+):
     """Decorator for routes that can start a tool: key, limit, scope store."""
 
     def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
@@ -271,7 +277,9 @@ def tool_route(store_factory: Callable[[], EngagementStore]):
         def wrapper(*args: Any, **kwargs: Any):
             call = _start_call(authenticated=True, caller_id="anonymous")
             try:
-                call.caller_id = _authenticate()
+                key_store = key_store_factory()
+                call.caller_id = _authenticate(key_store)
+                call.key_label = call.caller_id.split(":", 1)[1]
                 call.engagements = store_factory()
                 allowed, _remaining, retry_after = LIMITER.hit(
                     "%s|global" % call.caller_id, global_limit()
@@ -332,14 +340,11 @@ def current_call() -> ApiCall:
     return g.api_call
 
 
-def public_config_summary(store: EngagementStore) -> Dict[str, Any]:
-    """What /api/health may say: no secret, no scope values."""
-    from . import hackerone
-
+def public_config_summary(store: EngagementStore, key_store: KeyStore) -> Dict[str, Any]:
+    """What /api/health may say: no key, no hash, no scope values."""
     return {
-        "auth_configured": key_is_configured(),
-        "api_key_min_length": MIN_KEY_LENGTH,
+        "auth_configured": bool(key_store.active_keys),
+        "api_keys": key_store.summary(),
         "rate_limit_per_minute": global_limit(),
         "engagements": store.summary(),
-        "hackerone_api_configured": hackerone.token_configured(),
     }
