@@ -6,19 +6,31 @@
  *     X-HackerOne-Token so the server can pull the program's real scope
  *
  * Both are kept in sessionStorage, which dies with the tab. They are never put
- * in a URL, never written to the page, and never shown back to the user: the
- * token field is only ever typed into, never filled from storage.
+ * in a URL, never written to the page, and never shown back to the user: every
+ * secret field is only ever typed into, never filled from storage. The prompt
+ * for the arsenal key is a fallback for when the panel was not used; the panel
+ * is the path that works on a phone.
  */
 (function () {
     const KEY = "arsenalApiKey";
     const H1_USER = "arsenalHackerOneUser";
     const H1_TOKEN = "arsenalHackerOneToken";
 
+    /* Asked at most once per page load, so a dismissed or missing dialog does
+     * not stall every scan. The settings panel is the reliable way in. */
+    let askedForKey = false;
+
+    function hasKey() {
+        return Boolean(sessionStorage.getItem(KEY));
+    }
+
     function getKey() {
         let key = sessionStorage.getItem(KEY) || "";
-        if (!key) {
+        if (!key && !askedForKey) {
+            askedForKey = true;
             const entered = window.prompt(
-                "Paste your arsenal API key. It stays in this browser tab only."
+                "Paste your arsenal API key. It stays in this browser tab only. " +
+                    "You can also paste it into the settings panel on the page."
             );
             key = (entered || "").trim();
             if (key) {
@@ -26,6 +38,15 @@
             }
         }
         return key;
+    }
+
+    function setKey(key) {
+        const trimmed = (key || "").trim();
+        if (trimmed) {
+            sessionStorage.setItem(KEY, trimmed);
+        } else {
+            sessionStorage.removeItem(KEY);
+        }
     }
 
     function clearKey() {
@@ -79,6 +100,12 @@
         }
         if (response.status === 401) {
             clearKey();
+            askedForKey = true;
+            if (data && typeof data === "object") {
+                data.hint =
+                    "Set the Arsenal API key in the settings panel on this page, " +
+                    "then run again.";
+            }
         }
         return { ok: response.ok, status: response.status, data: data };
     }
@@ -94,6 +121,9 @@
         }
         if (data.scan_id) {
             parts.push("scan " + data.scan_id);
+        }
+        if (data.hint) {
+            parts.push(data.hint);
         }
         return parts.join(" ");
     }
@@ -120,6 +150,14 @@
         }
         container.innerHTML =
             '<div class="h1-settings">' +
+            '<h3>Arsenal API key</h3>' +
+            '<p class="h1-hint">Required for every scan. This is this app\'s own key, ' +
+            "not your HackerOne credentials, so a scan needs both. It stays in this " +
+            'browser tab and is never stored on the server.</p>' +
+            '<input type="password" id="arsenal-key-input" placeholder="Arsenal API key" autocomplete="off" />' +
+            '<button type="button" id="arsenal-key-save">Save for this tab</button>' +
+            '<button type="button" id="arsenal-key-clear">Clear</button>' +
+            '<span id="arsenal-key-status" class="h1-status"></span>' +
             '<h3>HackerOne API credentials</h3>' +
             '<p class="h1-hint">Optional. With these, a scan is checked against the ' +
             "program's real structured scope before any tool runs, and the response says " +
@@ -131,6 +169,23 @@
             '<button type="button" id="h1-clear">Clear</button>' +
             '<span id="h1-status" class="h1-status"></span>' +
             "</div>";
+        const keyStatus = document.getElementById("arsenal-key-status");
+        const refreshKey = function () {
+            keyStatus.textContent = hasKey()
+                ? "set for this tab"
+                : "not set: a scan will be refused until you add it";
+        };
+        document.getElementById("arsenal-key-save").addEventListener("click", function () {
+            setKey(document.getElementById("arsenal-key-input").value);
+            document.getElementById("arsenal-key-input").value = "";
+            refreshKey();
+        });
+        document.getElementById("arsenal-key-clear").addEventListener("click", function () {
+            clearKey();
+            document.getElementById("arsenal-key-input").value = "";
+            refreshKey();
+        });
+        refreshKey();
         const status = document.getElementById("h1-status");
         const refresh = function () {
             const creds = hackeroneCredentials();
@@ -160,6 +215,8 @@
         errorText: errorText,
         authorizationText: authorizationText,
         getKey: getKey,
+        setKey: setKey,
+        hasKey: hasKey,
         clearKey: clearKey,
         hackeroneCredentials: hackeroneCredentials,
         setHackeroneCredentials: setHackeroneCredentials,

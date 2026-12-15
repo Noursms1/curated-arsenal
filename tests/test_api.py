@@ -624,3 +624,26 @@ def test_settings_panel_is_wired_on_both_pages(client):
         body = client.get(path).get_data(as_text=True)
         assert 'id="h1-settings"' in body, path
         assert "renderSettings" in body, path
+
+
+def test_settings_panel_offers_the_arsenal_key_field():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    assert 'type="password" id="arsenal-key-input"' in js
+    assert "Arsenal API key" in js and "HackerOne API credentials" in js
+    # the storage key is unchanged, so a key saved in an open tab keeps working
+    assert 'const KEY = "arsenalApiKey"' in js
+    assert "function setKey" in js and "function hasKey" in js
+    # never refilled from storage: the field is only ever typed into and cleared
+    assert 'document.getElementById("arsenal-key-input").value = ""' in js
+    # a 401 tells the user where to put the key
+    assert "data.hint" in js and "settings panel" in js
+
+
+def test_arsenal_key_prompt_is_a_fallback_only():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    assert "let askedForKey = false;" in js
+    assert "if (!key && !askedForKey)" in js
