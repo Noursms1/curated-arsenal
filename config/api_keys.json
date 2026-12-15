@@ -35,6 +35,13 @@
       "created_at": "2026-12-15T23:27:47.311Z",
       "revoked": true,
       "note": "temporary: live programs-panel verification, revoked next commit"
+    },
+    {
+      "label": "live-stage2",
+      "sha256": "6982042d1f87a849496562e5e6569218f28cf6e75657a8d5b72361e3a81a2646",
+      "created_at": "2026-12-15T23:35:43.161Z",
+      "revoked": false,
+      "note": "temporary: live stage 2 verification, revoked next commit"
     }
   ]
 }
