@@ -31,28 +31,41 @@ def simulate_tool(tool_path, runs=1000):
         return results
     
     # ========== PART 1: 20 REAL TESTS ==========
+    # Only local, closed targets by default: a simulation must not send
+    # traffic to a third party. Set ARSENAL_SIMULATE_LIVE=1 to restore the
+    # original external list.
+    live = os.environ.get("ARSENAL_SIMULATE_LIVE") == "1"
+    external = (
+        [
+            {"args": ["example.com"], "expect": "success", "reason": "valid domain"},
+            {"args": ["scanme.nmap.org"], "expect": "success", "reason": "nmap test"},
+            {"args": ["testphp.vulnweb.com"], "expect": "success", "reason": "vuln test"},
+            {"args": ["httpbin.org"], "expect": "success", "reason": "httpbin"},
+            {"args": ["https://example.com"], "expect": "success", "reason": "with scheme"},
+            {"args": ["example.com", "--timeout", "999"], "expect": "fail", "reason": "huge timeout"},
+            {"args": ["example.com", "--verbose"], "expect": "success", "reason": "with flag"},
+        ]
+        if live
+        else [
+            {"args": ["https://127.0.0.1"], "expect": "success", "reason": "loopback with scheme"},
+            {"args": ["127.0.0.1", "--verbose"], "expect": "success", "reason": "loopback with flag"},
+        ]
+    )
     real_scenarios = [
         {"args": [], "expect": "fail", "reason": "no args"},
         {"args": ["--help"], "expect": "success", "reason": "help flag"},
         {"args": ["--self-test"], "expect": "success", "reason": "self-test"},
-        {"args": ["example.com"], "expect": "success", "reason": "valid domain"},
-        {"args": ["scanme.nmap.org"], "expect": "success", "reason": "nmap test"},
-        {"args": ["testphp.vulnweb.com"], "expect": "success", "reason": "vuln test"},
-        {"args": ["httpbin.org"], "expect": "success", "reason": "httpbin"},
-        {"args": ["https://example.com"], "expect": "success", "reason": "with scheme"},
         {"args": ["127.0.0.1"], "expect": "fail", "reason": "private IP"},
         {"args": ["192.168.1.1"], "expect": "fail", "reason": "private IP"},
         {"args": ["invalid!@#.com"], "expect": "fail", "reason": "malformed"},
         {"args": [""], "expect": "fail", "reason": "empty"},
         {"args": ["a" * 300], "expect": "fail", "reason": "too long"},
         {"args": ["--unknown-flag"], "expect": "fail", "reason": "unknown flag"},
-        {"args": ["example.com", "--timeout", "0"], "expect": "fail", "reason": "zero timeout"},
-        {"args": ["example.com", "--timeout", "999"], "expect": "fail", "reason": "huge timeout"},
+        {"args": ["127.0.0.1", "--timeout", "0"], "expect": "fail", "reason": "zero timeout"},
         {"args": ["-"], "expect": "fail", "reason": "dash only"},
         {"args": ["--port", "99999"], "expect": "fail", "reason": "invalid port"},
         {"args": ["--port", "-1"], "expect": "fail", "reason": "negative port"},
-        {"args": ["example.com", "--verbose"], "expect": "success", "reason": "with flag"},
-    ]
+    ] + external
     
     for scenario in real_scenarios:
         try:
