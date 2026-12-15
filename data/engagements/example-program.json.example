@@ -1,0 +1,16 @@
+{
+  "program": "example-program",
+  "program_name": "Example Program",
+  "program_url": "https://hackerone.com/example-program",
+  "source": "manual",
+  "stored_at": "2026-12-15T12:00:00.000Z",
+  "rate_limit_per_minute": 4,
+  "assets": [
+    {"type": "exact", "value": "api.example.com"},
+    {"type": "wildcard", "value": "*.example.com"},
+    {"type": "cidr", "value": "198.51.100.0/24"}
+  ],
+  "out_of_scope": [
+    {"type": "exact", "value": "blog.example.com"}
+  ]
+}
