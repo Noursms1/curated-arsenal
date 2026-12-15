@@ -9,16 +9,34 @@ import json
 import re
 import hashlib
 
+try:  # keccak256 is what EIP-55 specifies; sha3_256 is a different hash
+    from eth_utils import keccak as _keccak
+except ImportError:  # depends on the install
+    _keccak = None
+
 def is_valid_hex_address(addr: str) -> bool:
     """يتأكد أن العنوان يتبع صيغة 0x متبوعة بـ40 حرفًا سداسي عشري."""
     return bool(re.fullmatch(r'0x[0-9a-fA-F]{40}', addr))
 
+def _keccak_hex(data):
+    """keccak256 hex digest, or None when no keccak backend is installed."""
+    if _keccak is None:
+        return None
+    try:
+        return _keccak(data).hex()
+    except ImportError:
+        # eth-utils is present but its backend (pycryptodome) is not.
+        return None
+
+
 def checksum_address(addr: str) -> str:
     """يرجع النسخة ذات التحقق من المجموع (EIP‑55)."""
     addr_clean = addr.lower().replace('0x', '')
-    keccak = hashlib.new('sha3_256')
-    keccak.update(addr_clean.encode('utf-8'))
-    hash_hex = keccak.hexdigest()
+    hash_hex = _keccak_hex(addr_clean.encode('utf-8'))
+    if hash_hex is None:
+        # Without keccak we cannot compute EIP-55; return the input rather
+        # than a wrong checksum.
+        return '0x' + addr_clean
     checksummed = '0x'
     for i, c in enumerate(addr_clean):
         if int(hash_hex[i], 16) >= 8:
@@ -36,7 +54,8 @@ def main():
         "address": input_addr,
         "valid": False,
         "checksum_correct": False,
-        "checksummed": None
+        "checksummed": None,
+        "checksum_verified": _keccak_hex(b"") is not None
     }
     if is_valid_hex_address(input_addr):
         result["valid"] = True

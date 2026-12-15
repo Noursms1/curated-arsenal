@@ -1,1 +1,42 @@
-#!/usr/bin/env python3\n\"\"\"Hash identifier tool.\nDetect possible hash algorithms (MD5, SHA1, SHA224, SHA256, SHA384, SHA512)\nbased on length and character set of a given hex string.\nAccepts input via command line argument or stdin.\nOutputs JSON to stdout.\n\"\"\"\nimport sys, argparse, json, re\n\ndef identify_hash(s):\n    s = s.strip().lower()\n    if not re.fullmatch(r'[0-9a-f]+', s):\n        return []\n    length = len(s)\n    mapping = {\n        32: ['MD5'],\n        40: ['SHA1'],\n        56: ['SHA224'],\n        64: ['SHA256'],\n        96: ['SHA384'],\n        128: ['SHA512'],\n    }\n    return mapping.get(length, [])\n\ndef main():\n    parser = argparse.ArgumentParser(description='Identify possible hash algorithms.')\n    parser.add_argument('hash', nargs='?', help='Hexadecimal hash string')\n    args = parser.parse_args()\n    input_hash = args.hash\n    if input_hash is None:\n        input_hash = sys.stdin.read().strip()\n    possible = identify_hash(input_hash)\n    result = {\n        'input': input_hash,\n        'possible_algorithms': possible\n    }\n    json.dump(result, sys.stdout, ensure_ascii=False)\n    sys.stdout.write('\\n')\n\nif __name__ == '__main__':\n    main()\n
+#!/usr/bin/env python3
+"""Hash identifier tool.
+Detect possible hash algorithms (MD5, SHA1, SHA224, SHA256, SHA384, SHA512)
+based on length and character set of a given hex string.
+Accepts input via command line argument or stdin.
+Outputs JSON to stdout.
+"""
+import sys, argparse, json, re
+
+def identify_hash(s):
+    s = s.strip().lower()
+    if not re.fullmatch(r'[0-9a-f]+', s):
+        return []
+    length = len(s)
+    mapping = {
+        32: ['MD5'],
+        40: ['SHA1'],
+        56: ['SHA224'],
+        64: ['SHA256'],
+        96: ['SHA384'],
+        128: ['SHA512'],
+    }
+    return mapping.get(length, [])
+
+def main():
+    parser = argparse.ArgumentParser(description='Identify possible hash algorithms.')
+    parser.add_argument('hash', nargs='?', help='Hexadecimal hash string')
+    args = parser.parse_args()
+    input_hash = args.hash
+    if input_hash is None:
+        input_hash = sys.stdin.read().strip()
+    possible = identify_hash(input_hash)
+    result = {
+        'input': input_hash,
+        'possible_algorithms': possible
+    }
+    json.dump(result, sys.stdout, ensure_ascii=False)
+    sys.stdout.write('\
+')
+
+if __name__ == '__main__':
+    main()

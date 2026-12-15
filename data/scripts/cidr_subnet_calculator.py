@@ -1,4 +1,4 @@
-'''"""CIDR Subnet Calculator
+"""CIDR Subnet Calculator
 Calculates network details for a given CIDR.
 """
 import sys, json, ipaddress
@@ -34,4 +34,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-'''
