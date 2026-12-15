@@ -155,6 +155,47 @@ def parse_assets(payload: Dict[str, Any]) -> Tuple[List[Asset], List[Asset]]:
     return in_scope, out_of_scope
 
 
+ME_PATH = "/hackers/me"
+
+
+def fetch_identity(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS) -> Dict[str, str]:
+    """Who HackerOne says these credentials belong to.
+
+    Used when someone saves credentials in the panel: an identity check answers
+    in one call whether the token is real, instead of waiting for a scan to come
+    back attested. Raises HackerOneCredentialsRejected or HackerOneUnavailable,
+    and neither message carries the credentials.
+    """
+    try:
+        import requests
+    except ImportError:  # pragma: no cover - requests is a hard dependency
+        raise HackerOneUnavailable("The HTTP client is not available on the server.")
+
+    try:
+        response = requests.get(
+            API_ROOT + ME_PATH,
+            auth=(username.strip(), token.strip()),
+            headers={"Accept": "application/json"},
+            timeout=timeout,
+        )
+    except Exception:  # noqa: BLE001 - the message must carry no request detail
+        raise HackerOneUnavailable("HackerOne could not be reached.")
+    status = getattr(response, "status_code", 0)
+    if status in (401, 403):
+        raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+    if status >= 400:
+        raise HackerOneUnavailable("HackerOne answered %d for the identity check." % status)
+    try:
+        payload = response.json()
+    except ValueError:
+        raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
+    attributes = ((payload.get("data") or {}).get("attributes") or {})
+    handle = str(attributes.get("username") or "").strip()
+    if not handle:
+        raise HackerOneUnavailable("HackerOne answered without a username.")
+    return {"username": handle, "name": str(attributes.get("name") or "").strip()}
+
+
 def fetch_program_scope(
     program: str,
     username: str,

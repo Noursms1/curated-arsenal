@@ -20,9 +20,12 @@ authorised bug-bounty program scope allows.
   the download route needs the API key
 - Optional `HackerOne: <handle>` header on every outbound request a tool makes,
   per request or from the deployment config
-- A settings panel on the site for your HackerOne API username and token, kept
-  in the browser's `sessionStorage` and sent with each scan so the server can
-  check the real scope; they are never stored server-side
+- A settings panel on the site for the Arsenal key and the HackerOne API
+  username and token, kept in the browser's `sessionStorage` and sent with each
+  scan so the server can check the real scope; they are never stored
+  server-side. Saving checks the credential and says so: the key against
+  `/api/whoami`, the HackerOne pair against HackerOne's own identity endpoint,
+  with a green or red state that survives a reload
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 
 ## Run it locally

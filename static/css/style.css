@@ -147,3 +147,7 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings button { margin-right: 6px; padding: 5px 10px; background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; font-size: 11px; cursor: pointer; }
 .h1-settings button:hover { border-color: #00ffcc; color: #00ffcc; }
 .h1-settings .h1-status { display: block; margin-top: 6px; font-size: 11px; color: #8b949e; }
+.h1-settings .h1-status.h1-ok { color: #3fb950; }
+.h1-settings .h1-status.h1-bad { color: #ff7b72; }
+.h1-settings .h1-status.h1-warn { color: #d29922; }
+.h1-settings .h1-status.h1-checking { color: #8b949e; font-style: italic; }

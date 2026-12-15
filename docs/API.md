@@ -155,6 +155,29 @@ unreachable API, or a program the account is not a member of, is `502` with
 reason `hackerone_unavailable`. HackerOne's API only returns scopes for programs
 the account has joined.
 
+### Checking a credential without running a scan
+
+Two cheap routes exist so the panel can prove a credential at save time instead
+of letting a bad one look fine until a scan:
+
+`GET /api/whoami` takes the caller key like any tool route and returns
+`{"key_label": "<label>", "active": true}`. A key that is unknown or revoked
+never reaches it: the gate answers `401` first.
+
+`POST /api/hackerone/check` takes the caller key plus
+`X-HackerOne-Username` and `X-HackerOne-Token`, and asks HackerOne's
+`GET /v1/hackers/me` who those credentials belong to:
+
+- `200` with `result.ok` true and `result.username`: the token is real, and this
+  is the account it belongs to
+- `200` with `result.ok` false and `result.reason` `credentials_rejected`:
+  HackerOne refused the token
+- `502` `upstream_unavailable`: the check could not run. This is not a verdict
+  on the credential, and the panel shows it as "could not check"
+
+The token is never stored, logged or echoed. Only the username HackerOne returns
+appears in the response.
+
 ## Engagements: verified_hackerone, verified or attested
 
 A scan names a program and, optionally, the in-scope entry it runs under. Three

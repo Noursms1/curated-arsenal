@@ -101,6 +101,11 @@
         if (response.status === 401) {
             clearKey();
             askedForKey = true;
+            try {
+                sessionStorage.removeItem("arsenalKeyCheck");
+            } catch (error) {
+                /* nothing to clean up */
+            }
             if (data && typeof data === "object") {
                 data.hint =
                     "Set the Arsenal API key in the settings panel on this page, " +
@@ -142,7 +147,54 @@
     }
 
     /* The settings panel. Injected so both pages share one implementation, and
-     * so the token input can be a password field that is never repopulated. */
+     * so the secret inputs can be password fields that are never repopulated.
+     *
+     * Saving is a check, not just a store: the key is sent to /api/whoami and
+     * the HackerOne pair to /api/hackerone/check, and the panel shows what came
+     * back. A refused credential is not stored. When the check itself cannot
+     * run (an outage), the credential is stored and the panel says so, so an
+     * outage never blocks him from working.
+     */
+    const KEY_STATE = "arsenalKeyCheck";
+    const H1_STATE = "arsenalHackerOneCheck";
+
+    function readCheck(name) {
+        try {
+            return JSON.parse(sessionStorage.getItem(name) || "null");
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function writeCheck(name, value) {
+        if (value) {
+            sessionStorage.setItem(name, JSON.stringify(value));
+        } else {
+            sessionStorage.removeItem(name);
+        }
+    }
+
+    function paint(element, check) {
+        if (!element) {
+            return;
+        }
+        const state = (check && check.state) || "idle";
+        element.className = "h1-status h1-" + state;
+        element.textContent = (check && check.message) || "";
+    }
+
+    function ok(message) {
+        return { state: "ok", message: "\u2713 " + message };
+    }
+
+    function bad(message) {
+        return { state: "bad", message: "\u2717 " + message };
+    }
+
+    function warn(message) {
+        return { state: "warn", message: "! " + message };
+    }
+
     function renderSettings(containerId) {
         const container = document.getElementById(containerId);
         if (!container) {
@@ -155,7 +207,7 @@
             "not your HackerOne credentials, so a scan needs both. It stays in this " +
             'browser tab and is never stored on the server.</p>' +
             '<input type="password" id="arsenal-key-input" placeholder="Arsenal API key" autocomplete="off" />' +
-            '<button type="button" id="arsenal-key-save">Save for this tab</button>' +
+            '<button type="button" id="arsenal-key-save">Save and check</button>' +
             '<button type="button" id="arsenal-key-clear">Clear</button>' +
             '<span id="arsenal-key-status" class="h1-status"></span>' +
             '<h3>HackerOne API credentials</h3>' +
@@ -165,49 +217,181 @@
             "per lookup, and are never stored on the server.</p>" +
             '<input type="text" id="h1-user" placeholder="HackerOne API username" autocomplete="off" />' +
             '<input type="password" id="h1-token" placeholder="HackerOne API token" autocomplete="off" />' +
-            '<button type="button" id="h1-save">Save for this tab</button>' +
+            '<button type="button" id="h1-save">Save and check</button>' +
             '<button type="button" id="h1-clear">Clear</button>' +
             '<span id="h1-status" class="h1-status"></span>' +
             "</div>";
+
+        const keyInput = document.getElementById("arsenal-key-input");
         const keyStatus = document.getElementById("arsenal-key-status");
-        const refreshKey = function () {
-            keyStatus.textContent = hasKey()
-                ? "set for this tab"
-                : "not set: a scan will be refused until you add it";
+        const userInput = document.getElementById("h1-user");
+        const tokenInput = document.getElementById("h1-token");
+        const h1Status = document.getElementById("h1-status");
+
+        const showKeyState = function () {
+            if (!hasKey()) {
+                paint(keyStatus, {
+                    state: "idle",
+                    message: "not set: a scan will be refused until you add it"
+                });
+                return;
+            }
+            paint(
+                keyStatus,
+                readCheck(KEY_STATE) || {
+                    state: "warn",
+                    message: "! saved in this tab, not checked yet. Save and check to confirm it."
+                }
+            );
         };
-        document.getElementById("arsenal-key-save").addEventListener("click", function () {
-            setKey(document.getElementById("arsenal-key-input").value);
-            document.getElementById("arsenal-key-input").value = "";
-            refreshKey();
+
+        const showHackeroneState = function () {
+            const creds = hackeroneCredentials();
+            if (!creds.username || !creds.token) {
+                paint(h1Status, {
+                    state: "idle",
+                    message: "not set: scans will not be verified by HackerOne"
+                });
+                return;
+            }
+            paint(
+                h1Status,
+                readCheck(H1_STATE) || {
+                    state: "warn",
+                    message: "! saved in this tab, not checked yet. Save and check to confirm it."
+                }
+            );
+        };
+
+        document.getElementById("arsenal-key-save").addEventListener("click", async function () {
+            const typed = (keyInput.value || "").trim();
+            if (!typed) {
+                paint(keyStatus, bad("Enter a key first."));
+                return;
+            }
+            paint(keyStatus, { state: "checking", message: "checking the key..." });
+            let response;
+            try {
+                response = await fetch("/api/whoami", { headers: { "X-Arsenal-Key": typed } });
+            } catch (error) {
+                setKey(typed);
+                keyInput.value = "";
+                const check = warn("Could not reach the server to check this key. Saved for this tab anyway.");
+                writeCheck(KEY_STATE, check);
+                paint(keyStatus, check);
+                return;
+            }
+            if (response.ok) {
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (error) {
+                    data = {};
+                }
+                const label = (data.result && data.result.key_label) || "";
+                setKey(typed);
+                keyInput.value = "";
+                const check = ok("Key accepted" + (label ? " as " + label : "") + ".");
+                writeCheck(KEY_STATE, check);
+                paint(keyStatus, check);
+                return;
+            }
+            clearKey();
+            writeCheck(KEY_STATE, null);
+            keyInput.value = "";
+            paint(
+                keyStatus,
+                response.status === 401
+                    ? bad("That key was refused: unknown or revoked. Nothing was saved.")
+                    : bad("The check failed (HTTP " + response.status + "). Nothing was saved.")
+            );
         });
+
         document.getElementById("arsenal-key-clear").addEventListener("click", function () {
             clearKey();
-            document.getElementById("arsenal-key-input").value = "";
-            refreshKey();
+            writeCheck(KEY_STATE, null);
+            keyInput.value = "";
+            showKeyState();
         });
-        refreshKey();
-        const status = document.getElementById("h1-status");
-        const refresh = function () {
-            const creds = hackeroneCredentials();
-            status.textContent = creds.username && creds.token
-                ? "set for this tab as " + creds.username
-                : "not set: scans will not be verified by HackerOne";
-        };
-        document.getElementById("h1-save").addEventListener("click", function () {
-            setHackeroneCredentials(
-                document.getElementById("h1-user").value,
-                document.getElementById("h1-token").value
-            );
-            document.getElementById("h1-token").value = "";
-            refresh();
+
+        document.getElementById("h1-save").addEventListener("click", async function () {
+            const username = (userInput.value || "").trim();
+            const token = (tokenInput.value || "").trim();
+            if (!username || !token) {
+                paint(h1Status, bad("Enter both the HackerOne username and the token."));
+                return;
+            }
+            const key = sessionStorage.getItem(KEY) || "";
+            if (!key) {
+                paint(h1Status, bad("Save the Arsenal API key first: the check needs it."));
+                return;
+            }
+            paint(h1Status, { state: "checking", message: "asking HackerOne who these belong to..." });
+            let response;
+            try {
+                response = await fetch("/api/hackerone/check", {
+                    method: "POST",
+                    headers: {
+                        "X-Arsenal-Key": key,
+                        "X-HackerOne-Username": username,
+                        "X-HackerOne-Token": token
+                    }
+                });
+            } catch (error) {
+                setHackeroneCredentials(username, token);
+                tokenInput.value = "";
+                const check = warn("Could not reach HackerOne to check these. Saved for this tab anyway.");
+                writeCheck(H1_STATE, check);
+                paint(h1Status, check);
+                return;
+            }
+            if (response.status === 401) {
+                paint(h1Status, bad("The Arsenal API key was refused, so the HackerOne check could not run."));
+                return;
+            }
+            if (response.status !== 200) {
+                setHackeroneCredentials(username, token);
+                tokenInput.value = "";
+                const check = warn(
+                    "Could not check with HackerOne right now (HTTP " +
+                        response.status +
+                        "). Saved for this tab anyway."
+                );
+                writeCheck(H1_STATE, check);
+                paint(h1Status, check);
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            const result = data.result || {};
+            if (result.ok) {
+                setHackeroneCredentials(username, token);
+                tokenInput.value = "";
+                const check = ok("HackerOne accepted the credentials as " + (result.username || username) + ".");
+                writeCheck(H1_STATE, check);
+                paint(h1Status, check);
+                return;
+            }
+            clearHackeroneCredentials();
+            writeCheck(H1_STATE, null);
+            tokenInput.value = "";
+            paint(h1Status, bad(result.message || "HackerOne refused these credentials. Nothing was saved."));
         });
+
         document.getElementById("h1-clear").addEventListener("click", function () {
             clearHackeroneCredentials();
-            document.getElementById("h1-user").value = "";
-            document.getElementById("h1-token").value = "";
-            refresh();
+            writeCheck(H1_STATE, null);
+            userInput.value = "";
+            tokenInput.value = "";
+            showHackeroneState();
         });
-        refresh();
+
+        showKeyState();
+        showHackeroneState();
     }
 
     window.arsenal = {

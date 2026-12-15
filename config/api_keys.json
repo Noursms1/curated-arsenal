@@ -21,6 +21,13 @@
       "created_at": "2026-12-15T23:10:41.489Z",
       "revoked": true,
       "note": "temporary: used to verify a deployed scan, revoked after"
+    },
+    {
+      "label": "live-check",
+      "sha256": "bf189489b2838666278b9889b47cd8c99b0030f82586b1d7de0da8abdcf2da84",
+      "created_at": "2026-12-15T23:22:02.946Z",
+      "revoked": false,
+      "note": "temporary: live UI verification, revoked in the next commit"
     }
   ]
 }

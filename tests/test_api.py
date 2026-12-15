@@ -636,7 +636,8 @@ def test_settings_panel_offers_the_arsenal_key_field():
     assert 'const KEY = "arsenalApiKey"' in js
     assert "function setKey" in js and "function hasKey" in js
     # never refilled from storage: the field is only ever typed into and cleared
-    assert 'document.getElementById("arsenal-key-input").value = ""' in js
+    assert 'keyInput.value = ""' in js
+    assert 'keyInput.value = sessionStorage' not in js
     # a 401 tells the user where to put the key
     assert "data.hint" in js and "settings panel" in js
 
@@ -647,3 +648,18 @@ def test_arsenal_key_prompt_is_a_fallback_only():
     js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
     assert "let askedForKey = false;" in js
     assert "if (!key && !askedForKey)" in js
+
+
+def test_panel_saves_only_after_the_check_passes():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    # the key is checked before it is stored, and a refusal clears it
+    assert "/api/whoami" in js
+    assert "/api/hackerone/check" in js
+    assert "arsenalKeyCheck" in js and "arsenalHackerOneCheck" in js
+    assert "Save and check" in js
+    # a reload shows the last known state rather than resetting
+    assert "readCheck(KEY_STATE)" in js and "readCheck(H1_STATE)" in js
+    # an outage does not block the save
+    assert "Saved for this tab anyway" in js

@@ -585,6 +585,61 @@ def api_chat(tool_id: str):
     return call.respond(result={"reply": reply})
 
 
+@app.route("/api/whoami", methods=["GET"])
+@tool_route(engagements, keys)
+def api_whoami():
+    """A cheap check that a presented key is real, for the settings panel.
+
+    The key gate has already run, so reaching this line means the key is known
+    and active. It returns the label only, never the hash.
+    """
+    call = current_call()
+    return call.respond(
+        result={"key_label": call.key_label, "active": True},
+    )
+
+
+@app.route("/api/hackerone/check", methods=["POST"])
+@tool_route(engagements, keys)
+def api_hackerone_check():
+    """Ask HackerOne who the supplied credentials belong to.
+
+    A 200 with ok true means the token is real and names the account. A 200 with
+    ok false means HackerOne refused it. A 502 means the check could not run,
+    which the panel shows as "could not check" rather than a bad credential. The
+    credentials are never stored, logged or echoed; only the username HackerOne
+    returns is.
+    """
+    from engine import hackerone_api
+
+    call = current_call()
+    username = (request.headers.get(hackerone_api.USERNAME_HEADER) or "").strip()
+    token = (request.headers.get(hackerone_api.TOKEN_HEADER) or "").strip()
+    if not username or not token:
+        raise ApiDenied(
+            "invalid_request",
+            "Send both %s and %s, or neither."
+            % (hackerone_api.USERNAME_HEADER, hackerone_api.TOKEN_HEADER),
+            400,
+            {"reason": "hackerone_credentials_incomplete"},
+        )
+    try:
+        identity = hackerone_api.fetch_identity(username, token)
+    except hackerone_api.HackerOneCredentialsRejected as exc:
+        return call.respond(
+            result={"ok": False, "reason": "credentials_rejected", "message": str(exc)}
+        )
+    except hackerone_api.HackerOneUnavailable as exc:
+        raise ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "hackerone_unavailable"})
+    return call.respond(
+        result={
+            "ok": True,
+            "username": identity["username"],
+            "name": identity.get("name") or None,
+        }
+    )
+
+
 @app.route("/api/cve/map", methods=["POST"])
 @open_route()
 def api_cve_map():
