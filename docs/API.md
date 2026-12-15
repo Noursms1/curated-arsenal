@@ -88,7 +88,8 @@ A refusal never repeats the key and never lists the stored scope.
 
 | route | auth | runs a tool |
 | --- | --- | --- |
-| `GET /` , `GET /tool/<id>` , `GET /download/<id>` | no | no |
+| `GET /` , `GET /tool/<id>` | no | no |
+| `GET /download/<id>` | yes | no |
 | `POST /api/run_tool/<tool_id>` | yes | yes |
 | `POST /api/smart_scan` | yes | yes |
 | `POST /api/workflow/recon` | yes | yes |
@@ -112,6 +113,15 @@ curl -sS -X POST https://pct-nsm.vercel.app/api/run_tool/crtsh \
 argument that names a network target is checked under `program` before the tool
 starts; a path argument must resolve inside the tool sandbox. Arguments are
 never passed through a shell.
+
+Optional `hackerone_handle` (a HackerOne username) makes every outbound HTTP
+request the tool makes carry `HackerOne: <handle>`, which programs ask for so
+your traffic is identifiable as testing. It falls back to the deployment's
+`ARSENAL_HACKERONE_HANDLE`, and the response echoes the value in use as
+`hackerone_handle` (`null` when none is set). With no handle, no header is sent
+and the run is outside that program's stated rules. The tool page shows a
+review, not the source, and `/download/<id>` needs the key like any other tool
+route.
 
 `program` is required as soon as the arguments name a target. `scope_entry` is
 the in-scope entry you are scanning under, and it is required when no scope file

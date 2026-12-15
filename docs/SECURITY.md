@@ -74,6 +74,40 @@ attested everywhere else without any code change.
 cannot be parsed authorises nothing, so a broken file falls back to the
 attested path, which still requires a declaration.
 
+## Tool source is not public
+
+The source of the tools is not served to anonymous visitors.
+
+- `GET /tool/<id>` renders the review only. The script is not read for the
+  page and there is no source tab.
+- `GET /download/<id>` sits behind the same API key gate as everything else.
+  It exists for the owner's own tooling; the UI no longer links to it.
+- No listing carries a script path or source: `/api/tools` returns ids, names,
+  categories, groups and versions, and the index shows descriptions and tags.
+- What a caller does see is a tool's own stdout and stderr, and only with a
+  valid key. A Python traceback can quote one line of the failing source, so
+  treat the key as the control that keeps that in the right hands.
+
+## The HackerOne header
+
+HackerOne asks researchers to send `HackerOne: <handle>` on every request made
+while testing a program, so their traffic is identifiable as legitimate
+testing. The app sends it when a handle is configured, either per request
+(`hackerone_handle`) or for the whole deployment (`ARSENAL_HACKERONE_HANDLE`).
+
+How it is attached: before a tool starts, the runner writes a `sitecustomize.py`
+into the tool's sandbox and puts it on the child's `PYTHONPATH`, so the header
+is patched into `http.client` at interpreter start up. That covers `requests`,
+`urllib.request` and bare `http.client`. It does not cover a tool that speaks
+another protocol (raw sockets, DNS, ICMP); no HTTP header can be added there.
+
+The handle is validated (letters, digits, dash, underscore, dot, up to 64
+characters) before it reaches a header, so it cannot inject one.
+
+**With no handle configured, nothing is sent, and a scan run that way does not
+carry the header HackerOne asks for. Those runs are outside that program's
+stated testing rules.** The app does not invent a handle to fill the gap.
+
 ## The run record
 
 Every tool run writes one JSON line with `scan_id`, the caller's `key_label`,

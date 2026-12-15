@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <title>{{ tool.name }} | Curated Arsenal</title>
     <link rel="stylesheet" href="/static/css/style.css">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -21,7 +20,6 @@
             <div class="meta-box">
                 <p><strong>Category:</strong> {{ tool.category }}</p>
                 <p><strong>Usage:</strong> <code>{{ tool.usage }}</code></p>
-                <a href="/download/{{ tool.id }}" class="btn-download">&#11015; Download</a>
                 <button onclick="downloadPDF()" class="btn-download" style="background: #e74c3c; border:none; cursor:pointer;">📄 PDF Report</button>
             </div>
             
@@ -60,11 +58,9 @@
             </div>
 
             <div class="tabs">
-                <button class="tab-btn active" onclick="showTab('code')">Source</button>
-                <button class="tab-btn" onclick="showTab('review')">Review</button>
+                <button class="tab-btn active" onclick="showTab('review')">Review</button>
             </div>
-            <div id="code" class="tab-content active"><pre><code class="language-python">{{ code }}</code></pre></div>
-            <div id="review" class="tab-content"><div class="review-content">{{ review }}</div></div>
+            <div id="review" class="tab-content active"><div class="review-content">{{ review }}</div></div>
         </section>
     </main>
 
@@ -78,7 +74,6 @@
     </div>
 
     <script src="/static/js/arsenal-client.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
     <script>
         let currentOutput = "";
         let lastScanResult = null;

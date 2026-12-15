@@ -109,6 +109,19 @@ def _targets_in(argv: List[str]) -> List[str]:
     return targets
 
 
+def _hackerone_handle(body: Dict[str, Any]) -> Optional[str]:
+    """The researcher handle to send, from the request or the deployment config."""
+    from engine.hackerone_header import HANDLE_ENV, normalize_handle
+
+    raw = body.get("hackerone_handle")
+    if raw is None or not str(raw).strip():
+        raw = os.environ.get(HANDLE_ENV)
+    try:
+        return normalize_handle(raw)
+    except ValueError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_handle"})
+
+
 def _declared_entry(body: Dict[str, Any]) -> Optional[str]:
     """The in-scope entry the caller says it is scanning under, if any."""
     raw = body.get("scope_entry")
@@ -120,7 +133,14 @@ def _declared_entry(body: Dict[str, Any]) -> Optional[str]:
     return text or None
 
 
-def _record(call: Any, tool: Optional[Dict[str, Any]], target: Optional[str], status: str, http_status: int) -> None:
+def _record(
+    call: Any,
+    tool: Optional[Dict[str, Any]],
+    target: Optional[str],
+    status: str,
+    http_status: int,
+    hackerone_handle: Optional[str] = None,
+) -> None:
     """Write the run record for one tool run."""
     authorization = call.authorization
     audit.record_run(
@@ -135,6 +155,7 @@ def _record(call: Any, tool: Optional[Dict[str, Any]], target: Optional[str], st
         target=target,
         status=status,
         http_status=http_status,
+        extra={"hackerone_handle": hackerone_handle},
     )
 
 
@@ -202,7 +223,9 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any
     return payload
 
 
-def _run_one(tool: Dict[str, Any], argv: List[str]) -> Dict[str, Any]:
+def _run_one(
+    tool: Dict[str, Any], argv: List[str], hackerone_handle: Optional[str] = None
+) -> Dict[str, Any]:
     try:
         script = registry().script_path(tool)
     except RegistryError as exc:
@@ -213,7 +236,7 @@ def _run_one(tool: Dict[str, Any], argv: List[str]) -> Dict[str, Any]:
             "stdout": "",
             "stderr": "",
         }
-    return runner.run_tool(script, argv)
+    return runner.run_tool(script, argv, hackerone_handle=hackerone_handle)
 
 
 def _group_canonical(group: str) -> Optional[Dict[str, Any]]:
@@ -241,14 +264,8 @@ def tool_detail(tool_id: str):
     tool = registry().get(tool_id)
     if not tool:
         abort(404)
-    code_content = ""
-    try:
-        code_path = registry().script_path(tool)
-        if os.path.isfile(code_path):
-            with open(code_path, "r", encoding="utf-8", errors="replace") as handle:
-                code_content = handle.read()
-    except (OSError, RegistryError):
-        code_content = ""
+    # The source is deliberately not read here: the page shows the review, not
+    # the script. Tool code is not public on this deployment.
     review_content = ""
     review_path = registry().review_path(tool)
     if review_path:
@@ -259,13 +276,13 @@ def tool_detail(tool_id: str):
     return render_template(
         "tool_detail.html",
         tool=tool,
-        code=code_content,
         review=review_content,
         tool_version=registry().version_of(tool),
     )
 
 
 @app.route("/download/<tool_id>")
+@tool_route(engagements, keys)
 def download_tool(tool_id: str):
     tool = registry().get(tool_id)
     if not tool:
@@ -334,8 +351,9 @@ def api_run_tool(tool_id: str):
         for target in targets:
             call.authorize(program, target, declared)
 
-    result = _run_one(tool, argv)
-    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200)
+    handle = _hackerone_handle(body)
+    result = _run_one(tool, argv, handle)
+    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
     payload = _tool_payload(tool, result)
     if aliased_from:
         payload["aliased_from"] = aliased_from
@@ -350,6 +368,7 @@ def api_run_tool(tool_id: str):
                 {"timeout_seconds": runner.timeout_seconds()},
             ),
             http_status=504,
+            extra={"hackerone_handle": handle},
         )
     if result.get("error_code") == "dependency_missing":
         return call.respond(
@@ -361,6 +380,7 @@ def api_run_tool(tool_id: str):
                 {"package": result.get("missing_dependency")},
             ),
             http_status=500,
+            extra={"hackerone_handle": handle},
         )
     if result.get("status") != "ok":
         return call.respond(
@@ -372,8 +392,9 @@ def api_run_tool(tool_id: str):
                 {"exit_code": result.get("exit_code")},
             ),
             http_status=502,
+            extra={"hackerone_handle": handle},
         )
-    return call.respond(result=payload)
+    return call.respond(result=payload, extra={"hackerone_handle": handle})
 
 
 @app.route("/api/workflow/recon", methods=["POST"])
@@ -393,7 +414,8 @@ def api_workflow_recon():
     call.tool_id = subenum.get("id")
     call.tool_version = registry().version_of(subenum)
 
-    first = _run_one(subenum, [scan_planner.host_of(target)])
+    handle = _hackerone_handle(body)
+    first = _run_one(subenum, [scan_planner.host_of(target)], handle)
     result: Dict[str, Any] = {"step1_subdomains": _tool_payload(subenum, first)}
 
     scanner = _group_canonical("web_scanning")
@@ -410,13 +432,16 @@ def api_workflow_recon():
             except ApiDenied as denied:
                 skipped.append({"target": subdomain, "reason": denied.detail.get("reason")})
                 continue
-            scans.append(_tool_payload(scanner, _run_one(scanner, [subdomain])))
+            run = _run_one(scanner, [subdomain], handle)
+            _record(call, scanner, subdomain, run.get("status", "ok"), 200, handle)
+            scans.append(_tool_payload(scanner, run))
         result["step2_scans"] = scans
         if skipped:
             result["step2_skipped_out_of_scope"] = skipped
     elif scanner:
         result["step2_scans"] = []
-    return call.respond(result=result)
+    _record(call, subenum, target, first.get("status", "ok"), 200, handle)
+    return call.respond(result=result, extra={"hackerone_handle": handle})
 
 
 @app.route("/api/smart_scan", methods=["POST"])
@@ -441,13 +466,14 @@ def api_smart_scan():
             404,
             {"detected_type": target_type},
         )
+    handle = _hackerone_handle(body)
     results = []
     for plan in plans:
         tool = plan["tool"]
         call.tool_id = tool.get("id")
         call.tool_version = registry().version_of(tool)
-        run = _run_one(tool, plan["argv"])
-        _record(call, tool, target, run.get("status", "ok"), 200)
+        run = _run_one(tool, plan["argv"], handle)
+        _record(call, tool, target, run.get("status", "ok"), 200, handle)
         results.append(_tool_payload(tool, run))
     return call.respond(
         result={
@@ -455,7 +481,8 @@ def api_smart_scan():
             "detected_type": target_type,
             "tools_run": len(results),
             "results": results,
-        }
+        },
+        extra={"hackerone_handle": handle},
     )
 
 

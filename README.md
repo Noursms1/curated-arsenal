@@ -14,6 +14,10 @@ authorised bug-bounty program scope allows.
   names. Scope is `verified` when a scope file is committed for that program
   and `attested` by the caller when it is not; the response always says which,
   and every run is written to a run record (see `docs/SECURITY.md`)
+- Tool source is not served to visitors: the tool page shows the review, and
+  the download route needs the API key
+- Optional `HackerOne: <handle>` header on every outbound request a tool makes,
+  per request or from the deployment config
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 
 ## Run it locally
@@ -62,6 +66,7 @@ variables at all; the optional ones only tune limits:
 | `ARSENAL_RATE_LIMIT_PER_MINUTE` | per-caller limit, default 12 |
 | `ARSENAL_TOOL_TIMEOUT` | seconds per tool run, default 60 |
 | `ARSENAL_WORK_DIR` | sandbox directory for tool runs |
+| `ARSENAL_HACKERONE_HANDLE` | your HackerOne username, so tools send the `HackerOne` header programs ask for |
 
 With no active key in `config/api_keys.json` the tool API answers `503` and
 runs nothing. Issue one with `python scripts/add_key.py --label <name>`, commit

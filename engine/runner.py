@@ -133,6 +133,33 @@ def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str,
     return env
 
 
+def prepare_header_bootstrap(
+    sandbox: str, handle: Optional[str], engine_dir: Optional[str] = None
+) -> Dict[str, str]:
+    """Make the child add the HackerOne header before it runs, if a handle is set.
+
+    Writes a sitecustomize.py into the sandbox, which Python imports at start
+    up, and puts the engine directory on the child's PYTHONPATH so the bootstrap
+    can import the patch. Returns the extra environment for the run; empty when
+    no handle is configured, in which case nothing is written and nothing is
+    sent.
+    """
+    from . import hackerone_header
+
+    if not handle:
+        return {}
+    engine_dir = engine_dir or os.path.dirname(os.path.abspath(__file__))
+    bootstrap = os.path.join(sandbox, hackerone_header.SITECUSTOMIZE_NAME)
+    with open(bootstrap, "w", encoding="utf-8") as stream:
+        stream.write(hackerone_header.SITECUSTOMIZE_SOURCE)
+    # The sandbox comes first so Python finds the sitecustomize written above;
+    # the engine directory follows so the bootstrap can import the patch.
+    return {
+        hackerone_header.HANDLE_ENV: handle,
+        "PYTHONPATH": os.pathsep.join([sandbox, engine_dir]),
+    }
+
+
 def _truncate(text: str) -> tuple:
     encoded = text.encode("utf-8", errors="replace")
     if len(encoded) <= MAX_OUTPUT_BYTES:
@@ -163,6 +190,7 @@ def run_tool(
     timeout: Optional[int] = None,
     extra_env: Optional[Dict[str, str]] = None,
     stdin_data: Optional[str] = None,
+    hackerone_handle: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Run one tool and return a structured result. Never raises for tool failure."""
     sandbox = work_dir()
@@ -184,10 +212,14 @@ def run_tool(
         return result
 
     argv = validate_argv(args, sandbox)
-    # -E: ignore PYTHON* environment variables, -s: no user site-packages,
-    # -B: never write .pyc into the repository. The script's own directory
-    # stays on sys.path so a tool can still import a sibling module.
-    command = [sys.executable, "-E", "-s", "-B", script_path] + argv
+    # -s: no user site-packages, -B: never write .pyc into the repository. The
+    # script's own directory stays on sys.path so a tool can still import a
+    # sibling module. -E is deliberately not used: PYTHONPATH is needed for the
+    # HackerOne header bootstrap, and build_env starts from an empty
+    # environment so nothing from the server can leak in that way.
+    command = [sys.executable, "-s", "-B", script_path] + argv
+    env_extra = dict(extra_env or {})
+    env_extra.update(prepare_header_bootstrap(sandbox, hackerone_handle))
     limit = timeout or timeout_seconds()
     try:
         completed = subprocess.run(
@@ -197,7 +229,7 @@ def run_tool(
             text=True,
             timeout=limit,
             cwd=sandbox,
-            env=build_env(sandbox, extra_env),
+            env=build_env(sandbox, env_extra),
             encoding="utf-8",
             errors="replace",
         )

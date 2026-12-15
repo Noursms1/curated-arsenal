@@ -337,3 +337,121 @@ def test_tools_listing_hides_deprecated_by_default(client):
 
 
 # ---------------------------------------------------------------- engagements
+
+
+# ---------------------------------------------------------------- source is not public
+def test_download_without_a_key_is_refused(client):
+    response = client.get("/download/cidr_subnet_calculator")
+    assert response.status_code == 401
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["code"] == "unauthorized"
+
+
+def test_download_with_a_key_returns_the_script(client, auth):
+    response = client.get("/download/cidr_subnet_calculator", headers=auth)
+    assert response.status_code == 200
+    assert b"ipaddress" in response.data
+
+
+def test_tool_page_does_not_contain_the_source(client):
+    response = client.get("/tool/cidr_subnet_calculator")
+    assert response.status_code == 200
+    body = response.get_data(as_text=True)
+    assert "ipaddress.ip_network" not in body
+    assert "usable = total - 2" not in body
+    assert "language-python" not in body
+    assert "/download/" not in body
+
+
+def test_index_does_not_link_to_source(client):
+    body = client.get("/").get_data(as_text=True)
+    assert "/download/" not in body
+
+
+def test_tools_listing_carries_no_source_or_paths(client):
+    body = str(client.get("/api/tools").get_json())
+    assert "data/scripts" not in body
+    assert "def main" not in body
+
+
+# ---------------------------------------------------------------- hackerone header
+def test_handle_is_echoed_and_written_to_the_run_record(client, auth, monkeypatch, capsys):
+    from app import runner
+
+    seen = {}
+
+    def fake_run(script_path, args=None, **kwargs):
+        seen["handle"] = kwargs.get("hackerone_handle")
+        return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={
+            "program": PROGRAM,
+            "scope_entry": SCOPE_HOST,
+            "args": [SCOPE_HOST],
+            "hackerone_handle": "nour",
+        },
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.get_json()["hackerone_handle"] == "nour"
+    assert seen["handle"] == "nour"
+    assert '"hackerone_handle": "nour"' in capsys.readouterr().err
+
+
+def test_handle_falls_back_to_the_environment(client, auth, monkeypatch):
+    from app import runner
+
+    monkeypatch.setenv("ARSENAL_HACKERONE_HANDLE", "from-config")
+    seen = {}
+
+    def fake_run(script_path, args=None, **kwargs):
+        seen["handle"] = kwargs.get("hackerone_handle")
+        return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": PROGRAM, "scope_entry": SCOPE_HOST, "args": [SCOPE_HOST]},
+        headers=auth,
+    )
+    assert response.status_code == 200
+    assert seen["handle"] == "from-config"
+
+
+def test_no_handle_sends_nothing(client, auth, monkeypatch):
+    from app import runner
+
+    seen = {}
+
+    def fake_run(script_path, args=None, **kwargs):
+        seen["handle"] = kwargs.get("hackerone_handle")
+        return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": PROGRAM, "scope_entry": SCOPE_HOST, "args": [SCOPE_HOST]},
+        headers=auth,
+    )
+    assert response.status_code == 200
+    assert seen["handle"] is None
+    assert response.get_json()["hackerone_handle"] is None
+
+
+def test_invalid_handle_is_refused(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={
+            "program": PROGRAM,
+            "scope_entry": SCOPE_HOST,
+            "args": [SCOPE_HOST],
+            "hackerone_handle": "bad handle",
+        },
+        headers=auth,
+    )
+    assert response.status_code == 400
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["detail"]["reason"] == "invalid_handle"
