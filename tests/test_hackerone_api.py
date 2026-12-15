@@ -66,7 +66,11 @@ class _FakeRequests:
         self.calls = 0
 
     def get(self, *args, **kwargs):
+        url = str(args[0] if args else kwargs.get("url", ""))
         self.calls += 1
+        if "scope_exclusions" in url:
+            # a program's own exclusions are a separate call, empty by default
+            return _Response()
         response = self.responses.pop(0) if self.responses else _Response()
         if isinstance(response, Exception):
             raise response
@@ -107,7 +111,8 @@ def test_lookup_returns_a_scope(monkeypatch):
     )
     scope = fetch_program_scope("example-program", "user", "token")
     assert [asset.label for asset in scope.assets] == ["api.example.com"]
-    assert fake.calls == 1
+    # one call for the structured scope, one for the program's exclusions
+    assert fake.calls == 2
 
 
 def test_second_lookup_comes_from_the_cache(monkeypatch):
@@ -133,7 +138,7 @@ def test_second_lookup_comes_from_the_cache(monkeypatch):
     fetch_program_scope("example-program", "user", "token")
     fetch_program_scope("example-program", "user", "token")
     fetch_program_scope("example-program", "user", "token")
-    assert fake.calls == 1
+    assert fake.calls == 2
 
 
 def test_cache_is_per_account(monkeypatch):
@@ -170,7 +175,7 @@ def test_cache_is_per_account(monkeypatch):
     )
     first = fetch_program_scope("example-program", "user-a", "token")
     second = fetch_program_scope("example-program", "user-b", "token")
-    assert fake.calls == 2
+    assert fake.calls == 4
     assert first.assets[0].label != second.assets[0].label
 
 
@@ -242,7 +247,7 @@ def test_pagination_follows_the_next_link(monkeypatch):
         ),
     )
     scope = fetch_program_scope("example-program", "user", "token")
-    assert fake.calls == 2
+    assert fake.calls == 3
     assert {asset.label for asset in scope.assets} == {"a.example.com", "b.example.com"}
 
 

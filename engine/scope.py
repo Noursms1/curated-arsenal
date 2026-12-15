@@ -85,6 +85,12 @@ class Authorization:
     attested_by: Optional[str] = None
     verified_against: Optional[str] = None
     rate_limit_per_minute: int = DEFAULT_RATE_LIMIT
+    # Which asset the target matched and what the program said about it, so a
+    # result is always attributable to a program and its rules.
+    asset: Optional[Dict[str, Any]] = None
+    # "program" when the caller's selected program drove the check, so nothing
+    # can be mistaken for a looser path.
+    scope_mode: Optional[str] = None
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -97,6 +103,8 @@ class Authorization:
             "source": self.source,
             "scope_stored_at": self.scope_stored_at,
             "attested_by": self.attested_by,
+            "scope_mode": self.scope_mode,
+            "asset": self.asset,
         }
 
 

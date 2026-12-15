@@ -239,6 +239,8 @@ def test_authorized_target_records_the_program(client, auth, monkeypatch):
         "source": "manual",
         "scope_stored_at": "2026-12-15T12:00:00.000Z",
         "attested_by": None,
+        "scope_mode": None,
+        "asset": None,
     }
     assert payload["result"]["parsed"]["subdomains"] == ["a.%s" % SCOPE_HOST]
 

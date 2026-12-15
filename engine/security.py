@@ -152,6 +152,7 @@ class ApiCall:
         declared_entry: Optional[Any] = None,
         hackerone: Optional[Any] = None,
         allow_attested: bool = False,
+        strict: bool = False,
     ) -> Authorization:
         """Check the target under a program, then apply that program's limit.
 
@@ -173,6 +174,7 @@ class ApiCall:
                 self.key_label,
                 hackerone=hackerone,
                 allow_attested=allow_attested,
+                strict=strict,
             )
         except ScopeDenied as denied:
             # A missing or malformed declaration is a bad request; a target that
@@ -181,6 +183,7 @@ class ApiCall:
                 "scope_entry_required",
                 "invalid_scope_entry",
                 "invalid_program",
+                "program_scope_required",
             )
             if denied.reason in ("hackerone_unavailable", "hackerone_credentials_rejected"):
                 raise ApiDenied(

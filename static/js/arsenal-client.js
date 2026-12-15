@@ -78,8 +78,33 @@
         sessionStorage.removeItem(H1_TOKEN);
     }
 
+    /* Routes that run a tool and check a scope. When a program is selected in
+     * the panel, every one of them carries that handle and asks the server for
+     * the strict path, so the server decides and the panel cannot loosen it. */
+    const SCOPED_ROUTES = ["/api/run_tool/", "/api/workflow/recon", "/api/smart_scan"];
+
+    function applySelectedProgram(url, settings) {
+        const program = currentProgram();
+        if (!program || !program.handle || typeof settings.body !== "string") {
+            return settings;
+        }
+        if (!SCOPED_ROUTES.some(function (route) { return url.indexOf(route) === 0; })) {
+            return settings;
+        }
+        let body;
+        try {
+            body = JSON.parse(settings.body);
+        } catch (error) {
+            return settings;
+        }
+        body.program = program.handle;
+        body.scope_mode = "program";
+        settings.body = JSON.stringify(body);
+        return settings;
+    }
+
     async function arsenalFetch(url, options) {
-        const settings = Object.assign({}, options || {});
+        const settings = applySelectedProgram(url, Object.assign({}, options || {}));
         const headers = Object.assign({ "Content-Type": "application/json" }, settings.headers || {});
         const key = getKey();
         if (key) {

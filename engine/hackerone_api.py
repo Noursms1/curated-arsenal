@@ -58,12 +58,22 @@ class HackerOneUnavailable(HackerOneError):
     """HackerOne could not be reached, or the program is not visible to us."""
 
 
+class HackerOneNotFound(HackerOneUnavailable):
+    """HackerOne answered 404 for a resource this account cannot see."""
+
+
 @dataclass(frozen=True)
 class ProgramScope:
     program: str
     assets: List[Asset] = field(default_factory=list)
     out_of_scope: List[Asset] = field(default_factory=list)
     fetched_at: str = ""
+    # asset label -> the fields HackerOne sent for it, so a result can say which
+    # asset it matched and whether that asset pays a bounty or accepts reports.
+    details: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+
+    def detail_for(self, label: str) -> Dict[str, Any]:
+        return dict(self.details.get(label) or {})
 
     def as_summary(self) -> Dict[str, Any]:
         return {
@@ -183,8 +193,17 @@ def credentials_present(username: Optional[str], token: Optional[str]) -> bool:
 
 def parse_assets(payload: Dict[str, Any]) -> Tuple[List[Asset], List[Asset]]:
     """Split a structured_scopes page into in-scope and out-of-scope assets."""
+    in_scope, out_of_scope, _ = parse_assets_detailed(payload)
+    return in_scope, out_of_scope
+
+
+def parse_assets_detailed(
+    payload: Dict[str, Any]
+) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]]]:
+    """The assets plus, per asset, the fields HackerOne sent for it."""
     in_scope: List[Asset] = []
     out_of_scope: List[Asset] = []
+    details: Dict[str, Dict[str, Any]] = {}
     for item in payload.get("data", []) or []:
         attributes = item.get("attributes", {}) or {}
         raw_type = str(attributes.get("asset_type") or "").upper()
@@ -212,7 +231,15 @@ def parse_assets(payload: Dict[str, Any]) -> Tuple[List[Asset], List[Asset]]:
         target = in_scope if attributes.get("eligible_for_submission") is not False else out_of_scope
         if all(existing.label != asset.label for existing in target):
             target.append(asset)
-    return in_scope, out_of_scope
+        details[asset.label] = {
+            "identifier": identifier,
+            "type": raw_type,
+            "eligible_for_bounty": attributes.get("eligible_for_bounty"),
+            "eligible_for_submission": attributes.get("eligible_for_submission"),
+            "max_severity": attributes.get("max_severity"),
+            "instruction": attributes.get("instruction"),
+        }
+    return in_scope, out_of_scope, details
 
 
 ME_PATH = "/hackers/me"
@@ -278,7 +305,7 @@ def _json(response) -> Dict[str, Any]:
     if status in (401, 403):
         raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
     if status == 404:
-        raise HackerOneUnavailable(
+        raise HackerOneNotFound(
             "HackerOne has no such program for this account, or the account is not a member of it."
         )
     if status >= 400:
@@ -427,6 +454,7 @@ def fetch_program_scope(
     url = API_ROOT + SCOPES_PATH % program
     assets: List[Asset] = []
     excluded: List[Asset] = []
+    details: Dict[str, Dict[str, Any]] = {}
     for page in range(1, MAX_PAGES + 1):
         try:
             response = requests.get(
@@ -452,11 +480,34 @@ def fetch_program_scope(
             payload = response.json()
         except ValueError:
             raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
-        page_assets, page_excluded = parse_assets(payload)
+        page_assets, page_excluded, page_details = parse_assets_detailed(payload)
         assets.extend(page_assets)
         excluded.extend(page_excluded)
+        details.update(page_details)
         if not (payload.get("links") or {}).get("next"):
             break
+    # The program's own exclusions are part of its scope. A program with none is
+    # not an error; a failure to read them is, because a check that ignores them
+    # would allow a target the program lists as out of scope.
+    try:
+        exclusion_payload = _json(
+            _get(
+                API_ROOT + SCOPES_PATH.replace("structured_scopes", "scope_exclusions") % program,
+                username,
+                token,
+                {"page[number]": 1, "page[size]": PAGE_SIZE},
+                timeout,
+            )
+        )
+        _, page_excluded, exclusion_details = parse_assets_detailed(exclusion_payload)
+        for asset in page_excluded:
+            if all(existing.label != asset.label for existing in excluded):
+                excluded.append(asset)
+        for label, detail in exclusion_details.items():
+            details.setdefault(label, detail)
+    except HackerOneNotFound:
+        pass
+
     if not assets:
         raise HackerOneUnavailable(
             "HackerOne returned no host assets this app can scan for that program."
@@ -466,6 +517,7 @@ def fetch_program_scope(
         assets=assets,
         out_of_scope=excluded,
         fetched_at=contract.isoformat(contract.utc_now()),
+        details=details,
     )
     if use_cache:
         CACHE.set(key, scope)

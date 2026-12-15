@@ -178,6 +178,31 @@ never reaches it: the gate answers `401` first.
 The token is never stored, logged or echoed. Only the username HackerOne returns
 appears in the response.
 
+### Running inside a selected program
+
+Add `"scope_mode": "program"` and `"program": "<handle>"` to a tool, workflow or
+smart-scan request, which is what the panel does when a program is selected. The
+server then takes the strict path:
+
+- the program's scope is fetched from HackerOne for that request, including the
+  program's own scope exclusions
+- a target that matches no in-scope asset is refused with `403` and a message
+  naming the target, the program and how many in-scope assets were checked
+- a target the program lists as out of scope is refused with the asset that
+  excludes it named
+- if the scope cannot be fetched, the request is refused with `502`. There is no
+  fallback to a committed scope file or to an attestation: a selected program
+  means that program's fetched scope or nothing
+- no credentials at all is refused with `400` and reason
+  `program_scope_required`
+
+The response's `authorization` then carries `scope_mode: "program"` and an
+`asset` object with `identifier`, `type`, `eligible_for_bounty`,
+`eligible_for_submission` and `max_severity`, and the run record carries the
+same. Every result is attributable to a program and the asset it matched.
+
+Without `scope_mode`, the paths below are unchanged.
+
 ## Engagements: verified_hackerone, verified or attested
 
 A scan names a program and, optionally, the in-scope entry it runs under. Three

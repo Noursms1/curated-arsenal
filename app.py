@@ -191,6 +191,17 @@ def _hackerone_lookup():
     return lookup
 
 
+def _scope_mode(body: Dict[str, Any]) -> str:
+    """How the caller wants the scope decided.
+
+    "program" means a program is selected in the panel: the target must match
+    that program's scope as HackerOne returns it for this request, and nothing
+    else is acceptable. Anything else keeps the existing paths.
+    """
+    value = str(body.get("scope_mode") or "").strip().lower()
+    return "program" if value == "program" else "standard"
+
+
 def _allow_attested(body: Dict[str, Any]) -> bool:
     value = body.get("allow_attested")
     if isinstance(value, bool):
@@ -231,7 +242,11 @@ def _record(
         target=target,
         status=status,
         http_status=http_status,
-        extra={"hackerone_handle": hackerone_handle},
+        extra={
+            "hackerone_handle": hackerone_handle,
+            "scope_mode": authorization.scope_mode if authorization else None,
+            "asset": authorization.asset if authorization else None,
+        },
     )
 
 
@@ -426,8 +441,9 @@ def api_run_tool(tool_id: str):
         program = _require_program(body, targets)
         lookup = _hackerone_lookup()
         allow_attested = _allow_attested(body)
+        strict = _scope_mode(body) == "program"
         for target in targets:
-            call.authorize(program, target, declared, lookup, allow_attested)
+            call.authorize(program, target, declared, lookup, allow_attested, strict)
 
     handle = _hackerone_handle(body)
     result = _run_one(tool, argv, handle)
@@ -489,7 +505,8 @@ def api_workflow_recon():
     program = _require_program(body, [target])
     lookup = _hackerone_lookup()
     allow_attested = _allow_attested(body)
-    call.authorize(program, target, _declared_entry(body), lookup, allow_attested)
+    strict = _scope_mode(body) == "program"
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
 
     subenum = _group_canonical("subdomain_enumeration")
     if subenum is None:
@@ -512,7 +529,12 @@ def api_workflow_recon():
         for subdomain in [str(item) for item in discovered][:3]:
             try:
                 call.authorize(
-                    program, subdomain, _declared_entry(body), lookup, allow_attested
+                    program,
+                    subdomain,
+                    _declared_entry(body),
+                    lookup,
+                    allow_attested,
+                    strict,
                 )
             except ApiDenied as denied:
                 skipped.append({"target": subdomain, "reason": denied.detail.get("reason")})
@@ -543,7 +565,8 @@ def api_smart_scan():
     program = _require_program(body, [target])
     lookup = _hackerone_lookup()
     allow_attested = _allow_attested(body)
-    call.authorize(program, target, _declared_entry(body), lookup, allow_attested)
+    strict = _scope_mode(body) == "program"
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
 
     plans = scan_planner.plan_for_target(target, registry().public_tools())
     if not plans:

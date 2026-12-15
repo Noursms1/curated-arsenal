@@ -258,6 +258,7 @@ class EngagementStore:
         attested_by: Optional[str] = None,
         hackerone: Optional[Any] = None,
         allow_attested: bool = False,
+        strict: bool = False,
     ) -> Authorization:
         """Decide whether a target may be scanned under a program.
 
@@ -277,6 +278,20 @@ class EngagementStore:
         except EngagementError as exc:
             raise ScopeDenied("invalid_program", str(exc))
         host = extract_host(target)
+
+        if strict:
+            # A caller that selected a program gets that program's fetched scope
+            # or nothing. No scope file, no declaration, no fallback: this is the
+            # one path where a fallback could let a target through that the
+            # program does not allow.
+            if hackerone is None:
+                raise ScopeDenied(
+                    "program_scope_required",
+                    "A program is selected, so its scope has to come from HackerOne "
+                    "for this request. Send HackerOne API credentials, or clear the "
+                    "program selection to use another path.",
+                )
+            return self._authorize_hackerone(handle, host, hackerone, strict=True)
 
         if hackerone is not None:
             return self._authorize_hackerone(handle, host, hackerone)
@@ -326,24 +341,38 @@ class EngagementStore:
             rate_limit_per_minute=engagement.rate_limit_per_minute,
         )
 
-    def _authorize_hackerone(self, program: str, host: str, hackerone: Any) -> Authorization:
+    def _authorize_hackerone(
+        self, program: str, host: str, hackerone: Any, strict: bool = False
+    ) -> Authorization:
         """Match the target against the scope HackerOne returns for this program."""
         try:
             scope = hackerone(program)
         except Exception as exc:  # HackerOneError, or anything the lookup raises
             message = str(exc) or "HackerOne could not confirm the scope for this program."
             raise ScopeDenied(_hackerone_reason(exc, message), message)
-        if first_match(scope.out_of_scope, host) is not None:
+        excluded = first_match(scope.out_of_scope, host)
+        if excluded is not None:
+            detail = scope.detail_for(excluded.label) if hasattr(scope, "detail_for") else {}
             raise ScopeDenied(
                 "out_of_scope",
-                "HackerOne lists this target as out of scope for the program.",
+                "Target '%s' is out of scope for program '%s': asset '%s' (%s) is "
+                "listed out of scope."
+                % (
+                    host,
+                    program,
+                    detail.get("identifier") or excluded.label,
+                    detail.get("type") or excluded.kind,
+                ),
             )
         asset = first_match(scope.assets, host)
         if asset is None:
             raise ScopeDenied(
                 "not_in_scope",
-                "Target does not match any in-scope asset HackerOne returns for this program.",
+                "Target '%s' matches none of the %d in-scope assets HackerOne returns "
+                "for program '%s'."
+                % (host, len(scope.assets), program),
             )
+        detail = scope.detail_for(asset.label) if hasattr(scope, "detail_for") else {}
         return Authorization(
             program=program,
             program_name=program,
@@ -353,6 +382,14 @@ class EngagementStore:
             source="hackerone_api",
             scope_stored_at=scope.fetched_at,
             verified_against="api.hackerone.com",
+            scope_mode="program" if strict else None,
+            asset={
+                "identifier": detail.get("identifier") or asset.label,
+                "type": detail.get("type") or asset.kind,
+                "eligible_for_bounty": detail.get("eligible_for_bounty"),
+                "eligible_for_submission": detail.get("eligible_for_submission"),
+                "max_severity": detail.get("max_severity"),
+            },
             rate_limit_per_minute=DEFAULT_RATE_LIMIT,
         )
 

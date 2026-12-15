@@ -61,6 +61,15 @@ declares an entry, the declaration must agree with the stored scope, or the
 request is refused with `declaration_mismatch`. This is the strict path when you
 want the scope in the repository and no live call.
 
+**A selected program is strict.** When a request says `scope_mode: "program"`,
+the target must match the scope HackerOne returns for that program in that
+request, exclusions included. If the scope cannot be fetched the scan is
+refused; there is no fallback to a committed file or to an attestation, because
+a fallback is the one way a selection could end up scanning something the
+program does not allow. The refusal names the target, the program and the rule
+it hit, and the result carries the program handle and the matched asset with its
+eligibility.
+
 **attested** - only when the caller asks for it. The caller must name the entry
 it is scanning under (`scope_entry`), the target must match that declaration,
 and the run record stores the program handle, the declared entry and the
