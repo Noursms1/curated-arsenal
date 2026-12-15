@@ -161,3 +161,8 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings .h1-instruction { margin-top: 4px; color: #8b949e; font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 .h1-settings .h1-exclusions { margin: 0 0 6px 16px; padding: 0; font-size: 11px; color: #ff7b72; }
 .h1-settings pre.h1-policy { margin: 4px 0 6px 0; padding: 8px; max-height: 220px; overflow: auto; background: #000; border: 1px solid #30363d; border-radius: 4px; font-size: 11px; line-height: 1.5; color: #c9d1d9; white-space: pre-wrap; }
+.h1-settings details.h1-scope-block { margin: 6px 0; border: 1px solid #21262d; border-radius: 4px; padding: 4px 8px; background: #0d1117; }
+.h1-settings details.h1-scope-block > summary { cursor: pointer; font-size: 12px; color: #00ffcc; padding: 4px 0; }
+.h1-settings details.h1-scope-block > summary.h1-out { color: #ff7b72; }
+.h1-settings .h1-filter { display: block; font-size: 11px; color: #8b949e; margin: 2px 0 6px 0; }
+.h1-settings .h1-filter input { display: inline; width: auto; margin: 0 4px 0 0; vertical-align: middle; }

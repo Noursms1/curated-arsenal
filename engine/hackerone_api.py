@@ -370,8 +370,25 @@ def fetch_program_detail(
         return cached  # type: ignore[return-value]
 
     base = API_ROOT + PROGRAMS_PATH + "/" + handle
-    program_payload = _json(_get(base, username, token, timeout=timeout))
-    program_attributes = _attributes(program_payload.get("data"))
+    # The program's own record is a convenience: its name, state and policy. The
+    # scope is what a scan is checked against, so a program record HackerOne will
+    # not serve must not stop the scope from loading, and must not be reported as
+    # a failure when the scope did load.
+    program_attributes: Dict[str, Any] = {}
+    details_available = True
+    details_error: Optional[str] = None
+    try:
+        program_payload = _json(_get(base, username, token, timeout=timeout))
+        program_attributes = _attributes(program_payload.get("data"))
+    except HackerOneError as exc:
+        details_available = False
+        details_error = (
+            "hackerone_credentials_rejected"
+            if isinstance(exc, HackerOneCredentialsRejected)
+            else "hackerone_unavailable"
+        )
+        if isinstance(exc, HackerOneCredentialsRejected):
+            raise
     program = _present(program_attributes, PROGRAM_FIELDS)
     policy = program_attributes.get("policy")
     policy_text = policy if isinstance(policy, str) else ""
@@ -417,6 +434,8 @@ def fetch_program_detail(
         "open_scope": program.get("open_scope"),
         "policy": policy_text or None,
         "policy_truncated": policy_truncated,
+        "details_available": details_available,
+        "details_error": details_error,
         "assets": assets,
         "exclusions": exclusions,
         "response_keys": sorted(set(program_attributes.keys()) | set(asset_keys)),

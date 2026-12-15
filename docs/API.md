@@ -291,6 +291,9 @@ its structured scope, its scope exclusions and its policy:
 - `policy`: the program's rules as written, as text. Nothing parses it
 - `exclusions`: the out-of-scope assets, when the program has any
 - `asset_keys`, `exclusion_keys`, `response_keys`: what the response contained
+- `details_available`: false when HackerOne would not serve the program's own
+  record (name, state, policy) while its scope did load. The scope is what a
+  scan is checked against, so this is a note, not a failure
 
 There is no rate-limit field in the hacker API. Where a program sets a limit it
 is prose inside `policy` or an asset's `instruction`, and it is shown as written.

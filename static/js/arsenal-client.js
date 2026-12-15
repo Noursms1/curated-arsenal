@@ -591,6 +591,13 @@
                 programSearch.disabled = true;
                 return;
             }
+            knownHandles = programs
+                .map(function (program) {
+                    return String(program.handle || "").toLowerCase();
+                })
+                .filter(function (handle) {
+                    return Boolean(handle);
+                });
             programOptions.innerHTML = programs
                 .map(function (program) {
                     const label = (program.name || program.handle) + " (" + program.handle + ")";
@@ -616,12 +623,45 @@
             );
         };
 
+        /* One summary line, the table behind a tap, and bounty-eligible assets
+         * only by default: on a phone the full table was unreadable. */
+        let knownHandles = [];
+
+        const countAssets = function (detail) {
+            const assets = detail.assets || [];
+            const bounty = assets.filter(function (asset) {
+                return asset.eligible_for_bounty === true;
+            }).length;
+            return { total: assets.length, bounty: bounty, other: assets.length - bounty };
+        };
+
+        const assetRow = function (asset) {
+            const eligibility = eligibilityText(asset);
+            const instruction = asset.instruction
+                ? '<div class="h1-instruction">' + esc(asset.instruction) + "</div>"
+                : "";
+            return (
+                '<tr data-bounty="' +
+                (asset.eligible_for_bounty === true ? "yes" : "no") +
+                '"><td><code>' +
+                esc(asset.asset_identifier) +
+                "</code></td><td>" +
+                esc(asset.asset_type || "") +
+                "</td><td>" +
+                esc(eligibility) +
+                instruction +
+                "</td></tr>"
+            );
+        };
+
         const renderProgramDetail = function (detail) {
             if (!detail) {
                 programDetail.innerHTML = "";
                 return;
             }
+            const counts = countAssets(detail);
             const parts = [];
+
             const header = [];
             if (detail.name) {
                 header.push(esc(detail.name));
@@ -629,48 +669,47 @@
             if (detail.handle) {
                 header.push("<code>" + esc(detail.handle) + "</code>");
             }
-            if (detail.state) {
-                header.push("state: " + esc(detail.state));
-            }
-            if (detail.submission_state) {
-                header.push("submissions: " + esc(detail.submission_state));
-            }
-            if (detail.offers_bounties !== undefined && detail.offers_bounties !== null) {
-                header.push(detail.offers_bounties ? "pays bounties" : "no bounties");
+            if (detail.offers_bounties === true) {
+                header.push("pays bounties");
+            } else if (detail.offers_bounties === false) {
+                header.push("no bounties");
             }
             parts.push('<p class="h1-program-title">' + header.join(" \u00b7 ") + "</p>");
 
-            const assets = detail.assets || [];
-            if (assets.length) {
-                const rows = assets
-                    .map(function (asset) {
-                        const eligibility = eligibilityText(asset);
-                        const instruction = asset.instruction
-                            ? '<div class="h1-instruction">' + esc(asset.instruction) + "</div>"
-                            : "";
-                        return (
-                            "<tr><td><code>" +
-                            esc(asset.asset_identifier) +
-                            "</code></td><td>" +
-                            esc(asset.asset_type || "") +
-                            "</td><td>" +
-                            esc(eligibility) +
-                            instruction +
-                            "</td></tr>"
-                        );
-                    })
-                    .join("");
+            if (detail.details_available === false && counts.total) {
                 parts.push(
-                    '<table class="h1-scope"><thead><tr><th>Asset</th><th>Type</th>' +
+                    '<p class="h1-hint">HackerOne did not return this program\'s own ' +
+                        "record (name, state, policy), but its scope loaded, so the assets " +
+                        "below are the ones a scan is checked against.</p>"
+                );
+            }
+
+            if (counts.total) {
+                const summary =
+                    counts.total +
+                    (counts.total === 1 ? " asset" : " assets") +
+                    ", " +
+                    counts.bounty +
+                    " bounty eligible, " +
+                    counts.other +
+                    " not";
+                const rows = detail.assets.map(assetRow).join("");
+                parts.push(
+                    '<details class="h1-scope-block"><summary>' +
+                        esc(summary) +
+                        "</summary>" +
+                        '<label class="h1-filter"><input type="checkbox" id="h1-bounty-only" checked /> ' +
+                        "bounty eligible only</label>" +
+                        '<table class="h1-scope"><thead><tr><th>Asset</th><th>Type</th>' +
                         "<th>Eligibility</th></tr></thead><tbody>" +
                         rows +
-                        "</tbody></table>"
+                        "</tbody></table></details>"
                 );
             } else {
                 const keys = (detail.asset_keys || []).join(", ") || "none";
                 parts.push(
-                    '<p class="h1-hint">HackerOne returned no structured scope for this program. ' +
-                        "Asset field names it sent: " +
+                    '<p class="h1-hint">HackerOne returned no structured scope for this ' +
+                        "program. Asset field names it sent: " +
                         esc(keys) +
                         ".</p>"
                 );
@@ -686,23 +725,29 @@
                     })
                     .join("");
                 parts.push(
-                    "<p class=\"h1-sub\">Out of scope</p><ul class=\"h1-exclusions\">" + list + "</ul>"
+                    '<details class="h1-scope-block"><summary class="h1-out">' +
+                        exclusions.length +
+                        " out of scope</summary><ul class=\"h1-exclusions\">" +
+                        list +
+                        "</ul></details>"
                 );
             }
 
             if (detail.policy) {
                 parts.push(
-                    '<p class="h1-sub">Program policy, as the program wrote it (prose, not parsed)</p>' +
+                    '<details class="h1-scope-block"><summary>Program policy</summary>' +
+                        '<p class="h1-hint">As the program wrote it. Prose, not parsed.</p>' +
                         '<pre class="h1-policy">' +
                         esc(detail.policy) +
                         "</pre>" +
                         (detail.policy_truncated
                             ? '<p class="h1-hint">Truncated for display.</p>'
-                            : "")
+                            : "") +
+                        "</details>"
                 );
             } else {
                 parts.push(
-                    '<p class="h1-hint">HackerOne sent no policy text for this program.</p>'
+                    '<p class="h1-hint">This program did not publish a policy.</p>'
                 );
             }
             parts.push(
@@ -710,6 +755,19 @@
                     "The scope above is what a scan of a target in this program is checked against.</p>"
             );
             programDetail.innerHTML = parts.join("");
+
+            const toggle = document.getElementById("h1-bounty-only");
+            if (toggle) {
+                const apply = function () {
+                    const rows = programDetail.querySelectorAll("table.h1-scope tbody tr");
+                    Array.prototype.forEach.call(rows, function (row) {
+                        const eligible = row.getAttribute("data-bounty") === "yes";
+                        row.style.display = toggle.checked && !eligible ? "none" : "";
+                    });
+                };
+                toggle.addEventListener("change", apply);
+                apply();
+            }
         };
 
         programSearch.addEventListener("change", async function () {
@@ -717,7 +775,15 @@
             if (!handle) {
                 return;
             }
+            if (knownHandles.length && knownHandles.indexOf(handle.toLowerCase()) === -1) {
+                paint(
+                    programsStatus,
+                    warn("Pick one of your programs from the list. '" + handle + "' is not one of them.")
+                );
+                return;
+            }
             rememberProgram(null);
+            programDetail.innerHTML = "";
             paint(programsStatus, { state: "checking", message: "reading " + handle + "..." });
             let response;
             try {
@@ -738,16 +804,26 @@
             if (!response.ok) {
                 const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
                 const message = (data.error && data.error.message) || "HTTP " + response.status;
-                paint(programsStatus, bad("HackerOne could not open " + handle + ": " + message + (reason ? " [" + reason + "]" : "")));
+                programDetail.innerHTML = "";
+                paint(
+                    programsStatus,
+                    bad("HackerOne could not open " + handle + ": " + message + (reason ? " [" + reason + "]" : ""))
+                );
                 return;
             }
             const detail = data.result || {};
             rememberProgram(detail);
             renderProgramDetail(detail);
-            const count = (detail.assets || []).length;
+            const counts = countAssets(detail);
             paint(
                 programsStatus,
-                ok(handle + ": " + count + (count === 1 ? " in-scope asset" : " in-scope assets"))
+                ok(
+                    handle +
+                        ": " +
+                        counts.total +
+                        (counts.total === 1 ? " in-scope asset" : " in-scope assets") +
+                        (counts.bounty ? " (" + counts.bounty + " bounty eligible)" : "")
+                )
             );
         });
 

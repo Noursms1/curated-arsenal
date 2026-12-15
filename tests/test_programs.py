@@ -107,4 +107,76 @@ def test_panel_renders_only_present_fields_and_says_where_findings_come_from():
     assert "HackerOne returned no programs for this account" in js
     assert "Asset field names it sent" in js
     assert "Findings come from the tool you run, not from HackerOne" in js
-    assert "prose, not parsed" in js
+    assert "Prose, not parsed" in js
+    # collapsed by default, bounty-eligible only, and no banner beside content
+    assert 'class=\"h1-scope-block\"><summary>' in js
+    assert 'id=\"h1-bounty-only\" checked' in js
+    assert "This program did not publish a policy." in js
+    assert "programDetail.innerHTML = \"\";" in js
+    assert "Pick one of your programs from the list" in js
+
+
+def test_a_program_record_that_fails_does_not_hide_a_scope_that_loaded(monkeypatch):
+    """The program resource is a convenience; the scope is what a scan is checked against."""
+    from engine import hackerone_api
+
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/structured_scopes"):
+            return Response(
+                200,
+                {
+                    "data": [
+                        {
+                            "attributes": {
+                                "asset_type": "DOMAIN",
+                                "asset_identifier": "api.acme.test",
+                                "eligible_for_bounty": True,
+                                "eligible_for_submission": True,
+                                "max_severity": "critical",
+                            }
+                        }
+                    ]
+                },
+            )
+        if url.endswith("/scope_exclusions"):
+            return Response(200, {"data": []})
+        return Response(404, {"errors": [{"status": 404}]})
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    hackerone_api.CACHE.clear()
+    detail = hackerone_api.fetch_program_detail("acme", "user", "token")
+    assert detail["details_available"] is False
+    assert detail["details_error"] == "hackerone_unavailable"
+    assert [asset["asset_identifier"] for asset in detail["assets"]] == ["api.acme.test"]
+    assert detail["policy"] is None
+
+
+def test_a_refused_token_still_fails_the_whole_lookup(monkeypatch):
+    from engine import hackerone_api
+
+    class Response:
+        status_code = 401
+
+        def json(self):
+            return {}
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Response())
+    hackerone_api.CACHE.clear()
+    try:
+        hackerone_api.fetch_program_detail("acme", "user", "token")
+    except hackerone_api.HackerOneCredentialsRejected:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("a refused token must not be treated as a missing record")
