@@ -40,7 +40,7 @@
       "label": "live-stage2",
       "sha256": "6982042d1f87a849496562e5e6569218f28cf6e75657a8d5b72361e3a81a2646",
       "created_at": "2026-12-15T23:35:43.161Z",
-      "revoked": false,
+      "revoked": true,
       "note": "temporary: live stage 2 verification, revoked next commit"
     }
   ]
