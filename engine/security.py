@@ -1,0 +1,350 @@
+# -*- coding: utf-8 -*-
+"""Access control for every route that can start a tool.
+
+Three gates, in order, and all of them fail closed:
+
+  1. A per-caller key in the X-Arsenal-Key header (or a Bearer token),
+     checked against the hashes committed in config/api_keys.json
+     (engine.keys). An unknown or revoked key is refused, and a key file with
+     no active key answers 503 and runs nothing, so a misconfigured deploy is
+     closed rather than open.
+
+  2. A per-caller sliding-window rate limit. Tool routes are limited per
+     caller and, once a program resolves, per program as well, because
+     programs differ in how much automated traffic they allow.
+
+  3. Scope: the caller names a program and the target must match an entry
+     stored for that program (engine.engagements). Routes call
+     ApiCall.authorize(program, target) before any tool starts.
+
+Denials never echo the secret and never list stored scope entries.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import datetime
+from functools import wraps
+from typing import Any, Callable, Deque, Dict, Optional, Set, Tuple
+
+from flask import g, jsonify, request
+
+from . import contract
+from .engagements import EngagementStore
+from .keys import KeyStore
+from .scope import Authorization, ScopeDenied, ScopeError
+
+API_KEY_HEADER = "X-Arsenal-Key"
+GLOBAL_LIMIT_ENV = "ARSENAL_RATE_LIMIT_PER_MINUTE"
+DEFAULT_GLOBAL_LIMIT = 12
+WINDOW_SECONDS = 60
+
+
+class ApiDenied(Exception):
+    """A request that must not proceed. Carries the response to send."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        http_status: int,
+        detail: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.http_status = http_status
+        self.detail = detail or {}
+        self.headers = headers or {}
+
+
+def _hash_caller(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
+
+
+def client_ip() -> str:
+    """Best-effort caller address. Only used to bucket unauthenticated routes."""
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64] or "unknown"
+    return (request.remote_addr or "unknown")[:64]
+
+
+def global_limit() -> int:
+    raw = os.environ.get(GLOBAL_LIMIT_ENV, "")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_GLOBAL_LIMIT
+    return value if value >= 1 else DEFAULT_GLOBAL_LIMIT
+
+
+class RateLimiter:
+    """Sliding-window counter, in memory, per process.
+
+    Serverless instances do not share this state, so the limit is a guard
+    rail rather than a hard quota across the fleet. It stops one caller from
+    hammering one instance, which is what an open scanning service needs
+    first.
+    """
+
+    def __init__(self, window_seconds: int = WINDOW_SECONDS, max_buckets: int = 20000):
+        self.window_seconds = window_seconds
+        self.max_buckets = max_buckets
+        self._hits: Dict[str, Deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def hit(self, bucket: str, limit: int, now: Optional[float] = None) -> Tuple[bool, int, int]:
+        """Record one hit. Returns (allowed, remaining, retry_after_seconds)."""
+        moment = time.monotonic() if now is None else now
+        cutoff = moment - self.window_seconds
+        with self._lock:
+            if len(self._hits) > self.max_buckets:
+                self._prune(cutoff)
+            hits = self._hits.setdefault(bucket, deque())
+            while hits and hits[0] <= cutoff:
+                hits.popleft()
+            if len(hits) >= limit:
+                retry_after = max(1, int(round(self.window_seconds - (moment - hits[0]))))
+                return False, 0, retry_after
+            hits.append(moment)
+            return True, max(0, limit - len(hits)), 0
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+    def _prune(self, cutoff: float) -> None:
+        stale = [key for key, hits in self._hits.items() if not hits or hits[-1] <= cutoff]
+        for key in stale:
+            self._hits.pop(key, None)
+
+
+LIMITER = RateLimiter()
+
+
+@dataclass
+class ApiCall:
+    """Per-request state shared by the route body."""
+
+    scan_id: str
+    started_at: datetime
+    caller_id: str
+    authenticated: bool
+    engagements: Optional[EngagementStore] = None
+    key_label: Optional[str] = None
+    authorization: Optional[Authorization] = None
+    tool_id: Optional[str] = None
+    tool_version: Optional[str] = None
+    fields: Dict[str, Any] = field(default_factory=dict)
+    authorized_programs: Set[str] = field(default_factory=set)
+
+    def authorize(self, program: str, target: str) -> Authorization:
+        """Check the target against the program's stored scope, then limit."""
+        if self.engagements is None:
+            raise ApiDenied(
+                "not_configured",
+                "Scope storage is unavailable on this deployment.",
+                503,
+            )
+        try:
+            authorization = self.engagements.authorize(program, target)
+        except ScopeDenied as denied:
+            raise ApiDenied(
+                "scope_denied",
+                denied.message,
+                403,
+                {"reason": denied.reason},
+            )
+        except ScopeError as exc:
+            raise ApiDenied("invalid_target", str(exc), 400, {"reason": "invalid_target"})
+        if authorization.program in self.authorized_programs:
+            # One request, one hit per program, however many targets it names.
+            self.authorization = authorization
+            return authorization
+        allowed, _remaining, retry_after = LIMITER.hit(
+            "%s|program:%s" % (self.caller_id, authorization.program),
+            authorization.rate_limit_per_minute,
+        )
+        if not allowed:
+            raise ApiDenied(
+                "rate_limited",
+                "Rate limit reached for this program. Wait before running another scan.",
+                429,
+                {
+                    "retry_after_seconds": retry_after,
+                    "limit_per_minute": authorization.rate_limit_per_minute,
+                },
+                {"Retry-After": str(retry_after)},
+            )
+        self.authorized_programs.add(authorization.program)
+        self.authorization = authorization
+        return authorization
+
+    def respond(
+        self,
+        *,
+        status: str = contract.STATUS_OK,
+        result: Any = None,
+        error: Optional[Dict[str, Any]] = None,
+        http_status: int = 200,
+        extra: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ):
+        payload = contract.envelope(
+            scan_id=self.scan_id,
+            started_at=self.started_at,
+            tool_id=self.tool_id,
+            tool_version=self.tool_version,
+            status=status,
+            result=result,
+            error=error,
+            authorization=self.authorization.as_dict() if self.authorization else None,
+            extra=extra,
+        )
+        response = jsonify(payload)
+        response.status_code = http_status
+        for name, value in (headers or {}).items():
+            response.headers[name] = value
+        return response
+
+    def deny(self, denied: ApiDenied):
+        return self.respond(
+            status=contract.status_for_http(denied.http_status),
+            error=contract.error(denied.code, denied.message, denied.detail or None),
+            http_status=denied.http_status,
+            headers=denied.headers,
+        )
+
+
+def _start_call(authenticated: bool, caller_id: str) -> ApiCall:
+    return ApiCall(
+        scan_id=contract.new_scan_id(),
+        started_at=contract.utc_now(),
+        caller_id=caller_id,
+        authenticated=authenticated,
+    )
+
+
+def _authenticate(key_store: Optional[KeyStore]) -> str:
+    """Resolve the presented key to a caller label.
+
+    Returns the caller id used for rate limiting. Fails closed: no key file, no
+    active key, an unknown key and a revoked key all stop the request.
+    """
+    if key_store is None:
+        raise ApiDenied(
+            "not_configured",
+            "Tool execution is disabled on this deployment: no API key store is configured.",
+            503,
+            {"reason": "api_key_store_missing"},
+        )
+    if not key_store.active_keys:
+        raise ApiDenied(
+            "not_configured",
+            "Tool execution is disabled on this deployment: config/api_keys.json "
+            "holds no active key. Issue one with scripts/add_key.py.",
+            503,
+            {"reason": "no_active_api_keys"},
+        )
+    supplied = request.headers.get(API_KEY_HEADER, "")
+    if not supplied:
+        header = request.headers.get("Authorization", "")
+        if header.lower().startswith("bearer "):
+            supplied = header[7:].strip()
+    if not supplied:
+        raise ApiDenied("unauthorized", "Missing API key.", 401)
+    label = key_store.lookup(supplied)
+    if label is None:
+        raise ApiDenied("unauthorized", "Unknown or revoked API key.", 401)
+    return "key:" + label
+
+
+def tool_route(
+    store_factory: Callable[[], EngagementStore],
+    key_store_factory: Callable[[], KeyStore],
+):
+    """Decorator for routes that can start a tool: key, limit, scope store."""
+
+    def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
+        @wraps(view)
+        def wrapper(*args: Any, **kwargs: Any):
+            call = _start_call(authenticated=True, caller_id="anonymous")
+            try:
+                key_store = key_store_factory()
+                call.caller_id = _authenticate(key_store)
+                call.key_label = call.caller_id.split(":", 1)[1]
+                call.engagements = store_factory()
+                allowed, _remaining, retry_after = LIMITER.hit(
+                    "%s|global" % call.caller_id, global_limit()
+                )
+                if not allowed:
+                    raise ApiDenied(
+                        "rate_limited",
+                        "Rate limit reached. Wait before sending more requests.",
+                        429,
+                        {"retry_after_seconds": retry_after, "limit_per_minute": global_limit()},
+                        {"Retry-After": str(retry_after)},
+                    )
+            except ApiDenied as denied:
+                return call.deny(denied)
+            g.api_call = call
+            try:
+                return view(*args, **kwargs)
+            except ApiDenied as denied:
+                return call.deny(denied)
+
+        return wrapper
+
+    return decorator
+
+
+def open_route(limit: Optional[int] = None):
+    """Decorator for routes that never start a tool. Per-IP limit only."""
+
+    def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
+        @wraps(view)
+        def wrapper(*args: Any, **kwargs: Any):
+            call = _start_call(authenticated=False, caller_id="ip:" + _hash_caller(client_ip()))
+            allowed, _remaining, retry_after = LIMITER.hit(
+                "%s|open" % call.caller_id, limit or global_limit() * 4
+            )
+            if not allowed:
+                return call.deny(
+                    ApiDenied(
+                        "rate_limited",
+                        "Rate limit reached. Wait before sending more requests.",
+                        429,
+                        {"retry_after_seconds": retry_after},
+                        {"Retry-After": str(retry_after)},
+                    )
+                )
+            g.api_call = call
+            try:
+                return view(*args, **kwargs)
+            except ApiDenied as denied:
+                return call.deny(denied)
+
+        return wrapper
+
+    return decorator
+
+
+def current_call() -> ApiCall:
+    return g.api_call
+
+
+def public_config_summary(store: EngagementStore, key_store: KeyStore) -> Dict[str, Any]:
+    """What /api/health may say: no key, no hash, no scope values."""
+    return {
+        "auth_configured": bool(key_store.active_keys),
+        "api_keys": key_store.summary(),
+        "rate_limit_per_minute": global_limit(),
+        "engagements": store.summary(),
+    }

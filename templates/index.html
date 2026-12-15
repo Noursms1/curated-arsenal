@@ -64,6 +64,7 @@
         </div>
     </main>
 
+    <script src="/static/js/arsenal-client.js"></script>
     <script>
         function filterTools() {
             const input = document.getElementById('searchInput').value.toLowerCase();
@@ -99,6 +100,7 @@
 
         async function runWorkflow() {
             const target = document.getElementById('wfTarget').value;
+            const program = (document.getElementById('wfProgram') || {}).value || "";
             const btn = document.getElementById('wfBtn');
             const out = document.getElementById('wfOutput');
             if(!target) return alert("Enter a target!");
@@ -107,13 +109,16 @@
             out.style.display = 'block'; out.innerText = "Starting workflow... This may take a minute.";
 
             try {
-                const res = await fetch("/api/workflow/recon", {
+                const res = await arsenal.fetch("/api/workflow/recon", {
                     method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({target: target})
+                    body: JSON.stringify({target: target, program: program})
                 });
-                const data = await res.json();
-                out.innerText = JSON.stringify(data, null, 2);
+                if (!res.ok) {
+                    out.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
+                } else {
+                    const scope = arsenal.authorizationText(res.data);
+                    out.innerText = (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + JSON.stringify(res.data.result, null, 2);
+                }
             } catch (e) {
                 out.innerText = "Error: " + e.message;
             }
@@ -122,6 +127,7 @@
 
         async function runSmartScan() {
             const target = document.getElementById('smartTarget').value;
+            const program = (document.getElementById('smartProgram') || {}).value || "";
             const btn = document.getElementById('smartBtn');
             const out = document.getElementById('smartOutput');
             if(!target) return alert("Enter a target!");
@@ -131,25 +137,28 @@
             out.innerText = "🔍 Detecting target type and selecting tools...\n\n";
 
             try {
-                const res = await fetch("/api/smart_scan", {
+                const res = await arsenal.fetch("/api/smart_scan", {
                     method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({target: target})
+                    body: JSON.stringify({target: target, program: program})
                 });
-                const data = await res.json();
-                
-                if (data.error) {
-                    out.innerText = "❌ " + data.error;
-                } else {
-                    let text = "🎯 Target: " + data.target + "\n";
-                    text += "📋 Detected Type: " + data.detected_type.toUpperCase() + "\n";
+                if (!res.ok) {
+                    out.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
+                    btn.disabled = false; btn.innerText = "Auto Scan";
+                    return;
+                }
+                const data = res.data.result || {};
+                {
+                    const scope = arsenal.authorizationText(res.data);
+                    let text = (scope ? scope + "\n" : "");
+                    text += "🎯 Target: " + data.target + "\n";
+                    text += "📋 Detected Type: " + String(data.detected_type || "").toUpperCase() + "\n";
                     text += "🔧 Tools Run: " + data.tools_run + "\n";
                     text += "=".repeat(60) + "\n\n";
                     
-                    data.results.forEach((r, i) => {
-                        text += "[" + (i+1) + "/" + data.tools_run + "] " + r.tool + " (" + r.status + ")\n";
+                    (data.results || []).forEach((r, i) => {
+                        text += "[" + (i+1) + "/" + data.tools_run + "] " + r.tool_id + " (" + r.status + ")\n";
                         text += "-".repeat(60) + "\n";
-                        text += (r.output || "(No output)") + "\n";
+                        text += (r.stdout || "(No output)") + "\n";
                         if (r.stderr && r.stderr.trim()) {
                             text += "[STDERR]: " + r.stderr + "\n";
                         }

@@ -1,0 +1,238 @@
+# -*- coding: utf-8 -*-
+"""The only place a tool subprocess is started.
+
+Hardening applied to every run:
+
+  * the script must live inside data/scripts (no traversal from the registry)
+  * argv is validated: at most 32 tokens, 512 chars each, no control
+    characters, and any path-like token must resolve inside the sandbox
+    working directory
+  * no shell, ever: argv is passed as a list
+  * a minimal environment, so the server's secrets (including the API key)
+    never reach a child process
+  * cwd is a private sandbox directory, so a tool that writes files does not
+    touch the repository
+  * a wall-clock timeout and capped output
+
+Not provided: CPU/memory cgroups, filesystem namespaces, egress control. A
+tool that decides to reach the network still can; the scope allowlist is what
+decides which targets are worth reaching. See docs/SECURITY.md.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any, Dict, List, Optional, Sequence
+
+DEFAULT_TIMEOUT = 60
+MAX_TIMEOUT = 300
+MAX_ARGS = 32
+MAX_ARG_LENGTH = 512
+MAX_OUTPUT_BYTES = 128 * 1024
+TIMEOUT_ENV = "ARSENAL_TOOL_TIMEOUT"
+WORK_DIR_ENV = "ARSENAL_WORK_DIR"
+
+_MISSING_MODULE_RE = re.compile(
+    r"ModuleNotFoundError: No module named '([^']+)'|ImportError: No module named '?([\w.]+)'?"
+)
+
+
+class ArgError(Exception):
+    """argv that must not be passed to a tool."""
+
+
+def timeout_seconds() -> int:
+    raw = os.environ.get(TIMEOUT_ENV, "")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT
+    if value < 1:
+        return DEFAULT_TIMEOUT
+    return min(value, MAX_TIMEOUT)
+
+
+def work_dir() -> str:
+    """Sandbox directory tools run in. Created on demand."""
+    configured = os.environ.get(WORK_DIR_ENV, "").strip()
+    path = configured or os.path.join(tempfile.gettempdir(), "arsenal-work")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _looks_like_path(token: str) -> bool:
+    if token.startswith("~"):
+        return True
+    if os.path.isabs(token):
+        return True
+    if token.startswith("./") or token.startswith("../"):
+        return True
+    return False
+
+
+def _check_path_token(token: str, sandbox: str) -> None:
+    candidate = token
+    if "=" in token:
+        candidate = token.split("=", 1)[1]
+    if not candidate:
+        return
+    resolved = os.path.realpath(os.path.join(sandbox, candidate))
+    sandbox_real = os.path.realpath(sandbox)
+    if os.path.commonpath([resolved, sandbox_real]) != sandbox_real:
+        raise ArgError(
+            "Path arguments must stay inside the tool sandbox directory."
+        )
+
+
+def validate_argv(args: Optional[Sequence[str]], sandbox: Optional[str] = None) -> List[str]:
+    """Validate and normalise the argv passed to a tool."""
+    if args is None:
+        return []
+    if isinstance(args, str):
+        args = args.split()
+    if not isinstance(args, (list, tuple)):
+        raise ArgError("args must be a list of strings or a string")
+    if len(args) > MAX_ARGS:
+        raise ArgError("Too many arguments: %d (max %d)." % (len(args), MAX_ARGS))
+    sandbox = sandbox or work_dir()
+    cleaned: List[str] = []
+    for raw in args:
+        if not isinstance(raw, str):
+            raise ArgError("Every argument must be a string.")
+        token = raw.strip()
+        if not token:
+            continue
+        if len(token) > MAX_ARG_LENGTH:
+            raise ArgError("An argument is longer than %d characters." % MAX_ARG_LENGTH)
+        if any(ord(char) < 32 or ord(char) == 127 for char in token):
+            raise ArgError("Arguments may not contain control characters.")
+        if _looks_like_path(token) or ("=" in token and _looks_like_path(token.split("=", 1)[1])):
+            _check_path_token(token, sandbox)
+        cleaned.append(token)
+    return cleaned
+
+
+def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """A minimal environment. Nothing from the server's env is inherited."""
+    env = {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "HOME": sandbox,
+        "TMPDIR": sandbox,
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "NO_COLOR": "1",
+    }
+    if extra:
+        env.update(extra)
+    return env
+
+
+def _truncate(text: str) -> tuple:
+    encoded = text.encode("utf-8", errors="replace")
+    if len(encoded) <= MAX_OUTPUT_BYTES:
+        return text, False
+    clipped = encoded[:MAX_OUTPUT_BYTES].decode("utf-8", errors="ignore")
+    return clipped + "\n[output truncated]", True
+
+
+def _redact(text: str, script_path: str) -> str:
+    """Keep server paths out of what a caller sees."""
+    for secret in {os.path.dirname(script_path), os.getcwd()}:
+        if secret and secret != "/":
+            text = text.replace(secret, "<server>")
+    return text
+
+
+def missing_dependency(stderr: str) -> Optional[str]:
+    match = _MISSING_MODULE_RE.search(stderr or "")
+    if not match:
+        return None
+    return (match.group(1) or match.group(2) or "").strip() or None
+
+
+def run_tool(
+    script_path: str,
+    args: Optional[Sequence[str]] = None,
+    *,
+    timeout: Optional[int] = None,
+    extra_env: Optional[Dict[str, str]] = None,
+    stdin_data: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Run one tool and return a structured result. Never raises for tool failure."""
+    sandbox = work_dir()
+    started = time.monotonic()
+    result: Dict[str, Any] = {
+        "status": "ok",
+        "exit_code": None,
+        "stdout": "",
+        "stderr": "",
+        "timed_out": False,
+        "missing_dependency": None,
+        "duration_ms": 0,
+        "stdout_truncated": False,
+        "stderr_truncated": False,
+    }
+    if not os.path.isfile(script_path):
+        result.update(status="error", error_code="tool_file_missing",
+                      message="Tool script is missing on the server.")
+        return result
+
+    argv = validate_argv(args, sandbox)
+    # -E: ignore PYTHON* environment variables, -s: no user site-packages,
+    # -B: never write .pyc into the repository. The script's own directory
+    # stays on sys.path so a tool can still import a sibling module.
+    command = [sys.executable, "-E", "-s", "-B", script_path] + argv
+    limit = timeout or timeout_seconds()
+    try:
+        completed = subprocess.run(
+            command,
+            input=stdin_data if stdin_data is not None else "",
+            capture_output=True,
+            text=True,
+            timeout=limit,
+            cwd=sandbox,
+            env=build_env(sandbox, extra_env),
+            encoding="utf-8",
+            errors="replace",
+        )
+    except subprocess.TimeoutExpired:
+        result.update(
+            status="timeout",
+            error_code="tool_timeout",
+            message="Tool did not finish within %d seconds." % limit,
+            timed_out=True,
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+        return result
+    except (OSError, ValueError) as exc:
+        result.update(status="error", error_code="tool_failed", message="Tool could not be started: %s" % exc)
+        return result
+
+    stdout, out_cut = _truncate(_redact(completed.stdout or "", script_path))
+    stderr, err_cut = _truncate(_redact(completed.stderr or "", script_path))
+    missing = missing_dependency(completed.stderr or "")
+    result.update(
+        exit_code=completed.returncode,
+        stdout=stdout,
+        stderr=stderr,
+        stdout_truncated=out_cut,
+        stderr_truncated=err_cut,
+        missing_dependency=missing,
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+    if missing:
+        result.update(
+            status="error",
+            error_code="dependency_missing",
+            message="Tool needs the Python package '%s', which is not installed on the server."
+            % missing,
+        )
+    elif completed.returncode != 0:
+        result.update(status="error", error_code="tool_failed")
+    return result

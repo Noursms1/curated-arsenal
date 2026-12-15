@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+"""Scope primitives: targets, scope entries and how they match.
+
+The access model is bug-bounty testing, one engagement at a time. A caller
+names a program and a target; the target must match an entry in the scope
+stored for that program (engine.engagements owns the storage).
+
+Matching rules, deliberately narrow:
+
+  exact     "api.example.com"   that host only. A parent domain entry does
+                                NOT authorise its subdomains, and a subdomain
+                                entry does not authorise the apex.
+  wildcard  "*.example.com"     any host with at least one extra label under
+                                example.com. Still does not authorise the apex.
+  cidr      "203.0.113.0/24"    an IP range, for network tools.
+
+  out_of_scope entries are checked first and always win over a wildcard.
+
+No entry, no scan.
+"""
+from __future__ import annotations
+
+import ipaddress
+import re
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
+
+DEFAULT_RATE_LIMIT = 6
+
+ASSET_KINDS = ("exact", "wildcard", "cidr")
+
+_HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9._-]{0,251}[a-z0-9])?$")
+_LABEL_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+class ScopeError(Exception):
+    """Base class for scope problems."""
+
+
+class InvalidTarget(ScopeError):
+    """The caller passed something that is not a usable target."""
+
+
+class ScopeDenied(ScopeError):
+    """The target is not covered by the program's stored scope."""
+
+    def __init__(self, reason: str, message: str):
+        super().__init__(message)
+        self.reason = reason
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Asset:
+    kind: str  # exact | wildcard | cidr
+    value: str
+
+    @property
+    def label(self) -> str:
+        return "*." + self.value if self.kind == "wildcard" else self.value
+
+
+@dataclass(frozen=True)
+class Authorization:
+    """What a successful scope check produced, recorded in the response."""
+
+    program: str
+    program_name: str
+    asset: str
+    asset_type: str
+    source: str
+    scope_stored_at: str
+    rate_limit_per_minute: int = DEFAULT_RATE_LIMIT
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "program": self.program,
+            "program_name": self.program_name,
+            "asset": self.asset,
+            "asset_type": self.asset_type,
+            "source": self.source,
+            "scope_stored_at": self.scope_stored_at,
+        }
+
+
+def normalise_host(raw: str) -> str:
+    host = (raw or "").strip().lower().strip(".")
+    if not host:
+        raise InvalidTarget("empty target")
+    try:
+        host = host.encode("idna").decode("ascii")
+    except (UnicodeError, UnicodeDecodeError):
+        raise InvalidTarget("target is not a valid hostname")
+    return host
+
+
+def extract_host(target: str) -> str:
+    """Turn whatever the caller sent into a bare hostname or IP.
+
+    Accepts "example.com", "https://example.com:8443/a?b", "example.com:443",
+    "[2001:db8::1]" and "2001:db8::1".
+    """
+    if not isinstance(target, str):
+        raise InvalidTarget("target must be a string")
+    value = target.strip()
+    if not value:
+        raise InvalidTarget("empty target")
+    if len(value) > 2048:
+        raise InvalidTarget("target is too long")
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise InvalidTarget("target contains control characters")
+    if "://" in value:
+        host = urlsplit(value).hostname or ""
+    elif value.startswith("[") and "]" in value:
+        host = value[1 : value.index("]")]
+    elif value.count(":") == 1:
+        host = value.split(":", 1)[0]
+    else:
+        host = value
+    host = normalise_host(host)
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    if not _HOST_RE.match(host):
+        raise InvalidTarget("target is not a valid hostname")
+    labels = host.split(".")
+    if any(not _LABEL_RE.match(label) for label in labels):
+        raise InvalidTarget("target is not a valid hostname")
+    if len(labels) < 2:
+        raise InvalidTarget("target is not a fully qualified hostname")
+    return host
+
+
+def parse_asset(entry: Any) -> Asset:
+    """Accept "example.com", "*.example.com", "10.0.0.0/8" or a typed object."""
+    if isinstance(entry, str):
+        raw = entry.strip()
+        if not raw:
+            raise ScopeError("empty scope entry")
+        if raw.startswith("*."):
+            return Asset("wildcard", normalise_host(raw[2:]))
+        if "/" in raw:
+            return Asset("cidr", str(ipaddress.ip_network(raw, strict=False)))
+        return Asset("exact", normalise_host(raw))
+    if isinstance(entry, dict):
+        kind = str(entry.get("type") or "exact").lower()
+        value = str(entry.get("value") or entry.get("asset") or "").strip()
+        if not value:
+            raise ScopeError("scope entry has no value")
+        if kind == "wildcard":
+            return Asset("wildcard", normalise_host(value.lstrip("*.")))
+        if kind == "cidr":
+            return Asset("cidr", str(ipaddress.ip_network(value, strict=False)))
+        if kind == "exact":
+            return Asset("exact", normalise_host(value))
+        raise ScopeError("unknown scope entry type: %s" % kind)
+    raise ScopeError("scope entry must be a string or an object")
+
+
+def parse_assets(entries: Optional[List[Any]]) -> List[Asset]:
+    return [parse_asset(entry) for entry in (entries or [])]
+
+
+def matches(asset: Asset, host: str) -> bool:
+    if asset.kind == "exact":
+        return host == asset.value
+    if asset.kind == "wildcard":
+        return host.endswith("." + asset.value)
+    if asset.kind == "cidr":
+        try:
+            return ipaddress.ip_address(host) in ipaddress.ip_network(asset.value)
+        except ValueError:
+            return False
+    return False
+
+
+def first_match(assets: List[Asset], host: str) -> Optional[Asset]:
+    for asset in assets:
+        if matches(asset, host):
+            return asset
+    return None

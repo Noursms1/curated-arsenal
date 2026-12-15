@@ -1,4 +1,4 @@
-'''#!/usr/bin/env python3
+#!/usr/bin/env python3
 """erc20_approval_checker
 
 أداة سطر أوامر تفحص قيمة allowance لتوكن ERC‑20 بين مالك (owner) و spender.
@@ -71,4 +71,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-'''

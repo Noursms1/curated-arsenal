@@ -1,0 +1,117 @@
+# Security model
+
+The deployment was an open scanning service: every route that ran a tool
+accepted any target from anyone, with no authentication, no scope check and no
+rate limit. This is what replaced that, and what it still does not do.
+
+## What a request must clear
+
+1. **Per-caller key.** `X-Arsenal-Key` or `Authorization: Bearer`. The app
+   hashes what was presented with sha256 and looks the digest up in
+   `config/api_keys.json`, which holds only hashes. An unknown key, a revoked
+   key and a key shorter than 24 characters are all refused. If the file is
+   missing, unreadable or holds no active key, the route answers `503` and
+   starts nothing.
+2. **Rate limit.** Per caller, per minute (`ARSENAL_RATE_LIMIT_PER_MINUTE`,
+   default 12), and then per program using that program's own limit from the
+   stored engagement (default 6). `429` carries `Retry-After`.
+3. **Scope.** The caller names a HackerOne program; the target must match an
+   entry stored for that program. Checked before any process starts.
+
+Denials say what happened, not what would have been allowed: no key echo, no
+allowlist listing, no program enumeration. `GET /api/health` reports counts
+only.
+
+## Keys
+
+`config/api_keys.json` maps a label to a sha256 hash, a creation date and a
+`revoked` flag. Only hashes are committed, so the repository cannot be used to
+authenticate. Revoking one caller is `python scripts/add_key.py --revoke
+<label>`, which touches nobody else.
+
+```bash
+python scripts/add_key.py --label nour-laptop     # prints the key once
+python scripts/add_key.py --list
+python scripts/add_key.py --revoke nour-laptop
+```
+
+Treat an issued key as the scanning credential it is: it can scan any target in
+any committed scope. Rotate by issuing a new key and revoking the old one.
+
+## Scope semantics
+
+| entry | matches | does not match |
+| --- | --- | --- |
+| `api.example.com` (exact) | that host only | `x.api.example.com`, `example.com` |
+| `*.example.com` (wildcard) | any host with at least one extra label | `example.com` |
+| `198.51.100.0/24` (cidr) | addresses in the range | anything else |
+
+`out_of_scope` is checked first and wins. A program with no stored scope
+authorises nothing; an unreadable scope file authorises nothing; a program the
+caller has not stored authorises nothing.
+
+## What a tool process gets
+
+`engine/runner.py` is the only place a subprocess starts:
+
+- the script must resolve inside `data/scripts` (registry traversal is refused)
+- argv is a list, never a shell string: at most 32 tokens, 512 characters
+  each, no control characters
+- a path-like argument must resolve inside the sandbox directory
+  (`ARSENAL_WORK_DIR`), so a tool cannot be pointed at `/etc/passwd`
+- cwd is the sandbox, so a tool that writes files does not touch the repository
+- the environment is built from scratch: `PATH`, `HOME`, `TMPDIR`, locale,
+  `PYTHONIOENCODING`. The server's environment, including the API key and the
+  HackerOne token, never reaches a child
+- a wall-clock timeout (`ARSENAL_TOOL_TIMEOUT`, default 60s, capped at 300s),
+  and stdout/stderr capped at 128 KiB each
+- absolute server paths in the output are replaced with `<server>`
+
+## What it does not do
+
+Be clear about the boundary:
+
+- **No CPU or memory cgroup.** A tool that spins still burns the instance for
+  up to the timeout.
+- **No filesystem namespace.** A tool runs as the same user and can read what
+  that user can read. The sandbox limits where arguments may point; it is not a
+  container.
+- **No egress control.** A tool that decides to call out will. The scope
+  allowlist decides which targets are authorised, not which packets are
+  possible. Put the deployment behind an egress proxy if that matters.
+- **Rate limit state is per process.** On serverless instances each instance
+  counts separately, so the limit is a guard rail, not a fleet-wide quota.
+- **A committed scope is only as good as its last commit.** If a program
+  changes its scope, re-run the sync script and commit again.
+
+## The HackerOne token
+
+The deployment never talks to HackerOne and needs no token. Program scopes are
+public information, so each program's scope is a committed file under
+`data/engagements/` and the server only reads it.
+
+`scripts/sync_scope.py` writes such a file on your machine:
+
+```bash
+export HACKERONE_API_USERNAME=<token identifier>
+export HACKERONE_API_TOKEN=<token value>
+python scripts/sync_scope.py example-program
+git add data/engagements/example-program.json && git commit
+```
+
+The token is read from your shell at run time, never written to the repository,
+never printed and never logged. The script makes one request per program, capped
+at three pages, and skips assets that are not hosts (source code, hardware,
+mobile apps, smart contracts) because this app can only scan hosts.
+
+## Known gaps in the codebase this work did not change
+
+- `engine/tool_simulator.py` used to run real requests against
+  `scanme.nmap.org`, `testphp.vulnweb.com` and `httpbin.org` on every
+  simulation. Those targets are gone from the default set; the live list is
+  behind `ARSENAL_SIMULATE_LIVE=1`.
+- The `/api/simulate` route no longer writes `data/tools.json`. It used to, on
+  a filesystem that is read-only in production.
+- Several tools print `verify=False` on TLS requests. That is their own
+  behaviour and was left alone; it is a finding for the reviews, not something
+  a wrapper can fix safely.

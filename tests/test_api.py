@@ -1,0 +1,279 @@
+# -*- coding: utf-8 -*-
+"""HTTP behaviour: the envelope, the gates, and what a denial may not say."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from conftest import PROGRAM, SCOPE_HOST, TEST_KEY
+
+REQUIRED_KEYS = (
+    "api_version",
+    "scan_id",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "tool_id",
+    "tool_version",
+    "status",
+    "authorization",
+    "error",
+    "result",
+    "meta",
+)
+
+
+def assert_envelope(response, status=None):
+    payload = response.get_json()
+    assert payload is not None, response.get_data(as_text=True)
+    for key in REQUIRED_KEYS:
+        assert key in payload, key
+    assert payload["scan_id"].startswith("scan_")
+    assert payload["started_at"].endswith("Z")
+    assert payload["finished_at"].endswith("Z")
+    if status:
+        assert payload["status"] == status, payload
+    return payload
+
+
+# ---------------------------------------------------------------- the key
+def test_missing_key_is_refused(client):
+    response = client.post("/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]})
+    assert response.status_code == 401
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["code"] == "unauthorized"
+    assert TEST_KEY not in response.get_data(as_text=True)
+
+
+def test_wrong_key_is_refused(client):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["10.0.0.0/8"]},
+        headers={"X-Arsenal-Key": "wrong-key-0123456789abcdefghijkl"},
+    )
+    assert response.status_code == 401
+    assert_envelope(response, "denied")
+
+
+def test_bearer_token_is_accepted(client):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["10.0.0.0/8"]},
+        headers={"Authorization": "Bearer %s" % TEST_KEY},
+    )
+    assert response.status_code == 200
+
+
+def test_no_active_key_closes_the_api(client, tmp_path):
+    from app import app
+    from engine.keys import KeyStore
+
+    empty = tmp_path / "empty_keys.json"
+    empty.write_text('{"version": 1, "keys": []}', encoding="utf-8")
+    app.config["ARSENAL_KEY_STORE"] = KeyStore(str(empty))
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}
+    )
+    assert response.status_code == 503
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["code"] == "not_configured"
+    assert payload["error"]["detail"]["reason"] == "no_active_api_keys"
+
+
+def test_revoked_key_is_refused(client):
+    from conftest import REVOKED_KEY
+
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["10.0.0.0/8"]},
+        headers={"X-Arsenal-Key": REVOKED_KEY},
+    )
+    assert response.status_code == 401
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["code"] == "unauthorized"
+
+
+def test_short_key_is_refused(client):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["10.0.0.0/8"]},
+        headers={"X-Arsenal-Key": "too-short"},
+    )
+    assert response.status_code == 401
+
+
+# ---------------------------------------------------------------- scope
+def test_target_outside_scope_is_refused_before_running(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh", json={"args": ["not-listed.test"], "program": PROGRAM}, headers=auth
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["code"] == "scope_denied"
+    body = response.get_data(as_text=True)
+    assert SCOPE_HOST not in body
+    assert "wild.test" not in body
+    assert payload["result"] is None
+
+
+def test_target_requires_a_program(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh", json={"args": ["not-listed.test"]}, headers=auth
+    )
+    assert response.status_code == 400
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["detail"]["reason"] == "program_required"
+
+
+def test_unregistered_program_is_refused(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"args": ["not-listed.test"], "program": "no-such-program"},
+        headers=auth,
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["detail"]["reason"] == "program_not_registered"
+
+
+def test_authorized_target_records_the_program(client, auth, monkeypatch):
+    from app import runner
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {
+            "status": "ok",
+            "exit_code": 0,
+            "stdout": '{"subdomains": ["a.%s"]}' % SCOPE_HOST,
+            "stderr": "",
+            "duration_ms": 5,
+        }
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post(
+        "/api/run_tool/crtsh", json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    payload = assert_envelope(response, "ok")
+    assert payload["authorization"] == {
+        "program": PROGRAM,
+        "program_name": "Test Program",
+        "asset": SCOPE_HOST,
+        "asset_type": "exact",
+        "source": "manual",
+        "scope_stored_at": "2026-12-15T12:00:00.000Z",
+    }
+    assert payload["result"]["parsed"]["subdomains"] == ["a.%s" % SCOPE_HOST]
+
+
+def test_smart_scan_requires_an_authorised_target(client, auth):
+    response = client.post(
+        "/api/smart_scan", json={"target": "not-listed.test", "program": PROGRAM}, headers=auth
+    )
+    assert response.status_code == 403
+
+
+def test_workflow_requires_an_authorised_target(client, auth):
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": "not-listed.test", "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 403
+
+
+# ---------------------------------------------------------------- contract
+def test_local_tool_runs_and_returns_the_envelope(client, auth):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["192.168.0.0/24"]},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    payload = assert_envelope(response, "ok")
+    assert payload["tool_id"] == "cidr_subnet_calculator"
+    assert payload["tool_version"]
+    assert payload["result"]["exit_code"] == 0
+    assert payload["result"]["parsed"]["network"] == "192.168.0.0"
+
+
+def test_deprecated_tool_resolves_to_its_replacement(client, auth):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calc", json={"args": ["192.168.0.0/24"]}, headers=auth
+    )
+    assert response.status_code == 200
+    payload = assert_envelope(response, "ok")
+    assert payload["tool_id"] == "cidr_subnet_calculator"
+    assert payload["result"]["aliased_from"] == "cidr_subnet_calc"
+    assert payload["result"]["deprecated"] is True
+
+
+def test_unknown_tool_returns_an_envelope(client, auth):
+    response = client.post("/api/run_tool/does-not-exist", json={"args": []}, headers=auth)
+    assert response.status_code == 404
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["code"] == "tool_not_found"
+
+
+def test_unknown_api_path_returns_an_envelope(client):
+    response = client.get("/api/nope")
+    assert response.status_code == 404
+    assert_envelope(response, "error")
+
+
+def test_path_argument_outside_the_sandbox_is_refused(client, auth):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["/etc/passwd"]},
+        headers=auth,
+    )
+    assert response.status_code == 400
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["code"] == "invalid_request"
+
+
+def test_rate_limit_returns_429_with_retry_after(client, auth, monkeypatch):
+    monkeypatch.setenv("ARSENAL_RATE_LIMIT_PER_MINUTE", "1")
+    from engine import security
+
+    security.LIMITER.reset()
+    first = client.post(
+        "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}, headers=auth
+    )
+    assert first.status_code == 200
+    second = client.post(
+        "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}, headers=auth
+    )
+    assert second.status_code == 429
+    assert second.headers["Retry-After"]
+    payload = assert_envelope(second, "denied")
+    assert payload["error"]["code"] == "rate_limited"
+
+
+# ---------------------------------------------------------------- health
+def test_health_reports_configuration_without_secrets(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    payload = assert_envelope(response, "ok")
+    config = payload["result"]["config"]
+    assert config["auth_configured"] is True
+    assert config["api_keys"]["labels"] == ["test-caller"]
+    assert config["engagements"]["engagement_count"] == 1
+    body = response.get_data(as_text=True)
+    assert TEST_KEY not in body
+    assert SCOPE_HOST not in body
+    from engine.keys import hash_key
+
+    assert hash_key(TEST_KEY) not in body
+
+
+def test_tools_listing_hides_deprecated_by_default(client):
+    response = client.get("/api/tools")
+    payload = assert_envelope(response, "ok")
+    ids = {tool["tool_id"] for tool in payload["result"]["tools"]}
+    assert "cidr_subnet_calculator" in ids
+    assert "cidr_subnet_calc" not in ids
+    assert payload["result"]["total"] == len(ids)
+
+
+# ---------------------------------------------------------------- engagements

@@ -1,391 +1,623 @@
 # -*- coding: utf-8 -*-
-import os
+"""curated-arsenal: browsing UI plus a guarded tool-execution API.
+
+Every route that can start a tool goes through three gates before a process
+exists: the shared secret (engine.security), the per-caller rate limit, and
+the stored program scope for the named engagement (engine.engagements). Every
+JSON response is the one envelope defined in engine.contract.
+
+Configuration (environment):
+    config/api_keys.json            per-caller key hashes (scripts/add_key.py)
+    data/engagements/*.json         one committed scope file per program
+    ARSENAL_RATE_LIMIT_PER_MINUTE   per-caller limit for tool routes (default 12)
+    ARSENAL_TOOL_TIMEOUT            seconds per tool run (default 60, max 300)
+    ARSENAL_WORK_DIR                sandbox directory for tool runs
+"""
+from __future__ import annotations
+
 import json
-import subprocess
+import os
 import sys
-from flask import Flask, render_template, send_from_directory, abort, jsonify, request
+from typing import Any, Dict, List, Optional
+
+from flask import Flask, abort, current_app, render_template, request, send_from_directory
+
+from engine import contract, runner, scan_planner
+from engine.engagements import EngagementError, EngagementStore, normalise_program
+from engine.keys import KeyStore
+from engine.registry import Registry, RegistryError
+from engine.scope import ScopeError, extract_host
+from engine.security import (
+    ApiCall,
+    ApiDenied,
+    current_call,
+    open_route,
+    public_config_summary,
+    tool_route,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+REGISTRY = Registry(DATA_DIR)
+ENGAGEMENTS = EngagementStore(base_dir=BASE_DIR)
+KEYS = KeyStore(base_dir=BASE_DIR)
+
+
+def engagements() -> EngagementStore:
+    """The scope store for this request, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_ENGAGEMENT_STORE") or ENGAGEMENTS
+
+
+def keys() -> KeyStore:
+    """The key store for this request, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_KEY_STORE") or KEYS
+
+
+def registry() -> Registry:
+    return current_app.config.get("ARSENAL_REGISTRY") or REGISTRY
+
+
 app = Flask(__name__)
+app.config.setdefault("JSON_SORT_KEYS", False)
 
-def load_tools():
+
+# ---------------------------------------------------------------- helpers
+def _bare_call() -> ApiCall:
+    """An ApiCall for responses that never entered a decorated route."""
+    return ApiCall(
+        scan_id=contract.new_scan_id(),
+        started_at=contract.utc_now(),
+        caller_id="internal",
+        authenticated=False,
+    )
+
+
+def _json_body() -> Dict[str, Any]:
+    body = request.get_json(silent=True)
+    if body is None:
+        return {}
+    if not isinstance(body, dict):
+        raise ApiDenied("invalid_request", "Request body must be a JSON object.", 400)
+    return body
+
+
+def _token_value(token: str) -> str:
+    if token.startswith("-") and "=" in token:
+        return token.split("=", 1)[1]
+    return token
+
+
+def _targets_in(argv: List[str]) -> List[str]:
+    """Every argument that names a network target, in order."""
+    targets: List[str] = []
+    for token in argv:
+        if token.startswith("-"):
+            value = _token_value(token)
+            if value == token:
+                continue
+        else:
+            value = token
+        if not value or value.startswith(("/", "./", "../", "~")):
+            continue
+        try:
+            extract_host(value)
+        except ScopeError:
+            continue
+        if value not in targets:
+            targets.append(value)
+    return targets
+
+
+def _require_program(body: Dict[str, Any], targets: List[str]) -> str:
+    program = str(body.get("program", "")).strip()
+    if not program:
+        if targets:
+            raise ApiDenied(
+                "invalid_request",
+                "program is required: name the HackerOne program the target belongs to.",
+                400,
+                {"reason": "program_required"},
+            )
+        raise ApiDenied(
+            "invalid_request",
+            "program is required.",
+            400,
+            {"reason": "program_required"},
+        )
     try:
-        with open(os.path.join(BASE_DIR, "data", "tools.json"), "r", encoding="utf-8") as f:
-            return json.load(f).get("tools", [])
-    except Exception:
-        return []
+        return normalise_program(program)
+    except EngagementError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_program"})
 
+
+def _parse_stdout(stdout: str) -> Optional[Any]:
+    """The tool's JSON payload, if it printed one."""
+    text = (stdout or "").strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return json.loads(text[start : end + 1])
+        except ValueError:
+            return None
+    return None
+
+
+def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+    """The machine-readable result of one tool run."""
+    payload = {
+        "tool_id": tool.get("id"),
+        "tool_version": registry().version_of(tool),
+        "status": result.get("status"),
+        "exit_code": result.get("exit_code"),
+        "stdout": result.get("stdout", ""),
+        "stderr": result.get("stderr", ""),
+        "parsed": _parse_stdout(result.get("stdout", "")),
+        "timed_out": result.get("timed_out", False),
+        "missing_dependency": result.get("missing_dependency"),
+        "duration_ms": result.get("duration_ms", 0),
+    }
+    if result.get("stdout_truncated"):
+        payload["stdout_truncated"] = True
+    if result.get("stderr_truncated"):
+        payload["stderr_truncated"] = True
+    if result.get("message"):
+        payload["message"] = result["message"]
+    return payload
+
+
+def _run_one(tool: Dict[str, Any], argv: List[str]) -> Dict[str, Any]:
+    try:
+        script = registry().script_path(tool)
+    except RegistryError as exc:
+        return {
+            "status": "error",
+            "error_code": "tool_file_missing",
+            "message": str(exc),
+            "stdout": "",
+            "stderr": "",
+        }
+    return runner.run_tool(script, argv)
+
+
+def _group_canonical(group: str) -> Optional[Dict[str, Any]]:
+    candidates = [
+        tool for tool in registry().groups().get(group, []) if not tool.get("deprecated")
+    ]
+    if not candidates:
+        return None
+    candidates.sort(
+        key=lambda tool: (-int(tool.get("confidence_score") or 0), tool.get("id") or "")
+    )
+    return candidates[0]
+
+
+# ---------------------------------------------------------------- pages
 @app.route("/")
 def index():
-    return render_template("index.html", tools=load_tools())
+    tools = registry().public_tools(include_deprecated=False)
+    deprecated = [tool for tool in registry().tools if tool.get("deprecated")]
+    return render_template("index.html", tools=tools, deprecated_count=len(deprecated))
+
 
 @app.route("/tool/<tool_id>")
-def tool_detail(tool_id):
-    tools = load_tools()
-    tool = next((t for t in tools if t["id"] == tool_id), None)
+def tool_detail(tool_id: str):
+    tool = registry().get(tool_id)
     if not tool:
         abort(404)
-    
     code_content = ""
+    try:
+        code_path = registry().script_path(tool)
+        if os.path.isfile(code_path):
+            with open(code_path, "r", encoding="utf-8", errors="replace") as handle:
+                code_content = handle.read()
+    except (OSError, RegistryError):
+        code_content = ""
     review_content = ""
-    
-    code_path = os.path.join(BASE_DIR, tool.get("file_path", ""))
-    if os.path.exists(code_path):
-        with open(code_path, "r", encoding="utf-8") as f:
-            code_content = f.read()
-            
-    review_rel_path = tool.get("review_path", "")
-    if review_rel_path:
-        review_path = os.path.join(BASE_DIR, review_rel_path)
-        if os.path.exists(review_path):
-            with open(review_path, "r", encoding="utf-8") as f:
-                review_content = f.read()
-    
+    review_path = registry().review_path(tool)
+    if review_path:
+        with open(review_path, "r", encoding="utf-8", errors="replace") as handle:
+            review_content = handle.read()
     if not review_content:
         review_content = "No review available."
-            
-    return render_template("tool_detail.html", tool=tool, code=code_content, review=review_content)
-
-@app.route("/api/run_tool/<tool_id>", methods=["POST"])
-def api_run_tool(tool_id):
-    tools = load_tools()
-    tool = next((t for t in tools if t["id"] == tool_id), None)
-    if not tool:
-        return jsonify({"error": "Tool not found"}), 404
-
-    body = request.get_json(silent=True) or {}
-    args_str = body.get("args", "").strip()
-    
-    code_path = os.path.join(BASE_DIR, tool.get("file_path", ""))
-    if not os.path.exists(code_path):
-        return jsonify({"error": "Script file missing on disk"}), 404
-
-    args_list = args_str.split() if args_str else []
-    try:
-        result = subprocess.run(
-            [sys.executable, code_path] + args_list,
-            capture_output=True, text=True, timeout=60,
-            cwd=os.path.dirname(code_path), encoding="utf-8", errors="replace"
-        )
-        return jsonify({
-            "stdout": result.stdout,
-            "stderr": result.stderr,
-            "exit_code": result.returncode
-        })
-    except Exception as e:
-        return jsonify({"error": str(e)})
-
-# --- WORKFLOW (CHAINING) API ---
-@app.route("/api/workflow/recon", methods=["POST"])
-def api_workflow_recon():
-    body = request.get_json(silent=True) or {}
-    target = body.get("target", "").strip()
-    if not target:
-        return jsonify({"error": "Target domain required"}), 400
-
-    tools = load_tools()
-    subenum_tool = next((t for t in tools if "subenum" in t["name"].lower()), None)
-    scanner_tool = next((t for t in tools if "domain_scanner" in t["name"].lower() or "scanner" in t["name"].lower()), None)
-    
-    if not subenum_tool:
-        return jsonify({"error": "subenum tool not found in arsenal."}), 404
-        
-    # Step 1: Run Subdomain Enum
-    subenum_path = os.path.join(BASE_DIR, subenum_tool["file_path"])
-    try:
-        r1 = subprocess.run([sys.executable, subenum_path, target], capture_output=True, text=True, timeout=120, encoding="utf-8", errors="replace")
-        result_data = {"step1_subdomains": r1.stdout}
-        
-        # Try to parse subdomains for Step 2
-        if scanner_tool:
-            try:
-                # Find JSON block in stdout
-                s_idx = r1.stdout.find("{")
-                if s_idx != -1:
-                    parsed = json.loads(r1.stdout[s_idx:])
-                    subs = parsed.get("subdomains", [])[:3] # Limit to first 3 for speed
-                    
-                    scanner_path = os.path.join(BASE_DIR, scanner_tool["file_path"])
-                    step2_results = []
-                    for sub in subs:
-                        r2 = subprocess.run([sys.executable, scanner_path, sub], capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
-                        step2_results.append({"target": sub, "output": r2.stdout})
-                    
-                    result_data["step2_scans"] = step2_results
-            except Exception as ex:
-                result_data["step2_error"] = str(ex)
-                
-        return jsonify(result_data)
-    except Exception as e:
-        return jsonify({"error": str(e)})
-
-# --- AI CHAT API (Mock/Placeholder) ---
-@app.route("/api/smart_scan", methods=["POST"])
-def api_smart_scan():
-    """Smart Target Scanner: Auto-detects target type, selects tools, runs them all."""
-    import re
-    body = request.get_json(silent=True) or {}
-    target = body.get("target", "").strip()
-    if not target:
-        return jsonify({"error": "Target required"}), 400
-
-    # 1. Detect Target Type
-    target_type = "unknown"
-    if re.match(r"^https?://", target):
-        target_type = "url"
-        target = re.sub(r"^https?://", "", target).split("/")[0]
-    elif re.match(r"^\d{1,3}(\.\d{1,3}){3}$", target):
-        target_type = "ip"
-    elif "." in target:
-        target_type = "domain"
-
-    # 2. Load all tools
-    tools = load_tools()
-    
-    # 3. Select compatible tools
-    BLOCKED_KEYWORDS = ["cidr", "subnet", "calc"]
-    selected_tools = []
-    seen_names = set()
-    
-    SKIP_KEYWORDS = ["ipv6_", "snmp", "tcp_connect", "tcp_port", 
-                     "dns_axfr", "cidr", "wallet", "eth_", "evm_", "erc20",
-                     "token_", "jwt", "hash", "decoder", "base64", "signature",
-                     "malware", "gas_price", "contract", "reentrancy",
-                     "url_extractor", "yara", "password_hash"]
-    
-    for t in tools:
-        cat = t.get("category", "").lower()
-        name = t.get("name", "").lower()
-        tid = t.get("id", "").lower()
-        
-        # Skip tools that need special args
-        if any(k in tid or k in name for k in SKIP_KEYWORDS):
-            continue
-        
-        # Skip CIDR/subnet calculators (they need CIDR input, not domains)
-        if any(k in name for k in BLOCKED_KEYWORDS):
-            continue
-        
-        # Skip duplicates (same base name)
-        base_name = name.split("_")[0].split(" ")[0]
-        if base_name in seen_names:
-            continue
-        
-        if target_type == "domain":
-            if cat in ["recon", "network", "web"]:
-                selected_tools.append(t)
-                seen_names.add(base_name)
-        elif target_type == "ip":
-            if cat in ["network"] or "port" in name:
-                selected_tools.append(t)
-                seen_names.add(base_name)
-        elif target_type == "url":
-            if cat in ["web"]:
-                selected_tools.append(t)
-                seen_names.add(base_name)
-
-    # Limit to 5 tools
-    selected_tools = selected_tools[:5]
-
-    if not selected_tools:
-        return jsonify({"error": "No compatible tools found for this target type: " + target_type}), 404
-
-    # 4. Run each tool sequentially, collect results
-    results = []
-    for tool in selected_tools:
-        tool_path = os.path.join(BASE_DIR, tool.get("file_path", ""))
-        if not os.path.exists(tool_path):
-            results.append({
-                "tool": tool["name"],
-                "status": "skipped",
-                "output": "File not found on disk."
-            })
-            continue
-        
-        # Smart argument injection based on tool
-        tool_name = tool.get("name", "").lower()
-        extra_args = []
-        
-        # Determine proper target arg
-        import re as _re
-        domain_only = _re.sub(r"^https?://", "", target).split("/")[0].split("?")[0]
-        
-        if "dns_axfr" in tool_name or "axfr" in tool_name:
-            # Needs 2 args: nameserver + domain - skip
-            results.append({
-                "tool": tool["name"],
-                "status": "skipped",
-                "output": "Requires nameserver IP + domain. Skipping in smart mode."
-            })
-            continue
-        elif "crtsh" in tool_name or "subenum" in tool_name or "subdomain" in tool_name:
-            # Needs domain only (no path)
-            exec_target = domain_only
-        elif "domain_scanner" in tool_name or "scanner" in tool_name:
-            # Check if target has a path (after stripping scheme)
-            stripped = _re.sub(r"^https?://", "", target)
-            has_path = "/" in stripped
-            if has_path:
-                exec_target = target if target.startswith(("http://", "https://")) else "https://" + target
-                extra_args = ["--no-redirect"]
-            else:
-                exec_target = domain_only
-        elif "cookie" in tool_name or "http_" in tool_name or "bypass" in tool_name:
-            # Needs full URL with scheme
-            exec_target = target if target.startswith(("http://", "https://")) else "https://" + target
-        else:
-            exec_target = target
-        
-        try:
-            proc = subprocess.run(
-                [sys.executable, tool_path, exec_target] + extra_args,
-                capture_output=True, text=True, timeout=90,
-                cwd=os.path.dirname(tool_path),
-                encoding="utf-8", errors="replace"
-            )
-            results.append({
-                "tool": tool["name"],
-                "status": "success" if proc.returncode == 0 else "error",
-                "output": proc.stdout if proc.stdout else "",
-                "stderr": proc.stderr[:500] if proc.stderr else ""
-            })
-        except subprocess.TimeoutExpired:
-            results.append({
-                "tool": tool["name"],
-                "status": "timeout",
-                "output": "Tool timed out after 90 seconds."
-            })
-        except Exception as e:
-            results.append({
-                "tool": tool["name"],
-                "status": "error",
-                "output": str(e)
-            })
-
-    return jsonify({
-        "target": target,
-        "detected_type": target_type,
-        "tools_run": len(results),
-        "results": results
-    })
-
-
-@app.route("/api/chat/<tool_id>", methods=["POST"])
-def api_chat(tool_id):
-    body = request.get_json(silent=True) or {}
-    msg = body.get("message", "").lower()
-    
-    # Simple rule-based AI response
-    if "what" in msg or "use" in msg or "does" in msg:
-        reply = "This tool is designed to assist in security assessments. Check the 'Review' tab for exact usage instructions and examples."
-    elif "fix" in msg or "error" in msg:
-        reply = "If the tool fails, ensure the target is reachable and check the stderr output in the terminal for syntax errors."
-    else:
-        reply = "I am a local assistant. I can explain how to use this tool or help debug basic execution errors. Please be specific."
-        
-    return jsonify({"reply": reply})
-
-@app.route("/api/cve/map", methods=["POST"])
-def api_cve_map():
-    """Map detected technologies to known CVEs."""
-    body = request.get_json(silent=True) or {}
-    technologies = body.get("technologies", [])
-    if not technologies:
-        return jsonify({"error": "No technologies provided"}), 400
-    
-    cve_db_path = os.path.join(BASE_DIR, "data", "cve_mapping.json")
-    try:
-        with open(cve_db_path, "r", encoding="utf-8") as f:
-            cve_db = json.load(f)
-    except Exception:
-        return jsonify({"error": "CVE database not found"}), 500
-    
-    findings = []
-    for tech in technologies:
-        if tech in cve_db:
-            for cve in cve_db[tech]:
-                findings.append({
-                    "technology": tech,
-                    "cve": cve["cve"],
-                    "severity": cve["severity"],
-                    "cvss": cve["cvss"],
-                    "affected_versions": cve["affected"],
-                    "description": cve["desc"]
-                })
-    
-    # Sort by CVSS
-    findings.sort(key=lambda x: -x["cvss"])
-    
-    return jsonify({
-        "technologies": technologies,
-        "total_cves": len(findings),
-        "findings": findings,
-        "note": "These CVEs apply only if the detected version is within the affected range."
-    })
-
-
-@app.route("/api/analyze_chains", methods=["POST"])
-def api_analyze_chains():
-    """Analyze scan result for attack chains."""
-    body = request.get_json(silent=True) or {}
-    scan_result = body.get("scan_result", {})
-    if not scan_result:
-        return jsonify({"error": "scan_result required"}), 400
-    
-    try:
-        import sys
-        if os.path.join(BASE_DIR, "data") not in sys.path:
-            sys.path.insert(0, os.path.join(BASE_DIR, "data"))
-        import attack_chains as _ac
-        chains = _ac.analyze_attack_chains(scan_result)
-        return jsonify({"chains": chains, "total": len(chains)})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-
-
-# ============================================================
-# TIME BRIDGE - Simulation endpoint
-# ============================================================
-@app.route("/api/simulate/<tool_id>", methods=["POST"])
-def api_simulate(tool_id):
-    """Run 1000-run simulation on a tool."""
-    import sys as _sys
-    _sys.path.insert(0, os.path.join(BASE_DIR, "engine"))
-    try:
-        from tool_simulator import simulate_tool
-        tools = load_tools()
-        tool = next((t for t in tools if t["id"] == tool_id), None)
-        if not tool:
-            return jsonify({"error": "Tool not found"}), 404
-        
-        tool_path = os.path.join(BASE_DIR, tool.get("file_path", ""))
-        if not os.path.exists(tool_path):
-            return jsonify({"error": "Tool file not found"}), 404
-        
-        results = simulate_tool(tool_path, runs=1000)
-        
-        # Save back to tools.json
-        tool["simulation"] = results
-        tools_json_path = os.path.join(BASE_DIR, "data", "tools.json")
-        with open(tools_json_path, "w", encoding="utf-8") as f:
-            json.dump({"tools": tools}, f, indent=2, ensure_ascii=False)
-        
-        return jsonify(results)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    return render_template(
+        "tool_detail.html",
+        tool=tool,
+        code=code_content,
+        review=review_content,
+        tool_version=registry().version_of(tool),
+    )
 
 
 @app.route("/download/<tool_id>")
-def download_tool(tool_id):
-    tools = load_tools()
-    tool = next((t for t in tools if t["id"] == tool_id), None)
+def download_tool(tool_id: str):
+    tool = registry().get(tool_id)
     if not tool:
         abort(404)
-    directory = os.path.join(BASE_DIR, os.path.dirname(tool["file_path"]))
-    filename = os.path.basename(tool["file_path"])
-    return send_from_directory(directory, filename, as_attachment=True)
+    try:
+        path = registry().script_path(tool)
+    except RegistryError:
+        abort(404)
+    return send_from_directory(os.path.dirname(path), os.path.basename(path), as_attachment=True)
+
+
+# ---------------------------------------------------------------- engagements
+@app.route("/api/engagements", methods=["GET"])
+@tool_route(engagements, keys)
+def api_list_engagements():
+    call = current_call()
+    store = engagements()
+    return call.respond(
+        result={
+            "engagements": [engagement.summary() for engagement in store.list()],
+            "total": len(store.list()),
+        }
+    )
+
+
+@app.route("/api/engagements/<program>", methods=["GET"])
+@tool_route(engagements, keys)
+def api_get_engagement(program: str):
+    call = current_call()
+    try:
+        handle = normalise_program(program)
+    except EngagementError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400)
+    engagement = engagements().get(handle)
+    if engagement is None:
+        raise ApiDenied(
+            "scope_denied",
+            "No stored scope for that program.",
+            404,
+            {"reason": "program_not_registered"},
+        )
+    return call.respond(result={"engagement": engagement.as_record()})
+
+
+# ---------------------------------------------------------------- tool API
+@app.route("/api/run_tool/<tool_id>", methods=["POST"])
+@tool_route(engagements, keys)
+def api_run_tool(tool_id: str):
+    call = current_call()
+    tool, aliased_from = registry().resolve(tool_id)
+    if tool is None:
+        raise ApiDenied("tool_not_found", "Tool not found.", 404, {"tool_id": tool_id})
+    call.tool_id = tool.get("id")
+    call.tool_version = registry().version_of(tool)
+
+    body = _json_body()
+    try:
+        argv = runner.validate_argv(body.get("args", []))
+    except runner.ArgError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400)
+
+    targets = _targets_in(argv)
+    if targets:
+        program = _require_program(body, targets)
+        for target in targets:
+            call.authorize(program, target)
+
+    result = _run_one(tool, argv)
+    payload = _tool_payload(tool, result)
+    if aliased_from:
+        payload["aliased_from"] = aliased_from
+        payload["deprecated"] = True
+    if result.get("status") == "timeout":
+        return call.respond(
+            status=contract.STATUS_TIMEOUT,
+            result=payload,
+            error=contract.error(
+                "tool_timeout",
+                result.get("message") or "Tool timed out.",
+                {"timeout_seconds": runner.timeout_seconds()},
+            ),
+            http_status=504,
+        )
+    if result.get("error_code") == "dependency_missing":
+        return call.respond(
+            status=contract.STATUS_ERROR,
+            result=payload,
+            error=contract.error(
+                "dependency_missing",
+                result.get("message") or "A Python package is missing on the server.",
+                {"package": result.get("missing_dependency")},
+            ),
+            http_status=500,
+        )
+    if result.get("status") != "ok":
+        return call.respond(
+            status=contract.STATUS_ERROR,
+            result=payload,
+            error=contract.error(
+                result.get("error_code") or "tool_failed",
+                result.get("message") or "The tool exited with an error.",
+                {"exit_code": result.get("exit_code")},
+            ),
+            http_status=502,
+        )
+    return call.respond(result=payload)
+
+
+@app.route("/api/workflow/recon", methods=["POST"])
+@tool_route(engagements, keys)
+def api_workflow_recon():
+    call = current_call()
+    body = _json_body()
+    target = str(body.get("target", "")).strip()
+    if not target:
+        raise ApiDenied("invalid_request", "target is required.", 400)
+    program = _require_program(body, [target])
+    call.authorize(program, target)
+
+    subenum = _group_canonical("subdomain_enumeration")
+    if subenum is None:
+        raise ApiDenied("tool_not_found", "No subdomain enumeration tool is registered.", 404)
+    call.tool_id = subenum.get("id")
+    call.tool_version = registry().version_of(subenum)
+
+    first = _run_one(subenum, [scan_planner.host_of(target)])
+    result: Dict[str, Any] = {"step1_subdomains": _tool_payload(subenum, first)}
+
+    scanner = _group_canonical("web_scanning")
+    parsed = _parse_stdout(first.get("stdout", "")) or {}
+    discovered = parsed.get("subdomains") if isinstance(parsed, dict) else None
+    if scanner and isinstance(discovered, list) and discovered:
+        call.tool_id = scanner.get("id")
+        call.tool_version = registry().version_of(scanner)
+        scans = []
+        skipped = []
+        for subdomain in [str(item) for item in discovered][:3]:
+            try:
+                call.authorize(program, subdomain)
+            except ApiDenied as denied:
+                skipped.append({"target": subdomain, "reason": denied.detail.get("reason")})
+                continue
+            scans.append(_tool_payload(scanner, _run_one(scanner, [subdomain])))
+        result["step2_scans"] = scans
+        if skipped:
+            result["step2_skipped_out_of_scope"] = skipped
+    elif scanner:
+        result["step2_scans"] = []
+    return call.respond(result=result)
+
+
+@app.route("/api/smart_scan", methods=["POST"])
+@tool_route(engagements, keys)
+def api_smart_scan():
+    call = current_call()
+    body = _json_body()
+    target = str(body.get("target", "")).strip()
+    if not target:
+        raise ApiDenied("invalid_request", "target is required.", 400)
+    target_type = scan_planner.detect_target_type(target)
+    if target_type == "unknown":
+        raise ApiDenied("invalid_target", "target is not a domain, IP address or URL.", 400)
+    program = _require_program(body, [target])
+    call.authorize(program, target)
+
+    plans = scan_planner.plan_for_target(target, registry().public_tools())
+    if not plans:
+        raise ApiDenied(
+            "tool_not_found",
+            "No compatible tool is registered for this target type.",
+            404,
+            {"detected_type": target_type},
+        )
+    results = []
+    for plan in plans:
+        tool = plan["tool"]
+        call.tool_id = tool.get("id")
+        call.tool_version = registry().version_of(tool)
+        results.append(_tool_payload(tool, _run_one(tool, plan["argv"])))
+    return call.respond(
+        result={
+            "target": target,
+            "detected_type": target_type,
+            "tools_run": len(results),
+            "results": results,
+        }
+    )
+
+
+@app.route("/api/simulate/<tool_id>", methods=["POST"])
+@tool_route(engagements, keys)
+def api_simulate(tool_id: str):
+    call = current_call()
+    tool = registry().get(tool_id)
+    if tool is None:
+        raise ApiDenied("tool_not_found", "Tool not found.", 404, {"tool_id": tool_id})
+    call.tool_id = tool.get("id")
+    call.tool_version = registry().version_of(tool)
+    try:
+        script = registry().script_path(tool)
+    except RegistryError as exc:
+        raise ApiDenied("tool_file_missing", str(exc), 404)
+    if not os.path.isfile(script):
+        raise ApiDenied("tool_file_missing", "Tool script is missing on the server.", 404)
+    if os.path.join(BASE_DIR, "engine") not in sys.path:
+        sys.path.insert(0, os.path.join(BASE_DIR, "engine"))
+    try:
+        from tool_simulator import simulate_tool
+    except ImportError as exc:
+        raise ApiDenied("internal_error", "Simulator unavailable: %s" % exc, 500)
+    results = simulate_tool(script, runs=1000)
+    # Deliberately not persisted: the deployment filesystem is read-only and a
+    # scan request must not rewrite the registry.
+    return call.respond(result=results)
+
+
+# ---------------------------------------------------------------- read-only API
+@app.route("/api/chat/<tool_id>", methods=["POST"])
+@open_route()
+def api_chat(tool_id: str):
+    call = current_call()
+    tool = registry().get(tool_id)
+    if tool is None:
+        raise ApiDenied("tool_not_found", "Tool not found.", 404, {"tool_id": tool_id})
+    call.tool_id = tool.get("id")
+    call.tool_version = registry().version_of(tool)
+    message = str(_json_body().get("message", "")).lower()
+    if any(word in message for word in ("what", "use", "does")):
+        reply = (
+            "This tool runs a security check against an authorised target. "
+            "Open the review tab for usage and examples."
+        )
+    elif any(word in message for word in ("fix", "error")):
+        reply = (
+            "If the tool fails, check the stderr field of the response. A "
+            "dependency_missing error means a Python package is not installed."
+        )
+    else:
+        reply = "I can explain how to use this tool or help read its error output."
+    return call.respond(result={"reply": reply})
+
+
+@app.route("/api/cve/map", methods=["POST"])
+@open_route()
+def api_cve_map():
+    call = current_call()
+    technologies = _json_body().get("technologies", [])
+    if not technologies:
+        raise ApiDenied("invalid_request", "technologies is required.", 400)
+    if not isinstance(technologies, list):
+        raise ApiDenied("invalid_request", "technologies must be a list.", 400)
+    cve_path = os.path.join(DATA_DIR, "cve_mapping.json")
+    try:
+        with open(cve_path, "r", encoding="utf-8") as handle:
+            cve_db = json.load(handle)
+    except (OSError, ValueError):
+        raise ApiDenied("internal_error", "CVE database unavailable.", 500)
+    findings = []
+    for tech in technologies:
+        for entry in cve_db.get(str(tech), []):
+            findings.append(
+                {
+                    "technology": tech,
+                    "cve": entry.get("cve"),
+                    "severity": contract.canonical_severity(entry.get("severity")),
+                    "cvss": entry.get("cvss"),
+                    "affected_versions": entry.get("affected"),
+                    "description": entry.get("desc"),
+                }
+            )
+    findings.sort(key=lambda item: -(item.get("cvss") or 0))
+    return call.respond(
+        result={
+            "technologies": technologies,
+            "total_cves": len(findings),
+            "findings": findings,
+            "note": "These CVEs apply only if the detected version is in the affected range.",
+        }
+    )
+
+
+@app.route("/api/analyze_chains", methods=["POST"])
+@open_route()
+def api_analyze_chains():
+    call = current_call()
+    scan_result = _json_body().get("scan_result", {})
+    if not scan_result:
+        raise ApiDenied("invalid_request", "scan_result is required.", 400)
+    if DATA_DIR not in sys.path:
+        sys.path.insert(0, DATA_DIR)
+    try:
+        import attack_chains
+
+        chains = attack_chains.analyze_attack_chains(scan_result)
+    except Exception as exc:  # noqa: BLE001 - reported as a clean API error
+        raise ApiDenied("internal_error", "Chain analysis failed: %s" % exc, 500)
+    return call.respond(result={"chains": chains, "total": len(chains)})
+
+
+@app.route("/api/health")
+@open_route()
+def api_health():
+    call = current_call()
+    return call.respond(
+        result={
+            "config": public_config_summary(engagements(), keys()),
+            "registry": registry().stats(),
+            "tool_timeout_seconds": runner.timeout_seconds(),
+        }
+    )
+
+
+@app.route("/api/tools")
+@open_route()
+def api_tools():
+    call = current_call()
+    include_deprecated = request.args.get("include_deprecated", "false").lower() == "true"
+    tools = registry().public_tools(include_deprecated=include_deprecated)
+    listing = [
+        {
+            "tool_id": tool.get("id"),
+            "name": tool.get("name"),
+            "category": tool.get("category"),
+            "function_group": tool.get("function_group"),
+            "tool_version": registry().version_of(tool),
+            "deprecated": bool(tool.get("deprecated")),
+            "replaced_by": tool.get("replaced_by"),
+            "merge_status": tool.get("merge_status"),
+        }
+        for tool in tools
+    ]
+    return call.respond(
+        result={
+            "tools": listing,
+            "total": len(listing),
+            "groups": sorted(registry().groups().keys()),
+        }
+    )
+
+
+# ---------------------------------------------------------------- errors
+def _api_error(http_status: int, code: str, message: str, detail=None):
+    call = _bare_call()
+    return call.respond(
+        status=contract.status_for_http(http_status),
+        error=contract.error(code, message, detail),
+        http_status=http_status,
+    )
+
+
+def _wants_json() -> bool:
+    return request.path.startswith("/api/")
+
+
+@app.errorhandler(404)
+def handle_404(_error):
+    if _wants_json():
+        return _api_error(404, "tool_not_found", "No such endpoint.")
+    return render_template("index.html", tools=registry().public_tools(), deprecated_count=0), 404
+
+
+@app.errorhandler(405)
+def handle_405(_error):
+    if _wants_json():
+        return _api_error(405, "invalid_request", "Method not allowed.")
+    return "Method not allowed", 405
+
+
+@app.errorhandler(413)
+def handle_413(_error):
+    if _wants_json():
+        return _api_error(413, "invalid_request", "Request body is too large.")
+    return "Request too large", 413
+
+
+@app.errorhandler(500)
+def handle_500(_error):
+    if _wants_json():
+        return _api_error(500, "internal_error", "The server hit an unexpected error.")
+    return "Internal server error", 500
+
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")

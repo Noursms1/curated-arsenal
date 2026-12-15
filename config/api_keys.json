@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "keys": [
+    {
+      "label": "nour-laptop",
+      "sha256": "d9e1e343c44c63b633cfa400482a68479b44d33bfdd469acc85ac36da9e1bce7",
+      "created_at": "2026-12-15T19:44:16.420Z",
+      "revoked": false,
+      "note": "issued at setup; plaintext handed over once via the vault"
+    }
+  ]
+}

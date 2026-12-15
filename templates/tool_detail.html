@@ -52,6 +52,7 @@
                 </div>
                 <div class="terminal-input-row">
                     <span class="prompt">$</span>
+                    <input type="text" id="program-input" placeholder="HackerOne program (e.g., example-program)" />
                     <input type="text" id="args-input" placeholder="Arguments (e.g., example.com)" />
                     <button onclick="runTool()" id="run-btn">RUN</button>
                 </div>
@@ -76,6 +77,7 @@
         </div>
     </div>
 
+    <script src="/static/js/arsenal-client.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
     <script>
         let currentOutput = "";
@@ -133,18 +135,27 @@
             document.getElementById('chainsPanel').style.display = 'none';
             
             try {
-                const res = await fetch("/api/run_tool/{{ tool.id }}", {
+                const programInput = document.getElementById('program-input');
+                const program = programInput ? programInput.value.trim() : "";
+                const res = await arsenal.fetch("/api/run_tool/{{ tool.id }}", {
                     method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({args: args})
+                    body: JSON.stringify({args: args, program: program})
                 });
-                const data = await res.json();
-                
-                currentOutput = data.error ? data.error : (data.stdout + (data.stderr ? "\n[STDERR]\n" + data.stderr : ""));
-                out.innerText = currentOutput || "(No output)";
-                
+                const data = res.data || {};
+
+                if (data.status !== "ok" || !data.result) {
+                    currentOutput = arsenal.errorText(data) || ("Request failed (HTTP " + res.status + ")");
+                    out.innerText = currentOutput;
+                    return;
+                }
+
+                const run = data.result;
+                currentOutput = (run.stdout || "") + (run.stderr ? "\n[STDERR]\n" + run.stderr : "");
+                const scope = arsenal.authorizationText(data);
+                out.innerText = (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + (currentOutput || "(No output)");
+
                 // Parse JSON from stdout (pure)
-                const scanResult = extractJSON(data.stdout || "");
+                const scanResult = run.parsed || extractJSON(run.stdout || "");
                 if (scanResult) {
                     lastScanResult = scanResult;
                     const techs = scanResult.technologies || [];
@@ -175,17 +186,16 @@
             const panel = document.getElementById('cvePanel');
             const list = document.getElementById('cveList');
             try {
-                const res = await fetch("/api/cve/map", {
+                const res = await arsenal.fetch("/api/cve/map", {
                     method: "POST",
-                    headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({technologies: techs})
                 });
-                const data = await res.json();
+                const data = res.data && res.data.result ? res.data.result : {};
                 if (!data.total_cves || data.total_cves === 0) return;
                 
                 let html = '<p style="font-size:12px;color:#8b949e;margin:0 0 10px 0;">' + data.total_cves + ' CVEs found:</p>';
                 data.findings.forEach(f => {
-                    const color = f.severity === 'Critical' ? '#e74c3c' : (f.severity === 'High' ? '#f39c12' : '#f1c40f');
+                    const color = f.severity === 'critical' ? '#e74c3c' : (f.severity === 'high' ? '#f39c12' : '#f1c40f');
                     html += '<div style="background:#000;padding:8px;border-radius:4px;margin-bottom:6px;border-left:3px solid ' + color + ';">';
                     html += '<div style="color:' + color + ';font-weight:bold;font-size:12px;">' + f.cve + ' (' + f.severity + ' ' + f.cvss + ')</div>';
                     html += '<div style="font-size:11px;color:#c9d1d9;">' + f.description + '</div>';
@@ -202,17 +212,16 @@
             const panel = document.getElementById('chainsPanel');
             const list = document.getElementById('chainsList');
             try {
-                const res = await fetch("/api/analyze_chains", {
+                const res = await arsenal.fetch("/api/analyze_chains", {
                     method: "POST",
-                    headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({scan_result: scanResult})
                 });
-                const data = await res.json();
+                const data = res.data && res.data.result ? res.data.result : {};
                 if (!data.chains || data.chains.length === 0) return;
                 
                 let html = '<p style="font-size:12px;color:#8b949e;margin:0 0 10px 0;">' + data.chains.length + ' chains:</p>';
                 data.chains.forEach(c => {
-                    const color = c.severity === 'Critical' ? '#e74c3c' : (c.severity === 'High' ? '#f39c12' : (c.severity === 'Medium' ? '#f1c40f' : '#3498db'));
+                    const color = c.severity === 'critical' ? '#e74c3c' : (c.severity === 'high' ? '#f39c12' : (c.severity === 'medium' ? '#f1c40f' : '#3498db'));
                     html += '<div style="background:#000;padding:10px;border-radius:4px;margin-bottom:8px;border-left:3px solid ' + color + ';">';
                     html += '<div style="color:' + color + ';font-weight:bold;font-size:13px;">⚡ ' + c.name + ' (' + c.severity + ')</div>';
                     html += '<div style="font-size:11px;color:#c9d1d9;margin-top:4px;"><strong>Why:</strong> ' + c.reasoning + '</div>';

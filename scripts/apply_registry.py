@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""One-time registry migration: versions, function groups, merge metadata.
+
+Adds to every record in data/tools.json:
+
+    version        - "1.0.0" unless the script declares __version__
+    function_group - the functional group (see GROUP_MAP)
+    deprecated     - true when a canonical tool replaces this one
+    replaced_by    - the canonical tool id
+    merge_status   - canonical | deprecated | merge_candidate
+
+Registers the scripts that were on disk but missing from tools.json, so the
+registry matches data/scripts exactly. Idempotent: running it twice changes
+nothing the second time.
+
+Usage:
+    python scripts/apply_registry.py [--check]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_JSON = os.path.join(BASE_DIR, "data", "tools.json")
+SCRIPTS_DIR = os.path.join(BASE_DIR, "data", "scripts")
+REVIEWS_DIR = os.path.join(BASE_DIR, "data", "reviews")
+
+DEFAULT_VERSION = "1.0.0"
+
+# Functional groups. Every registered tool belongs to exactly one.
+GROUP_MAP = {
+    "subdomain_enumeration": [
+        "crtsh", "crtsh_subdomain_enumerator", "subdomain_archive_fetcher",
+        "subdomain_enum", "subenum1", "subenum",
+        "subdomain_finder_via_certificate_transpa", "subdomain_enumeration",
+        "certificate_transparency", "subdomain_enumeration_v70",
+        "subdomain_enumeration_v2", "certificate_transparency_v11",
+    ],
+    "dns_reconnaissance": [
+        "dns_records", "dns_records_enumerator_a_aaaa_mx_txt_ns", "dns_records_v3",
+        "dns_resolver", "dns_axfr_tester", "asn_ip_range_mapper_given_domain_find_al",
+        "cidr_subnet_calc", "cidr_subnet_calculator",
+    ],
+    "network_discovery": [
+        "ipv6_port_scanner", "ipv6_range_scanner", "port_scanner", "port_scanner_v4",
+        "port_scanner_v41_final", "snmp_community_tester", "tcp_connect_scanner",
+        "tcp_port_scanner",
+    ],
+    "web_scanning": [
+        "advanced_domain_scanner_v2", "advanced_scanner", "domain_scanner",
+        "domain_scanner_v2", "websecscanner", "wprecon", "http_methods_tester",
+        "http_security_header_scanner", "cookie_security_analyzer", "bypass_403",
+        "ipv6_http_scanner",
+    ],
+    "web_injection_testing": [
+        "sqli", "sqli_v343", "sql_injection_error_based_time_based_boo",
+        "xss_reflected", "xss_stored", "ssrf", "ssrf_v7", "open_redirect",
+        "open_redirect_v1", "open_redirect_checker",
+        "open_redirect_advanced_30_bypass_payload", "csrf",
+        "csrf_tester_token_presence_token_validat", "idor_test", "idor_test_v82",
+        "rest_api_fuzzer_endpoint_discovery_metho",
+    ],
+    "api_security": [
+        "api_key_leak", "api_key_leak_v5", "graphql_introspection",
+        "graphql_introspection_v92", "graphql_security_scanner_introspection_f",
+        "gql_assessor", "jwt_analysis", "jwt_analysis_v58", "jwt_decoder",
+        "jwt_forge", "jwt_tester", "oauth_2_0_misconfig_tester_redirect_uri",
+        "oauth_misconfig", "oauth_misconfig_v112",
+    ],
+    "cloud_security": [
+        "azure_blob", "azure_blob_v100", "cloud_assets", "cloud_assets_v66",
+        "cloud_metadata", "cloud_metadata_ssrf_tester_aws_gcp_azure",
+        "cloud_metadata_v104", "cloud_metadata_v4", "s3_buckets", "s3_buckets_v12",
+        "s3_buckets_v84", "subdomain_takeover",
+        "subdomain_takeover_dangling_cname_s3_her", "subdomain_takeover_v0",
+        "subdomain_takeover_v78",
+    ],
+    "osint": [
+        "email_breach", "email_breach_aggregator_hibp_leakcheck_d",
+        "email_breach_v421", "leak_monitor", "leak_monitor_v2",
+        "github_secret_scanner_search_org_repos_f", "github_secrets",
+        "social_media", "social_media_osint_username_enumeration",
+        "social_media_v17", "social_media_v74", "ip_geolocation_lookup",
+        "wayback_machine_url_extractor_js_files_f", "wayback_urls",
+    ],
+    "crypto_tls": [
+        "tls_analysis", "tls_ssl_analyzer_cert_chain_cipher_suite",
+        "weak_crypto_detector_md5_sha1_des_usage", "weak_hash",
+        "password_hash_identifier_hashcat_hash_mo", "password_strength_analyzer",
+        "pwd_strength_analyzer", "pwd_strength_analyzer1", "hash_identifier",
+        "hardcoded_keys",
+    ],
+    "malware_analysis": [
+        "file_signature_verifier", "macro_extraction", "macro_extraction_v533",
+        "malware_analyzer", "pe_analysis", "pe_analysis_v17", "pe_analysis_v96",
+        "pe_file_analyzer_imports_exports_section", "yara_matching",
+        "yara_matching_v108", "yara_rule_tester_validate_rules_against",
+    ],
+    "smart_contract_security": [
+        "access_control", "address_validator", "erc20_allowance_checker",
+        "erc20_approval_checker", "eth_address_validator", "evm_address_validator",
+        "evm_wallet_validator", "gas_price_analyzer", "integer_overflow",
+        "integer_overflow_v62", "is_contract_checker", "reentrancy",
+        "reentrancy_detector", "reentrancy_scanner", "reentrancy_v88",
+        "smart_contract_scanner_reentrancy_intege", "token_allowance_checker",
+        "token_approval_checker", "wallet_activity_tracker_transactions_tok",
+        "wallet_address_validator", "wallet_validator", "wallte",
+    ],
+    "encoding_utilities": [
+        "base64_payload_extractor", "multi_decoder_v2", "url_extractor",
+    ],
+}
+
+# Merges applied now. Key: the canonical tool that stays. Value: tools retired
+# in its favour. Only merges whose duplicate is byte-identical, an earlier
+# version of the same tool, or a strict subset of the canonical are applied
+# automatically; every other duplicate is listed in
+# docs/TOOL_CONSOLIDATION.md as a merge candidate for review.
+DEPRECATIONS = {
+    "port_scanner_v41_final": ["port_scanner", "port_scanner_v4"],
+    "leak_monitor_v2": ["leak_monitor"],
+    "advanced_domain_scanner_v2": ["domain_scanner", "domain_scanner_v2"],
+    "subenum1": ["subenum", "subdomain_enum", "crtsh_subdomain_enumerator"],
+    "wallet_address_validator": [
+        "address_validator", "evm_address_validator", "evm_wallet_validator",
+        "wallet_validator", "eth_address_validator",
+    ],
+    "password_hash_identifier_hashcat_hash_mo": ["hash_identifier"],
+    "password_strength_analyzer": ["pwd_strength_analyzer"],
+    "cidr_subnet_calculator": ["cidr_subnet_calc"],
+    "multi_decoder_v2": ["base64_payload_extractor"],
+}
+
+# Duplicate families left for review: grouped in the docs, each member marked
+# merge_status="merge_candidate".
+MERGE_CANDIDATES = [
+    ["subdomain_enumeration", "subdomain_enumeration_v2", "subdomain_enumeration_v70",
+     "certificate_transparency", "certificate_transparency_v11", "crtsh",
+     "subdomain_finder_via_certificate_transpa", "subdomain_archive_fetcher"],
+    ["dns_records", "dns_records_v3", "dns_records_enumerator_a_aaaa_mx_txt_ns",
+     "dns_resolver"],
+    ["tcp_connect_scanner", "tcp_port_scanner", "ipv6_port_scanner"],
+    ["sqli", "sqli_v343", "sql_injection_error_based_time_based_boo"],
+    ["ssrf", "ssrf_v7"],
+    ["open_redirect", "open_redirect_v1", "open_redirect_checker",
+     "open_redirect_advanced_30_bypass_payload"],
+    ["csrf", "csrf_tester_token_presence_token_validat"],
+    ["idor_test", "idor_test_v82"],
+    ["cloud_metadata", "cloud_metadata_v4", "cloud_metadata_v104",
+     "cloud_metadata_ssrf_tester_aws_gcp_azure"],
+    ["s3_buckets", "s3_buckets_v12", "s3_buckets_v84"],
+    ["subdomain_takeover", "subdomain_takeover_v0", "subdomain_takeover_v78",
+     "subdomain_takeover_dangling_cname_s3_her"],
+    ["cloud_assets", "cloud_assets_v66"],
+    ["azure_blob", "azure_blob_v100"],
+    ["api_key_leak", "api_key_leak_v5"],
+    ["graphql_introspection", "graphql_introspection_v92",
+     "graphql_security_scanner_introspection_f", "gql_assessor"],
+    ["oauth_misconfig", "oauth_misconfig_v112",
+     "oauth_2_0_misconfig_tester_redirect_uri"],
+    ["jwt_analysis", "jwt_analysis_v58", "jwt_tester", "jwt_forge"],
+    ["email_breach", "email_breach_v421", "email_breach_aggregator_hibp_leakcheck_d"],
+    ["github_secrets", "github_secret_scanner_search_org_repos_f"],
+    ["social_media", "social_media_v17", "social_media_v74",
+     "social_media_osint_username_enumeration"],
+    ["wayback_urls", "wayback_machine_url_extractor_js_files_f"],
+    ["pe_analysis", "pe_analysis_v17", "pe_analysis_v96",
+     "pe_file_analyzer_imports_exports_section"],
+    ["yara_matching", "yara_matching_v108",
+     "yara_rule_tester_validate_rules_against"],
+    ["macro_extraction", "macro_extraction_v533"],
+    ["tls_analysis", "tls_ssl_analyzer_cert_chain_cipher_suite"],
+    ["weak_hash", "weak_crypto_detector_md5_sha1_des_usage"],
+    ["reentrancy", "reentrancy_v88", "reentrancy_detector", "reentrancy_scanner",
+     "smart_contract_scanner_reentrancy_intege"],
+    ["integer_overflow", "integer_overflow_v62"],
+    ["erc20_allowance_checker", "erc20_approval_checker", "token_allowance_checker",
+     "token_approval_checker"],
+    ["password_strength_analyzer", "pwd_strength_analyzer1"],
+    ["domain_scanner", "advanced_scanner", "websecscanner"],
+]
+
+
+def format_name(filename):
+    name = os.path.splitext(filename)[0]
+    return " ".join(word.capitalize() for word in name.replace("-", "_").split("_"))
+
+
+def orphan_record(script_name):
+    tool_id = os.path.splitext(script_name)[0]
+    has_review = os.path.isfile(os.path.join(REVIEWS_DIR, tool_id + ".md"))
+    return {
+        "id": tool_id,
+        "name": format_name(script_name),
+        "category": "General",
+        "description": "أداة مضافة تلقائياً من الترسانة. (راجع ملف المراجعة للتفاصيل).",
+        "language": "Python",
+        "file_path": "data/scripts/%s" % script_name,
+        "review_path": "data/reviews/%s.md" % tool_id if has_review else "",
+        "usage": "python %s [args]" % script_name,
+        "tags": ["Auto-Added", "Python"],
+        "author": "NSMSO",
+        "confidence_score": 90 if has_review else 50,
+        "created_at": "2026-10-24",
+        "family": None,
+        "version_order": 0,
+        "is_manual": False,
+    }
+
+
+def build():
+    with open(TOOLS_JSON, "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    tools = payload["tools"] if isinstance(payload, dict) else payload
+    known = {tool["id"] for tool in tools}
+
+    added = []
+    for script in sorted(os.listdir(SCRIPTS_DIR)):
+        if not script.endswith(".py"):
+            continue
+        tool_id = os.path.splitext(script)[0]
+        if tool_id not in known:
+            tools.append(orphan_record(script))
+            known.add(tool_id)
+            added.append(tool_id)
+
+    group_of = {}
+    for group, ids in GROUP_MAP.items():
+        for tool_id in ids:
+            if tool_id in group_of:
+                raise SystemExit("tool %s is in two groups" % tool_id)
+            group_of[tool_id] = group
+
+    ungrouped = sorted(known - set(group_of))
+    if ungrouped:
+        raise SystemExit("no function group for: %s" % ", ".join(ungrouped))
+
+    deprecated_by = {}
+    for canonical, duplicates in DEPRECATIONS.items():
+        if canonical not in known:
+            raise SystemExit("canonical tool %s is not registered" % canonical)
+        for duplicate in duplicates:
+            if duplicate not in known:
+                raise SystemExit("duplicate tool %s is not registered" % duplicate)
+            deprecated_by[duplicate] = canonical
+
+    candidates = set()
+    for family in MERGE_CANDIDATES:
+        for tool_id in family:
+            if tool_id in known and tool_id not in deprecated_by:
+                candidates.add(tool_id)
+
+    for tool in tools:
+        tool_id = tool["id"]
+        tool["version"] = tool.get("version") or DEFAULT_VERSION
+        tool["function_group"] = group_of[tool_id]
+        if tool_id in deprecated_by:
+            tool["deprecated"] = True
+            tool["replaced_by"] = deprecated_by[tool_id]
+            tool["merge_status"] = "deprecated"
+        else:
+            tool["deprecated"] = False
+            tool["replaced_by"] = None
+            tool["merge_status"] = (
+                "merge_candidate" if tool_id in candidates else "canonical"
+            )
+
+    tools.sort(key=lambda item: (item.get("function_group") or "", item["id"]))
+    return tools, added, deprecated_by
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Apply registry metadata.")
+    parser.add_argument("--check", action="store_true",
+                        help="report drift without writing tools.json")
+    args = parser.parse_args()
+    tools, added, deprecated_by = build()
+    print("tools in registry: %d" % len(tools))
+    print("registered from disk: %d %s" % (len(added), added or ""))
+    print("deprecated: %d" % len(deprecated_by))
+    print("groups: %d" % len({tool["function_group"] for tool in tools}))
+    if args.check:
+        print("check mode: nothing written")
+        return 0
+    with open(TOOLS_JSON, "w", encoding="utf-8") as handle:
+        json.dump({"tools": tools}, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+    print("wrote %s" % TOOLS_JSON)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
