@@ -114,7 +114,13 @@
             return settings;
         }
         body.allow_attested = true;
-        const declared = body.target || (Array.isArray(body.args) ? String(body.args).split(/[\s,]+/)[0] : "");
+        let declared = body.target || "";
+        if (!declared && typeof body.args === "string") {
+            declared = body.args.split(/[\s,]+/)[0];
+        }
+        if (!declared && Array.isArray(body.args) && body.args.length) {
+            declared = String(body.args[0]);
+        }
         if (declared && !body.scope_entry) {
             body.scope_entry = String(declared).trim();
         }

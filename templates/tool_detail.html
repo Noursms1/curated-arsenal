@@ -140,6 +140,9 @@
                     body: JSON.stringify({args: args, program: program})
                 });
                 const data = res.data || {};
+                // The envelope is recorded before the status is judged, so a
+                // refusal still reports its scan id and scope in the report.
+                lastEnvelope = data;
 
                 if (data.status !== "ok" || !data.result) {
                     currentOutput = arsenal.errorText(data) || ("Request failed (HTTP " + res.status + ")");
@@ -148,7 +151,6 @@
                 }
 
                 const run = data.result;
-                lastEnvelope = data;
                 currentOutput = (run.stdout || "") + (run.stderr ? "\n[STDERR]\n" + run.stderr : "");
                 const scope = arsenal.authorizationText(data);
                 out.innerText = (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + (currentOutput || "(No output)");
