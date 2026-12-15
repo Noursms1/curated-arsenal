@@ -49,6 +49,13 @@
       "created_at": "2026-12-15T23:49:43.086Z",
       "revoked": true,
       "note": "temporary: live audit checks, revoked next commit"
+    },
+    {
+      "label": "live-report",
+      "sha256": "b71192d9757c7cc065e2114d49311c4f798e15081e01250b31f931ea6fbcea25",
+      "created_at": "2026-12-15T23:56:29.366Z",
+      "revoked": false,
+      "note": "temporary: deployed report check, revoked next commit"
     }
   ]
 }

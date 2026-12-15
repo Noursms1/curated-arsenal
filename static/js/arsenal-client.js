@@ -86,6 +86,42 @@
      * instead of silently running without it. */
     const UN_SCOPED_ROUTES = ["/api/hackerone/", "/api/chat/"];
 
+    const ALLOW_ATTESTED = "arsenalAllowAttested";
+
+    function attestedAllowed() {
+        return sessionStorage.getItem(ALLOW_ATTESTED) === "1";
+    }
+
+    /* With no program selected, a scan needs an explicit opt-in to run on the
+     * caller's own declaration. Without this the page could not run a scan at
+     * all when HackerOne credentials were absent, and the refusal it got named a
+     * switch the page never offered. Never applied when a program is selected:
+     * that path is strict. */
+    function applyAttested(url, settings) {
+        if (!attestedAllowed()) {
+            return settings;
+        }
+        if (currentProgram() && currentProgram().handle) {
+            return settings;
+        }
+        if (url.indexOf("/api/") !== 0 || typeof settings.body !== "string") {
+            return settings;
+        }
+        let body;
+        try {
+            body = JSON.parse(settings.body);
+        } catch (error) {
+            return settings;
+        }
+        body.allow_attested = true;
+        const declared = body.target || (Array.isArray(body.args) ? String(body.args).split(/[\s,]+/)[0] : "");
+        if (declared && !body.scope_entry) {
+            body.scope_entry = String(declared).trim();
+        }
+        settings.body = JSON.stringify(body);
+        return settings;
+    }
+
     function applySelectedProgram(url, settings) {
         const program = currentProgram();
         if (!program || !program.handle || typeof settings.body !== "string") {
@@ -110,7 +146,7 @@
     }
 
     async function arsenalFetch(url, options) {
-        const settings = applySelectedProgram(url, Object.assign({}, options || {}));
+        const settings = applyAttested(url, applySelectedProgram(url, Object.assign({}, options || {})));
         const headers = Object.assign({ "Content-Type": "application/json" }, settings.headers || {});
         const key = getKey();
         if (key) {
@@ -343,6 +379,8 @@
             'placeholder="Search your programs" autocomplete="off" disabled />' +
             '<datalist id="h1-program-options"></datalist>' +
             '<span id="h1-programs-status" class="h1-status"></span>' +
+            '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
+            "Allow a scan HackerOne did not verify, recorded as attested</label>" +
             '<div id="h1-program-detail"></div>' +
             "</div>" +
             "</div>";
@@ -519,6 +557,18 @@
             programDetail.innerHTML = "";
             loadPrograms();
         });
+
+        const allowAttested = document.getElementById("h1-allow-attested");
+        if (allowAttested) {
+            allowAttested.checked = attestedAllowed();
+            allowAttested.addEventListener("change", function () {
+                if (allowAttested.checked) {
+                    sessionStorage.setItem(ALLOW_ATTESTED, "1");
+                } else {
+                    sessionStorage.removeItem(ALLOW_ATTESTED);
+                }
+            });
+        }
 
         showKeyState();
         showHackeroneState();

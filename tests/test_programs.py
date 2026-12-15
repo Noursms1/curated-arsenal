@@ -272,3 +272,16 @@ def test_the_report_carries_the_program_the_asset_and_the_evidence():
     assert "Scan id: " in page
     assert "## Findings" in page
     assert "no severity or score is added here" in page
+
+
+def test_the_page_can_opt_in_to_an_attested_scan_without_a_program():
+    """The API offered it and the page never did, so a scan with no credentials
+    was refused with a switch the UI did not have."""
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    assert 'id="h1-allow-attested"' in js
+    assert "applyAttested" in js
+    assert 'body.allow_attested = true' in js
+    # never when a program is selected: that path is strict
+    assert "if (currentProgram() && currentProgram().handle) {" in js
