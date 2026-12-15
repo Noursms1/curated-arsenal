@@ -89,24 +89,58 @@ def _token_value(token: str) -> str:
 
 
 def _targets_in(argv: List[str]) -> List[str]:
-    """Every argument that names a network target, in order."""
+    """Every argument that names a network target, in order.
+
+    A comma-separated list of hosts is split, because a tool given
+    `a.test,b.test` scans both and checking only the joined string would let the
+    second one through.
+    """
     targets: List[str] = []
     for token in argv:
-        if token.startswith("-"):
-            value = _token_value(token)
-            if value == token:
-                continue
-        else:
-            value = token
+        value = _token_value(token) if token.startswith("-") else token
         if not value or value.startswith(("/", "./", "../", "~")):
             continue
-        try:
-            extract_host(value)
-        except ScopeError:
-            continue
-        if value not in targets:
-            targets.append(value)
+        candidates = [value]
+        if "," in value:
+            candidates.extend(part.strip() for part in value.split(",") if part.strip())
+        for candidate in candidates:
+            try:
+                extract_host(candidate)
+            except ScopeError:
+                continue
+            if candidate not in targets:
+                targets.append(candidate)
     return targets
+
+
+def _refuse_unverifiable_arguments(argv: List[str], targets: List[str]) -> None:
+    """A selected program leaves no room for an argument we cannot check.
+
+    With no recognisable target there is nothing to check the run against, and a
+    URL-shaped argument that did not parse as a target could still be the thing
+    the tool reaches. Both are refused rather than run unchecked.
+    """
+    if not targets:
+        raise ApiDenied(
+            "invalid_target",
+            "A program is selected, so the request has to name a target that can be "
+            "checked against that program's scope. None of the arguments is one.",
+            400,
+            {"reason": "unverified_target"},
+        )
+    for token in argv:
+        value = _token_value(token) if token.startswith("-") else token
+        if "://" not in value:
+            continue
+        if value in targets:
+            continue
+        raise ApiDenied(
+            "invalid_target",
+            "A program is selected and one argument looks like a URL that could not be "
+            "checked against its scope, so the run was refused.",
+            400,
+            {"reason": "unverified_target"},
+        )
 
 
 def _hackerone_handle(body: Dict[str, Any]) -> Optional[str]:
@@ -199,7 +233,18 @@ def _scope_mode(body: Dict[str, Any]) -> str:
     else is acceptable. Anything else keeps the existing paths.
     """
     value = str(body.get("scope_mode") or "").strip().lower()
-    return "program" if value == "program" else "standard"
+    if not value:
+        return "standard"
+    if value not in ("program", "standard"):
+        # A mode this build does not know must not quietly become the looser
+        # path: a typo would then turn a strict request into a checked one.
+        raise ApiDenied(
+            "invalid_request",
+            "scope_mode must be 'program' or 'standard'.",
+            400,
+            {"reason": "invalid_scope_mode"},
+        )
+    return value
 
 
 def _allow_attested(body: Dict[str, Any]) -> bool:
@@ -437,11 +482,15 @@ def api_run_tool(tool_id: str):
 
     targets = _targets_in(argv)
     declared = _declared_entry(body)
+    strict = _scope_mode(body) == "program"
+    if strict:
+        # Before anything else: a selected program with nothing to check is not
+        # a scan that runs unchecked, it is a request that has to name a target.
+        _refuse_unverifiable_arguments(argv, targets)
     if targets:
         program = _require_program(body, targets)
         lookup = _hackerone_lookup()
         allow_attested = _allow_attested(body)
-        strict = _scope_mode(body) == "program"
         for target in targets:
             call.authorize(program, target, declared, lookup, allow_attested, strict)
 
@@ -614,9 +663,12 @@ def api_simulate(tool_id: str):
     if os.path.join(BASE_DIR, "engine") not in sys.path:
         sys.path.insert(0, os.path.join(BASE_DIR, "engine"))
     try:
-        from tool_simulator import simulate_tool
+        from engine.tool_simulator import simulate_tool
     except ImportError as exc:
         raise ApiDenied("internal_error", "Simulator unavailable: %s" % exc, 500)
+    # The scenarios run the tool, so they run through the runner: scrubbed
+    # environment, sandbox cwd. Starting the script directly here would hand it
+    # the server's environment.
     results = simulate_tool(script, runs=1000)
     # Deliberately not persisted: the deployment filesystem is read-only and a
     # scan request must not rewrite the registry.

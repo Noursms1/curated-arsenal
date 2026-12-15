@@ -81,14 +81,20 @@
     /* Routes that run a tool and check a scope. When a program is selected in
      * the panel, every one of them carries that handle and asks the server for
      * the strict path, so the server decides and the panel cannot loosen it. */
-    const SCOPED_ROUTES = ["/api/run_tool/", "/api/workflow/recon", "/api/smart_scan"];
+    /* Every POST that carries a JSON body gets the selection, except the two
+     * routes that never scan. A new scan route therefore inherits the selection
+     * instead of silently running without it. */
+    const UN_SCOPED_ROUTES = ["/api/hackerone/", "/api/chat/"];
 
     function applySelectedProgram(url, settings) {
         const program = currentProgram();
         if (!program || !program.handle || typeof settings.body !== "string") {
             return settings;
         }
-        if (!SCOPED_ROUTES.some(function (route) { return url.indexOf(route) === 0; })) {
+        if (url.indexOf("/api/") !== 0) {
+            return settings;
+        }
+        if (UN_SCOPED_ROUTES.some(function (route) { return url.indexOf(route) === 0; })) {
             return settings;
         }
         let body;

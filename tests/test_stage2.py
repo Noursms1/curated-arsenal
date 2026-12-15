@@ -189,4 +189,6 @@ def test_the_panel_asks_for_the_strict_path_when_a_program_is_selected():
 
     js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
     assert 'body.scope_mode = "program"' in js
-    assert '"/api/run_tool/"' in js and '"/api/smart_scan"' in js
+    # every /api/ POST carries it unless it is one of the two that never scan
+    assert 'const UN_SCOPED_ROUTES = ["/api/hackerone/", "/api/chat/"]' in js
+    assert 'url.indexOf("/api/") !== 0' in js

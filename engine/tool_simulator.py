@@ -11,8 +11,21 @@ import subprocess
 import re
 
 
-def simulate_tool(tool_path, runs=1000):
-    """Simulate tool success/failure across many scenarios."""
+def simulate_tool(tool_path, runs=1000, run=None, scenario_timeout=3):
+    """Simulate tool success/failure across many scenarios.
+
+    The scenarios run the tool, so they go through engine.runner like any other
+    run: a scrubbed environment and the sandbox directory. Starting the script
+    directly here used to hand it the server's environment, which is how a tool
+    could read a token it was never given.
+    """
+    if run is None:
+        from . import runner as _runner
+
+        def run(path, args, timeout):  # noqa: F811 - the default implementation
+            result = _runner.run_tool(path, args, timeout=timeout)
+            return 0 if result.get("status") == "ok" else 1
+
     results = {
         "total_runs": runs,
         "real_runs": 0,
@@ -69,13 +82,8 @@ def simulate_tool(tool_path, runs=1000):
     
     for scenario in real_scenarios:
         try:
-            cmd = [sys.executable, tool_path] + scenario["args"]
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=15,
-                cwd=os.path.dirname(tool_path),
-                encoding="utf-8", errors="replace"
-            )
-            actual = "success" if proc.returncode == 0 else "fail"
+            exit_code = run(tool_path, scenario["args"], scenario_timeout)
+            actual = "success" if exit_code == 0 else "fail"
             results["real_runs"] += 1
             if actual == scenario["expect"]:
                 results["success_count"] += 1
@@ -83,11 +91,7 @@ def simulate_tool(tool_path, runs=1000):
                 results["failure_count"] += 1
                 key = scenario["reason"] + " (expected " + scenario["expect"] + ", got " + actual + ")"
                 results["failure_patterns"][key] = results["failure_patterns"].get(key, 0) + 1
-        except subprocess.TimeoutExpired:
-            results["real_runs"] += 1
-            results["failure_count"] += 1
-            results["failure_patterns"]["timeout in scenario: " + scenario["reason"]] = 1
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one bad scenario must not stop the rest
             results["real_runs"] += 1
             results["failure_count"] += 1
             results["failure_patterns"]["exception: " + str(e)[:60]] = 1
