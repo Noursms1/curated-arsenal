@@ -15,10 +15,12 @@ rate limit. This is what replaced that, and what it still does not do.
 2. **Rate limit.** Per caller, per minute (`ARSENAL_RATE_LIMIT_PER_MINUTE`,
    default 12), and then per program using that program's own limit from the
    stored engagement (default 6). `429` carries `Retry-After`.
-3. **Scope.** The caller names a HackerOne program and the in-scope entry it is
-   scanning under; the target must match that entry. Checked before any process
-   starts, and the response says whether the entry was verified against a
-   committed scope file or only attested by the caller.
+3. **Scope.** The caller names a HackerOne program and, optionally, the
+   in-scope entry it is scanning under; the target must match that entry.
+   Checked before any process starts. The response says which of three ways it
+   was checked: `verified_hackerone` (against the scope HackerOne returned for
+   this request), `verified` (against a committed scope file) or `attested`
+   (the caller's own declaration, only when it asked for that).
 
 Denials say what happened, not what would have been allowed: no key echo, no
 allowlist listing, no program enumeration. `GET /api/health` reports counts
@@ -40,29 +42,48 @@ python scripts/add_key.py --revoke nour-laptop
 Treat an issued key as the scanning credential it is: it can scan any target in
 any committed scope. Rotate by issuing a new key and revoking the old one.
 
-## Scope: verified or attested
+## Scope: verified_hackerone, verified or attested
 
-The API key is the real control. Scope is a second gate, and it comes in two
+The API key is the real control. Scope is a second gate, and it comes in three
 strengths. The response never blurs them: `authorization.verification` is
-either `verified` or `attested`.
+`verified_hackerone`, `verified` or `attested`.
+
+**verified_hackerone** - the request carried HackerOne API credentials, so the
+server pulled the program's structured scope from `api.hackerone.com` during
+that request and matched the target against it. This is the strongest path: the
+scope is the program's own, not a copy that can drift. `verified_against` reads
+`api.hackerone.com` and `source` reads `hackerone_api`. The lookup is checked
+before the target check and before any process starts.
 
 **verified** - a scope file is committed at `data/engagements/<handle>.json` for
 that program. The target must match one of its entries. If the caller also
 declares an entry, the declaration must agree with the stored scope, or the
-request is refused with `declaration_mismatch`. This is the strict path, and it
-is what you want for any program whose scope you have on hand.
+request is refused with `declaration_mismatch`. This is the strict path when you
+want the scope in the repository and no live call.
 
-**attested** - no scope file exists for that program. The caller must name the
-entry it is scanning under (`scope_entry`), the target must match that
-declaration, and the run record stores the program handle, the declared entry
-and the caller's key label. Nothing in this app can check that declaration
-against the program's published policy: HackerOne serves program pages as a
-JavaScript shell with no scope data a server can read, and there is no keyless
-scope API. An attested scan is a record of what the caller claimed, not a check
-of it. If you need it to be a check, commit the scope file.
+**attested** - only when the caller asks for it. The caller must name the entry
+it is scanning under (`scope_entry`), the target must match that declaration,
+and the run record stores the program handle, the declared entry and the
+caller's key label. Nothing in this app can check that declaration against the
+program's published policy. An attested scan is a record of what the caller
+claimed, not a check of it. If you need it to be a check, send HackerOne API
+credentials or commit the scope file.
 
-Both paths are per program, so a deployment can be strict where it matters and
-attested everywhere else without any code change.
+The attested path is opt-in per request (`"allow_attested": true`). A request
+that sends no credentials and finds no committed file is refused with
+`hackerone_credentials_required` (403), so a deployment never falls back to a
+declaration by itself.
+
+The order is fixed: HackerOne credentials if they were sent, else a committed
+scope file, else a refusal unless the caller opted in to attestation. Credentials
+are not silently ignored when a file exists; the live scope is the one used and
+the response says so.
+
+| path | what was checked against | label |
+| --- | --- | --- |
+| HackerOne API | the program's scope from `api.hackerone.com` this request | `verified_hackerone` |
+| committed file | `data/engagements/<handle>.json` at this commit | `verified` |
+| declaration | what the caller said, and nothing else | `attested` |
 
 | entry | matches | does not match |
 | --- | --- | --- |
@@ -111,8 +132,9 @@ stated testing rules.** The app does not invent a handle to fill the gap.
 ## The run record
 
 Every tool run writes one JSON line with `scan_id`, the caller's `key_label`,
-the `program`, the `scope_entry`, `verification` (`verified` or `attested`),
-`attested_by`, the tool id and version, the target and the outcome. It goes to
+the `program`, the `scope_entry`, `verification` (`verified_hackerone`,
+`verified` or `attested`), `attested_by`, the tool id and version, the target
+and the outcome. It goes to
 stderr, which Vercel keeps in Runtime Logs, and to an append-only file when
 `ARSENAL_RUN_LOG` points at a writable path. Recording never fails a run and
 never contains a key, a hash or a secret.
@@ -151,13 +173,37 @@ Be clear about the boundary:
 - **A committed scope is only as good as its last commit.** If a program
   changes its scope, re-run the sync script and commit again.
 
-## The HackerOne token
+## HackerOne API credentials
 
-The deployment never talks to HackerOne and needs no token. Program scopes are
-public information, so each program's scope is a committed file under
-`data/engagements/` and the server only reads it.
+The deployment stores no HackerOne token. A request may carry the researcher's
+own API credentials, and the server uses them for that request's scope lookup
+and for nothing else:
 
-`scripts/sync_scope.py` writes such a file on your machine:
+- sent as the `X-HackerOne-Username` and `X-HackerOne-Token` headers, or typed
+  into the settings panel on the site, which keeps them in `sessionStorage` so
+  they die with the tab and never touch the repository
+- held only for the length of the request, and never written to `data/`, the
+  run record, a log line, a response body or an error message. The run record
+  keeps the program, the verification label and the target, not the credentials
+- cached in process memory for `ARSENAL_HACKERONE_CACHE_SECONDS` (default 300),
+  keyed by account and program, so a burst of scans against one program makes
+  one lookup instead of one per request. The cache is empty on a cold start and
+  is not shared between instances
+- one request per page of structured scopes, capped at three pages
+
+Sending one header without the other is refused with
+`hackerone_credentials_incomplete` (400). Credentials HackerOne rejects come
+back as `upstream_unavailable` (502) with reason `hackerone_credentials_rejected`;
+an unreachable API, or a program the account cannot see, comes back the same way
+with reason `hackerone_unavailable`.
+
+**The API only returns the scope of programs the account is a member of.** A
+non-member gets the same `404` as a program that does not exist, so this is not
+a way to read the scope of a program you have not joined, and the app does not
+pretend otherwise: that answer is reported as `hackerone_unavailable`. The
+browser UI is a convenience over the same API, so it carries the same limit.
+
+`scripts/sync_scope.py` writes the committed-file alternative on your machine:
 
 ```bash
 export HACKERONE_API_USERNAME=<token identifier>
@@ -169,7 +215,8 @@ git add data/engagements/example-program.json && git commit
 The token is read from your shell at run time, never written to the repository,
 never printed and never logged. The script makes one request per program, capped
 at three pages, and skips assets that are not hosts (source code, hardware,
-mobile apps, smart contracts) because this app can only scan hosts.
+mobile apps, smart contracts) because this app can only scan hosts. It needs the
+same program membership the API path needs.
 
 ## Known gaps in the codebase this work did not change
 

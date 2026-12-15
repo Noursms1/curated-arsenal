@@ -48,6 +48,7 @@
                         <button onclick="beautifyJSON()" class="term-btn">🎨 Beautify</button>
                     </div>
                 </div>
+                <div id="h1-settings" style="padding:0 12px 8px 12px;"></div>
                 <div class="terminal-input-row">
                     <span class="prompt">$</span>
                     <input type="text" id="program-input" placeholder="HackerOne program (e.g., example-program)" />
@@ -74,6 +75,7 @@
     </div>
 
     <script src="/static/js/arsenal-client.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', function () { arsenal.renderSettings('h1-settings'); });</script>
     <script>
         let currentOutput = "";
         let lastScanResult = null;

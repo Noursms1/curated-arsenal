@@ -90,15 +90,25 @@ def test_authorize_raises_scope_denied_without_leaking(store):
 def test_authorize_attests_an_unregistered_program(store):
     call = _call(store)
     call.key_label = "test-caller"
-    authorization = call.authorize("unknown-program", SCOPE_HOST, SCOPE_HOST)
+    authorization = call.authorize(
+        "unknown-program", SCOPE_HOST, SCOPE_HOST, allow_attested=True
+    )
     assert authorization.verification == "attested"
     assert call.authorization.attested_by == "test-caller"
 
 
-def test_authorize_requires_a_declaration_when_nothing_is_stored(store):
+def test_authorize_refuses_without_credentials_or_a_stored_file(store):
     call = _call(store)
     with pytest.raises(security.ApiDenied) as denied:
         call.authorize("unknown-program", SCOPE_HOST)
+    assert denied.value.http_status == 403
+    assert denied.value.detail["reason"] == "hackerone_credentials_required"
+
+
+def test_authorize_requires_a_declaration_when_attested(store):
+    call = _call(store)
+    with pytest.raises(security.ApiDenied) as denied:
+        call.authorize("unknown-program", SCOPE_HOST, allow_attested=True)
     assert denied.value.http_status == 400
     assert denied.value.detail["reason"] == "scope_entry_required"
 

@@ -58,6 +58,22 @@ PROGRAM_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 HACKERONE_HOSTS = ("hackerone.com", "www.hackerone.com")
 
 
+def _hackerone_reason(exc: BaseException, message: str) -> str:
+    """Which HackerOne failure this is, without relying on the message alone."""
+    try:
+        from .hackerone_api import HackerOneCredentialsRejected
+    except Exception:  # pragma: no cover - the module ships with the app
+        HackerOneCredentialsRejected = None  # type: ignore[assignment]
+    if HackerOneCredentialsRejected is not None and isinstance(
+        exc, HackerOneCredentialsRejected
+    ):
+        return "hackerone_credentials_rejected"
+    lowered = message.lower()
+    if "credential" in lowered and "reject" in lowered:
+        return "hackerone_credentials_rejected"
+    return "hackerone_unavailable"
+
+
 class EngagementError(Exception):
     """A malformed engagement record or program identifier."""
 
@@ -240,6 +256,8 @@ class EngagementStore:
         target: str,
         declared_entry: Optional[Any] = None,
         attested_by: Optional[str] = None,
+        hackerone: Optional[Any] = None,
+        allow_attested: bool = False,
     ) -> Authorization:
         """Decide whether a target may be scanned under a program.
 
@@ -258,13 +276,21 @@ class EngagementStore:
             handle = normalise_program(program)
         except EngagementError as exc:
             raise ScopeDenied("invalid_program", str(exc))
-        try:
-            host = extract_host(target)
-        except ScopeError:
-            raise
+        host = extract_host(target)
+
+        if hackerone is not None:
+            return self._authorize_hackerone(handle, host, hackerone)
 
         engagement = self.get(handle)
         if engagement is None:
+            if not allow_attested:
+                raise ScopeDenied(
+                    "hackerone_credentials_required",
+                    "No HackerOne credentials were sent and no scope file is stored for "
+                    "this program, so the target cannot be checked. Send HackerOne API "
+                    "credentials, commit a scope file, or pass allow_attested to accept "
+                    "the caller's declaration instead.",
+                )
             return self._authorize_attested(handle, host, declared_entry, attested_by)
 
         if first_match(engagement.out_of_scope, host) is not None:
@@ -298,6 +324,36 @@ class EngagementStore:
             scope_stored_at=engagement.stored_at,
             verified_against=os.path.basename(self.path_for(engagement.program)),
             rate_limit_per_minute=engagement.rate_limit_per_minute,
+        )
+
+    def _authorize_hackerone(self, program: str, host: str, hackerone: Any) -> Authorization:
+        """Match the target against the scope HackerOne returns for this program."""
+        try:
+            scope = hackerone(program)
+        except Exception as exc:  # HackerOneError, or anything the lookup raises
+            message = str(exc) or "HackerOne could not confirm the scope for this program."
+            raise ScopeDenied(_hackerone_reason(exc, message), message)
+        if first_match(scope.out_of_scope, host) is not None:
+            raise ScopeDenied(
+                "out_of_scope",
+                "HackerOne lists this target as out of scope for the program.",
+            )
+        asset = first_match(scope.assets, host)
+        if asset is None:
+            raise ScopeDenied(
+                "not_in_scope",
+                "Target does not match any in-scope asset HackerOne returns for this program.",
+            )
+        return Authorization(
+            program=program,
+            program_name=program,
+            scope_entry=asset.label,
+            scope_entry_type=asset.kind,
+            verification="verified_hackerone",
+            source="hackerone_api",
+            scope_stored_at=scope.fetched_at,
+            verified_against="api.hackerone.com",
+            rate_limit_per_minute=DEFAULT_RATE_LIMIT,
         )
 
     def _authorize_attested(

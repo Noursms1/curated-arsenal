@@ -56,6 +56,7 @@ ERROR_CODES = (
     "tool_timeout",
     "tool_failed",
     "dependency_missing",
+    "upstream_unavailable",
     "internal_error",
 )
 

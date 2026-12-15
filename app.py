@@ -122,6 +122,41 @@ def _hackerone_handle(body: Dict[str, Any]) -> Optional[str]:
         raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_handle"})
 
 
+def _hackerone_lookup():
+    """A scope lookup bound to the credentials in this request, or None.
+
+    The credentials come from the X-HackerOne-Username and X-HackerOne-Token
+    headers. They are used for this lookup only: never stored, never written to
+    the run record, never returned, never logged.
+    """
+    from engine import hackerone_api
+
+    username = (request.headers.get(hackerone_api.USERNAME_HEADER) or "").strip()
+    token = (request.headers.get(hackerone_api.TOKEN_HEADER) or "").strip()
+    if not username and not token:
+        return None
+    if not username or not token:
+        raise ApiDenied(
+            "invalid_request",
+            "Send both %s and %s, or neither."
+            % (hackerone_api.USERNAME_HEADER, hackerone_api.TOKEN_HEADER),
+            400,
+            {"reason": "hackerone_credentials_incomplete"},
+        )
+
+    def lookup(program: str):
+        return hackerone_api.fetch_program_scope(program, username, token)
+
+    return lookup
+
+
+def _allow_attested(body: Dict[str, Any]) -> bool:
+    value = body.get("allow_attested")
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes")
+
+
 def _declared_entry(body: Dict[str, Any]) -> Optional[str]:
     """The in-scope entry the caller says it is scanning under, if any."""
     raw = body.get("scope_entry")
@@ -348,8 +383,10 @@ def api_run_tool(tool_id: str):
     declared = _declared_entry(body)
     if targets:
         program = _require_program(body, targets)
+        lookup = _hackerone_lookup()
+        allow_attested = _allow_attested(body)
         for target in targets:
-            call.authorize(program, target, declared)
+            call.authorize(program, target, declared, lookup, allow_attested)
 
     handle = _hackerone_handle(body)
     result = _run_one(tool, argv, handle)
@@ -406,7 +443,9 @@ def api_workflow_recon():
     if not target:
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = _require_program(body, [target])
-    call.authorize(program, target, _declared_entry(body))
+    lookup = _hackerone_lookup()
+    allow_attested = _allow_attested(body)
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested)
 
     subenum = _group_canonical("subdomain_enumeration")
     if subenum is None:
@@ -428,7 +467,9 @@ def api_workflow_recon():
         skipped = []
         for subdomain in [str(item) for item in discovered][:3]:
             try:
-                call.authorize(program, subdomain, _declared_entry(body))
+                call.authorize(
+                    program, subdomain, _declared_entry(body), lookup, allow_attested
+                )
             except ApiDenied as denied:
                 skipped.append({"target": subdomain, "reason": denied.detail.get("reason")})
                 continue
@@ -456,7 +497,9 @@ def api_smart_scan():
     if target_type == "unknown":
         raise ApiDenied("invalid_target", "target is not a domain, IP address or URL.", 400)
     program = _require_program(body, [target])
-    call.authorize(program, target, _declared_entry(body))
+    lookup = _hackerone_lookup()
+    allow_attested = _allow_attested(body)
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested)
 
     plans = scan_planner.plan_for_target(target, registry().public_tools())
     if not plans:

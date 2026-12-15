@@ -1,28 +1,60 @@
 /* Shared API client for the curated-arsenal UI.
  *
- * Every tool route now needs the shared secret and answers with one envelope
- * (see docs/API.md). This wrapper attaches the key, parses the envelope and
- * turns a denial into a readable line instead of a raw object dump.
+ * Two secrets live in this tab and nowhere else:
+ *   - the arsenal API key, sent as X-Arsenal-Key
+ *   - the HackerOne API username and token, sent as X-HackerOne-Username and
+ *     X-HackerOne-Token so the server can pull the program's real scope
+ *
+ * Both are kept in sessionStorage, which dies with the tab. They are never put
+ * in a URL, never written to the page, and never shown back to the user: the
+ * token field is only ever typed into, never filled from storage.
  */
 (function () {
-    const KEY_STORAGE = "arsenalApiKey";
+    const KEY = "arsenalApiKey";
+    const H1_USER = "arsenalHackerOneUser";
+    const H1_TOKEN = "arsenalHackerOneToken";
 
     function getKey() {
-        let key = sessionStorage.getItem(KEY_STORAGE) || "";
+        let key = sessionStorage.getItem(KEY) || "";
         if (!key) {
             const entered = window.prompt(
                 "Paste your arsenal API key. It stays in this browser tab only."
             );
             key = (entered || "").trim();
             if (key) {
-                sessionStorage.setItem(KEY_STORAGE, key);
+                sessionStorage.setItem(KEY, key);
             }
         }
         return key;
     }
 
     function clearKey() {
-        sessionStorage.removeItem(KEY_STORAGE);
+        sessionStorage.removeItem(KEY);
+    }
+
+    function hackeroneCredentials() {
+        return {
+            username: sessionStorage.getItem(H1_USER) || "",
+            token: sessionStorage.getItem(H1_TOKEN) || ""
+        };
+    }
+
+    function setHackeroneCredentials(username, token) {
+        if (username) {
+            sessionStorage.setItem(H1_USER, username.trim());
+        } else {
+            sessionStorage.removeItem(H1_USER);
+        }
+        if (token) {
+            sessionStorage.setItem(H1_TOKEN, token.trim());
+        } else {
+            sessionStorage.removeItem(H1_TOKEN);
+        }
+    }
+
+    function clearHackeroneCredentials() {
+        sessionStorage.removeItem(H1_USER);
+        sessionStorage.removeItem(H1_TOKEN);
     }
 
     async function arsenalFetch(url, options) {
@@ -31,6 +63,11 @@
         const key = getKey();
         if (key) {
             headers["X-Arsenal-Key"] = key;
+        }
+        const creds = hackeroneCredentials();
+        if (creds.username && creds.token) {
+            headers["X-HackerOne-Username"] = creds.username;
+            headers["X-HackerOne-Token"] = creds.token;
         }
         settings.headers = headers;
         const response = await fetch(url, settings);
@@ -66,7 +103,56 @@
         if (!authorization) {
             return "";
         }
-        return "program " + authorization.program + " / scope " + authorization.asset;
+        const label = {
+            verified_hackerone: "verified by HackerOne",
+            verified: "verified by committed scope",
+            attested: "attested by you, not verified"
+        }[authorization.verification] || authorization.verification;
+        return "program " + authorization.program + " / scope " + authorization.scope_entry + " / " + label;
+    }
+
+    /* The settings panel. Injected so both pages share one implementation, and
+     * so the token input can be a password field that is never repopulated. */
+    function renderSettings(containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) {
+            return;
+        }
+        container.innerHTML =
+            '<div class="h1-settings">' +
+            '<h3>HackerOne API credentials</h3>' +
+            '<p class="h1-hint">Optional. With these, a scan is checked against the ' +
+            "program's real structured scope before any tool runs, and the response says " +
+            "<code>verified_hackerone</code>. They stay in this browser tab, are used once " +
+            "per lookup, and are never stored on the server.</p>" +
+            '<input type="text" id="h1-user" placeholder="HackerOne API username" autocomplete="off" />' +
+            '<input type="password" id="h1-token" placeholder="HackerOne API token" autocomplete="off" />' +
+            '<button type="button" id="h1-save">Save for this tab</button>' +
+            '<button type="button" id="h1-clear">Clear</button>' +
+            '<span id="h1-status" class="h1-status"></span>' +
+            "</div>";
+        const status = document.getElementById("h1-status");
+        const refresh = function () {
+            const creds = hackeroneCredentials();
+            status.textContent = creds.username && creds.token
+                ? "set for this tab as " + creds.username
+                : "not set: scans will not be verified by HackerOne";
+        };
+        document.getElementById("h1-save").addEventListener("click", function () {
+            setHackeroneCredentials(
+                document.getElementById("h1-user").value,
+                document.getElementById("h1-token").value
+            );
+            document.getElementById("h1-token").value = "";
+            refresh();
+        });
+        document.getElementById("h1-clear").addEventListener("click", function () {
+            clearHackeroneCredentials();
+            document.getElementById("h1-user").value = "";
+            document.getElementById("h1-token").value = "";
+            refresh();
+        });
+        refresh();
     }
 
     window.arsenal = {
@@ -74,6 +160,10 @@
         errorText: errorText,
         authorizationText: authorizationText,
         getKey: getKey,
-        clearKey: clearKey
+        clearKey: clearKey,
+        hackeroneCredentials: hackeroneCredentials,
+        setHackeroneCredentials: setHackeroneCredentials,
+        clearHackeroneCredentials: clearHackeroneCredentials,
+        renderSettings: renderSettings
     };
 })();

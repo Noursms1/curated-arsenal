@@ -146,7 +146,12 @@ class ApiCall:
     authorized_programs: Set[str] = field(default_factory=set)
 
     def authorize(
-        self, program: str, target: str, declared_entry: Optional[Any] = None
+        self,
+        program: str,
+        target: str,
+        declared_entry: Optional[Any] = None,
+        hackerone: Optional[Any] = None,
+        allow_attested: bool = False,
     ) -> Authorization:
         """Check the target under a program, then apply that program's limit.
 
@@ -162,7 +167,12 @@ class ApiCall:
             )
         try:
             authorization = self.engagements.authorize(
-                program, target, declared_entry, self.key_label
+                program,
+                target,
+                declared_entry,
+                self.key_label,
+                hackerone=hackerone,
+                allow_attested=allow_attested,
             )
         except ScopeDenied as denied:
             # A missing or malformed declaration is a bad request; a target that
@@ -172,6 +182,13 @@ class ApiCall:
                 "invalid_scope_entry",
                 "invalid_program",
             )
+            if denied.reason in ("hackerone_unavailable", "hackerone_credentials_rejected"):
+                raise ApiDenied(
+                    "upstream_unavailable",
+                    denied.message,
+                    502,
+                    {"reason": denied.reason},
+                )
             raise ApiDenied(
                 "invalid_request" if bad_request else "scope_denied",
                 denied.message,

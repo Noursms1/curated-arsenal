@@ -126,10 +126,25 @@ def test_target_requires_a_program(client, auth):
     assert payload["error"]["detail"]["reason"] == "program_required"
 
 
-def test_unregistered_program_needs_a_declared_entry(client, auth):
+def test_unregistered_program_without_credentials_is_refused(client, auth):
     response = client.post(
         "/api/run_tool/crtsh",
         json={"args": ["not-listed.test"], "program": "no-such-program"},
+        headers=auth,
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["detail"]["reason"] == "hackerone_credentials_required"
+
+
+def test_unregistered_program_still_needs_a_declared_entry_when_attested(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={
+            "args": ["not-listed.test"],
+            "program": "no-such-program",
+            "allow_attested": True,
+        },
         headers=auth,
     )
     assert response.status_code == 400
@@ -157,6 +172,7 @@ def test_attested_scan_is_accepted_and_says_so(client, auth, monkeypatch):
             "args": ["api.any-program.test"],
             "program": "any-program",
             "scope_entry": "*.any-program.test",
+            "allow_attested": True,
         },
         headers=auth,
     )
@@ -175,6 +191,7 @@ def test_attested_scan_refuses_a_target_outside_the_declaration(client, auth):
             "args": ["api.other.test"],
             "program": "any-program",
             "scope_entry": "*.any-program.test",
+            "allow_attested": True,
         },
         headers=auth,
     )
@@ -455,3 +472,155 @@ def test_invalid_handle_is_refused(client, auth):
     assert response.status_code == 400
     payload = assert_envelope(response, "error")
     assert payload["error"]["detail"]["reason"] == "invalid_handle"
+
+
+# ---------------------------------------------------------------- HackerOne verification
+H1_HEADERS = {"X-HackerOne-Username": "researcher", "X-HackerOne-Token": "h1-secret-token-value"}
+
+
+def _fake_scope(assets=("in-scope.test",), out_of_scope=()):
+    from engine.hackerone_api import ProgramScope
+    from engine.scope import Asset
+
+    return ProgramScope(
+        program="any-program",
+        assets=[Asset("exact", value) for value in assets],
+        out_of_scope=[Asset("exact", value) for value in out_of_scope],
+        fetched_at="2026-12-16T00:00:00.000Z",
+    )
+
+
+def _patch_lookup(monkeypatch, scope=None, error=None):
+    from engine import hackerone_api
+
+    def fake(program, username, token, **kwargs):
+        if error is not None:
+            raise error
+        return scope
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope", fake)
+
+
+def _ok_run(*args, **kwargs):
+    return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
+
+
+def test_hackerone_verified_scan(client, auth, monkeypatch):
+    from app import runner
+
+    _patch_lookup(monkeypatch, _fake_scope())
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    headers = dict(auth)
+    headers.update(H1_HEADERS)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "any-program", "args": ["in-scope.test"]},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    authorization = assert_envelope(response, "ok")["authorization"]
+    assert authorization["verification"] == "verified_hackerone"
+    assert authorization["verified_against"] == "api.hackerone.com"
+    assert authorization["source"] == "hackerone_api"
+    assert authorization["scope_entry"] == "in-scope.test"
+
+
+def test_hackerone_target_outside_scope_is_refused(client, auth, monkeypatch):
+    _patch_lookup(monkeypatch, _fake_scope())
+    headers = dict(auth)
+    headers.update(H1_HEADERS)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "any-program", "args": ["not-listed.test"]},
+        headers=headers,
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["detail"]["reason"] == "not_in_scope"
+
+
+def test_hackerone_out_of_scope_wins(client, auth, monkeypatch):
+    _patch_lookup(
+        monkeypatch, _fake_scope(assets=("blocked.test",), out_of_scope=("blocked.test",))
+    )
+    headers = dict(auth)
+    headers.update(H1_HEADERS)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "any-program", "args": ["blocked.test"]},
+        headers=headers,
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["detail"]["reason"] == "out_of_scope"
+
+
+def test_hackerone_rejection_leaks_no_credential(client, auth, monkeypatch, capsys):
+    from engine.hackerone_api import HackerOneCredentialsRejected
+
+    _patch_lookup(
+        monkeypatch, error=HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+    )
+    headers = dict(auth)
+    headers.update(H1_HEADERS)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "any-program", "args": ["in-scope.test"]},
+        headers=headers,
+    )
+    assert response.status_code == 502
+    body = response.get_data(as_text=True)
+    assert H1_HEADERS["X-HackerOne-Token"] not in body
+    assert H1_HEADERS["X-HackerOne-Username"] not in body
+    assert H1_HEADERS["X-HackerOne-Token"] not in capsys.readouterr().err
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["code"] == "upstream_unavailable"
+
+
+def test_half_credentials_are_refused(client, auth):
+    headers = dict(auth)
+    headers["X-HackerOne-Username"] = "researcher"
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "any-program", "args": ["in-scope.test"]},
+        headers=headers,
+    )
+    assert response.status_code == 400
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["detail"]["reason"] == "hackerone_credentials_incomplete"
+
+
+def test_no_credentials_and_no_file_refuses_without_opt_in(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "any-program", "args": ["in-scope.test"]},
+        headers=auth,
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["detail"]["reason"] == "hackerone_credentials_required"
+
+
+def test_allow_attested_opt_in_still_works(client, auth, monkeypatch):
+    from app import runner
+
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={
+            "program": "any-program",
+            "scope_entry": "in-scope.test",
+            "args": ["in-scope.test"],
+            "allow_attested": True,
+        },
+        headers=auth,
+    )
+    assert response.status_code == 200
+    assert assert_envelope(response, "ok")["authorization"]["verification"] == "attested"
+
+
+def test_settings_panel_is_wired_on_both_pages(client):
+    for path in ("/", "/tool/crtsh"):
+        body = client.get(path).get_data(as_text=True)
+        assert 'id="h1-settings"' in body, path
+        assert "renderSettings" in body, path

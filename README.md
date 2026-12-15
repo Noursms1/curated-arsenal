@@ -10,14 +10,19 @@ authorised bug-bounty program scope allows.
 - One JSON envelope for every API response, with `scan_id`, timestamps, tool id
   and version, and one canonical severity enum (see `docs/API.md`)
 - Three gates on every route that runs a tool: a per-caller key checked
-  against committed hashes, a rate limit, and the HackerOne scope the caller
-  names. Scope is `verified` when a scope file is committed for that program
-  and `attested` by the caller when it is not; the response always says which,
-  and every run is written to a run record (see `docs/SECURITY.md`)
+  against committed hashes, a rate limit, and the program scope. Scope is
+  `verified_hackerone` when the request carries HackerOne API credentials and
+  the server reads the program's scope live, `verified` when a scope file is
+  committed for that program, and `attested` only when the caller opts in to
+  that weaker path. The response always says which, and every run is written to
+  a run record (see `docs/SECURITY.md`)
 - Tool source is not served to visitors: the tool page shows the review, and
   the download route needs the API key
 - Optional `HackerOne: <handle>` header on every outbound request a tool makes,
   per request or from the deployment config
+- A settings panel on the site for your HackerOne API username and token, kept
+  in the browser's `sessionStorage` and sent with each scan so the server can
+  check the real scope; they are never stored server-side
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 
 ## Run it locally
@@ -30,21 +35,34 @@ python app.py                                   # http://127.0.0.1:5000
 ```
 
 The browsing pages work without a key. Anything that runs a tool needs one, and
-needs to say which program and which in-scope entry it is scanning under:
+needs to say which program it is scanning under. Send your HackerOne API
+credentials and the app checks the program's real scope before the tool starts:
 
 ```bash
 curl -sS -X POST http://127.0.0.1:5000/api/run_tool/crtsh \
-  -H "X-Arsenal-Key: $ARSENAL_KEY" -H 'Content-Type: application/json' \
-  -d '{"program": "example-program", "scope_entry": "*.example.com",
-       "args": ["api.example.com"]}'
+  -H "X-Arsenal-Key: $ARSENAL_KEY" \
+  -H "X-HackerOne-Username: $HACKERONE_API_USERNAME" \
+  -H "X-HackerOne-Token: $HACKERONE_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"program": "example-program", "args": ["api.example.com"]}'
 ```
 
-That works for any program without a file to maintain: the scan is recorded as
-`attested`, meaning the app checked the target against your declaration and
-recorded it, not against the program's published policy. Commit
-`data/engagements/example-program.json` for a program you want hard-enforced and
-the same request is recorded as `verified` instead. To build that file from
-HackerOne:
+That scan is recorded as `verified_hackerone`. On the site, put the same two
+values in the settings panel and every scan from that tab carries them; they
+live in `sessionStorage` and are gone when the tab closes. HackerOne's API only
+returns the scope of programs your account has joined, so a program you are not
+a member of answers `502` `upstream_unavailable` rather than a scope.
+
+Two other paths, for when you do not want a live call:
+
+- commit `data/engagements/example-program.json` and the same request is
+  recorded as `verified`, checked against that file
+- send `"scope_entry": "*.example.com"` with `"allow_attested": true` and the
+  run is recorded as `attested`: a record of your declaration, not a check of
+  it. Without credentials, a committed file or that flag, the request is
+  refused with `403` `hackerone_credentials_required`
+
+To build a scope file from HackerOne:
 
 ```bash
 export HACKERONE_API_USERNAME=... HACKERONE_API_TOKEN=...
@@ -67,6 +85,7 @@ variables at all; the optional ones only tune limits:
 | `ARSENAL_TOOL_TIMEOUT` | seconds per tool run, default 60 |
 | `ARSENAL_WORK_DIR` | sandbox directory for tool runs |
 | `ARSENAL_HACKERONE_HANDLE` | your HackerOne username, so tools send the `HackerOne` header programs ask for |
+| `ARSENAL_HACKERONE_CACHE_SECONDS` | how long a program scope pulled from the HackerOne API is reused, default 300 |
 
 With no active key in `config/api_keys.json` the tool API answers `503` and
 runs nothing. Issue one with `python scripts/add_key.py --label <name>`, commit
@@ -89,6 +108,7 @@ app.py                 routes, envelope, gates
 engine/contract.py     the response envelope and canonical enums
 engine/registry.py     data/tools.json, versions, deprecation aliases
 engine/engagements.py  one stored scope per HackerOne program
+engine/hackerone_api.py program scope from the HackerOne API, with a short cache
 engine/scope.py        target parsing and scope matching
 engine/security.py     API key, rate limits, route decorators
 engine/runner.py       the only place a tool subprocess starts

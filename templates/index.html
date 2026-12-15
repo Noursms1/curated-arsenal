@@ -29,6 +29,7 @@
                 <input type="text" id="smartTarget" placeholder="Domain, IP, or URL (e.g., hackerone.com)">
                 <button onclick="runSmartScan()" id="smartBtn" style="background: #ff7b72; color: white;">Auto Scan</button>
             </div>
+            <div id="h1-settings" style="margin-top:10px;"></div>
             <pre id="smartOutput" class="wf-output" style="display:none; color: #ffcc00; max-height: 400px;"></pre>
         </div>
 
@@ -65,6 +66,7 @@
     </main>
 
     <script src="/static/js/arsenal-client.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', function () { arsenal.renderSettings('h1-settings'); });</script>
     <script>
         function filterTools() {
             const input = document.getElementById('searchInput').value.toLowerCase();

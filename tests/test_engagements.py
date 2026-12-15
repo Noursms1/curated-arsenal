@@ -96,14 +96,16 @@ def test_cidr_asset(store):
         store.authorize(PROGRAM, "192.0.3.55")
 
 
-def test_unknown_program_needs_a_declaration(store):
+def test_unknown_program_is_refused_without_credentials_or_opt_in(store):
     with pytest.raises(ScopeDenied) as denied:
         store.authorize("not-registered", SCOPE_HOST)
-    assert denied.value.reason == "scope_entry_required"
+    assert denied.value.reason == "hackerone_credentials_required"
 
 
 def test_unknown_program_is_attested_when_the_entry_is_declared(store):
-    authorization = store.authorize("not-registered", SCOPE_HOST, SCOPE_HOST, "test-caller")
+    authorization = store.authorize(
+        "not-registered", SCOPE_HOST, SCOPE_HOST, "test-caller", allow_attested=True
+    )
     assert authorization.verification == "attested"
     assert authorization.scope_entry == SCOPE_HOST
     assert authorization.attested_by == "test-caller"
@@ -113,7 +115,9 @@ def test_unknown_program_is_attested_when_the_entry_is_declared(store):
 
 def test_attested_target_must_match_the_declaration(store):
     with pytest.raises(ScopeDenied) as denied:
-        store.authorize("not-registered", SCOPE_HOST, "other.test", "test-caller")
+        store.authorize(
+            "not-registered", SCOPE_HOST, "other.test", "test-caller", allow_attested=True
+        )
     assert denied.value.reason == "target_not_in_declared_entry"
 
 
@@ -166,8 +170,10 @@ def test_empty_store_attests_rather_than_verifies(tmp_path):
     store = EngagementStore(str(tmp_path / "empty"))
     with pytest.raises(ScopeDenied) as denied:
         store.authorize(PROGRAM, SCOPE_HOST)
-    assert denied.value.reason == "scope_entry_required"
-    attested = store.authorize(PROGRAM, SCOPE_HOST, SCOPE_HOST, "test-caller")
+    assert denied.value.reason == "hackerone_credentials_required"
+    attested = store.authorize(
+        PROGRAM, SCOPE_HOST, SCOPE_HOST, "test-caller", allow_attested=True
+    )
     assert attested.verification == "attested"
     assert store.summary()["engagement_count"] == 0
 
@@ -181,7 +187,7 @@ def test_broken_engagement_file_authorises_nothing(tmp_path):
     # An unreadable file cannot verify anything, so the request falls back to
     # the attested path and still has to declare its entry.
     with pytest.raises(ScopeDenied) as denied:
-        store.authorize("bad", SCOPE_HOST)
+        store.authorize("bad", SCOPE_HOST, allow_attested=True)
     assert denied.value.reason == "scope_entry_required"
 
 

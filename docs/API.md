@@ -18,8 +18,8 @@ success, a refusal and a crash.
     "program_name": "Example Program",
     "scope_entry": "*.example.com",
     "scope_entry_type": "wildcard",
-    "verification": "verified",
-    "verified_against": "example-program.json",
+    "verification": "verified_hackerone",
+    "verified_against": "api.hackerone.com",
     "source": "hackerone_api",
     "scope_stored_at": "2026-12-15T12:00:00.000Z",
     "attested_by": null
@@ -35,8 +35,10 @@ success, a refusal and a crash.
   included, so a refusal can be quoted and traced.
 - `tool_id` and `tool_version` are `null` on routes that run no tool.
 - `authorization` names the program, the scope entry the scan ran under, and
-  whether that entry was `verified` against a committed scope file or only
-  `attested` by the caller. It is `null` when the request named no target.
+  how that entry was checked: `verified_hackerone` against the scope HackerOne
+  returned for this request, `verified` against a committed scope file, or
+  `attested` for the caller's own declaration. It is `null` when the request
+  named no target.
 - Timestamps are UTC, millisecond precision, trailing `Z`.
 
 ## One language for machine fields
@@ -124,25 +126,55 @@ review, not the source, and `/download/<id>` needs the key like any other tool
 route.
 
 `program` is required as soon as the arguments name a target. `scope_entry` is
-the in-scope entry you are scanning under, and it is required when no scope file
-is committed for that program. See Engagements below.
+the in-scope entry you are scanning under. It is required only on the attested
+path. See Engagements below.
 
-## Engagements: verified or attested
+### HackerOne API credentials
 
-A scan names a program and, optionally, the in-scope entry it runs under. Two
+Send the two headers below and the server pulls the program's scope from
+`api.hackerone.com` during the request and checks the target against it:
+
+```bash
+curl -sS -X POST https://pct-nsm.vercel.app/api/run_tool/crtsh \
+  -H "X-Arsenal-Key: $ARSENAL_KEY" \
+  -H "X-HackerOne-Username: $HACKERONE_API_USERNAME" \
+  -H "X-HackerOne-Token: $HACKERONE_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"program": "example-program", "args": ["api.example.com"]}'
+```
+
+The credentials are used for that lookup only. They are not stored, not logged,
+not put in the run record and never appear in a response body or an error
+message. Results are cached in memory for `ARSENAL_HACKERONE_CACHE_SECONDS`
+(default 300), keyed by account and program.
+
+Send both headers or neither: one alone is `400`
+`hackerone_credentials_incomplete`. Credentials HackerOne rejects are `502`
+`upstream_unavailable` with reason `hackerone_credentials_rejected`; an
+unreachable API, or a program the account is not a member of, is `502` with
+reason `hackerone_unavailable`. HackerOne's API only returns scopes for programs
+the account has joined.
+
+## Engagements: verified_hackerone, verified or attested
+
+A scan names a program and, optionally, the in-scope entry it runs under. Three
 paths, and the response always says which one it took.
+
+**verified_hackerone.** The request carried HackerOne API credentials and the
+target matched the scope HackerOne returned for that program during the request.
+`verified_against` is `api.hackerone.com`. This path wins when credentials are
+sent, even if a scope file is also committed.
 
 **verified.** If `data/engagements/<handle>.json` is committed for the program,
 the target must match one of its entries. A declared `scope_entry` must agree
 with the stored scope, or the request is refused (`declaration_mismatch`).
 
-**attested.** If no file is committed for the program, `scope_entry` is
-required and the target must match it. The run is recorded as `attested` with
-your key label as `attested_by`. This is a record of what you declared, not a
-check against the program's published policy: HackerOne's program pages carry
-no scope data a server can read and there is no keyless scope API, so the
-declaration is the only thing available. Commit a scope file when you want the
-check to be real.
+**attested.** Opt-in per request with `"allow_attested": true`. `scope_entry` is
+then required and the target must match it. The run is recorded as `attested`
+with your key label as `attested_by`. This is a record of what you declared, not
+a check against the program's published policy. Without credentials, without a
+committed file and without that flag the request is refused with `403`
+`hackerone_credentials_required`.
 
 Commit a scope file like this (the sync script reads a HackerOne token from your
 shell, or write the JSON by hand):
