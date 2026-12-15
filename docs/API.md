@@ -16,10 +16,13 @@ success, a refusal and a crash.
   "authorization": {
     "program": "example-program",
     "program_name": "Example Program",
-    "asset": "*.example.com",
-    "asset_type": "wildcard",
+    "scope_entry": "*.example.com",
+    "scope_entry_type": "wildcard",
+    "verification": "verified",
+    "verified_against": "example-program.json",
     "source": "hackerone_api",
-    "scope_stored_at": "2026-12-15T12:00:00.000Z"
+    "scope_stored_at": "2026-12-15T12:00:00.000Z",
+    "attested_by": null
   },
   "error": null,
   "result": { "stdout": "{\"subdomains\": [...]}", "exit_code": 0, "parsed": {...} },
@@ -31,8 +34,9 @@ success, a refusal and a crash.
 - `scan_id`, `started_at` and `finished_at` are on every response, refusals
   included, so a refusal can be quoted and traced.
 - `tool_id` and `tool_version` are `null` on routes that run no tool.
-- `authorization` names the program and the exact scope entry that allowed the
-  scan. It is `null` when no scope check was needed.
+- `authorization` names the program, the scope entry the scan ran under, and
+  whether that entry was `verified` against a committed scope file or only
+  `attested` by the caller. It is `null` when the request named no target.
 - Timestamps are UTC, millisecond precision, trailing `Z`.
 
 ## One language for machine fields
@@ -68,7 +72,7 @@ runs: a misconfigured deploy is closed, not open.
 | `invalid_request` | 400 | bad body, bad argument, missing `program` |
 | `invalid_target` | 400 | the target is not a hostname or IP |
 | `unauthorized` | 401 | missing or wrong key |
-| `scope_denied` | 403 | target not in the program's stored scope |
+| `scope_denied` | 403 | target not in the stored scope, or not in the declared entry |
 | `tool_not_found` | 404 | no such tool or endpoint |
 | `tool_file_missing` | 404 | the registry points at a missing script |
 | `rate_limited` | 429 | caller or program limit reached; `Retry-After` is set |
@@ -99,29 +103,44 @@ A refusal never repeats the key and never lists the stored scope.
 curl -sS -X POST https://pct-nsm.vercel.app/api/run_tool/crtsh \
   -H "X-Arsenal-Key: $ARSENAL_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"program": "example-program", "args": ["api.example.com"]}'
+  -d '{"program": "example-program",
+       "scope_entry": "*.example.com",
+       "args": ["api.example.com"]}'
 ```
 
 `args` is a list of strings (a single string is split on whitespace). Any
-argument that names a network target is checked against the stored scope for
-`program` before the tool starts; a path argument must resolve inside the tool
-sandbox. Arguments are never passed through a shell.
+argument that names a network target is checked under `program` before the tool
+starts; a path argument must resolve inside the tool sandbox. Arguments are
+never passed through a shell.
 
-## Engagements
+`program` is required as soon as the arguments name a target. `scope_entry` is
+the in-scope entry you are scanning under, and it is required when no scope file
+is committed for that program. See Engagements below.
 
-A scan must name a program, and the target must match an entry in that
-program's scope file. Scope files are committed, one per program, under
-`data/engagements/<handle>.json`, because a program's scope is public
-information. The server only reads them.
+## Engagements: verified or attested
 
-Write one with the sync script, which reads a HackerOne token from your shell:
+A scan names a program and, optionally, the in-scope entry it runs under. Two
+paths, and the response always says which one it took.
+
+**verified.** If `data/engagements/<handle>.json` is committed for the program,
+the target must match one of its entries. A declared `scope_entry` must agree
+with the stored scope, or the request is refused (`declaration_mismatch`).
+
+**attested.** If no file is committed for the program, `scope_entry` is
+required and the target must match it. The run is recorded as `attested` with
+your key label as `attested_by`. This is a record of what you declared, not a
+check against the program's published policy: HackerOne's program pages carry
+no scope data a server can read and there is no keyless scope API, so the
+declaration is the only thing available. Commit a scope file when you want the
+check to be real.
+
+Commit a scope file like this (the sync script reads a HackerOne token from your
+shell, or write the JSON by hand):
 
 ```bash
 python scripts/sync_scope.py example-program     # writes the file
 git add data/engagements/example-program.json && git commit
 ```
-
-or write it by hand:
 
 ```json
 {
@@ -140,13 +159,14 @@ or write it by hand:
 }
 ```
 
-Entries are `exact` (`api.example.com`), `wildcard` (`*.example.com`, at least
-one extra label, apex excluded) or `cidr` (`198.51.100.0/24`). A parent domain
-entry does not authorise its subdomains. `out_of_scope` always wins.
+Entries are `exact` (`api.example.com`, that host only), `wildcard`
+(`*.example.com`, at least one extra label, apex excluded) or `cidr`
+(`198.51.100.0/24`). A parent domain entry does not authorise its subdomains.
+`out_of_scope` always wins.
 
-`GET /api/engagements` lists program handles and counts. `GET
-/api/engagements/<program>` returns one file's contents. Nothing writes to the
-scope directory over HTTP: a change is a commit.
+`GET /api/engagements` lists the committed programs. `GET
+/api/engagements/<program>` returns one file. Nothing writes to the scope
+directory over HTTP: a change is a commit.
 
 ## Health
 

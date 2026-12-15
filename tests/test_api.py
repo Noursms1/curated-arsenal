@@ -126,15 +126,72 @@ def test_target_requires_a_program(client, auth):
     assert payload["error"]["detail"]["reason"] == "program_required"
 
 
-def test_unregistered_program_is_refused(client, auth):
+def test_unregistered_program_needs_a_declared_entry(client, auth):
     response = client.post(
         "/api/run_tool/crtsh",
         json={"args": ["not-listed.test"], "program": "no-such-program"},
         headers=auth,
     )
+    assert response.status_code == 400
+    payload = assert_envelope(response, "error")
+    assert payload["error"]["detail"]["reason"] == "scope_entry_required"
+
+
+def test_attested_scan_is_accepted_and_says_so(client, auth, monkeypatch):
+    from app import runner
+
+    monkeypatch.setattr(
+        runner,
+        "run_tool",
+        lambda *a, **k: {
+            "status": "ok",
+            "exit_code": 0,
+            "stdout": "{}",
+            "stderr": "",
+            "duration_ms": 3,
+        },
+    )
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={
+            "args": ["api.any-program.test"],
+            "program": "any-program",
+            "scope_entry": "*.any-program.test",
+        },
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    authorization = assert_envelope(response, "ok")["authorization"]
+    assert authorization["verification"] == "attested"
+    assert authorization["attested_by"] == "test-caller"
+    assert authorization["scope_entry"] == "*.any-program.test"
+    assert authorization["verified_against"] is None
+
+
+def test_attested_scan_refuses_a_target_outside_the_declaration(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={
+            "args": ["api.other.test"],
+            "program": "any-program",
+            "scope_entry": "*.any-program.test",
+        },
+        headers=auth,
+    )
     assert response.status_code == 403
     payload = assert_envelope(response, "denied")
-    assert payload["error"]["detail"]["reason"] == "program_not_registered"
+    assert payload["error"]["detail"]["reason"] == "target_not_in_declared_entry"
+
+
+def test_declaration_that_contradicts_a_stored_scope_is_refused(client, auth):
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"args": [SCOPE_HOST], "program": PROGRAM, "scope_entry": "*.wild.test"},
+        headers=auth,
+    )
+    assert response.status_code == 403
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["detail"]["reason"] == "declaration_mismatch"
 
 
 def test_authorized_target_records_the_program(client, auth, monkeypatch):
@@ -158,10 +215,13 @@ def test_authorized_target_records_the_program(client, auth, monkeypatch):
     assert payload["authorization"] == {
         "program": PROGRAM,
         "program_name": "Test Program",
-        "asset": SCOPE_HOST,
-        "asset_type": "exact",
+        "scope_entry": SCOPE_HOST,
+        "scope_entry_type": "exact",
+        "verification": "verified",
+        "verified_against": "%s.json" % PROGRAM,
         "source": "manual",
         "scope_stored_at": "2026-12-15T12:00:00.000Z",
+        "attested_by": None,
     }
     assert payload["result"]["parsed"]["subdomains"] == ["a.%s" % SCOPE_HOST]
 

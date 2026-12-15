@@ -48,6 +48,8 @@ from .scope import (
     ScopeError,
     extract_host,
     first_match,
+    matches,
+    parse_asset,
     parse_assets,
 )
 
@@ -232,19 +234,39 @@ class EngagementStore:
         }
 
     # -- authorisation ---------------------------------------------------
-    def authorize(self, program: str, target: str) -> Authorization:
-        """Match a target against the stored scope for one program."""
+    def authorize(
+        self,
+        program: str,
+        target: str,
+        declared_entry: Optional[Any] = None,
+        attested_by: Optional[str] = None,
+    ) -> Authorization:
+        """Decide whether a target may be scanned under a program.
+
+        Two paths, and the response says which one was taken.
+
+        verified: a scope file is committed for this program. The target must
+        match one of its entries, and if the caller also declared an entry the
+        declaration must agree with the stored scope.
+
+        attested: no scope file exists for this program. The caller must name
+        the in-scope entry it is scanning under, and the target must match that
+        declaration. Nothing here can check the program's published policy, so
+        the record says attested and names the caller's key label.
+        """
         try:
             handle = normalise_program(program)
         except EngagementError as exc:
             raise ScopeDenied("invalid_program", str(exc))
+        try:
+            host = extract_host(target)
+        except ScopeError:
+            raise
+
         engagement = self.get(handle)
         if engagement is None:
-            raise ScopeDenied(
-                "program_not_registered",
-                "No stored scope for that program. Store its scope before scanning.",
-            )
-        host = extract_host(target)
+            return self._authorize_attested(handle, host, declared_entry, attested_by)
+
         if first_match(engagement.out_of_scope, host) is not None:
             raise ScopeDenied(
                 "out_of_scope",
@@ -256,14 +278,60 @@ class EngagementStore:
                 "not_in_scope",
                 "Target does not match any in-scope asset stored for this program.",
             )
+        if declared_entry is not None and str(declared_entry).strip():
+            declared = parse_asset(declared_entry)
+            if not matches(declared, host) or declared.label != asset.label:
+                raise ScopeDenied(
+                    "declaration_mismatch",
+                    "The declared scope entry does not match the scope stored for this program.",
+                )
+            entry, entry_type = declared.label, declared.kind
+        else:
+            entry, entry_type = asset.label, asset.kind
         return Authorization(
             program=engagement.program,
             program_name=engagement.program_name,
-            asset=asset.label,
-            asset_type=asset.kind,
+            scope_entry=entry,
+            scope_entry_type=entry_type,
+            verification="verified",
             source=engagement.source,
             scope_stored_at=engagement.stored_at,
+            verified_against=os.path.basename(self.path_for(engagement.program)),
             rate_limit_per_minute=engagement.rate_limit_per_minute,
+        )
+
+    def _authorize_attested(
+        self,
+        program: str,
+        host: str,
+        declared_entry: Optional[Any],
+        attested_by: Optional[str],
+    ) -> Authorization:
+        if declared_entry is None or not str(declared_entry).strip():
+            raise ScopeDenied(
+                "scope_entry_required",
+                "No scope file is stored for this program, so the request must name "
+                "the in-scope entry it is scanning under (scope_entry).",
+            )
+        try:
+            declared = parse_asset(declared_entry)
+        except ScopeError as exc:
+            raise ScopeDenied("invalid_scope_entry", str(exc))
+        if not matches(declared, host):
+            raise ScopeDenied(
+                "target_not_in_declared_entry",
+                "Target does not match the scope entry declared for this program.",
+            )
+        return Authorization(
+            program=program,
+            program_name=program,
+            scope_entry=declared.label,
+            scope_entry_type=declared.kind,
+            verification="attested",
+            source="declared",
+            scope_stored_at="",
+            attested_by=attested_by,
+            rate_limit_per_minute=DEFAULT_RATE_LIMIT,
         )
 
 

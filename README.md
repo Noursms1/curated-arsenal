@@ -10,8 +10,10 @@ authorised bug-bounty program scope allows.
 - One JSON envelope for every API response, with `scan_id`, timestamps, tool id
   and version, and one canonical severity enum (see `docs/API.md`)
 - Three gates on every route that runs a tool: a per-caller key checked
-  against committed hashes, a rate limit, and the committed scope of the
-  HackerOne program the caller names (see `docs/SECURITY.md`)
+  against committed hashes, a rate limit, and the HackerOne scope the caller
+  names. Scope is `verified` when a scope file is committed for that program
+  and `attested` by the caller when it is not; the response always says which,
+  and every run is written to a run record (see `docs/SECURITY.md`)
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 
 ## Run it locally
@@ -24,21 +26,25 @@ python app.py                                   # http://127.0.0.1:5000
 ```
 
 The browsing pages work without a key. Anything that runs a tool needs one, and
-needs a committed scope for the program it names, because nothing is authorised
-by default. Copy `data/engagements/example-program.json.example` to the real
-program handle and put the program's own in-scope assets in it, or pull them:
-
-```bash
-export HACKERONE_API_USERNAME=... HACKERONE_API_TOKEN=...
-python scripts/sync_scope.py example-program
-```
-
-Then name that program on every scan:
+needs to say which program and which in-scope entry it is scanning under:
 
 ```bash
 curl -sS -X POST http://127.0.0.1:5000/api/run_tool/crtsh \
   -H "X-Arsenal-Key: $ARSENAL_KEY" -H 'Content-Type: application/json' \
-  -d '{"program": "example-program", "args": ["api.example.com"]}'
+  -d '{"program": "example-program", "scope_entry": "*.example.com",
+       "args": ["api.example.com"]}'
+```
+
+That works for any program without a file to maintain: the scan is recorded as
+`attested`, meaning the app checked the target against your declaration and
+recorded it, not against the program's published policy. Commit
+`data/engagements/example-program.json` for a program you want hard-enforced and
+the same request is recorded as `verified` instead. To build that file from
+HackerOne:
+
+```bash
+export HACKERONE_API_USERNAME=... HACKERONE_API_TOKEN=...
+python scripts/sync_scope.py example-program
 ```
 
 ## Deploy (Vercel)

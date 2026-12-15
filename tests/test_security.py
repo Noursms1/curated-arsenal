@@ -67,10 +67,13 @@ def test_authorize_records_the_program_and_matched_entry(store):
     assert call.authorization.as_dict() == {
         "program": PROGRAM,
         "program_name": "Test Program",
-        "asset": SCOPE_HOST,
-        "asset_type": "exact",
+        "scope_entry": SCOPE_HOST,
+        "scope_entry_type": "exact",
+        "verification": "verified",
+        "verified_against": "%s.json" % PROGRAM,
         "source": "manual",
         "scope_stored_at": "2026-12-15T12:00:00.000Z",
+        "attested_by": None,
     }
 
 
@@ -84,12 +87,20 @@ def test_authorize_raises_scope_denied_without_leaking(store):
     assert denied.value.detail["reason"] == "not_in_scope"
 
 
-def test_authorize_refuses_an_unregistered_program(store):
+def test_authorize_attests_an_unregistered_program(store):
+    call = _call(store)
+    call.key_label = "test-caller"
+    authorization = call.authorize("unknown-program", SCOPE_HOST, SCOPE_HOST)
+    assert authorization.verification == "attested"
+    assert call.authorization.attested_by == "test-caller"
+
+
+def test_authorize_requires_a_declaration_when_nothing_is_stored(store):
     call = _call(store)
     with pytest.raises(security.ApiDenied) as denied:
         call.authorize("unknown-program", SCOPE_HOST)
-    assert denied.value.http_status == 403
-    assert denied.value.detail["reason"] == "program_not_registered"
+    assert denied.value.http_status == 400
+    assert denied.value.detail["reason"] == "scope_entry_required"
 
 
 def test_authorize_enforces_the_per_program_limit(tmp_path):

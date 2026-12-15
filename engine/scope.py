@@ -63,24 +63,40 @@ class Asset:
 
 @dataclass(frozen=True)
 class Authorization:
-    """What a successful scope check produced, recorded in the response."""
+    """What a scope check produced, recorded in the response and the run record.
+
+    verification is the honest distinction:
+
+      "verified"  the target matched an entry in a scope file committed for that
+                  program, so the entry did not come from the caller.
+      "attested"  no scope file exists for the program. The caller declared the
+                  in-scope entry and the app checked the target against that
+                  declaration. It is a record of what the caller claimed, not a
+                  check against the program's published policy.
+    """
 
     program: str
     program_name: str
-    asset: str
-    asset_type: str
+    scope_entry: str
+    scope_entry_type: str
+    verification: str
     source: str
     scope_stored_at: str
+    attested_by: Optional[str] = None
+    verified_against: Optional[str] = None
     rate_limit_per_minute: int = DEFAULT_RATE_LIMIT
 
     def as_dict(self) -> Dict[str, Any]:
         return {
             "program": self.program,
             "program_name": self.program_name,
-            "asset": self.asset,
-            "asset_type": self.asset_type,
+            "scope_entry": self.scope_entry,
+            "scope_entry_type": self.scope_entry_type,
+            "verification": self.verification,
+            "verified_against": self.verified_against,
             "source": self.source,
             "scope_stored_at": self.scope_stored_at,
+            "attested_by": self.attested_by,
         }
 
 

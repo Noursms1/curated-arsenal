@@ -145,8 +145,15 @@ class ApiCall:
     fields: Dict[str, Any] = field(default_factory=dict)
     authorized_programs: Set[str] = field(default_factory=set)
 
-    def authorize(self, program: str, target: str) -> Authorization:
-        """Check the target against the program's stored scope, then limit."""
+    def authorize(
+        self, program: str, target: str, declared_entry: Optional[Any] = None
+    ) -> Authorization:
+        """Check the target under a program, then apply that program's limit.
+
+        With a committed scope file for the program the check is verified
+        against it. Without one, the caller's declared scope entry is checked
+        and recorded as attested, naming this caller's key label.
+        """
         if self.engagements is None:
             raise ApiDenied(
                 "not_configured",
@@ -154,12 +161,21 @@ class ApiCall:
                 503,
             )
         try:
-            authorization = self.engagements.authorize(program, target)
+            authorization = self.engagements.authorize(
+                program, target, declared_entry, self.key_label
+            )
         except ScopeDenied as denied:
+            # A missing or malformed declaration is a bad request; a target that
+            # does not match an authorised entry is a refusal.
+            bad_request = denied.reason in (
+                "scope_entry_required",
+                "invalid_scope_entry",
+                "invalid_program",
+            )
             raise ApiDenied(
-                "scope_denied",
+                "invalid_request" if bad_request else "scope_denied",
                 denied.message,
-                403,
+                400 if bad_request else 403,
                 {"reason": denied.reason},
             )
         except ScopeError as exc:

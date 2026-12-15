@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
-from engine import contract, runner, scan_planner
+from engine import audit, contract, runner, scan_planner
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
 from engine.registry import Registry, RegistryError
@@ -107,6 +107,35 @@ def _targets_in(argv: List[str]) -> List[str]:
         if value not in targets:
             targets.append(value)
     return targets
+
+
+def _declared_entry(body: Dict[str, Any]) -> Optional[str]:
+    """The in-scope entry the caller says it is scanning under, if any."""
+    raw = body.get("scope_entry")
+    if raw is None:
+        return None
+    if isinstance(raw, dict):
+        raw = raw.get("value")
+    text = str(raw).strip()
+    return text or None
+
+
+def _record(call: Any, tool: Optional[Dict[str, Any]], target: Optional[str], status: str, http_status: int) -> None:
+    """Write the run record for one tool run."""
+    authorization = call.authorization
+    audit.record_run(
+        scan_id=call.scan_id,
+        key_label=call.key_label,
+        program=authorization.program if authorization else None,
+        scope_entry=authorization.scope_entry if authorization else None,
+        verification=authorization.verification if authorization else None,
+        attested_by=authorization.attested_by if authorization else None,
+        tool_id=(tool or {}).get("id"),
+        tool_version=registry().version_of(tool) if tool else None,
+        target=target,
+        status=status,
+        http_status=http_status,
+    )
 
 
 def _require_program(body: Dict[str, Any], targets: List[str]) -> str:
@@ -299,12 +328,14 @@ def api_run_tool(tool_id: str):
         raise ApiDenied("invalid_request", str(exc), 400)
 
     targets = _targets_in(argv)
+    declared = _declared_entry(body)
     if targets:
         program = _require_program(body, targets)
         for target in targets:
-            call.authorize(program, target)
+            call.authorize(program, target, declared)
 
     result = _run_one(tool, argv)
+    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200)
     payload = _tool_payload(tool, result)
     if aliased_from:
         payload["aliased_from"] = aliased_from
@@ -354,7 +385,7 @@ def api_workflow_recon():
     if not target:
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = _require_program(body, [target])
-    call.authorize(program, target)
+    call.authorize(program, target, _declared_entry(body))
 
     subenum = _group_canonical("subdomain_enumeration")
     if subenum is None:
@@ -375,7 +406,7 @@ def api_workflow_recon():
         skipped = []
         for subdomain in [str(item) for item in discovered][:3]:
             try:
-                call.authorize(program, subdomain)
+                call.authorize(program, subdomain, _declared_entry(body))
             except ApiDenied as denied:
                 skipped.append({"target": subdomain, "reason": denied.detail.get("reason")})
                 continue
@@ -400,7 +431,7 @@ def api_smart_scan():
     if target_type == "unknown":
         raise ApiDenied("invalid_target", "target is not a domain, IP address or URL.", 400)
     program = _require_program(body, [target])
-    call.authorize(program, target)
+    call.authorize(program, target, _declared_entry(body))
 
     plans = scan_planner.plan_for_target(target, registry().public_tools())
     if not plans:
@@ -415,7 +446,9 @@ def api_smart_scan():
         tool = plan["tool"]
         call.tool_id = tool.get("id")
         call.tool_version = registry().version_of(tool)
-        results.append(_tool_payload(tool, _run_one(tool, plan["argv"])))
+        run = _run_one(tool, plan["argv"])
+        _record(call, tool, target, run.get("status", "ok"), 200)
+        results.append(_tool_payload(tool, run))
     return call.respond(
         result={
             "target": target,

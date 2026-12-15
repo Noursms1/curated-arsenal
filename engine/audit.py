@@ -1,0 +1,81 @@
+# -*- coding: utf-8 -*-
+"""The run record: one line per tool run, with who asked and under what scope.
+
+Every tool run writes a record carrying the scan id, the program, the scope
+entry it ran under, whether that entry was verified against a committed scope
+file or only attested by the caller, the caller's key label, the tool and the
+outcome.
+
+Two sinks, because a serverless filesystem is read-only:
+
+  * one JSON line on stderr, which Vercel keeps in Runtime Logs;
+  * optionally, an append-only JSONL file at ARSENAL_RUN_LOG, for a deployment
+    with a writable volume.
+
+Recording never raises: a failure to write the record must not fail the run,
+and the record never contains a key, a hash or a secret.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+from typing import Any, Dict, Optional
+
+RUN_LOG_ENV = "ARSENAL_RUN_LOG"
+
+_LOCK = threading.Lock()
+
+
+def record_run(
+    *,
+    scan_id: str,
+    key_label: Optional[str],
+    program: Optional[str],
+    scope_entry: Optional[str],
+    verification: Optional[str],
+    attested_by: Optional[str],
+    tool_id: Optional[str],
+    tool_version: Optional[str],
+    target: Optional[str],
+    status: str,
+    http_status: int,
+    duration_ms: int = 0,
+    extra: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Write one run record and return it. Never raises."""
+    record: Dict[str, Any] = {
+        "scan_id": scan_id,
+        "key_label": key_label,
+        "program": program,
+        "scope_entry": scope_entry,
+        "verification": verification,
+        "attested_by": attested_by,
+        "tool_id": tool_id,
+        "tool_version": tool_version,
+        "target": target,
+        "status": status,
+        "http_status": http_status,
+        "duration_ms": duration_ms,
+    }
+    if extra:
+        for name, value in extra.items():
+            record.setdefault(name, value)
+    line = json.dumps(record, ensure_ascii=False, sort_keys=True)
+    try:
+        print(line, file=sys.stderr, flush=True)
+    except Exception:  # noqa: BLE001 - recording must never break a run
+        pass
+    path = os.environ.get(RUN_LOG_ENV, "").strip()
+    if path:
+        try:
+            with _LOCK:
+                directory = os.path.dirname(path)
+                if directory:
+                    os.makedirs(directory, exist_ok=True)
+                with open(path, "a", encoding="utf-8") as handle:
+                    handle.write(line + "\n")
+        except OSError:
+            pass
+    return record

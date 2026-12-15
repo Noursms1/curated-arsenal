@@ -15,8 +15,10 @@ rate limit. This is what replaced that, and what it still does not do.
 2. **Rate limit.** Per caller, per minute (`ARSENAL_RATE_LIMIT_PER_MINUTE`,
    default 12), and then per program using that program's own limit from the
    stored engagement (default 6). `429` carries `Retry-After`.
-3. **Scope.** The caller names a HackerOne program; the target must match an
-   entry stored for that program. Checked before any process starts.
+3. **Scope.** The caller names a HackerOne program and the in-scope entry it is
+   scanning under; the target must match that entry. Checked before any process
+   starts, and the response says whether the entry was verified against a
+   committed scope file or only attested by the caller.
 
 Denials say what happened, not what would have been allowed: no key echo, no
 allowlist listing, no program enumeration. `GET /api/health` reports counts
@@ -38,7 +40,29 @@ python scripts/add_key.py --revoke nour-laptop
 Treat an issued key as the scanning credential it is: it can scan any target in
 any committed scope. Rotate by issuing a new key and revoking the old one.
 
-## Scope semantics
+## Scope: verified or attested
+
+The API key is the real control. Scope is a second gate, and it comes in two
+strengths. The response never blurs them: `authorization.verification` is
+either `verified` or `attested`.
+
+**verified** - a scope file is committed at `data/engagements/<handle>.json` for
+that program. The target must match one of its entries. If the caller also
+declares an entry, the declaration must agree with the stored scope, or the
+request is refused with `declaration_mismatch`. This is the strict path, and it
+is what you want for any program whose scope you have on hand.
+
+**attested** - no scope file exists for that program. The caller must name the
+entry it is scanning under (`scope_entry`), the target must match that
+declaration, and the run record stores the program handle, the declared entry
+and the caller's key label. Nothing in this app can check that declaration
+against the program's published policy: HackerOne serves program pages as a
+JavaScript shell with no scope data a server can read, and there is no keyless
+scope API. An attested scan is a record of what the caller claimed, not a check
+of it. If you need it to be a check, commit the scope file.
+
+Both paths are per program, so a deployment can be strict where it matters and
+attested everywhere else without any code change.
 
 | entry | matches | does not match |
 | --- | --- | --- |
@@ -46,9 +70,18 @@ any committed scope. Rotate by issuing a new key and revoking the old one.
 | `*.example.com` (wildcard) | any host with at least one extra label | `example.com` |
 | `198.51.100.0/24` (cidr) | addresses in the range | anything else |
 
-`out_of_scope` is checked first and wins. A program with no stored scope
-authorises nothing; an unreadable scope file authorises nothing; a program the
-caller has not stored authorises nothing.
+`out_of_scope` entries are checked first and win. A committed scope file that
+cannot be parsed authorises nothing, so a broken file falls back to the
+attested path, which still requires a declaration.
+
+## The run record
+
+Every tool run writes one JSON line with `scan_id`, the caller's `key_label`,
+the `program`, the `scope_entry`, `verification` (`verified` or `attested`),
+`attested_by`, the tool id and version, the target and the outcome. It goes to
+stderr, which Vercel keeps in Runtime Logs, and to an append-only file when
+`ARSENAL_RUN_LOG` points at a writable path. Recording never fails a run and
+never contains a key, a hash or a secret.
 
 ## What a tool process gets
 
