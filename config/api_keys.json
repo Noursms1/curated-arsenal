@@ -28,6 +28,13 @@
       "created_at": "2026-12-15T23:22:02.946Z",
       "revoked": true,
       "note": "temporary: live UI verification, revoked in the next commit"
+    },
+    {
+      "label": "live-ui",
+      "sha256": "c207e240e5321a00fa32959c245373c47b8ff916601d90ec813c96658cc54e6b",
+      "created_at": "2026-12-15T23:27:47.311Z",
+      "revoked": false,
+      "note": "temporary: live programs-panel verification, revoked next commit"
     }
   ]
 }
