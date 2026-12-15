@@ -37,9 +37,6 @@ jobs:
         run: python scripts/audit_imports.py --check
 
       - name: Run the suite
-        env:
-          # The tests supply their own key; nothing here talks to a real service.
-          ARSENAL_API_KEY: ci-placeholder-key-0123456789abcdef
         run: python -m pytest -q
 
   registry:
@@ -66,7 +63,7 @@ jobs:
       - name: Check for key-shaped strings in tracked files
         run: |
           set -e
-          pattern='(ARSENAL_API_KEY|HACKERONE_API_TOKEN)[[:space:]]*=[[:space:]]*[A-Za-z0-9_-]{20,}'
+          pattern='(API_KEY|API_TOKEN|SECRET|PASSWORD)[[:space:]]*[=:][[:space:]]*[A-Za-z0-9_-]{20,}'
           if grep -rInE "$pattern" --include='*.py' --include='*.json' --include='*.md' --include='*.yml' --include='*.env*' . | grep -v '.env.example'; then
             echo "A secret-shaped value is committed."
             exit 1

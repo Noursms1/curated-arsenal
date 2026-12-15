@@ -49,16 +49,17 @@ normalised: `severity`, `level`, `risk`, `risk_level`, `risk_rating`,
 
 ## Authentication
 
-Every route that can start a tool needs the shared secret:
+Every route that can start a tool needs a per-caller key:
 
 ```
 X-Arsenal-Key: <key>
 Authorization: Bearer <key>      (either header works)
 ```
 
-`ARSENAL_API_KEY` must be at least 24 characters. If it is unset or shorter,
-those routes answer `503 not_configured` and run nothing: a misconfigured
-deploy is closed, not open.
+Keys are issued with `python scripts/add_key.py --label <name>`, which stores
+only the sha256 hash in `config/api_keys.json`. An unknown or revoked key gets
+`401`. A key file with no active key gets `503 not_configured` and nothing
+runs: a misconfigured deploy is closed, not open.
 
 ## Error codes
 
@@ -74,7 +75,7 @@ deploy is closed, not open.
 | `dependency_missing` | 500 | a Python package is absent; the name is in `detail.package` |
 | `tool_failed` | 502 | the tool exited non-zero |
 | `tool_timeout` | 504 | the tool exceeded `ARSENAL_TOOL_TIMEOUT` |
-| `not_configured` | 503 | no API key, no writable scope store, or no HackerOne token |
+| `not_configured` | 503 | no active key in `config/api_keys.json` |
 | `internal_error` | 500 | unexpected server fault |
 
 A refusal never repeats the key and never lists the stored scope.
@@ -88,8 +89,7 @@ A refusal never repeats the key and never lists the stored scope.
 | `POST /api/smart_scan` | yes | yes |
 | `POST /api/workflow/recon` | yes | yes |
 | `POST /api/simulate/<tool_id>` | yes | local only, no network |
-| `GET/POST /api/engagements`, `GET/DELETE /api/engagements/<program>` | yes | no |
-| `POST /api/engagements/<program>/sync` | yes | no (one HackerOne API call) |
+| `GET /api/engagements`, `GET /api/engagements/<program>` | yes | no |
 | `POST /api/chat/<tool_id>`, `POST /api/cve/map`, `POST /api/analyze_chains` | no | no |
 | `GET /api/health`, `GET /api/tools` | no | no |
 
@@ -97,7 +97,7 @@ A refusal never repeats the key and never lists the stored scope.
 
 ```bash
 curl -sS -X POST https://pct-nsm.vercel.app/api/run_tool/crtsh \
-  -H "X-Arsenal-Key: $ARSENAL_API_KEY" \
+  -H "X-Arsenal-Key: $ARSENAL_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"program": "example-program", "args": ["api.example.com"]}'
 ```
@@ -109,37 +109,47 @@ sandbox. Arguments are never passed through a shell.
 
 ## Engagements
 
-A scan must name a program, and the target must match a scope stored for that
-program. Two ways to store one:
+A scan must name a program, and the target must match an entry in that
+program's scope file. Scope files are committed, one per program, under
+`data/engagements/<handle>.json`, because a program's scope is public
+information. The server only reads them.
+
+Write one with the sync script, which reads a HackerOne token from your shell:
 
 ```bash
-# 1. Paste the scope
-curl -sS -X POST https://pct-nsm.vercel.app/api/engagements \
-  -H "X-Arsenal-Key: $ARSENAL_API_KEY" \
-  -H 'Content-Type: application/json' \
-  -d '{
-        "program": "example-program",
-        "assets": ["api.example.com", "*.example.com"],
-        "out_of_scope": ["blog.example.com"],
-        "rate_limit_per_minute": 4
-      }'
-
-# 2. Pull it from the HackerOne API (needs a token in the environment)
-curl -sS -X POST https://pct-nsm.vercel.app/api/engagements/example-program/sync \
-  -H "X-Arsenal-Key: $ARSENAL_API_KEY"
+python scripts/sync_scope.py example-program     # writes the file
+git add data/engagements/example-program.json && git commit
 ```
 
-Scope entries are `exact` (`api.example.com`), `wildcard` (`*.example.com`, at
-least one extra label, apex excluded) or `cidr` (`198.51.100.0/24`). A parent
-domain entry does not authorise its subdomains. `out_of_scope` entries always
-win.
+or write it by hand:
 
-An automatic pull is refused with `429` if the stored scope is younger than
-`ARSENAL_ENGAGEMENT_REFRESH_SECONDS` (default one hour), so the endpoint cannot
-be used to hammer the HackerOne API.
+```json
+{
+  "program": "example-program",
+  "program_name": "Example Program",
+  "program_url": "https://hackerone.com/example-program",
+  "source": "manual",
+  "stored_at": "2026-12-15T12:00:00.000Z",
+  "rate_limit_per_minute": 4,
+  "assets": [
+    {"type": "exact", "value": "api.example.com"},
+    {"type": "wildcard", "value": "*.example.com"},
+    {"type": "cidr", "value": "198.51.100.0/24"}
+  ],
+  "out_of_scope": [{"type": "exact", "value": "blog.example.com"}]
+}
+```
+
+Entries are `exact` (`api.example.com`), `wildcard` (`*.example.com`, at least
+one extra label, apex excluded) or `cidr` (`198.51.100.0/24`). A parent domain
+entry does not authorise its subdomains. `out_of_scope` always wins.
+
+`GET /api/engagements` lists program handles and counts. `GET
+/api/engagements/<program>` returns one file's contents. Nothing writes to the
+scope directory over HTTP: a change is a commit.
 
 ## Health
 
-`GET /api/health` reports whether the key is configured, how many engagements
-are stored, whether the HackerOne token is present, the rate limit and the tool
-timeout. It reports counts only: no key, no token, no scope values.
+`GET /api/health` reports whether any key is active, the active key labels, how
+many engagements are stored, the rate limit and the tool timeout. It reports
+labels and counts only: no key, no hash, no scope values.

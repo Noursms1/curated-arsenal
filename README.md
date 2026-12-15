@@ -9,9 +9,9 @@ authorised bug-bounty program scope allows.
   `docs/TOOL_CONSOLIDATION.md`)
 - One JSON envelope for every API response, with `scan_id`, timestamps, tool id
   and version, and one canonical severity enum (see `docs/API.md`)
-- Three gates on every route that runs a tool: shared secret, rate limit, and
-  the stored scope of the HackerOne program the caller names (see
-  `docs/SECURITY.md`)
+- Three gates on every route that runs a tool: a per-caller key checked
+  against committed hashes, a rate limit, and the committed scope of the
+  HackerOne program the caller names (see `docs/SECURITY.md`)
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 
 ## Run it locally
@@ -19,25 +19,25 @@ authorised bug-bounty program scope allows.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env          # then set ARSENAL_API_KEY to 32+ random characters
-export $(grep -v '^#' .env | xargs)
-python app.py                 # http://127.0.0.1:5000
+python scripts/add_key.py --label nour-laptop   # prints your key once
+python app.py                                   # http://127.0.0.1:5000
 ```
 
 The browsing pages work without a key. Anything that runs a tool needs one, and
-needs a stored engagement scope, because nothing is authorised by default:
+needs a committed scope for the program it names, because nothing is authorised
+by default. Copy `data/engagements/example-program.json.example` to the real
+program handle and put the program's own in-scope assets in it, or pull them:
 
 ```bash
-curl -sS -X POST http://127.0.0.1:5000/api/engagements \
-  -H "X-Arsenal-Key: $ARSENAL_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"program": "example-program", "assets": ["api.example.com", "*.example.com"]}'
+export HACKERONE_API_USERNAME=... HACKERONE_API_TOKEN=...
+python scripts/sync_scope.py example-program
 ```
 
 Then name that program on every scan:
 
 ```bash
 curl -sS -X POST http://127.0.0.1:5000/api/run_tool/crtsh \
-  -H "X-Arsenal-Key: $ARSENAL_API_KEY" -H 'Content-Type: application/json' \
+  -H "X-Arsenal-Key: $ARSENAL_KEY" -H 'Content-Type: application/json' \
   -d '{"program": "example-program", "args": ["api.example.com"]}'
 ```
 
@@ -46,15 +46,20 @@ curl -sS -X POST http://127.0.0.1:5000/api/run_tool/crtsh \
 Set these in Project Settings -> Environment Variables for **Production and
 Preview**, then redeploy:
 
-| variable | required | purpose |
-| --- | --- | --- |
-| `ARSENAL_API_KEY` | yes | shared secret; at least 24 characters |
-| `ARSENAL_ENGAGEMENTS_DIR` | recommended | a writable path, e.g. `/tmp/arsenal-engagements`; the repo tree is read-only there |
-| `ARSENAL_RATE_LIMIT_PER_MINUTE` | no | per-caller limit, default 12 |
-| `ARSENAL_TOOL_TIMEOUT` | no | seconds per tool run, default 60 |
-| `HACKERONE_API_USERNAME`, `HACKERONE_API_TOKEN` | optional | enables pulling a program's scope instead of pasting it |
+No secrets go in the deployment environment. Callers are authenticated against
+the hashes committed in `config/api_keys.json`, and program scopes are committed
+under `data/engagements/`. Both are files, so a deploy needs no environment
+variables at all; the optional ones only tune limits:
 
-With no `ARSENAL_API_KEY` the tool API answers `503` and runs nothing.
+| variable | purpose |
+| --- | --- |
+| `ARSENAL_RATE_LIMIT_PER_MINUTE` | per-caller limit, default 12 |
+| `ARSENAL_TOOL_TIMEOUT` | seconds per tool run, default 60 |
+| `ARSENAL_WORK_DIR` | sandbox directory for tool runs |
+
+With no active key in `config/api_keys.json` the tool API answers `503` and
+runs nothing. Issue one with `python scripts/add_key.py --label <name>`, commit
+the resulting hash, and redeploy.
 
 ## Tests
 
@@ -76,10 +81,10 @@ engine/engagements.py  one stored scope per HackerOne program
 engine/scope.py        target parsing and scope matching
 engine/security.py     API key, rate limits, route decorators
 engine/runner.py       the only place a tool subprocess starts
-engine/hackerone.py    optional scope pulls with a token from the environment
+engine/keys.py         per-caller key hashes (config/api_keys.json)
 data/scripts/          the tools
 data/reviews/          their reviews
-data/engagements/      stored program scopes (empty by default)
+data/engagements/      one committed scope file per program (empty by default)
 tests/                 contract, scope, security, registry, smoke tests
 docs/                  API.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.md
 ```

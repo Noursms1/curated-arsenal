@@ -6,9 +6,12 @@ rate limit. This is what replaced that, and what it still does not do.
 
 ## What a request must clear
 
-1. **Shared secret.** `X-Arsenal-Key` or `Authorization: Bearer`. Compared with
-   `hmac.compare_digest`. If `ARSENAL_API_KEY` is missing or shorter than 24
-   characters the route answers `503` and starts nothing.
+1. **Per-caller key.** `X-Arsenal-Key` or `Authorization: Bearer`. The app
+   hashes what was presented with sha256 and looks the digest up in
+   `config/api_keys.json`, which holds only hashes. An unknown key, a revoked
+   key and a key shorter than 24 characters are all refused. If the file is
+   missing, unreadable or holds no active key, the route answers `503` and
+   starts nothing.
 2. **Rate limit.** Per caller, per minute (`ARSENAL_RATE_LIMIT_PER_MINUTE`,
    default 12), and then per program using that program's own limit from the
    stored engagement (default 6). `429` carries `Retry-After`.
@@ -18,6 +21,22 @@ rate limit. This is what replaced that, and what it still does not do.
 Denials say what happened, not what would have been allowed: no key echo, no
 allowlist listing, no program enumeration. `GET /api/health` reports counts
 only.
+
+## Keys
+
+`config/api_keys.json` maps a label to a sha256 hash, a creation date and a
+`revoked` flag. Only hashes are committed, so the repository cannot be used to
+authenticate. Revoking one caller is `python scripts/add_key.py --revoke
+<label>`, which touches nobody else.
+
+```bash
+python scripts/add_key.py --label nour-laptop     # prints the key once
+python scripts/add_key.py --list
+python scripts/add_key.py --revoke nour-laptop
+```
+
+Treat an issued key as the scanning credential it is: it can scan any target in
+any committed scope. Rotate by issuing a new key and revoking the old one.
 
 ## Scope semantics
 
@@ -62,36 +81,28 @@ Be clear about the boundary:
   possible. Put the deployment behind an egress proxy if that matters.
 - **Rate limit state is per process.** On serverless instances each instance
   counts separately, so the limit is a guard rail, not a fleet-wide quota.
-- **The HackerOne scope is only as good as the stored copy.** If a program
-  changes its scope, re-pull it.
+- **A committed scope is only as good as its last commit.** If a program
+  changes its scope, re-run the sync script and commit again.
 
 ## The HackerOne token
 
-Optional. Read at run time from the environment:
+The deployment never talks to HackerOne and needs no token. Program scopes are
+public information, so each program's scope is a committed file under
+`data/engagements/` and the server only reads it.
 
+`scripts/sync_scope.py` writes such a file on your machine:
+
+```bash
+export HACKERONE_API_USERNAME=<token identifier>
+export HACKERONE_API_TOKEN=<token value>
+python scripts/sync_scope.py example-program
+git add data/engagements/example-program.json && git commit
 ```
-HACKERONE_API_USERNAME=<token identifier>
-HACKERONE_API_TOKEN=<token value>
-HACKERONE_API_TOKEN_FILE=/path/outside/the/repo   (alternative to the value)
-```
 
-- never accepted in a request body
-- a token file inside the repository is refused
-- never logged: the module logs nothing, and error messages carry no token and
-  no request detail
-- if it is absent the sync route answers `503` naming the two variables to set,
-  so the fix is obvious without reading the code
-
-Rotate by replacing the environment values and redeploying.
-
-## The key
-
-`ARSENAL_API_KEY` lives in the deployment's environment (Vercel: Project
-Settings -> Environment Variables, Production and Preview). Anyone holding it
-can scan any target in any stored scope, so treat it as the scanning
-credential it is: rotate it if it leaks, and give it 32+ random characters.
-`.env.example` shows the shape; no real value belongs in the repository, and CI
-greps for key-shaped strings in tracked files.
+The token is read from your shell at run time, never written to the repository,
+never printed and never logged. The script makes one request per program, capped
+at three pages, and skips assets that are not hosts (source code, hardware,
+mobile apps, smart contracts) because this app can only scan hosts.
 
 ## Known gaps in the codebase this work did not change
 
