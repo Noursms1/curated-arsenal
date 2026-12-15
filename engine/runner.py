@@ -116,6 +116,32 @@ def validate_argv(args: Optional[Sequence[str]], sandbox: Optional[str] = None) 
     return cleaned
 
 
+def interpreter_path() -> str:
+    """The directories this interpreter imports from, for the child's PYTHONPATH.
+
+    A scrubbed environment is the point: no API key, no server variables. But
+    scrubbing the environment also hides where this interpreter's packages
+    live, and a host that installs a function's dependencies outside the
+    interpreter's own site-packages (a platform install directory, user site,
+    the bundle root) puts that directory on sys.path instead. The child then
+    cannot import a package the parent imports fine, and every tool that needs
+    one fails with ModuleNotFoundError. Passing the paths, never the
+    environment, keeps secrets out and makes the installed packages visible.
+    """
+    entries: List[str] = []
+    for entry in sys.path:
+        if not entry:
+            continue
+        try:
+            path = os.path.abspath(entry)
+        except (OSError, ValueError):  # pragma: no cover - a malformed path entry
+            continue
+        if path in entries or not os.path.isdir(path):
+            continue
+        entries.append(path)
+    return os.pathsep.join(entries)
+
+
 def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """A minimal environment. Nothing from the server's env is inherited."""
     env = {
@@ -127,8 +153,17 @@ def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str,
         "PYTHONIOENCODING": "utf-8",
         "PYTHONDONTWRITEBYTECODE": "1",
         "NO_COLOR": "1",
+        "PYTHONPATH": interpreter_path(),
     }
     if extra:
+        extra = dict(extra)
+        # The bootstrap (sitecustomize in the sandbox, then the engine dir) has
+        # to come first, so it is prepended rather than overwriting the path.
+        bootstrap = extra.pop("PYTHONPATH", "")
+        if bootstrap:
+            env["PYTHONPATH"] = os.pathsep.join(
+                [part for part in (bootstrap, env["PYTHONPATH"]) if part]
+            )
         env.update(extra)
     return env
 
@@ -174,6 +209,10 @@ def _redact(text: str, script_path: str) -> str:
         if secret and secret != "/":
             text = text.replace(secret, "<server>")
     return text
+
+
+def _tool_name(script_path: str) -> str:
+    return os.path.basename(script_path).rsplit(".py", 1)[0] or "tool"
 
 
 def missing_dependency(stderr: str) -> Optional[str]:
@@ -262,8 +301,11 @@ def run_tool(
         result.update(
             status="error",
             error_code="dependency_missing",
-            message="Tool needs the Python package '%s', which is not installed on the server."
-            % missing,
+            message=(
+                "Tool '%s' needs the Python package '%s', which the server cannot "
+                "import. Declare it in requirements.txt and redeploy."
+                % (_tool_name(script_path), missing)
+            ),
         )
     elif completed.returncode != 0:
         result.update(status="error", error_code="tool_failed")

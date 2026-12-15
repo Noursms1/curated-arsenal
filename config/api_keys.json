@@ -14,6 +14,13 @@
       "created_at": "2026-12-15T23:06:38.239Z",
       "revoked": false,
       "note": "issued 2026-12-16 for the settings panel; plaintext handed over once via the vault copy link"
+    },
+    {
+      "label": "verify-deploy",
+      "sha256": "0dbe3561639288f03911e727b80bc9bb47ad26d1c5f6b6ed4f0ad6652ec6697c",
+      "created_at": "2026-12-15T23:10:41.489Z",
+      "revoked": false,
+      "note": "temporary: used to verify a deployed scan, revoked after"
     }
   ]
 }

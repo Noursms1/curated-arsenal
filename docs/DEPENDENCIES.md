@@ -65,3 +65,18 @@ the reported failure.
 Every pin has a lower bound at a version the tools work with and an upper bound
 at the next major release. `tests/test_scripts.py` fails if a pin loses its
 upper bound, so an unconstrained dependency cannot creep back in.
+
+## Checking an environment
+
+`requirements.txt` is the declaration. `scripts/check_deps.py` is the check that
+the environment satisfies it: it resolves every third-party module the tools
+import and names the ones it cannot import.
+
+```bash
+python scripts/check_deps.py           # report
+python scripts/check_deps.py --check   # exit 1 when anything is missing
+```
+
+Run it wherever the app runs. The runner hands a tool subprocess the same import
+path this interpreter has, so a module that imports in this check is a module a
+tool can import.

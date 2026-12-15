@@ -414,7 +414,10 @@ def api_run_tool(tool_id: str):
             error=contract.error(
                 "dependency_missing",
                 result.get("message") or "A Python package is missing on the server.",
-                {"package": result.get("missing_dependency")},
+                {
+                    "package": result.get("missing_dependency"),
+                    "tool_id": tool.get("id"),
+                },
             ),
             http_status=500,
             extra={"hackerone_handle": handle},

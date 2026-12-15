@@ -150,8 +150,14 @@ never contains a key, a hash or a secret.
   (`ARSENAL_WORK_DIR`), so a tool cannot be pointed at `/etc/passwd`
 - cwd is the sandbox, so a tool that writes files does not touch the repository
 - the environment is built from scratch: `PATH`, `HOME`, `TMPDIR`, locale,
-  `PYTHONIOENCODING`. The server's environment, including the API key and the
-  HackerOne token, never reaches a child
+  `PYTHONIOENCODING`, and `PYTHONPATH`. The server's environment, including the
+  API key and the HackerOne token, never reaches a child
+- `PYTHONPATH` carries this interpreter's own search path, and nothing else
+  from the environment. Without it a child could not import a package the app
+  itself imports, because a host that installs dependencies outside the
+  interpreter's site-packages only puts that directory on `sys.path`. That was
+  a real deploy failure: every tool that needed `requests` reported it missing
+  while the app ran fine
 - a wall-clock timeout (`ARSENAL_TOOL_TIMEOUT`, default 60s, capped at 300s),
   and stdout/stderr capped at 128 KiB each
 - absolute server paths in the output are replaced with `<server>`
