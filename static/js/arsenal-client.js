@@ -682,11 +682,20 @@
             }
             parts.push('<p class="h1-program-title">' + header.join(" \u00b7 ") + "</p>");
 
-            if (detail.details_available === false && counts.total) {
+            if (detail.details_source === "list") {
+                parts.push(
+                    '<p class="h1-hint">Name, state and policy come from the program list, ' +
+                        "because HackerOne's single-program call answered " +
+                        esc(String(detail.details_status || "nothing")) +
+                        ". The scope below loaded normally.</p>"
+                );
+            } else if (detail.details_available === false) {
                 parts.push(
                     '<p class="h1-hint">HackerOne did not return this program\'s own ' +
-                        "record (name, state, policy), but its scope loaded, so the assets " +
-                        "below are the ones a scan is checked against.</p>"
+                        "record (name, state, policy" +
+                        (detail.details_status ? ", the call answered " + esc(String(detail.details_status)) : "") +
+                        "), but its scope loaded, so the assets below are the ones a scan " +
+                        "is checked against.</p>"
                 );
             }
 
@@ -750,6 +759,12 @@
                             ? '<p class="h1-hint">Truncated for display.</p>'
                             : "") +
                         "</details>"
+                );
+            } else if (detail.details_available === false) {
+                parts.push(
+                    '<p class="h1-hint">The policy could not be read: HackerOne did not ' +
+                        "return the program record. This is a failed call, not a program " +
+                        "without a policy.</p>"
                 );
             } else {
                 parts.push(

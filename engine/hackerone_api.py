@@ -186,6 +186,24 @@ def cache_seconds() -> int:
 
 CACHE = ScopeCache()
 
+# Raw program attributes from the list call, per account and handle. The list
+# already carries name, state and policy; when the single-program resource does
+# not answer, that is where the panel's program record comes from.
+_LIST_ATTRIBUTES: Dict[str, Dict[str, Any]] = {}
+_LIST_LOCK = threading.Lock()
+
+
+def _remember_program_attributes(username: str, handle: str, attributes: Dict[str, Any]) -> None:
+    with _LIST_LOCK:
+        if len(_LIST_ATTRIBUTES) > 512:
+            _LIST_ATTRIBUTES.clear()
+        _LIST_ATTRIBUTES["%s|%s" % (username.strip().lower(), handle.lower())] = dict(attributes)
+
+
+def program_attributes_from_list(username: str, handle: str) -> Dict[str, Any]:
+    with _LIST_LOCK:
+        return dict(_LIST_ATTRIBUTES.get("%s|%s" % (username.strip().lower(), handle.lower())) or {})
+
 
 def credentials_present(username: Optional[str], token: Optional[str]) -> bool:
     return bool((username or "").strip() and (token or "").strip())
@@ -343,6 +361,7 @@ def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
             summary = _present(attributes, PROGRAM_FIELDS)
             if summary.get("handle"):
                 programs.append(summary)
+                _remember_program_attributes(username, summary["handle"], attributes)
         if not (payload.get("links") or {}).get("next"):
             break
     result = {
@@ -377,18 +396,39 @@ def fetch_program_detail(
     program_attributes: Dict[str, Any] = {}
     details_available = True
     details_error: Optional[str] = None
+    details_status: Optional[int] = None
+    details_source = "program"
     try:
-        program_payload = _json(_get(base, username, token, timeout=timeout))
-        program_attributes = _attributes(program_payload.get("data"))
+        response = _get(base, username, token, timeout=timeout)
+        details_status = getattr(response, "status_code", 0)
+        if details_status in (401, 403):
+            raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+        if details_status >= 400:
+            raise HackerOneUnavailable("HackerOne answered %d for the program record." % details_status)
+        try:
+            program_payload = response.json()
+        except ValueError:
+            raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
+        program_attributes = _attributes(
+            program_payload.get("data") if isinstance(program_payload, dict) else None
+        )
+        if not program_attributes:
+            details_available = False
+            details_error = "empty_record"
+            details_source = None
+    except HackerOneCredentialsRejected:
+        raise
     except HackerOneError as exc:
         details_available = False
-        details_error = (
-            "hackerone_credentials_rejected"
-            if isinstance(exc, HackerOneCredentialsRejected)
-            else "hackerone_unavailable"
-        )
-        if isinstance(exc, HackerOneCredentialsRejected):
-            raise
+        details_error = "hackerone_unavailable"
+        details_source = None
+
+    if not program_attributes:
+        # The list call already returned this program's name, state and policy.
+        fallback = program_attributes_from_list(username, handle)
+        if fallback:
+            program_attributes = fallback
+            details_source = "list"
     program = _present(program_attributes, PROGRAM_FIELDS)
     policy = program_attributes.get("policy")
     policy_text = policy if isinstance(policy, str) else ""
@@ -436,6 +476,9 @@ def fetch_program_detail(
         "policy_truncated": policy_truncated,
         "details_available": details_available,
         "details_error": details_error,
+        "details_status": details_status,
+        "details_source": details_source,
+        "policy_source": details_source if (policy_text or None) else None,
         "assets": assets,
         "exclusions": exclusions,
         "response_keys": sorted(set(program_attributes.keys()) | set(asset_keys)),

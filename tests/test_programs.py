@@ -180,3 +180,95 @@ def test_a_refused_token_still_fails_the_whole_lookup(monkeypatch):
         pass
     else:  # pragma: no cover
         raise AssertionError("a refused token must not be treated as a missing record")
+
+
+def test_a_failed_program_record_falls_back_to_the_list(monkeypatch):
+    """The list already carries name, state and policy; a 404 must not blank them."""
+    from engine import hackerone_api
+
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    attributes = {
+        "handle": "security",
+        "name": "Security",
+        "state": "public_mode",
+        "policy": "Only test accounts you own.",
+    }
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/structured_scopes"):
+            return Response(200, {"data": [{"attributes": {"asset_type": "DOMAIN",
+                                                           "asset_identifier": "app.security.test",
+                                                           "eligible_for_bounty": True,
+                                                           "eligible_for_submission": True}}]})
+        if url.endswith("/scope_exclusions"):
+            return Response(200, {"data": []})
+        if url.endswith("/hackers/programs"):
+            return Response(200, {"data": [{"attributes": attributes}]})
+        return Response(404, {"errors": [{"status": 404}]})
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    hackerone_api.CACHE.clear()
+    listed = hackerone_api.fetch_programs("user", "token")
+    assert listed["programs"][0]["handle"] == "security"
+
+    detail = hackerone_api.fetch_program_detail("security", "user", "token")
+    assert detail["details_available"] is False
+    assert detail["details_status"] == 404
+    assert detail["details_source"] == "list"
+    assert detail["name"] == "Security"
+    assert detail["policy"] == "Only test accounts you own."
+    assert detail["policy_source"] == "list"
+    assert detail["assets"][0]["asset_identifier"] == "app.security.test"
+
+
+def test_a_program_that_really_has_no_policy_says_so(monkeypatch):
+    from engine import hackerone_api
+
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/structured_scopes"):
+            return Response(200, {"data": [{"attributes": {"asset_type": "DOMAIN",
+                                                           "asset_identifier": "app.security.test",
+                                                           "eligible_for_submission": True}}]})
+        if url.endswith("/scope_exclusions"):
+            return Response(200, {"data": []})
+        return Response(200, {"data": {"attributes": {"handle": "security", "name": "Security"}}})
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    hackerone_api.CACHE.clear()
+    detail = hackerone_api.fetch_program_detail("security", "user", "token")
+    assert detail["details_available"] is True
+    assert detail["details_source"] == "program"
+    assert detail["policy"] is None
+    assert detail["policy_source"] is None
+
+
+def test_the_report_carries_the_program_the_asset_and_the_evidence():
+    from pathlib import Path
+
+    page = Path("templates/tool_detail.html").read_text(encoding="utf-8")
+    assert "## Scope" in page
+    assert "Matched asset:" in page
+    assert "Bounty eligible:" in page
+    assert "Submission eligible:" in page
+    assert "Scan id: " in page
+    assert "## Findings" in page
+    assert "no severity or score is added here" in page
