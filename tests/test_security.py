@@ -12,14 +12,11 @@ from engine.engagements import EngagementStore, build_engagement
 from conftest import PROGRAM, SCOPE_HOST, TEST_KEY
 
 
-def test_configured_key_requires_minimum_length(monkeypatch):
-    monkeypatch.delenv("ARSENAL_API_KEY", raising=False)
-    assert security.configured_key() == ""
-    assert security.key_is_configured() is False
-    monkeypatch.setenv("ARSENAL_API_KEY", "short")
-    assert security.configured_key() == ""
-    monkeypatch.setenv("ARSENAL_API_KEY", TEST_KEY)
-    assert security.configured_key() == TEST_KEY
+def test_authenticate_requires_a_usable_key_store(key_store):
+    with pytest.raises(security.ApiDenied) as denied:
+        security._authenticate(None)
+    assert denied.value.http_status == 503
+    assert denied.value.detail["reason"] == "api_key_store_missing"
 
 
 def test_rate_limiter_allows_up_to_the_limit_then_blocks():

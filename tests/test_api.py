@@ -65,22 +65,42 @@ def test_bearer_token_is_accepted(client):
     assert response.status_code == 200
 
 
-def test_unconfigured_key_closes_the_api(client, monkeypatch):
-    monkeypatch.delenv("ARSENAL_API_KEY", raising=False)
+def test_no_active_key_closes_the_api(client, tmp_path):
+    from app import app
+    from engine.keys import KeyStore
+
+    empty = tmp_path / "empty_keys.json"
+    empty.write_text('{"version": 1, "keys": []}', encoding="utf-8")
+    app.config["ARSENAL_KEY_STORE"] = KeyStore(str(empty))
     response = client.post(
         "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}
     )
     assert response.status_code == 503
     payload = assert_envelope(response, "denied")
     assert payload["error"]["code"] == "not_configured"
+    assert payload["error"]["detail"]["reason"] == "no_active_api_keys"
 
 
-def test_short_key_is_treated_as_unconfigured(client, monkeypatch):
-    monkeypatch.setenv("ARSENAL_API_KEY", "too-short")
+def test_revoked_key_is_refused(client):
+    from conftest import REVOKED_KEY
+
     response = client.post(
-        "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["10.0.0.0/8"]},
+        headers={"X-Arsenal-Key": REVOKED_KEY},
     )
-    assert response.status_code == 503
+    assert response.status_code == 401
+    payload = assert_envelope(response, "denied")
+    assert payload["error"]["code"] == "unauthorized"
+
+
+def test_short_key_is_refused(client):
+    response = client.post(
+        "/api/run_tool/cidr_subnet_calculator",
+        json={"args": ["10.0.0.0/8"]},
+        headers={"X-Arsenal-Key": "too-short"},
+    )
+    assert response.status_code == 401
 
 
 # ---------------------------------------------------------------- scope
@@ -237,10 +257,14 @@ def test_health_reports_configuration_without_secrets(client):
     payload = assert_envelope(response, "ok")
     config = payload["result"]["config"]
     assert config["auth_configured"] is True
+    assert config["api_keys"]["labels"] == ["test-caller"]
     assert config["engagements"]["engagement_count"] == 1
     body = response.get_data(as_text=True)
     assert TEST_KEY not in body
     assert SCOPE_HOST not in body
+    from engine.keys import hash_key
+
+    assert hash_key(TEST_KEY) not in body
 
 
 def test_tools_listing_hides_deprecated_by_default(client):
@@ -253,109 +277,3 @@ def test_tools_listing_hides_deprecated_by_default(client):
 
 
 # ---------------------------------------------------------------- engagements
-def test_create_engagement_stores_a_scope(client, auth):
-    response = client.post(
-        "/api/engagements",
-        json={
-            "program": "fresh-program",
-            "assets": ["api.fresh.test", "*.fresh.test"],
-            "out_of_scope": ["blog.fresh.test"],
-            "rate_limit_per_minute": 3,
-        },
-        headers=auth,
-    )
-    assert response.status_code == 201, response.get_data(as_text=True)
-    payload = assert_envelope(response, "ok")
-    assert payload["result"]["engagement"]["program"] == "fresh-program"
-    listed = client.get("/api/engagements", headers=auth)
-    programs = {item["program"] for item in listed.get_json()["result"]["engagements"]}
-    assert {"fresh-program", PROGRAM} <= programs
-
-
-def test_create_engagement_rejects_an_empty_scope(client, auth):
-    response = client.post(
-        "/api/engagements", json={"program": "x", "assets": []}, headers=auth
-    )
-    assert response.status_code == 400
-
-
-def test_engagement_detail_and_delete(client, auth):
-    detail = client.get("/api/engagements/%s" % PROGRAM, headers=auth)
-    assert detail.status_code == 200
-    assert detail.get_json()["result"]["engagement"]["assets"]
-    removed = client.delete("/api/engagements/%s" % PROGRAM, headers=auth)
-    assert removed.status_code == 200
-    missing = client.get("/api/engagements/%s" % PROGRAM, headers=auth)
-    assert missing.status_code == 404
-
-
-def test_sync_without_a_token_is_refused(client, auth):
-    response = client.post("/api/engagements/%s/sync" % PROGRAM, headers=auth)
-    assert response.status_code == 503
-    payload = assert_envelope(response, "denied")
-    assert payload["error"]["detail"]["reason"] == "hackerone_token_missing"
-
-
-def test_sync_stores_the_fetched_scope(client, auth, monkeypatch):
-    from engine import hackerone
-
-    monkeypatch.setattr(
-        hackerone,
-        "fetch_scope",
-        lambda program, timeout=20: {
-            "program": program,
-            "program_name": program,
-            "program_url": "https://hackerone.com/%s" % program,
-            "source": "hackerone_api",
-            "assets": [{"type": "exact", "value": "pulled.test"}],
-            "out_of_scope": [],
-        },
-    )
-    response = client.post("/api/engagements/pulled-program/sync", headers=auth)
-    assert response.status_code == 200, response.get_data(as_text=True)
-    payload = assert_envelope(response, "ok")
-    assert payload["result"]["engagement"]["source"] == "hackerone_api"
-    assert payload["result"]["engagement"]["asset_count"] == 1
-
-
-def test_sync_respects_the_refresh_interval(client, auth, monkeypatch):
-    from engine import hackerone
-
-    monkeypatch.setattr(
-        hackerone,
-        "fetch_scope",
-        lambda program, timeout=20: {
-            "program": program,
-            "assets": [{"type": "exact", "value": "pulled.test"}],
-            "source": "hackerone_api",
-        },
-    )
-    assert client.post("/api/engagements/cool-program/sync", headers=auth).status_code == 200
-    second = client.post("/api/engagements/cool-program/sync", headers=auth)
-    assert second.status_code == 429
-    assert second.headers["Retry-After"]
-
-
-def test_sync_without_a_token_names_the_environment_variables(client, auth):
-    response = client.post("/api/engagements/%s/sync" % PROGRAM, headers=auth)
-    assert response.status_code == 503
-    body = response.get_data(as_text=True)
-    assert "HACKERONE_API_USERNAME" in body
-    assert "HACKERONE_API_TOKEN" in body
-
-
-def test_sync_failure_never_echoes_the_token(client, auth, monkeypatch):
-    from engine import hackerone
-
-    monkeypatch.setenv("HACKERONE_API_USERNAME", "token-identifier")
-    monkeypatch.setenv("HACKERONE_API_TOKEN", "super-secret-token-value-0123456789")
-
-    def boom(program, timeout=20):
-        raise hackerone.HackerOneError("The HackerOne API could not be reached.")
-
-    monkeypatch.setattr(hackerone, "fetch_scope", boom)
-    response = client.post("/api/engagements/%s/sync" % PROGRAM, headers=auth)
-    assert response.status_code == 502
-    body = response.get_data(as_text=True)
-    assert "super-secret-token-value-0123456789" not in body
-    assert "token-identifier" not in body

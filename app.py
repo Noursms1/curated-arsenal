@@ -7,16 +7,11 @@ the stored program scope for the named engagement (engine.engagements). Every
 JSON response is the one envelope defined in engine.contract.
 
 Configuration (environment):
-    ARSENAL_API_KEY                 required; at least 24 characters
-    ARSENAL_ENGAGEMENTS_DIR         where per-program scopes are stored
-                                    (default data/engagements)
-    ARSENAL_ENGAGEMENT_REFRESH_SECONDS  minimum seconds between automatic
-                                    scope pulls for one program (default 3600)
+    config/api_keys.json            per-caller key hashes (scripts/add_key.py)
+    data/engagements/*.json         one committed scope file per program
     ARSENAL_RATE_LIMIT_PER_MINUTE   per-caller limit for tool routes (default 12)
     ARSENAL_TOOL_TIMEOUT            seconds per tool run (default 60, max 300)
     ARSENAL_WORK_DIR                sandbox directory for tool runs
-    HACKERONE_API_USERNAME / HACKERONE_API_TOKEN / HACKERONE_API_TOKEN_FILE
-                                    optional; enables scope pulls
 """
 from __future__ import annotations
 
@@ -27,15 +22,9 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
-from engine import contract, hackerone, runner, scan_planner
-from engine.engagements import (
-    EngagementError,
-    EngagementStore,
-    build_engagement,
-    min_refresh_seconds,
-    normalise_program,
-    seconds_since,
-)
+from engine import contract, runner, scan_planner
+from engine.engagements import EngagementError, EngagementStore, normalise_program
+from engine.keys import KeyStore
 from engine.registry import Registry, RegistryError
 from engine.scope import ScopeError, extract_host
 from engine.security import (
@@ -52,11 +41,17 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 
 REGISTRY = Registry(DATA_DIR)
 ENGAGEMENTS = EngagementStore(base_dir=BASE_DIR)
+KEYS = KeyStore(base_dir=BASE_DIR)
 
 
 def engagements() -> EngagementStore:
     """The scope store for this request, overridable in app.config for tests."""
     return current_app.config.get("ARSENAL_ENGAGEMENT_STORE") or ENGAGEMENTS
+
+
+def keys() -> KeyStore:
+    """The key store for this request, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_KEY_STORE") or KEYS
 
 
 def registry() -> Registry:
@@ -255,7 +250,7 @@ def download_tool(tool_id: str):
 
 # ---------------------------------------------------------------- engagements
 @app.route("/api/engagements", methods=["GET"])
-@tool_route(engagements)
+@tool_route(engagements, keys)
 def api_list_engagements():
     call = current_call()
     store = engagements()
@@ -267,41 +262,8 @@ def api_list_engagements():
     )
 
 
-@app.route("/api/engagements", methods=["POST"])
-@tool_route(engagements)
-def api_create_engagement():
-    call = current_call()
-    body = _json_body()
-    try:
-        engagement = build_engagement(
-            program=body.get("program"),
-            assets=body.get("assets"),
-            out_of_scope=body.get("out_of_scope"),
-            program_name=body.get("program_name"),
-            program_url=body.get("program_url"),
-            rate_limit_per_minute=body.get("rate_limit_per_minute"),
-            source="manual",
-        )
-    except (EngagementError, ScopeError) as exc:
-        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_scope"})
-    try:
-        path = engagements().save(engagement)
-    except OSError:
-        raise ApiDenied(
-            "not_configured",
-            "The scope store is not writable on this deployment.",
-            503,
-            {"reason": "store_not_writable"},
-        )
-    return call.respond(
-        result={"engagement": engagement.summary(), "stored": True},
-        http_status=201,
-        extra={"stored_path": os.path.basename(path)},
-    )
-
-
 @app.route("/api/engagements/<program>", methods=["GET"])
-@tool_route(engagements)
+@tool_route(engagements, keys)
 def api_get_engagement(program: str):
     call = current_call()
     try:
@@ -319,77 +281,9 @@ def api_get_engagement(program: str):
     return call.respond(result={"engagement": engagement.as_record()})
 
 
-@app.route("/api/engagements/<program>", methods=["DELETE"])
-@tool_route(engagements)
-def api_delete_engagement(program: str):
-    call = current_call()
-    try:
-        handle = normalise_program(program)
-    except EngagementError as exc:
-        raise ApiDenied("invalid_request", str(exc), 400)
-    removed = engagements().delete(handle)
-    if not removed:
-        raise ApiDenied("scope_denied", "No stored scope for that program.", 404,
-                        {"reason": "program_not_registered"})
-    return call.respond(result={"program": handle, "deleted": True})
-
-
-@app.route("/api/engagements/<program>/sync", methods=["POST"])
-@tool_route(engagements)
-def api_sync_engagement(program: str):
-    """Pull the program's scope from the HackerOne API once and store it."""
-    call = current_call()
-    try:
-        handle = normalise_program(program)
-    except EngagementError as exc:
-        raise ApiDenied("invalid_request", str(exc), 400)
-    store = engagements()
-    existing = store.get(handle)
-    if existing is not None and existing.source == "hackerone_api":
-        elapsed = seconds_since(existing.stored_at)
-        minimum = min_refresh_seconds()
-        if elapsed is not None and elapsed < minimum:
-            retry_after = max(1, int(round(minimum - elapsed)))
-            raise ApiDenied(
-                "rate_limited",
-                "This program's scope was pulled recently. Wait before pulling it again.",
-                429,
-                {"retry_after_seconds": retry_after, "min_refresh_seconds": minimum},
-                {"Retry-After": str(retry_after)},
-            )
-    try:
-        record = hackerone.fetch_scope(handle)
-    except hackerone.HackerOneNotConfigured as exc:
-        raise ApiDenied(
-            "not_configured", str(exc), 503, {"reason": "hackerone_token_missing"}
-        )
-    except hackerone.HackerOneError as exc:
-        raise ApiDenied("tool_failed", str(exc), 502, {"reason": "hackerone_api_error"})
-    try:
-        engagement = build_engagement(
-            program=record["program"],
-            assets=record["assets"],
-            out_of_scope=record.get("out_of_scope"),
-            program_name=record.get("program_name"),
-            program_url=record.get("program_url"),
-            source="hackerone_api",
-        )
-        store.save(engagement)
-    except (EngagementError, ScopeError) as exc:
-        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_scope"})
-    except OSError:
-        raise ApiDenied(
-            "not_configured",
-            "The scope store is not writable on this deployment.",
-            503,
-            {"reason": "store_not_writable"},
-        )
-    return call.respond(result={"engagement": engagement.summary(), "stored": True})
-
-
 # ---------------------------------------------------------------- tool API
 @app.route("/api/run_tool/<tool_id>", methods=["POST"])
-@tool_route(engagements)
+@tool_route(engagements, keys)
 def api_run_tool(tool_id: str):
     call = current_call()
     tool, aliased_from = registry().resolve(tool_id)
@@ -452,7 +346,7 @@ def api_run_tool(tool_id: str):
 
 
 @app.route("/api/workflow/recon", methods=["POST"])
-@tool_route(engagements)
+@tool_route(engagements, keys)
 def api_workflow_recon():
     call = current_call()
     body = _json_body()
@@ -495,7 +389,7 @@ def api_workflow_recon():
 
 
 @app.route("/api/smart_scan", methods=["POST"])
-@tool_route(engagements)
+@tool_route(engagements, keys)
 def api_smart_scan():
     call = current_call()
     body = _json_body()
@@ -533,7 +427,7 @@ def api_smart_scan():
 
 
 @app.route("/api/simulate/<tool_id>", methods=["POST"])
-@tool_route(engagements)
+@tool_route(engagements, keys)
 def api_simulate(tool_id: str):
     call = current_call()
     tool = registry().get(tool_id)
@@ -648,7 +542,7 @@ def api_health():
     call = current_call()
     return call.respond(
         result={
-            "config": public_config_summary(engagements()),
+            "config": public_config_summary(engagements(), keys()),
             "registry": registry().stats(),
             "tool_timeout_seconds": runner.timeout_seconds(),
         }

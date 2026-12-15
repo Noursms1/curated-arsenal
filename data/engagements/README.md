@@ -1,15 +1,28 @@
 # Engagement scopes
 
-One JSON file per HackerOne program, named `<program-handle>.json`. A scan is
-only allowed against a target that matches an entry in the file for the
+One committed JSON file per HackerOne program, named `<program-handle>.json`.
+A scan may only touch a target that matches an entry in the file for the
 program the caller named.
 
-This directory ships empty: nothing is authorised until a scope is stored,
-either by `POST /api/engagements` or by `POST /api/engagements/<program>/sync`
-with a HackerOne API token configured.
+A program's scope is public information, so these files live in the repository
+and the deployment needs no writable store. The server only reads them: adding
+or changing a scope is a commit.
 
-`example-program.json.example` shows the format. Copy it, rename it to the
-real handle, and replace the assets with the program's own in-scope list.
+Write one with the sync script, which reads a HackerOne token from your shell:
 
-Set `ARSENAL_ENGAGEMENTS_DIR` to point somewhere else, which is required on a
-read-only filesystem such as a serverless function.
+```bash
+export HACKERONE_API_USERNAME=<token identifier>
+export HACKERONE_API_TOKEN=<token value>
+python scripts/sync_scope.py example-program
+git add data/engagements/example-program.json && git commit
+```
+
+Or copy `example-program.json.example`, rename it to the real handle and
+replace the assets with the program's own in-scope list.
+
+Entry types: `exact` (`api.example.com`, that host only), `wildcard`
+(`*.example.com`, at least one extra label, apex excluded) and `cidr`
+(`198.51.100.0/24`). `out_of_scope` entries always win.
+
+The directory ships with no program files, so nothing is authorised until you
+add one.

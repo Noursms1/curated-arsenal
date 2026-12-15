@@ -6,9 +6,12 @@ the owner or pulled from the HackerOne API with a token (engine.hackerone).
 Every scan names a program; the target must match an entry stored for that
 program, or the scan is refused before a tool starts.
 
-Layout: one JSON file per program under data/engagements/ (directory
-configurable with ARSENAL_ENGAGEMENTS_DIR). The file name is a slug of the
-program handle.
+Layout: one committed JSON file per program under data/engagements/. Program
+scopes are public information, so the file lives in the repository and the
+deployment needs no writable store. The file name is the program handle.
+
+The server only reads these files. `scripts/sync_scope.py` writes one from the
+HackerOne API on your machine, and you commit it.
 
     {
       "program": "example-program",
@@ -24,10 +27,6 @@ program handle.
       "out_of_scope": [{"type": "exact", "value": "blog.example.com"}]
     }
 
-On a read-only or serverless filesystem, point ARSENAL_ENGAGEMENTS_DIR at a
-writable path (for example /tmp/arsenal-engagements). Scope stored there is
-lost when the instance recycles, so a real deployment should back it with
-durable storage; see docs/SECURITY.md.
 """
 from __future__ import annotations
 
@@ -37,7 +36,6 @@ import re
 import tempfile
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
@@ -53,10 +51,7 @@ from .scope import (
     parse_assets,
 )
 
-ENGAGEMENTS_DIR_ENV = "ARSENAL_ENGAGEMENTS_DIR"
 DEFAULT_ENGAGEMENTS_DIR = os.path.join("data", "engagements")
-MIN_REFRESH_SECONDS_ENV = "ARSENAL_ENGAGEMENT_REFRESH_SECONDS"
-DEFAULT_MIN_REFRESH_SECONDS = 3600
 PROGRAM_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 HACKERONE_HOSTS = ("hackerone.com", "www.hackerone.com")
 
@@ -159,7 +154,7 @@ class EngagementStore:
 
     def __init__(self, directory: Optional[str] = None, base_dir: Optional[str] = None):
         base = os.path.abspath(base_dir or os.getcwd())
-        configured = directory or os.environ.get(ENGAGEMENTS_DIR_ENV) or DEFAULT_ENGAGEMENTS_DIR
+        configured = directory or DEFAULT_ENGAGEMENTS_DIR
         self.directory = configured if os.path.isabs(configured) else os.path.join(base, configured)
         self._lock = threading.Lock()
 
@@ -233,10 +228,7 @@ class EngagementStore:
         return {
             "engagement_count": len(engagements),
             "configured": bool(engagements),
-            "directory_writable": os.access(
-                self.directory if os.path.isdir(self.directory) else os.path.dirname(self.directory) or ".",
-                os.W_OK,
-            ),
+            "programs": [engagement.program for engagement in engagements],
         }
 
     # -- authorisation ---------------------------------------------------
@@ -307,23 +299,3 @@ def build_engagement(
         assets=parsed_assets,
         out_of_scope=parse_assets(out_of_scope),
     )
-
-
-def min_refresh_seconds() -> int:
-    raw = os.environ.get(MIN_REFRESH_SECONDS_ENV, "")
-    try:
-        value = int(raw)
-    except (TypeError, ValueError):
-        return DEFAULT_MIN_REFRESH_SECONDS
-    return max(value, 0)
-
-
-def seconds_since(stored_at: str) -> Optional[float]:
-    if not stored_at:
-        return None
-    try:
-        moment = datetime.strptime(stored_at, "%Y-%m-%dT%H:%M:%S.%fZ")
-    except ValueError:
-        return None
-    moment = moment.replace(tzinfo=contract.timezone.utc)
-    return (contract.utc_now() - moment).total_seconds()
