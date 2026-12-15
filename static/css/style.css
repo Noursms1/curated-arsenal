@@ -151,3 +151,13 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings .h1-status.h1-bad { color: #ff7b72; }
 .h1-settings .h1-status.h1-warn { color: #d29922; }
 .h1-settings .h1-status.h1-checking { color: #8b949e; font-style: italic; }
+
+/* HackerOne program picker */
+.h1-settings .h1-program-title { margin: 8px 0 6px 0; font-size: 12px; color: #c9d1d9; }
+.h1-settings .h1-sub { margin: 10px 0 4px 0; font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.04em; }
+.h1-settings table.h1-scope { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+.h1-settings table.h1-scope th { text-align: left; color: #8b949e; font-weight: 600; padding: 4px 6px; border-bottom: 1px solid #30363d; }
+.h1-settings table.h1-scope td { padding: 4px 6px; border-bottom: 1px solid #21262d; vertical-align: top; color: #c9d1d9; }
+.h1-settings .h1-instruction { margin-top: 4px; color: #8b949e; font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
+.h1-settings .h1-exclusions { margin: 0 0 6px 16px; padding: 0; font-size: 11px; color: #ff7b72; }
+.h1-settings pre.h1-policy { margin: 4px 0 6px 0; padding: 8px; max-height: 220px; overflow: auto; background: #000; border: 1px solid #30363d; border-radius: 4px; font-size: 11px; line-height: 1.5; color: #c9d1d9; white-space: pre-wrap; }

@@ -1,0 +1,110 @@
+# -*- coding: utf-8 -*-
+"""The program list and scope are mapped from what HackerOne really returns."""
+from __future__ import annotations
+
+from engine import hackerone_api
+
+H1 = {"X-HackerOne-Username": "nour-h1", "X-HackerOne-Token": "h1-secret-token-value"}
+
+PROGRAMS = {
+    "programs": [
+        {"handle": "acme", "name": "Acme", "state": "public_mode", "offers_bounties": True},
+        {"handle": "beta", "name": "Beta"},
+    ],
+    "count": 2,
+    "response_keys": ["data", "links"],
+    "attribute_keys": ["handle", "name", "offers_bounties", "state"],
+    "fetched_at": "2026-12-16T00:00:00.000Z",
+}
+
+DETAIL = {
+    "handle": "acme",
+    "name": "Acme",
+    "state": "public_mode",
+    "policy": "Only test on weekdays.",
+    "assets": [
+        {
+            "asset_identifier": "*.acme.test",
+            "asset_type": "WILDCARD",
+            "eligible_for_bounty": True,
+            "eligible_for_submission": True,
+            "max_severity": "critical",
+        }
+    ],
+    "exclusions": [{"asset_identifier": "internal.acme.test"}],
+    "asset_keys": ["asset_identifier", "asset_type"],
+    "exclusion_keys": ["asset_identifier"],
+    "response_keys": ["handle", "name", "policy"],
+    "fetched_at": "2026-12-16T00:00:00.000Z",
+}
+
+
+def _patch(monkeypatch, name, value):
+    monkeypatch.setattr(hackerone_api, name, value)
+
+
+def test_program_list_is_passed_through_as_returned(client, auth, monkeypatch):
+    _patch(monkeypatch, "fetch_programs", lambda u, t, **k: PROGRAMS)
+    response = client.get("/api/hackerone/programs", headers=dict(auth, **H1))
+    assert response.status_code == 200
+    result = response.get_json()["result"]
+    assert [p["handle"] for p in result["programs"]] == ["acme", "beta"]
+    assert result["programs"][1] == {"handle": "beta", "name": "Beta"}
+    assert result["response_keys"] == ["data", "links"]
+    assert H1["X-HackerOne-Token"] not in response.get_data(as_text=True)
+
+
+def test_program_list_needs_credentials(client, auth):
+    response = client.get("/api/hackerone/programs", headers=auth)
+    assert response.status_code == 400
+    assert response.get_json()["error"]["detail"]["reason"] == "hackerone_credentials_required"
+
+
+def test_program_list_reports_a_rejected_token(client, auth, monkeypatch):
+    def refuse(u, t, **k):
+        raise hackerone_api.HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+
+    _patch(monkeypatch, "fetch_programs", refuse)
+    response = client.get("/api/hackerone/programs", headers=dict(auth, **H1))
+    assert response.status_code == 502
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "hackerone_credentials_rejected"
+    assert H1["X-HackerOne-Token"] not in response.get_data(as_text=True)
+
+
+def test_program_scope_returns_assets_policy_and_exclusions(client, auth, monkeypatch):
+    _patch(monkeypatch, "fetch_program_detail", lambda h, u, t, **k: DETAIL)
+    response = client.get("/api/hackerone/programs/acme/scope", headers=dict(auth, **H1))
+    assert response.status_code == 200
+    result = response.get_json()["result"]
+    assert result["policy"] == "Only test on weekdays."
+    assert result["assets"][0]["eligible_for_bounty"] is True
+    assert result["exclusions"][0]["asset_identifier"] == "internal.acme.test"
+
+
+def test_program_scope_reports_an_unavailable_program(client, auth, monkeypatch):
+    def gone(h, u, t, **k):
+        raise hackerone_api.HackerOneUnavailable("HackerOne answered 404.")
+
+    _patch(monkeypatch, "fetch_program_detail", gone)
+    response = client.get("/api/hackerone/programs/nope/scope", headers=dict(auth, **H1))
+    assert response.status_code == 502
+    assert response.get_json()["error"]["detail"]["reason"] == "hackerone_unavailable"
+
+
+def test_mapping_keeps_only_fields_that_were_present():
+    attributes = {"handle": "acme", "name": "Acme", "state": None, "offers_bounties": False}
+    summary = hackerone_api._present(attributes, hackerone_api.PROGRAM_FIELDS)
+    assert summary == {"handle": "acme", "name": "Acme", "offers_bounties": False}
+
+
+def test_panel_renders_only_present_fields_and_says_where_findings_come_from():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    assert "/api/hackerone/programs" in js
+    assert "/scope" in js
+    assert "HackerOne returned no programs for this account" in js
+    assert "Asset field names it sent" in js
+    assert "Findings come from the tool you run, not from HackerOne" in js
+    assert "prose, not parsed" in js

@@ -74,6 +74,66 @@ class ProgramScope:
         }
 
 
+PROGRAMS_PATH = "/hackers/programs"
+SCOPE_EXCLUSIONS_SUFFIX = "/scope_exclusions"
+
+# Program attributes HackerOne documents for a hacker token. Only the ones the
+# response actually carries are passed on: the panel never renders a field the
+# API did not send.
+PROGRAM_FIELDS = (
+    "handle",
+    "name",
+    "state",
+    "submission_state",
+    "offers_bounties",
+    "open_scope",
+    "currency",
+    "public_mode",
+    "triage_active",
+    "started_accepting_at",
+    "bookmarked",
+    "allows_bounty_splitting",
+    "fast_payments",
+    "gold_standard_safe_harbor",
+    "gateway",
+    "number_of_reports_for_user",
+    "number_of_valid_reports_for_user",
+    "bounty_earned_for_user",
+    "last_invitation_accepted_at_for_user",
+)
+
+ASSET_FIELDS = (
+    "asset_identifier",
+    "asset_type",
+    "eligible_for_bounty",
+    "eligible_for_submission",
+    "max_severity",
+    "instruction",
+    "confidentiality_requirement",
+    "integrity_requirement",
+    "availability_requirement",
+    "reference",
+)
+
+POLICY_LIMIT = 20000
+
+
+def _present(source: Dict[str, Any], fields) -> Dict[str, Any]:
+    """The subset of fields the response actually carried, and nothing else."""
+    out: Dict[str, Any] = {}
+    for field in fields:
+        if field in source and source[field] is not None:
+            out[field] = source[field]
+    return out
+
+
+def _attributes(item: Any) -> Dict[str, Any]:
+    if not isinstance(item, dict):
+        return {}
+    attributes = item.get("attributes")
+    return attributes if isinstance(attributes, dict) else {}
+
+
 class ScopeCache:
     """A tiny TTL cache, keyed by account and program."""
 
@@ -194,6 +254,151 @@ def fetch_identity(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
     if not handle:
         raise HackerOneUnavailable("HackerOne answered without a username.")
     return {"username": handle, "name": str(attributes.get("name") or "").strip()}
+
+
+def _get(url: str, username: str, token: str, params: Optional[Dict[str, Any]] = None, timeout: int = TIMEOUT_SECONDS):
+    try:
+        import requests
+    except ImportError:  # pragma: no cover - requests is a hard dependency
+        raise HackerOneUnavailable("The HTTP client is not available on the server.")
+    try:
+        return requests.get(
+            url,
+            params=params or {},
+            auth=(username.strip(), token.strip()),
+            headers={"Accept": "application/json"},
+            timeout=timeout,
+        )
+    except Exception:  # noqa: BLE001 - the message must carry no request detail
+        raise HackerOneUnavailable("HackerOne could not be reached.")
+
+
+def _json(response) -> Dict[str, Any]:
+    status = getattr(response, "status_code", 0)
+    if status in (401, 403):
+        raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+    if status == 404:
+        raise HackerOneUnavailable(
+            "HackerOne has no such program for this account, or the account is not a member of it."
+        )
+    if status >= 400:
+        raise HackerOneUnavailable("HackerOne answered %d." % status)
+    try:
+        payload = response.json()
+    except ValueError:
+        raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
+    return payload if isinstance(payload, dict) else {}
+
+
+def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS) -> Dict[str, Any]:
+    """The programs this account is a member of, as HackerOne returns them.
+
+    The response is mapped defensively: only fields HackerOne actually sent are
+    passed on, and the raw key names come back too so a mapping that does not
+    match reality can be fixed from what the response really contained instead
+    of another guess.
+    """
+    key = "%s|programs" % username.strip().lower()
+    cached = CACHE.get(key)
+    if cached is not None:
+        return cached  # type: ignore[return-value]
+
+    programs: List[Dict[str, Any]] = []
+    attribute_keys: set = set()
+    top_keys: set = set()
+    url = API_ROOT + PROGRAMS_PATH
+    for page in range(1, MAX_PAGES + 1):
+        payload = _json(_get(url, username, token, {"page[number]": page, "page[size]": PAGE_SIZE}, timeout))
+        top_keys.update(payload.keys())
+        for item in payload.get("data", []) or []:
+            attributes = _attributes(item)
+            attribute_keys.update(attributes.keys())
+            summary = _present(attributes, PROGRAM_FIELDS)
+            if summary.get("handle"):
+                programs.append(summary)
+        if not (payload.get("links") or {}).get("next"):
+            break
+    result = {
+        "programs": programs,
+        "count": len(programs),
+        "response_keys": sorted(top_keys),
+        "attribute_keys": sorted(attribute_keys),
+        "fetched_at": contract.isoformat(contract.utc_now()),
+    }
+    CACHE.set(key, result)  # type: ignore[arg-type]
+    return result
+
+
+def fetch_program_detail(
+    handle: str, username: str, token: str, *, timeout: int = TIMEOUT_SECONDS
+) -> Dict[str, Any]:
+    """One program: its own fields, its structured scope, its exclusions.
+
+    `policy` is the program's prose rules as written. Nothing here parses them
+    into rules, and there is no rate-limit field in the API to parse.
+    """
+    key = "%s|program|%s" % (username.strip().lower(), handle)
+    cached = CACHE.get(key)
+    if cached is not None:
+        return cached  # type: ignore[return-value]
+
+    base = API_ROOT + PROGRAMS_PATH + "/" + handle
+    program_payload = _json(_get(base, username, token, timeout=timeout))
+    program_attributes = _attributes(program_payload.get("data"))
+    program = _present(program_attributes, PROGRAM_FIELDS)
+    policy = program_attributes.get("policy")
+    policy_text = policy if isinstance(policy, str) else ""
+    policy_truncated = len(policy_text) > POLICY_LIMIT
+    if policy_truncated:
+        policy_text = policy_text[:POLICY_LIMIT]
+
+    assets: List[Dict[str, Any]] = []
+    asset_keys: set = set()
+    scope_url = base + "/structured_scopes"
+    for page in range(1, MAX_PAGES + 1):
+        payload = _json(_get(scope_url, username, token, {"page[number]": page, "page[size]": PAGE_SIZE}, timeout))
+        for item in payload.get("data", []) or []:
+            attributes = _attributes(item)
+            asset_keys.update(attributes.keys())
+            asset = _present(attributes, ASSET_FIELDS)
+            if asset.get("asset_identifier"):
+                assets.append(asset)
+        if not (payload.get("links") or {}).get("next"):
+            break
+
+    exclusions: List[Dict[str, Any]] = []
+    exclusion_keys: set = set()
+    try:
+        payload = _json(
+            _get(base + SCOPE_EXCLUSIONS_SUFFIX, username, token, {"page[number]": 1, "page[size]": PAGE_SIZE}, timeout)
+        )
+        for item in payload.get("data", []) or []:
+            attributes = _attributes(item)
+            exclusion_keys.update(attributes.keys())
+            exclusions.append(_present(attributes, ASSET_FIELDS) or _present(attributes, tuple(attributes.keys())))
+    except HackerOneUnavailable:
+        # Exclusions are a separate resource; a program without them is not an
+        # error, and the panel shows the list only when there is one.
+        exclusions = []
+
+    result = {
+        "handle": program.get("handle") or handle,
+        "name": program.get("name"),
+        "state": program.get("state"),
+        "submission_state": program.get("submission_state"),
+        "offers_bounties": program.get("offers_bounties"),
+        "open_scope": program.get("open_scope"),
+        "policy": policy_text or None,
+        "policy_truncated": policy_truncated,
+        "assets": assets,
+        "exclusions": exclusions,
+        "response_keys": sorted(set(program_attributes.keys()) | set(asset_keys)),
+        "asset_keys": sorted(asset_keys),
+        "exclusion_keys": sorted(exclusion_keys),
+        "fetched_at": contract.isoformat(contract.utc_now()),
+    }
+    CACHE.set(key, result)  # type: ignore[arg-type]
+    return result
 
 
 def fetch_program_scope(

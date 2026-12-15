@@ -143,7 +143,13 @@
             verified: "verified by committed scope",
             attested: "attested by you, not verified"
         }[authorization.verification] || authorization.verification;
-        return "program " + authorization.program + " / scope " + authorization.scope_entry + " / " + label;
+        let text = "program " + authorization.program + " / scope " + authorization.scope_entry + " / " + label;
+        const asset = assetFor(authorization.scope_entry);
+        if (asset) {
+            const eligibility = eligibilityText(asset);
+            text += eligibility ? " / " + eligibility : "";
+        }
+        return text;
     }
 
     /* The settings panel. Injected so both pages share one implementation, and
@@ -195,6 +201,83 @@
         return { state: "warn", message: "! " + message };
     }
 
+    /* The program the panel is showing, kept so a scan result can be annotated
+     * with the asset it matched. Findings are ours: the tool produces them, and
+     * this only says which in-scope asset and eligibility they fall under. */
+    function rememberProgram(detail) {
+        try {
+            if (detail) {
+                sessionStorage.setItem("arsenalProgramDetail", JSON.stringify(detail));
+            } else {
+                sessionStorage.removeItem("arsenalProgramDetail");
+            }
+        } catch (error) {
+            /* a full storage quota is not worth failing a scan over */
+        }
+    }
+
+    function currentProgram() {
+        try {
+            return JSON.parse(sessionStorage.getItem("arsenalProgramDetail") || "null");
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function assetFor(target) {
+        const program = currentProgram();
+        if (!program || !program.assets || !target) {
+            return null;
+        }
+        const wanted = String(target).toLowerCase();
+        let best = null;
+        program.assets.forEach(function (asset) {
+            const identifier = String(asset.asset_identifier || "").toLowerCase();
+            if (!identifier) {
+                return;
+            }
+            let hit = false;
+            if (asset.asset_type === "WILDCARD") {
+                const suffix = identifier.replace(/^\*\./, "");
+                hit = wanted === suffix || wanted.endsWith("." + suffix);
+            } else if (asset.asset_type === "URL") {
+                hit = wanted === identifier || wanted.startsWith(identifier);
+            } else {
+                hit = wanted === identifier;
+            }
+            if (hit && (!best || identifier.length > String(best.asset_identifier).length)) {
+                best = asset;
+            }
+        });
+        return best;
+    }
+
+    function eligibilityText(asset) {
+        const parts = [];
+        if (asset.eligible_for_bounty === true) {
+            parts.push("bounty eligible");
+        } else if (asset.eligible_for_bounty === false) {
+            parts.push("not bounty eligible");
+        }
+        if (asset.eligible_for_submission === true) {
+            parts.push("submission eligible");
+        } else if (asset.eligible_for_submission === false) {
+            parts.push("not submission eligible");
+        }
+        if (asset.max_severity) {
+            parts.push("max severity " + asset.max_severity);
+        }
+        return parts.join(", ");
+    }
+
+    function esc(text) {
+        return String(text === null || text === undefined ? "" : text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
     function renderSettings(containerId) {
         const container = document.getElementById(containerId);
         if (!container) {
@@ -220,6 +303,17 @@
             '<button type="button" id="h1-save">Save and check</button>' +
             '<button type="button" id="h1-clear">Clear</button>' +
             '<span id="h1-status" class="h1-status"></span>' +
+            '<h3>HackerOne programs</h3>' +
+            '<p class="h1-hint">The programs this HackerOne account can work on, ' +
+            "read from HackerOne with the credentials above. Pick one to see its " +
+            "real scope and its rules as the program wrote them.</p>" +
+            '<div id="h1-programs">' +
+            '<input type="text" id="h1-program-search" list="h1-program-options" ' +
+            'placeholder="Search your programs" autocomplete="off" disabled />' +
+            '<datalist id="h1-program-options"></datalist>' +
+            '<span id="h1-programs-status" class="h1-status"></span>' +
+            '<div id="h1-program-detail"></div>' +
+            "</div>" +
             "</div>";
 
         const keyInput = document.getElementById("arsenal-key-input");
@@ -374,6 +468,7 @@
                 const check = ok("HackerOne accepted the credentials as " + (result.username || username) + ".");
                 writeCheck(H1_STATE, check);
                 paint(h1Status, check);
+                loadPrograms();
                 return;
             }
             clearHackeroneCredentials();
@@ -388,10 +483,250 @@
             userInput.value = "";
             tokenInput.value = "";
             showHackeroneState();
+            rememberProgram(null);
+            programOptions.innerHTML = "";
+            programDetail.innerHTML = "";
+            loadPrograms();
         });
 
         showKeyState();
         showHackeroneState();
+
+        /* ---------------- programs: the account's real memberships ---------- */
+        const programSearch = document.getElementById("h1-program-search");
+        const programOptions = document.getElementById("h1-program-options");
+        const programsStatus = document.getElementById("h1-programs-status");
+        const programDetail = document.getElementById("h1-program-detail");
+
+        const programHeaders = function () {
+            const creds = hackeroneCredentials();
+            const headers = { "X-Arsenal-Key": sessionStorage.getItem(KEY) || "" };
+            if (creds.username && creds.token) {
+                headers["X-HackerOne-Username"] = creds.username;
+                headers["X-HackerOne-Token"] = creds.token;
+            }
+            return headers;
+        };
+
+        const loadPrograms = async function () {
+            const creds = hackeroneCredentials();
+            if (!creds.username || !creds.token) {
+                programSearch.disabled = true;
+                programOptions.innerHTML = "";
+                programDetail.innerHTML = "";
+                paint(programsStatus, {
+                    state: "idle",
+                    message: "save HackerOne credentials above to list your programs"
+                });
+                return;
+            }
+            programSearch.disabled = true;
+            paint(programsStatus, { state: "checking", message: "reading your programs from HackerOne..." });
+            let response;
+            try {
+                response = await fetch("/api/hackerone/programs", { headers: programHeaders() });
+            } catch (error) {
+                paint(programsStatus, warn("Could not reach the server to list programs."));
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            if (!response.ok) {
+                const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
+                const message = (data.error && data.error.message) || "HTTP " + response.status;
+                paint(
+                    programsStatus,
+                    bad(
+                        "HackerOne could not list programs: " +
+                            message +
+                            (reason ? " [" + reason + "]" : "")
+                    )
+                );
+                return;
+            }
+            const result = data.result || {};
+            const programs = result.programs || [];
+            if (!programs.length) {
+                const keys = (result.response_keys || []).join(", ") || "none";
+                const itemKeys = (result.attribute_keys || []).join(", ") || "none";
+                paint(
+                    programsStatus,
+                    warn(
+                        "HackerOne returned no programs for this account. Response keys: " +
+                            keys +
+                            ". Program field names it sent: " +
+                            itemKeys +
+                            "."
+                    )
+                );
+                programSearch.disabled = true;
+                return;
+            }
+            programOptions.innerHTML = programs
+                .map(function (program) {
+                    const label = (program.name || program.handle) + " (" + program.handle + ")";
+                    return '<option value="' + esc(program.handle) + '">' + esc(label) + "</option>";
+                })
+                .join("");
+            programSearch.disabled = false;
+            const shown = programs
+                .slice(0, 6)
+                .map(function (program) {
+                    return program.handle;
+                })
+                .join(", ");
+            paint(
+                programsStatus,
+                ok(
+                    programs.length +
+                        (programs.length === 1 ? " program" : " programs") +
+                        " available: " +
+                        shown +
+                        (programs.length > 6 ? ", ..." : "")
+                )
+            );
+        };
+
+        const renderProgramDetail = function (detail) {
+            if (!detail) {
+                programDetail.innerHTML = "";
+                return;
+            }
+            const parts = [];
+            const header = [];
+            if (detail.name) {
+                header.push(esc(detail.name));
+            }
+            if (detail.handle) {
+                header.push("<code>" + esc(detail.handle) + "</code>");
+            }
+            if (detail.state) {
+                header.push("state: " + esc(detail.state));
+            }
+            if (detail.submission_state) {
+                header.push("submissions: " + esc(detail.submission_state));
+            }
+            if (detail.offers_bounties !== undefined && detail.offers_bounties !== null) {
+                header.push(detail.offers_bounties ? "pays bounties" : "no bounties");
+            }
+            parts.push('<p class="h1-program-title">' + header.join(" \u00b7 ") + "</p>");
+
+            const assets = detail.assets || [];
+            if (assets.length) {
+                const rows = assets
+                    .map(function (asset) {
+                        const eligibility = eligibilityText(asset);
+                        const instruction = asset.instruction
+                            ? '<div class="h1-instruction">' + esc(asset.instruction) + "</div>"
+                            : "";
+                        return (
+                            "<tr><td><code>" +
+                            esc(asset.asset_identifier) +
+                            "</code></td><td>" +
+                            esc(asset.asset_type || "") +
+                            "</td><td>" +
+                            esc(eligibility) +
+                            instruction +
+                            "</td></tr>"
+                        );
+                    })
+                    .join("");
+                parts.push(
+                    '<table class="h1-scope"><thead><tr><th>Asset</th><th>Type</th>' +
+                        "<th>Eligibility</th></tr></thead><tbody>" +
+                        rows +
+                        "</tbody></table>"
+                );
+            } else {
+                const keys = (detail.asset_keys || []).join(", ") || "none";
+                parts.push(
+                    '<p class="h1-hint">HackerOne returned no structured scope for this program. ' +
+                        "Asset field names it sent: " +
+                        esc(keys) +
+                        ".</p>"
+                );
+            }
+
+            const exclusions = detail.exclusions || [];
+            if (exclusions.length) {
+                const list = exclusions
+                    .map(function (exclusion) {
+                        const label =
+                            exclusion.asset_identifier || exclusion.description || JSON.stringify(exclusion);
+                        return "<li><code>" + esc(label) + "</code></li>";
+                    })
+                    .join("");
+                parts.push(
+                    "<p class=\"h1-sub\">Out of scope</p><ul class=\"h1-exclusions\">" + list + "</ul>"
+                );
+            }
+
+            if (detail.policy) {
+                parts.push(
+                    '<p class="h1-sub">Program policy, as the program wrote it (prose, not parsed)</p>' +
+                        '<pre class="h1-policy">' +
+                        esc(detail.policy) +
+                        "</pre>" +
+                        (detail.policy_truncated
+                            ? '<p class="h1-hint">Truncated for display.</p>'
+                            : "")
+                );
+            } else {
+                parts.push(
+                    '<p class="h1-hint">HackerOne sent no policy text for this program.</p>'
+                );
+            }
+            parts.push(
+                '<p class="h1-hint">Findings come from the tool you run, not from HackerOne. ' +
+                    "The scope above is what a scan of a target in this program is checked against.</p>"
+            );
+            programDetail.innerHTML = parts.join("");
+        };
+
+        programSearch.addEventListener("change", async function () {
+            const handle = (programSearch.value || "").trim();
+            if (!handle) {
+                return;
+            }
+            rememberProgram(null);
+            paint(programsStatus, { state: "checking", message: "reading " + handle + "..." });
+            let response;
+            try {
+                response = await fetch(
+                    "/api/hackerone/programs/" + encodeURIComponent(handle) + "/scope",
+                    { headers: programHeaders() }
+                );
+            } catch (error) {
+                paint(programsStatus, warn("Could not reach the server for that program."));
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            if (!response.ok) {
+                const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
+                const message = (data.error && data.error.message) || "HTTP " + response.status;
+                paint(programsStatus, bad("HackerOne could not open " + handle + ": " + message + (reason ? " [" + reason + "]" : "")));
+                return;
+            }
+            const detail = data.result || {};
+            rememberProgram(detail);
+            renderProgramDetail(detail);
+            const count = (detail.assets || []).length;
+            paint(
+                programsStatus,
+                ok(handle + ": " + count + (count === 1 ? " in-scope asset" : " in-scope assets"))
+            );
+        });
+
+        loadPrograms();
     }
 
     window.arsenal = {

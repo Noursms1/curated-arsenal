@@ -122,12 +122,12 @@ def _hackerone_handle(body: Dict[str, Any]) -> Optional[str]:
         raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_handle"})
 
 
-def _hackerone_lookup():
-    """A scope lookup bound to the credentials in this request, or None.
+def _hackerone_credentials():
+    """The credentials in this request as (username, token), or None.
 
-    The credentials come from the X-HackerOne-Username and X-HackerOne-Token
-    headers. They are used for this lookup only: never stored, never written to
-    the run record, never returned, never logged.
+    They come from the X-HackerOne-Username and X-HackerOne-Token headers, are
+    used for this request only, and are never stored, logged, put in the run
+    record or returned.
     """
     from engine import hackerone_api
 
@@ -143,6 +143,47 @@ def _hackerone_lookup():
             400,
             {"reason": "hackerone_credentials_incomplete"},
         )
+    return (username, token)
+
+
+def _hackerone_headers():
+    from engine import hackerone_api
+
+    return (hackerone_api.USERNAME_HEADER, hackerone_api.TOKEN_HEADER)
+
+
+def _require_hackerone_credentials():
+    credentials = _hackerone_credentials()
+    if credentials is None:
+        raise ApiDenied(
+            "invalid_request",
+            "This route needs HackerOne API credentials in %s and %s."
+            % _hackerone_headers(),
+            400,
+            {"reason": "hackerone_credentials_required"},
+        )
+    return credentials
+
+
+def _hackerone_failure(exc):
+    """Map a HackerOne error onto the API's own error vocabulary."""
+    from engine import hackerone_api
+
+    if isinstance(exc, hackerone_api.HackerOneCredentialsRejected):
+        return ApiDenied(
+            "upstream_unavailable", str(exc), 502, {"reason": "hackerone_credentials_rejected"}
+        )
+    return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "hackerone_unavailable"})
+
+
+def _hackerone_lookup():
+    """A scope lookup bound to the credentials in this request, or None."""
+    from engine import hackerone_api
+
+    credentials = _hackerone_credentials()
+    if credentials is None:
+        return None
+    username, token = credentials
 
     def lookup(program: str):
         return hackerone_api.fetch_program_scope(program, username, token)
@@ -597,6 +638,41 @@ def api_whoami():
     return call.respond(
         result={"key_label": call.key_label, "active": True},
     )
+
+
+@app.route("/api/hackerone/programs", methods=["GET"])
+@tool_route(engagements, keys)
+def api_hackerone_programs():
+    """The programs this account can work on, mapped defensively.
+
+    Only fields HackerOne actually returned are passed on, and the raw key names
+    come back with the list so a mapping that turns out wrong can be corrected
+    from the response instead of a guess.
+    """
+    from engine import hackerone_api
+
+    call = current_call()
+    username, token = _require_hackerone_credentials()
+    try:
+        result = hackerone_api.fetch_programs(username, token)
+    except hackerone_api.HackerOneError as exc:
+        raise _hackerone_failure(exc)
+    return call.respond(result=result)
+
+
+@app.route("/api/hackerone/programs/<handle>/scope", methods=["GET"])
+@tool_route(engagements, keys)
+def api_hackerone_program_scope(handle: str):
+    """One program: its own fields, its structured scope, its exclusions."""
+    from engine import hackerone_api
+
+    call = current_call()
+    username, token = _require_hackerone_credentials()
+    try:
+        result = hackerone_api.fetch_program_detail(handle, username, token)
+    except hackerone_api.HackerOneError as exc:
+        raise _hackerone_failure(exc)
+    return call.respond(result=result)
 
 
 @app.route("/api/hackerone/check", methods=["POST"])

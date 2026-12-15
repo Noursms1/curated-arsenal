@@ -238,3 +238,38 @@ directory over HTTP: a change is a commit.
 `GET /api/health` reports whether any key is active, the active key labels, how
 many engagements are stored, the rate limit and the tool timeout. It reports
 labels and counts only: no key, no hash, no scope values.
+
+### Programs the account can work on
+
+`GET /api/hackerone/programs` takes the caller key plus
+`X-HackerOne-Username` and `X-HackerOne-Token`, and returns the programs that
+account is a member of, from `GET /v1/hackers/programs`:
+
+```json
+{"programs": [{"handle": "acme", "name": "Acme", "state": "public_mode",
+               "offers_bounties": true}],
+ "count": 1,
+ "response_keys": ["data", "links"],
+ "attribute_keys": ["handle", "name", "offers_bounties", "state"]}
+```
+
+Only fields HackerOne actually returned appear on each program. `response_keys`
+and `attribute_keys` name what the response contained, so a mapping that does
+not match reality can be corrected from the response instead of a guess.
+
+`GET /api/hackerone/programs/<handle>/scope` returns that program's own fields,
+its structured scope, its scope exclusions and its policy:
+
+- `assets`: `asset_identifier`, `asset_type`, `eligible_for_bounty`,
+  `eligible_for_submission`, `max_severity`, `instruction`, and the CVSS
+  requirement fields, each present only when HackerOne sent it
+- `policy`: the program's rules as written, as text. Nothing parses it
+- `exclusions`: the out-of-scope assets, when the program has any
+- `asset_keys`, `exclusion_keys`, `response_keys`: what the response contained
+
+There is no rate-limit field in the hacker API. Where a program sets a limit it
+is prose inside `policy` or an asset's `instruction`, and it is shown as written.
+
+Both routes answer `502` `upstream_unavailable` with reason
+`hackerone_credentials_rejected` for a refused token and `hackerone_unavailable`
+for a program the account cannot see. Neither echoes the token.
