@@ -42,6 +42,13 @@
       "created_at": "2026-12-15T23:35:43.161Z",
       "revoked": true,
       "note": "temporary: live stage 2 verification, revoked next commit"
+    },
+    {
+      "label": "live-audit",
+      "sha256": "169cbd5f5980834f25ffca268ffa946d206342bd0f13e11f481c035a35f3eed3",
+      "created_at": "2026-12-15T23:49:43.086Z",
+      "revoked": false,
+      "note": "temporary: live audit checks, revoked next commit"
     }
   ]
 }
