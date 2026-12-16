@@ -1,15 +1,15 @@
 # Graphql Introspection
 
-Runs a GraphQL introspection query and reports the schema. It needs network access. Broken: crashes formatting its own deep-query template (KeyError, line 119).
+Runs GraphQL introspection and reports schema depth and sensitive fields. It needs network access. Verified: starts and runs against a local target.
 
 - **Group:** `api_security`
-- **Verified:** broken - Traceback (most recent call last):
+- **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python graphql_introspection.py http://127.0.0.1:PORT/graphql`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `graphql_introspection_v92`)
 
 ## What it was checked against
 
-Nothing outside this machine: a local test server, the sample files the verifier
-writes, and the reserved documentation domain. No third party, no credential, no
-program asset.
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

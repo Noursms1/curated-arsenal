@@ -10,6 +10,6 @@ Scans a host for open TCP ports and service banners. It needs network access. Ve
 
 ## What it was checked against
 
-Nothing outside this machine: a local test server, the sample files the verifier
-writes, and the reserved documentation domain. No third party, no credential, no
-program asset.
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

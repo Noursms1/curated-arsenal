@@ -17,6 +17,7 @@ import argparse
 import json
 import socket
 import ssl
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -123,7 +124,7 @@ def main():
                         help="عنوان الـ proxy (مثال: http://127.0.0.1:8080)")
     args = parser.parse_args()
 
-    proxy_url = args.proxy or sys.getenv("PROXY")
+    proxy_url = args.proxy or os.getenv("PROXY")
 
     if args.domain:
         target = args.domain

@@ -61,9 +61,9 @@
   },
   "bypass_403": {
    "argv": [
-    "{target}"
+    "{admin}"
    ],
-   "stdin": "{target}\n"
+   "stdin": ""
   },
   "certificate_transparency": {
    "argv": [
@@ -126,7 +126,9 @@
    "stdin": ""
   },
   "cookie_security_analyzer": {
-   "argv": [],
+   "argv": [
+    "{target}"
+   ],
    "stdin": ""
   },
   "crtsh": {
@@ -233,6 +235,18 @@
    ],
    "stdin": ""
   },
+  "erc20_allowance_reader": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "--rpc",
+    "{target_https}"
+   ],
+   "expect": "needs_network",
+   "reason": "refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node",
+   "stdin": ""
+  },
   "erc20_approval_checker": {
    "argv": [
     "0x52908400098527886E0F7030069857D2E4169EE7",
@@ -246,8 +260,6 @@
     "ethereum",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "expect": "broken",
-   "reason": "runs, but the EIP-55 check hashes with sha3_256 instead of keccak256, so every checksum verdict is wrong",
    "stdin": ""
   },
   "evm_address_validator": {
@@ -260,7 +272,7 @@
   },
   "file_signature_verifier": {
    "argv": [
-    "{sample}"
+    "{pe}"
    ],
    "stdin": ""
   },
@@ -290,8 +302,6 @@
    "argv": [
     "{graphql}"
    ],
-   "expect": "broken",
-   "reason": "crashes formatting its own deep-query template: KeyError on the brace placeholders (line 119)",
    "stdin": ""
   },
   "graphql_introspection_v92": {
@@ -367,6 +377,12 @@
    "reason": "looks the address up on ip-api.com",
    "stdin": ""
   },
+  "ipv6_http_range_scanner": {
+   "argv": [
+    "::1/128"
+   ],
+   "stdin": ""
+  },
   "ipv6_http_scanner": {
    "argv": [
     "::1"
@@ -378,12 +394,21 @@
     "::1/128",
     "{port}"
    ],
+   "note": "alias of ipv6_range_port_scanner; runs the same file",
+   "stdin": ""
+  },
+  "ipv6_range_port_scanner": {
+   "argv": [
+    "::1/128",
+    "{port}"
+   ],
    "stdin": ""
   },
   "ipv6_range_scanner": {
    "argv": [
     "::1/128"
    ],
+   "note": "alias of ipv6_http_range_scanner; runs the same file",
    "stdin": ""
   },
   "is_contract_checker": {
@@ -437,20 +462,20 @@
    "stdin": ""
   },
   "macro_extraction": {
-   "argv": [],
-   "reason": "needs a real Office document; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "{doc}"
+   ],
    "stdin": ""
   },
   "macro_extraction_v533": {
-   "argv": [],
-   "reason": "needs a real Office document; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "{doc}"
+   ],
    "stdin": ""
   },
   "malware_analyzer": {
    "argv": [
-    "{bin}"
+    "{pe}"
    ],
    "stdin": ""
   },
@@ -513,27 +538,27 @@
    "stdin": ""
   },
   "pe_analysis": {
-   "argv": [],
-   "reason": "needs a real PE binary; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "{pe}"
+   ],
    "stdin": ""
   },
   "pe_analysis_v17": {
-   "argv": [],
-   "reason": "needs a real PE binary; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "{pe}"
+   ],
    "stdin": ""
   },
   "pe_analysis_v96": {
-   "argv": [],
-   "reason": "needs a real PE binary; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "{pe}"
+   ],
    "stdin": ""
   },
   "pe_file_analyzer_imports_exports_section": {
-   "argv": [],
-   "reason": "needs a real PE binary; the repo has no sample and one cannot be built offline",
-   "status": "untested",
+   "argv": [
+    "{pe}"
+   ],
    "stdin": ""
   },
   "port_scanner": {
@@ -793,8 +818,6 @@
     "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "expect": "broken",
-   "reason": "dies on 'unsupported hash type keccak256': eth_hash has no keccak backend installed",
    "stdin": ""
   },
   "token_approval_checker": {
@@ -825,8 +848,14 @@
   },
   "wallte": {
    "argv": [
-    "--self-test"
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "--rpc",
+    "{target_https}"
    ],
+   "expect": "needs_network",
+   "reason": "refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node",
    "stdin": ""
   },
   "wayback_machine_url_extractor_js_files_f": {

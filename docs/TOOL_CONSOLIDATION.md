@@ -8,10 +8,10 @@ scanner. This is the grouping, the duplicates, and what was merged.
 
 | measure | count |
 | --- | --- |
-| tools in the catalogue | 144 |
-| deprecated, replaced by a canonical tool | 18 |
-| canonical | 32 |
-| still a merge candidate | 94 |
+| tools in the catalogue | 144 tools plus 3 old ids kept as aliases |
+| deprecated, replaced by a canonical tool | 21 |
+| canonical | 33 |
+| still a merge candidate | 93 |
 | duplicate families left open | 31 |
 
 Nothing was deleted. A deprecated tool keeps its file and its id:
@@ -36,7 +36,7 @@ is reversible by clearing the flag.
 | `web_injection_testing` | 16 | 3 | 0 | 13 |
 | `web_scanning` | 11 | 7 | 2 | 2 |
 
-## Merged (18)
+## Merged (21, three of them renames)
 
 Applied only where the evidence was unambiguous: a byte-identical file, an older
 version of the same tool, a strict subset of the canonical's function, or a tool

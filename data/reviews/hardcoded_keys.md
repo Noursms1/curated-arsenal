@@ -1,6 +1,6 @@
 # Hardcoded Keys
 
-Detect hardcoded cryptographic keys. It needs an API key and needs network access. Verified: starts and runs against a local target.
+Hardcoded Keys. It needs an API key and needs network access. Verified: starts and runs against a local target.
 
 - **Group:** `crypto_tls`
 - **Verified:** works - ran and printed a JSON report
@@ -10,6 +10,6 @@ Detect hardcoded cryptographic keys. It needs an API key and needs network acces
 
 ## What it was checked against
 
-Nothing outside this machine: a local test server, the sample files the verifier
-writes, and the reserved documentation domain. No third party, no credential, no
-program asset.
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

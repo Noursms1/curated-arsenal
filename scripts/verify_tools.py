@@ -281,6 +281,78 @@ class Target:
 # --------------------------------------------------------------------------
 # Sample artefacts, written inside the runner sandbox so a tool may read them
 # --------------------------------------------------------------------------
+def synthetic_pe():
+    """A tiny PE32+ image built here, byte by byte.
+
+    A DOS header, a PE signature, a COFF header, an optional header and one
+    .text section whose bytes do nothing. It exists so the PE tools have
+    something structurally valid to parse; it is not, and must not be, a
+    real-world sample.
+    """
+    import struct
+
+    e_lfanew = 0x80
+    dos = bytearray(e_lfanew)
+    dos[0:2] = b"MZ"
+    struct.pack_into("<I", dos, 0x3C, e_lfanew)
+    coff = struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 0xF0, 0x0102)
+    opt = bytearray()
+    opt += struct.pack("<H", 0x20B)
+    opt += struct.pack("<BB", 14, 0)
+    opt += struct.pack("<I", 0x200)
+    opt += struct.pack("<II", 0, 0)
+    opt += struct.pack("<I", 0x1000)
+    opt += struct.pack("<I", 0x1000)
+    opt += struct.pack("<Q", 0x140000000)
+    opt += struct.pack("<II", 0x1000, 0x200)
+    opt += struct.pack("<HHHHHH", 6, 0, 0, 0, 6, 0)
+    opt += struct.pack("<I", 0)
+    opt += struct.pack("<II", 0x2000, 0x200)
+    opt += struct.pack("<I", 0)
+    opt += struct.pack("<HH", 3, 0x8160)
+    opt += struct.pack("<QQQQ", 0x100000, 0x1000, 0x100000, 0x1000)
+    opt += struct.pack("<I", 0)
+    opt += struct.pack("<I", 16)
+    opt += b"\x00" * (8 * 16)
+    section = struct.pack("<8sIIIIIIHHI", b".text", 0x200, 0x1000, 0x200, 0x200,
+                          0, 0, 0, 0, 0x60000020)
+    headers = bytes(dos) + b"PE\x00\x00" + coff + bytes(opt) + section
+    headers += b"\x00" * (0x200 - len(headers))
+    return headers + b"\xc3" * 0x200
+
+
+def synthetic_docx():
+    """A minimal OpenXML word-processing file: the three parts a reader needs,
+    one paragraph of text, no macros. Built here so the macro tools have a
+    document to open without anyone's real file entering the repository."""
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/'
+            'package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.'
+            'openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        )
+        archive.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/'
+            'package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.'
+            'openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/></Relationships>',
+        )
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
+            'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>arsenal test document'
+            '</w:t></w:r></w:p></w:body></w:document>',
+        )
+    return buffer.getvalue()
+
+
 SAMPLE_FILES = {
     "sample.txt": "user=admin\npassword=hunter2\napi_key=AKIAIOSFODNN7EXAMPLE\n",
     "sample.html": INDEX_HTML,
@@ -303,6 +375,8 @@ SAMPLE_FILES = {
         "    }\n}\n"
     ),
     "sample.bin": "".join(chr((i * 37) % 251) for i in range(600)),
+    "sample.exe": synthetic_pe(),
+    "sample.docx": synthetic_docx(),
     "token.jwt": (
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
         "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
@@ -315,8 +389,12 @@ def write_samples(sandbox):
     paths = {}
     for name, content in SAMPLE_FILES.items():
         path = os.path.join(sandbox, name)
-        with open(path, "w", encoding="utf-8", errors="replace") as handle:
-            handle.write(content)
+        if isinstance(content, bytes):
+            with open(path, "wb") as handle:
+                handle.write(content)
+        else:
+            with open(path, "w", encoding="utf-8", errors="replace") as handle:
+                handle.write(content)
         paths[name] = path
     return paths
 
@@ -396,7 +474,7 @@ def classify(result):
     if payload is not None:
         keys = set(payload)
         failure = None
-        if "error" in keys and (keys <= {"error", "status", "detail"}):
+        if "error" in keys and payload.get("error") and payload.get("status") not in ("success", "ok"):
             failure = str(payload.get("error"))
         elif payload.get("status") in ("error", "failed", "self-test-failed"):
             failure = str(payload.get("message") or payload.get("error") or "")
@@ -450,6 +528,8 @@ def placeholders(target, sandbox, samples):
         "{https_port}": str(target.https_port or 443),
         "{sample}": samples["sample.txt"],
         "{bin}": samples["sample.bin"],
+        "{pe}": samples["sample.exe"],
+        "{doc}": samples["sample.docx"],
         "{html}": samples["sample.html"],
         "{js}": samples["sample.js"],
         "{json}": samples["sample.json"],

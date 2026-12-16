@@ -65,7 +65,7 @@ query IntrospectionQuery {
 
 DEEP_QUERY_TEMPLATE = """
 query DeepQuery {{
-  {"a: __typename " * {depth}}
+  {fields}
 }}
 """
 
@@ -116,7 +116,7 @@ def detect_sensitive_fields(types_info):
 def test_query_depth(endpoint, max_depth=5):
     # Build a query that exceeds typical depth limits
     depth = max_depth + 2
-    query = DEEP_QUERY_TEMPLATE.format(depth=depth)
+    query = DEEP_QUERY_TEMPLATE.format(fields="a: __typename " * depth)
     time.sleep(SLEEP_INTERVAL)
     result = send_graphql_request(endpoint, query)
     if "error" in result:

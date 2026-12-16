@@ -3,7 +3,7 @@
  "results": [
   {
    "argv": [],
-   "duration_ms": 457,
+   "duration_ms": 418,
    "evidence": "error:  (queries a public chain API for the contract ABI)",
    "exit_code": 1,
    "status": "needs_network",
@@ -14,7 +14,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 72,
+   "duration_ms": 66,
    "evidence": "{\"address\": \"\", \"valid\": false, \"chain\": \"ethereum\"}",
    "exit_code": 0,
    "status": "works",
@@ -25,22 +25,22 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 146,
+   "duration_ms": 116,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
-   "stderr_tail": "[*] \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0628\u0627\u0634\u0631\u0629: http://127.0.0.1:41285/...\n",
+   "stderr_tail": "[*] \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0628\u0627\u0634\u0631\u0629: http://127.0.0.1:41983/...\n",
    "stdin": "",
-   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"domain\": \"127.0.0.1:41285\",\n  \"scan_type\": \"direct_url\",\n  \"status\": 200,\n  \"final_url\": \"http://127.0.0.1:41285/\",\n  \"followed_redirects\": false,\n  \"redirects\": [],\n  \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n  \"content_length\": 511,\n  \"technologies\": [],\n  \"security_headers\": {\n    \"Strict-Transport-Security\": \"MISSING\",\n    \"Content-Security-Policy\": \"MISSING\",\n    \"X-Frame-Options\": \"MISSING\",\n    \"X-Content-Type-Options\": \"MISSING\"\n  },\n  \"ssl\": {\n    \"error\": \"[Errno -2] Name or service not known\"\n  }\n}\n",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"domain\": \"127.0.0.1:41983\",\n  \"scan_type\": \"direct_url\",\n  \"status\": 200,\n  \"final_url\": \"http://127.0.0.1:41983/\",\n  \"followed_redirects\": false,\n  \"redirects\": [],\n  \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n  \"content_length\": 511,\n  \"technologies\": [],\n  \"security_headers\": {\n    \"Strict-Transport-Security\": \"MISSING\",\n    \"Content-Security-Policy\": \"MISSING\",\n    \"X-Frame-Options\": \"MISSING\",\n    \"X-Content-Type-Options\": \"MISSING\"\n  },\n  \"ssl\": {\n    \"error\": \"[Errno -2] Name or service not known\"\n  }\n}\n",
    "tool_id": "advanced_domain_scanner_v2"
   },
   {
    "argv": [
     "example.com"
    ],
-   "duration_ms": 186,
+   "duration_ms": 167,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -56,7 +56,7 @@
     "--type",
     "dir"
    ],
-   "duration_ms": 1017,
+   "duration_ms": 890,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -69,7 +69,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1009,
+   "duration_ms": 870,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -82,7 +82,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 310,
+   "duration_ms": 292,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -95,7 +95,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1275,
+   "duration_ms": 949,
    "evidence": "{\"tool\": \"AzureBlobInspector\", \"version\": \"1.0.0\", \"target\": \"self-test\", \"status\": \"success\", \"findings\": [\"Self\\u2011test passed.\"], \"results\": {}}",
    "exit_code": 0,
    "status": "works",
@@ -108,7 +108,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1291,
+   "duration_ms": 1085,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -119,7 +119,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 17,
+   "duration_ms": 18,
    "evidence": "{\"base64_payloads\": []}",
    "exit_code": 0,
    "status": "works",
@@ -130,22 +130,22 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/admin"
    ],
-   "duration_ms": 375,
+   "duration_ms": 6656,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
-   "stdin": "http://127.0.0.1:41285/\n",
-   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"original_status\": 200,\n  \"original_length\": 511,\n  \"successful_bypasses\": [],\n  \"soft_bypasses\": [],\n  \"failed_count\": 0,\n  \"techniques_tried\": 0,\n  \"errors\": [],\n  \"note\": \"For authorized HackerOne/bug bounty targets only.\",\n  \"error\": \"Target returns 200. Bypass techniques apply only to 401/403/405.\",\n  \"bypass_achieved\": false\n}\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41983/admin\",\n  \"original_status\": 403,\n  \"original_length\": 35,\n  \"successful_bypasses\": [],\n  \"soft_bypasses\": [],\n  \"failed_count\": 44,\n  \"techniques_tried\": 44,\n  \"errors\": [],\n  \"note\": \"For authorized HackerOne/bug bounty targets only.\",\n  \"summary\": {\n    \"total_techniques\": 44,\n    \"successful_bypasses\": 0,\n    \"soft_bypasses\": 0,\n    \"max_confidence\": 0,\n    \"bypass_achieved\": false,\n    \"risk_level\": \"\ud83d\udfe2 No bypass\"\n  }\n}\n",
    "tool_id": "bypass_403"
   },
   {
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1021,
+   "duration_ms": 832,
    "evidence": "could not reach crt.sh",
    "exit_code": 0,
    "status": "needs_network",
@@ -158,11 +158,11 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 14872,
+   "duration_ms": 14733,
    "evidence": "could not reach crt.sh",
    "exit_code": 1,
    "status": "needs_network",
-   "stderr_tail": "onnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:23:42,126 ERROR Request error for https://crt.sh/: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:23:50,127 ERROR Self\u2011test exception: Failed to fetch data from https://crt.sh/ after 3 attempts\n",
+   "stderr_tail": "onnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:22,962 ERROR Request error for https://crt.sh/: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:30,963 ERROR Self\u2011test exception: Failed to fetch data from https://crt.sh/ after 3 attempts\n",
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "certificate_transparency_v11"
@@ -171,7 +171,7 @@
    "argv": [
     "127.0.0.0/30"
    ],
-   "duration_ms": 38,
+   "duration_ms": 33,
    "evidence": "{\"cidr\": \"127.0.0.0/30\", \"network_address\": \"127.0.0.0\", \"broadcast_address\": \"127.0.0.3\", \"total_hosts\": 4, \"usable_hosts\": 2, \"first_usable_ip\": \"127.0.0.1\", ",
    "exit_code": 0,
    "status": "works",
@@ -184,7 +184,7 @@
    "argv": [
     "127.0.0.0/30"
    ],
-   "duration_ms": 38,
+   "duration_ms": 36,
    "evidence": "{\"cidr\": \"127.0.0.0/30\", \"network\": \"127.0.0.0\", \"netmask\": \"255.255.255.252\", \"broadcast\": \"127.0.0.3\", \"first_host\": \"127.0.0.1\", \"last_host\": \"127.0.0.2\", \"t",
    "exit_code": 0,
    "status": "works",
@@ -197,7 +197,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 688,
+   "duration_ms": 602,
    "evidence": "could not reach example-com.s3.amazonaws.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -210,7 +210,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 714,
+   "duration_ms": 612,
    "evidence": "could not reach example.com.s3.amazonaws.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -223,7 +223,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 677,
+   "duration_ms": 630,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -234,22 +234,22 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 4254,
+   "duration_ms": 4163,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"CloudMetaSSRF\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285\",\n  \"status\": \"no_metadata_exposed\",\n  \"technologies\": [],\n  \"findings\": [],\n  \"results\": {}\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"CloudMetaSSRF\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983\",\n  \"status\": \"no_metadata_exposed\",\n  \"technologies\": [],\n  \"findings\": [],\n  \"results\": {}\n}\n",
    "tool_id": "cloud_metadata_ssrf_tester_aws_gcp_azure"
   },
   {
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 2207,
+   "duration_ms": 2123,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -262,7 +262,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 767,
+   "duration_ms": 674,
    "evidence": "could not reach 169.254.169.254",
    "exit_code": 0,
    "status": "needs_network",
@@ -272,21 +272,23 @@
    "tool_id": "cloud_metadata_v4"
   },
   {
-   "argv": [],
-   "duration_ms": 402,
+   "argv": [
+    "http://127.0.0.1:41983/"
+   ],
+   "duration_ms": 153,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"url\": \"https://\",\n  \"cookies\": [],\n  \"error\": \"Invalid URL 'https://': No host supplied\"\n}\n",
+   "stdout_tail": "{\n  \"url\": \"http://127.0.0.1:41983/\",\n  \"cookies\": [],\n  \"error\": null,\n  \"info\": \"No cookies in response (this is normal for some endpoints)\"\n}\n",
    "tool_id": "cookie_security_analyzer"
   },
   {
    "argv": [
     "example.com"
    ],
-   "duration_ms": 25006,
+   "duration_ms": 25004,
    "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
    "exit_code": null,
    "status": "needs_network",
@@ -299,7 +301,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 856,
+   "duration_ms": 667,
    "evidence": "{\"domain\": \"example.com\", \"subdomains\": []}",
    "exit_code": 0,
    "status": "works",
@@ -312,7 +314,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 180,
+   "duration_ms": 148,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -323,9 +325,9 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 3195,
+   "duration_ms": 3164,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -339,7 +341,7 @@
     "127.0.0.1",
     "example.com"
    ],
-   "duration_ms": 45,
+   "duration_ms": 53,
    "evidence": "{\"target\": \"127.0.0.1\", \"domain\": \"example.com\", \"result\": {\"status\": \"error\", \"reason\": \"[Errno 111] Connection refused\"}}",
    "exit_code": 0,
    "status": "works",
@@ -352,7 +354,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 2691,
+   "duration_ms": 2763,
    "evidence": "error:  (needs a DNS resolver; there is none offline)",
    "exit_code": 0,
    "status": "needs_network",
@@ -365,7 +367,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 5342,
+   "duration_ms": 5358,
    "evidence": "{\"self_test\": \"passed\"}",
    "exit_code": 0,
    "status": "works",
@@ -378,11 +380,11 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 2687,
+   "duration_ms": 2743,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
-   "stderr_tail": "iled to answer the query example.com. IN NS: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n2026-12-16 20:23:32,226 ERROR No nameservers could be reached for example.com: All nameservers failed to answer the query example.com. IN TXT: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n",
+   "stderr_tail": "iled to answer the query example.com. IN NS: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n2026-12-16 20:50:12,506 ERROR No nameservers could be reached for example.com: All nameservers failed to answer the query example.com. IN TXT: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n",
    "stdin": "",
    "stdout_tail": "{\n  \"tool\": \"dns_recon\",\n  \"version\": \"1.0.0\",\n  \"target\": \"example.com\",\n  \"status\": \"partial\",\n  \"findings\": [\n    \"A\",\n    \"AAAA\",\n    \"MX\",\n    \"NS\",\n    \"TXT\"\n  ],\n  \"results\": {},\n  \"errors\": {\n    \"A\": \"no_nameservers\",\n    \"AAAA\": \"no_nameservers\",\n    \"MX\": \"no_nameservers\",\n    \"NS\": \"no_nameservers\",\n    \"TXT\": \"no_nameservers\"\n  }\n}\n",
    "tool_id": "dns_records_v3"
@@ -391,7 +393,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 21,
+   "duration_ms": 17,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -404,20 +406,20 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 261,
-   "evidence": "Traceback (most recent call last):",
-   "exit_code": 1,
-   "status": "broken",
-   "stderr_tail": "Traceback (most recent call last):\n  File \"<server>/data/scripts/domain_scanner.py\", line 142, in <module>\n    main()\n  File \"<server>/data/scripts/domain_scanner.py\", line 126, in main\n    proxy_url = args.proxy or sys.getenv(\"PROXY\")\nAttributeError: module 'sys' has no attribute 'getenv'\n",
+   "duration_ms": 88,
+   "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "",
+   "stdout_tail": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com\n{\n  \"domain\": \"example.com\",\n  \"ip_address\": null,\n  \"http_status\": null,\n  \"https_status\": null,\n  \"security_headers\": {},\n  \"server\": null,\n  \"error\": \"\u062a\u0639\u0630\u0631 \u062a\u062d\u0648\u064a\u0644 \u0627\u0644\u0646\u0637\u0627\u0642 \u0625\u0644\u0649 IP (Domain might not exist)\",\n  \"used_proxy\": \"\"\n}\n",
    "tool_id": "domain_scanner"
   },
   {
    "argv": [
     "example.com"
    ],
-   "duration_ms": 173,
+   "duration_ms": 84,
    "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
    "exit_code": 0,
    "status": "works",
@@ -430,7 +432,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 108,
+   "duration_ms": 90,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -449,7 +451,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 140,
+   "duration_ms": 115,
    "evidence": "could not reach haveibeenpwned.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -460,12 +462,12 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/",
+    "http://127.0.0.1:41983/",
     "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "duration_ms": 605,
+   "duration_ms": 351,
    "evidence": "{\"token\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"owner\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"spender\": \"0x52908400098527886E0F7030069857D2E41",
    "exit_code": 0,
    "status": "works",
@@ -478,9 +480,26 @@
    "argv": [
     "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "--rpc",
+    "https://127.0.0.1:33503/"
+   ],
+   "duration_ms": 1678,
+   "evidence": "error: \u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"\u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1\", \"kind\": \"rpc\"}\n",
+   "tool_id": "erc20_allowance_reader"
+  },
+  {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "duration_ms": 614,
+   "duration_ms": 409,
    "evidence": "could not reach cloudflare-eth.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -494,18 +513,18 @@
     "ethereum",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "duration_ms": 93,
-   "evidence": "{\"chain\": \"ethereum\", \"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"valid\": false} (runs, but the EIP-55 check hashes with sha3_256 instead of keccak256, so every checksum verdict is wrong)",
+   "duration_ms": 1700,
+   "evidence": "{\"chain\": \"ethereum\", \"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"valid\": true}",
    "exit_code": 0,
-   "status": "broken",
+   "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"chain\": \"ethereum\", \"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"valid\": false}\n",
+   "stdout_tail": "{\"chain\": \"ethereum\", \"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"valid\": true}\n",
    "tool_id": "eth_address_validator"
   },
   {
    "argv": [],
-   "duration_ms": 81,
+   "duration_ms": 76,
    "evidence": "{\"address\": \"\", \"valid\": false, \"chains\": []}",
    "exit_code": 0,
    "status": "works",
@@ -516,7 +535,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 100,
+   "duration_ms": 82,
    "evidence": "{\"address\": \"\", \"valid\": false}",
    "exit_code": 0,
    "status": "works",
@@ -527,20 +546,20 @@
   },
   {
    "argv": [
-    "/tmp/arsenal-work/sample.txt"
+    "/tmp/arsenal-work/sample.exe"
    ],
-   "duration_ms": 21,
+   "duration_ms": 18,
    "evidence": "[",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "[\n  {\n    \"file\": \"/tmp/arsenal-work/sample.txt\",\n    \"type\": \"unknown\"\n  }\n]",
+   "stdout_tail": "[\n  {\n    \"file\": \"/tmp/arsenal-work/sample.exe\",\n    \"type\": \"EXE\",\n    \"magic\": \"4D5A\"\n  }\n]",
    "tool_id": "file_signature_verifier"
   },
   {
    "argv": [],
-   "duration_ms": 826,
+   "duration_ms": 707,
    "evidence": "could not reach ethgasstation.info",
    "exit_code": 0,
    "status": "needs_network",
@@ -553,7 +572,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 112,
+   "duration_ms": 90,
    "evidence": "could not reach api.github.com",
    "exit_code": 1,
    "status": "needs_network",
@@ -566,72 +585,72 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 136,
-   "evidence": "Traceback (most recent call last):",
-   "exit_code": 1,
-   "status": "broken",
-   "stderr_tail": "thub_secrets.py\", line 138, in main\n    test_res = self_test()\n  File \"<server>/data/scripts/github_secrets.py\", line 116, in self_test\n    valid, _ = validate_token(\"ghp_invalidtoken1234567890abcdef1234567890ab\")\n  File \"<server>/data/scripts/github_secrets.py\", line 101, in validate_token\n    resp = safe_request(\"GET\", url, headers=headers)\n  File \"<server>/data/scripts/github_secrets.py\", line 37, in safe_request\n    response = requests.request(method, url, headers=get_auth_headers(), timeout=15, **kwargs)\nTypeError: requests.api.request() got multiple values for keyword argument 'headers'\n",
+   "duration_ms": 95,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "",
+   "stdout_tail": "{\n  \"tool\": \"gh_secrets_osint\",\n  \"version\": \"1.0.0\",\n  \"target\": \"\",\n  \"status\": \"self-test\",\n  \"findings\": [\n    \"Self-test completed\"\n  ],\n  \"results\": {\n    \"search_code\": true,\n    \"scan_repo_commits\": true,\n    \"validate_token\": true\n  }\n}\n",
    "tool_id": "github_secrets"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 4112,
+   "duration_ms": 3899,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"gql_assessor\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285\",\n  \"status\": \"partial\",\n  \"technologies\": [\n    \"GraphQL\"\n  ],\n  \"findings\": [\n    \"No GraphQL endpoints discovered.\",\n    \"Introspection failed or returned no schema.\",\n    \"No mutations with `id` argument found; IDOR test skipped.\"\n  ],\n  \"results\": {\n    \"endpoints\": [],\n    \"introspection_schema\": null,\n    \"idor_findings\": []\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"gql_assessor\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983\",\n  \"status\": \"partial\",\n  \"technologies\": [\n    \"GraphQL\"\n  ],\n  \"findings\": [\n    \"No GraphQL endpoints discovered.\",\n    \"Introspection failed or returned no schema.\",\n    \"No mutations with `id` argument found; IDOR test skipped.\"\n  ],\n  \"results\": {\n    \"endpoints\": [],\n    \"introspection_schema\": null,\n    \"idor_findings\": []\n  }\n}\n",
    "tool_id": "gql_assessor"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/graphql"
+    "http://127.0.0.1:41983/graphql"
    ],
-   "duration_ms": 1705,
-   "evidence": "Traceback (most recent call last):",
-   "exit_code": 1,
-   "status": "broken",
-   "stderr_tail": "Traceback (most recent call last):\n  File \"<server>/data/scripts/graphql_introspection.py\", line 207, in <module>\n    main()\n  File \"<server>/data/scripts/graphql_introspection.py\", line 194, in main\n    depth_result = test_query_depth(endpoint)\n  File \"<server>/data/scripts/graphql_introspection.py\", line 119, in test_query_depth\n    query = DEEP_QUERY_TEMPLATE.format(depth=depth)\nKeyError: '\"a'\n",
-   "stdin": "",
-   "stdout_tail": "",
-   "tool_id": "graphql_introspection"
-  },
-  {
-   "argv": [
-    "http://127.0.0.1:41285/graphql"
-   ],
-   "duration_ms": 1574,
+   "duration_ms": 1869,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"GraphQLIntrospector\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/graphql\",\n  \"status\": \"ok\",\n  \"findings\": {\n    \"introspection_enabled\": true\n  },\n  \"results\": {\n    \"deprecated_fields\": [],\n    \"deprecated_types\": [],\n    \"type_count\": 1\n  }\n}\n",
-   "tool_id": "graphql_introspection_v92"
+   "stdout_tail": "{\n  \"tool\": \"GraphQLIntrospector\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/graphql\",\n  \"status\": \"success\",\n  \"findings\": [],\n  \"results\": {\n    \"types\": [\n      {\n        \"type\": \"Query\",\n        \"fields\": [\n          \"user\"\n        ]\n      }\n    ],\n    \"sensitive_fields\": [],\n    \"depth_test\": {\n      \"depth_test\": \"allowed\",\n      \"message\": \"No depth limit detected\"\n    }\n  }\n}\n",
+   "tool_id": "graphql_introspection"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/graphql"
+    "http://127.0.0.1:41983/graphql"
    ],
-   "duration_ms": 2093,
-   "evidence": "{\"tool\": \"GraphQLForge\", \"version\": \"1.0.0\", \"target\": \"http://127.0.0.1:41285/graphql\", \"status\": \"completed\", \"technologies\": [\"GraphQL\"], \"findings\": [], \"re",
+   "duration_ms": 1444,
+   "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"tool\": \"GraphQLForge\", \"version\": \"1.0.0\", \"target\": \"http://127.0.0.1:41285/graphql\", \"status\": \"completed\", \"technologies\": [\"GraphQL\"], \"findings\": [], \"results\": {\"field_suggestions\": [{\"type\": \"Query\", \"field\": \"user\"}]}}\n",
+   "stdout_tail": "{\n  \"tool\": \"GraphQLIntrospector\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/graphql\",\n  \"status\": \"ok\",\n  \"findings\": {\n    \"introspection_enabled\": true\n  },\n  \"results\": {\n    \"deprecated_fields\": [],\n    \"deprecated_types\": [],\n    \"type_count\": 1\n  }\n}\n",
+   "tool_id": "graphql_introspection_v92"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41983/graphql"
+   ],
+   "duration_ms": 1936,
+   "evidence": "{\"tool\": \"GraphQLForge\", \"version\": \"1.0.0\", \"target\": \"http://127.0.0.1:41983/graphql\", \"status\": \"completed\", \"technologies\": [\"GraphQL\"], \"findings\": [], \"re",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"tool\": \"GraphQLForge\", \"version\": \"1.0.0\", \"target\": \"http://127.0.0.1:41983/graphql\", \"status\": \"completed\", \"technologies\": [\"GraphQL\"], \"findings\": [], \"results\": {\"field_suggestions\": [{\"type\": \"Query\", \"field\": \"user\"}]}}\n",
    "tool_id": "graphql_security_scanner_introspection_f"
   },
   {
    "argv": [
     "/tmp/arsenal-work/sample.js"
    ],
-   "duration_ms": 486,
+   "duration_ms": 241,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -644,7 +663,7 @@
    "argv": [
     "5d41402abc4b2a76b9719d911017c592"
    ],
-   "duration_ms": 87,
+   "duration_ms": 38,
    "evidence": "{\"input\": \"5d41402abc4b2a76b9719d911017c592\", \"possible_algorithms\": [\"MD5\"]}",
    "exit_code": 0,
    "status": "works",
@@ -655,63 +674,63 @@
   },
   {
    "argv": [],
-   "duration_ms": 2500,
+   "duration_ms": 2305,
    "evidence": "URL: {",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
-   "stdin": "http://127.0.0.1:41285/\n",
+   "stdin": "http://127.0.0.1:41983/\n",
    "stdout_tail": "\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 498\n    },\n    \"CONNECT\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 500\n    }\n  },\n  \"summary\": {\n    \"enabled_methods\": [\n      \"GET\",\n      \"POST\",\n      \"PUT\",\n      \"OPTIONS\"\n    ],\n    \"dangerous_methods\": [\n      \"PUT\"\n    ],\n    \"total_vulnerabilities\": 1,\n    \"risk_level\": \"\ud83d\udfe0 High\"\n  }\n}\n",
    "tool_id": "http_methods_tester"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 428,
+   "duration_ms": 143,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"url\": \"http://127.0.0.1:41285/\",\n  \"present_headers\": {},\n  \"missing_headers\": [\n    \"Content-Security-Policy\",\n    \"Strict-Transport-Security\",\n    \"X-Content-Type-Options\",\n    \"X-Frame-Options\",\n    \"X-XSS-Protection\",\n    \"Referrer-Policy\",\n    \"Permissions-Policy\"\n  ],\n  \"status_code\": 200\n}\n",
+   "stdout_tail": "{\n  \"url\": \"http://127.0.0.1:41983/\",\n  \"present_headers\": {},\n  \"missing_headers\": [\n    \"Content-Security-Policy\",\n    \"Strict-Transport-Security\",\n    \"X-Content-Type-Options\",\n    \"X-Frame-Options\",\n    \"X-XSS-Protection\",\n    \"Referrer-Policy\",\n    \"Permissions-Policy\"\n  ],\n  \"status_code\": 200\n}\n",
    "tool_id": "http_security_header_scanner"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/",
+    "http://127.0.0.1:41983/",
     "--self-test"
    ],
-   "duration_ms": 116,
+   "duration_ms": 88,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"idor_tester\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"self-test passed\",\n  \"findings\": [],\n  \"results\": {\n    \"self_test\": \"All self-tests passed\"\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"idor_tester\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"status\": \"self-test passed\",\n  \"findings\": [],\n  \"results\": {\n    \"self_test\": \"All self-tests passed\"\n  }\n}\n",
    "tool_id": "idor_test"
   },
   {
    "argv": [
     "--target",
-    "http://127.0.0.1:41285/",
+    "http://127.0.0.1:41983/",
     "--endpoint",
     "api/users/",
     "--ids",
     "1,2"
    ],
-   "duration_ms": 1142,
+   "duration_ms": 1131,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"idor_test_tool\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"error\": \"Failed to parse: '127.0.0.1:41285api' is not a valid host or port\",\n      \"url\": \"http://127.0.0.1:41285api/users/\",\n      \"id\": \"1\"\n    },\n    {\n      \"error\": \"Failed to parse: '127.0.0.1:41285api' is not a valid host or port\",\n      \"url\": \"http://127.0.0.1:41285api/users/\",\n      \"id\": \"2\"\n    }\n  ]\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"idor_test_tool\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"error\": \"Failed to parse: '127.0.0.1:41983api' is not a valid host or port\",\n      \"url\": \"http://127.0.0.1:41983api/users/\",\n      \"id\": \"1\"\n    },\n    {\n      \"error\": \"Failed to parse: '127.0.0.1:41983api' is not a valid host or port\",\n      \"url\": \"http://127.0.0.1:41983api/users/\",\n      \"id\": \"2\"\n    }\n  ]\n}\n",
    "tool_id": "idor_test_v82"
   },
   {
    "argv": [],
-   "duration_ms": 830,
+   "duration_ms": 721,
    "evidence": "Error: contract address required. (reads contract source from a public chain explorer)",
    "exit_code": 1,
    "status": "needs_network",
@@ -725,7 +744,7 @@
     "/tmp/arsenal-work/sample.sol",
     "--self-test"
    ],
-   "duration_ms": 852,
+   "duration_ms": 739,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -738,7 +757,7 @@
    "argv": [
     "127.0.0.1"
    ],
-   "duration_ms": 107,
+   "duration_ms": 409,
    "evidence": "could not reach ip-api.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -749,9 +768,22 @@
   },
   {
    "argv": [
+    "::1/128"
+   ],
+   "duration_ms": 88,
+   "evidence": "{\"responsive\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"responsive\": []}\n",
+   "tool_id": "ipv6_http_range_scanner"
+  },
+  {
+   "argv": [
     "::1"
    ],
-   "duration_ms": 423,
+   "duration_ms": 89,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -763,22 +795,36 @@
   {
    "argv": [
     "::1/128",
-    "41285"
+    "41983"
    ],
-   "duration_ms": 22,
-   "evidence": "{\"41285\": []}",
+   "duration_ms": 32,
+   "evidence": "{\"41983\": []}",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"41285\": []}\n",
+   "stdout_tail": "{\"41983\": []}\n",
    "tool_id": "ipv6_port_scanner"
+  },
+  {
+   "argv": [
+    "::1/128",
+    "41983"
+   ],
+   "duration_ms": 37,
+   "evidence": "{\"41983\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"41983\": []}\n",
+   "tool_id": "ipv6_range_port_scanner"
   },
   {
    "argv": [
     "::1/128"
    ],
-   "duration_ms": 111,
+   "duration_ms": 185,
    "evidence": "{\"responsive\": []}",
    "exit_code": 0,
    "status": "works",
@@ -791,7 +837,7 @@
    "argv": [
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "duration_ms": 932,
+   "duration_ms": 775,
    "evidence": "{\"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"is_contract\": false, \"code\": \"\"} (asks a public chain API whether the address is a contract)",
    "exit_code": 0,
    "status": "needs_network",
@@ -804,20 +850,20 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1010,
+   "duration_ms": 882,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "nalyzer\",\n  \"version\": \"1.0.0\",\n  \"target\": \"eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMTIzNDU2Nzg5MCIsICJuYW1lIjogIkpvaG4gRG9lIiwgImlhdCI6IDE3OTc0NTI2MDUsICJleHAiOiAxNzk3NDUyOTA1fQ.JMHzbgMmJhU4lTSjswEjYS9NAytNupKPKKHGLTIJiWg\",\n  \"status\": \"success\",\n  \"findings\": [\n    \"Signature verification completed\",\n    \"Token expires in 300 seconds\"\n  ],\n  \"results\": {\n    \"header\": {\n      \"alg\": \"HS256\",\n      \"typ\": \"JWT\"\n    },\n    \"payload\": {\n      \"sub\": \"1234567890\",\n      \"name\": \"John Doe\",\n      \"iat\": 1797452605,\n      \"exp\": 1797452905\n    },\n    \"signature_verified\": true\n  }\n}\n",
+   "stdout_tail": "nalyzer\",\n  \"version\": \"1.0.0\",\n  \"target\": \"eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMTIzNDU2Nzg5MCIsICJuYW1lIjogIkpvaG4gRG9lIiwgImlhdCI6IDE3OTc0NTQyMDYsICJleHAiOiAxNzk3NDU0NTA2fQ.ZGx29CXCZVY_njJyGsscDCB2nFIx68vk5ePpozRIwIk\",\n  \"status\": \"success\",\n  \"findings\": [\n    \"Signature verification completed\",\n    \"Token expires in 300 seconds\"\n  ],\n  \"results\": {\n    \"header\": {\n      \"alg\": \"HS256\",\n      \"typ\": \"JWT\"\n    },\n    \"payload\": {\n      \"sub\": \"1234567890\",\n      \"name\": \"John Doe\",\n      \"iat\": 1797454206,\n      \"exp\": 1797454506\n    },\n    \"signature_verified\": true\n  }\n}\n",
    "tool_id": "jwt_analysis"
   },
   {
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1173,
+   "duration_ms": 1013,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -828,7 +874,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 93,
+   "duration_ms": 88,
    "evidence": "{\"header\": {\"alg\": \"HS256\", \"typ\": \"JWT\"}, \"payload\": {\"sub\": \"1234567890\", \"name\": \"John Doe\", \"iat\": 1516239022}, \"signature_valid\": null}",
    "exit_code": 0,
    "status": "works",
@@ -843,7 +889,7 @@
     "/tmp/arsenal-work/token.jwt",
     "--self-test"
    ],
-   "duration_ms": 785,
+   "duration_ms": 639,
    "evidence": "All self\u2011tests passed.",
    "exit_code": 0,
    "status": "works",
@@ -856,7 +902,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1108,
+   "duration_ms": 733,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -869,51 +915,65 @@
    "argv": [
     "password"
    ],
-   "duration_ms": 140,
+   "duration_ms": 578,
    "evidence": "could not reach api.pwnedpasswords.com",
    "exit_code": 0,
    "status": "needs_network",
    "stderr_tail": "[LEAK] Checking: password = password\n[LEAK] Checking password hash (prefix=5B...)\n",
    "stdin": "",
-   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"35aafba62cd558b7\"\n}\n",
+   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"d62eb602a45091d9\"\n}\n",
    "tool_id": "leak_monitor"
   },
   {
    "argv": [
     "password"
    ],
-   "duration_ms": 140,
+   "duration_ms": 606,
    "evidence": "could not reach api.pwnedpasswords.com",
    "exit_code": 0,
    "status": "needs_network",
    "stderr_tail": "[LEAK] Checking: password = password\n[LEAK] Checking password hash (prefix=5B...)\n",
    "stdin": "",
-   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"b9cccfd1ff52c3fe\"\n}\n",
+   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"cc9b854d9731c7a1\"\n}\n",
    "tool_id": "leak_monitor_v2"
   },
   {
-   "argv": [],
-   "evidence": "needs a real Office document; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "/tmp/arsenal-work/sample.docx"
+   ],
+   "duration_ms": 149,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"MacroExtractor\",\n  \"version\": \"1.0.0\",\n  \"target\": \"/tmp/arsenal-work/sample.docx\",\n  \"status\": \"completed\",\n  \"findings\": 0,\n  \"results\": [\n    {\n      \"file\": \"/tmp/arsenal-work/sample.docx\",\n      \"sha256\": \"fede5bb5689316b458499ddaca7cdcd49581d6b184587b418216673a1be34483\",\n      \"macros\": [],\n      \"vt_stats\": null\n    }\n  ]\n}\n",
    "tool_id": "macro_extraction"
   },
   {
-   "argv": [],
-   "evidence": "needs a real Office document; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "/tmp/arsenal-work/sample.docx"
+   ],
+   "duration_ms": 147,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"macro_extractor\",\n  \"version\": \"1.0\",\n  \"target\": \"/tmp/arsenal-work/sample.docx\",\n  \"status\": \"success\",\n  \"findings\": [\n    \"No VBA macros detected.\"\n  ],\n  \"results\": {\n    \"sha256\": \"fede5bb5689316b458499ddaca7cdcd49581d6b184587b418216673a1be34483\",\n    \"macros\": [],\n    \"virustotal\": {\n      \"error\": \"VirusTotal API key not configured.\"\n    }\n  }\n}\n",
    "tool_id": "macro_extraction_v533"
   },
   {
    "argv": [
-    "/tmp/arsenal-work/sample.bin"
+    "/tmp/arsenal-work/sample.exe"
    ],
-   "duration_ms": 37,
+   "duration_ms": 31,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
-   "stderr_tail": "[MAL] Analyzing /tmp/arsenal-work/sample.bin...\n[MAL] Done. Risk: \ud83d\udfe2 Low (0/100)\n",
+   "stderr_tail": "[MAL] Analyzing /tmp/arsenal-work/sample.exe...\n[MAL] Done. Risk: \ud83d\udfe2 Low (5/100)\n",
    "stdin": "",
-   "stdout_tail": "c178379601895042f4e27b\",\n    \"sha1\": \"c25dcc10b43ef0b2c2c47f7dca18f3c85969434a\",\n    \"sha256\": \"9f1ed92aaad95ae211e9cf50874d40f0777e33e4dc25f9464d9a75c634ffbaaa\"\n  },\n  \"pe_info\": {},\n  \"signatures\": {\n    \"matches\": [],\n    \"count\": 0\n  },\n  \"strings\": {\n    \"urls\": [],\n    \"ips\": [],\n    \"commands\": [],\n    \"registry_keys\": []\n  },\n  \"capabilities\": {\n    \"pefile\": true\n  },\n  \"is_system_file\": false,\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Low\",\n    \"findings\": [],\n    \"api_analysis\": {\n      \"score\": 0,\n      \"findings\": [],\n      \"critical_count\": 0,\n      \"high_count\": 0\n    }\n  }\n}\n",
+   "stdout_tail": "  \"packed\": false\n      }\n    ],\n    \"imports\": [],\n    \"signed\": false,\n    \"publisher\": null,\n    \"packed_sections\": [],\n    \"all_apis\": []\n  },\n  \"signatures\": {\n    \"matches\": [],\n    \"count\": 0\n  },\n  \"strings\": {\n    \"urls\": [],\n    \"ips\": [],\n    \"commands\": [],\n    \"registry_keys\": []\n  },\n  \"capabilities\": {\n    \"pefile\": true\n  },\n  \"is_system_file\": false,\n  \"risk\": {\n    \"score\": 5,\n    \"level\": \"\ud83d\udfe2 Low\",\n    \"findings\": [\n      \"\u270d\ufe0f No digital signature\"\n    ],\n    \"api_analysis\": {\n      \"score\": 0,\n      \"findings\": [],\n      \"critical_count\": 0,\n      \"high_count\": 0\n    }\n  }\n}\n",
    "tool_id": "malware_analyzer"
   },
   {
@@ -931,33 +991,33 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 3691,
+   "duration_ms": 3564,
    "evidence": "....",
    "exit_code": 0,
    "status": "works",
-   "stderr_tail": "....\n----------------------------------------------------------------------\nRan 4 tests in 3.030s\n\nOK\n",
+   "stderr_tail": "....\n----------------------------------------------------------------------\nRan 4 tests in 3.027s\n\nOK\n",
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "oauth_2_0_misconfig_tester_redirect_uri"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 1727,
+   "duration_ms": 1593,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"OAuthMisconfigScanner\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [\n    \"Failed to discover OAuth/OpenID configuration.\"\n  ],\n  \"results\": {\n    \"discovered_configuration\": {}\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"OAuthMisconfigScanner\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"status\": \"completed\",\n  \"findings\": [\n    \"Failed to discover OAuth/OpenID configuration.\"\n  ],\n  \"results\": {\n    \"discovered_configuration\": {}\n  }\n}\n",
    "tool_id": "oauth_misconfig"
   },
   {
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 631,
+   "duration_ms": 327,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -969,10 +1029,10 @@
   {
    "argv": [
     "-u",
-    "http://127.0.0.1:41285/",
+    "http://127.0.0.1:41983/",
     "--self-test"
    ],
-   "duration_ms": 613,
+   "duration_ms": 598,
    "evidence": "could not reach httpbin.org",
    "exit_code": 0,
    "status": "needs_network",
@@ -983,48 +1043,48 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 200,
+   "duration_ms": 226,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"OpenRedirectAdvanced\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"no_redirect_params_found\",\n  \"technologies\": [],\n  \"findings\": [],\n  \"results\": \"completed\"\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"OpenRedirectAdvanced\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"status\": \"no_redirect_params_found\",\n  \"technologies\": [],\n  \"findings\": [],\n  \"results\": \"completed\"\n}\n",
    "tool_id": "open_redirect_advanced_30_bypass_payload"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 364,
+   "duration_ms": 277,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"vulnerable_payloads\": [],\n  \"checked\": 0\n}\n",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"vulnerable_payloads\": [],\n  \"checked\": 0\n}\n",
    "tool_id": "open_redirect_checker"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 5372,
+   "duration_ms": 5301,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"OpenRedirectScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": {\n    \"tested_parameters\": 10,\n    \"vulnerable_parameters\": 0,\n    \"exceptions\": 0\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"OpenRedirectScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": {\n    \"tested_parameters\": 10,\n    \"vulnerable_parameters\": 0,\n    \"exceptions\": 0\n  }\n}\n",
    "tool_id": "open_redirect_v1"
   },
   {
    "argv": [
     "5d41402abc4b2a76b9719d911017c592"
    ],
-   "duration_ms": 1561,
+   "duration_ms": 1547,
    "evidence": "Target: 5d41402abc4b2a76b9719d911017c592",
    "exit_code": 0,
    "status": "works",
@@ -1035,7 +1095,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 18,
+   "duration_ms": 16,
    "evidence": "{\"score\": 0, \"feedback\": [\"\u0627\u0644\u0637\u0648\u0644 \u0642\u0635\u064a\u0631\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0646\u0648\u0627\u0639 \u0645\u062e\u062a\u0644\u0641\u0629 \u0645\u0646 \u0627\u0644\u0623\u062d\u0631\u0641\"]}",
    "exit_code": 0,
    "status": "works",
@@ -1045,32 +1105,60 @@
    "tool_id": "password_strength_analyzer"
   },
   {
-   "argv": [],
-   "evidence": "needs a real PE binary; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "/tmp/arsenal-work/sample.exe"
+   ],
+   "duration_ms": 95,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "ine reputation check\"\n  ],\n  \"results\": {\n    \"hashes\": {\n      \"md5\": \"0525272a788a92a26050b81b97154d76\",\n      \"sha256\": \"800d7100c9e24a450cc0e8768cd1147f08f843796ea5c87615135c9505d0e845\"\n    },\n    \"pe_info\": {\n      \"header\": {\n        \"machine\": \"0x8664\",\n        \"number_of_sections\": 1,\n        \"entry_point\": \"0x1000\",\n        \"image_base\": \"0x140000000\",\n        \"timestamp\": 0\n      },\n      \"sections\": [\n        {\n          \"name\": \".text\",\n          \"virtual_address\": \"0x1000\",\n          \"virtual_size\": 512,\n          \"raw_size\": 512\n        }\n      ],\n      \"imports\": {}\n    }\n  }\n}\n",
    "tool_id": "pe_analysis"
   },
   {
-   "argv": [],
-   "evidence": "needs a real PE binary; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "/tmp/arsenal-work/sample.exe"
+   ],
+   "duration_ms": 100,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"PEAnalyzer\",\n  \"version\": \"1.0.0\",\n  \"target\": \"/tmp/arsenal-work/sample.exe\",\n  \"status\": \"success\",\n  \"findings\": {\n    \"sha256\": \"800d7100c9e24a450cc0e8768cd1147f08f843796ea5c87615135c9505d0e845\",\n    \"header_error\": \"'Structure' object has no attribute 'DLLCharacteristics'\"\n  },\n  \"results\": {\n    \"imports\": {}\n  }\n}\n",
    "tool_id": "pe_analysis_v17"
   },
   {
-   "argv": [],
-   "evidence": "needs a real PE binary; none can be built offline",
-   "status": "untested",
+   "argv": [
+    "/tmp/arsenal-work/sample.exe"
+   ],
+   "duration_ms": 100,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "\n    \"Hashes computed\",\n    \"Found 0 imported DLL(s)\",\n    \"Found 1 section(s)\",\n    \"VirusTotal lookup failed\"\n  ],\n  \"results\": {\n    \"hashes\": {\n      \"md5\": \"0525272a788a92a26050b81b97154d76\",\n      \"sha1\": \"c9cbee4450581898e1c4ce3c42966b74257557ac\",\n      \"sha256\": \"800d7100c9e24a450cc0e8768cd1147f08f843796ea5c87615135c9505d0e845\"\n    },\n    \"imports\": [],\n    \"sections\": [\n      {\n        \"name\": \".text\",\n        \"virtual_address\": \"0x1000\",\n        \"size\": 512,\n        \"entropy\": 0.0\n      }\n    ],\n    \"virustotal\": {\n      \"error\": \"Environment variable VT_API_KEY not set\"\n    }\n  }\n}\n",
    "tool_id": "pe_analysis_v96"
   },
   {
-   "argv": [],
-   "evidence": "needs a real PE binary; the repo has no sample and one cannot be built offline",
-   "status": "untested",
+   "argv": [
+    "/tmp/arsenal-work/sample.exe"
+   ],
+   "duration_ms": 546,
+   "evidence": "{\"tool\": \"ForgePE\", \"version\": \"1.0.0\", \"target\": \"/tmp/arsenal-work/sample.exe\", \"status\": \"success\", \"technologies\": [\"sections\", \"pattern_matching\"], \"findin",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"tool\": \"ForgePE\", \"version\": \"1.0.0\", \"target\": \"/tmp/arsenal-work/sample.exe\", \"status\": \"success\", \"technologies\": [\"sections\", \"pattern_matching\"], \"findings\": [{\"type\": \"pattern\", \"pattern\": \"50450000\", \"description\": \"PE signature\"}], \"results\": {\"imports\": [], \"exports\": [], \"sections\": [{\"name\": \".text\", \"virtual_address\": \"0x1000\", \"virtual_size\": \"0x200\", \"raw_size\": \"0x200\", \"entropy\": 0.0}]}}\n",
    "tool_id": "pe_file_analyzer_imports_exports_section"
   },
   {
    "argv": [],
-   "duration_ms": 108,
+   "duration_ms": 189,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -1081,7 +1169,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 110,
+   "duration_ms": 195,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -1092,7 +1180,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 107,
+   "duration_ms": 187,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -1105,7 +1193,7 @@
    "argv": [
     "correct-horse-battery"
    ],
-   "duration_ms": 22,
+   "duration_ms": 18,
    "evidence": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u062d\u0631\u0641 \u0643\u0628\u064a\u0631\u0629\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0631\u0642\u0627\u0645\"]}",
    "exit_code": 0,
    "status": "works",
@@ -1119,7 +1207,7 @@
     "--password",
     "correct-horse-battery"
    ],
-   "duration_ms": 29,
+   "duration_ms": 24,
    "evidence": "{\"length\": 21, \"unique_chars\": 11, \"entropy_bits\": 123.02, \"guesses_log10\": 37.03, \"score\": 96, \"score_0_4\": 3, \"strength\": \"very strong\", \"crack_times\": {\"onli",
    "exit_code": 0,
    "status": "works",
@@ -1132,7 +1220,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 944,
+   "duration_ms": 865,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1143,7 +1231,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 150,
+   "duration_ms": 121,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1154,7 +1242,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 914,
+   "duration_ms": 836,
    "evidence": "\u0627\u0633\u062a\u062e\u062f\u0627\u0645: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
    "exit_code": 1,
    "status": "needs_credential",
@@ -1167,7 +1255,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 963,
+   "duration_ms": 920,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1180,13 +1268,13 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 6357,
+   "duration_ms": 6248,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"ForgeAPI-Fuzzer\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:50187\",\n  \"status\": \"completed\",\n  \"technologies\": [],\n  \"findings\": {},\n  \"results\": {\n    \"endpoints\": [\n      \"http://127.0.0.1:50187/public\"\n    ],\n    \"methods\": {\n      \"http://127.0.0.1:50187/public\": [\n        \"GET\"\n      ]\n    }\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"ForgeAPI-Fuzzer\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:54769\",\n  \"status\": \"completed\",\n  \"technologies\": [],\n  \"findings\": {},\n  \"results\": {\n    \"endpoints\": [\n      \"http://127.0.0.1:54769/public\"\n    ],\n    \"methods\": {\n      \"http://127.0.0.1:54769/public\": [\n        \"GET\"\n      ]\n    }\n  }\n}\n",
    "tool_id": "rest_api_fuzzer_endpoint_discovery_metho"
   },
   {
@@ -1194,7 +1282,7 @@
     "--bucket",
     "arsenal-test-bucket"
    ],
-   "duration_ms": 916,
+   "duration_ms": 801,
    "evidence": "error:  (boto3 has no AWS credentials here; it lists buckets through the AWS API)",
    "exit_code": 0,
    "status": "needs_credential",
@@ -1208,7 +1296,7 @@
     "--target",
     "arsenal-test-bucket"
    ],
-   "duration_ms": 952,
+   "duration_ms": 864,
    "evidence": "failed:  (boto3 has no AWS credentials here)",
    "exit_code": 1,
    "status": "needs_credential",
@@ -1221,7 +1309,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 911,
+   "duration_ms": 823,
    "evidence": "{",
    "exit_code": 1,
    "status": "works",
@@ -1236,7 +1324,7 @@
     "/tmp/arsenal-work/sample.sol",
     "--self-test"
    ],
-   "duration_ms": 392,
+   "duration_ms": 368,
    "evidence": "{",
    "exit_code": 1,
    "status": "works",
@@ -1250,7 +1338,7 @@
     "127.0.0.1",
     "public"
    ],
-   "duration_ms": 2043,
+   "duration_ms": 2055,
    "evidence": "{\"target\": \"127.0.0.1\", \"valid_communities\": [], \"tested\": 1}",
    "exit_code": 0,
    "status": "works",
@@ -1263,7 +1351,7 @@
    "argv": [
     "testuser"
    ],
-   "duration_ms": 1795,
+   "duration_ms": 2111,
    "evidence": "could not reach api.github.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -1276,7 +1364,7 @@
    "argv": [
     "testuser"
    ],
-   "duration_ms": 122,
+   "duration_ms": 543,
    "evidence": "could not reach github.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -1289,11 +1377,11 @@
    "argv": [
     "testuser"
    ],
-   "duration_ms": 617,
+   "duration_ms": 776,
    "evidence": "could not reach twitter.com",
    "exit_code": 0,
    "status": "needs_network",
-   "stderr_tail": "testuser/?__a=1 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:23:33,247 ERROR Request error for https://www.reddit.com/user/testuser/about.json: HTTPSConnectionPool(host='www.reddit.com', port=443): Max retries exceeded with url: /user/testuser/about.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n",
+   "stderr_tail": "testuser/?__a=1 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:14,013 ERROR Request error for https://www.reddit.com/user/testuser/about.json: HTTPSConnectionPool(host='www.reddit.com', port=443): Max retries exceeded with url: /user/testuser/about.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n",
    "stdin": "",
    "stdout_tail": "{\n  \"tool\": \"SocialMediaOSINT\",\n  \"version\": \"1.0.0\",\n  \"target\": \"testuser\",\n  \"status\": \"no_data\",\n  \"findings\": [],\n  \"results\": {},\n  \"early_warnings\": [\n    \"Multiple request exceptions\"\n  ]\n}\n",
    "tool_id": "social_media_v17"
@@ -1303,7 +1391,7 @@
     "-t",
     "testuser"
    ],
-   "duration_ms": 409,
+   "duration_ms": 494,
    "evidence": "could not reach cdn.syndication.twimg.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -1314,35 +1402,35 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/search?q=test"
+    "http://127.0.0.1:41983/search?q=test"
    ],
-   "duration_ms": 7721,
+   "duration_ms": 7664,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"SQLiScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/search?q=test\",\n  \"status\": \"vulnerable\",\n  \"technologies\": [\n    \"SQL Injection\"\n  ],\n  \"findings\": [\n    {\n      \"parameter\": \"q\",\n      \"technique\": \"boolean\",\n      \"payload\": \"\\t\\t0x27\\t\\tand\\t1=1--\",\n      \"difference\": \"response differs from baseline\"\n    },\n    {\n      \"parameter\": \"q\",\n      \"technique\": \"boolean\",\n      \"payload\": \"  0x27 ANd\\t\\t1=0--\",\n      \"difference\": \"response differs from baseline\"\n    }\n  ],\n  \"results\": {\n    \"tested_parameters\": [\n      \"q\"\n    ]\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"SQLiScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/search?q=test\",\n  \"status\": \"vulnerable\",\n  \"technologies\": [\n    \"SQL Injection\"\n  ],\n  \"findings\": [\n    {\n      \"parameter\": \"q\",\n      \"technique\": \"boolean\",\n      \"payload\": \"  0x27\\tAnD  1=1--\",\n      \"difference\": \"response differs from baseline\"\n    },\n    {\n      \"parameter\": \"q\",\n      \"technique\": \"boolean\",\n      \"payload\": \"\\t0x27\\t\\tAND\\t\\t1=0--\",\n      \"difference\": \"response differs from baseline\"\n    }\n  ],\n  \"results\": {\n    \"tested_parameters\": [\n      \"q\"\n    ]\n  }\n}\n",
    "tool_id": "sql_injection_error_based_time_based_boo"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/search?q=test"
+    "http://127.0.0.1:41983/search?q=test"
    ],
-   "duration_ms": 2123,
+   "duration_ms": 2109,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "vulnerable\": false,\n      \"details\": \"\",\n      \"url\": \"http://127.0.0.1:41285/search?q=test&id=%27\"\n    },\n    {\n      \"type\": \"boolean-based\",\n      \"vulnerable\": false,\n      \"details\": \"\",\n      \"true_url\": \"http://127.0.0.1:41285/search?q=test&id=1+AND+1%3D1\",\n      \"false_url\": \"http://127.0.0.1:41285/search?q=test&id=1+AND+1%3D2\"\n    },\n    {\n      \"type\": \"time-based\",\n      \"vulnerable\": false,\n      \"details\": \"Response time 0.50s\",\n      \"url\": \"http://127.0.0.1:41285/search?q=test&id=1%3B+SELECT+IF%281%3D1%2C+SLEEP%285%29%2C+0%29--+\",\n      \"elapsed\": 0.5018839836120605\n    }\n  ]\n}\n",
+   "stdout_tail": "vulnerable\": false,\n      \"details\": \"\",\n      \"url\": \"http://127.0.0.1:41983/search?q=test&id=%27\"\n    },\n    {\n      \"type\": \"boolean-based\",\n      \"vulnerable\": false,\n      \"details\": \"\",\n      \"true_url\": \"http://127.0.0.1:41983/search?q=test&id=1+AND+1%3D1\",\n      \"false_url\": \"http://127.0.0.1:41983/search?q=test&id=1+AND+1%3D2\"\n    },\n    {\n      \"type\": \"time-based\",\n      \"vulnerable\": false,\n      \"details\": \"Response time 0.50s\",\n      \"url\": \"http://127.0.0.1:41983/search?q=test&id=1%3B+SELECT+IF%281%3D1%2C+SLEEP%285%29%2C+0%29--+\",\n      \"elapsed\": 0.5022017955780029\n    }\n  ]\n}\n",
    "tool_id": "sqli"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/search?q=test"
+    "http://127.0.0.1:41983/search?q=test"
    ],
-   "duration_ms": 4180,
+   "duration_ms": 4128,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1353,36 +1441,36 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 3677,
+   "duration_ms": 3618,
    "evidence": "could not reach 169.254.169.254",
    "exit_code": 0,
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "target</h1>\\n<form action=\\\"/search\\\" method=\\\"get\\\"><input name=\\\"q\\\" value=\\\"\\\"><i\"\n      }\n    },\n    {\n      \"type\": \"open_redirect\",\n      \"payload\": \"https://example.com/redirected\",\n      \"url\": \"http://127.0.0.1:41285/?url=https%3A%2F%2Fexample.com%2Fredirected\",\n      \"response\": {\n        \"status_code\": 200,\n        \"length\": 511,\n        \"content\": \"<!doctype html>\\n<html><head><title>Arsenal test target</title>\\n<script src=\\\"/static/app.js\\\"></script></head>\\n<body>\\n<h1>Test target</h1>\\n<form action=\\\"/search\\\" method=\\\"get\\\"><input name=\\\"q\\\" value=\\\"\\\"><i\"\n      }\n    }\n  ]\n}\n",
+   "stdout_tail": "target</h1>\\n<form action=\\\"/search\\\" method=\\\"get\\\"><input name=\\\"q\\\" value=\\\"\\\"><i\"\n      }\n    },\n    {\n      \"type\": \"open_redirect\",\n      \"payload\": \"https://example.com/redirected\",\n      \"url\": \"http://127.0.0.1:41983/?url=https%3A%2F%2Fexample.com%2Fredirected\",\n      \"response\": {\n        \"status_code\": 200,\n        \"length\": 511,\n        \"content\": \"<!doctype html>\\n<html><head><title>Arsenal test target</title>\\n<script src=\\\"/static/app.js\\\"></script></head>\\n<body>\\n<h1>Test target</h1>\\n<form action=\\\"/search\\\" method=\\\"get\\\"><input name=\\\"q\\\" value=\\\"\\\"><i\"\n      }\n    }\n  ]\n}\n",
    "tool_id": "ssrf"
   },
   {
    "argv": [
     "--url",
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 2139,
+   "duration_ms": 2146,
    "evidence": "could not reach 169.254.169.254",
    "exit_code": 0,
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": ": \"http://127.0.0.1:41285/?url=http://169.254.169.254\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    },\n    {\n      \"payload\": \"http://[::1]\",\n      \"url\": \"http://127.0.0.1:41285/?url=http://[::1]\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    },\n    {\n      \"payload\": \"http://localhost\",\n      \"url\": \"http://127.0.0.1:41285/?url=http://localhost\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    }\n  ]\n}\n",
+   "stdout_tail": ": \"http://127.0.0.1:41983/?url=http://169.254.169.254\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    },\n    {\n      \"payload\": \"http://[::1]\",\n      \"url\": \"http://127.0.0.1:41983/?url=http://[::1]\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    },\n    {\n      \"payload\": \"http://localhost\",\n      \"url\": \"http://127.0.0.1:41983/?url=http://localhost\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    }\n  ]\n}\n",
    "tool_id": "ssrf_v7"
   },
   {
    "argv": [
     "example.com"
    ],
-   "duration_ms": 814,
+   "duration_ms": 544,
    "evidence": "could not reach web.archive.org",
    "exit_code": 0,
    "status": "needs_network",
@@ -1393,7 +1481,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 9622,
+   "duration_ms": 9511,
    "evidence": "could not reach crt.sh",
    "exit_code": 0,
    "status": "needs_network",
@@ -1406,7 +1494,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 8193,
+   "duration_ms": 8023,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1419,7 +1507,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 8668,
+   "duration_ms": 8499,
    "evidence": "could not reach crt.sh",
    "exit_code": 0,
    "status": "needs_network",
@@ -1432,7 +1520,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 6889,
+   "duration_ms": 6915,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1445,7 +1533,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 678,
+   "duration_ms": 709,
    "evidence": "{ (queries crt.sh)",
    "exit_code": 0,
    "status": "needs_network",
@@ -1458,7 +1546,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 800,
+   "duration_ms": 594,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1471,7 +1559,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 4794,
+   "duration_ms": 4628,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1484,7 +1572,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1062,
+   "duration_ms": 879,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1497,7 +1585,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1584,
+   "duration_ms": 1417,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1523,7 +1611,7 @@
    "argv": [
     "example.com"
    ],
-   "duration_ms": 25004,
+   "duration_ms": 25003,
    "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
    "exit_code": null,
    "status": "needs_network",
@@ -1536,23 +1624,23 @@
    "argv": [
     "127.0.0.1",
     "--ports",
-    "41285"
+    "41983"
    ],
-   "duration_ms": 33,
+   "duration_ms": 37,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "[*] Scanning 127.0.0.1 (127.0.0.1) - 1 ports\n",
    "stdin": "",
-   "stdout_tail": "{\n  \"target\": \"127.0.0.1\",\n  \"ip\": \"127.0.0.1\",\n  \"scanned_ports\": 1,\n  \"open_count\": 1,\n  \"open_ports\": [\n    {\n      \"port\": 41285,\n      \"service\": \"unknown\",\n      \"state\": \"open\"\n    }\n  ]\n}\n",
+   "stdout_tail": "{\n  \"target\": \"127.0.0.1\",\n  \"ip\": \"127.0.0.1\",\n  \"scanned_ports\": 1,\n  \"open_count\": 1,\n  \"open_ports\": [\n    {\n      \"port\": 41983,\n      \"service\": \"unknown\",\n      \"state\": \"open\"\n    }\n  ]\n}\n",
    "tool_id": "tcp_connect_scanner"
   },
   {
    "argv": [
     "127.0.0.0/30",
-    "41285"
+    "41983"
    ],
-   "duration_ms": 21,
+   "duration_ms": 17,
    "evidence": "{\"open\": [\"127.0.0.1\"], \"closed\": [\"127.0.0.2\"]}",
    "exit_code": 0,
    "status": "works",
@@ -1565,7 +1653,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 3579,
+   "duration_ms": 3565,
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
@@ -1578,7 +1666,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 4088,
+   "duration_ms": 4091,
    "evidence": "could not resolve the name it needs",
    "exit_code": 1,
    "status": "needs_network",
@@ -1593,13 +1681,13 @@
     "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "duration_ms": 945,
-   "evidence": "error: unsupported hash type keccak256",
+   "duration_ms": 2067,
+   "evidence": "could not reach cloudflare-eth.com",
    "exit_code": 1,
-   "status": "broken",
+   "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"error\": \"unsupported hash type keccak256\"}\n",
+   "stdout_tail": "{\"error\": \"HTTPSConnectionPool(host='cloudflare-eth.com', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"}\n",
    "tool_id": "token_allowance_checker"
   },
   {
@@ -1608,7 +1696,7 @@
     "0x52908400098527886E0F7030069857D2E4169EE7",
     "0x52908400098527886E0F7030069857D2E4169EE7"
    ],
-   "duration_ms": 976,
+   "duration_ms": 908,
    "evidence": "could not reach cloudflare-eth.com",
    "exit_code": 0,
    "status": "needs_network",
@@ -1619,7 +1707,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 17,
+   "duration_ms": 14,
    "evidence": "Path: {",
    "exit_code": 0,
    "status": "works",
@@ -1632,7 +1720,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 2419,
+   "duration_ms": 2292,
    "evidence": "could not reach api.etherscan.io",
    "exit_code": 1,
    "status": "needs_network",
@@ -1643,7 +1731,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 1931,
+   "duration_ms": 1645,
    "evidence": "{\"address\": \"\", \"valid\": false, \"checksum_correct\": false, \"checksummed\": null, \"checksum_verified\": true}",
    "exit_code": 0,
    "status": "works",
@@ -1654,7 +1742,7 @@
   },
   {
    "argv": [],
-   "duration_ms": 133,
+   "duration_ms": 128,
    "evidence": "Address: {",
    "exit_code": 0,
    "status": "works",
@@ -1665,22 +1753,26 @@
   },
   {
    "argv": [
-    "--self-test"
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "--rpc",
+    "https://127.0.0.1:33503/"
    ],
-   "duration_ms": 2011,
-   "evidence": "[OK] selector = 0xdd62ed3e",
-   "exit_code": 0,
-   "status": "works",
+   "duration_ms": 1741,
+   "evidence": "error: \u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+   "exit_code": 1,
+   "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "[OK] selector = 0xdd62ed3e\n[OK] calldata\n[OK] decode_uint256\n",
+   "stdout_tail": "{\"error\": \"\u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1\", \"kind\": \"rpc\"}\n",
    "tool_id": "wallte"
   },
   {
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 987,
+   "duration_ms": 1017,
    "evidence": "Self\u2011test failed: status is error",
    "exit_code": 1,
    "status": "works",
@@ -1693,7 +1785,7 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 1035,
+   "duration_ms": 1049,
    "evidence": "could not reach web.archive.org",
    "exit_code": 0,
    "status": "needs_network",
@@ -1706,7 +1798,7 @@
    "argv": [
     "/tmp/arsenal-work/sample.js"
    ],
-   "duration_ms": 226,
+   "duration_ms": 176,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1719,7 +1811,7 @@
    "argv": [
     "/tmp/arsenal-work/sample.js"
    ],
-   "duration_ms": 233,
+   "duration_ms": 200,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1730,9 +1822,9 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 2348,
+   "duration_ms": 2133,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1743,22 +1835,22 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 6733,
+   "duration_ms": 6617,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"WPRecon\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285\",\n  \"status\": \"partial\",\n  \"technologies\": {\n    \"wordpress_version\": null\n  },\n  \"findings\": [],\n  \"results\": {\n    \"enumerated_users\": [],\n    \"xmlrpc_accessible\": false\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"WPRecon\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983\",\n  \"status\": \"partial\",\n  \"technologies\": {\n    \"wordpress_version\": null\n  },\n  \"findings\": [],\n  \"results\": {\n    \"enumerated_users\": [],\n    \"xmlrpc_accessible\": false\n  }\n}\n",
    "tool_id": "wprecon"
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/search?q=test"
+    "http://127.0.0.1:41983/search?q=test"
    ],
-   "duration_ms": 2214,
+   "duration_ms": 2135,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1769,22 +1861,22 @@
   },
   {
    "argv": [
-    "http://127.0.0.1:41285/"
+    "http://127.0.0.1:41983/"
    ],
-   "duration_ms": 8028,
+   "duration_ms": 7928,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"StoredXSSScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"page\": \"http://127.0.0.1:41285/\",\n      \"form_action\": \"http://127.0.0.1:41285/search\",\n      \"method\": \"get\",\n      \"inputs\": [\n        \"q\"\n      ],\n      \"vulnerable\": false\n    },\n    {\n      \"page\": \"http://127.0.0.1:41285/\",\n      \"form_action\": \"http://127.0.0.1:41285/login\",\n      \"method\": \"post\",\n      \"inputs\": [\n        \"user\",\n        \"pass\"\n      ],\n      \"vulnerable\": false\n    }\n  ]\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"StoredXSSScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"page\": \"http://127.0.0.1:41983/\",\n      \"form_action\": \"http://127.0.0.1:41983/search\",\n      \"method\": \"get\",\n      \"inputs\": [\n        \"q\"\n      ],\n      \"vulnerable\": false\n    },\n    {\n      \"page\": \"http://127.0.0.1:41983/\",\n      \"form_action\": \"http://127.0.0.1:41983/login\",\n      \"method\": \"post\",\n      \"inputs\": [\n        \"user\",\n        \"pass\"\n      ],\n      \"vulnerable\": false\n    }\n  ]\n}\n",
    "tool_id": "xss_stored"
   },
   {
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 50,
+   "duration_ms": 44,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
@@ -1797,13 +1889,13 @@
    "argv": [
     "--self-test"
    ],
-   "duration_ms": 52,
+   "duration_ms": 46,
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"YaraScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"self-test passed\",\n  \"findings\": [\n    \"SelfTestRule\"\n  ],\n  \"results\": {\n    \"/tmp/arsenal-work/tmp2jervl5t/test.bin\": [\n      \"SelfTestRule\"\n    ]\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"YaraScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"self-test passed\",\n  \"findings\": [\n    \"SelfTestRule\"\n  ],\n  \"results\": {\n    \"/tmp/arsenal-work/tmp3ggqlsbg/test.bin\": [\n      \"SelfTestRule\"\n    ]\n  }\n}\n",
    "tool_id": "yara_matching_v108"
   },
   {
@@ -1813,7 +1905,7 @@
     "--samples",
     "/tmp/arsenal-work/sample.bin"
    ],
-   "duration_ms": 113,
+   "duration_ms": 96,
    "evidence": "Report written to yara_report.json",
    "exit_code": 0,
    "status": "works",

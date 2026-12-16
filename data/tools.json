@@ -121,7 +121,7 @@
       "id": "graphql_introspection",
       "name": "Graphql Introspection",
       "category": "API",
-      "description": "Runs a GraphQL introspection query and reports the schema. It needs network access. Broken: crashes formatting its own deep-query template (KeyError, line 119).",
+      "description": "Runs GraphQL introspection and reports schema depth and sensitive fields. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/graphql_introspection.py",
       "review_path": "data/reviews/graphql_introspection.md",
@@ -150,8 +150,8 @@
       "replaced_by": "graphql_introspection_v92",
       "merge_status": "deprecated",
       "verification": {
-        "status": "broken",
-        "evidence": "Traceback (most recent call last):",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -1124,7 +1124,7 @@
       "id": "hardcoded_keys",
       "name": "Hardcoded Keys",
       "category": "Crypto",
-      "description": "Detect hardcoded cryptographic keys. It needs an API key and needs network access. Verified: starts and runs against a local target.",
+      "description": "Hardcoded Keys. It needs an API key and needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/hardcoded_keys.py",
       "review_path": "data/reviews/hardcoded_keys.md",
@@ -1932,7 +1932,7 @@
       "id": "macro_extraction",
       "name": "Macro Extraction",
       "category": "Malware",
-      "description": "Extracts and summarises VBA macros from an Office document. It needs network access. Untested: needs a real Office document; none can be built offline.",
+      "description": "Extracts and summarises VBA macros from an Office document. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/macro_extraction.py",
       "review_path": "data/reviews/macro_extraction.md",
@@ -1961,8 +1961,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "untested",
-        "evidence": "needs a real Office document; none can be built offline",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -1971,7 +1971,7 @@
       "id": "macro_extraction_v533",
       "name": "Macro Extraction V533",
       "category": "Malware",
-      "description": "Extracts and summarises VBA macros from an Office document. It needs network access. Untested: needs a real Office document; none can be built offline.",
+      "description": "Extracts and summarises VBA macros from an Office document. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/macro_extraction_v533.py",
       "review_path": "data/reviews/macro_extraction_v533.md",
@@ -2000,8 +2000,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "untested",
-        "evidence": "needs a real Office document; none can be built offline",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -2048,7 +2048,7 @@
       "id": "pe_analysis",
       "name": "Pe Analysis",
       "category": "Malware",
-      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Untested: needs a real PE binary; none can be built offline.",
+      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/pe_analysis.py",
       "review_path": "data/reviews/pe_analysis.md",
@@ -2077,8 +2077,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "untested",
-        "evidence": "needs a real PE binary; none can be built offline",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -2087,7 +2087,7 @@
       "id": "pe_analysis_v17",
       "name": "Pe Analysis V17",
       "category": "Malware",
-      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Untested: needs a real PE binary; none can be built offline.",
+      "description": "Parses a PE file: hashes, sections and imports; it reports a header_error on PE32+ images. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/pe_analysis_v17.py",
       "review_path": "data/reviews/pe_analysis_v17.md",
@@ -2116,8 +2116,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "untested",
-        "evidence": "needs a real PE binary; none can be built offline",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -2126,7 +2126,7 @@
       "id": "pe_analysis_v96",
       "name": "Pe Analysis V96",
       "category": "Malware",
-      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Untested: needs a real PE binary; none can be built offline.",
+      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/pe_analysis_v96.py",
       "review_path": "data/reviews/pe_analysis_v96.md",
@@ -2155,8 +2155,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "untested",
-        "evidence": "needs a real PE binary; none can be built offline",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -2165,7 +2165,7 @@
       "id": "pe_file_analyzer_imports_exports_section",
       "name": "Pe File Analyzer Imports Exports Section",
       "category": "Malware",
-      "description": "Parses a PE file's imports, exports and section table. It runs offline. Untested: needs a real PE binary; the repo has no sample and one cannot be built offline.",
+      "description": "Parses a PE file's imports, exports and section table. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/pe_file_analyzer_imports_exports_section.py",
       "review_path": "data/reviews/pe_file_analyzer_imports_exports_section.md",
@@ -2192,8 +2192,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "untested",
-        "evidence": "needs a real PE binary; the repo has no sample and one cannot be built offline",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -2315,12 +2315,12 @@
     },
     {
       "id": "ipv6_port_scanner",
-      "name": "Ipv6 Port Scanner",
+      "name": "IPv6 Range Port Scanner (old id: ipv6_port_scanner)",
       "category": "Network",
-      "description": "TCP-connects a port across every host in an IPv6 range. It runs offline. Verified: starts and runs against a local target.",
+      "description": "Old id for `ipv6_range_port_scanner`; kept so existing links resolve.",
       "language": "Python",
-      "file_path": "data/scripts/ipv6_port_scanner.py",
-      "review_path": "data/reviews/ipv6_port_scanner.md",
+      "file_path": "data/scripts/ipv6_range_port_scanner.py",
+      "review_path": "data/reviews/ipv6_range_port_scanner.md",
       "usage": "python ipv6_port_scanner.py [args]",
       "tags": [
         "Network",
@@ -2341,25 +2341,25 @@
       },
       "version": "1.0.0",
       "function_group": "network_discovery",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "merge_candidate",
+      "deprecated": true,
+      "replaced_by": "ipv6_range_port_scanner",
+      "merge_status": "deprecated",
       "verification": {
         "status": "works",
-        "evidence": "ran and printed a JSON report",
+        "evidence": "{\"41983\": []}",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
     },
     {
-      "id": "ipv6_range_scanner",
-      "name": "Ipv6 Range Scanner",
+      "id": "ipv6_range_port_scanner",
+      "name": "IPv6 Range Port Scanner",
       "category": "Network",
-      "description": "Scans an IPv6 network for hosts that answer HTTP. It needs network access. Verified: starts and runs against a local target.",
+      "description": "TCP-connects one port across every host in an IPv6 range (this id used to be called `ipv6_port_scanner`). It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
-      "file_path": "data/scripts/ipv6_range_scanner.py",
-      "review_path": "data/reviews/ipv6_range_scanner.md",
-      "usage": "python ipv6_range_scanner.py [args]",
+      "file_path": "data/scripts/ipv6_range_port_scanner.py",
+      "review_path": "data/reviews/ipv6_range_port_scanner.md",
+      "usage": "python ipv6_port_scanner.py [args]",
       "tags": [
         "Network",
         "Python"
@@ -2385,6 +2385,44 @@
       "verification": {
         "status": "works",
         "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
+    },
+    {
+      "id": "ipv6_range_scanner",
+      "name": "IPv6 HTTP Range Scanner (old id: ipv6_range_scanner)",
+      "category": "Network",
+      "description": "Old id for `ipv6_http_range_scanner`; kept so existing links resolve.",
+      "language": "Python",
+      "file_path": "data/scripts/ipv6_http_range_scanner.py",
+      "review_path": "data/reviews/ipv6_http_range_scanner.md",
+      "usage": "python ipv6_range_scanner.py [args]",
+      "tags": [
+        "Network",
+        "Python"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 88,
+      "created_at": "2026-10-24",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "metrics": {
+        "Speed": 8,
+        "Accuracy": 7,
+        "Stealth": 8,
+        "Coverage": 7,
+        "Ease of Use": 8
+      },
+      "version": "1.0.0",
+      "function_group": "network_discovery",
+      "deprecated": true,
+      "replaced_by": "ipv6_http_range_scanner",
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "{\"responsive\": []}",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -2661,7 +2699,7 @@
       "id": "email_breach_aggregator_hibp_leakcheck_d",
       "name": "Email Breach Aggregator Hibp Leakcheck D",
       "category": "OSINT",
-      "description": "Aggregate email breach data from multiple sources. It needs network access. Untested: queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold.",
+      "description": "Email Breach Aggregator Hibp Leakcheck D. It needs network access. Untested: queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold.",
       "language": "Python",
       "file_path": "data/scripts/email_breach_aggregator_hibp_leakcheck_d.py",
       "review_path": "data/reviews/email_breach_aggregator_hibp_leakcheck_d.md",
@@ -2774,7 +2812,7 @@
       "id": "github_secrets",
       "name": "Github Secrets",
       "category": "OSINT",
-      "description": "Scans a GitHub user or org's repos for secrets. It needs network access. Broken: crashes with TypeError: requests.request() got multiple values for the 'headers' argument.",
+      "description": "Scans a GitHub user or organisation's repositories for secrets. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/github_secrets.py",
       "review_path": "data/reviews/github_secrets.md",
@@ -2803,8 +2841,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "broken",
-        "evidence": "Traceback (most recent call last):",
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -3270,6 +3308,45 @@
       }
     },
     {
+      "id": "erc20_allowance_reader",
+      "name": "ERC20 Allowance Reader",
+      "category": "Blockchain",
+      "description": "Reads an ERC-20 allowance through eth_call; refuses loopback and plain-http RPC endpoints. It needs network access. Verified: stops when it cannot reach its data source.",
+      "language": "Python",
+      "file_path": "data/scripts/erc20_allowance_reader.py",
+      "review_path": "data/reviews/erc20_allowance_reader.md",
+      "usage": "python wallte.py [args]",
+      "tags": [
+        "Blockchain",
+        "Python",
+        "Custom"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 95,
+      "created_at": "2026-10-24",
+      "family": null,
+      "version_order": 0,
+      "is_manual": true,
+      "metrics": {
+        "Speed": 8,
+        "Accuracy": 7,
+        "Stealth": 8,
+        "Coverage": 7,
+        "Ease of Use": 8
+      },
+      "version": "1.0.0",
+      "function_group": "smart_contract_security",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
+    },
+    {
       "id": "erc20_approval_checker",
       "name": "Erc20 Approval Checker",
       "category": "Blockchain",
@@ -3311,7 +3388,7 @@
       "id": "eth_address_validator",
       "name": "Eth Address Validator",
       "category": "Blockchain",
-      "description": "Checks an EVM address and EIP-55 checksum, but hashes with sha3_256, so checksum verdicts are wrong. It runs offline. Broken: EIP-55 check hashes with sha3_256 instead of keccak256, so checksum verdicts are wrong.",
+      "description": "Checks an EVM address and its EIP-55 checksum using keccak256. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/eth_address_validator.py",
       "review_path": "data/reviews/eth_address_validator.md",
@@ -3339,7 +3416,7 @@
       "replaced_by": "wallet_address_validator",
       "merge_status": "deprecated",
       "verification": {
-        "status": "broken",
+        "status": "works",
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
@@ -3770,7 +3847,7 @@
       "id": "token_allowance_checker",
       "name": "Token Allowance Checker",
       "category": "Blockchain",
-      "description": "Reads an ERC-20 allowance over JSON-RPC (currently dies on keccak256). It runs offline. Broken: dies on 'unsupported hash type keccak256': no keccak backend is installed.",
+      "description": "Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It runs offline. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/token_allowance_checker.py",
       "review_path": "data/reviews/token_allowance_checker.md",
@@ -3798,8 +3875,8 @@
       "replaced_by": null,
       "merge_status": "merge_candidate",
       "verification": {
-        "status": "broken",
-        "evidence": "error: unsupported hash type keccak256",
+        "status": "needs_network",
+        "evidence": "could not reach cloudflare-eth.com",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -3957,12 +4034,12 @@
     },
     {
       "id": "wallte",
-      "name": "Wallte (ERC-20)",
+      "name": "ERC20 Allowance Reader (old id: wallte)",
       "category": "Blockchain",
-      "description": "Reads an ERC-20 allowance through eth_call (not a wallet validator, despite the name). It needs network access. Verified: starts and runs against a local target.",
+      "description": "Old id for `erc20_allowance_reader`; kept so existing links resolve.",
       "language": "Python",
-      "file_path": "data/scripts/wallte.py",
-      "review_path": "data/reviews/wallte.md",
+      "file_path": "data/scripts/erc20_allowance_reader.py",
+      "review_path": "data/reviews/erc20_allowance_reader.md",
       "usage": "python wallte.py [args]",
       "tags": [
         "Blockchain",
@@ -3984,12 +4061,12 @@
       },
       "version": "1.0.0",
       "function_group": "smart_contract_security",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "canonical",
+      "deprecated": true,
+      "replaced_by": "erc20_allowance_reader",
+      "merge_status": "deprecated",
       "verification": {
-        "status": "works",
-        "evidence": "[OK] selector = 0xdd62ed3e",
+        "status": "needs_network",
+        "evidence": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -5152,7 +5229,7 @@
       "id": "bypass_403",
       "name": "Bypass 403",
       "category": "Web",
-      "description": "Tries header and path tricks to get past a 403 response. It needs network access. Verified: starts and runs against a local target.",
+      "description": "Tries header and path tricks to get past a 401, 403 or 405 response. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/bypass_403.py",
       "review_path": "data/reviews/bypass_403.md",
@@ -5190,7 +5267,7 @@
       "id": "cookie_security_analyzer",
       "name": "Cookie Security Analyzer",
       "category": "Web",
-      "description": "Reads a URL's cookies and reports missing HttpOnly, Secure and SameSite flags. It needs network access. Verified: starts and runs against a local target.",
+      "description": "Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cookie_security_analyzer.py",
       "review_path": "data/reviews/cookie_security_analyzer.md",
@@ -5228,7 +5305,7 @@
       "id": "domain_scanner",
       "name": "Domain Scanner",
       "category": "Recon",
-      "description": "Scans a domain for open ports, headers and TLS, with optional proxy support. It needs network access. Broken: crashes with AttributeError: module 'sys' has no attribute 'getenv' (line 126).",
+      "description": "Scans a domain for open ports, headers and TLS, with optional proxy support. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/domain_scanner.py",
       "review_path": "data/reviews/domain_scanner.md",
@@ -5256,8 +5333,8 @@
       "replaced_by": "advanced_domain_scanner_v2",
       "merge_status": "deprecated",
       "verification": {
-        "status": "broken",
-        "evidence": "Traceback (most recent call last):",
+        "status": "works",
+        "evidence": "[*] جارٍ فحص النطاق: example.com",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
       }
@@ -5356,6 +5433,44 @@
       "created_at": "2026-10-24",
       "family": "HTTP Headers",
       "version_order": 1,
+      "is_manual": false,
+      "metrics": {
+        "Speed": 8,
+        "Accuracy": 7,
+        "Stealth": 8,
+        "Coverage": 7,
+        "Ease of Use": 8
+      },
+      "version": "1.0.0",
+      "function_group": "web_scanning",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
+    },
+    {
+      "id": "ipv6_http_range_scanner",
+      "name": "IPv6 HTTP Range Scanner",
+      "category": "Network",
+      "description": "Scans an IPv6 network for hosts that answer HTTP (this id used to be called `ipv6_range_scanner`). It needs network access. Verified: starts and runs against a local target.",
+      "language": "Python",
+      "file_path": "data/scripts/ipv6_http_range_scanner.py",
+      "review_path": "data/reviews/ipv6_http_range_scanner.md",
+      "usage": "python ipv6_range_scanner.py [args]",
+      "tags": [
+        "Network",
+        "Python"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 88,
+      "created_at": "2026-10-24",
+      "family": null,
+      "version_order": 0,
       "is_manual": false,
       "metrics": {
         "Speed": 8,

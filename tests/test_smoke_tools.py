@@ -125,8 +125,11 @@ PH = {
 # start check above; running them here would only add their timeout.
 RETRYING = {"crtsh", "subenum", "subenum1", "certificate_transparency_v11",
             "subdomain_enum", "subdomain_enumeration_v2"}
+# Old ids kept as aliases: the file is the canonical tool's, already covered.
+ALIASES = {"wallte", "ipv6_range_scanner", "ipv6_port_scanner"}
 SPEC_CASES = sorted(t for t, e in SPEC.items()
-                    if e.get("status") != "untested" and t not in RETRYING)
+                    if e.get("status") != "untested"
+                    and t not in RETRYING and t not in ALIASES)
 
 
 def _expand(token, sandbox):

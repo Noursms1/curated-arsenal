@@ -13,6 +13,11 @@ how to check it again.
 * an HTTPS server with a throwaway self-signed certificate, for the tools that speak
   TLS.
 
+The sample files the verifier writes are synthetic and generated in code: text, JS,
+JSON, a YARA rule, a Solidity snippet with a reentrancy pattern, a minimal PE32+
+image built header by header (`synthetic_pe()`), and a minimal OpenXML document
+(`synthetic_docx()`). No real-world sample is in the repository.
+
 Each tool is then started the way `data/tool_tests.json` says, through
 `engine.runner` (the same sandbox the app uses), with `http_proxy` pointed at a
 closed port and `no_proxy` covering loopback. A tool that tries to reach a third
@@ -37,30 +42,22 @@ could not be run.
 
 | status | tools |
 | --- | --- |
-| `works` | 86 |
-| `needs_network` | 43 |
+| `works` | 97 |
+| `needs_network` | 46 |
 | `needs_credential` | 3 |
-| `untested` | 7 |
-| `broken` | 5 |
-| **total** | **144** |
+| `untested` | 1 |
+| `broken` | 0 |
+| **total** | **147** |
 
 ### Broken, with the reason
 
-- `graphql_introspection`: Traceback (most recent call last):
-- `github_secrets`: Traceback (most recent call last):
-- `eth_address_validator`: ran and printed a JSON report
-- `token_allowance_checker`: error: unsupported hash type keccak256
-- `domain_scanner`: Traceback (most recent call last):
+None. All five tools that were broken now run.
+
 
 ### Untested, with the reason
 
-- `macro_extraction`: needs a real Office document; none can be built offline
-- `macro_extraction_v533`: needs a real Office document; none can be built offline
-- `pe_analysis`: needs a real PE binary; none can be built offline
-- `pe_analysis_v17`: needs a real PE binary; none can be built offline
-- `pe_analysis_v96`: needs a real PE binary; none can be built offline
-- `pe_file_analyzer_imports_exports_section`: needs a real PE binary; the repo has no sample and one cannot be built offline
 - `email_breach_aggregator_hibp_leakcheck_d`: queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold
+
 
 ## Running it again
 

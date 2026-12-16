@@ -1,4 +1,20 @@
-import sys, json, hashlib, requests
+import sys, json, requests
+
+try:  # keccak256 is what the ABI selector is computed with
+    from eth_utils import keccak as _keccak
+except Exception:  # pragma: no cover
+    _keccak = None
+
+
+def _selector(signature):
+    """First four bytes of keccak256(signature), as hex, or None."""
+    if _keccak is None:
+        return None
+    try:
+        return _keccak(signature.encode()).hex()[:8]
+    except Exception:
+        return None
+
 
 def _pad_hex(value: str, length: int = 64) -> str:
     """تجهيز قيمة hex لتكون بطول ثابت (64 حرف = 32 بايت)."""
@@ -8,7 +24,10 @@ def _pad_hex(value: str, length: int = 64) -> str:
 def _encode_allowance_data(owner: str, spender: str) -> str:
     """تكويد بيانات استدعاء الدالة allowance(address,address)."""
     # selector = first 4 bytes of keccak256('allowance(address,address)')
-    selector = hashlib.new('keccak256', b'allowance(address,address)').hexdigest()[:8]
+    selector = _selector('allowance(address,address)')
+    if selector is None:
+        print(json.dumps({"error": "no keccak256 backend: pip install eth-utils eth-hash[pycryptodome]"}))
+        sys.exit(1)
     return '0x' + selector + _pad_hex(owner) + _pad_hex(spender)
 
 def _call_rpc(rpc_url: str, to: str, data: str) -> str:

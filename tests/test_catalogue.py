@@ -43,7 +43,11 @@ IDS = [t["id"] for t in TOOLS]
 def test_every_script_is_registered():
     on_disk = {name[:-3] for name in os.listdir(os.path.join(BASE_DIR, "data", "scripts"))
                if name.endswith(".py")}
-    assert on_disk == set(IDS)
+    assert on_disk <= set(IDS), "scripts with no registry entry: %s" % (on_disk - set(IDS))
+    for tool_id in {t["id"] for t in TOOLS} - on_disk:
+        tool = next(t for t in TOOLS if t["id"] == tool_id)
+        assert tool.get("merge_status") == "deprecated", tool_id
+        assert tool.get("replaced_by") in on_disk, "%s points at a missing tool" % tool_id
 
 
 def test_no_tool_has_an_empty_description():
@@ -94,6 +98,8 @@ def test_untested_tools_say_why():
 
 @pytest.mark.parametrize("tool", TOOLS, ids=IDS)
 def test_review_carries_the_description(tool):
+    if tool["id"] != os.path.basename(tool["file_path"])[:-3]:
+        pytest.skip("%s is an old id; its review is the canonical tool's" % tool["id"])
     path = os.path.join(BASE_DIR, tool["review_path"])
     assert os.path.isfile(path), "%s has no review" % tool["id"]
     text = open(path, "r", encoding="utf-8", errors="replace").read()

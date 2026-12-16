@@ -10,6 +10,42 @@ Pulls subdomains for a domain from crt.sh certificate transparency logs. It need
 
 ## What it was checked against
 
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.
+
+## Notes kept from the previous review
+
+# Crtsh
+
+Pulls subdomains for a domain from crt.sh certificate transparency logs. It needs network access. Verified: stops when it cannot reach its data source.
+
+- **Group:** `subdomain_enumeration`
+- **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python crtsh.py example.com`
+- **Merge state:** merge_candidate
+
+## What it was checked against
+
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.
+
+## Notes kept from the previous review
+
+# Crtsh
+
+Pulls subdomains for a domain from crt.sh certificate transparency logs. It needs network access. Verified: stops when it cannot reach its data source.
+
+- **Group:** `subdomain_enumeration`
+- **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python crtsh.py example.com`
+- **Merge state:** merge_candidate
+
+## What it was checked against
+
 Nothing outside this machine: a local test server, the sample files the verifier
 writes, and the reserved documentation domain. No third party, no credential, no
 program asset.
