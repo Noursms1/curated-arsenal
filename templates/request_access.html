@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | Request access</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>⚔️ Curated Arsenal</h1>
+        <p>Request access to the tool API.</p>
+    </header>
+
+    <main>
+        <div class="access-box">
+            <h3>Request access</h3>
+            <p class="access-hint">
+                Access is a key that runs tools against a target your bug-bounty
+                program allows. Tell us who you are and what you will use it for,
+                and the request is reviewed by hand.
+            </p>
+
+            <form id="accessForm" novalidate>
+                <label for="name">Name</label>
+                <input type="text" id="name" name="name" maxlength="120" autocomplete="name" required>
+
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" maxlength="254" autocomplete="email" required>
+
+                <label for="use_case">What will you use it for?</label>
+                <textarea id="use_case" name="use_case" rows="5" maxlength="1000" required></textarea>
+                <p class="access-hint" id="useCaseHint">A sentence or two is enough.</p>
+
+                <button type="submit" id="submitBtn">Send request</button>
+            </form>
+
+            <div id="accessMessage" class="access-message" role="status" aria-live="polite"></div>
+            <p class="access-hint">
+                A request is not an approval. Nothing is issued until a person
+                reads it and decides.
+            </p>
+        </div>
+    </main>
+
+    <script src="/static/js/access.js"></script>
+</body>
+</html>

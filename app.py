@@ -8,13 +8,18 @@ JSON response is the one envelope defined in engine.contract.
 
 Configuration (environment):
     config/api_keys.json            per-caller key hashes (scripts/add_key.py)
+    config/plans.json               the plans a caller may be on
     data/engagements/*.json         one committed scope file per program
     ARSENAL_RATE_LIMIT_PER_MINUTE   per-caller limit for tool routes (default 12)
     ARSENAL_TOOL_TIMEOUT            seconds per tool run (default 60, max 300)
     ARSENAL_WORK_DIR                sandbox directory for tool runs
+    ARSENAL_ADMIN_SECRET            the only credential the admin view accepts
+    ARSENAL_STATE_URL/_TOKEN        Redis REST store for callers and requests
+    ARSENAL_STATE_PATH              JSON state file when no store is configured
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -23,14 +28,22 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
 from engine import audit, contract, runner, scan_planner
+from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
+from engine.plans import PlanCatalogue
 from engine.registry import Registry, RegistryError
 from engine.scope import ScopeError, extract_host
 from engine.security import (
+    ADMIN_HEADER,
+    ADMIN_SECRET_ENV,
     ApiCall,
     ApiDenied,
+    admin_configured,
+    admin_route,
+    client_ip,
     current_call,
+    form_route,
     open_route,
     public_config_summary,
     tool_route,
@@ -42,6 +55,13 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 REGISTRY = Registry(DATA_DIR)
 ENGAGEMENTS = EngagementStore(base_dir=BASE_DIR)
 KEYS = KeyStore(base_dir=BASE_DIR)
+PLANS = PlanCatalogue(base_dir=BASE_DIR)
+ACCESS = AccessControl(
+    plans=PLANS,
+    base_dir=BASE_DIR,
+    key_store_factory=lambda: keys(),
+)
+NO_STORE = {"Cache-Control": "no-store"}
 
 
 def engagements() -> EngagementStore:
@@ -52,6 +72,11 @@ def engagements() -> EngagementStore:
 def keys() -> KeyStore:
     """The key store for this request, overridable in app.config for tests."""
     return current_app.config.get("ARSENAL_KEY_STORE") or KEYS
+
+
+def access() -> AccessControl:
+    """The access layer for this request, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_ACCESS") or ACCESS
 
 
 def registry() -> Registry:
@@ -418,7 +443,7 @@ def tool_detail(tool_id: str):
 
 
 @app.route("/download/<tool_id>")
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def download_tool(tool_id: str):
     tool = registry().get(tool_id)
     if not tool:
@@ -432,7 +457,7 @@ def download_tool(tool_id: str):
 
 # ---------------------------------------------------------------- engagements
 @app.route("/api/engagements", methods=["GET"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_list_engagements():
     call = current_call()
     store = engagements()
@@ -445,7 +470,7 @@ def api_list_engagements():
 
 
 @app.route("/api/engagements/<program>", methods=["GET"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_get_engagement(program: str):
     call = current_call()
     try:
@@ -465,7 +490,7 @@ def api_get_engagement(program: str):
 
 # ---------------------------------------------------------------- tool API
 @app.route("/api/run_tool/<tool_id>", methods=["POST"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_run_tool(tool_id: str):
     call = current_call()
     tool, aliased_from = registry().resolve(tool_id)
@@ -549,7 +574,7 @@ def api_run_tool(tool_id: str):
 
 
 @app.route("/api/workflow/recon", methods=["POST"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_workflow_recon():
     call = current_call()
     body = _json_body()
@@ -606,7 +631,7 @@ def api_workflow_recon():
 
 
 @app.route("/api/smart_scan", methods=["POST"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_smart_scan():
     call = current_call()
     body = _json_body()
@@ -651,7 +676,7 @@ def api_smart_scan():
 
 
 @app.route("/api/simulate/<tool_id>", methods=["POST"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_simulate(tool_id: str):
     call = current_call()
     tool = registry().get(tool_id)
@@ -707,7 +732,7 @@ def api_chat(tool_id: str):
 
 
 @app.route("/api/whoami", methods=["GET"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_whoami():
     """A cheap check that a presented key is real, for the settings panel.
 
@@ -721,7 +746,7 @@ def api_whoami():
 
 
 @app.route("/api/hackerone/programs", methods=["GET"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_hackerone_programs():
     """The programs this account can work on, mapped defensively.
 
@@ -741,7 +766,7 @@ def api_hackerone_programs():
 
 
 @app.route("/api/hackerone/programs/<handle>/scope", methods=["GET"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_hackerone_program_scope(handle: str):
     """One program: its own fields, its structured scope, its exclusions."""
     from engine import hackerone_api
@@ -756,7 +781,7 @@ def api_hackerone_program_scope(handle: str):
 
 
 @app.route("/api/hackerone/check", methods=["POST"])
-@tool_route(engagements, keys)
+@tool_route(engagements, keys, access)
 def api_hackerone_check():
     """Ask HackerOne who the supplied credentials belong to.
 
@@ -860,6 +885,7 @@ def api_health():
     return call.respond(
         result={
             "config": public_config_summary(engagements(), keys()),
+            "access": access().summary(),
             "registry": registry().stats(),
             "tool_timeout_seconds": runner.timeout_seconds(),
         }
@@ -892,6 +918,185 @@ def api_tools():
             "groups": sorted(registry().groups().keys()),
         }
     )
+
+
+# ---------------------------------------------------------------- access
+def _address_hash() -> str:
+    """A short hash of the caller's address: enough to group requests, never the address."""
+    return hashlib.sha256(client_ip().encode("utf-8")).hexdigest()[:16]
+
+
+def _access_denied(exc: AccessError) -> ApiDenied:
+    return ApiDenied(
+        exc.code,
+        exc.message,
+        exc.http_status,
+        {"reason": exc.reason} if exc.reason else None,
+    )
+
+
+@app.route("/request-access")
+def request_access_page():
+    """The public form. It issues nothing: it writes a request and stops."""
+    return render_template("request_access.html")
+
+
+@app.route("/api/access/request", methods=["POST"])
+@form_route()
+def api_access_request():
+    """Record an access request. No key, no caller, no scan can come of it."""
+    call = current_call()
+    body = _json_body()
+    try:
+        result = access().submit_request(
+            body.get("name"), body.get("email"), body.get("use_case"), _address_hash()
+        )
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result=result, headers=NO_STORE)
+
+
+@app.route("/admin")
+def admin_page():
+    """The admin shell.
+
+    The page itself holds nothing: every panel call carries the secret in a
+    header, and the browser keeps it in sessionStorage for the tab's lifetime.
+    No cookie, no session, no account.
+    """
+    return render_template(
+        "admin.html",
+        admin_header=ADMIN_HEADER,
+        secret_env=ADMIN_SECRET_ENV,
+        secret_configured=admin_configured(),
+    )
+
+
+@app.route("/api/admin/session", methods=["GET"])
+@admin_route()
+def api_admin_session():
+    """What the admin view may do, once the secret is accepted."""
+    call = current_call()
+    return call.respond(
+        result={
+            "ok": True,
+            "plans": PLANS.summary(),
+            "access": access().summary(),
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/requests", methods=["GET"])
+@admin_route()
+def api_admin_requests():
+    call = current_call()
+    try:
+        requests = access().list_requests()
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={
+            "requests": requests,
+            "total": len(requests),
+            "pending": sum(1 for item in requests if item["status"] == "pending"),
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/callers", methods=["GET"])
+@admin_route()
+def api_admin_callers():
+    call = current_call()
+    try:
+        callers = access().list_callers()
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={
+            "callers": callers,
+            "total": len(callers),
+            "active": sum(1 for item in callers if item["status"] == "active"),
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/requests/<request_id>/approve", methods=["POST"])
+@admin_route()
+def api_admin_approve(request_id: str):
+    """Approve a request: create the caller and show its key, once."""
+    call = current_call()
+    body = _json_body()
+    try:
+        caller, plaintext = access().approve(
+            request_id,
+            body.get("label"),
+            body.get("plan"),
+            body.get("note"),
+        )
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={
+            "caller": caller,
+            "key": plaintext,
+            "key_shown_once": True,
+            "note": (
+                "Only the hash is stored. Copy this key now: it cannot be shown again."
+            ),
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/requests/<request_id>/reject", methods=["POST"])
+@admin_route()
+def api_admin_reject(request_id: str):
+    call = current_call()
+    body = _json_body()
+    try:
+        request_record = access().reject(request_id, body.get("note"))
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result={"request": request_record}, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>/plan", methods=["POST"])
+@admin_route()
+def api_admin_set_plan(caller_id: str):
+    """Move a caller between plans. A paid tier is another entry in config/plans.json."""
+    call = current_call()
+    body = _json_body()
+    try:
+        caller = access().set_plan(caller_id, body.get("plan"))
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>/suspend", methods=["POST"])
+@admin_route()
+def api_admin_suspend(caller_id: str):
+    """Suspend a caller. In force on its next request, not at the next deploy."""
+    call = current_call()
+    try:
+        caller = access().suspend(caller_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>/reactivate", methods=["POST"])
+@admin_route()
+def api_admin_reactivate(caller_id: str):
+    call = current_call()
+    try:
+        caller = access().reactivate(caller_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result={"caller": caller}, headers=NO_STORE)
 
 
 # ---------------------------------------------------------------- errors

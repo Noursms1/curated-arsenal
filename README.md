@@ -27,6 +27,10 @@ authorised bug-bounty program scope allows.
   `/api/whoami`, the HackerOne pair against HackerOne's own identity endpoint,
   with a green or red state that survives a reload
 - A smoke test per tool plus the contract, scope and security tests, run in CI
+- A public request-access form and an admin view for the owner: a request is
+  recorded and issues nothing, an approval creates a caller and shows its key
+  once, and a caller can be moved between plans or suspended with effect on its
+  next request (see `docs/ACCESS.md`)
 
 ## Run it locally
 
@@ -72,15 +76,29 @@ export HACKERONE_API_USERNAME=... HACKERONE_API_TOKEN=...
 python scripts/sync_scope.py example-program
 ```
 
+## Access: requests, callers, plans
+
+`/request-access` is public: it records a request and issues nothing. `/admin`
+is the owner's view, and its only credential is `ARSENAL_ADMIN_SECRET`. From it
+you approve a request (which creates a caller and shows its key once), move a
+caller between plans, or suspend one, and a suspension is in force on that
+caller's next request rather than at the next deploy.
+
+Caller keys still come from hashes in `config/api_keys.json`, and program scopes
+are still committed JSON. What changes at runtime, including approved callers
+and the requests waiting for a decision, lives in a small state document outside
+the deployment, because a serverless filesystem is read-only. `docs/ACCESS.md`
+has the whole model, including what happens when that store cannot be read.
+
 ## Deploy (Vercel)
 
 Set these in Project Settings -> Environment Variables for **Production and
 Preview**, then redeploy:
 
-No secrets go in the deployment environment. Callers are authenticated against
-the hashes committed in `config/api_keys.json`, and program scopes are committed
-under `data/engagements/`. Both are files, so a deploy needs no environment
-variables at all; the optional ones only tune limits:
+Two variables matter beyond tuning: `ARSENAL_ADMIN_SECRET`, which is the admin
+view's only credential and is never committed, and the store pair below, without
+which the admin view can read but cannot save (the deployment filesystem is
+read-only). Program scopes and the baseline key hashes stay committed files:
 
 | variable | purpose |
 | --- | --- |
@@ -89,6 +107,9 @@ variables at all; the optional ones only tune limits:
 | `ARSENAL_WORK_DIR` | sandbox directory for tool runs |
 | `ARSENAL_HACKERONE_HANDLE` | your HackerOne username, so tools send the `HackerOne` header programs ask for |
 | `ARSENAL_HACKERONE_CACHE_SECONDS` | how long a program scope pulled from the HackerOne API is reused, default 300 |
+| `ARSENAL_ADMIN_SECRET` | the admin view's only credential, at least 32 characters; unset leaves the admin view off |
+| `ARSENAL_STATE_URL` / `ARSENAL_STATE_TOKEN` | Redis REST store for callers, plans, suspensions and requests (`UPSTASH_REDIS_REST_*` and `KV_REST_API_*` are read too) |
+| `ARSENAL_STATE_PATH` | JSON state file when no store is configured; fine locally, read-only on a deploy |
 
 With no active key in `config/api_keys.json` the tool API answers `503` and
 runs nothing. Issue one with `python scripts/add_key.py --label <name>`, commit
@@ -116,6 +137,8 @@ engine/scope.py        target parsing and scope matching
 engine/security.py     API key, rate limits, route decorators
 engine/runner.py       the only place a tool subprocess starts
 engine/keys.py         per-caller key hashes (config/api_keys.json)
+engine/access.py       callers, plans, suspensions and access requests
+engine/plans.py        the plans a caller may be on (config/plans.json)
 data/scripts/          the tools
 data/reviews/          their reviews
 data/engagements/      one committed scope file per program (empty by default)

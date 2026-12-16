@@ -301,3 +301,55 @@ is prose inside `policy` or an asset's `instruction`, and it is shown as written
 Both routes answer `502` `upstream_unavailable` with reason
 `hackerone_credentials_rejected` for a refused token and `hackerone_unavailable`
 for a program the account cannot see. Neither echoes the token.
+
+## Access requests and the access layer
+
+Two things are separate on purpose: a request is not an approval, and a request
+never runs anything.
+
+`POST /api/access/request` is public and takes no key. It accepts `name`,
+`email` and `use_case`, records a pending request, and answers
+`{"received": true}`. The same answer comes back whether or not that address
+already asked, so the form cannot be used to find out who has applied. It is
+limited to five posts per address per ten minutes and five pending requests per
+address; over that it answers `429` `rate_limited`. Validation failures are
+`400` `invalid_request` with a reason (`name_required`, `invalid_email`,
+`use_case_too_short`, ...). This route never touches the tool runner.
+
+The admin routes take `X-Arsenal-Admin` and nothing else. With
+`ARSENAL_ADMIN_SECRET` unset or shorter than 32 characters they all answer `503`
+`not_configured`; a wrong secret answers `401` `unauthorized`, and attempts are
+counted per address. Every admin response is `Cache-Control: no-store`.
+
+| route | what it does |
+| --- | --- |
+| `GET /api/admin/session` | the plans this build knows, and which store is in use |
+| `GET /api/admin/requests` | pending first, newest first, with counts |
+| `GET /api/admin/callers` | label, plan, status, created, last used, origin. Never a hash |
+| `POST /api/admin/requests/<id>/approve` | `{"label", "plan"}`: creates the caller, returns the key once |
+| `POST /api/admin/requests/<id>/reject` | `{"note"}`: closes a request without issuing anything |
+| `POST /api/admin/callers/<id>/plan` | `{"plan"}`: moves a caller between plans |
+| `POST /api/admin/callers/<id>/suspend` | refuses that caller's next request |
+| `POST /api/admin/callers/<id>/reactivate` | undoes a suspension |
+
+The approval response is the only place a plaintext key exists:
+
+```json
+{"caller": {"id": "cal_...", "label": "ada", "plan": "free", "status": "active",
+            "created_at": "2026-12-16T20:00:00.000Z", "last_used_at": null,
+            "origin": "state"},
+ "key": "<shown once, never stored>",
+ "key_shown_once": true,
+ "note": "Only the hash is stored. Copy this key now: it cannot be shown again."}
+```
+
+A suspended caller presenting a valid key gets `403` `unauthorized` with reason
+`caller_suspended` on its next request; no deploy is involved. A plan that sets
+`rate_limit_per_minute` replaces the deployment's per-caller ceiling for that
+caller, and a program's own limit is still applied after it.
+
+`GET /api/health` reports `access.state_store` (`file` or `redis`) and the plan
+list, and no caller, hash or email.
+
+The whole model, including what happens when the store is unreadable, is in
+`docs/ACCESS.md`.

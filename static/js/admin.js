@@ -1,0 +1,305 @@
+// The admin view. Every call carries the secret in a header; nothing is stored
+// server-side, and the secret lives in sessionStorage for this tab only.
+(function () {
+    'use strict';
+
+    var STORAGE_KEY = 'arsenal-admin-secret';
+    var HEADER = (window.ARSENAL_ADMIN && window.ARSENAL_ADMIN.header) || 'X-Arsenal-Admin';
+
+    var secretInput = document.getElementById('secret');
+    var unlockButton = document.getElementById('unlockBtn');
+    var loginMessage = document.getElementById('loginMessage');
+    var loginBox = document.getElementById('loginBox');
+    var panels = document.getElementById('panels');
+    var summaryLine = document.getElementById('summaryLine');
+    var banner = document.getElementById('banner');
+    var keyBox = document.getElementById('keyBox');
+    var requestsBody = document.querySelector('#requestsTable tbody');
+    var callersBody = document.querySelector('#callersTable tbody');
+
+    var state = { secret: '', plans: [], defaultPlan: 'free' };
+
+    function say(element, text, kind) {
+        element.textContent = text || '';
+        element.className = 'access-message ' + (kind || '');
+    }
+
+    function api(path, options) {
+        var settings = options || {};
+        var headers = { 'Content-Type': 'application/json' };
+        headers[HEADER] = state.secret;
+        return fetch(path, {
+            method: settings.method || 'GET',
+            headers: headers,
+            body: settings.body ? JSON.stringify(settings.body) : undefined
+        }).then(function (response) {
+            return response.json().catch(function () { return null; }).then(function (payload) {
+                if (response.ok && payload) {
+                    return payload.result;
+                }
+                var message = payload && payload.error && payload.error.message
+                    ? payload.error.message
+                    : 'Request failed (' + response.status + ').';
+                var error = new Error(message);
+                error.status = response.status;
+                throw error;
+            });
+        });
+    }
+
+    function textCell(row, text, className) {
+        var cell = document.createElement('td');
+        cell.textContent = text == null || text === '' ? '—' : String(text);
+        if (className) { cell.className = className; }
+        row.appendChild(cell);
+        return cell;
+    }
+
+    function button(label, className, handler) {
+        var element = document.createElement('button');
+        element.textContent = label;
+        element.className = 'term-btn ' + (className || '');
+        element.addEventListener('click', handler);
+        return element;
+    }
+
+    function planSelect(current) {
+        var select = document.createElement('select');
+        select.className = 'access-select';
+        state.plans.forEach(function (plan) {
+            var option = document.createElement('option');
+            option.value = plan.id;
+            option.textContent = plan.label;
+            if (plan.id === current) { option.selected = true; }
+            select.appendChild(option);
+        });
+        return select;
+    }
+
+    function showKey(caller, key, note) {
+        keyBox.innerHTML = '';
+        keyBox.style.display = 'block';
+        var heading = document.createElement('strong');
+        heading.textContent = 'Key for ' + caller.label + ' (' + caller.plan + ')';
+        keyBox.appendChild(heading);
+        var value = document.createElement('code');
+        value.className = 'access-key';
+        value.textContent = key;
+        keyBox.appendChild(value);
+        var warning = document.createElement('p');
+        warning.className = 'access-hint';
+        warning.textContent = note;
+        keyBox.appendChild(warning);
+        keyBox.appendChild(button('Copy', '', function () {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(key).then(function () {
+                    say(banner, 'Key copied.', 'good');
+                });
+            }
+        }));
+        keyBox.appendChild(button('Hide', '', function () {
+            keyBox.style.display = 'none';
+            keyBox.innerHTML = '';
+        }));
+    }
+
+    function renderRequests(requests) {
+        requestsBody.innerHTML = '';
+        if (!requests.length) {
+            var empty = document.createElement('tr');
+            textCell(empty, 'No requests yet.', 'access-muted');
+            empty.firstChild.colSpan = 6;
+            requestsBody.appendChild(empty);
+            return;
+        }
+        requests.forEach(function (item) {
+            var row = document.createElement('tr');
+            textCell(row, (item.created_at || '').replace('T', ' ').replace('Z', ''));
+            textCell(row, item.name);
+            textCell(row, item.email);
+            var useCell = textCell(row, item.use_case, 'access-use-case');
+            if (item.use_case) { useCell.title = item.use_case; }
+            textCell(row, item.status);
+            var actions = document.createElement('td');
+            if (item.status === 'pending') {
+                var labelInput = document.createElement('input');
+                labelInput.type = 'text';
+                labelInput.className = 'access-input';
+                labelInput.placeholder = 'label';
+                labelInput.value = (item.email || '').split('@')[0]
+                    .toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40);
+                var select = planSelect(state.defaultPlan);
+                actions.appendChild(labelInput);
+                actions.appendChild(select);
+                actions.appendChild(button('Approve', 'access-primary', function () {
+                    actions.querySelectorAll('button, input, select').forEach(function (node) {
+                        node.disabled = true;
+                    });
+                    api('/api/admin/requests/' + encodeURIComponent(item.id) + '/approve', {
+                        method: 'POST',
+                        body: { label: labelInput.value, plan: select.value }
+                    }).then(function (result) {
+                        showKey(result.caller, result.key, result.note);
+                        say(banner, 'Approved ' + result.caller.label + '.', 'good');
+                        return load();
+                    }).catch(function (error) {
+                        say(banner, error.message, 'bad');
+                        actions.querySelectorAll('button, input, select').forEach(function (node) {
+                            node.disabled = false;
+                        });
+                    });
+                }));
+                actions.appendChild(button('Reject', '', function () {
+                    var note = window.prompt('Reason (optional, kept in the record):', '');
+                    if (note === null) { return; }
+                    api('/api/admin/requests/' + encodeURIComponent(item.id) + '/reject', {
+                        method: 'POST',
+                        body: { note: note }
+                    }).then(function () {
+                        say(banner, 'Rejected.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+            } else {
+                textCell(actions, item.decided_at ? 'decided' : '');
+            }
+            row.appendChild(actions);
+            requestsBody.appendChild(row);
+        });
+    }
+
+    function renderCallers(callers) {
+        callersBody.innerHTML = '';
+        if (!callers.length) {
+            var empty = document.createElement('tr');
+            textCell(empty, 'No callers yet.', 'access-muted');
+            empty.firstChild.colSpan = 7;
+            callersBody.appendChild(empty);
+            return;
+        }
+        callers.forEach(function (caller) {
+            var row = document.createElement('tr');
+            textCell(row, caller.label);
+            var planCell = document.createElement('td');
+            var select = planSelect(caller.plan);
+            planCell.appendChild(select);
+            row.appendChild(planCell);
+            textCell(row, caller.status, caller.status === 'active' ? 'access-good' : 'access-bad');
+            textCell(row, (caller.created_at || '').replace('T', ' ').replace('Z', ''));
+            textCell(row, caller.last_used_at
+                ? caller.last_used_at.replace('T', ' ').replace('Z', '') : 'never');
+            textCell(row, caller.origin);
+            var actions = document.createElement('td');
+            actions.appendChild(button('Save plan', '', function () {
+                api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/plan', {
+                    method: 'POST',
+                    body: { plan: select.value }
+                }).then(function (result) {
+                    say(banner, result.caller.label + ' is now on ' + result.caller.plan + '.', 'good');
+                    return load();
+                }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            if (caller.status === 'active') {
+                actions.appendChild(button('Suspend', 'access-danger', function () {
+                    if (!window.confirm('Suspend ' + caller.label + '? Its next request is refused.')) {
+                        return;
+                    }
+                    api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/suspend', {
+                        method: 'POST'
+                    }).then(function (result) {
+                        say(banner, result.caller.label + ' is suspended.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+            } else {
+                actions.appendChild(button('Reactivate', '', function () {
+                    api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/reactivate', {
+                        method: 'POST'
+                    }).then(function (result) {
+                        say(banner, result.caller.label + ' is active again.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+            }
+            row.appendChild(actions);
+            callersBody.appendChild(row);
+        });
+    }
+
+    function load() {
+        return Promise.all([
+            api('/api/admin/requests'),
+            api('/api/admin/callers'),
+            api('/api/admin/session')
+        ]).then(function (results) {
+            var requests = results[0];
+            var callers = results[1];
+            var session = results[2];
+            state.plans = (session.plans && session.plans.plans) || [];
+            state.defaultPlan = (session.plans && session.plans.default) || 'free';
+            summaryLine.textContent = requests.pending + ' pending · ' + callers.total +
+                ' callers · ' + callers.active + ' active · state store: ' +
+                (session.access && session.access.state_store || 'unknown');
+            renderRequests(requests.requests);
+            renderCallers(callers.callers);
+        }).catch(function (error) {
+            if (error.status === 401 || error.status === 503) {
+                lock();
+                say(loginMessage, error.message, 'bad');
+                return;
+            }
+            say(banner, error.message, 'bad');
+        });
+    }
+
+    function unlock() {
+        state.secret = secretInput.value.trim();
+        if (!state.secret) {
+            say(loginMessage, 'Paste the admin secret.', 'bad');
+            return;
+        }
+        api('/api/admin/session').then(function () {
+            window.sessionStorage.setItem(STORAGE_KEY, state.secret);
+            loginBox.style.display = 'none';
+            panels.style.display = 'block';
+            say(loginMessage, '', '');
+            secretInput.value = '';
+            return load();
+        }).catch(function (error) {
+            say(loginMessage, error.message, 'bad');
+        });
+    }
+
+    function lock() {
+        state.secret = '';
+        window.sessionStorage.removeItem(STORAGE_KEY);
+        panels.style.display = 'none';
+        loginBox.style.display = 'block';
+        keyBox.style.display = 'none';
+        keyBox.innerHTML = '';
+        requestsBody.innerHTML = '';
+        callersBody.innerHTML = '';
+    }
+
+    unlockButton.addEventListener('click', unlock);
+    secretInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { unlock(); }
+    });
+    document.getElementById('refreshBtn').addEventListener('click', function () {
+        say(banner, '', '');
+        load();
+    });
+    document.getElementById('lockBtn').addEventListener('click', lock);
+
+    var saved = window.sessionStorage.getItem(STORAGE_KEY);
+    if (saved) {
+        state.secret = saved;
+        api('/api/admin/session').then(function () {
+            loginBox.style.display = 'none';
+            panels.style.display = 'block';
+            return load();
+        }).catch(function () {
+            lock();
+        });
+    }
+}());

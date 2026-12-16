@@ -3,7 +3,7 @@
 """Issue a per-caller API key and store only its hash.
 
     python scripts/add_key.py --label nour-laptop
-    python scripts/add_key.py --label ci --out /tmp/ci-key.txt
+    python scripts/add_key.py --label ci --plan pro --out /tmp/ci-key.txt
     python scripts/add_key.py --revoke nour-laptop
     python scripts/add_key.py --list
 
@@ -26,6 +26,7 @@ sys.path.insert(0, BASE_DIR)
 
 from engine import contract  # noqa: E402
 from engine.keys import hash_key  # noqa: E402
+from engine.plans import PlanCatalogue  # noqa: E402
 
 
 def load():
@@ -48,6 +49,11 @@ def main():
     parser = argparse.ArgumentParser(description="Issue or revoke an API key.")
     parser.add_argument("--label", help="caller label, e.g. nour-laptop")
     parser.add_argument("--note", default=None, help="free-text note")
+    parser.add_argument(
+        "--plan",
+        default=None,
+        help="plan id from config/plans.json (default: the file's default plan)",
+    )
     parser.add_argument("--out", default=None, help="write the plaintext key to this file")
     parser.add_argument("--revoke", metavar="LABEL", default=None, help="revoke a label")
     parser.add_argument("--list", action="store_true", help="list labels and state")
@@ -60,7 +66,10 @@ def main():
             print("no keys issued")
         for entry in payload["keys"]:
             state = "revoked" if entry.get("revoked") else "active"
-            print("%-24s %-8s %s" % (entry["label"], state, entry.get("created_at") or ""))
+            print(
+                "%-24s %-8s %-8s %s"
+                % (entry["label"], state, entry.get("plan") or "-", entry.get("created_at") or "")
+            )
         return 0
 
     if args.revoke:
@@ -76,6 +85,14 @@ def main():
     if not args.label:
         parser.error("--label is required to issue a key")
 
+    plans = PlanCatalogue(base_dir=BASE_DIR)
+    if args.plan is not None and not plans.is_known(args.plan):
+        parser.error(
+            "unknown plan %r; config/plans.json knows: %s"
+            % (args.plan, ", ".join(plans.ids()) or "none")
+        )
+    plan = plans.normalise(args.plan) or plans.default_id
+
     if any(entry["label"] == args.label for entry in payload["keys"]):
         print("a key labelled %s already exists; revoke it first" % args.label, file=sys.stderr)
         return 1
@@ -88,6 +105,7 @@ def main():
             "created_at": contract.isoformat(contract.utc_now()),
             "revoked": False,
             "note": args.note,
+            "plan": plan,
         }
     )
     save(payload)

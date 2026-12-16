@@ -1,0 +1,904 @@
+# -*- coding: utf-8 -*-
+"""Callers, plans and access requests: who may run a tool, and for how long.
+
+Two places hold this, on purpose.
+
+  * ``config/api_keys.json`` is the baseline. It is committed, it is what
+    ``scripts/add_key.py`` writes, and it is read-only on the deployment: a
+    change there is a commit.
+  * a small state document in an external store holds what changes at runtime:
+    callers created by an approval, the plan each caller is on, suspensions,
+    and the access requests waiting for a decision. A serverless function keeps
+    nothing between invocations and its filesystem is read-only, so this cannot
+    live inside the deployment.
+
+Runtime records win over the baseline for plan and status, with one exception:
+a caller revoked in the committed file stays revoked. An explicit commit is the
+owner's own instruction, and no runtime action undoes it.
+
+Fail closed. A state document that cannot be read denies every caller, because
+the baseline cannot express a suspension and answering from it would let a
+suspended caller through. A state document that has never been written is not
+that failure: it seeds from the baseline, so a fresh deploy keeps working, and
+the first admin action writes it.
+
+A request is not an approval. ``submit_request`` appends a pending record and
+nothing else: no key, no caller, no scan. ``approve`` is the only thing that
+creates a caller, and the plaintext key exists once, in its return value.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from . import contract
+from .keys import hash_key
+from .plans import PlanCatalogue
+
+STATUS_PENDING = "pending"
+STATUS_ACTIVE = "active"
+STATUS_SUSPENDED = "suspended"
+CALLER_STATUSES = (STATUS_PENDING, STATUS_ACTIVE, STATUS_SUSPENDED)
+
+REQUEST_PENDING = "pending"
+REQUEST_APPROVED = "approved"
+REQUEST_REJECTED = "rejected"
+REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
+
+STATE_VERSION = 2
+STATE_PATH_ENV = "ARSENAL_STATE_PATH"
+STATE_URL_ENV = "ARSENAL_STATE_URL"
+STATE_TOKEN_ENV = "ARSENAL_STATE_TOKEN"
+STATE_PREFIX_ENV = "ARSENAL_STATE_PREFIX"
+DEFAULT_STATE_PATH = os.path.join("data", "access", "state.json")
+DEFAULT_STATE_PREFIX = "arsenal:access:v1"
+STORE_TIMEOUT_SECONDS = 5
+
+# Same floor as engine.keys: a shorter key is never a key.
+MIN_KEY_LENGTH = 24
+TOUCH_SECONDS = 60
+MAX_REQUESTS = 500
+MAX_PENDING_PER_ADDRESS = 5
+MAX_NAME = 120
+MAX_EMAIL = 254
+MIN_USE_CASE = 10
+MAX_USE_CASE = 1000
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$")
+_SPACES = re.compile(r"\s+")
+
+# Environment names a Redis-for-Vercel integration injects, in the order this
+# module prefers them. The first pair that is present wins.
+URL_ENV_NAMES = (STATE_URL_ENV, "UPSTASH_REDIS_REST_URL", "KV_REST_API_URL")
+TOKEN_ENV_NAMES = (STATE_TOKEN_ENV, "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN")
+
+
+class AccessError(Exception):
+    """A refusal that carries the API response it should produce."""
+
+    def __init__(
+        self,
+        message: str,
+        code: str = "invalid_request",
+        http_status: int = 400,
+        reason: Optional[str] = None,
+    ):
+        super().__init__(message)
+        self.message = message
+        self.code = code
+        self.http_status = http_status
+        self.reason = reason
+
+
+class StateUnavailable(Exception):
+    """The state document could not be read or written."""
+
+
+# ---------------------------------------------------------------- records
+@dataclass
+class Caller:
+    id: str
+    label: str
+    sha256: str
+    plan: str
+    status: str
+    created_at: str
+    last_used_at: Optional[str] = None
+    note: Optional[str] = None
+    origin: str = "state"
+
+    def public(self) -> Dict[str, Any]:
+        """What an admin view may see: everything but the hash."""
+        return {
+            "id": self.id,
+            "label": self.label,
+            "plan": self.plan,
+            "status": self.status,
+            "created_at": self.created_at,
+            "last_used_at": self.last_used_at,
+            "note": self.note,
+            "origin": self.origin,
+        }
+
+
+def new_id(prefix: str) -> str:
+    return prefix + secrets.token_urlsafe(9)
+
+
+def _now() -> str:
+    return contract.isoformat(contract.utc_now())
+
+
+def _clean(value: Any, limit: int) -> str:
+    text = _SPACES.sub(" ", str(value or "")).strip()
+    return text[:limit]
+
+
+def normalise_request_fields(name: Any, email: Any, use_case: Any) -> Dict[str, str]:
+    """Validate what the public form sent. Raises AccessError with a reason."""
+    clean_name = _clean(name, MAX_NAME + 1)
+    if not clean_name:
+        raise AccessError("name is required.", reason="name_required")
+    if len(clean_name) > MAX_NAME:
+        raise AccessError("name is too long (max %d characters)." % MAX_NAME, reason="name_too_long")
+
+    clean_email = str(email or "").strip().lower()
+    if not clean_email:
+        raise AccessError("email is required.", reason="email_required")
+    if len(clean_email) > MAX_EMAIL or not EMAIL_RE.match(clean_email):
+        raise AccessError("email does not look like an email address.", reason="invalid_email")
+
+    clean_use = str(use_case or "").strip()
+    if len(clean_use) < MIN_USE_CASE:
+        raise AccessError(
+            "Tell us in a sentence what you will use it for (at least %d characters)."
+            % MIN_USE_CASE,
+            reason="use_case_too_short",
+        )
+    if len(clean_use) > MAX_USE_CASE:
+        raise AccessError(
+            "That is longer than %d characters; a short paragraph is enough." % MAX_USE_CASE,
+            reason="use_case_too_long",
+        )
+    return {"name": clean_name, "email": clean_email, "use_case": clean_use}
+
+
+def default_label(email: str) -> str:
+    """A label from the address, before the admin has a say."""
+    local = (email or "").split("@", 1)[0].lower()
+    candidate = re.sub(r"[^a-z0-9._-]+", "-", local).strip("-._")
+    candidate = re.sub(r"-{2,}", "-", candidate)[:40]
+    if not candidate or not LABEL_RE.match(candidate):
+        candidate = "caller-" + secrets.token_hex(3)
+    return candidate
+
+
+# ---------------------------------------------------------------- stores
+class FileStateStore:
+    """A JSON document on disk: for local runs and tests.
+
+    The deployment filesystem is read-only, so a write here fails with a clear
+    error rather than pretending to have saved something.
+    """
+
+    kind = "file"
+
+    def __init__(self, path: str, last_used_path: Optional[str] = None):
+        self.path = os.path.abspath(path)
+        self.last_used_path = last_used_path or (self.path + ".last-used.json")
+        self._lock = threading.Lock()
+
+    def load_doc(self) -> Optional[Dict[str, Any]]:
+        try:
+            with open(self.path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            raise StateUnavailable("the access state file could not be read: %s" % exc)
+        if not isinstance(payload, dict):
+            raise StateUnavailable("the access state file is not a JSON object")
+        return payload
+
+    def save_doc(self, doc: Dict[str, Any]) -> None:
+        directory = os.path.dirname(self.path)
+        temporary = self.path + ".tmp"
+        try:
+            os.makedirs(directory, exist_ok=True)
+            with open(temporary, "w", encoding="utf-8") as handle:
+                json.dump(doc, handle, indent=2, ensure_ascii=False, sort_keys=False)
+                handle.write("\n")
+            os.replace(temporary, self.path)
+        except OSError as exc:
+            raise StateUnavailable(
+                "the access state could not be written to %s: %s. The deployment "
+                "filesystem is read-only; configure an external store." % (self.path, exc)
+            )
+
+    def last_used_map(self) -> Dict[str, str]:
+        try:
+            with open(self.last_used_path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError):
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    def set_last_used(self, caller_id: str, moment: str) -> None:
+        with self._lock:
+            current = self.last_used_map()
+            current[caller_id] = moment
+            try:
+                os.makedirs(os.path.dirname(self.last_used_path), exist_ok=True)
+                temporary = self.last_used_path + ".tmp"
+                with open(temporary, "w", encoding="utf-8") as handle:
+                    json.dump(current, handle, indent=2, ensure_ascii=False)
+                    handle.write("\n")
+                os.replace(temporary, self.last_used_path)
+            except OSError as exc:
+                raise StateUnavailable("last-used could not be written: %s" % exc)
+
+
+class RedisRestStateStore:
+    """A Redis database over its REST API, for a serverless deployment.
+
+    One document holds callers and requests. Last-used times are separate hash
+    fields, so the frequent write does not rewrite the document. Only
+    ``requests`` is used: it is already a dependency, and the REST protocol
+    needs no client library.
+    """
+
+    kind = "redis"
+
+    def __init__(self, url: str, token: str, prefix: str = DEFAULT_STATE_PREFIX,
+                 timeout: int = STORE_TIMEOUT_SECONDS):
+        self.url = url.rstrip("/")
+        self.token = token
+        self.prefix = prefix.rstrip(":") or DEFAULT_STATE_PREFIX
+        self.timeout = timeout
+        self._doc_key = self.prefix + ":state"
+        self._last_key = self.prefix + ":last-used"
+
+    def _command(self, *parts: Any) -> Any:
+        import requests  # imported here so a deployment without it still boots
+
+        try:
+            response = requests.post(
+                self.url,
+                json=[str(part) for part in parts],
+                headers={
+                    "Authorization": "Bearer " + self.token,
+                    "Content-Type": "application/json",
+                },
+                timeout=self.timeout,
+            )
+        except requests.RequestException as exc:
+            raise StateUnavailable("the state store is unreachable (%s)" % exc.__class__.__name__)
+        if response.status_code >= 400:
+            raise StateUnavailable("the state store answered %d" % response.status_code)
+        try:
+            payload = response.json()
+        except ValueError:
+            raise StateUnavailable("the state store did not answer JSON")
+        if isinstance(payload, dict) and payload.get("error"):
+            raise StateUnavailable("the state store refused the command: %s" % payload["error"])
+        return payload.get("result") if isinstance(payload, dict) else None
+
+    def load_doc(self) -> Optional[Dict[str, Any]]:
+        raw = self._command("GET", self._doc_key)
+        if raw is None:
+            return None
+        if not isinstance(raw, str):
+            raise StateUnavailable("the state store returned an unexpected value")
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            raise StateUnavailable("the stored access state is not JSON")
+        if not isinstance(payload, dict):
+            raise StateUnavailable("the stored access state is not a JSON object")
+        return payload
+
+    def save_doc(self, doc: Dict[str, Any]) -> None:
+        self._command("SET", self._doc_key, json.dumps(doc, ensure_ascii=False))
+
+    def last_used_map(self) -> Dict[str, str]:
+        raw = self._command("HGETALL", self._last_key)
+        if not raw:
+            return {}
+        if isinstance(raw, dict):
+            return {str(key): str(value) for key, value in raw.items()}
+        if isinstance(raw, list):
+            # Redis answers a flat [field, value, ...] list.
+            return {str(raw[index]): str(raw[index + 1]) for index in range(0, len(raw) - 1, 2)}
+        return {}
+
+    def set_last_used(self, caller_id: str, moment: str) -> None:
+        self._command("HSET", self._last_key, caller_id, moment)
+
+
+def state_store_from_env(base_dir: Optional[str] = None, env: Optional[Dict[str, str]] = None):
+    """The store this deployment is configured with.
+
+    A Redis REST pair wins; otherwise a JSON file beside the app, which works
+    locally and is read-only on a serverless deployment.
+    """
+    source = os.environ if env is None else env
+    base = os.path.abspath(base_dir or os.getcwd())
+    url = _first_present(source, URL_ENV_NAMES)
+    token = _first_present(source, TOKEN_ENV_NAMES)
+    if url and token:
+        return RedisRestStateStore(url, token, source.get(STATE_PREFIX_ENV) or DEFAULT_STATE_PREFIX)
+    configured = source.get(STATE_PATH_ENV) or DEFAULT_STATE_PATH
+    path = configured if os.path.isabs(configured) else os.path.join(base, configured)
+    return FileStateStore(path)
+
+
+def _first_present(source: Dict[str, str], names) -> Optional[str]:
+    for name in names:
+        value = (source.get(name) or "").strip()
+        if value:
+            return value
+    return None
+
+
+# ---------------------------------------------------------------- the state
+def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep the records this build understands, and nothing else."""
+    callers: List[Dict[str, Any]] = []
+    seen = set()
+    for entry in payload.get("callers") or []:
+        if not isinstance(entry, dict):
+            continue
+        caller_id = str(entry.get("id") or "").strip()
+        label = str(entry.get("label") or "").strip()
+        digest = str(entry.get("sha256") or "").strip().lower()
+        if not caller_id or not label or caller_id in seen:
+            continue
+        seen.add(caller_id)
+        status = str(entry.get("status") or STATUS_ACTIVE).strip().lower()
+        callers.append(
+            {
+                "id": caller_id,
+                "label": label,
+                "sha256": digest,
+                "plan": str(entry.get("plan") or "").strip().lower() or None,
+                "status": status if status in CALLER_STATUSES else STATUS_SUSPENDED,
+                "created_at": entry.get("created_at"),
+                "note": entry.get("note"),
+                "origin": entry.get("origin") or "state",
+            }
+        )
+    requests: List[Dict[str, Any]] = []
+    for entry in payload.get("requests") or []:
+        if not isinstance(entry, dict):
+            continue
+        request_id = str(entry.get("id") or "").strip()
+        if not request_id:
+            continue
+        status = str(entry.get("status") or REQUEST_PENDING).strip().lower()
+        requests.append(
+            {
+                "id": request_id,
+                "name": entry.get("name"),
+                "email": entry.get("email"),
+                "use_case": entry.get("use_case"),
+                "status": status if status in REQUEST_STATUSES else REQUEST_PENDING,
+                "created_at": entry.get("created_at"),
+                "decided_at": entry.get("decided_at"),
+                "decided_note": entry.get("decided_note"),
+                "caller_id": entry.get("caller_id"),
+                "address_hash": entry.get("address_hash"),
+            }
+        )
+    return {"version": STATE_VERSION, "callers": callers, "requests": requests}
+
+
+class AccessControl:
+    """Who may call the API, what plan they are on, and who is asking to join."""
+
+    def __init__(
+        self,
+        plans: Optional[PlanCatalogue] = None,
+        store_factory: Optional[Callable[[], Any]] = None,
+        key_store_factory: Optional[Callable[[], Any]] = None,
+        base_dir: Optional[str] = None,
+        baseline_path: Optional[str] = None,
+    ):
+        self.base_dir = os.path.abspath(base_dir or os.getcwd())
+        self.plans = plans or PlanCatalogue(base_dir=self.base_dir)
+        self._store_factory = store_factory or (lambda: state_store_from_env(self.base_dir))
+        self._key_store_factory = key_store_factory
+        configured = baseline_path or os.path.join("config", "api_keys.json")
+        self.baseline_path = (
+            configured if os.path.isabs(configured) else os.path.join(self.base_dir, configured)
+        )
+        self._lock = threading.Lock()
+        self._baseline_cache: Dict[str, Tuple[Optional[float], List[Dict[str, Any]]]] = {}
+        self._touched: Dict[str, float] = {}
+
+    # ------------------------------------------------------------ plumbing
+    @property
+    def store(self):
+        return self._store_factory()
+
+    def _key_store(self):
+        if self._key_store_factory is None:
+            return None
+        try:
+            return self._key_store_factory()
+        except Exception:  # noqa: BLE001 - a missing key store is handled upstream
+            return None
+
+    def baseline_entries(self) -> List[Dict[str, Any]]:
+        """Every entry in the committed key file, revoked ones included."""
+        store = self._key_store()
+        path = getattr(store, "path", None) or self.baseline_path
+        return self._baseline(path)
+
+    def _baseline(self, path: str) -> List[Dict[str, Any]]:
+        with self._lock:
+            try:
+                mtime = os.path.getmtime(path)
+            except OSError:
+                self._baseline_cache[path] = (None, [])
+                return []
+            cached = self._baseline_cache.get(path)
+            if cached and cached[0] == mtime:
+                return cached[1]
+            entries: List[Dict[str, Any]] = []
+            try:
+                with open(path, "r", encoding="utf-8") as handle:
+                    payload = json.load(handle)
+            except (OSError, ValueError):
+                self._baseline_cache[path] = (mtime, [])
+                return []
+            raw = payload.get("keys") if isinstance(payload, dict) else None
+            for entry in raw if isinstance(raw, list) else []:
+                if not isinstance(entry, dict):
+                    continue
+                label = str(entry.get("label") or "").strip()
+                digest = str(entry.get("sha256") or "").strip().lower()
+                if not label or len(digest) != 64:
+                    continue
+                entries.append(
+                    {
+                        "label": label,
+                        "sha256": digest,
+                        "created_at": entry.get("created_at"),
+                        "revoked": bool(entry.get("revoked", False)),
+                        "note": entry.get("note"),
+                        "plan": str(entry.get("plan") or "").strip().lower() or None,
+                        "status": str(entry.get("status") or "").strip().lower() or None,
+                    }
+                )
+            self._baseline_cache[path] = (mtime, entries)
+            return entries
+
+    def _state(self) -> Dict[str, Any]:
+        """The stored state, or one seeded from the baseline when nothing is stored."""
+        try:
+            payload = self.store.load_doc()
+        except StateUnavailable as exc:
+            raise AccessError(
+                "Access state is unavailable, so no key can be checked. %s" % exc,
+                code="not_configured",
+                http_status=503,
+                reason="access_state_unavailable",
+            )
+        if payload is None:
+            return self._seed()
+        return _normalise_state(payload)
+
+    def _seed(self) -> Dict[str, Any]:
+        callers = []
+        for entry in self.baseline_entries():
+            callers.append(
+                {
+                    "id": "cal_" + entry["sha256"][:16],
+                    "label": entry["label"],
+                    "sha256": entry["sha256"],
+                    "plan": entry["plan"] or self.plans.default_id,
+                    "status": STATUS_SUSPENDED if entry["revoked"] else (
+                        entry["status"] if entry["status"] in CALLER_STATUSES else STATUS_ACTIVE
+                    ),
+                    "created_at": entry["created_at"],
+                    "note": entry["note"],
+                    "origin": "baseline",
+                }
+            )
+        return {"version": STATE_VERSION, "callers": callers, "requests": []}
+
+    def _save(self, state: Dict[str, Any]) -> None:
+        state["version"] = STATE_VERSION
+        state["requests"] = _trim_requests(state.get("requests") or [])
+        try:
+            self.store.save_doc(state)
+        except StateUnavailable as exc:
+            raise AccessError(
+                "The change was not saved. %s" % exc,
+                code="not_configured",
+                http_status=503,
+                reason="access_state_unwritable",
+            )
+
+    # ------------------------------------------------------------ callers
+    def _caller_from(self, record: Dict[str, Any], last_used: Optional[str]) -> Caller:
+        plan = self.plans.normalise(record.get("plan")) or self.plans.default_id
+        return Caller(
+            id=record["id"],
+            label=record["label"],
+            sha256=record.get("sha256") or "",
+            plan=plan,
+            status=record.get("status") or STATUS_ACTIVE,
+            created_at=record.get("created_at") or "",
+            last_used_at=last_used,
+            note=record.get("note"),
+            origin=record.get("origin") or "state",
+        )
+
+    def _record_for_sha(self, state: Dict[str, Any], digest: str) -> Optional[Dict[str, Any]]:
+        for record in state["callers"]:
+            if record.get("sha256") == digest:
+                return record
+        return None
+
+    def _record_for_label(self, state: Dict[str, Any], label: str) -> Optional[Dict[str, Any]]:
+        for record in state["callers"]:
+            if record.get("label") == label:
+                return record
+        return None
+
+    def resolve(self, digest: str) -> Optional[Caller]:
+        """The caller behind a key hash, or None when this build does not know it."""
+        baseline = {entry["sha256"]: entry for entry in self.baseline_entries()}
+        entry = baseline.get(digest)
+        if entry is not None and entry["revoked"]:
+            # Same answer as an unknown key: a revoked key should not be
+            # distinguishable from one that never existed.
+            raise AccessError(
+                "Unknown or revoked API key.",
+                code="unauthorized",
+                http_status=401,
+                reason="key_revoked",
+            )
+        state = self._state()
+        record = self._record_for_sha(state, digest)
+        if record is None and entry is not None:
+            # A key re-issued under an existing label is the same caller, so a
+            # suspension recorded against the label still holds.
+            record = self._record_for_label(state, entry["label"])
+        if record is None and entry is not None:
+            record = {
+                "id": "cal_" + entry["sha256"][:16],
+                "label": entry["label"],
+                "sha256": entry["sha256"],
+                "plan": entry["plan"] or self.plans.default_id,
+                "status": STATUS_SUSPENDED if entry["revoked"] else STATUS_ACTIVE,
+                "created_at": entry["created_at"],
+                "note": entry["note"],
+                "origin": "baseline",
+            }
+        if record is None:
+            return None
+        # Last-used is not fetched here: authentication must cost one state read,
+        # and only the admin view needs the timestamp.
+        return self._caller_from(record, None)
+
+    def authenticate(self, presented: Any, key_store: Any = None) -> Caller:
+        """Resolve a presented key to an active caller, or refuse it."""
+        if key_store is None:
+            key_store = self._key_store()
+        if key_store is None:
+            raise AccessError(
+                "Tool execution is disabled on this deployment: no API key store is configured.",
+                code="not_configured",
+                http_status=503,
+                reason="api_key_store_missing",
+            )
+        if not isinstance(presented, str):
+            raise AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401,
+                              reason="unknown_key")
+        candidate = presented.strip()
+        if len(candidate) < MIN_KEY_LENGTH:
+            raise AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401,
+                              reason="unknown_key")
+        caller = self.resolve(hash_key(candidate))
+        if caller is None:
+            raise AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401,
+                              reason="unknown_key")
+        if caller.status != STATUS_ACTIVE:
+            raise AccessError(
+                "This key is %s." % caller.status,
+                code="unauthorized",
+                http_status=403,
+                reason="caller_" + caller.status,
+            )
+        self._touch(caller)
+        return caller
+
+    def plan_limit(self, caller: Caller) -> Optional[int]:
+        return self.plans.limit_for(caller.plan)
+
+    def _last_used_for(self, caller_id: str) -> Optional[str]:
+        try:
+            return self.store.last_used_map().get(caller_id)
+        except StateUnavailable:
+            return None
+
+    def _touch(self, caller: Caller) -> None:
+        """Record that this caller was just seen, at most once a minute per process.
+
+        Best effort: a failed write must not fail a scan the caller is allowed
+        to run, and the state read above already proved the store answers.
+        """
+        moment = time.monotonic()
+        with self._lock:
+            last = self._touched.get(caller.id)
+            if last is not None and moment - last < TOUCH_SECONDS:
+                return
+            self._touched[caller.id] = moment
+        try:
+            self.store.set_last_used(caller.id, _now())
+        except StateUnavailable:
+            pass
+
+    def list_callers(self) -> List[Dict[str, Any]]:
+        state = self._state()
+        try:
+            last_used = self.store.last_used_map()
+        except StateUnavailable:
+            last_used = {}
+        rows: Dict[str, Dict[str, Any]] = {}
+        for entry in self.baseline_entries():
+            caller_id = "cal_" + entry["sha256"][:16]
+            record = {
+                "id": caller_id,
+                "label": entry["label"],
+                "sha256": entry["sha256"],
+                "plan": entry["plan"] or self.plans.default_id,
+                "status": STATUS_SUSPENDED if entry["revoked"] else STATUS_ACTIVE,
+                "created_at": entry["created_at"],
+                "note": entry["note"],
+                "origin": "baseline",
+            }
+            rows[record["label"]] = self._caller_from(record, last_used.get(caller_id)).public()
+        for record in state["callers"]:
+            rows[record["label"]] = self._caller_from(
+                record, last_used.get(record["id"])
+            ).public()
+        ordered = sorted(
+            rows.values(),
+            key=lambda row: (row.get("created_at") or "", row["label"]),
+            reverse=True,
+        )
+        return ordered
+
+    def _find_or_synthesise(self, state: Dict[str, Any], ident: str) -> Optional[Dict[str, Any]]:
+        for record in state["callers"]:
+            if record["id"] == ident or record["label"] == ident:
+                return record
+        for entry in self.baseline_entries():
+            if entry["label"] == ident or ("cal_" + entry["sha256"][:16]) == ident:
+                return {
+                    "id": "cal_" + entry["sha256"][:16],
+                    "label": entry["label"],
+                    "sha256": entry["sha256"],
+                    "plan": entry["plan"] or self.plans.default_id,
+                    "status": STATUS_SUSPENDED if entry["revoked"] else STATUS_ACTIVE,
+                    "created_at": entry["created_at"],
+                    "note": entry["note"],
+                    "origin": "baseline",
+                }
+        return None
+
+    def _update_caller(self, ident: str, **changes: Any) -> Dict[str, Any]:
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
+        record.update(changes)
+        record.setdefault("origin", "state")
+        for index, existing in enumerate(state["callers"]):
+            if existing["id"] == record["id"]:
+                state["callers"][index] = record
+                break
+        else:
+            state["callers"].append(record)
+        self._save(state)
+        return self._caller_from(record, self._last_used_for(record["id"])).public()
+
+    def set_plan(self, ident: str, plan: Any) -> Dict[str, Any]:
+        normalised = self.plans.normalise(plan)
+        if normalised is None:
+            raise AccessError(
+                "Unknown plan %r. This build knows: %s."
+                % (plan, ", ".join(self.plans.ids()) or "none"),
+                http_status=400,
+                reason="unknown_plan",
+            )
+        return self._update_caller(ident, plan=normalised)
+
+    def suspend(self, ident: str) -> Dict[str, Any]:
+        return self._update_caller(ident, status=STATUS_SUSPENDED)
+
+    def reactivate(self, ident: str) -> Dict[str, Any]:
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
+        for entry in self.baseline_entries():
+            if entry["label"] == record["label"] and entry["revoked"]:
+                raise AccessError(
+                    "This caller is revoked in the committed key file. Issue a new key "
+                    "with scripts/add_key.py instead of reactivating it.",
+                    http_status=409,
+                    reason="revoked_in_file",
+                )
+        return self._update_caller(ident, status=STATUS_ACTIVE)
+
+    # ------------------------------------------------------------ requests
+    def submit_request(
+        self, name: Any, email: Any, use_case: Any, address_hash: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Record a request. This never issues a key and never runs anything."""
+        fields = normalise_request_fields(name, email, use_case)
+        state = self._state()
+        pending = [item for item in state["requests"] if item["status"] == REQUEST_PENDING]
+        if address_hash and sum(
+            1 for item in pending if item.get("address_hash") == address_hash
+        ) >= MAX_PENDING_PER_ADDRESS:
+            raise AccessError(
+                "Too many pending requests from this address.",
+                code="rate_limited",
+                http_status=429,
+                reason="too_many_pending_requests",
+            )
+        duplicate = any(
+            (item.get("email") or "").lower() == fields["email"] for item in pending
+        )
+        if duplicate:
+            # Answer exactly as a new request would: whether an address already
+            # asked is not something the public form should confirm.
+            return {"received": True}
+        state["requests"].append(
+            {
+                "id": new_id("req_"),
+                "name": fields["name"],
+                "email": fields["email"],
+                "use_case": fields["use_case"],
+                "status": REQUEST_PENDING,
+                "created_at": _now(),
+                "decided_at": None,
+                "decided_note": None,
+                "caller_id": None,
+                "address_hash": address_hash,
+            }
+        )
+        self._save(state)
+        return {"received": True}
+
+    def list_requests(self) -> List[Dict[str, Any]]:
+        """Pending first, newest first inside each group."""
+        state = self._state()
+        requests = list(state["requests"])
+        pending = [item for item in requests if item["status"] == REQUEST_PENDING]
+        decided = [item for item in requests if item["status"] != REQUEST_PENDING]
+        return _newest_first(pending) + _newest_first(decided)
+
+    def _request(self, state: Dict[str, Any], request_id: str) -> Dict[str, Any]:
+        for item in state["requests"]:
+            if item["id"] == request_id:
+                return item
+        raise AccessError("No such request.", http_status=404, reason="request_not_found")
+
+    def approve(
+        self,
+        request_id: str,
+        label: Optional[str] = None,
+        plan: Optional[str] = None,
+        note: Optional[str] = None,
+    ) -> Tuple[Dict[str, Any], str]:
+        """Turn a pending request into a caller and return its key, once."""
+        plan_id = self.plans.normalise(plan or self.plans.default_id)
+        if plan_id is None:
+            raise AccessError(
+                "Unknown plan %r. This build knows: %s."
+                % (plan, ", ".join(self.plans.ids()) or "none"),
+                http_status=400,
+                reason="unknown_plan",
+            )
+        state = self._state()
+        request = self._request(state, request_id)
+        if request["status"] != REQUEST_PENDING:
+            raise AccessError(
+                "That request is already %s." % request["status"],
+                http_status=409,
+                reason="request_already_decided",
+            )
+        candidate = str(label or "").strip().lower() or default_label(request.get("email") or "")
+        if not LABEL_RE.match(candidate):
+            raise AccessError(
+                "A label is 1-48 characters: lowercase letters, digits, dot, dash, underscore.",
+                http_status=400,
+                reason="invalid_label",
+            )
+        taken = {entry["label"] for entry in self.baseline_entries()}
+        taken.update(record["label"] for record in state["callers"])
+        if candidate in taken:
+            raise AccessError(
+                "A caller labelled %s already exists; choose another label." % candidate,
+                http_status=409,
+                reason="label_taken",
+            )
+        plaintext = secrets.token_urlsafe(32)
+        caller = {
+            "id": new_id("cal_"),
+            "label": candidate,
+            "sha256": hash_key(plaintext),
+            "plan": plan_id,
+            "status": STATUS_ACTIVE,
+            "created_at": _now(),
+            "note": note or ("approved from request %s" % request_id),
+            "origin": "state",
+        }
+        state["callers"].append(caller)
+        request.update(
+            {
+                "status": REQUEST_APPROVED,
+                "decided_at": _now(),
+                "decided_note": note,
+                "caller_id": caller["id"],
+            }
+        )
+        self._save(state)
+        return self._caller_from(caller, None).public(), plaintext
+
+    def reject(self, request_id: str, note: Optional[str] = None) -> Dict[str, Any]:
+        state = self._state()
+        request = self._request(state, request_id)
+        if request["status"] != REQUEST_PENDING:
+            raise AccessError(
+                "That request is already %s." % request["status"],
+                http_status=409,
+                reason="request_already_decided",
+            )
+        request.update(
+            {"status": REQUEST_REJECTED, "decided_at": _now(), "decided_note": note}
+        )
+        self._save(state)
+        return dict(request)
+
+    # ------------------------------------------------------------ reporting
+    def summary(self) -> Dict[str, Any]:
+        """What /api/health may say about access: no caller, no hash, no email."""
+        try:
+            kind = self.store.kind
+        except Exception:  # noqa: BLE001 - a broken store must not break health
+            kind = "unavailable"
+        return {"state_store": kind, "plans": self.plans.summary()}
+
+
+def _newest_first(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return sorted(items, key=lambda item: item.get("created_at") or "", reverse=True)
+
+
+def _trim_requests(requests: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Keep the newest MAX_REQUESTS, dropping decided ones before pending ones.
+
+    A pending request is somebody waiting for an answer, so a flood of them
+    must not push an older pending one out. Decided records go first.
+    """
+    if len(requests) <= MAX_REQUESTS:
+        return requests
+    pending = [item for item in requests if item["status"] == REQUEST_PENDING]
+    decided = [item for item in requests if item["status"] != REQUEST_PENDING]
+    room = max(0, MAX_REQUESTS - len(pending))
+    kept = _newest_first(decided)[:room] + pending
+    return sorted(kept, key=lambda item: item.get("created_at") or "")

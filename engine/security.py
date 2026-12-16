@@ -35,11 +35,18 @@ from typing import Any, Callable, Deque, Dict, Optional, Set, Tuple
 from flask import g, jsonify, request
 
 from . import contract
+from .access import AccessControl, AccessError
 from .engagements import EngagementStore
 from .keys import KeyStore
 from .scope import Authorization, ScopeDenied, ScopeError
 
 API_KEY_HEADER = "X-Arsenal-Key"
+ADMIN_HEADER = "X-Arsenal-Admin"
+ADMIN_SECRET_ENV = "ARSENAL_ADMIN_SECRET"
+MIN_ADMIN_SECRET_LENGTH = 32
+ADMIN_LIMIT_PER_MINUTE = 10
+FORM_LIMIT_PER_WINDOW = 5
+FORM_WINDOW_SECONDS = 600
 GLOBAL_LIMIT_ENV = "ARSENAL_RATE_LIMIT_PER_MINUTE"
 DEFAULT_GLOBAL_LIMIT = 12
 WINDOW_SECONDS = 60
@@ -127,6 +134,25 @@ class RateLimiter:
 
 
 LIMITER = RateLimiter()
+# The request form is public and writes a record, so it gets a second, slower
+# window than the per-minute one every open route shares.
+FORM_LIMITER = RateLimiter(window_seconds=FORM_WINDOW_SECONDS)
+
+
+def admin_secret() -> Optional[str]:
+    """The admin secret this deployment was given, or None when it has none.
+
+    A short value is treated as unset: a guessable admin secret would be worse
+    than a disabled admin view, because it issues keys.
+    """
+    raw = os.environ.get(ADMIN_SECRET_ENV, "").strip()
+    if len(raw) < MIN_ADMIN_SECRET_LENGTH:
+        return None
+    return raw
+
+
+def admin_configured() -> bool:
+    return admin_secret() is not None
 
 
 @dataclass
@@ -270,11 +296,16 @@ def _start_call(authenticated: bool, caller_id: str) -> ApiCall:
     )
 
 
-def _authenticate(key_store: Optional[KeyStore]) -> str:
+def _authenticate(key_store: Optional[KeyStore], access: Optional[AccessControl] = None) -> str:
     """Resolve the presented key to a caller label.
 
     Returns the caller id used for rate limiting. Fails closed: no key file, no
     active key, an unknown key and a revoked key all stop the request.
+
+    With an access layer, the caller's stored status is checked too, so a
+    suspension recorded a minute ago is in force on the next request rather
+    than at the next deploy. The resolved caller is left on ``g`` for the
+    route to read its plan.
     """
     if key_store is None:
         raise ApiDenied(
@@ -298,6 +329,18 @@ def _authenticate(key_store: Optional[KeyStore]) -> str:
             supplied = header[7:].strip()
     if not supplied:
         raise ApiDenied("unauthorized", "Missing API key.", 401)
+    if access is not None:
+        try:
+            caller = access.authenticate(supplied, key_store)
+        except AccessError as exc:
+            raise ApiDenied(
+                exc.code,
+                exc.message,
+                exc.http_status,
+                {"reason": exc.reason} if exc.reason else None,
+            )
+        g.arsenal_caller = caller
+        return "key:" + caller.label
     label = key_store.lookup(supplied)
     if label is None:
         raise ApiDenied("unauthorized", "Unknown or revoked API key.", 401)
@@ -307,8 +350,9 @@ def _authenticate(key_store: Optional[KeyStore]) -> str:
 def tool_route(
     store_factory: Callable[[], EngagementStore],
     key_store_factory: Callable[[], KeyStore],
+    access_factory: Optional[Callable[[], AccessControl]] = None,
 ):
-    """Decorator for routes that can start a tool: key, limit, scope store."""
+    """Decorator for routes that can start a tool: key, status, limit, scope store."""
 
     def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(view)
@@ -316,18 +360,27 @@ def tool_route(
             call = _start_call(authenticated=True, caller_id="anonymous")
             try:
                 key_store = key_store_factory()
-                call.caller_id = _authenticate(key_store)
+                access = access_factory() if access_factory is not None else None
+                call.caller_id = _authenticate(key_store, access)
                 call.key_label = call.caller_id.split(":", 1)[1]
                 call.engagements = store_factory()
+                caller = getattr(g, "arsenal_caller", None)
+                limit = global_limit()
+                if caller is not None and access is not None:
+                    plan_limit = access.plan_limit(caller)
+                    if plan_limit:
+                        # A plan may set its own ceiling; a program's own limit
+                        # is applied later and still wins.
+                        limit = plan_limit
                 allowed, _remaining, retry_after = LIMITER.hit(
-                    "%s|global" % call.caller_id, global_limit()
+                    "%s|global" % call.caller_id, limit
                 )
                 if not allowed:
                     raise ApiDenied(
                         "rate_limited",
                         "Rate limit reached. Wait before sending more requests.",
                         429,
-                        {"retry_after_seconds": retry_after, "limit_per_minute": global_limit()},
+                        {"retry_after_seconds": retry_after, "limit_per_minute": limit},
                         {"Retry-After": str(retry_after)},
                     )
             except ApiDenied as denied:
@@ -376,6 +429,107 @@ def open_route(limit: Optional[int] = None):
 
 def current_call() -> ApiCall:
     return g.api_call
+
+
+def form_route():
+    """Decorator for the public access-request form.
+
+    No key is involved: the form is for people who do not have one yet. Two
+    limits apply, both per address: the shared per-minute one, and a slower
+    window on this route because it writes a record. The route never runs a
+    tool, so a request cannot become a scan.
+    """
+
+    def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
+        @wraps(view)
+        def wrapper(*args: Any, **kwargs: Any):
+            call = _start_call(authenticated=False, caller_id="ip:" + _hash_caller(client_ip()))
+            for limiter, limit in (
+                (LIMITER, global_limit() * 4),
+                (FORM_LIMITER, FORM_LIMIT_PER_WINDOW),
+            ):
+                allowed, _remaining, retry_after = limiter.hit(
+                    "%s|access-request" % call.caller_id, limit
+                )
+                if not allowed:
+                    return call.deny(
+                        ApiDenied(
+                            "rate_limited",
+                            "Too many requests from this address. Wait and try again.",
+                            429,
+                            {"retry_after_seconds": retry_after, "limit": limit},
+                            {"Retry-After": str(retry_after)},
+                        )
+                    )
+            g.api_call = call
+            try:
+                return view(*args, **kwargs)
+            except ApiDenied as denied:
+                return call.deny(denied)
+
+        return wrapper
+
+    return decorator
+
+
+def admin_route():
+    """Decorator for the admin routes: one secret, compared in constant time.
+
+    The secret comes from ARSENAL_ADMIN_SECRET and is never in the repository,
+    the state document or a response. Unset or too short means the whole admin
+    surface answers 503 and issues nothing. Failures are counted against the
+    caller's address so the secret cannot be guessed at speed.
+    """
+
+    def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
+        @wraps(view)
+        def wrapper(*args: Any, **kwargs: Any):
+            call = _start_call(authenticated=False, caller_id="admin:" + _hash_caller(client_ip()))
+            secret = admin_secret()
+            if secret is None:
+                return call.deny(
+                    ApiDenied(
+                        "not_configured",
+                        "The admin view is disabled: %s is not set, or is shorter than "
+                        "%d characters." % (ADMIN_SECRET_ENV, MIN_ADMIN_SECRET_LENGTH),
+                        503,
+                        {"reason": "admin_secret_missing"},
+                    )
+                )
+            allowed, _remaining, retry_after = LIMITER.hit(
+                "%s|admin" % call.caller_id, ADMIN_LIMIT_PER_MINUTE
+            )
+            if not allowed:
+                return call.deny(
+                    ApiDenied(
+                        "rate_limited",
+                        "Too many admin attempts. Wait before trying again.",
+                        429,
+                        {"retry_after_seconds": retry_after},
+                        {"Retry-After": str(retry_after)},
+                    )
+                )
+            supplied = request.headers.get(ADMIN_HEADER, "")
+            if not supplied or not hmac.compare_digest(
+                supplied.strip().encode("utf-8"), secret.encode("utf-8")
+            ):
+                return call.deny(
+                    ApiDenied(
+                        "unauthorized",
+                        "The admin secret is missing or wrong.",
+                        401,
+                        {"reason": "admin_secret_wrong"},
+                    )
+                )
+            g.api_call = call
+            try:
+                return view(*args, **kwargs)
+            except ApiDenied as denied:
+                return call.deny(denied)
+
+        return wrapper
+
+    return decorator
 
 
 def public_config_summary(store: EngagementStore, key_store: KeyStore) -> Dict[str, Any]:

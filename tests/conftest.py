@@ -38,14 +38,29 @@ def engagement_record(program=PROGRAM, rate=50):
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch, tmp_path):
-    """Every test starts with an empty rate limiter and a writable work dir."""
+    """Every test starts with empty rate limiters, a writable work dir and a
+    private access state file, so no test reads or writes the real one."""
     monkeypatch.setenv("ARSENAL_RATE_LIMIT_PER_MINUTE", "100")
     monkeypatch.setenv("ARSENAL_WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setenv("ARSENAL_STATE_PATH", str(tmp_path / "access_state.json"))
+    for name in (
+        "ARSENAL_STATE_URL",
+        "ARSENAL_STATE_TOKEN",
+        "ARSENAL_STATE_PREFIX",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "KV_REST_API_URL",
+        "KV_REST_API_TOKEN",
+        "ARSENAL_ADMIN_SECRET",
+    ):
+        monkeypatch.delenv(name, raising=False)
     from engine import security
 
     security.LIMITER.reset()
+    security.FORM_LIMITER.reset()
     yield
     security.LIMITER.reset()
+    security.FORM_LIMITER.reset()
 
 
 @pytest.fixture
@@ -121,3 +136,49 @@ def registry():
 
     REGISTRY.reload()
     return REGISTRY
+
+
+
+ADMIN_SECRET = "admin-secret-0123456789abcdefghijklmnop"
+
+
+@pytest.fixture
+def access(tmp_path, key_store):
+    """The access layer over a private state file and the test key store."""
+    from engine.access import AccessControl, FileStateStore
+    from engine.plans import PlanCatalogue
+
+    store = FileStateStore(str(tmp_path / "access_state.json"))
+    return AccessControl(
+        plans=PlanCatalogue(base_dir=BASE_DIR),
+        store_factory=lambda: store,
+        key_store_factory=lambda: key_store,
+        base_dir=BASE_DIR,
+    )
+
+
+@pytest.fixture
+def admin_secret(monkeypatch):
+    monkeypatch.setenv("ARSENAL_ADMIN_SECRET", ADMIN_SECRET)
+    return ADMIN_SECRET
+
+
+@pytest.fixture
+def admin_headers(admin_secret):
+    return {"X-Arsenal-Admin": admin_secret}
+
+
+@pytest.fixture
+def access_client(client, access):
+    """A client whose routes use the test access layer."""
+    from app import app
+
+    previous = app.config.get("ARSENAL_ACCESS")
+    app.config["ARSENAL_ACCESS"] = access
+    try:
+        yield client
+    finally:
+        if previous is None:
+            app.config.pop("ARSENAL_ACCESS", None)
+        else:
+            app.config["ARSENAL_ACCESS"] = previous

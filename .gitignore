@@ -26,3 +26,7 @@ data/reports/*.html
 
 # Keep tools.json and scripts (that's the point!)
 # DO NOT ignore data/tools.json or data/scripts/
+
+# Access state written at runtime (callers, requests, last used).
+# Never committed: it holds runtime records, not configuration.
+data/access/
