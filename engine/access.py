@@ -28,7 +28,6 @@ creates a caller, and the plaintext key exists once, in its return value.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re

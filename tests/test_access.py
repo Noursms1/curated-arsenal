@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from conftest import ADMIN_SECRET, REVOKED_KEY, TEST_KEY
+from conftest import REVOKED_KEY, TEST_KEY
 from engine.access import (
     AccessControl,
     AccessError,

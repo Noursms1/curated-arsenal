@@ -8,9 +8,7 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
-from conftest import TEST_KEY
+from conftest import ADMIN_SECRET, TEST_KEY
 
 
 def form_body(**overrides):
@@ -105,14 +103,12 @@ def test_a_short_secret_leaves_the_admin_view_off(access_client, monkeypatch):
 
 
 def test_the_admin_page_holds_no_data_or_secret(access_client, admin_headers):
+    access_client.post("/api/access/request", json=form_body())
     response = access_client.get("/admin")
     assert response.status_code == 200
     text = response.get_data(as_text=True)
-    assert ADMIN_HEADER_NOT_IN_PAGE not in text
+    assert ADMIN_SECRET not in text
     assert "ada@example.test" not in text
-
-
-ADMIN_HEADER_NOT_IN_PAGE = "admin-secret-0123456789abcdefghijklmnop"
 
 
 # ---------------------------------------------------------------- admin work
