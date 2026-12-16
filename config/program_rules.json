@@ -34,6 +34,15 @@
       ]
     },
     {
+      "id": "automation-prohibited",
+      "category": "automated_scanning_forbidden",
+      "applies_to": "automated",
+      "_comment": "The wordings a list of literals cannot cover, written as one regular expression: a policy that says automated tools/scripts/bots ARE PROHIBITED. It only ever adds a refusal, never removes one, and the refusal quotes the sentence it hit.",
+      "phrases": [
+        "re:automated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)"
+      ]
+    },
+    {
       "id": "report-only",
       "category": "report_only",
       "applies_to": "automated",

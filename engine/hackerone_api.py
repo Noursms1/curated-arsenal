@@ -386,6 +386,28 @@ def _rules_verdict(policy_text: Optional[str], assets: List[Dict[str, Any]]) -> 
     return program_rules.check(policy_text, instructions, program_rules.CLASS_AUTOMATED)
 
 
+def _brief(
+    policy_text: Optional[str],
+    assets: List[Dict[str, Any]],
+    *,
+    read_ok: bool,
+    truncated: bool,
+) -> Dict[str, Any]:
+    """The pre-scan card: what the policy says, quoted, plus this app's own verdict.
+
+    Built from the same policy text and the same check as _rules_verdict, so the
+    card can never show a different policy from the one the run gate reads.
+    """
+    from . import program_brief
+
+    instructions = [
+        str(asset.get("instruction")) for asset in assets if asset.get("instruction")
+    ]
+    return program_brief.build(
+        policy_text, instructions, read_ok=read_ok, truncated=truncated
+    )
+
+
 def _program_record(handle: str, username: str, token: str, timeout: int) -> Dict[str, Any]:
     """The program's own attributes, or the ones the list already returned."""
     try:
@@ -518,6 +540,14 @@ def fetch_program_detail(
         # The same check the run-time gate performs, so the panel can never say
         # allowed and the run then refuse.
         "rules": _rules_verdict(policy_text, assets),
+        # The reading aid shown before anything runs: every line quoted from this
+        # same policy, with "not stated" wherever the policy is silent.
+        "brief": _brief(
+            policy_text,
+            assets,
+            read_ok=details_available is not False,
+            truncated=policy_truncated,
+        ),
         "details_available": details_available,
         "details_error": details_error,
         "details_status": details_status,

@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "_comment": "Patterns for the pre-scan compliance brief in engine/program_brief.py. Each section is one line (or one short list) on the card. A phrase is matched case-insensitively; write it as plain words and any run of spaces matches any run of spaces. A phrase that starts with 're:' is a regular expression, for wordings a list of literals cannot cover. Every line the card shows quotes the matched phrase and the sentence around it, so a wrong match is a one-line fix here. Sections are read in the order below and a sentence already quoted is never quoted again, so the specific sections get first claim on a sentence. What refuses a run is config/program_rules.json, not this file: keep the two in step when a phrase needs adding, and remember a line here can only report, never allow.",
+  "sections": [
+    {
+      "id": "required_identification",
+      "label": "Required identification",
+      "prominent": true,
+      "limit": 4,
+      "_comment": "How the program wants a researcher to identify themselves. A stated User-Agent or researcher alias is a hard requirement, so the card shows these expanded rather than collapsed.",
+      "phrases": [
+        "re:\\buser[- ]agent\\b",
+        "re:\\b(?:researcher|hacker|bounty|security)\\s+(?:alias|handle|username)\\b",
+        "re:yourh1username",
+        "re:\\bwearehackerone\\.com\\b[^.\\n]{0,60}\\b(?:must|required|only use|should be used)\\b",
+        "re:\\b(?:must|required to)\\b[^.\\n]{0,60}\\b(?:header|alias|user[- ]agent)\\b",
+        "x-hackerone",
+        "x-bug-bounty",
+        "bug bounty header",
+        "re:\\bcustom header\\b",
+        "re:\\bidentify(?:ing)? yourself\\b",
+        "re:\\binclude your alias\\b"
+      ]
+    },
+    {
+      "id": "automated_scanning_forbidden",
+      "label": "Automated scanning",
+      "limit": 1,
+      "_comment": "A prohibition, and only a prohibition: every phrase here carries the verb that forbids. A bare noun like 'automated scanners/tools' is left out on purpose, because it appears in policies that permit them ('Limited usage of automated scanners/tools is allowed').",
+      "phrases": [
+        "do not use automated tools",
+        "do not use automated scanners",
+        "do not use automated scanning",
+        "no automated tools",
+        "no automated scanners",
+        "no automated scanning",
+        "automated tools are not allowed",
+        "automated scanners are not allowed",
+        "automated scanning is not allowed",
+        "automated tools are prohibited",
+        "automated scanning is prohibited",
+        "do not use scanners",
+        "do not run scanners",
+        "no scanners",
+        "scanners are not permitted",
+        "refrain from using automated",
+        "re:\\bautomated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)\\b"
+      ]
+    },
+    {
+      "id": "automated_scanning_allowed",
+      "label": "Automated scanning",
+      "limit": 1,
+      "_comment": "A permission, and only a permission: the sentence has to say automated scanning is allowed. A policy that never says so is 'not stated', never 'allowed'.",
+      "phrases": [
+        "re:\\bautomated\\s+(?:scanning|scanners?|tools?|testing)(?:\\s*[/&,]\\s*(?:and\\s+)?(?:scanners?|tools?|testing|scripts?|bots?))*\\s+(?:is|are|may\\s+be|will\\s+be)\\s+(?:allowed|permitted|welcome|encouraged|acceptable|fine|ok|okay|authorized|authorised)\\b",
+        "re:\\b(?:may|can|are\\s+free\\s+to)\\s+use\\s+automated\\s+(?:scanners?|tools?|scanning|testing)\\b",
+        "re:\\bautomated\\s+(?:scanning|testing)\\s+(?:is\\s+)?(?:permitted|allowed|ok)\\b",
+        "re:\\bwe\\s+(?:allow|permit|accept)\\s+automated\\b"
+      ]
+    },
+    {
+      "id": "request_rate",
+      "label": "Request rate",
+      "limit": 1,
+      "_comment": "A stated rate. The number, the unit and the qualifier all come from the quote; nothing is converted or rounded.",
+      "phrases": [
+        "re:\\b\\d[\\d,]*\\s*(?:https?\\s+)?requests?\\s*(?:per|/|a|each)\\s*(?:second|minute|hour|day)\\b",
+        "re:\\brequests?\\s+(?:per|/)\\s+(?:second|minute|hour|day)\\b",
+        "re:\\b(?:max(?:imum)?|limited?\\s+to|no\\s+more\\s+than|not\\s+more\\s+than|up\\s+to)\\b[^.\\n]{0,40}\\b\\d+\\b[^.\\n]{0,20}\\brequests?\\b",
+        "re:\\b\\d+\\s*rps\\b",
+        "re:\\brates?[\\s-]?limit[a-z]*\\b[^.\\n]{0,40}\\b(?:requests?|per\\s+second|per\\s+minute|rps|traffic|testing|scanning)\\b",
+        "re:\\b(?:requests?|traffic|testing|scanning)\\b[^.\\n]{0,40}\\brates?[\\s-]?limit",
+        "re:\\bthrottl(?:e|ed|ing)\\b[^.\\n]{0,40}\\b(?:requests?|traffic|testing)\\b",
+        "re:\\bconcurrent\\s+requests?\\b"
+      ]
+    },
+    {
+      "id": "testing_window",
+      "label": "Testing window",
+      "limit": 1,
+      "_comment": "Hours or days the policy names for testing, matched with a testing verb or the words 'testing window' nearby, so a policy talking about its support hours is not read as a testing window.",
+      "phrases": [
+        "re:\\b(?:testing|test|maintenance)\\s+window\\b",
+        "re:\\b(?:test|testing|scan|scanning)\\b[^.\\n]{0,80}\\b(?:business|office|working)\\s+hours\\b",
+        "re:\\b(?:business|office|working)\\s+hours\\b[^.\\n]{0,80}\\b(?:test|testing|scan|scanning)\\b",
+        "re:\\boutside\\s+(?:of\\s+)?(?:business|office|working)\\s+hours\\b",
+        "re:\\bweekdays?\\s+only\\b",
+        "re:\\b(?:monday|mon)\\s*(?:-|\\u2013|to|through)\\s*(?:friday|fri)\\b",
+        "re:\\bonly\\s+(?:test|scan)\\s+(?:between|during|from)\\b",
+        "re:\\bbetween\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?\\s*(?:and|to|\\u2013|-)\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?\\b",
+        "re:\\b\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\s*(?:-|\\u2013|to)\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b",
+        "re:\\bdo not test\\b[^.\\n]{0,60}\\b(?:outside|after|before)\\b"
+      ]
+    },
+    {
+      "id": "finding_classes",
+      "label": "Finding classes the policy closes or excludes",
+      "limit": 6,
+      "_comment": "Classes of finding, not assets: things the program says it will close, will not accept, or lists as ineligible. Each one is quoted so the reader can see whether it is really a class or a sentence about something else.",
+      "phrases": [
+        "re:\\bclosed as\\b",
+        "re:\\bwill be closed\\b",
+        "re:\\bwill not be (?:accepted|rewarded|paid)\\b",
+        "re:\\bnot (?:be )?accepted\\b",
+        "re:\\bwe (?:do not|don't|will not|won't) accept\\b",
+        "re:\\bineligible\\b",
+        "re:\\bout[- ]of[- ]scope\\b",
+        "re:\\bduplicate\\b",
+        "re:\\binformational\\b",
+        "re:\\bbest practice",
+        "re:\\bself-xss\\b",
+        "re:\\bmissing security header",
+        "re:\\bscanner output\\b"
+      ]
+    },
+    {
+      "id": "other_requirements",
+      "label": "Other hard requirements",
+      "limit": 6,
+      "_comment": "What is left: the policy's own musts and prohibitions that the sections above did not already quote. This is a sample of the strongest wordings, not a full reading of the policy, and the card says when there is more.",
+      "phrases": [
+        "re:\\byou must\\b",
+        "re:\\bmust be\\b",
+        "re:\\bis required\\b",
+        "re:\\bare required\\b",
+        "re:\\byou are required to\\b",
+        "re:\\bmust not\\b",
+        "re:\\bprohibited\\b",
+        "re:\\bnot permitted\\b",
+        "re:\\bdo not\\b"
+      ]
+    }
+  ]
+}

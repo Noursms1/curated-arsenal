@@ -729,6 +729,157 @@
             );
         };
 
+        /* The pre-scan brief: what the program's policy says, quoted, with the
+         * matched phrase behind every line. Each line repeats the program's own
+         * words; "not stated" means the policy text did not say, and is never a
+         * permission. The app's own verdict is shown as the app's, separately. */
+        const briefQuote = function (entry) {
+            const phrase = entry.phrase
+                ? '<p class="h1-hint">Matched: "' + esc(entry.phrase) + '"</p>'
+                : "";
+            return (
+                phrase +
+                '<p class="h1-quote">"' + esc(entry.quote) + '"</p>' +
+                '<p class="h1-hint">In the ' + esc(entry.source || "policy") + ".</p>"
+            );
+        };
+
+        const briefLine = function (item) {
+            const label = esc(item.label || "");
+            if (!item.quotes || !item.quotes.length) {
+                return (
+                    '<p class="h1-brief-line h1-brief-none">' +
+                    label +
+                    ": " +
+                    esc(item.headline || "not stated") +
+                    "</p>"
+                );
+            }
+            return (
+                '<details class="h1-brief-line' +
+                (item.prominent ? " h1-brief-must" : "") +
+                '"' +
+                (item.open ? " open" : "") +
+                ">" +
+                "<summary>" +
+                label +
+                ": " +
+                esc(item.headline || "") +
+                "</summary>" +
+                item.quotes.map(briefQuote).join("") +
+                "</details>"
+            );
+        };
+
+        const briefCard = function (detail) {
+            const brief = detail.brief || null;
+            if (!brief) {
+                return "";
+            }
+            const parts = ['<div class="h1-brief">'];
+            parts.push(
+                '<p class="h1-brief-title">Before you run anything: what this program\'s policy says</p>'
+            );
+            if (brief.status !== "ok") {
+                parts.push(
+                    '<p class="h1-brief-out">\u2717 ' +
+                        esc(brief.message || "The program policy could not be read.") +
+                        "</p>"
+                );
+                parts.push('<p class="h1-hint">' + esc(brief.disclaimer || "") + "</p></div>");
+                return parts.join("");
+            }
+            const items = brief.items || [];
+            const hasQuotes = function (item) {
+                return !!(item.quotes && item.quotes.length);
+            };
+            const must = items.filter(function (item) {
+                return item.prominent && hasQuotes(item);
+            });
+            const rest = items.filter(function (item) {
+                return must.indexOf(item) === -1;
+            });
+            if (must.length) {
+                parts.push('<p class="h1-brief-sub">Required before you test</p>');
+                must.forEach(function (item) {
+                    parts.push(briefLine(item));
+                });
+            }
+            rest.forEach(function (item) {
+                parts.push(briefLine(item));
+            });
+
+            const gate = brief.gate || null;
+            const automated =
+                items.filter(function (item) {
+                    return item.id === "automated_scanning";
+                })[0] || {};
+            if (gate && gate.status === "blocked") {
+                // Only when the policy line above did not already quote the same
+                // sentence: one rule is shown once.
+                if (!(automated.quote && gate.quote && automated.quote === gate.quote)) {
+                    parts.push(
+                        '<p class="h1-brief-out">! This app will refuse a run under this program' +
+                            (gate.reason ? " [" + esc(gate.reason) + "]" : "") +
+                            ': its rule check matched "' +
+                            esc(gate.phrase || "") +
+                            '".</p>' +
+                            '<p class="h1-quote">"' +
+                            esc(gate.quote || "") +
+                            '"</p>'
+                    );
+                }
+            } else if (gate && gate.status === "allowed") {
+                parts.push(
+                    '<p class="h1-hint">This app\'s own rule check found nothing in this ' +
+                        "policy that refuses a run. That is the app's check, not the " +
+                        "program's permission.</p>"
+                );
+            }
+
+            const classes = brief.finding_classes || [];
+            if (classes.length) {
+                parts.push(
+                    '<details class="h1-brief-line"><summary>Finding classes the policy ' +
+                        "closes or excludes (" +
+                        classes.length +
+                        ")</summary>" +
+                        classes.map(briefQuote).join("") +
+                        "</details>"
+                );
+            }
+            const others = brief.other_requirements || [];
+            if (others.length) {
+                parts.push(
+                    '<details class="h1-brief-line"><summary>Other hard requirements (' +
+                        others.length +
+                        ")</summary>" +
+                        others.map(briefQuote).join("") +
+                        (brief.requirement_overflow
+                            ? '<p class="h1-hint">More in the full policy below.</p>'
+                            : "") +
+                        "</details>"
+                );
+            }
+            if (brief.truncated) {
+                parts.push(
+                    '<p class="h1-brief-out">! The policy was longer than this app fetched, ' +
+                        "so this card may be missing a rule. Read the full policy below.</p>"
+                );
+            }
+            if (brief.asset_instruction_count) {
+                parts.push(
+                    '<p class="h1-hint">' +
+                        esc(String(brief.asset_instruction_count)) +
+                        " asset instruction(s) also apply. They are shown beside their " +
+                        "assets above, and the run gate checks them.</p>"
+                );
+            }
+            parts.push('<p class="h1-hint">' + esc(brief.disclaimer || "") + "</p>");
+            parts.push("</div>");
+            return parts.join("");
+        };
+
         const renderProgramDetail = function (detail) {
             if (!detail) {
                 programDetail.innerHTML = "";
@@ -750,8 +901,12 @@
                 header.push("no bounties");
             }
             parts.push('<p class="h1-program-title">' + header.join(" \u00b7 ") + "</p>");
+            const briefHtml = briefCard(detail);
+            if (briefHtml) {
+                parts.push(briefHtml);
+            }
             const rules = detail.rules || null;
-            if (rules) {
+            if (rules && !briefHtml) {
                 let line = "";
                 if (rules.status === "blocked") {
                     const match = (rules.matches || [])[0] || {};

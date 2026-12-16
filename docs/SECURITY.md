@@ -117,6 +117,23 @@ sentence quoted and the phrase that matched, so the refusal can be audited
 against the policy. A program with no rule text at all is refused too: the check
 could not be performed, which is not the same as a program with no restrictions.
 
+**The pre-scan brief reads that same policy.** Before anything runs, the panel
+shows a short card built from the policy text the gate already fetched: what the
+policy states about automated scanning, its request rate, its testing window,
+required identification such as a User-Agent or researcher alias, the classes of
+report it closes, and anything else it states as a hard requirement. Every line
+is a quote with the matched phrase behind it, from `config/program_brief.json`,
+and a point the policy does not address reads "not stated". The card cannot
+allow anything: it reports what the program wrote, and it reports this app's own
+run-gate verdict as the app's verdict, separately. If the policy could not be
+fetched the card says so and carries no lines, so a failed lookup never looks
+like a clean policy.
+
+Two things the card is not. It is not a reading of per-asset instructions beyond
+the one the gate quotes when it refuses, and it is not complete: where a policy
+is long, the card shows the strongest quotes and says there is more. The full
+policy is always one tap away under it.
+
 **attested** - only when the caller asks for it. The caller must name the entry
 it is scanning under (`scope_entry`), the target must match that declaration,
 and the run record stores the program handle, the declared entry and the
