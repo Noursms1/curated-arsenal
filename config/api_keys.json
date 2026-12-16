@@ -61,7 +61,7 @@
       "label": "live-ux",
       "sha256": "07fd9029c8ed82ae5be85b16ee97ba1de7cc9c15e8284c1414a4cb523aee5f44",
       "created_at": "2026-12-16T12:58:39.805Z",
-      "revoked": false,
+      "revoked": true,
       "note": "temporary: live header check, revoked next commit"
     }
   ]
