@@ -12,9 +12,17 @@ rate limit. This is what replaced that, and what it still does not do.
    key and a key shorter than 24 characters are all refused. If the file is
    missing, unreadable or holds no active key, the route answers `503` and
    starts nothing.
+1b. **Caller status.** The caller's record is read on every request, so a
+   suspension recorded a minute ago is in force on the next call rather than at
+   the next deploy: `403` with reason `caller_suspended`. That read is the
+   access state in `engine/access.py`; if it cannot be read the request is
+   refused (`503`, `access_state_unavailable`) instead of falling back to the
+   committed key file, which cannot express a suspension. A key revoked in the
+   committed file stays revoked whatever the runtime state says.
 2. **Rate limit.** Per caller, per minute (`ARSENAL_RATE_LIMIT_PER_MINUTE`,
-   default 12), and then per program using that program's own limit from the
-   stored engagement (default 6). `429` carries `Retry-After`.
+   default 12, or the caller's plan ceiling when the plan sets one), and then
+   per program using that program's own limit from the stored engagement
+   (default 6). `429` carries `Retry-After`.
 3. **Scope.** The caller names a HackerOne program and, optionally, the
    in-scope entry it is scanning under; the target must match that entry.
    Checked before any process starts. The response says which of three ways it
@@ -41,6 +49,32 @@ python scripts/add_key.py --revoke nour-laptop
 
 Treat an issued key as the scanning credential it is: it can scan any target in
 any committed scope. Rotate by issuing a new key and revoking the old one.
+
+### Callers created at runtime, and the admin secret
+
+An approval in the admin view creates a caller whose hash lives in the access
+state, not in this file: the deployment filesystem is read-only, so a key issued
+at runtime cannot be committed. It works exactly like a committed key, and it
+is listed beside them in the admin view with `origin: state`.
+
+What the admin view can do is issue keys, so it is gated on one secret and
+nothing else: `ARSENAL_ADMIN_SECRET`, at least 32 characters, compared in
+constant time, with attempts limited per address. Unset or too short means the
+whole admin surface answers `503` and issues nothing. The secret is never in the
+repository, the state document or a response, and the browser keeps it in the
+session's `sessionStorage`: no cookie, no session, no account. There is still no
+password system, and a key is still the only credential that runs a tool.
+
+The public request form is not a way in. It writes a pending record and nothing
+else, it never touches the tool runner, it is limited per address, and its
+answer is identical whether or not that address already asked. A request becomes
+a caller only through an approval.
+
+Two failure modes to know. If the access state cannot be read, every caller is
+refused; if it has never been written, it seeds from this file and the deploy
+behaves as it did before. Wiping the state store reverts every caller to the
+committed baseline, so it is the one way a suspension can be lifted without a
+decision. `docs/ACCESS.md` has the full model.
 
 ## Scope: verified_hackerone, verified or attested
 
