@@ -377,6 +377,15 @@ def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
     return result
 
 
+def _rules_verdict(policy_text: Optional[str], assets: List[Dict[str, Any]]) -> Dict[str, Any]:
+    from . import program_rules
+
+    instructions = [
+        str(asset.get("instruction")) for asset in assets if asset.get("instruction")
+    ]
+    return program_rules.check(policy_text, instructions, program_rules.CLASS_AUTOMATED)
+
+
 def _program_record(handle: str, username: str, token: str, timeout: int) -> Dict[str, Any]:
     """The program's own attributes, or the ones the list already returned."""
     try:
@@ -506,6 +515,9 @@ def fetch_program_detail(
         "open_scope": program.get("open_scope"),
         "policy": policy_text or None,
         "policy_truncated": policy_truncated,
+        # The same check the run-time gate performs, so the panel can never say
+        # allowed and the run then refuse.
+        "rules": _rules_verdict(policy_text, assets),
         "details_available": details_available,
         "details_error": details_error,
         "details_status": details_status,

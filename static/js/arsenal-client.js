@@ -750,6 +750,38 @@
                 header.push("no bounties");
             }
             parts.push('<p class="h1-program-title">' + header.join(" \u00b7 ") + "</p>");
+            const rules = detail.rules || null;
+            if (rules) {
+                let line = "";
+                if (rules.status === "blocked") {
+                    const match = (rules.matches || [])[0] || {};
+                    line =
+                        '<details class="h1-scope-block h1-rule"><summary class="h1-out">' +
+                        "\u2717 This program forbids automated scanning" +
+                        "</summary>" +
+                        '<p class="h1-hint">Matched: "' +
+                        esc(match.phrase || "") +
+                        '" in the ' +
+                        esc(match.source || "policy") +
+                        ".</p>" +
+                        '<p class="h1-quote">"' +
+                        esc(match.sentence || "") +
+                        '"</p>' +
+                        '<p class="h1-hint">A scan of this program will be refused, so nothing ' +
+                        "here can be reported as automated output.</p></details>";
+                } else if (rules.status === "unknown") {
+                    line =
+                        '<p class="h1-hint h1-rule">! Could not check this program\'s rules: ' +
+                        "HackerOne sent no policy text. A scan will be refused until it does.</p>";
+                } else {
+                    line =
+                        '<p class="h1-hint h1-rule">\u2713 Automated scanning is allowed by this ' +
+                        "program's rules.</p>";
+                }
+                parts.push(line);
+            }
+
+
 
             const detailStatus = Number(detail.details_status || 0);
             if (detail.details_source === "list" && detailStatus >= 200 && detailStatus < 300) {

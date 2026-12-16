@@ -173,3 +173,56 @@ def test_the_scope_lookup_carries_the_policy_text(monkeypatch):
     scope = hackerone_api.fetch_program_scope("vimeo", "user", "token")
     assert scope.policy == VIMEO_POLICY
     assert program_rules.check(scope.policy, scope.instructions).get("status") == "blocked"
+
+
+# ------------------------------------------------- the panel shows the verdict
+def test_the_panel_verdict_and_the_run_gate_agree(client, auth, monkeypatch):
+    """One decision, shown before the run and enforced during it."""
+    from app import runner
+
+    for policy, expected_status, expected_http in (
+        (VIMEO_POLICY, "blocked", 403),
+        (FRIENDLY_POLICY, "allowed", 200),
+        (None, "unknown", 403),
+    ):
+        hackerone_api.CACHE.clear()
+        monkeypatch.setattr(
+            hackerone_api, "fetch_program_detail", lambda h, u, t, **k: {
+                "handle": "vimeo", "assets": [], "exclusions": [],
+                "policy": policy, "policy_truncated": False,
+                "details_available": True, "details_error": None, "details_status": 200,
+                "details_source": "program", "details_response_keys": [],
+                "rules": program_rules.check(
+                    policy, [], program_rules.CLASS_AUTOMATED
+                ),
+            }
+        )
+        shown = client.get("/api/hackerone/programs/vimeo/scope", headers=dict(auth, **H1))
+        assert shown.status_code == 200
+        verdict = shown.get_json()["result"]["rules"]["status"]
+        assert verdict == expected_status
+
+        _patch(monkeypatch, _scope(policy))
+        monkeypatch.setattr(runner, "run_tool", _ok_run)
+        run = client.post(
+            "/api/run_tool/crtsh",
+            json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
+            headers=dict(auth, **H1),
+        )
+        assert run.status_code == expected_http, (policy, run.get_data(as_text=True))
+        if expected_status == "blocked":
+            assert "DO NOT use automated tools or scanners" in run.get_json()["error"]["message"]
+        if expected_status == "unknown":
+            assert run.get_json()["error"]["detail"]["reason"] == "program_rules_unavailable"
+
+
+def test_the_scope_view_reports_the_verdict_from_the_same_check():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    assert "detail.rules" in js
+    assert "This program forbids automated scanning" in js
+    assert "Automated scanning is allowed by this" in js
+    assert "Could not check this program" in js
+    page = Path("engine/hackerone_api.py").read_text(encoding="utf-8")
+    assert "_rules_verdict(policy_text, assets)" in page
