@@ -398,6 +398,7 @@ def fetch_program_detail(
     details_error: Optional[str] = None
     details_status: Optional[int] = None
     details_source = "program"
+    details_response_keys: List[str] = []
     try:
         response = _get(base, username, token, timeout=timeout)
         details_status = getattr(response, "status_code", 0)
@@ -416,6 +417,13 @@ def fetch_program_detail(
             details_available = False
             details_error = "empty_record"
             details_source = None
+            if isinstance(program_payload, dict):
+                details_response_keys = sorted(program_payload.keys())
+                inner = program_payload.get("data")
+                if isinstance(inner, dict):
+                    details_response_keys = details_response_keys + [
+                        "data." + key for key in sorted(inner.keys())
+                    ]
     except HackerOneCredentialsRejected:
         raise
     except HackerOneError as exc:
@@ -478,6 +486,7 @@ def fetch_program_detail(
         "details_error": details_error,
         "details_status": details_status,
         "details_source": details_source,
+        "details_response_keys": details_response_keys,
         "policy_source": details_source if (policy_text or None) else None,
         "assets": assets,
         "exclusions": exclusions,

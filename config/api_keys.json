@@ -56,6 +56,13 @@
       "created_at": "2026-12-15T23:56:29.366Z",
       "revoked": true,
       "note": "temporary: deployed report check, revoked next commit"
+    },
+    {
+      "label": "live-ux",
+      "sha256": "07fd9029c8ed82ae5be85b16ee97ba1de7cc9c15e8284c1414a4cb523aee5f44",
+      "created_at": "2026-12-16T12:58:39.805Z",
+      "revoked": false,
+      "note": "temporary: live header check, revoked next commit"
     }
   ]
 }

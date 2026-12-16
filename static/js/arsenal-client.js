@@ -40,6 +40,10 @@
         return key;
     }
 
+    let repaintKeyState = function () {
+        /* replaced by the panel once it is rendered */
+    };
+
     function setKey(key) {
         const trimmed = (key || "").trim();
         if (trimmed) {
@@ -47,10 +51,12 @@
         } else {
             sessionStorage.removeItem(KEY);
         }
+        repaintKeyState();
     }
 
     function clearKey() {
         sessionStorage.removeItem(KEY);
+        repaintKeyState();
     }
 
     function hackeroneCredentials() {
@@ -172,13 +178,19 @@
             data = {};
         }
         if (response.status === 401) {
-            clearKey();
             askedForKey = true;
+            // The key is kept: one route refusing it is not proof it is wrong,
+            // and silently deleting it left the panel saying "accepted" over an
+            // empty store. The panel shows the refusal instead.
             try {
-                sessionStorage.removeItem("arsenalKeyCheck");
+                sessionStorage.setItem(
+                    "arsenalKeyCheck",
+                    JSON.stringify({ state: "bad", message: "\u2717 The server refused this key. Save and check it again." })
+                );
             } catch (error) {
-                /* nothing to clean up */
+                /* nothing to record */
             }
+            repaintKeyState();
             if (data && typeof data === "object") {
                 data.hint =
                     "Set the Arsenal API key in the settings panel on this page, " +
@@ -576,6 +588,7 @@
             });
         }
 
+        repaintKeyState = showKeyState;
         showKeyState();
         showHackeroneState();
 
@@ -738,11 +751,22 @@
             }
             parts.push('<p class="h1-program-title">' + header.join(" \u00b7 ") + "</p>");
 
-            if (detail.details_source === "list") {
+            const detailStatus = Number(detail.details_status || 0);
+            if (detail.details_source === "list" && detailStatus >= 200 && detailStatus < 300) {
+                const keys = (detail.details_response_keys || []).join(", ") || "none";
+                parts.push(
+                    '<p class="h1-hint">HackerOne answered ' +
+                        esc(String(detailStatus)) +
+                        " but the response carried no program record this page could read " +
+                        "(response keys: " +
+                        esc(keys) +
+                        "). Name, state and policy below come from the program list.</p>"
+                );
+            } else if (detail.details_source === "list") {
                 parts.push(
                     '<p class="h1-hint">Name, state and policy come from the program list, ' +
-                        "because HackerOne's single-program call answered " +
-                        esc(String(detail.details_status || "nothing")) +
+                        "because HackerOne's single-program call failed" +
+                        (detailStatus ? " with status " + esc(String(detailStatus)) : "") +
                         ". The scope below loaded normally.</p>"
                 );
             } else if (detail.details_available === false) {

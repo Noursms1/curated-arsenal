@@ -285,3 +285,57 @@ def test_the_page_can_opt_in_to_an_attested_scan_without_a_program():
     assert 'body.allow_attested = true' in js
     # never when a program is selected: that path is strict
     assert "if (currentProgram() && currentProgram().handle) {" in js
+
+
+def test_the_panel_cannot_claim_a_key_it_no_longer_holds():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    # a 401 keeps the key and repaints the panel; it does not delete the key
+    start = js.index('if (response.status === 401) {')
+    block = js[start : start + 900]
+    assert "clearKey()" not in block
+    assert "repaintKeyState()" in block
+    assert "refused this key" in block
+    # saving or clearing the key repaints immediately
+    assert "repaintKeyState = showKeyState" in js
+
+
+def test_the_list_fallback_only_speaks_when_the_call_did_not_work():
+    from pathlib import Path
+
+    js = Path("static/js/arsenal-client.js").read_text(encoding="utf-8")
+    assert "detailStatus >= 200 && detailStatus < 300" in js
+    assert "carried no program record this page could read" in js
+    assert "single-program call failed" in js
+
+
+def test_a_200_with_no_program_record_names_the_response_keys(monkeypatch):
+    from engine import hackerone_api
+
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/structured_scopes"):
+            return Response(200, {"data": [{"attributes": {"asset_type": "DOMAIN",
+                                                           "asset_identifier": "app.vimeo.test",
+                                                           "eligible_for_submission": True}}]})
+        if url.endswith("/scope_exclusions"):
+            return Response(200, {"data": []})
+        return Response(200, {"data": {"id": "42", "type": "program"}})
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    hackerone_api.CACHE.clear()
+    detail = hackerone_api.fetch_program_detail("vimeo", "user", "token")
+    assert detail["details_status"] == 200
+    assert detail["details_available"] is False
+    assert detail["details_error"] == "empty_record"
+    assert "data.id" in detail["details_response_keys"]
