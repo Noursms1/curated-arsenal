@@ -1,11 +1,15 @@
-# Review: Is Contract Checker
+# Is Contract Checker
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. Verified: stops when it cannot reach its data source.
 
-## Original File
-`is_contract_checker.py`
+- **Group:** `smart_contract_security`
+- **Verified:** needs_network - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python is_contract_checker.py 0x52908400098527886E0F7030069857D2E4169EE7`
+- **Merge state:** canonical
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

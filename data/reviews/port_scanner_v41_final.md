@@ -1,11 +1,15 @@
-# Review: Port Scanner V41 Final
+# Port Scanner V41 Final
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Scans a host for open TCP ports and service banners. It needs network access. Verified: stops when it cannot reach its data source.
 
-## Original File
-`port_scanner_v41_final.py`
+- **Group:** `network_discovery`
+- **Verified:** needs_network - could not resolve the name it needs
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python port_scanner_v41_final.py`
+- **Merge state:** canonical
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

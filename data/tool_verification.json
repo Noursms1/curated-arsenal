@@ -1,0 +1,1826 @@
+{
+ "generated_by": "scripts/verify_tools.py",
+ "results": [
+  {
+   "argv": [],
+   "duration_ms": 457,
+   "evidence": "error:  (queries a public chain API for the contract ABI)",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"ChainAccessAudit\",\n  \"version\": \"1.0.0\",\n  \"target\": null,\n  \"status\": \"error\",\n  \"findings\": [\n    {\n      \"type\": \"input\",\n      \"status\": \"missing\",\n      \"detail\": \"No target address provided\"\n    }\n  ],\n  \"results\": {}\n}\n",
+   "tool_id": "access_control"
+  },
+  {
+   "argv": [],
+   "duration_ms": 72,
+   "evidence": "{\"address\": \"\", \"valid\": false, \"chain\": \"ethereum\"}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"address\": \"\", \"valid\": false, \"chain\": \"ethereum\"}\n",
+   "tool_id": "address_validator"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 146,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "[*] \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0628\u0627\u0634\u0631\u0629: http://127.0.0.1:41285/...\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"domain\": \"127.0.0.1:41285\",\n  \"scan_type\": \"direct_url\",\n  \"status\": 200,\n  \"final_url\": \"http://127.0.0.1:41285/\",\n  \"followed_redirects\": false,\n  \"redirects\": [],\n  \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n  \"content_length\": 511,\n  \"technologies\": [],\n  \"security_headers\": {\n    \"Strict-Transport-Security\": \"MISSING\",\n    \"Content-Security-Policy\": \"MISSING\",\n    \"X-Frame-Options\": \"MISSING\",\n    \"X-Content-Type-Options\": \"MISSING\"\n  },\n  \"ssl\": {\n    \"error\": \"[Errno -2] Name or service not known\"\n  }\n}\n",
+   "tool_id": "advanced_domain_scanner_v2"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 186,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"target\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"security_headers\": {},\n  \"ssl_info\": {},\n  \"findings\": [],\n  \"errors\": [\n    \"DNS Resolution Failed: [Errno -3] Temporary failure in name resolution\"\n  ],\n  \"wordpress\": {},\n  \"cors_misconfig\": false\n}\n",
+   "tool_id": "advanced_scanner"
+  },
+  {
+   "argv": [
+    "--target",
+    "/tmp/arsenal-work",
+    "--type",
+    "dir"
+   ],
+   "duration_ms": 1017,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"api_key_leak_scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"/tmp/arsenal-work\",\n  \"status\": \"success\",\n  \"findings\": [\n    {\n      \"type\": \"AWS Access Key\",\n      \"value\": \"AKIAIOSFODNN7EXAMPLE\",\n      \"file\": \"/tmp/arsenal-work/sample.txt\"\n    }\n  ],\n  \"results\": {\n    \"total_findings\": 1,\n    \"error\": null\n  }\n}\n",
+   "tool_id": "api_key_leak"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1009,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"api_key_leak_scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": null,\n  \"status\": \"self-test\",\n  \"findings\": [],\n  \"results\": {\n    \"tests_passed\": 1,\n    \"tests_failed\": 2,\n    \"details\": [\n      {\n        \"test\": \"mask_key\",\n        \"status\": \"fail\"\n      },\n      {\n        \"test\": \"regex_detection\",\n        \"status\": \"fail\"\n      },\n      {\n        \"test\": \"env_scan\",\n        \"status\": \"pass\"\n      }\n    ]\n  }\n}\n",
+   "tool_id": "api_key_leak_v5"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 310,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "ERROR: DNS resolution failed for example.com: All nameservers failed to answer the query example.com. IN A: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"asn_mapper\",\n  \"version\": \"1.0\",\n  \"target\": \"example.com\",\n  \"status\": \"error\",\n  \"technologies\": [\n    \"dns\"\n  ],\n  \"findings\": [],\n  \"results\": {}\n}\n",
+   "tool_id": "asn_ip_range_mapper_given_domain_find_al"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1275,
+   "evidence": "{\"tool\": \"AzureBlobInspector\", \"version\": \"1.0.0\", \"target\": \"self-test\", \"status\": \"success\", \"findings\": [\"Self\\u2011test passed.\"], \"results\": {}}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"tool\": \"AzureBlobInspector\", \"version\": \"1.0.0\", \"target\": \"self-test\", \"status\": \"success\", \"findings\": [\"Self\\u2011test passed.\"], \"results\": {}}\n",
+   "tool_id": "azure_blob"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1291,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"azure_blob_tool\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"self-test passed\",\n  \"findings\": [\n    \"Self-test executed\"\n  ],\n  \"results\": {\n    \"list_containers\": [\n      \"test-container-1\",\n      \"test-container-2\"\n    ],\n    \"list_blobs\": [\n      \"blob1.txt\",\n      \"blob2.log\"\n    ],\n    \"public_access\": \"private\"\n  }\n}\n",
+   "tool_id": "azure_blob_v100"
+  },
+  {
+   "argv": [],
+   "duration_ms": 17,
+   "evidence": "{\"base64_payloads\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"base64_payloads\": []}\n",
+   "tool_id": "base64_payload_extractor"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 375,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "http://127.0.0.1:41285/\n",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"original_status\": 200,\n  \"original_length\": 511,\n  \"successful_bypasses\": [],\n  \"soft_bypasses\": [],\n  \"failed_count\": 0,\n  \"techniques_tried\": 0,\n  \"errors\": [],\n  \"note\": \"For authorized HackerOne/bug bounty targets only.\",\n  \"error\": \"Target returns 200. Bypass techniques apply only to 401/403/405.\",\n  \"bypass_achieved\": false\n}\n",
+   "tool_id": "bypass_403"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1021,
+   "evidence": "could not reach crt.sh",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\",\n    \"certspotter_error\": \"HTTPSConnectionPool(host='api.certspotter.com', port=443): Max retries exceeded with url: /v1/issuances?domain=example.com&include_subdomains=true&expand=dns_names (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\",\n    \"unique_subdomains\": 0\n  },\n  \"results\": {\n    \"crtsh\": [],\n    \"certspotter\": [],\n    \"subdomains\": []\n  }\n}\n",
+   "tool_id": "certificate_transparency"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 14872,
+   "evidence": "could not reach crt.sh",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "onnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:23:42,126 ERROR Request error for https://crt.sh/: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:23:50,127 ERROR Self\u2011test exception: Failed to fetch data from https://crt.sh/ after 3 attempts\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "certificate_transparency_v11"
+  },
+  {
+   "argv": [
+    "127.0.0.0/30"
+   ],
+   "duration_ms": 38,
+   "evidence": "{\"cidr\": \"127.0.0.0/30\", \"network_address\": \"127.0.0.0\", \"broadcast_address\": \"127.0.0.3\", \"total_hosts\": 4, \"usable_hosts\": 2, \"first_usable_ip\": \"127.0.0.1\", ",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"cidr\": \"127.0.0.0/30\", \"network_address\": \"127.0.0.0\", \"broadcast_address\": \"127.0.0.3\", \"total_hosts\": 4, \"usable_hosts\": 2, \"first_usable_ip\": \"127.0.0.1\", \"last_usable_ip\": \"127.0.0.2\"}",
+   "tool_id": "cidr_subnet_calc"
+  },
+  {
+   "argv": [
+    "127.0.0.0/30"
+   ],
+   "duration_ms": 38,
+   "evidence": "{\"cidr\": \"127.0.0.0/30\", \"network\": \"127.0.0.0\", \"netmask\": \"255.255.255.252\", \"broadcast\": \"127.0.0.3\", \"first_host\": \"127.0.0.1\", \"last_host\": \"127.0.0.2\", \"t",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"cidr\": \"127.0.0.0/30\", \"network\": \"127.0.0.0\", \"netmask\": \"255.255.255.252\", \"broadcast\": \"127.0.0.3\", \"first_host\": \"127.0.0.1\", \"last_host\": \"127.0.0.2\", \"total_hosts\": 2}\n",
+   "tool_id": "cidr_subnet_calculator"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 688,
+   "evidence": "could not reach example-com.s3.amazonaws.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    },\n    \"azure_storage_check\": {\n      \"error\": \"HTTPSConnectionPool(host='example.blob.core.windows.net', port=443): Max retries exceeded with url: /?restype=container&comp=list (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    }\n  }\n}\n",
+   "tool_id": "cloud_assets"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 714,
+   "evidence": "could not reach example.com.s3.amazonaws.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "   }\n    },\n    \"azure_blob\": {\n      \"example.com\": {\n        \"public\": null,\n        \"status_code\": null\n      },\n      \"example.comstorage\": {\n        \"public\": null,\n        \"status_code\": null\n      },\n      \"example.comaccount\": {\n        \"public\": null,\n        \"status_code\": null\n      }\n    },\n    \"gcp_storage\": {\n      \"example.com\": {\n        \"public\": null,\n        \"status_code\": null\n      },\n      \"example.com-data\": {\n        \"public\": null,\n        \"status_code\": null\n      },\n      \"example.com-static\": {\n        \"public\": null,\n        \"status_code\": null\n      }\n    }\n  }\n}\n",
+   "tool_id": "cloud_assets_v66"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 677,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"cloud-metadata-scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"success\",\n  \"findings\": [\n    \"self-test executed\"\n  ],\n  \"results\": {}\n}\n",
+   "tool_id": "cloud_metadata"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 4254,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"CloudMetaSSRF\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285\",\n  \"status\": \"no_metadata_exposed\",\n  \"technologies\": [],\n  \"findings\": [],\n  \"results\": {}\n}\n",
+   "tool_id": "cloud_metadata_ssrf_tester_aws_gcp_azure"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 2207,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"cloud-metadata-scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"success\",\n  \"findings\": [\n    \"self-test passed\"\n  ],\n  \"results\": {}\n}\n",
+   "tool_id": "cloud_metadata_v104"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 767,
+   "evidence": "could not reach 169.254.169.254",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "nError(\\\"HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n        }\n      }\n    },\n    \"azure\": {\n      \"status\": \"ok\",\n      \"findings\": {\n        \"error\": \"HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://169.254.169.254/metadata/instance?api-version=2021-02-01&api-version=2021-02-01 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n      }\n    }\n  }\n}\n",
+   "tool_id": "cloud_metadata_v4"
+  },
+  {
+   "argv": [],
+   "duration_ms": 402,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"url\": \"https://\",\n  \"cookies\": [],\n  \"error\": \"Invalid URL 'https://': No host supplied\"\n}\n",
+   "tool_id": "cookie_security_analyzer"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 25006,
+   "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+   "exit_code": null,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "crtsh"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 856,
+   "evidence": "{\"domain\": \"example.com\", \"subdomains\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"domain\": \"example.com\", \"subdomains\": []}\n",
+   "tool_id": "crtsh_subdomain_enumerator"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 180,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"csrf_scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"\",\n  \"status\": \"self-test passed\",\n  \"findings\": [],\n  \"results\": {\n    \"message\": \"Self-test passed\"\n  }\n}\n",
+   "tool_id": "csrf"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 3195,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "3 possible CSRF protection missing\",\n    \"No Set-Cookie header present\",\n    \"JSON endpoint does not differentiate token presence \\u2013 possible CSRF vulnerability\"\n  ],\n  \"results\": {\n    \"token_detection\": [\n      \"No CSRF token detected in HTML\"\n    ],\n    \"token_validation\": [\n      \"No observable difference between requests with/without token \\u2013 possible CSRF protection missing\"\n    ],\n    \"samesite_analysis\": [\n      \"No Set-Cookie header present\"\n    ],\n    \"json_endpoint\": [\n      \"JSON endpoint does not differentiate token presence \\u2013 possible CSRF vulnerability\"\n    ]\n  }\n}\n",
+   "tool_id": "csrf_tester_token_presence_token_validat"
+  },
+  {
+   "argv": [
+    "127.0.0.1",
+    "example.com"
+   ],
+   "duration_ms": 45,
+   "evidence": "{\"target\": \"127.0.0.1\", \"domain\": \"example.com\", \"result\": {\"status\": \"error\", \"reason\": \"[Errno 111] Connection refused\"}}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"target\": \"127.0.0.1\", \"domain\": \"example.com\", \"result\": {\"status\": \"error\", \"reason\": \"[Errno 111] Connection refused\"}}\n",
+   "tool_id": "dns_axfr_tester"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 2691,
+   "evidence": "error:  (needs a DNS resolver; there is none offline)",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"dns_recon_tool\",\n  \"version\": \"1.0\",\n  \"target\": \"example.com\",\n  \"status\": \"error\",\n  \"findings\": [],\n  \"results\": {}\n}\n",
+   "tool_id": "dns_records"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 5342,
+   "evidence": "{\"self_test\": \"passed\"}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"self_test\": \"passed\"}\n",
+   "tool_id": "dns_records_enumerator_a_aaaa_mx_txt_ns"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 2687,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "iled to answer the query example.com. IN NS: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n2026-12-16 20:23:32,226 ERROR No nameservers could be reached for example.com: All nameservers failed to answer the query example.com. IN TXT: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"dns_recon\",\n  \"version\": \"1.0.0\",\n  \"target\": \"example.com\",\n  \"status\": \"partial\",\n  \"findings\": [\n    \"A\",\n    \"AAAA\",\n    \"MX\",\n    \"NS\",\n    \"TXT\"\n  ],\n  \"results\": {},\n  \"errors\": {\n    \"A\": \"no_nameservers\",\n    \"AAAA\": \"no_nameservers\",\n    \"MX\": \"no_nameservers\",\n    \"NS\": \"no_nameservers\",\n    \"TXT\": \"no_nameservers\"\n  }\n}\n",
+   "tool_id": "dns_records_v3"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 21,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"domain\": \"example.com\",\n  \"error\": \"[Errno -3] Temporary failure in name resolution\",\n  \"status\": \"failed\"\n}\n",
+   "tool_id": "dns_resolver"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 261,
+   "evidence": "Traceback (most recent call last):",
+   "exit_code": 1,
+   "status": "broken",
+   "stderr_tail": "Traceback (most recent call last):\n  File \"<server>/data/scripts/domain_scanner.py\", line 142, in <module>\n    main()\n  File \"<server>/data/scripts/domain_scanner.py\", line 126, in main\n    proxy_url = args.proxy or sys.getenv(\"PROXY\")\nAttributeError: module 'sys' has no attribute 'getenv'\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "domain_scanner"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 173,
+   "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com\n{\n  \"domain\": \"example.com\",\n  \"ip_address\": null,\n  \"http_status\": null,\n  \"https_status\": null,\n  \"security_headers\": {},\n  \"server\": null,\n  \"error\": \"\u062a\u0639\u0630\u0631 \u062a\u062d\u0648\u064a\u0644 \u0627\u0644\u0646\u0637\u0627\u0642 \u0625\u0644\u0649 IP (Domain might not exist)\",\n  \"used_proxy\": \"\"\n}\n",
+   "tool_id": "domain_scanner_v2"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 108,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"EmailBreachOSINT\",\n  \"version\": \"1.0.0\",\n  \"target\": \"test@example.com\",\n  \"status\": \"no_findings\",\n  \"findings\": [],\n  \"results\": {\n    \"breaches\": [],\n    \"gravatar\": false,\n    \"emailrep\": {}\n  }\n}\n",
+   "tool_id": "email_breach"
+  },
+  {
+   "argv": [],
+   "evidence": "queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold",
+   "status": "untested",
+   "tool_id": "email_breach_aggregator_hibp_leakcheck_d"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 140,
+   "evidence": "could not reach haveibeenpwned.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "with url: /api/v2/breachedaccount/test%40example.com (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    ],\n    \"gravatar\": false,\n    \"mx_records\": [\n      \"MX lookup error: All nameservers failed to answer the query example.com. IN MX: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\"\n    ]\n  }\n}\n",
+   "tool_id": "email_breach_v421"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "duration_ms": 605,
+   "evidence": "{\"token\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"owner\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"spender\": \"0x52908400098527886E0F7030069857D2E41",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"token\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"owner\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"spender\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"allowance\": -1}\n",
+   "tool_id": "erc20_allowance_checker"
+  },
+  {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "duration_ms": 614,
+   "evidence": "could not reach cloudflare-eth.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"HTTPSConnectionPool(host='cloudflare-eth.com', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"}\n",
+   "tool_id": "erc20_approval_checker"
+  },
+  {
+   "argv": [
+    "ethereum",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "duration_ms": 93,
+   "evidence": "{\"chain\": \"ethereum\", \"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"valid\": false} (runs, but the EIP-55 check hashes with sha3_256 instead of keccak256, so every checksum verdict is wrong)",
+   "exit_code": 0,
+   "status": "broken",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"chain\": \"ethereum\", \"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"valid\": false}\n",
+   "tool_id": "eth_address_validator"
+  },
+  {
+   "argv": [],
+   "duration_ms": 81,
+   "evidence": "{\"address\": \"\", \"valid\": false, \"chains\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"address\": \"\", \"valid\": false, \"chains\": []}",
+   "tool_id": "evm_address_validator"
+  },
+  {
+   "argv": [],
+   "duration_ms": 100,
+   "evidence": "{\"address\": \"\", \"valid\": false}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"address\": \"\", \"valid\": false}\n",
+   "tool_id": "evm_wallet_validator"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/sample.txt"
+   ],
+   "duration_ms": 21,
+   "evidence": "[",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "[\n  {\n    \"file\": \"/tmp/arsenal-work/sample.txt\",\n    \"type\": \"unknown\"\n  }\n]",
+   "tool_id": "file_signature_verifier"
+  },
+  {
+   "argv": [],
+   "duration_ms": 826,
+   "evidence": "could not reach ethgasstation.info",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"}\n",
+   "tool_id": "gas_price_analyzer"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 112,
+   "evidence": "could not reach api.github.com",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "[!] Request error for https://api.github.com/repos/githubtraining/hellogitworld: HTTPSConnectionPool(host='api.github.com', port=443): Max retries exceeded with url: /repos/githubtraining/hellogitworld (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n[!] Self\u2011test failed: cannot access test repository.\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "github_secret_scanner_search_org_repos_f"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 136,
+   "evidence": "Traceback (most recent call last):",
+   "exit_code": 1,
+   "status": "broken",
+   "stderr_tail": "thub_secrets.py\", line 138, in main\n    test_res = self_test()\n  File \"<server>/data/scripts/github_secrets.py\", line 116, in self_test\n    valid, _ = validate_token(\"ghp_invalidtoken1234567890abcdef1234567890ab\")\n  File \"<server>/data/scripts/github_secrets.py\", line 101, in validate_token\n    resp = safe_request(\"GET\", url, headers=headers)\n  File \"<server>/data/scripts/github_secrets.py\", line 37, in safe_request\n    response = requests.request(method, url, headers=get_auth_headers(), timeout=15, **kwargs)\nTypeError: requests.api.request() got multiple values for keyword argument 'headers'\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "github_secrets"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 4112,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"gql_assessor\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285\",\n  \"status\": \"partial\",\n  \"technologies\": [\n    \"GraphQL\"\n  ],\n  \"findings\": [\n    \"No GraphQL endpoints discovered.\",\n    \"Introspection failed or returned no schema.\",\n    \"No mutations with `id` argument found; IDOR test skipped.\"\n  ],\n  \"results\": {\n    \"endpoints\": [],\n    \"introspection_schema\": null,\n    \"idor_findings\": []\n  }\n}\n",
+   "tool_id": "gql_assessor"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/graphql"
+   ],
+   "duration_ms": 1705,
+   "evidence": "Traceback (most recent call last):",
+   "exit_code": 1,
+   "status": "broken",
+   "stderr_tail": "Traceback (most recent call last):\n  File \"<server>/data/scripts/graphql_introspection.py\", line 207, in <module>\n    main()\n  File \"<server>/data/scripts/graphql_introspection.py\", line 194, in main\n    depth_result = test_query_depth(endpoint)\n  File \"<server>/data/scripts/graphql_introspection.py\", line 119, in test_query_depth\n    query = DEEP_QUERY_TEMPLATE.format(depth=depth)\nKeyError: '\"a'\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "graphql_introspection"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/graphql"
+   ],
+   "duration_ms": 1574,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"GraphQLIntrospector\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/graphql\",\n  \"status\": \"ok\",\n  \"findings\": {\n    \"introspection_enabled\": true\n  },\n  \"results\": {\n    \"deprecated_fields\": [],\n    \"deprecated_types\": [],\n    \"type_count\": 1\n  }\n}\n",
+   "tool_id": "graphql_introspection_v92"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/graphql"
+   ],
+   "duration_ms": 2093,
+   "evidence": "{\"tool\": \"GraphQLForge\", \"version\": \"1.0.0\", \"target\": \"http://127.0.0.1:41285/graphql\", \"status\": \"completed\", \"technologies\": [\"GraphQL\"], \"findings\": [], \"re",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"tool\": \"GraphQLForge\", \"version\": \"1.0.0\", \"target\": \"http://127.0.0.1:41285/graphql\", \"status\": \"completed\", \"technologies\": [\"GraphQL\"], \"findings\": [], \"results\": {\"field_suggestions\": [{\"type\": \"Query\", \"field\": \"user\"}]}}\n",
+   "tool_id": "graphql_security_scanner_introspection_f"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/sample.js"
+   ],
+   "duration_ms": 486,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"hardcoded-key-scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"/tmp/arsenal-work/sample.js\",\n  \"status\": \"success\",\n  \"findings\": [],\n  \"results\": {\n    \"total_findings\": 0\n  }\n}\n",
+   "tool_id": "hardcoded_keys"
+  },
+  {
+   "argv": [
+    "5d41402abc4b2a76b9719d911017c592"
+   ],
+   "duration_ms": 87,
+   "evidence": "{\"input\": \"5d41402abc4b2a76b9719d911017c592\", \"possible_algorithms\": [\"MD5\"]}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"input\": \"5d41402abc4b2a76b9719d911017c592\", \"possible_algorithms\": [\"MD5\"]}",
+   "tool_id": "hash_identifier"
+  },
+  {
+   "argv": [],
+   "duration_ms": 2500,
+   "evidence": "URL: {",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "http://127.0.0.1:41285/\n",
+   "stdout_tail": "\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 498\n    },\n    \"CONNECT\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 500\n    }\n  },\n  \"summary\": {\n    \"enabled_methods\": [\n      \"GET\",\n      \"POST\",\n      \"PUT\",\n      \"OPTIONS\"\n    ],\n    \"dangerous_methods\": [\n      \"PUT\"\n    ],\n    \"total_vulnerabilities\": 1,\n    \"risk_level\": \"\ud83d\udfe0 High\"\n  }\n}\n",
+   "tool_id": "http_methods_tester"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 428,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"url\": \"http://127.0.0.1:41285/\",\n  \"present_headers\": {},\n  \"missing_headers\": [\n    \"Content-Security-Policy\",\n    \"Strict-Transport-Security\",\n    \"X-Content-Type-Options\",\n    \"X-Frame-Options\",\n    \"X-XSS-Protection\",\n    \"Referrer-Policy\",\n    \"Permissions-Policy\"\n  ],\n  \"status_code\": 200\n}\n",
+   "tool_id": "http_security_header_scanner"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/",
+    "--self-test"
+   ],
+   "duration_ms": 116,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"idor_tester\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"self-test passed\",\n  \"findings\": [],\n  \"results\": {\n    \"self_test\": \"All self-tests passed\"\n  }\n}\n",
+   "tool_id": "idor_test"
+  },
+  {
+   "argv": [
+    "--target",
+    "http://127.0.0.1:41285/",
+    "--endpoint",
+    "api/users/",
+    "--ids",
+    "1,2"
+   ],
+   "duration_ms": 1142,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"idor_test_tool\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"error\": \"Failed to parse: '127.0.0.1:41285api' is not a valid host or port\",\n      \"url\": \"http://127.0.0.1:41285api/users/\",\n      \"id\": \"1\"\n    },\n    {\n      \"error\": \"Failed to parse: '127.0.0.1:41285api' is not a valid host or port\",\n      \"url\": \"http://127.0.0.1:41285api/users/\",\n      \"id\": \"2\"\n    }\n  ]\n}\n",
+   "tool_id": "idor_test_v82"
+  },
+  {
+   "argv": [],
+   "duration_ms": 830,
+   "evidence": "Error: contract address required. (reads contract source from a public chain explorer)",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "Error: contract address required.\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "integer_overflow"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/sample.sol",
+    "--self-test"
+   ],
+   "duration_ms": 852,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"IntOverflowScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"self-test\",\n  \"findings\": [],\n  \"results\": {\n    \"self_test_passed\": true\n  }\n}\n",
+   "tool_id": "integer_overflow_v62"
+  },
+  {
+   "argv": [
+    "127.0.0.1"
+   ],
+   "duration_ms": 107,
+   "evidence": "could not reach ip-api.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"}\n",
+   "tool_id": "ip_geolocation_lookup"
+  },
+  {
+   "argv": [
+    "::1"
+   ],
+   "duration_ms": 423,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"network\": \"::1/128\",\n  \"reachable\": []\n}\n",
+   "tool_id": "ipv6_http_scanner"
+  },
+  {
+   "argv": [
+    "::1/128",
+    "41285"
+   ],
+   "duration_ms": 22,
+   "evidence": "{\"41285\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"41285\": []}\n",
+   "tool_id": "ipv6_port_scanner"
+  },
+  {
+   "argv": [
+    "::1/128"
+   ],
+   "duration_ms": 111,
+   "evidence": "{\"responsive\": []}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"responsive\": []}\n",
+   "tool_id": "ipv6_range_scanner"
+  },
+  {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "duration_ms": 932,
+   "evidence": "{\"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"is_contract\": false, \"code\": \"\"} (asks a public chain API whether the address is a contract)",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"address\": \"0x52908400098527886E0F7030069857D2E4169EE7\", \"is_contract\": false, \"code\": \"\"}\n",
+   "tool_id": "is_contract_checker"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1010,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "nalyzer\",\n  \"version\": \"1.0.0\",\n  \"target\": \"eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMTIzNDU2Nzg5MCIsICJuYW1lIjogIkpvaG4gRG9lIiwgImlhdCI6IDE3OTc0NTI2MDUsICJleHAiOiAxNzk3NDUyOTA1fQ.JMHzbgMmJhU4lTSjswEjYS9NAytNupKPKKHGLTIJiWg\",\n  \"status\": \"success\",\n  \"findings\": [\n    \"Signature verification completed\",\n    \"Token expires in 300 seconds\"\n  ],\n  \"results\": {\n    \"header\": {\n      \"alg\": \"HS256\",\n      \"typ\": \"JWT\"\n    },\n    \"payload\": {\n      \"sub\": \"1234567890\",\n      \"name\": \"John Doe\",\n      \"iat\": 1797452605,\n      \"exp\": 1797452905\n    },\n    \"signature_verified\": true\n  }\n}\n",
+   "tool_id": "jwt_analysis"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1173,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 6 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  return self._jws.encode(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 6 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"jwt-analyzer\",\n  \"version\": \"1.0.0\",\n  \"target\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.XbPfbIHMI6arZ3Y922BhjWgQzWXcXNrz0ogtVhfEd2o\",\n  \"status\": \"success\",\n  \"findings\": [],\n  \"results\": {\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"HS256\",\n        \"typ\": \"JWT\"\n      },\n      \"payload\": {\n        \"sub\": \"1234567890\",\n        \"name\": \"John Doe\",\n        \"iat\": 1516239022\n      }\n    },\n    \"verification_method\": \"secret\",\n    \"signature_verified\": true\n  }\n}\n",
+   "tool_id": "jwt_analysis_v58"
+  },
+  {
+   "argv": [],
+   "duration_ms": 93,
+   "evidence": "{\"header\": {\"alg\": \"HS256\", \"typ\": \"JWT\"}, \"payload\": {\"sub\": \"1234567890\", \"name\": \"John Doe\", \"iat\": 1516239022}, \"signature_valid\": null}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\n",
+   "stdout_tail": "{\"header\": {\"alg\": \"HS256\", \"typ\": \"JWT\"}, \"payload\": {\"sub\": \"1234567890\", \"name\": \"John Doe\", \"iat\": 1516239022}, \"signature_valid\": null}\n",
+   "tool_id": "jwt_decoder"
+  },
+  {
+   "argv": [
+    "--token",
+    "/tmp/arsenal-work/token.jwt",
+    "--self-test"
+   ],
+   "duration_ms": 785,
+   "evidence": "All self\u2011tests passed.",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "ed length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  return self._jws.encode(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 11 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 5 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n",
+   "stdin": "",
+   "stdout_tail": "All self\u2011tests passed.\n",
+   "tool_id": "jwt_forge"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1108,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "th of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 6 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"jwt_tester\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"completed\",\n  \"technologies\": [\n    \"JWT\",\n    \"HS256\",\n    \"RS256\"\n  ],\n  \"findings\": [\n    \"Self\u2011test: correctly detected 'none' algorithm.\",\n    \"Self\u2011test: brute\u2011force successfully recovered secret.\"\n  ],\n  \"results\": {\n    \"confusion_self_test\": {\n      \"success\": false,\n      \"details\": \"No algorithm confusion detected.\"\n    }\n  }\n}\n",
+   "tool_id": "jwt_tester"
+  },
+  {
+   "argv": [
+    "password"
+   ],
+   "duration_ms": 140,
+   "evidence": "could not reach api.pwnedpasswords.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "[LEAK] Checking: password = password\n[LEAK] Checking password hash (prefix=5B...)\n",
+   "stdin": "",
+   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"35aafba62cd558b7\"\n}\n",
+   "tool_id": "leak_monitor"
+  },
+  {
+   "argv": [
+    "password"
+   ],
+   "duration_ms": 140,
+   "evidence": "could not reach api.pwnedpasswords.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "[LEAK] Checking: password = password\n[LEAK] Checking password hash (prefix=5B...)\n",
+   "stdin": "",
+   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"b9cccfd1ff52c3fe\"\n}\n",
+   "tool_id": "leak_monitor_v2"
+  },
+  {
+   "argv": [],
+   "evidence": "needs a real Office document; none can be built offline",
+   "status": "untested",
+   "tool_id": "macro_extraction"
+  },
+  {
+   "argv": [],
+   "evidence": "needs a real Office document; none can be built offline",
+   "status": "untested",
+   "tool_id": "macro_extraction_v533"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/sample.bin"
+   ],
+   "duration_ms": 37,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "[MAL] Analyzing /tmp/arsenal-work/sample.bin...\n[MAL] Done. Risk: \ud83d\udfe2 Low (0/100)\n",
+   "stdin": "",
+   "stdout_tail": "c178379601895042f4e27b\",\n    \"sha1\": \"c25dcc10b43ef0b2c2c47f7dca18f3c85969434a\",\n    \"sha256\": \"9f1ed92aaad95ae211e9cf50874d40f0777e33e4dc25f9464d9a75c634ffbaaa\"\n  },\n  \"pe_info\": {},\n  \"signatures\": {\n    \"matches\": [],\n    \"count\": 0\n  },\n  \"strings\": {\n    \"urls\": [],\n    \"ips\": [],\n    \"commands\": [],\n    \"registry_keys\": []\n  },\n  \"capabilities\": {\n    \"pefile\": true\n  },\n  \"is_system_file\": false,\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Low\",\n    \"findings\": [],\n    \"api_analysis\": {\n      \"score\": 0,\n      \"findings\": [],\n      \"critical_count\": 0,\n      \"high_count\": 0\n    }\n  }\n}\n",
+   "tool_id": "malware_analyzer"
+  },
+  {
+   "argv": [],
+   "duration_ms": 20,
+   "evidence": "Text: {",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "test\n",
+   "stdout_tail": "Text: {\n  \"input\": \"test\",\n  \"input_length\": 4,\n  \"detected\": [],\n  \"decoded\": {},\n  \"hash_identified\": null,\n  \"note\": \"No encoding detected. May be plaintext or unsupported format.\"\n}\n",
+   "tool_id": "multi_decoder_v2"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 3691,
+   "evidence": "....",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "....\n----------------------------------------------------------------------\nRan 4 tests in 3.030s\n\nOK\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "oauth_2_0_misconfig_tester_redirect_uri"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 1727,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"OAuthMisconfigScanner\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [\n    \"Failed to discover OAuth/OpenID configuration.\"\n  ],\n  \"results\": {\n    \"discovered_configuration\": {}\n  }\n}\n",
+   "tool_id": "oauth_misconfig"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 631,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "nt\",\n      \"vulnerable\": false\n    },\n    {\n      \"description\": \"Self-test client info endpoint\",\n      \"vulnerable\": false\n    },\n    {\n      \"description\": \"Self-test introspection endpoint\",\n      \"vulnerable\": false\n    },\n    {\n      \"description\": \"Self-test open redirect\",\n      \"vulnerable\": false\n    }\n  ],\n  \"results\": {\n    \"check_token_endpoint\": {\n      \"status_code\": 401\n    },\n    \"check_client_info_endpoint\": {\n      \"status_code\": 401\n    },\n    \"check_introspection_endpoint\": {\n      \"status_code\": 401\n    },\n    \"check_open_redirect\": {\n      \"status_code\": 400\n    }\n  }\n}\n",
+   "tool_id": "oauth_misconfig_v112"
+  },
+  {
+   "argv": [
+    "-u",
+    "http://127.0.0.1:41285/",
+    "--self-test"
+   ],
+   "duration_ms": 613,
+   "evidence": "could not reach httpbin.org",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"OpenRedirectScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"https://httpbin.org/redirect-to\",\n  \"status\": \"self-test\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"target\": \"https://httpbin.org/redirect-to\",\n      \"findings\": []\n    }\n  ]\n}\n",
+   "tool_id": "open_redirect"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 200,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"OpenRedirectAdvanced\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"no_redirect_params_found\",\n  \"technologies\": [],\n  \"findings\": [],\n  \"results\": \"completed\"\n}\n",
+   "tool_id": "open_redirect_advanced_30_bypass_payload"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 364,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"vulnerable_payloads\": [],\n  \"checked\": 0\n}\n",
+   "tool_id": "open_redirect_checker"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 5372,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"OpenRedirectScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": {\n    \"tested_parameters\": 10,\n    \"vulnerable_parameters\": 0,\n    \"exceptions\": 0\n  }\n}\n",
+   "tool_id": "open_redirect_v1"
+  },
+  {
+   "argv": [
+    "5d41402abc4b2a76b9719d911017c592"
+   ],
+   "duration_ms": 1561,
+   "evidence": "Target: 5d41402abc4b2a76b9719d911017c592",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "Target: 5d41402abc4b2a76b9719d911017c592\nStatus: identified\nDescription: MD5\nHashcat Mode: 0\nEntropy (bits): 165.44\nSuggested Command: hashcat -m 0 -a 0 -o cracked.txt 5d41402abc4b2a76b9719d911017c592 rockyou.txt\n----------------------------------------\n",
+   "tool_id": "password_hash_identifier_hashcat_hash_mo"
+  },
+  {
+   "argv": [],
+   "duration_ms": 18,
+   "evidence": "{\"score\": 0, \"feedback\": [\"\u0627\u0644\u0637\u0648\u0644 \u0642\u0635\u064a\u0631\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0646\u0648\u0627\u0639 \u0645\u062e\u062a\u0644\u0641\u0629 \u0645\u0646 \u0627\u0644\u0623\u062d\u0631\u0641\"]}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"score\": 0, \"feedback\": [\"\u0627\u0644\u0637\u0648\u0644 \u0642\u0635\u064a\u0631\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0646\u0648\u0627\u0639 \u0645\u062e\u062a\u0644\u0641\u0629 \u0645\u0646 \u0627\u0644\u0623\u062d\u0631\u0641\"]}",
+   "tool_id": "password_strength_analyzer"
+  },
+  {
+   "argv": [],
+   "evidence": "needs a real PE binary; none can be built offline",
+   "status": "untested",
+   "tool_id": "pe_analysis"
+  },
+  {
+   "argv": [],
+   "evidence": "needs a real PE binary; none can be built offline",
+   "status": "untested",
+   "tool_id": "pe_analysis_v17"
+  },
+  {
+   "argv": [],
+   "evidence": "needs a real PE binary; none can be built offline",
+   "status": "untested",
+   "tool_id": "pe_analysis_v96"
+  },
+  {
+   "argv": [],
+   "evidence": "needs a real PE binary; the repo has no sample and one cannot be built offline",
+   "status": "untested",
+   "tool_id": "pe_file_analyzer_imports_exports_section"
+  },
+  {
+   "argv": [],
+   "duration_ms": 108,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "example.com\n",
+   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Safe\",\n    \"issues\": []\n  }\n}\n",
+   "tool_id": "port_scanner"
+  },
+  {
+   "argv": [],
+   "duration_ms": 110,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "example.com\n",
+   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Safe\",\n    \"issues\": []\n  }\n}\n",
+   "tool_id": "port_scanner_v4"
+  },
+  {
+   "argv": [],
+   "duration_ms": 107,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "example.com\n",
+   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Safe\",\n    \"issues\": []\n  }\n}\n",
+   "tool_id": "port_scanner_v41_final"
+  },
+  {
+   "argv": [
+    "correct-horse-battery"
+   ],
+   "duration_ms": 22,
+   "evidence": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u062d\u0631\u0641 \u0643\u0628\u064a\u0631\u0629\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0631\u0642\u0627\u0645\"]}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u062d\u0631\u0641 \u0643\u0628\u064a\u0631\u0629\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0631\u0642\u0627\u0645\"]}",
+   "tool_id": "pwd_strength_analyzer"
+  },
+  {
+   "argv": [
+    "--password",
+    "correct-horse-battery"
+   ],
+   "duration_ms": 29,
+   "evidence": "{\"length\": 21, \"unique_chars\": 11, \"entropy_bits\": 123.02, \"guesses_log10\": 37.03, \"score\": 96, \"score_0_4\": 3, \"strength\": \"very strong\", \"crack_times\": {\"onli",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"length\": 21, \"unique_chars\": 11, \"entropy_bits\": 123.02, \"guesses_log10\": 37.03, \"score\": 96, \"score_0_4\": 3, \"strength\": \"very strong\", \"crack_times\": {\"online_throttled\": \"1.71e+26 centurys\", \"online_unthrottled\": \"1.71e+23 centurys\", \"offline_slow_hash\": \"1.71e+23 centurys\", \"offline_fast_hash\": \"1.71e+17 centurys\"}, \"patterns\": [], \"suggestions\": [\"\u0623\u0636\u0641 \u0623\u062d\u0631\u0641\u0627\u064b \u0643\u0628\u064a\u0631\u0629\", \"\u0623\u0636\u0641 \u0623\u0631\u0642\u0627\u0645\u0627\u064b\"]}\n",
+   "tool_id": "pwd_strength_analyzer1"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 944,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"ReentrancyScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"0x0000000000000000000000000000000000000000\",\n  \"status\": \"self-test\",\n  \"findings\": [\n    {\n      \"function\": \"fallback()\",\n      \"issue\": \"Potential reentrancy: state update after external call\",\n      \"call\": \".call(\"\n    }\n  ],\n  \"results\": {\n    \"source_findings\": 1,\n    \"bytecode_findings\": 0,\n    \"note\": \"Self-test completed with mock data.\"\n  }\n}\n",
+   "tool_id": "reentrancy"
+  },
+  {
+   "argv": [],
+   "duration_ms": 150,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"contract_analysis\": {\n    \"reentrancy_warnings\": [],\n    \"total_warnings\": 0\n  }\n}\n",
+   "tool_id": "reentrancy_detector"
+  },
+  {
+   "argv": [],
+   "duration_ms": 914,
+   "evidence": "\u0627\u0633\u062a\u062e\u062f\u0627\u0645: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
+   "exit_code": 1,
+   "status": "needs_credential",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"\\u0627\\u0633\\u062a\\u062e\\u062f\\u0627\\u0645: python reentrancy_scanner.py <contract_address> <etherscan_api_key>\"}\n",
+   "tool_id": "reentrancy_scanner"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 963,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"ReentrancyScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": {\n    \"source_length\": 369,\n    \"function_count\": 1\n  }\n}\n",
+   "tool_id": "reentrancy_v88"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 6357,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"ForgeAPI-Fuzzer\",\n  \"version\": \"1.0\",\n  \"target\": \"http://127.0.0.1:50187\",\n  \"status\": \"completed\",\n  \"technologies\": [],\n  \"findings\": {},\n  \"results\": {\n    \"endpoints\": [\n      \"http://127.0.0.1:50187/public\"\n    ],\n    \"methods\": {\n      \"http://127.0.0.1:50187/public\": [\n        \"GET\"\n      ]\n    }\n  }\n}\n",
+   "tool_id": "rest_api_fuzzer_endpoint_discovery_metho"
+  },
+  {
+   "argv": [
+    "--bucket",
+    "arsenal-test-bucket"
+   ],
+   "duration_ms": 916,
+   "evidence": "error:  (boto3 has no AWS credentials here; it lists buckets through the AWS API)",
+   "exit_code": 0,
+   "status": "needs_credential",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"s3sec\",\n  \"version\": \"1.0.0\",\n  \"target\": \"arsenal-test-bucket\",\n  \"status\": \"error\",\n  \"findings\": [\n    \"No operation specified\"\n  ],\n  \"results\": {}\n}\n",
+   "tool_id": "s3_buckets"
+  },
+  {
+   "argv": [
+    "--target",
+    "arsenal-test-bucket"
+   ],
+   "duration_ms": 952,
+   "evidence": "failed:  (boto3 has no AWS credentials here)",
+   "exit_code": 1,
+   "status": "needs_credential",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"s3_inspector\",\n  \"version\": \"1.0.0\",\n  \"target\": \"arsenal-test-bucket\",\n  \"status\": \"failed\",\n  \"findings\": {},\n  \"results\": {\n    \"error\": \"Failed to connect to proxy URL: \\\"http://127.0.0.1:9\\\"\"\n  }\n}\n",
+   "tool_id": "s3_buckets_v12"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 911,
+   "evidence": "{",
+   "exit_code": 1,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"s3_audit_tool\",\n  \"version\": \"1.0\",\n  \"target\": \"self-test\",\n  \"status\": \"failure\",\n  \"findings\": [\n    \"self-test failed: Failed to connect to proxy URL: \\\"http://127.0.0.1:9\\\"\"\n  ],\n  \"results\": {}\n}\n",
+   "tool_id": "s3_buckets_v84"
+  },
+  {
+   "argv": [
+    "--source",
+    "/tmp/arsenal-work/sample.sol",
+    "--self-test"
+   ],
+   "duration_ms": 392,
+   "evidence": "{",
+   "exit_code": 1,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "overflow/underflow\"\n    },\n    {\n      \"type\": \"integer_overflow\",\n      \"line\": 0,\n      \"description\": \"SafeMath not used in Solidity <0.8\"\n    },\n    {\n      \"type\": \"access_control\",\n      \"line\": 5,\n      \"description\": \"Function 'withdraw' may be missing access restriction\"\n    },\n    {\n      \"type\": \"access_control\",\n      \"line\": 10,\n      \"description\": \"Function 'add' may be missing access restriction\"\n    },\n    {\n      \"type\": \"access_control\",\n      \"line\": 15,\n      \"description\": \"Function 'open' may be missing access restriction\"\n    }\n  ],\n  \"results\": \"self-test completed\"\n}\n",
+   "tool_id": "smart_contract_scanner_reentrancy_intege"
+  },
+  {
+   "argv": [
+    "127.0.0.1",
+    "public"
+   ],
+   "duration_ms": 2043,
+   "evidence": "{\"target\": \"127.0.0.1\", \"valid_communities\": [], \"tested\": 1}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"target\": \"127.0.0.1\", \"valid_communities\": [], \"tested\": 1}\n",
+   "tool_id": "snmp_community_tester"
+  },
+  {
+   "argv": [
+    "testuser"
+   ],
+   "duration_ms": 1795,
+   "evidence": "could not reach api.github.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "roxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n      }\n    ],\n    \"followers\": [\n      {\n        \"status\": \"error\",\n        \"detail\": \"HTTPSConnectionPool(host='api.github.com', port=443): Max retries exceeded with url: /users/testuser/followers?per_page=5 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n      }\n    ]\n  }\n}\n",
+   "tool_id": "social_media"
+  },
+  {
+   "argv": [
+    "testuser"
+   ],
+   "duration_ms": 122,
+   "evidence": "could not reach github.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "testuser)\nsoundcloud: Not found (URL: https://soundcloud.com/testuser)\nstackexchange: Not found (URL: https://stackexchange.com/users/testuser)\ngitlab: Not found (URL: https://gitlab.com/testuser)\nbitbucket: Not found (URL: https://bitbucket.org/testuser)\ndribbble: Not found (URL: https://dribbble.com/testuser)\nbehance: Not found (URL: https://www.behance.net/testuser)\nflickr: Not found (URL: https://www.flickr.com/people/testuser)\ndeviantart: Not found (URL: https://testuser.deviantart.com)\nvk: Not found (URL: https://vk.com/testuser)\ntiktok: Not found (URL: https://www.tiktok.com/@testuser)\n",
+   "tool_id": "social_media_osint_username_enumeration"
+  },
+  {
+   "argv": [
+    "testuser"
+   ],
+   "duration_ms": 617,
+   "evidence": "could not reach twitter.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "testuser/?__a=1 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:23:33,247 ERROR Request error for https://www.reddit.com/user/testuser/about.json: HTTPSConnectionPool(host='www.reddit.com', port=443): Max retries exceeded with url: /user/testuser/about.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SocialMediaOSINT\",\n  \"version\": \"1.0.0\",\n  \"target\": \"testuser\",\n  \"status\": \"no_data\",\n  \"findings\": [],\n  \"results\": {},\n  \"early_warnings\": [\n    \"Multiple request exceptions\"\n  ]\n}\n",
+   "tool_id": "social_media_v17"
+  },
+  {
+   "argv": [
+    "-t",
+    "testuser"
+   ],
+   "duration_ms": 409,
+   "evidence": "could not reach cdn.syndication.twimg.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "Max retries exceeded with url: /testuser/?__a=1&__d=dis (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    },\n    \"reddit\": {\n      \"error\": \"HTTPSConnectionPool(host='www.reddit.com', port=443): Max retries exceeded with url: /user/testuser/about.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    }\n  }\n}\n",
+   "tool_id": "social_media_v74"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/search?q=test"
+   ],
+   "duration_ms": 7721,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SQLiScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/search?q=test\",\n  \"status\": \"vulnerable\",\n  \"technologies\": [\n    \"SQL Injection\"\n  ],\n  \"findings\": [\n    {\n      \"parameter\": \"q\",\n      \"technique\": \"boolean\",\n      \"payload\": \"\\t\\t0x27\\t\\tand\\t1=1--\",\n      \"difference\": \"response differs from baseline\"\n    },\n    {\n      \"parameter\": \"q\",\n      \"technique\": \"boolean\",\n      \"payload\": \"  0x27 ANd\\t\\t1=0--\",\n      \"difference\": \"response differs from baseline\"\n    }\n  ],\n  \"results\": {\n    \"tested_parameters\": [\n      \"q\"\n    ]\n  }\n}\n",
+   "tool_id": "sql_injection_error_based_time_based_boo"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/search?q=test"
+   ],
+   "duration_ms": 2123,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "vulnerable\": false,\n      \"details\": \"\",\n      \"url\": \"http://127.0.0.1:41285/search?q=test&id=%27\"\n    },\n    {\n      \"type\": \"boolean-based\",\n      \"vulnerable\": false,\n      \"details\": \"\",\n      \"true_url\": \"http://127.0.0.1:41285/search?q=test&id=1+AND+1%3D1\",\n      \"false_url\": \"http://127.0.0.1:41285/search?q=test&id=1+AND+1%3D2\"\n    },\n    {\n      \"type\": \"time-based\",\n      \"vulnerable\": false,\n      \"details\": \"Response time 0.50s\",\n      \"url\": \"http://127.0.0.1:41285/search?q=test&id=1%3B+SELECT+IF%281%3D1%2C+SLEEP%285%29%2C+0%29--+\",\n      \"elapsed\": 0.5018839836120605\n    }\n  ]\n}\n",
+   "tool_id": "sqli"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/search?q=test"
+   ],
+   "duration_ms": 4180,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "\n      \"`\": {\n        \"status_code\": 200,\n        \"error_detected\": false\n      },\n      \" OR 1=1--\": {\n        \"status_code\": 200,\n        \"error_detected\": false\n      },\n      \" OR '1'='1'--\": {\n        \"status_code\": 200,\n        \"error_detected\": false\n      }\n    },\n    \"boolean_based\": {\n      \"true_payload\": {\n        \"status_code\": 200,\n        \"length\": 72\n      },\n      \"false_payload\": {\n        \"status_code\": 200,\n        \"length\": 72\n      }\n    },\n    \"time_based\": {\n      \"payload\": \" AND IF(1=1,SLEEP(5),0)--\",\n      \"elapsed_seconds\": 0.5,\n      \"status_code\": 200\n    }\n  }\n}\n",
+   "tool_id": "sqli_v343"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 3677,
+   "evidence": "could not reach 169.254.169.254",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "target</h1>\\n<form action=\\\"/search\\\" method=\\\"get\\\"><input name=\\\"q\\\" value=\\\"\\\"><i\"\n      }\n    },\n    {\n      \"type\": \"open_redirect\",\n      \"payload\": \"https://example.com/redirected\",\n      \"url\": \"http://127.0.0.1:41285/?url=https%3A%2F%2Fexample.com%2Fredirected\",\n      \"response\": {\n        \"status_code\": 200,\n        \"length\": 511,\n        \"content\": \"<!doctype html>\\n<html><head><title>Arsenal test target</title>\\n<script src=\\\"/static/app.js\\\"></script></head>\\n<body>\\n<h1>Test target</h1>\\n<form action=\\\"/search\\\" method=\\\"get\\\"><input name=\\\"q\\\" value=\\\"\\\"><i\"\n      }\n    }\n  ]\n}\n",
+   "tool_id": "ssrf"
+  },
+  {
+   "argv": [
+    "--url",
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 2139,
+   "evidence": "could not reach 169.254.169.254",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": ": \"http://127.0.0.1:41285/?url=http://169.254.169.254\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    },\n    {\n      \"payload\": \"http://[::1]\",\n      \"url\": \"http://127.0.0.1:41285/?url=http://[::1]\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    },\n    {\n      \"payload\": \"http://localhost\",\n      \"url\": \"http://127.0.0.1:41285/?url=http://localhost\",\n      \"http_status\": 200,\n      \"response_length\": 511,\n      \"error\": null,\n      \"potential_vuln\": true\n    }\n  ]\n}\n",
+   "tool_id": "ssrf_v7"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 814,
+   "evidence": "could not reach web.archive.org",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"domain\": \"example.com\",\n  \"subdomains\": {\n    \"error\": \"HTTPSConnectionPool(host='web.archive.org', port=443): Max retries exceeded with url: /cdx/search/cdx?url=*.example.com/*&output=json&fl=original&collapse=urlkey (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n  }\n}\n",
+   "tool_id": "subdomain_archive_fetcher"
+  },
+  {
+   "argv": [],
+   "duration_ms": 9622,
+   "evidence": "could not reach crt.sh",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "example.com\n",
+   "stdout_tail": "Domain: {\n  \"domain\": \"example.com\",\n  \"source\": \"crt.sh\",\n  \"count\": 0,\n  \"live_count\": 0,\n  \"subdomains\": [],\n  \"live_subdomains\": [],\n  \"error\": \"HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=%25.example.com&out\"\n}\n",
+   "tool_id": "subdomain_enum"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 8193,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SubEnum\",\n  \"version\": \"1.0.0\",\n  \"target\": \"example.com\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": {\n    \"brute_force\": [],\n    \"crt_sh\": [],\n    \"zone_transfer\": []\n  }\n}\n",
+   "tool_id": "subdomain_enumeration"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 8668,
+   "evidence": "could not reach crt.sh",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "=443): Max retries exceeded with url: /?q=%25.example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\",\n    \"zone_transfer_error\": \"Zone\u2011transfer enumeration failed: All nameservers failed to answer the query example.com. IN NS: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\"\n  }\n}\n",
+   "tool_id": "subdomain_enumeration_v2"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 6889,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"PySubEnum\",\n  \"version\": \"1.0.0\",\n  \"target\": \"example.com\",\n  \"status\": \"self-test completed\",\n  \"findings\": [],\n  \"results\": {\n    \"brute_force\": [],\n    \"crtsh\": [],\n    \"zone_transfer\": []\n  }\n}\n",
+   "tool_id": "subdomain_enumeration_v70"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 678,
+   "evidence": "{ (queries crt.sh)",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SubDomainCT\",\n  \"version\": \"1.0\",\n  \"target\": \"example.com\",\n  \"status\": \"complete\",\n  \"technologies\": [],\n  \"findings\": {\n    \"crtsh\": [],\n    \"otx\": [],\n    \"urlscan\": [],\n    \"live\": {}\n  },\n  \"results\": {\n    \"total_subdomains\": 0,\n    \"live_subdomains\": 0\n  }\n}\n",
+   "tool_id": "subdomain_finder_via_certificate_transpa"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 800,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SubTakeoverScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"completed\",\n  \"findings\": {\n    \"potential_takeover\": []\n  },\n  \"results\": [\n    {\n      \"subdomain\": \"example.com\",\n      \"cname_findings\": [],\n      \"http_findings\": [],\n      \"http_status\": null\n    },\n    {\n      \"subdomain\": \"nonexistent.invalid\",\n      \"cname_findings\": [],\n      \"http_findings\": [],\n      \"http_status\": null\n    }\n  ]\n}\n",
+   "tool_id": "subdomain_takeover"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 4794,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"TakeoverDetect\",\n  \"version\": \"1.0.0\",\n  \"target\": \"example.com\",\n  \"status\": \"completed\",\n  \"technologies\": [],\n  \"findings\": 0,\n  \"results\": []\n}\n",
+   "tool_id": "subdomain_takeover_dangling_cname_s3_her"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1062,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SubTakeoverScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": null,\n  \"status\": \"self_test_passed\",\n  \"findings\": [],\n  \"warnings\": [],\n  \"results\": {}\n}\n",
+   "tool_id": "subdomain_takeover_v0"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1584,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"SubTakeoverDetect\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"success\",\n  \"findings\": [],\n  \"results\": {\n    \"dns\": {\n      \"aliases\": [],\n      \"ips\": []\n    },\n    \"http\": {\n      \"status_code\": null,\n      \"has_content\": false\n    },\n    \"fingerprint\": []\n  }\n}\n",
+   "tool_id": "subdomain_takeover_v78"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 25003,
+   "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+   "exit_code": null,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "subenum"
+  },
+  {
+   "argv": [
+    "example.com"
+   ],
+   "duration_ms": 25004,
+   "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+   "exit_code": null,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "subenum1"
+  },
+  {
+   "argv": [
+    "127.0.0.1",
+    "--ports",
+    "41285"
+   ],
+   "duration_ms": 33,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "[*] Scanning 127.0.0.1 (127.0.0.1) - 1 ports\n",
+   "stdin": "",
+   "stdout_tail": "{\n  \"target\": \"127.0.0.1\",\n  \"ip\": \"127.0.0.1\",\n  \"scanned_ports\": 1,\n  \"open_count\": 1,\n  \"open_ports\": [\n    {\n      \"port\": 41285,\n      \"service\": \"unknown\",\n      \"state\": \"open\"\n    }\n  ]\n}\n",
+   "tool_id": "tcp_connect_scanner"
+  },
+  {
+   "argv": [
+    "127.0.0.0/30",
+    "41285"
+   ],
+   "duration_ms": 21,
+   "evidence": "{\"open\": [\"127.0.0.1\"], \"closed\": [\"127.0.0.2\"]}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"open\": [\"127.0.0.1\"], \"closed\": [\"127.0.0.2\"]}\n",
+   "tool_id": "tcp_port_scanner"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 3579,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "<server>/data/scripts/tls_analysis.py:53: DeprecationWarning: ssl.TLSVersion.SSLv3 is deprecated\n  context.minimum_version = version\n<server>/data/scripts/tls_analysis.py:54: DeprecationWarning: ssl.TLSVersion.SSLv3 is deprecated\n  context.maximum_version = version\n<server>/data/scripts/tls_analysis.py:53: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  context.minimum_version = version\n<server>/data/scripts/tls_analysis.py:54: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  context.maximum_version = version\n",
+   "stdin": "",
+   "stdout_tail": "ol\": \"tls_analyzer\",\n  \"version\": \"1.0.0\",\n  \"target\": \"www.google.com:443\",\n  \"status\": \"partial_failure\",\n  \"findings\": [\n    \"Failed to retrieve certificate.\",\n    \"No TLS versions succeeded.\",\n    \"Cipher suite enumeration encountered errors.\",\n    \"HTTP HEAD request failed.\"\n  ],\n  \"results\": {\n    \"certificate\": {\n      \"error\": \"[Errno -3] Temporary failure in name resolution\"\n    },\n    \"supported_tls_versions\": [],\n    \"cipher_suites\": [\n      \"error: [Errno -3] Temporary failure in name resolution\"\n    ],\n    \"http_head\": {\n      \"error\": \"[Errno 111] Connection refused\"\n    }\n  }\n}\n",
+   "tool_id": "tls_analysis"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 4088,
+   "evidence": "could not resolve the name it needs",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "s deprecated\n  ctx.minimum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:77: DeprecationWarning: ssl.TLSVersion.SSLv3 is deprecated\n  ctx.maximum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:76: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  ctx.minimum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:77: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  ctx.maximum_version = version\nSelf\u2011test encountered an error: [Errno -3] Temporary failure in name resolution\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "tls_ssl_analyzer_cert_chain_cipher_suite"
+  },
+  {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "duration_ms": 945,
+   "evidence": "error: unsupported hash type keccak256",
+   "exit_code": 1,
+   "status": "broken",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"unsupported hash type keccak256\"}\n",
+   "tool_id": "token_allowance_checker"
+  },
+  {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "duration_ms": 976,
+   "evidence": "could not reach cloudflare-eth.com",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"error\": \"HTTPSConnectionPool(host='cloudflare-eth.com', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"}\n",
+   "tool_id": "token_approval_checker"
+  },
+  {
+   "argv": [],
+   "duration_ms": 17,
+   "evidence": "Path: {",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "/tmp/arsenal-work/sample.txt\n",
+   "stdout_tail": "Path: {\n  \"file\": \"/tmp/arsenal-work/sample.txt\",\n  \"count\": 0,\n  \"urls\": []\n}\n",
+   "tool_id": "url_extractor"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 2419,
+   "evidence": "could not reach api.etherscan.io",
+   "exit_code": 1,
+   "status": "needs_network",
+   "stderr_tail": "SConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\nERROR: GET request failed for https://api.etherscan.io/api: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module=account&action=txlist&address=0x742d35Cc6634C0532925a3b844Bc454e4438f44e&startblock=0&endblock=99999999&sort=desc&apikey=YourEtherscanAPIKey (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "wallet_activity_tracker_transactions_tok"
+  },
+  {
+   "argv": [],
+   "duration_ms": 1931,
+   "evidence": "{\"address\": \"\", \"valid\": false, \"checksum_correct\": false, \"checksummed\": null, \"checksum_verified\": true}",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"address\": \"\", \"valid\": false, \"checksum_correct\": false, \"checksummed\": null, \"checksum_verified\": true}\n",
+   "tool_id": "wallet_address_validator"
+  },
+  {
+   "argv": [],
+   "duration_ms": 133,
+   "evidence": "Address: {",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "127.0.0.1\n",
+   "stdout_tail": "Address: {\n  \"address\": \"127.0.0.1\",\n  \"valid\": false,\n  \"chain\": null\n}\n",
+   "tool_id": "wallet_validator"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 2011,
+   "evidence": "[OK] selector = 0xdd62ed3e",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "[OK] selector = 0xdd62ed3e\n[OK] calldata\n[OK] decode_uint256\n",
+   "tool_id": "wallte"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 987,
+   "evidence": "Self\u2011test failed: status is error",
+   "exit_code": 1,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "Self\u2011test failed: status is error\n",
+   "tool_id": "wayback_machine_url_extractor_js_files_f"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 1035,
+   "evidence": "could not reach web.archive.org",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"WaybackURLScanner\",\n  \"version\": \"1.0\",\n  \"target\": \"example.com\",\n  \"status\": \"self-test-failed\",\n  \"findings\": {\n    \"error\": \"HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://web.archive.org/cdx/search/cdx?url=%2A.example.com%2F%2A&output=json&fl=timestamp%2Coriginal%2Cstatuscode%2Cmimetype&collapse=urlkey (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n  },\n  \"results\": {}\n}\n",
+   "tool_id": "wayback_urls"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/sample.js"
+   ],
+   "duration_ms": 226,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"WeakCryptoDetector\",\n  \"version\": \"1.0.0\",\n  \"target\": \"/tmp/arsenal-work/sample.js\",\n  \"status\": \"clean\",\n  \"technologies\": [\n    \"JavaScript\",\n    \"Local\"\n  ],\n  \"findings\": 0,\n  \"results\": []\n}\n",
+   "tool_id": "weak_crypto_detector_md5_sha1_des_usage"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/sample.js"
+   ],
+   "duration_ms": 233,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"WeakHashScanner\",\n  \"version\": \"1.0\",\n  \"target\": \"/tmp/arsenal-work/sample.js\",\n  \"status\": \"success\",\n  \"findings\": [],\n  \"results\": {\n    \"file\": {\n      \"status\": \"success\",\n      \"hashes_found\": 0\n    }\n  }\n}\n",
+   "tool_id": "weak_hash"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 2348,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": " \"Strict-Transport-Security\",\n        \"Referrer-Policy\",\n        \"Permissions-Policy\"\n      ],\n      \"present_headers\": {},\n      \"issues\": [\n        \"Missing security headers: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy\"\n      ]\n    }\n  },\n  \"results\": {\n    \"total_issues\": 2,\n    \"issues\": [\n      \"No Allow header in OPTIONS response\",\n      \"Missing security headers: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy\"\n    ]\n  }\n}\n",
+   "tool_id": "websecscanner"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 6733,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"WPRecon\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285\",\n  \"status\": \"partial\",\n  \"technologies\": {\n    \"wordpress_version\": null\n  },\n  \"findings\": [],\n  \"results\": {\n    \"enumerated_users\": [],\n    \"xmlrpc_accessible\": false\n  }\n}\n",
+   "tool_id": "wprecon"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/search?q=test"
+   ],
+   "duration_ms": 2214,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "\\\"'><script>alert(1)</script></p></body></html>\"\n    },\n    {\n      \"parameter\": \"q\",\n      \"payload\": \"javascript:alert(1)\",\n      \"vulnerable\": true,\n      \"evidence\": \"<html><body><p>results for javascript:alert(1)</p><p>javascript:alert(1)</p></body></html>\"\n    },\n    {\n      \"parameter\": \"q\",\n      \"payload\": \"%3Cscript%3Ealert(1)%3C%2Fscript%3E\",\n      \"vulnerable\": true,\n      \"evidence\": \"<html><body><p>results for %3Cscript%3Ealert(1)%3C%2Fscript%3E</p><p>%3Cscript%3Ealert(1)%3C%2Fscript%3E</p></body></html>\"\n    }\n  ],\n  \"results\": \"Scanned 1 parameter(s) with 4 payload(s) each.\"\n}\n",
+   "tool_id": "xss_reflected"
+  },
+  {
+   "argv": [
+    "http://127.0.0.1:41285/"
+   ],
+   "duration_ms": 8028,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"StoredXSSScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"http://127.0.0.1:41285/\",\n  \"status\": \"completed\",\n  \"findings\": [],\n  \"results\": [\n    {\n      \"page\": \"http://127.0.0.1:41285/\",\n      \"form_action\": \"http://127.0.0.1:41285/search\",\n      \"method\": \"get\",\n      \"inputs\": [\n        \"q\"\n      ],\n      \"vulnerable\": false\n    },\n    {\n      \"page\": \"http://127.0.0.1:41285/\",\n      \"form_action\": \"http://127.0.0.1:41285/login\",\n      \"method\": \"post\",\n      \"inputs\": [\n        \"user\",\n        \"pass\"\n      ],\n      \"vulnerable\": false\n    }\n  ]\n}\n",
+   "tool_id": "xss_stored"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 50,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"YaraScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"success\",\n  \"findings\": [],\n  \"results\": {\n    \"self_test_passed\": true,\n    \"error\": null\n  }\n}\n",
+   "tool_id": "yara_matching"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 52,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"tool\": \"YaraScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"self-test passed\",\n  \"findings\": [\n    \"SelfTestRule\"\n  ],\n  \"results\": {\n    \"/tmp/arsenal-work/tmp2jervl5t/test.bin\": [\n      \"SelfTestRule\"\n    ]\n  }\n}\n",
+   "tool_id": "yara_matching_v108"
+  },
+  {
+   "argv": [
+    "--rules",
+    "/tmp/arsenal-work/rule.yar",
+    "--samples",
+    "/tmp/arsenal-work/sample.bin"
+   ],
+   "duration_ms": 113,
+   "evidence": "Report written to yara_report.json",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "Report written to yara_report.json\n",
+   "tool_id": "yara_rule_tester_validate_rules_against"
+  }
+ ]
+}

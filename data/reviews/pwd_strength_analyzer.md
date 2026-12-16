@@ -1,18 +1,15 @@
-# Review: Pwd Strength Analyzer
+# Pwd Strength Analyzer
 
-## Auto-Synced from PCT Factory (Time Bridge)
-**Synced at:** 2026-10-24T21:45:36.909885
-**Original:** `pwd_strength_analyzer.py`
+Scores a password on entropy and character classes. It runs offline. Verified: starts and runs against a local target.
 
-## Metadata
-- **Category:** General
-- **Techniques:** N/A
+- **Group:** `crypto_tls`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python pwd_strength_analyzer.py correct-horse-battery`
+- **Merge state:** deprecated (replaced by `password_strength_analyzer`)
 
-## Quality Checks
-- [ ] Self-test mode
-- [ ] Standardized JSON
-- [ ] Timeout handling
-- [ ] Error handling
+## What it was checked against
 
-## Description
-No description
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

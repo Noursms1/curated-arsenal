@@ -1,11 +1,15 @@
-# Review: Tcp Port Scanner
+# Tcp Port Scanner
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+TCP-connects a port across every host in an IPv4 range. It needs network access. Verified: starts and runs against a local target.
 
-## Original File
-`tcp_port_scanner_1792759208.py`
+- **Group:** `network_discovery`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python tcp_port_scanner.py 127.0.0.0/30 PORT`
+- **Merge state:** merge_candidate
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

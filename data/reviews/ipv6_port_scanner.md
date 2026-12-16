@@ -1,11 +1,15 @@
-# Review: Ipv6 Port Scanner
+# Ipv6 Port Scanner
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+TCP-connects a port across every host in an IPv6 range. It runs offline. Verified: starts and runs against a local target.
 
-## Original File
-`ipv6_port_scanner_1792758936.py`
+- **Group:** `network_discovery`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python ipv6_port_scanner.py ::1/128 PORT`
+- **Merge state:** merge_candidate
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

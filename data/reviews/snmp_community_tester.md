@@ -1,11 +1,15 @@
-# Review: Snmp Community Tester
+# Snmp Community Tester
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Tries SNMP community strings against an agent. It runs offline. Verified: starts and runs against a local target.
 
-## Original File
-`snmp_community_tester_1792758858.py`
+- **Group:** `network_discovery`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python snmp_community_tester.py 127.0.0.1 public`
+- **Merge state:** canonical
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

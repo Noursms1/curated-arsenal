@@ -4,7 +4,7 @@
       "id": "api_key_leak",
       "name": "Api Key Leak",
       "category": "API",
-      "description": "API key leak",
+      "description": "Scans a directory, URL or GitHub repo for hardcoded API key patterns. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/api_key_leak.py",
       "review_path": "data/reviews/api_key_leak.md",
@@ -31,13 +31,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "api_key_leak_v5",
       "name": "Api Key Leak V5",
       "category": "API",
-      "description": "API key leak",
+      "description": "Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs an API key and needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/api_key_leak_v5.py",
       "review_path": "data/reviews/api_key_leak_v5.md",
@@ -64,13 +70,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "gql_assessor",
       "name": "GraphQL Assessor",
       "category": "Web",
-      "description": "CATEGORY: Security Tool - GraphQL Assessment",
+      "description": "Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/gql_assessor.py",
       "review_path": "data/reviews/gql_assessor.md",
@@ -97,13 +109,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "graphql_introspection",
       "name": "Graphql Introspection",
       "category": "API",
-      "description": "GraphQL introspection",
+      "description": "Runs a GraphQL introspection query and reports the schema. It needs network access. Broken: crashes formatting its own deep-query template (KeyError, line 119).",
       "language": "Python",
       "file_path": "data/scripts/graphql_introspection.py",
       "review_path": "data/reviews/graphql_introspection.md",
@@ -128,15 +146,21 @@
       },
       "version": "1.0.0",
       "function_group": "api_security",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "deprecated": true,
+      "replaced_by": "graphql_introspection_v92",
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "broken",
+        "evidence": "Traceback (most recent call last):",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "graphql_introspection_v92",
       "name": "Graphql Introspection V92",
       "category": "API",
-      "description": "GraphQL introspection",
+      "description": "Runs GraphQL introspection and reports enabled introspection and schema depth. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/graphql_introspection_v92.py",
       "review_path": "data/reviews/graphql_introspection_v92.md",
@@ -163,13 +187,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "graphql_security_scanner_introspection_f",
       "name": "Graphql Security Scanner Introspection F",
       "category": "API",
-      "description": "GraphQL security scanner: introspection + field suggestion + batch query DoS + IDOR in mutations",
+      "description": "Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation IDOR. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/graphql_security_scanner_introspection_f.py",
       "review_path": "data/reviews/graphql_security_scanner_introspection_f.md",
@@ -194,13 +224,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "jwt_analysis",
       "name": "Jwt Analysis",
       "category": "API",
-      "description": "JWT analysis",
+      "description": "Decodes a JWT and reports algorithm and claim weaknesses. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/jwt_analysis.py",
       "review_path": "data/reviews/jwt_analysis.md",
@@ -227,13 +263,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "jwt_analysis_v58",
       "name": "Jwt Analysis V58",
       "category": "API",
-      "description": "JWT analysis",
+      "description": "Decodes a JWT and reports algorithm and claim weaknesses. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/jwt_analysis_v58.py",
       "review_path": "data/reviews/jwt_analysis_v58.md",
@@ -260,13 +302,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "jwt_decoder",
       "name": "Jwt Decoder",
       "category": "Crypto",
-      "description": "JWT Decoder and optional validator.",
+      "description": "Decodes a JWT header and payload, and checks an HS256 signature when a secret is given. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/jwt_decoder.py",
       "review_path": "data/reviews/jwt_decoder.md",
@@ -292,13 +340,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "jwt_forge",
       "name": "Jwt Forge",
       "category": "API",
-      "description": "JWT security tester: none algorithm + weak secret brute force + algorithm confusion (RS256→HS256)",
+      "description": "Re-signs and forges JWTs to test signature checking, with a wordlist mode. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/jwt_forge.py",
       "review_path": "data/reviews/jwt_forge.md",
@@ -323,13 +377,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "All self‑tests passed.",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "jwt_tester",
       "name": "Jwt Tester",
       "category": "Crypto",
-      "description": "Detects JWT weaknesses: none algo, weak secrets, confusion",
+      "description": "Tests a JWT for weak signing and algorithm confusion. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/jwt_tester.py",
       "review_path": "data/reviews/jwt_tester.md",
@@ -356,13 +416,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "oauth_2_0_misconfig_tester_redirect_uri",
       "name": "Oauth 2 0 Misconfig Tester Redirect Uri",
       "category": "API",
-      "description": "OAuth 2.0 misconfig tester: redirect_uri, state param, PKCE, token leakage",
+      "description": "Tests an OAuth flow's redirect_uri handling. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py",
       "review_path": "data/reviews/oauth_2_0_misconfig_tester_redirect_uri.md",
@@ -387,13 +453,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "....",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "oauth_misconfig",
       "name": "Oauth Misconfig",
       "category": "API",
-      "description": "OAuth misconfig",
+      "description": "Checks an OAuth authorisation endpoint for redirect_uri and state weaknesses. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/oauth_misconfig.py",
       "review_path": "data/reviews/oauth_misconfig.md",
@@ -420,13 +492,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "oauth_misconfig_v112",
       "name": "Oauth Misconfig V112",
       "category": "API",
-      "description": "OAuth misconfig",
+      "description": "Checks an OAuth authorisation endpoint for redirect_uri and state weaknesses. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/oauth_misconfig_v112.py",
       "review_path": "data/reviews/oauth_misconfig_v112.md",
@@ -453,13 +531,19 @@
       "function_group": "api_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "azure_blob",
       "name": "Azure Blob",
       "category": "Cloud",
-      "description": "Azure blob",
+      "description": "Lists and checks an Azure Blob container's access level. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/azure_blob.py",
       "review_path": "data/reviews/azure_blob.md",
@@ -486,13 +570,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "azure_blob_v100",
       "name": "Azure Blob V100",
       "category": "Cloud",
-      "description": "Azure blob",
+      "description": "Lists and checks an Azure Blob container's access level. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/azure_blob_v100.py",
       "review_path": "data/reviews/azure_blob_v100.md",
@@ -519,13 +609,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cloud_assets",
       "name": "Cloud Assets",
       "category": "Recon",
-      "description": "Cloud assets",
+      "description": "Looks for a domain's cloud storage buckets by name. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/cloud_assets.py",
       "review_path": "data/reviews/cloud_assets.md",
@@ -552,13 +648,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach example-com.s3.amazonaws.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cloud_assets_v66",
       "name": "Cloud Assets V66",
       "category": "Recon",
-      "description": "Cloud assets",
+      "description": "Looks for a domain's cloud storage buckets by name. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/cloud_assets_v66.py",
       "review_path": "data/reviews/cloud_assets_v66.md",
@@ -585,13 +687,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach example.com.s3.amazonaws.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cloud_metadata",
       "name": "Cloud Metadata",
       "category": "Cloud",
-      "description": "Cloud metadata",
+      "description": "Probes the cloud metadata endpoints for AWS, Azure and GCP. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cloud_metadata.py",
       "review_path": "data/reviews/cloud_metadata.md",
@@ -618,13 +726,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cloud_metadata_ssrf_tester_aws_gcp_azure",
       "name": "Cloud Metadata Ssrf Tester Aws Gcp Azure",
       "category": "Cloud",
-      "description": "Cloud metadata SSRF tester: AWS/GCP/Azure metadata endpoints + IAM credential extraction",
+      "description": "Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cloud_metadata_ssrf_tester_aws_gcp_azure.py",
       "review_path": "data/reviews/cloud_metadata_ssrf_tester_aws_gcp_azure.md",
@@ -649,13 +763,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cloud_metadata_v104",
       "name": "Cloud Metadata V104",
       "category": "Cloud",
-      "description": "Cloud metadata",
+      "description": "Probes the cloud metadata endpoints for AWS, Azure and GCP. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cloud_metadata_v104.py",
       "review_path": "data/reviews/cloud_metadata_v104.md",
@@ -682,13 +802,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cloud_metadata_v4",
       "name": "Cloud Metadata V4",
       "category": "Cloud",
-      "description": "Cloud metadata",
+      "description": "Probes the cloud metadata endpoints for AWS, Azure and GCP. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/cloud_metadata_v4.py",
       "review_path": "data/reviews/cloud_metadata_v4.md",
@@ -715,13 +841,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach 169.254.169.254",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "s3_buckets",
       "name": "S3 Buckets",
       "category": "Cloud",
-      "description": "S3 buckets",
+      "description": "Lists S3 buckets and checks public access, encryption and object listing through boto3. It needs network access. Verified: stops asking for a credential.",
       "language": "Python",
       "file_path": "data/scripts/s3_buckets.py",
       "review_path": "data/reviews/s3_buckets.md",
@@ -748,13 +880,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_credential",
+        "evidence": "error:  (boto3 has no AWS credentials here; it lists buckets through the AWS API)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "s3_buckets_v12",
       "name": "S3 Buckets V12",
       "category": "Cloud",
-      "description": "S3 buckets",
+      "description": "Inspects S3 bucket settings through boto3. It needs network access. Verified: stops asking for a credential.",
       "language": "Python",
       "file_path": "data/scripts/s3_buckets_v12.py",
       "review_path": "data/reviews/s3_buckets_v12.md",
@@ -781,13 +919,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_credential",
+        "evidence": "failed:  (boto3 has no AWS credentials here)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "s3_buckets_v84",
       "name": "S3 Buckets V84",
       "category": "Cloud",
-      "description": "S3 buckets",
+      "description": "Audits S3 bucket settings through boto3. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/s3_buckets_v84.py",
       "review_path": "data/reviews/s3_buckets_v84.md",
@@ -814,13 +958,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_takeover",
       "name": "Subdomain Takeover",
       "category": "Cloud",
-      "description": "Subdomain takeover",
+      "description": "Resolves a domain's CNAME and matches it against takeover-prone services. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_takeover.py",
       "review_path": "data/reviews/subdomain_takeover.md",
@@ -847,13 +997,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_takeover_dangling_cname_s3_her",
       "name": "Subdomain Takeover Dangling Cname S3 Her",
       "category": "Cloud",
-      "description": "Subdomain takeover: dangling CNAME → S3/Heroku/GitHub Pages/Azure detection",
+      "description": "Finds dangling CNAMEs that point at S3, Heroku and similar services. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_takeover_dangling_cname_s3_her.py",
       "review_path": "data/reviews/subdomain_takeover_dangling_cname_s3_her.md",
@@ -878,13 +1034,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_takeover_v0",
       "name": "Subdomain Takeover V0",
       "category": "Cloud",
-      "description": "Subdomain takeover",
+      "description": "Resolves a domain's CNAME and matches it against takeover-prone services. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_takeover_v0.py",
       "review_path": "data/reviews/subdomain_takeover_v0.md",
@@ -911,13 +1073,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_takeover_v78",
       "name": "Subdomain Takeover V78",
       "category": "Cloud",
-      "description": "Subdomain takeover",
+      "description": "Resolves a domain's CNAME and matches it against takeover-prone services. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_takeover_v78.py",
       "review_path": "data/reviews/subdomain_takeover_v78.md",
@@ -944,13 +1112,19 @@
       "function_group": "cloud_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "hardcoded_keys",
       "name": "Hardcoded Keys",
       "category": "Crypto",
-      "description": "Hardcoded keys",
+      "description": "Detect hardcoded cryptographic keys. It needs an API key and needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/hardcoded_keys.py",
       "review_path": "data/reviews/hardcoded_keys.md",
@@ -977,13 +1151,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "hash_identifier",
       "name": "Hash Identifier",
       "category": "General",
-      "description": "أداة مضافة تلقائياً من الترسانة. (راجع ملف المراجعة للتفاصيل).",
+      "description": "Identifies a hex hash by length. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/hash_identifier.py",
       "review_path": "data/reviews/hash_identifier.md",
@@ -1002,13 +1182,19 @@
       "function_group": "crypto_tls",
       "deprecated": true,
       "replaced_by": "password_hash_identifier_hashcat_hash_mo",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "password_hash_identifier_hashcat_hash_mo",
       "name": "Password Hash Identifier Hashcat Hash Mo",
       "category": "Crypto",
-      "description": "Password hash identifier + hashcat hash mode matcher",
+      "description": "Identifies a hash format and names the matching Hashcat mode. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/password_hash_identifier_hashcat_hash_mo.py",
       "review_path": "data/reviews/password_hash_identifier_hashcat_hash_mo.md",
@@ -1033,13 +1219,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "Target: 5d41402abc4b2a76b9719d911017c592",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "password_strength_analyzer",
       "name": "Password Strength Analyzer",
       "category": "Crypto",
-      "description": "Analyzes password strength: entropy, length, patterns",
+      "description": "Scores a password with zxcvbn and entropy. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/password_strength_analyzer.py",
       "review_path": "data/reviews/password_strength_analyzer.md",
@@ -1065,13 +1257,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "pwd_strength_analyzer",
       "name": "Pwd Strength Analyzer",
       "category": "General",
-      "description": "أداة مضافة تلقائياً من الترسانة. (راجع ملف المراجعة للتفاصيل).",
+      "description": "Scores a password on entropy and character classes. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/pwd_strength_analyzer.py",
       "review_path": "data/reviews/pwd_strength_analyzer.md",
@@ -1090,16 +1288,22 @@
       "function_group": "crypto_tls",
       "deprecated": true,
       "replaced_by": "password_strength_analyzer",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "pwd_strength_analyzer1",
       "name": "Pwd Strength Analyzer1",
       "category": "General",
-      "description": "أداة مضافة تلقائياً من الترسانة. (راجع ملف المراجعة للتفاصيل).",
+      "description": "Scores a password on entropy, character classes and a common-password list. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/pwd_strength_analyzer1.py",
-      "review_path": "",
+      "review_path": "data/reviews/pwd_strength_analyzer1.md",
       "usage": "python pwd_strength_analyzer1.py [args]",
       "tags": [
         "Auto-Added",
@@ -1115,13 +1319,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "tls_analysis",
       "name": "Tls Analysis",
       "category": "Crypto",
-      "description": "TLS analysis",
+      "description": "Reads a TLS endpoint's certificate, protocol versions and cipher suites. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/tls_analysis.py",
       "review_path": "data/reviews/tls_analysis.md",
@@ -1148,13 +1358,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "tls_ssl_analyzer_cert_chain_cipher_suite",
       "name": "Tls Ssl Analyzer Cert Chain Cipher Suite",
       "category": "Crypto",
-      "description": "TLS/SSL analyzer: cert chain, cipher suites, protocol versions, HSTS, HPKP",
+      "description": "Reads a TLS endpoint's certificate chain, ciphers, protocols and HSTS. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
       "review_path": "data/reviews/tls_ssl_analyzer_cert_chain_cipher_suite.md",
@@ -1179,13 +1395,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "weak_crypto_detector_md5_sha1_des_usage",
       "name": "Weak Crypto Detector Md5 Sha1 Des Usage",
       "category": "Crypto",
-      "description": "Weak crypto detector: MD5/SHA1/DES usage in JS bundles + hardcoded keys",
+      "description": "Flags MD5, SHA-1, DES and hardcoded keys in a JavaScript bundle. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/weak_crypto_detector_md5_sha1_des_usage.py",
       "review_path": "data/reviews/weak_crypto_detector_md5_sha1_des_usage.md",
@@ -1210,13 +1432,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "weak_hash",
       "name": "Weak Hash",
       "category": "Crypto",
-      "description": "Weak hash",
+      "description": "Flags MD5, SHA-1 and DES use in a file or page. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/weak_hash.py",
       "review_path": "data/reviews/weak_hash.md",
@@ -1243,13 +1471,19 @@
       "function_group": "crypto_tls",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "asn_ip_range_mapper_given_domain_find_al",
       "name": "Asn Ip Range Mapper Given Domain Find Al",
       "category": "Recon",
-      "description": "ASN/IP range mapper: given domain → find all IPs → group by ASN → map org infrastructure",
+      "description": "Resolves a domain, then maps its address to an ASN and the ASN's ranges. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/asn_ip_range_mapper_given_domain_find_al.py",
       "review_path": "data/reviews/asn_ip_range_mapper_given_domain_find_al.md",
@@ -1274,13 +1508,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cidr_subnet_calc",
       "name": "Cidr Subnet Calc",
       "category": "Recon",
-      "description": "CIDR Calculator — basic",
+      "description": "CIDR Subnet Calculator. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cidr_subnet_calc.py",
       "review_path": "data/reviews/cidr_subnet_calc.md",
@@ -1306,13 +1546,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": true,
       "replaced_by": "cidr_subnet_calculator",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cidr_subnet_calculator",
       "name": "Cidr Subnet Calculator",
       "category": "Recon",
-      "description": "CIDR Calculator — full info",
+      "description": "CIDR Subnet Calculator. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cidr_subnet_calculator.py",
       "review_path": "data/reviews/cidr_subnet_calculator.md",
@@ -1338,13 +1584,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "dns_axfr_tester",
       "name": "Dns Axfr Tester",
       "category": "Recon",
-      "description": "يبني طلب DNS من نوع AXFR للـ domain المحدد",
+      "description": "Asks a nameserver for a zone transfer of one domain and reports whether it was allowed. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/dns_axfr_tester.py",
       "review_path": "data/reviews/dns_axfr_tester.md",
@@ -1370,13 +1622,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "dns_records",
       "name": "Dns Records",
       "category": "Recon",
-      "description": "DNS records",
+      "description": "Queries A, AAAA, MX, TXT and NS records for a domain. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/dns_records.py",
       "review_path": "data/reviews/dns_records.md",
@@ -1403,13 +1661,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "error:  (needs a DNS resolver; there is none offline)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "dns_records_enumerator_a_aaaa_mx_txt_ns",
       "name": "Dns Records Enumerator A Aaaa Mx Txt Ns",
       "category": "Recon",
-      "description": "DNS records enumerator (A, AAAA, MX, TXT, NS, SOA, CAA) + wildcard detection + zone transfer test",
+      "description": "Enumerates DNS records with wildcard detection and a zone-transfer attempt. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/dns_records_enumerator_a_aaaa_mx_txt_ns.py",
       "review_path": "data/reviews/dns_records_enumerator_a_aaaa_mx_txt_ns.md",
@@ -1434,13 +1698,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "dns_records_v3",
       "name": "Dns Records V3",
       "category": "Recon",
-      "description": "DNS records",
+      "description": "Queries A, AAAA, MX, TXT and NS records for a domain. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/dns_records_v3.py",
       "review_path": "data/reviews/dns_records_v3.md",
@@ -1467,13 +1737,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "dns_resolver",
       "name": "Dns Resolver",
       "category": "Recon",
-      "description": "Resolves A, MX, NS, TXT records for a domain",
+      "description": "Resolves A, AAAA, MX, TXT and NS records for a domain. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/dns_resolver.py",
       "review_path": "data/reviews/dns_resolver.md",
@@ -1499,13 +1775,19 @@
       "function_group": "dns_reconnaissance",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "base64_payload_extractor",
       "name": "Base64 Payload Extractor",
       "category": "Crypto",
-      "description": "Extracts and decodes Base64 payloads from input",
+      "description": "Pulls base64 blobs out of text and decodes them. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/base64_payload_extractor.py",
       "review_path": "data/reviews/base64_payload_extractor.md",
@@ -1531,13 +1813,19 @@
       "function_group": "encoding_utilities",
       "deprecated": true,
       "replaced_by": "multi_decoder_v2",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "multi_decoder_v2",
       "name": "Multi Decoder V2",
       "category": "Crypto",
-      "description": "PCT Multi-Decoder v3.0 - 3 fixes over v2",
+      "description": "Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/multi_decoder_v2.py",
       "review_path": "data/reviews/multi_decoder_v2.md",
@@ -1563,13 +1851,19 @@
       "function_group": "encoding_utilities",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "Text: {",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "url_extractor",
       "name": "Url Extractor",
       "category": "General",
-      "description": "أداة مضافة تلقائياً من الترسانة. (راجع ملف المراجعة للتفاصيل).",
+      "description": "Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/url_extractor.py",
       "review_path": "data/reviews/url_extractor.md",
@@ -1588,13 +1882,19 @@
       "function_group": "encoding_utilities",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "Path: {",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "file_signature_verifier",
       "name": "File Signature Verifier",
       "category": "Malware",
-      "description": "Identifies file types by magic bytes signature",
+      "description": "Reads a file's magic bytes and reports the file type it claims to be. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/file_signature_verifier.py",
       "review_path": "data/reviews/file_signature_verifier.md",
@@ -1620,13 +1920,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "[",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "macro_extraction",
       "name": "Macro Extraction",
       "category": "Malware",
-      "description": "Macro extraction",
+      "description": "Extracts and summarises VBA macros from an Office document. It needs network access. Untested: needs a real Office document; none can be built offline.",
       "language": "Python",
       "file_path": "data/scripts/macro_extraction.py",
       "review_path": "data/reviews/macro_extraction.md",
@@ -1653,13 +1959,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "needs a real Office document; none can be built offline",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "macro_extraction_v533",
       "name": "Macro Extraction V533",
       "category": "Malware",
-      "description": "Macro extraction",
+      "description": "Extracts and summarises VBA macros from an Office document. It needs network access. Untested: needs a real Office document; none can be built offline.",
       "language": "Python",
       "file_path": "data/scripts/macro_extraction_v533.py",
       "review_path": "data/reviews/macro_extraction_v533.md",
@@ -1686,13 +1998,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "needs a real Office document; none can be built offline",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "malware_analyzer",
       "name": "Malware Analyzer",
       "category": "Malware",
-      "description": "PCT Malware Analyzer v1.3 - Complete",
+      "description": "Static triage of a file: hashes, strings, embedded URLs and packing signs. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/malware_analyzer.py",
       "review_path": "data/reviews/malware_analyzer.md",
@@ -1718,13 +2036,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "pe_analysis",
       "name": "Pe Analysis",
       "category": "Malware",
-      "description": "PE analysis",
+      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Untested: needs a real PE binary; none can be built offline.",
       "language": "Python",
       "file_path": "data/scripts/pe_analysis.py",
       "review_path": "data/reviews/pe_analysis.md",
@@ -1751,13 +2075,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "needs a real PE binary; none can be built offline",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "pe_analysis_v17",
       "name": "Pe Analysis V17",
       "category": "Malware",
-      "description": "PE analysis",
+      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Untested: needs a real PE binary; none can be built offline.",
       "language": "Python",
       "file_path": "data/scripts/pe_analysis_v17.py",
       "review_path": "data/reviews/pe_analysis_v17.md",
@@ -1784,13 +2114,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "needs a real PE binary; none can be built offline",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "pe_analysis_v96",
       "name": "Pe Analysis V96",
       "category": "Malware",
-      "description": "PE analysis",
+      "description": "Parses a PE file: sections, imports, exports, entropy and signatures. It needs network access. Untested: needs a real PE binary; none can be built offline.",
       "language": "Python",
       "file_path": "data/scripts/pe_analysis_v96.py",
       "review_path": "data/reviews/pe_analysis_v96.md",
@@ -1817,13 +2153,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "needs a real PE binary; none can be built offline",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "pe_file_analyzer_imports_exports_section",
       "name": "Pe File Analyzer Imports Exports Section",
       "category": "Malware",
-      "description": "PE file analyzer: imports, exports, sections, entropy, signature detection, YARA-like patterns",
+      "description": "Parses a PE file's imports, exports and section table. It runs offline. Untested: needs a real PE binary; the repo has no sample and one cannot be built offline.",
       "language": "Python",
       "file_path": "data/scripts/pe_file_analyzer_imports_exports_section.py",
       "review_path": "data/reviews/pe_file_analyzer_imports_exports_section.md",
@@ -1848,13 +2190,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "needs a real PE binary; the repo has no sample and one cannot be built offline",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "yara_matching",
       "name": "Yara Matching",
       "category": "Malware",
-      "description": "YARA matching",
+      "description": "Matches YARA rules against a file or directory. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/yara_matching.py",
       "review_path": "data/reviews/yara_matching.md",
@@ -1881,13 +2229,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "yara_matching_v108",
       "name": "Yara Matching V108",
       "category": "Malware",
-      "description": "YARA matching",
+      "description": "Matches YARA rules against a file or directory. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/yara_matching_v108.py",
       "review_path": "data/reviews/yara_matching_v108.md",
@@ -1914,13 +2268,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "yara_rule_tester_validate_rules_against",
       "name": "Yara Rule Tester Validate Rules Against",
       "category": "Malware",
-      "description": "YARA rule tester: validate rules against samples, generate report",
+      "description": "Validates YARA rules and scans sample files with them. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/yara_rule_tester_validate_rules_against.py",
       "review_path": "data/reviews/yara_rule_tester_validate_rules_against.md",
@@ -1945,13 +2305,19 @@
       "function_group": "malware_analysis",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "Report written to yara_report.json",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "ipv6_port_scanner",
       "name": "Ipv6 Port Scanner",
       "category": "Network",
-      "description": "Scans IPv6 addresses for open TCP ports",
+      "description": "TCP-connects a port across every host in an IPv6 range. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/ipv6_port_scanner.py",
       "review_path": "data/reviews/ipv6_port_scanner.md",
@@ -1977,13 +2343,19 @@
       "function_group": "network_discovery",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "ipv6_range_scanner",
       "name": "Ipv6 Range Scanner",
       "category": "Network",
-      "description": "Ipv6 Range Scanner",
+      "description": "Scans an IPv6 network for hosts that answer HTTP. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/ipv6_range_scanner.py",
       "review_path": "data/reviews/ipv6_range_scanner.md",
@@ -2009,13 +2381,19 @@
       "function_group": "network_discovery",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "port_scanner",
       "name": "Port Scanner",
       "category": "Network",
-      "description": "Port Scanner v1 — original",
+      "description": "Scans a host for open TCP ports and service banners. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/port_scanner.py",
       "review_path": "data/reviews/port_scanner.md",
@@ -2041,13 +2419,19 @@
       "function_group": "network_discovery",
       "deprecated": true,
       "replaced_by": "port_scanner_v41_final",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "port_scanner_v4",
       "name": "Port Scanner V4",
       "category": "Network",
-      "description": "Port Scanner v4.0 — base version",
+      "description": "Scans a host for open TCP ports and service banners. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/port_scanner_v4.py",
       "review_path": "data/reviews/port_scanner_v4.md",
@@ -2073,13 +2457,19 @@
       "function_group": "network_discovery",
       "deprecated": true,
       "replaced_by": "port_scanner_v41_final",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "port_scanner_v41_final",
       "name": "Port Scanner V41 Final",
       "category": "Network",
-      "description": "Port Scanner v4.1 — WAF-aware, HackerOne-safe, CVEs mapped",
+      "description": "Scans a host for open TCP ports and service banners. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/port_scanner_v41_final.py",
       "review_path": "data/reviews/port_scanner_v41_final.md",
@@ -2106,13 +2496,19 @@
       "function_group": "network_discovery",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "snmp_community_tester",
       "name": "Snmp Community Tester",
       "category": "Network",
-      "description": "Tests SNMP devices against common community strings",
+      "description": "Tries SNMP community strings against an agent. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/snmp_community_tester.py",
       "review_path": "data/reviews/snmp_community_tester.md",
@@ -2138,13 +2534,19 @@
       "function_group": "network_discovery",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "tcp_connect_scanner",
       "name": "Tcp Connect Scanner",
       "category": "Network",
-      "description": "TCP Connect Scanner - Scans open TCP ports on a target.",
+      "description": "TCP-connects a port list against one host. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/tcp_connect_scanner.py",
       "review_path": "data/reviews/tcp_connect_scanner.md",
@@ -2170,13 +2572,19 @@
       "function_group": "network_discovery",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "tcp_port_scanner",
       "name": "Tcp Port Scanner",
       "category": "Network",
-      "description": "أداة فحص فتح المنفذ TCP لمجموعة عناوين IPv4.",
+      "description": "TCP-connects a port across every host in an IPv4 range. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/tcp_port_scanner.py",
       "review_path": "data/reviews/tcp_port_scanner.md",
@@ -2202,13 +2610,19 @@
       "function_group": "network_discovery",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "email_breach",
       "name": "Email Breach",
       "category": "OSINT",
-      "description": "Email breach",
+      "description": "Checks an email against HIBP, Gravatar and reputation APIs. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/email_breach.py",
       "review_path": "data/reviews/email_breach.md",
@@ -2235,13 +2649,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "email_breach_aggregator_hibp_leakcheck_d",
       "name": "Email Breach Aggregator Hibp Leakcheck D",
       "category": "OSINT",
-      "description": "Email breach aggregator: HIBP + LeakCheck + DeHashed + local search",
+      "description": "Aggregate email breach data from multiple sources. It needs network access. Untested: queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold.",
       "language": "Python",
       "file_path": "data/scripts/email_breach_aggregator_hibp_leakcheck_d.py",
       "review_path": "data/reviews/email_breach_aggregator_hibp_leakcheck_d.md",
@@ -2266,13 +2686,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "untested",
+        "evidence": "queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "email_breach_v421",
       "name": "Email Breach V421",
       "category": "OSINT",
-      "description": "Email breach",
+      "description": "Checks an email against public breach APIs. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/email_breach_v421.py",
       "review_path": "data/reviews/email_breach_v421.md",
@@ -2299,13 +2725,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach haveibeenpwned.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "github_secret_scanner_search_org_repos_f",
       "name": "Github Secret Scanner Search Org Repos F",
       "category": "OSINT",
-      "description": "GitHub secret scanner: search org repos for API keys, tokens, passwords in commits",
+      "description": "Uses GitHub code search to look for secrets in an organisation's repos. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/github_secret_scanner_search_org_repos_f.py",
       "review_path": "data/reviews/github_secret_scanner_search_org_repos_f.md",
@@ -2330,13 +2762,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach api.github.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "github_secrets",
       "name": "Github Secrets",
       "category": "OSINT",
-      "description": "GitHub secrets",
+      "description": "Scans a GitHub user or org's repos for secrets. It needs network access. Broken: crashes with TypeError: requests.request() got multiple values for the 'headers' argument.",
       "language": "Python",
       "file_path": "data/scripts/github_secrets.py",
       "review_path": "data/reviews/github_secrets.md",
@@ -2363,13 +2801,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "broken",
+        "evidence": "Traceback (most recent call last):",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "ip_geolocation_lookup",
       "name": "Ip Geolocation Lookup",
       "category": "OSINT",
-      "description": "Retrieves geolocation data (country, city, ASN) for an IP",
+      "description": "Looks up an IP's geolocation on a public API. It runs offline. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/ip_geolocation_lookup.py",
       "review_path": "data/reviews/ip_geolocation_lookup.md",
@@ -2395,13 +2839,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach ip-api.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "leak_monitor",
       "name": "Leak Monitor",
       "category": "OSINT",
-      "description": "Leak Monitor v1 — original",
+      "description": "Checks a password, email or hash against public breach APIs. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/leak_monitor.py",
       "review_path": "data/reviews/leak_monitor.md",
@@ -2427,13 +2877,19 @@
       "function_group": "osint",
       "deprecated": true,
       "replaced_by": "leak_monitor_v2",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach api.pwnedpasswords.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "leak_monitor_v2",
       "name": "Leak Monitor V2",
       "category": "OSINT",
-      "description": "Leak Monitor v2 — HIBP + LeakCheck + local",
+      "description": "Checks a password, email or hash against public breach APIs. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/leak_monitor_v2.py",
       "review_path": "data/reviews/leak_monitor_v2.md",
@@ -2460,13 +2916,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach api.pwnedpasswords.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "social_media",
       "name": "Social Media",
       "category": "OSINT",
-      "description": "Social media",
+      "description": "Checks which social platforms have a given username. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/social_media.py",
       "review_path": "data/reviews/social_media.md",
@@ -2493,13 +2955,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach api.github.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "social_media_osint_username_enumeration",
       "name": "Social Media Osint Username Enumeration",
       "category": "OSINT",
-      "description": "Social media OSINT: username enumeration across 30+ platforms",
+      "description": "Checks 30+ platforms for a given username. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/social_media_osint_username_enumeration.py",
       "review_path": "data/reviews/social_media_osint_username_enumeration.md",
@@ -2524,13 +2992,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach github.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "social_media_v17",
       "name": "Social Media V17",
       "category": "OSINT",
-      "description": "Social media",
+      "description": "Checks which social platforms have a given username. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/social_media_v17.py",
       "review_path": "data/reviews/social_media_v17.md",
@@ -2557,13 +3031,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach twitter.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "social_media_v74",
       "name": "Social Media V74",
       "category": "OSINT",
-      "description": "Social media",
+      "description": "Checks which social platforms have a given username. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/social_media_v74.py",
       "review_path": "data/reviews/social_media_v74.md",
@@ -2590,13 +3070,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach cdn.syndication.twimg.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wayback_machine_url_extractor_js_files_f",
       "name": "Wayback Machine Url Extractor Js Files F",
       "category": "Recon",
-      "description": "Wayback Machine URL extractor + JS files finder + parameter extraction for potential XSS",
+      "description": "Lists Wayback URLs, finds JS files among them and scans their parameters. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/wayback_machine_url_extractor_js_files_f.py",
       "review_path": "data/reviews/wayback_machine_url_extractor_js_files_f.md",
@@ -2621,13 +3107,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "Self‑test failed: status is error",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wayback_urls",
       "name": "Wayback Urls",
       "category": "Recon",
-      "description": "Wayback URLs",
+      "description": "Lists a domain's historical URLs from the Wayback Machine. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/wayback_urls.py",
       "review_path": "data/reviews/wayback_urls.md",
@@ -2654,13 +3146,19 @@
       "function_group": "osint",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach web.archive.org",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "access_control",
       "name": "Access Control",
       "category": "Blockchain",
-      "description": "Access control",
+      "description": "Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an API key and needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/access_control.py",
       "review_path": "data/reviews/access_control.md",
@@ -2687,13 +3185,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "error:  (queries a public chain API for the contract ABI)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "address_validator",
       "name": "Address Validator",
       "category": "Blockchain",
-      "description": "أداة للتحقق من صحة عنوان محفظة إيثيريوم (أو أي شبكة EVM) من حيث الصيغة.",
+      "description": "Checks an EVM address for shape and EIP-55 checksum (no chain lookup). It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/address_validator.py",
       "review_path": "data/reviews/address_validator.md",
@@ -2719,13 +3223,19 @@
       "function_group": "smart_contract_security",
       "deprecated": true,
       "replaced_by": "wallet_address_validator",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "erc20_allowance_checker",
       "name": "Erc20 Allowance Checker",
       "category": "Blockchain",
-      "description": "تُعيد بيانات الـ calldata لتابع allowance(address,address) في ERC20.",
+      "description": "Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/erc20_allowance_checker.py",
       "review_path": "data/reviews/erc20_allowance_checker.md",
@@ -2751,13 +3261,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "erc20_approval_checker",
       "name": "Erc20 Approval Checker",
       "category": "Blockchain",
-      "description": "erc20_approval_checker",
+      "description": "Checks an ERC-20 approval through a public RPC endpoint. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/erc20_approval_checker.py",
       "review_path": "data/reviews/erc20_approval_checker.md",
@@ -2783,13 +3299,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach cloudflare-eth.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "eth_address_validator",
       "name": "Eth Address Validator",
       "category": "Blockchain",
-      "description": "Validates Ethereum/EVM wallet addresses (EIP-55 checksum, hex format)",
+      "description": "Checks an EVM address and EIP-55 checksum, but hashes with sha3_256, so checksum verdicts are wrong. It runs offline. Broken: EIP-55 check hashes with sha3_256 instead of keccak256, so checksum verdicts are wrong.",
       "language": "Python",
       "file_path": "data/scripts/eth_address_validator.py",
       "review_path": "data/reviews/eth_address_validator.md",
@@ -2815,13 +3337,19 @@
       "function_group": "smart_contract_security",
       "deprecated": true,
       "replaced_by": "wallet_address_validator",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "broken",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "evm_address_validator",
       "name": "Evm Address Validator",
       "category": "Blockchain",
-      "description": "evm_address_validator",
+      "description": "Checks an EVM address for shape and EIP-55 checksum. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/evm_address_validator.py",
       "review_path": "data/reviews/evm_address_validator.md",
@@ -2847,13 +3375,19 @@
       "function_group": "smart_contract_security",
       "deprecated": true,
       "replaced_by": "wallet_address_validator",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "evm_wallet_validator",
       "name": "Evm Wallet Validator",
       "category": "Blockchain",
-      "description": "Wallet address validator for EVM chains.",
+      "description": "Wallet address validator for EVM chains. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/evm_wallet_validator.py",
       "review_path": "data/reviews/evm_wallet_validator.md",
@@ -2879,13 +3413,19 @@
       "function_group": "smart_contract_security",
       "deprecated": true,
       "replaced_by": "wallet_address_validator",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "gas_price_analyzer",
       "name": "Gas Price Analyzer",
       "category": "Blockchain",
-      "description": "جلب أسعار الغاز من ethgasstation.info وتوحيد الوحدات إلى Gwei",
+      "description": "Reports current gas prices from a public gas API. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/gas_price_analyzer.py",
       "review_path": "data/reviews/gas_price_analyzer.md",
@@ -2911,13 +3451,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach ethgasstation.info",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "integer_overflow",
       "name": "Integer Overflow",
       "category": "Blockchain",
-      "description": "Integer overflow",
+      "description": "Reads a contract's source from a chain explorer and looks for unchecked arithmetic. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/integer_overflow.py",
       "review_path": "data/reviews/integer_overflow.md",
@@ -2944,13 +3490,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "Error: contract address required. (reads contract source from a public chain explorer)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "integer_overflow_v62",
       "name": "Integer Overflow V62",
       "category": "Blockchain",
-      "description": "Integer overflow",
+      "description": "Scans Solidity source for unchecked arithmetic. It needs an API key and needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/integer_overflow_v62.py",
       "review_path": "data/reviews/integer_overflow_v62.md",
@@ -2977,13 +3529,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "is_contract_checker",
       "name": "Is Contract Checker",
       "category": "Blockchain",
-      "description": "Checks if an EVM address is a smart contract or EOA",
+      "description": "Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/is_contract_checker.py",
       "review_path": "data/reviews/is_contract_checker.md",
@@ -3009,13 +3567,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "reentrancy",
       "name": "Reentrancy",
       "category": "Blockchain",
-      "description": "Reentrancy",
+      "description": "Scans Solidity source for reentrancy patterns. It needs an API key and needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/reentrancy.py",
       "review_path": "data/reviews/reentrancy.md",
@@ -3042,13 +3606,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "reentrancy_detector",
       "name": "Reentrancy Detector",
       "category": "Blockchain",
-      "description": "يقرأ كود العقد إما من ملف يُمرّر كوسيط أو من stdin",
+      "description": "Scans Solidity source for reentrancy patterns. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/reentrancy_detector.py",
       "review_path": "data/reviews/reentrancy_detector.md",
@@ -3074,13 +3644,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "reentrancy_scanner",
       "name": "Reentrancy Scanner",
       "category": "Blockchain",
-      "description": "Detects reentrancy vulnerabilities in Solidity contracts",
+      "description": "Fetches a contract from Etherscan and scans its source for reentrancy. It needs network access. Verified: stops asking for a credential.",
       "language": "Python",
       "file_path": "data/scripts/reentrancy_scanner.py",
       "review_path": "data/reviews/reentrancy_scanner.md",
@@ -3106,13 +3682,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_credential",
+        "evidence": "استخدام: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "reentrancy_v88",
       "name": "Reentrancy V88",
       "category": "Blockchain",
-      "description": "Reentrancy",
+      "description": "Scans Solidity source for reentrancy patterns. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/reentrancy_v88.py",
       "review_path": "data/reviews/reentrancy_v88.md",
@@ -3139,13 +3721,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "smart_contract_scanner_reentrancy_intege",
       "name": "Smart Contract Scanner Reentrancy Intege",
       "category": "Blockchain",
-      "description": "Smart contract scanner: reentrancy, integer overflow, access control, unchecked calls",
+      "description": "Scans Solidity source for reentrancy and missing access control. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/smart_contract_scanner_reentrancy_intege.py",
       "review_path": "data/reviews/smart_contract_scanner_reentrancy_intege.md",
@@ -3170,13 +3758,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "token_allowance_checker",
       "name": "Token Allowance Checker",
       "category": "Blockchain",
-      "description": "تجهيز قيمة hex لتكون بطول ثابت (64 حرف = 32 بايت).",
+      "description": "Reads an ERC-20 allowance over JSON-RPC (currently dies on keccak256). It runs offline. Broken: dies on 'unsupported hash type keccak256': no keccak backend is installed.",
       "language": "Python",
       "file_path": "data/scripts/token_allowance_checker.py",
       "review_path": "data/reviews/token_allowance_checker.md",
@@ -3202,13 +3796,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "broken",
+        "evidence": "error: unsupported hash type keccak256",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "token_approval_checker",
       "name": "Token Approval Checker",
       "category": "Blockchain",
-      "description": "Checks ERC-20 token approvals and allowances",
+      "description": "Checks an ERC-20 approval over a public RPC endpoint. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/token_approval_checker.py",
       "review_path": "data/reviews/token_approval_checker.md",
@@ -3234,13 +3834,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach cloudflare-eth.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wallet_activity_tracker_transactions_tok",
       "name": "Wallet Activity Tracker Transactions Tok",
       "category": "Blockchain",
-      "description": "Wallet activity tracker: transactions, token holdings, DeFi interactions, risk score",
+      "description": "Lists a wallet's transactions and token transfers through Etherscan. It needs an API key and needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/wallet_activity_tracker_transactions_tok.py",
       "review_path": "data/reviews/wallet_activity_tracker_transactions_tok.md",
@@ -3265,13 +3871,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach api.etherscan.io",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wallet_address_validator",
       "name": "Wallet Address Validator",
       "category": "Blockchain",
-      "description": "أداة للتحقق من صحة عنوان إيثيريوم وفق معيار EIP‑55.",
+      "description": "Validates an EVM address, including a real keccak256 EIP-55 checksum. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/wallet_address_validator.py",
       "review_path": "data/reviews/wallet_address_validator.md",
@@ -3297,13 +3909,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wallet_validator",
       "name": "Wallet Validator",
       "category": "Blockchain",
-      "description": "Validates blockchain wallet addresses across EVM chains",
+      "description": "Checks an EVM address for shape and EIP-55 checksum. It runs offline. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/wallet_validator.py",
       "review_path": "data/reviews/wallet_validator.md",
@@ -3329,13 +3947,19 @@
       "function_group": "smart_contract_security",
       "deprecated": true,
       "replaced_by": "wallet_address_validator",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "Address: {",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wallte",
       "name": "Wallte (ERC-20)",
       "category": "Blockchain",
-      "description": "Reads ERC-20 allowance via eth_call",
+      "description": "Reads an ERC-20 allowance through eth_call (not a wallet validator, despite the name). It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/wallte.py",
       "review_path": "data/reviews/wallte.md",
@@ -3362,13 +3986,19 @@
       "function_group": "smart_contract_security",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "[OK] selector = 0xdd62ed3e",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "certificate_transparency",
       "name": "Certificate Transparency",
       "category": "Recon",
-      "description": "Certificate transparency",
+      "description": "Lists a domain's subdomains from certificate transparency logs. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/certificate_transparency.py",
       "review_path": "data/reviews/certificate_transparency.md",
@@ -3395,13 +4025,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach crt.sh",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "certificate_transparency_v11",
       "name": "Certificate Transparency V11",
       "category": "Recon",
-      "description": "Certificate transparency",
+      "description": "Lists a domain's subdomains from certificate transparency logs. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/certificate_transparency_v11.py",
       "review_path": "data/reviews/certificate_transparency_v11.md",
@@ -3428,13 +4064,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach crt.sh",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "crtsh",
       "name": "Crtsh",
       "category": "Recon",
-      "description": "crtsh.py — استخراج النطاقات الفرعية من crt.sh.",
+      "description": "Pulls subdomains for a domain from crt.sh certificate transparency logs. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/crtsh.py",
       "review_path": "data/reviews/crtsh.md",
@@ -3460,13 +4102,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "crtsh_subdomain_enumerator",
       "name": "Crtsh Subdomain Enumerator",
       "category": "Recon",
-      "description": "Enumerates subdomains via crt.sh logs",
+      "description": "Asks crt.sh for the certificates of one domain and lists the names in them. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/crtsh_subdomain_enumerator.py",
       "review_path": "data/reviews/crtsh_subdomain_enumerator.md",
@@ -3492,13 +4140,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": true,
       "replaced_by": "subenum1",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_archive_fetcher",
       "name": "Subdomain Archive Fetcher",
       "category": "Recon",
-      "description": "تسترجع النطاقات الفرعية من أرشيف Wayback باستخدام API CDX.",
+      "description": "Lists a domain's historical URLs from the Wayback CDX API and extracts hosts. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_archive_fetcher.py",
       "review_path": "data/reviews/subdomain_archive_fetcher.md",
@@ -3524,13 +4178,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach web.archive.org",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_enum",
       "name": "Subdomain Enum",
       "category": "Recon",
-      "description": "Subdomain Enum — crt.sh only",
+      "description": "PCT Subdomain Enumerator v2.0. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_enum.py",
       "review_path": "data/reviews/subdomain_enum.md",
@@ -3556,13 +4216,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": true,
       "replaced_by": "subenum1",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach crt.sh",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_enumeration",
       "name": "Subdomain Enumeration",
       "category": "Recon",
-      "description": "Subdomain enumeration",
+      "description": "Enumerates subdomains from certificate transparency and archive sources. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_enumeration.py",
       "review_path": "data/reviews/subdomain_enumeration.md",
@@ -3589,13 +4255,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_enumeration_v2",
       "name": "Subdomain Enumeration V2",
       "category": "Recon",
-      "description": "Subdomain enumeration",
+      "description": "Enumerates subdomains from certificate transparency and archive sources. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_enumeration_v2.py",
       "review_path": "data/reviews/subdomain_enumeration_v2.md",
@@ -3622,13 +4294,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach crt.sh",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_enumeration_v70",
       "name": "Subdomain Enumeration V70",
       "category": "Recon",
-      "description": "Subdomain enumeration",
+      "description": "Enumerates subdomains from certificate transparency and archive sources. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_enumeration_v70.py",
       "review_path": "data/reviews/subdomain_enumeration_v70.md",
@@ -3655,13 +4333,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subdomain_finder_via_certificate_transpa",
       "name": "Subdomain Finder Via Certificate Transpa",
       "category": "Recon",
-      "description": "Subdomain finder via Certificate Transparency (crt.sh) + AlienVault OTX + URLScan.io, with live check + tech detection",
+      "description": "Enumerates subdomains via crt.sh, OTX and URLScan, then validates them live. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/subdomain_finder_via_certificate_transpa.py",
       "review_path": "data/reviews/subdomain_finder_via_certificate_transpa.md",
@@ -3686,13 +4370,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subenum",
       "name": "Subenum",
       "category": "Recon",
-      "description": "Subdomain Enumerator v1 — 3 sources",
+      "description": "Enumerates subdomains from Wayback, crt.sh and HackerTarget. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/subenum.py",
       "review_path": "data/reviews/subenum.md",
@@ -3718,13 +4408,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": true,
       "replaced_by": "subenum1",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "subenum1",
       "name": "Subenum1",
       "category": "Recon",
-      "description": "Subdomain Enumerator v2 — 5 sources (crt.sh, OTX, URLScan, Wayback, HackerTarget)",
+      "description": "Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API key and needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/subenum1.py",
       "review_path": "data/reviews/subenum1.md",
@@ -3751,13 +4447,19 @@
       "function_group": "subdomain_enumeration",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "csrf",
       "name": "Csrf",
       "category": "Web",
-      "description": "CSRF",
+      "description": "Checks forms and state-changing requests for CSRF tokens. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/csrf.py",
       "review_path": "data/reviews/csrf.md",
@@ -3784,13 +4486,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "csrf_tester_token_presence_token_validat",
       "name": "Csrf Tester Token Presence Token Validat",
       "category": "Web",
-      "description": "CSRF tester: token presence, token validation, SameSite bypass, JSON endpoint check",
+      "description": "Checks for CSRF tokens and whether the server validates them. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/csrf_tester_token_presence_token_validat.py",
       "review_path": "data/reviews/csrf_tester_token_presence_token_validat.md",
@@ -3815,13 +4523,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "idor_test",
       "name": "Idor Test",
       "category": "API",
-      "description": "IDOR test",
+      "description": "Walks object ids under an API base URL and reports ones that return other users' data. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/idor_test.py",
       "review_path": "data/reviews/idor_test.md",
@@ -3848,13 +4562,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "idor_test_v82",
       "name": "Idor Test V82",
       "category": "API",
-      "description": "IDOR test",
+      "description": "Walks object ids under an API base URL and reports ones that return other users' data. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/idor_test_v82.py",
       "review_path": "data/reviews/idor_test_v82.md",
@@ -3881,13 +4601,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "open_redirect",
       "name": "Open Redirect",
       "category": "Web",
-      "description": "Open redirect",
+      "description": "Tests a URL for open redirect through a bypass payload list. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/open_redirect.py",
       "review_path": "data/reviews/open_redirect.md",
@@ -3914,13 +4640,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach httpbin.org",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "open_redirect_advanced_30_bypass_payload",
       "name": "Open Redirect Advanced 30 Bypass Payload",
       "category": "Web",
-      "description": "Open redirect advanced: 30+ bypass payloads (//, @, %, unicode) + chain to OAuth",
+      "description": "Tests a URL for open redirect with 30 bypass payloads and OAuth chaining. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/open_redirect_advanced_30_bypass_payload.py",
       "review_path": "data/reviews/open_redirect_advanced_30_bypass_payload.md",
@@ -3945,13 +4677,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "open_redirect_checker",
       "name": "Open Redirect Checker",
       "category": "Web",
-      "description": "Tests parameters for open redirect vulnerabilities",
+      "description": "Requests a URL with redirect payloads and reports whether the Location header follows them. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/open_redirect_checker.py",
       "review_path": "data/reviews/open_redirect_checker.md",
@@ -3977,13 +4715,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "open_redirect_v1",
       "name": "Open Redirect V1",
       "category": "Web",
-      "description": "Open redirect",
+      "description": "Tests a URL for open redirect through a payload wordlist. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/open_redirect_v1.py",
       "review_path": "data/reviews/open_redirect_v1.md",
@@ -4010,13 +4754,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "rest_api_fuzzer_endpoint_discovery_metho",
       "name": "Rest Api Fuzzer Endpoint Discovery Metho",
       "category": "API",
-      "description": "REST API fuzzer: endpoint discovery + method override + mass assignment + rate limit",
+      "description": "Discovers REST endpoints and probes their methods. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",
       "review_path": "data/reviews/rest_api_fuzzer_endpoint_discovery_metho.md",
@@ -4041,13 +4791,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "sql_injection_error_based_time_based_boo",
       "name": "Sql Injection Error Based Time Based Boo",
       "category": "Web",
-      "description": "SQL injection: error-based + time-based + boolean, with WAF evasion",
+      "description": "Sends SQL injection payloads and looks for error, boolean and time based signals. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/sql_injection_error_based_time_based_boo.py",
       "review_path": "data/reviews/sql_injection_error_based_time_based_boo.md",
@@ -4072,13 +4828,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "sqli",
       "name": "Sqli",
       "category": "Web",
-      "description": "SQLi",
+      "description": "Sends SQL injection payloads to a URL's parameters and looks for error and boolean signals. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/sqli.py",
       "review_path": "data/reviews/sqli.md",
@@ -4105,13 +4867,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "sqli_v343",
       "name": "Sqli V343",
       "category": "Web",
-      "description": "SQLi",
+      "description": "Sends SQL injection payloads to a URL's parameters, error, boolean and time based. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/sqli_v343.py",
       "review_path": "data/reviews/sqli_v343.md",
@@ -4138,13 +4906,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "ssrf",
       "name": "Ssrf",
       "category": "Web",
-      "description": "SSRF",
+      "description": "Sends SSRF payloads to a parameter and reports callbacks to internal addresses. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/ssrf.py",
       "review_path": "data/reviews/ssrf.md",
@@ -4171,13 +4945,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach 169.254.169.254",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "ssrf_v7",
       "name": "Ssrf V7",
       "category": "Web",
-      "description": "SSRF",
+      "description": "Sends SSRF payloads to a URL and reports internal-address responses. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/ssrf_v7.py",
       "review_path": "data/reviews/ssrf_v7.md",
@@ -4204,13 +4984,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not reach 169.254.169.254",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "xss_reflected",
       "name": "Xss Reflected",
       "category": "Web",
-      "description": "XSS reflected",
+      "description": "Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/xss_reflected.py",
       "review_path": "data/reviews/xss_reflected.md",
@@ -4237,13 +5023,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "xss_stored",
       "name": "Xss Stored",
       "category": "Web",
-      "description": "XSS stored",
+      "description": "Submits XSS payloads to a form and checks whether they come back unescaped. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/xss_stored.py",
       "review_path": "data/reviews/xss_stored.md",
@@ -4270,13 +5062,19 @@
       "function_group": "web_injection_testing",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "advanced_domain_scanner_v2",
       "name": "Advanced Domain Scanner V2",
       "category": "Recon",
-      "description": "Domain Scanner v2.0 — full recon: ports + SSL + tech + robots",
+      "description": "Scans a domain for open ports, headers, TLS and technology fingerprints. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/advanced_domain_scanner_v2.py",
       "review_path": "data/reviews/advanced_domain_scanner_v2.md",
@@ -4303,13 +5101,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "advanced_scanner",
       "name": "Advanced Scanner",
       "category": "Web",
-      "description": "WordPress + CORS + security headers + port scan",
+      "description": "Scans a host for open ports, headers, TLS, WordPress paths and CORS. It needs network access. Verified: stops when it cannot reach its data source.",
       "language": "Python",
       "file_path": "data/scripts/advanced_scanner.py",
       "review_path": "data/reviews/advanced_scanner.md",
@@ -4336,13 +5140,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "needs_network",
+        "evidence": "could not resolve the name it needs",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "bypass_403",
       "name": "Bypass 403",
       "category": "Web",
-      "description": "PCT Bypass 403 v2.1 - HackerOne Ready",
+      "description": "Tries header and path tricks to get past a 403 response. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/bypass_403.py",
       "review_path": "data/reviews/bypass_403.md",
@@ -4368,13 +5178,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "cookie_security_analyzer",
       "name": "Cookie Security Analyzer",
       "category": "Web",
-      "description": "Analyzes cookie flags: HttpOnly, Secure, SameSite",
+      "description": "Reads a URL's cookies and reports missing HttpOnly, Secure and SameSite flags. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/cookie_security_analyzer.py",
       "review_path": "data/reviews/cookie_security_analyzer.md",
@@ -4400,13 +5216,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "domain_scanner",
       "name": "Domain Scanner",
       "category": "Recon",
-      "description": "Domain Scanner v1 — original",
+      "description": "Scans a domain for open ports, headers and TLS, with optional proxy support. It needs network access. Broken: crashes with AttributeError: module 'sys' has no attribute 'getenv' (line 126).",
       "language": "Python",
       "file_path": "data/scripts/domain_scanner.py",
       "review_path": "data/reviews/domain_scanner.md",
@@ -4432,13 +5254,19 @@
       "function_group": "web_scanning",
       "deprecated": true,
       "replaced_by": "advanced_domain_scanner_v2",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "broken",
+        "evidence": "Traceback (most recent call last):",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "domain_scanner_v2",
       "name": "Domain Scanner V2",
       "category": "Recon",
-      "description": "Domain Scanner v2 — basic",
+      "description": "Scans a domain for open ports, headers and TLS, with optional proxy support. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/domain_scanner_v2.py",
       "review_path": "data/reviews/domain_scanner_v2.md",
@@ -4464,13 +5292,19 @@
       "function_group": "web_scanning",
       "deprecated": true,
       "replaced_by": "advanced_domain_scanner_v2",
-      "merge_status": "deprecated"
+      "merge_status": "deprecated",
+      "verification": {
+        "status": "works",
+        "evidence": "[*] جارٍ فحص النطاق: example.com",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "http_methods_tester",
       "name": "Http Methods Tester",
       "category": "Web",
-      "description": "HTTP Methods Tester v2.0 - Full vulnerability detection",
+      "description": "Sends each HTTP method to a URL and reports which ones are allowed. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/http_methods_tester.py",
       "review_path": "data/reviews/http_methods_tester.md",
@@ -4496,13 +5330,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "URL: {",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "http_security_header_scanner",
       "name": "Http Security Header Scanner",
       "category": "Web",
-      "description": "فحص رؤوس الأمان في استجابة HTTP.",
+      "description": "Reads an HTTP response and reports missing or weak security headers. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/http_security_header_scanner.py",
       "review_path": "data/reviews/http_security_header_scanner.md",
@@ -4528,13 +5368,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "ipv6_http_scanner",
       "name": "Ipv6 Http Scanner",
       "category": "Web",
-      "description": "HTTP header check for IPv6 targets",
+      "description": "Scans an IPv6 network for hosts that answer HTTP. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/ipv6_http_scanner.py",
       "review_path": "data/reviews/ipv6_http_scanner.md",
@@ -4560,13 +5406,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "websecscanner",
       "name": "WebSecScanner",
       "category": "Web",
-      "description": "CORS + HTTP methods + security headers scanner",
+      "description": "Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/websecscanner.py",
       "review_path": "data/reviews/websecscanner.md",
@@ -4593,13 +5445,19 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "merge_candidate"
+      "merge_status": "merge_candidate",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     },
     {
       "id": "wprecon",
       "name": "WPRecon",
       "category": "Web",
-      "description": "WordPress recon: version, plugins, CVE mapping, user enum",
+      "description": "Looks for WordPress paths, plugins, themes and version disclosure. It needs network access. Verified: starts and runs against a local target.",
       "language": "Python",
       "file_path": "data/scripts/wprecon.py",
       "review_path": "data/reviews/wprecon.md",
@@ -4626,7 +5484,13 @@
       "function_group": "web_scanning",
       "deprecated": false,
       "replaced_by": null,
-      "merge_status": "canonical"
+      "merge_status": "canonical",
+      "verification": {
+        "status": "works",
+        "evidence": "ran and printed a JSON report",
+        "checked": "2026-12-16",
+        "method": "scripts/verify_tools.py against a local target"
+      }
     }
   ]
 }

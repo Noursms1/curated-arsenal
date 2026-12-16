@@ -4,8 +4,10 @@ A showroom for AI-generated security tools: a Flask app that lists the tools,
 shows each one's source and review, and runs a tool against a target that an
 authorised bug-bounty program scope allows.
 
-- 144 Python tools in `data/scripts`, each with a review in `data/reviews`
-- 12 functional groups, with duplicates merged or flagged (see
+- 144 Python tools in `data/scripts`, each with a review in `data/reviews` that
+  states what it does, what it needs, and how it was verified
+- 12 functional groups: 18 duplicates merged into a canonical tool (kept as
+  aliases, not deleted), 94 still flagged for a merge decision (see
   `docs/TOOL_CONSOLIDATION.md`)
 - One JSON envelope for every API response, with `scan_id`, timestamps, tool id
   and version, and one canonical severity enum (see `docs/API.md`)
@@ -26,6 +28,11 @@ authorised bug-bounty program scope allows.
   server-side. Saving checks the credential and says so: the key against
   `/api/whoami`, the HackerOne pair against HackerOne's own identity endpoint,
   with a green or red state that survives a reload
+- Every tool carries a verified status - `works`, `needs_credential`,
+  `needs_network`, `broken` or `untested` - earned by running it against a local
+  target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). 86 run
+  cleanly, 43 need a network, 3 need a credential, 5 are broken, 7 cannot be
+  tested offline
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 
 ## Run it locally

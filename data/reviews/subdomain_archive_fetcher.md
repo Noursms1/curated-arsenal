@@ -1,11 +1,15 @@
-# Review: Subdomain Archive Fetcher
+# Subdomain Archive Fetcher
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Lists a domain's historical URLs from the Wayback CDX API and extracts hosts. It needs network access. Verified: stops when it cannot reach its data source.
 
-## Original File
-`subdomain_archive_fetcher_1792802305.py`
+- **Group:** `subdomain_enumeration`
+- **Verified:** needs_network - could not reach web.archive.org
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python subdomain_archive_fetcher.py example.com`
+- **Merge state:** merge_candidate
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

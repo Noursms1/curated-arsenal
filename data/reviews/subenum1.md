@@ -1,23 +1,15 @@
-1. تاخد النطاق من المستخدم (أو من ملف، أو من stdin)
-         ↓
-2. تتحقق إنه نطاق صالح (validate_domain)
-   - بيحوّل الـ IDN للعربى لـ punycode (مثلاً: مثال.مصر → xn--...)
-   - بيرفض اللى مش صالح
-         ↓
-3. تروح لـ 5 مصادر بالتوازى (ThreadPoolExecutor)
-   - كل مصدر بيشتغل فى thread مستقل + session مستقل
-   - كل واحد فيه retry تلقائى (لو API رجّع 429/500)
-   - فيه تأخير عشوائى (polite_delay) عشان ميتحظرش
-         ↓
-4. بتنضّف النتائج (filter_subdomains)
-   - كل الحروف lowercase
-   - تشيل `*.` (wildcards)
-   - تشيل النقاط الطرفية
-   - تخلّى بس اللى تابع للنطاق الأساسى
-   - (اختيارى) تضيف النطاق الأساسى نفسه بـ --include-apex
-         ↓
-5. بتجمع كل حاجة فى set واحد (مفيش تكرار)
-         ↓
-6. (اختيارى) بتحذف نتايج معينة بـ --exclude regex
-         ↓
-7. بتطبع النتيجة JSON أو text، أو بتحفظها فى ملف
+# Subenum1
+
+Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API key and needs network access. Verified: stops when it cannot reach its data source.
+
+- **Group:** `subdomain_enumeration`
+- **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python subenum1.py example.com`
+- **Merge state:** canonical
+
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

@@ -1,11 +1,15 @@
-# Review: Wallet Validator
+# Wallet Validator
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Checks an EVM address for shape and EIP-55 checksum. It runs offline. Verified: starts and runs against a local target.
 
-## Original File
-`wallet_validator_1792800459.py`
+- **Group:** `smart_contract_security`
+- **Verified:** works - Address: {
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python wallet_validator.py`
+- **Merge state:** deprecated (replaced by `wallet_address_validator`)
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

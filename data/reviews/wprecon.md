@@ -1,31 +1,15 @@
-# Review: Gen Gen 20261024 205544
+# WPRecon
 
-## Overview
-Auto-generated review for `gen_gen_20261024_205544`.
+Looks for WordPress paths, plugins, themes and version disclosure. It needs network access. Verified: starts and runs against a local target.
 
-## Metadata
-- Category: Security Tool - WordPress Reconnaissance
-- Techniques: N/A
-- Functions: 2
-- Self-test: Yes
-- Standardized JSON: Yes
+- **Group:** `web_scanning`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python wprecon.py http://127.0.0.1:PORT/`
+- **Merge state:** canonical
 
-## Description
-CATEGORY: Security Tool - WordPress Reconnaissance
+## What it was checked against
 
-WordPress Reconnaissance Tool
-Version: 1.0.0
-
-Capabilities:
-1. Scan discovered WordPress plugins against a built‑in CVE database.
-2. Enumerate existing WordPress usernames via author query enumeration.
-3. Test the XML‑RPC endpoint for basic pingbac## Usage
-```
-python gen_gen_20261024_205544.py <target>
-python gen_gen_20261024_205544.py --self-test
-```
-
-## Quality
-- [ ] Multi-functional
-- [x] Self-test
-- [x] JSON output
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

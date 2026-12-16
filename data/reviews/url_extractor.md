@@ -1,18 +1,15 @@
-# Review: Url Extractor
+# Url Extractor
 
-## Auto-Synced from PCT Factory (Time Bridge)
-**Synced at:** 2026-10-24T21:45:37.656721
-**Original:** `url_extractor.py`
+Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a local target.
 
-## Metadata
-- **Category:** General
-- **Techniques:** N/A
+- **Group:** `encoding_utilities`
+- **Verified:** works - Path: {
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python url_extractor.py`
+- **Merge state:** canonical
 
-## Quality Checks
-- [ ] Self-test mode
-- [ ] Standardized JSON
-- [ ] Timeout handling
-- [x] Error handling
+## What it was checked against
 
-## Description
-No description
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

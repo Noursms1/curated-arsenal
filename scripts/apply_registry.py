@@ -133,6 +133,9 @@ DEPRECATIONS = {
     "password_strength_analyzer": ["pwd_strength_analyzer"],
     "cidr_subnet_calculator": ["cidr_subnet_calc"],
     "multi_decoder_v2": ["base64_payload_extractor"],
+    # Added when the catalogue was verified: the older tool crashes on its own
+    # deep-query template, the v92 does the same job and completes.
+    "graphql_introspection_v92": ["graphql_introspection"],
 }
 
 # Duplicate families left for review: grouped in the docs, each member marked

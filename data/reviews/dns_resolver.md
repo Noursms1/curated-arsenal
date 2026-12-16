@@ -1,16 +1,15 @@
-# Review: Fast DNS Resolver
+# Dns Resolver
 
-## Overview
-This tool was initially generated as a micro-script, then refined for production use.
+Resolves A, AAAA, MX, TXT and NS records for a domain. It needs network access. Verified: stops when it cannot reach its data source.
 
-## Features
-- Fast IPv4 resolution.
-- Clean JSON output for easy parsing.
-- Error handling for non-existent domains.
+- **Group:** `dns_reconnaissance`
+- **Verified:** needs_network - could not resolve the name it needs
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python dns_resolver.py example.com`
+- **Merge state:** merge_candidate
 
-## When to use it?
-Use this tool in the **Passive Reconnaissance** phase to map out the target's infrastructure before active scanning.
+## What it was checked against
 
-## Test Results
-- Tested on `example.com`: PASS
-- Tested on `non-existent-domain-xyz.com`: PASS (Graceful error)
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

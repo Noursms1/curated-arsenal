@@ -1,11 +1,15 @@
-# Review: Ipv6 Http Scanner
+# Ipv6 Http Scanner
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Scans an IPv6 network for hosts that answer HTTP. It needs network access. Verified: starts and runs against a local target.
 
-## Original File
-`ipv6_http_scanner_1792759100.py`
+- **Group:** `web_scanning`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python ipv6_http_scanner.py ::1`
+- **Merge state:** canonical
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local test server, the sample files the verifier
+writes, and the reserved documentation domain. No third party, no credential, no
+program asset.

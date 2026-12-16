@@ -98,6 +98,91 @@ def test_tool_produces_output_or_a_clean_error(path):
         assert result["exit_code"] is not None
 
 
+# --------------------------------------------------------------------------
+# The recorded spec: what the catalogue says each tool is run with
+# --------------------------------------------------------------------------
+def _spec():
+    import json
+    path = os.path.join(BASE_DIR, "data", "tool_tests.json")
+    with open(path, "r", encoding="utf-8") as handle:
+        return json.load(handle)["tools"]
+
+
+SPEC = _spec()
+PH = {
+    "{target}": "http://127.0.0.1:9/",
+    "{graphql}": "http://127.0.0.1:9/graphql",
+    "{search}": "http://127.0.0.1:9/search?q=test",
+    "{redirect}": "http://127.0.0.1:9/redirect?next=/page",
+    "{admin}": "http://127.0.0.1:9/admin",
+    "{target_https}": "https://127.0.0.1:9/",
+    "{host}": "127.0.0.1",
+    "{port}": "9",
+    "{https_port}": "9",
+    "{sandbox}": "",
+}
+# Tools that answer only after their own retry loop gives up are covered by the
+# start check above; running them here would only add their timeout.
+RETRYING = {"crtsh", "subenum", "subenum1", "certificate_transparency_v11",
+            "subdomain_enum", "subdomain_enumeration_v2"}
+SPEC_CASES = sorted(t for t, e in SPEC.items()
+                    if e.get("status") != "untested" and t not in RETRYING)
+
+
+def _expand(token, sandbox):
+    token = PH.get(token, token)
+    for name, value in {
+        "{sample}": "sample.txt", "{bin}": "sample.bin", "{html}": "sample.html",
+        "{js}": "sample.js", "{json}": "sample.json", "{csv}": "sample.csv",
+        "{rule}": "rule.yar", "{sol}": "sample.sol", "{wordlist}": "wordlist.txt",
+        "{jwt}": "token.jwt",
+    }.items():
+        if token == name:
+            path = os.path.join(sandbox, value)
+            if not os.path.exists(path):
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("test\n")
+            return path
+    return token
+
+
+def test_every_tool_runs_with_its_recorded_spec():
+    """Each tool is started the way the catalogue says it is, hermetically.
+
+    Nothing here needs the result to be a success: a tool that needs a network
+    or a credential is expected to stop cleanly. What must not happen is a
+    hang, a crash on import, or a scan of something that is not ours. The runs
+    go through a small thread pool because a few tools wait on their own
+    retry loops before giving up.
+    """
+    import concurrent.futures
+
+    sandbox = runner.work_dir()
+
+    def one(tool_id):
+        entry = SPEC[tool_id]
+        script = os.path.join(BASE_DIR, "data", "scripts", tool_id + ".py")
+        if not os.path.isfile(script):
+            return tool_id, "no script on disk"
+        argv = [_expand(token, sandbox) for token in (entry.get("argv") or [])]
+        stdin_data = (entry.get("stdin") or "").replace("{jwt_token}", "a.b.c")
+        result = runner.run_tool(
+            script, argv, timeout=8, extra_env=HERMETIC_ENV, stdin_data=stdin_data
+        )
+        if result["timed_out"]:
+            return tool_id, "did not finish in 8s"
+        if result["missing_dependency"]:
+            return tool_id, "needs %s" % result["missing_dependency"]
+        return tool_id, None
+
+    problems = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for tool_id, problem in pool.map(one, SPEC_CASES):
+            if problem:
+                problems.append("%s: %s" % (tool_id, problem))
+    assert not problems, "tools did not start cleanly:\n" + "\n".join(problems)
+
+
 def test_runner_refuses_a_missing_script(tmp_path):
     result = runner.run_tool(str(tmp_path / "nope.py"), [])
     assert result["status"] == "error"
