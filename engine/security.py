@@ -153,6 +153,7 @@ class ApiCall:
         hackerone: Optional[Any] = None,
         allow_attested: bool = False,
         strict: bool = False,
+        tool_class: str = "automated",
     ) -> Authorization:
         """Check the target under a program, then apply that program's limit.
 
@@ -175,6 +176,7 @@ class ApiCall:
                 hackerone=hackerone,
                 allow_attested=allow_attested,
                 strict=strict,
+                tool_class=tool_class,
             )
         except ScopeDenied as denied:
             # A missing or malformed declaration is a bad request; a target that

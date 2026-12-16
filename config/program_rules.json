@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "_comment": "Patterns that change whether a tool may run at all under a program's own rules. Edit this file to change what is refused; nothing else needs touching. Each pattern is matched case-insensitively against the program policy and the per-asset instruction text. The matched phrase and the sentence around it are quoted back to the caller so a refusal is auditable.",
+  "patterns": [
+    {
+      "id": "no-automated-tools",
+      "category": "automated_scanning_forbidden",
+      "applies_to": "automated",
+      "phrases": [
+        "do not use automated tools",
+        "do not use automated scanners",
+        "do not use automated scanning",
+        "no automated tools",
+        "no automated scanners",
+        "no automated scanning",
+        "automated tools are not allowed",
+        "automated scanners are not allowed",
+        "automated scanning is not allowed",
+        "automated tools or scanners",
+        "without automated tools",
+        "refrain from using automated"
+      ]
+    },
+    {
+      "id": "no-scanners",
+      "category": "automated_scanning_forbidden",
+      "applies_to": "automated",
+      "phrases": [
+        "do not use scanners",
+        "no scanners",
+        "do not run scanners",
+        "scanners are not permitted",
+        "scanner output"
+      ]
+    },
+    {
+      "id": "report-only",
+      "category": "report_only",
+      "applies_to": "automated",
+      "phrases": [
+        "report only",
+        "reports only",
+        "we only accept reports",
+        "do not test",
+        "no testing allowed",
+        "testing is not permitted",
+        "testing is not allowed"
+      ]
+    }
+  ],
+  "tool_classes": {
+    "offline": []
+  },
+  "default_tool_class": "automated"
+}

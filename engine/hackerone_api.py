@@ -71,6 +71,8 @@ class ProgramScope:
     # asset label -> the fields HackerOne sent for it, so a result can say which
     # asset it matched and whether that asset pays a bounty or accepts reports.
     details: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    policy: Optional[str] = None
+    instructions: List[str] = field(default_factory=list)
 
     def detail_for(self, label: str) -> Dict[str, Any]:
         return dict(self.details.get(label) or {})
@@ -375,6 +377,28 @@ def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
     return result
 
 
+def _program_record(handle: str, username: str, token: str, timeout: int) -> Dict[str, Any]:
+    """The program's own attributes, or the ones the list already returned."""
+    try:
+        response = _get(API_ROOT + PROGRAMS_PATH + "/" + handle, username, token, timeout=timeout)
+        status = getattr(response, "status_code", 0)
+        if status in (401, 403):
+            raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+        if status < 400:
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = {}
+            attributes = _attributes(payload.get("data") if isinstance(payload, dict) else None)
+            if attributes:
+                return attributes
+    except HackerOneCredentialsRejected:
+        raise
+    except HackerOneError:
+        pass
+    return program_attributes_from_list(username, handle)
+
+
 def fetch_program_detail(
     handle: str, username: str, token: str, *, timeout: int = TIMEOUT_SECONDS
 ) -> Dict[str, Any]:
@@ -583,12 +607,28 @@ def fetch_program_scope(
         raise HackerOneUnavailable(
             "HackerOne returned no host assets this app can scan for that program."
         )
+    # The program's rule text travels with its scope: a scan has to be checked
+    # against what the program allows, not only against which targets it lists.
+    policy_text = None
+    try:
+        record_attributes = _program_record(program, username, token, timeout)
+        policy = record_attributes.get("policy")
+        policy_text = policy if isinstance(policy, str) else None
+    except HackerOneError:
+        policy_text = None
+
     scope = ProgramScope(
         program=program,
         assets=assets,
         out_of_scope=excluded,
         fetched_at=contract.isoformat(contract.utc_now()),
         details=details,
+        policy=policy_text,
+        instructions=[
+            str(detail.get("instruction"))
+            for detail in details.values()
+            if detail.get("instruction")
+        ],
     )
     if use_cache:
         CACHE.set(key, scope)

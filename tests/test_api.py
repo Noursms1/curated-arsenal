@@ -489,6 +489,7 @@ def _fake_scope(assets=("in-scope.test",), out_of_scope=()):
         assets=[Asset("exact", value) for value in assets],
         out_of_scope=[Asset("exact", value) for value in out_of_scope],
         fetched_at="2026-12-16T00:00:00.000Z",
+        policy="Automated scanning is welcome. Stay under 5 requests per second.",
     )
 
 

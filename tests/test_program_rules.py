@@ -1,0 +1,175 @@
+# -*- coding: utf-8 -*-
+"""A program's own rules decide whether a tool may run, before anything starts."""
+from __future__ import annotations
+
+import pytest
+
+from engine import hackerone_api, program_rules
+from engine.hackerone_api import ProgramScope
+from engine.scope import Asset
+
+H1 = {"X-HackerOne-Username": "nour-h1", "X-HackerOne-Token": "h1-secret-token-value"}
+
+VIMEO_POLICY = """Vimeo program rules
+
+Do's
+- Test accounts you own.
+
+Don'ts
+- DO NOT use automated tools or scanners. Reports as such will be closed as N/A.
+- Do not test the payment provider.
+"""
+
+FRIENDLY_POLICY = "Automated scanning is welcome. Stay under 5 requests per second."
+
+
+def _scope(policy, handle="vimeo"):
+    return ProgramScope(
+        program=handle,
+        assets=[Asset("wildcard", "vimeo.com")],
+        out_of_scope=[],
+        fetched_at="2026-12-16T00:00:00.000Z",
+        details={
+            "*.vimeo.com": {
+                "identifier": "*.vimeo.com",
+                "type": "WILDCARD",
+                "eligible_for_bounty": True,
+                "eligible_for_submission": True,
+                "max_severity": "critical",
+            }
+        },
+        policy=policy,
+    )
+
+
+def _patch(monkeypatch, scope):
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope", lambda p, u, t, **k: scope)
+
+
+def _ok_run(*a, **k):
+    return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
+
+
+# ------------------------------------------------------------------ the matcher
+def test_the_vimeo_sentence_is_detected_and_quoted():
+    result = program_rules.check(VIMEO_POLICY, None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "blocked"
+    assert result["reason"] == "automated_scanning_forbidden"
+    assert "automated" in result["matches"][0]["phrase"].lower()
+    assert "automated tools or scanners" in result["matches"][0]["sentence"].lower()
+    assert "closed as N/A" in result["message"]
+
+
+def test_a_policy_without_such_a_rule_is_allowed():
+    result = program_rules.check(FRIENDLY_POLICY, None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "allowed"
+
+
+def test_no_policy_text_is_unknown_not_allowed():
+    result = program_rules.check(None, [], program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "unknown"
+    assert result["reason"] == "no_policy_text"
+
+
+def test_an_asset_instruction_counts_too():
+    result = program_rules.check(
+        FRIENDLY_POLICY, ["No automated scanners on this asset."], program_rules.CLASS_AUTOMATED
+    )
+    assert result["status"] == "blocked"
+    assert result["matches"][0]["source"] == "asset instruction"
+
+
+def test_a_tool_class_the_rule_does_not_cover_is_allowed():
+    rules = program_rules.load_rules()
+    rules["tool_classes"]["offline"] = ["jwt_decoder"]
+    assert program_rules.tool_class("jwt_decoder", rules) == program_rules.CLASS_OFFLINE
+    result = program_rules.check(
+        VIMEO_POLICY, None, program_rules.CLASS_OFFLINE, rules=rules
+    )
+    assert result["status"] == "allowed"
+
+
+def test_the_patterns_live_in_one_editable_file():
+    rules = program_rules.load_rules()
+    assert rules["patterns"]
+    assert all("phrases" in pattern for pattern in rules["patterns"])
+    assert program_rules.RULES_FILE.endswith("config/program_rules.json")
+
+
+# ------------------------------------------------------------------- the gate
+def test_a_scan_is_refused_with_the_program_sentence(client, auth, monkeypatch):
+    from app import runner
+
+    _patch(monkeypatch, _scope(VIMEO_POLICY))
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
+        headers=dict(auth, **H1),
+    )
+    assert response.status_code == 403
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "program_rule_forbidden"
+    message = payload["error"]["message"]
+    assert "DO NOT use automated tools or scanners" in message
+    assert "closed as N/A" in message
+    assert payload["result"] is None
+
+
+def test_a_scan_runs_when_the_program_permits_it(client, auth, monkeypatch):
+    from app import runner
+
+    _patch(monkeypatch, _scope(FRIENDLY_POLICY))
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
+        headers=dict(auth, **H1),
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+
+
+def test_a_scan_is_refused_when_the_policy_could_not_be_read(client, auth, monkeypatch):
+    from app import runner
+
+    _patch(monkeypatch, _scope(None))
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
+        headers=dict(auth, **H1),
+    )
+    assert response.status_code == 403
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "program_rules_unavailable"
+    assert "could not be checked" in payload["error"]["message"]
+    assert payload["result"] is None
+
+
+def test_the_scope_lookup_carries_the_policy_text(monkeypatch):
+    """The gate needs the rules, so they travel with the scope."""
+
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/structured_scopes"):
+            return Response(200, {"data": [{"attributes": {"asset_type": "WILDCARD",
+                                                           "asset_identifier": "*.vimeo.com",
+                                                           "eligible_for_submission": True}}]})
+        if url.endswith("/scope_exclusions"):
+            return Response(200, {"data": []})
+        return Response(200, {"data": {"attributes": {"handle": "vimeo", "policy": VIMEO_POLICY}}})
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    hackerone_api.CACHE.clear()
+    scope = hackerone_api.fetch_program_scope("vimeo", "user", "token")
+    assert scope.policy == VIMEO_POLICY
+    assert program_rules.check(scope.policy, scope.instructions).get("status") == "blocked"

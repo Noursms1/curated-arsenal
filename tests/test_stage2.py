@@ -15,6 +15,7 @@ SCOPE = ProgramScope(
     assets=[Asset("wildcard", "acme.test"), Asset("exact", "api.acme.test")],
     out_of_scope=[Asset("exact", "legacy.acme.test")],
     fetched_at="2026-12-16T00:00:00.000Z",
+    policy="Only test accounts you own. Automated scanning is allowed.",
     details={
         "*.acme.test": {
             "identifier": "*.acme.test",

@@ -70,6 +70,19 @@ program does not allow. The refusal names the target, the program and the rule
 it hit, and the result carries the program handle and the matched asset with its
 eligibility.
 
+**The program's own rules are a second gate.** Scope answers which targets may
+be tested; a program's policy answers whether this kind of tool may be used at
+all. A program that says "DO NOT use automated tools or scanners. Reports as such
+will be closed as N/A." has forbidden the method, not a target, and a scan that
+ignores it produces a report the program will close.
+
+Before a tool starts, the program's policy text and every per-asset instruction
+are matched against `config/program_rules.json`, the one file to edit when a
+phrase needs adding or removing. A match refuses the run with the program's own
+sentence quoted and the phrase that matched, so the refusal can be audited
+against the policy. A program with no rule text at all is refused too: the check
+could not be performed, which is not the same as a program with no restrictions.
+
 **attested** - only when the caller asks for it. The caller must name the entry
 it is scanning under (`scope_entry`), the target must match that declaration,
 and the run record stores the program handle, the declared entry and the

@@ -483,6 +483,9 @@ def api_run_tool(tool_id: str):
     targets = _targets_in(argv)
     declared = _declared_entry(body)
     strict = _scope_mode(body) == "program"
+    from engine import program_rules
+
+    tool_class = program_rules.tool_class(tool.get("id"))
     if strict:
         # Before anything else: a selected program with nothing to check is not
         # a scan that runs unchecked, it is a request that has to name a target.
@@ -492,7 +495,9 @@ def api_run_tool(tool_id: str):
         lookup = _hackerone_lookup()
         allow_attested = _allow_attested(body)
         for target in targets:
-            call.authorize(program, target, declared, lookup, allow_attested, strict)
+            call.authorize(
+                program, target, declared, lookup, allow_attested, strict, tool_class
+            )
 
     handle = _hackerone_handle(body)
     result = _run_one(tool, argv, handle)

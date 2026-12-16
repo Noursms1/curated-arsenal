@@ -259,6 +259,7 @@ class EngagementStore:
         hackerone: Optional[Any] = None,
         allow_attested: bool = False,
         strict: bool = False,
+        tool_class: str = "automated",
     ) -> Authorization:
         """Decide whether a target may be scanned under a program.
 
@@ -291,10 +292,12 @@ class EngagementStore:
                     "for this request. Send HackerOne API credentials, or clear the "
                     "program selection to use another path.",
                 )
-            return self._authorize_hackerone(handle, host, hackerone, strict=True)
+            return self._authorize_hackerone(
+                handle, host, hackerone, strict=True, tool_class=tool_class
+            )
 
         if hackerone is not None:
-            return self._authorize_hackerone(handle, host, hackerone)
+            return self._authorize_hackerone(handle, host, hackerone, tool_class=tool_class)
 
         engagement = self.get(handle)
         if engagement is None:
@@ -342,7 +345,12 @@ class EngagementStore:
         )
 
     def _authorize_hackerone(
-        self, program: str, host: str, hackerone: Any, strict: bool = False
+        self,
+        program: str,
+        host: str,
+        hackerone: Any,
+        strict: bool = False,
+        tool_class: str = "automated",
     ) -> Authorization:
         """Match the target against the scope HackerOne returns for this program."""
         try:
@@ -373,6 +381,25 @@ class EngagementStore:
                 % (host, len(scope.assets), program),
             )
         detail = scope.detail_for(asset.label) if hasattr(scope, "detail_for") else {}
+
+        # The program's own rules decide whether this kind of tool may run at
+        # all. Checked after the target, before anything starts.
+        from . import program_rules
+
+        rules = program_rules.check(
+            getattr(scope, "policy", None),
+            getattr(scope, "instructions", None),
+            tool_class,
+        )
+        if rules["status"] == "blocked":
+            raise ScopeDenied("program_rule_forbidden", rules["message"])
+        if rules["status"] == "unknown":
+            raise ScopeDenied(
+                "program_rules_unavailable",
+                "This program published no rule text, so whether an automated tool is "
+                "allowed could not be checked. Nothing was run.",
+            )
+
         return Authorization(
             program=program,
             program_name=program,
