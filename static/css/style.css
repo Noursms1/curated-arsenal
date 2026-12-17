@@ -199,3 +199,13 @@ pre { margin: 0; border-radius: 8px; }
 .access-danger { border-color: #ff7b72 !important; color: #ff7b72 !important; }
 .access-keybox { background: #000; border: 1px solid var(--accent); border-radius: 8px; padding: 16px; margin: 16px 0; font-size: 13px; }
 .access-key { display: block; margin: 10px 0; padding: 10px; background: #161b22; border-radius: 4px; color: var(--accent); word-break: break-all; font-family: monospace; }
+/* Pre-scan compliance brief: a few short lines, each expandable to the quote */
+.h1-settings .h1-brief { margin: 8px 0 10px 0; padding: 8px 10px; border: 1px solid #30363d; border-left: 3px solid #00ffcc; border-radius: 4px; background: #010409; }
+.h1-settings .h1-brief-title { margin: 0 0 6px 0; font-size: 12px; font-weight: 600; color: #c9d1d9; }
+.h1-settings .h1-brief-sub { margin: 8px 0 4px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #8b949e; }
+.h1-settings .h1-brief-line { display: block; margin: 4px 0; border: 1px solid #21262d; border-radius: 4px; padding: 4px 8px; background: #0d1117; font-size: 12px; line-height: 1.5; color: #c9d1d9; }
+.h1-settings details.h1-brief-line > summary { cursor: pointer; font-size: 12px; color: #c9d1d9; padding: 2px 0; }
+.h1-settings .h1-brief-none { color: #8b949e; }
+.h1-settings details.h1-brief-must { border-color: #d29922; border-left: 3px solid #d29922; }
+.h1-settings details.h1-brief-must > summary { color: #d29922; font-weight: 600; }
+.h1-settings .h1-brief-out { margin: 6px 0; padding: 6px 8px; border-left: 2px solid #ff7b72; background: #1b1113; color: #ff9b94; font-size: 11px; line-height: 1.5; }

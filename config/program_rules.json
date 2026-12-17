@@ -34,14 +34,23 @@
       ]
     },
     {
+      "id": "automation-prohibited",
+      "category": "automated_scanning_forbidden",
+      "applies_to": "automated",
+      "_comment": "The wordings a list of literals cannot cover, written as one regular expression: a policy that says automated tools/scripts/bots ARE PROHIBITED. It only ever adds a refusal, never removes one, and the refusal quotes the sentence it hit.",
+      "phrases": [
+        "re:automated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)"
+      ]
+    },
+    {
       "id": "report-only",
       "category": "report_only",
       "applies_to": "automated",
+      "_comment": "A program that accepts reports and not testing. A bare \"do not test\" is deliberately absent: it is how a policy scopes one asset (\"if an asset is not in scope, do not test it\") or one target (\"do not test support staff\"), not how it refuses testing altogether, and matching it refused whole programs whose policies permit testing. The scope check answers which targets may be tested; this category is for the program that says testing itself is off.",
       "phrases": [
         "report only",
         "reports only",
         "we only accept reports",
-        "do not test",
         "no testing allowed",
         "testing is not permitted",
         "testing is not allowed"
