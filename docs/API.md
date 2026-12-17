@@ -298,6 +298,29 @@ its structured scope, its scope exclusions and its policy:
 There is no rate-limit field in the hacker API. Where a program sets a limit it
 is prose inside `policy` or an asset's `instruction`, and it is shown as written.
 
+`brief` is the pre-scan card for that same policy: the reading aid the panel
+shows above the run controls. It never decides anything and never fills a gap:
+
+- `status`: `ok`, or `unavailable` with `reason` `policy_unavailable` (the call
+  failed) or `no_policy_text` (the program published none). An unavailable card
+  carries no `items` at all, so nothing in it can read as clearance
+- `items`: four lines, in this order. `automated_scanning` is `forbidden`,
+  `allowed` or `not_stated`; `request_rate`, `testing_window` and
+  `required_identification` are `stated` or `not_stated`
+- every item carries `quotes`: each entry has the `phrase` that matched and the
+  sentence around it, both quoted from the policy, with `source` saying where
+- `finding_classes`, `other_requirements`: further quoted sentences, and
+  `requirement_overflow` says whether the policy holds more than the card shows
+- `gate`: what this app will do with a run, as the app's own verdict. `status`
+  `blocked` carries the rule `reason`, the matched `phrase` and the `quote` the
+  run would be refused with. It is reported as ours, never as the program's rule
+- `truncated`, `asset_instruction_count`, `disclaimer`
+
+A policy that is silent on a point gives `not_stated`, which is a statement
+about the text and never a permission. The patterns are in
+`config/program_brief.json`; the ones that decide a run are in
+`config/program_rules.json`.
+
 Both routes answer `502` `upstream_unavailable` with reason
 `hackerone_credentials_rejected` for a refused token and `hackerone_unavailable`
 for a program the account cannot see. Neither echoes the token.

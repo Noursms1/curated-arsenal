@@ -33,6 +33,14 @@ authorised bug-bounty program scope allows.
   target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). 97 run
   cleanly, 46 need a network, 3 need a credential, 0 are broken, 1 cannot be
   tested offline
+- A pre-scan compliance brief: selecting a program shows a short card of what
+  its policy states about automated scanning, request rate, testing window,
+  required identification (a User-Agent, a researcher alias), the classes of
+  report it closes and its other hard requirements. Every line quotes the
+  program's own words with the matched phrase behind it, a point the policy does
+  not address reads "not stated", and a policy that could not be read says so
+  instead of showing a clean card. Patterns live in `config/program_brief.json`.
+  The card reports; it never grants permission
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 - A public request-access form and an admin view for the owner: a request is
   recorded and issues nothing, an approval creates a caller and shows its key

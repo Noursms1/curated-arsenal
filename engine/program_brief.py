@@ -1,0 +1,298 @@
+# -*- coding: utf-8 -*-
+"""What a program's own policy says, quoted, before a scan starts.
+
+Scope answers "may this target be tested" and config/program_rules.json answers
+"may this kind of tool be used at all". This is the reading aid that comes
+before both: the same policy text, turned into a few short lines about
+automation, request rate, testing window, required identification and the
+classes of report the program closes.
+
+Two things are kept apart on purpose, because merging them is how a card starts
+lying:
+
+* The lines in `items` are what the policy text says, matched against
+  config/program_brief.json. A policy that is silent gives "not stated", which
+  is a statement about the text and never a permission.
+* `gate` is what this app will do with a run under that program, from the same
+  check the run gate uses (engine.engagements -> program_rules.check). It is
+  reported as the app's own verdict, never as the program's rule.
+
+Three rules hold everywhere in this module:
+
+* Every line quotes the program's own words: the matched phrase and the sentence
+  around it. Nothing is summarised, inferred or defaulted.
+* Nothing here decides anything. A run is refused or allowed by the gate, and
+  this card cannot allow a scan, does not try, and says so on the card.
+* If the policy could not be read, the card says that and carries no lines at
+  all. An unread policy is never rendered as a clean one.
+
+Patterns live in config/program_brief.json, next to config/program_rules.json,
+so a wrong match is a one-line edit. A phrase is literal words (any run of
+spaces matches any run of whitespace) unless it starts with "re:", in which case
+it is a regular expression.
+
+The card reads the program's policy. Per-asset instructions are per-asset: the
+run gate checks them and they are shown beside their asset in the scope table,
+so the one place an instruction reaches this card is a gate line that quotes it.
+"""
+from __future__ import annotations
+
+import json
+import os
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import program_rules
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PATTERNS_FILE = os.path.join(BASE_DIR, "config", "program_brief.json")
+
+DISCLAIMER = (
+    "Quoted from the policy as published. This card only repeats what the "
+    "program wrote: it is not permission from this app, and \"not stated\" "
+    "means the policy text did not say, not that anything is allowed."
+)
+
+LABELS = {
+    "automated_scanning": "Automated scanning",
+    "request_rate": "Request rate",
+    "testing_window": "Testing window",
+    "required_identification": "Required identification",
+}
+
+HEADLINES = {
+    "forbidden": "forbidden by this program's policy",
+    "allowed": "allowed by this program's policy",
+    "not_stated": "not stated in this program's policy",
+    "stated": "the policy states it",
+}
+
+UNAVAILABLE_MESSAGES = {
+    "policy_unavailable": (
+        "This program's policy could not be read, so nothing here says what it "
+        "allows. Read the policy on HackerOne before running anything."
+    ),
+    "no_policy_text": (
+        "This program published no policy text this app could read, so nothing "
+        "here says what it allows. Read the policy on HackerOne before running "
+        "anything."
+    ),
+}
+
+
+def load_patterns(path: Optional[str] = None) -> Dict[str, Any]:
+    with open(path or PATTERNS_FILE, "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    payload.setdefault("sections", [])
+    return payload
+
+
+def _section(patterns: Dict[str, Any], section_id: str) -> Dict[str, Any]:
+    for section in patterns.get("sections") or []:
+        if section.get("id") == section_id:
+            return section
+    return {}
+
+
+def _limit(section: Dict[str, Any], default: int) -> int:
+    try:
+        return int(section.get("limit") or default)
+    except (TypeError, ValueError):
+        return default
+
+
+class _Used:
+    """Quotes already shown, so one rule never appears twice on the card."""
+
+    def __init__(self) -> None:
+        self.spans: List[Tuple[int, int]] = []
+        self.sentences: set = set()
+
+    def claim(self, start: int, end: int, sentence: str) -> None:
+        self.spans.append((start, end))
+        self.sentences.add(sentence.lower())
+
+    def taken(self, start: int, sentence: str) -> bool:
+        """True when this exact quote is already on the card.
+
+        Only an identical quote is dropped. A narrower rule would be tempting
+        and wrong: a quote carries the sentence it matched plus the one after
+        it, so the sentence stating a request rate also sits inside the sentence
+        about automation, and skipping it there would report a stated rate as
+        "not stated".
+        """
+        if sentence.lower() in self.sentences:
+            return True
+        return any(begin <= start < stop for begin, stop in self.spans)
+
+
+def _collect(
+    section: Dict[str, Any], text: str, used: _Used, limit: int
+) -> Tuple[List[Dict[str, Any]], int]:
+    """Up to `limit` quoted matches for this section, and how many were left over.
+
+    One match per phrase at most, so a phrase repeated through a long policy
+    cannot fill the card on its own. The leftover count is what lets the card
+    say there is more in the full policy instead of pretending it showed
+    everything.
+    """
+    found: List[Dict[str, Any]] = []
+    extra = 0
+    if not text:
+        return found, extra
+    for phrase in section.get("phrases") or []:
+        expression = program_rules.compile_phrase(phrase)
+        for match in expression.finditer(text):
+            sentence = program_rules.sentence_around(text, match.start(), match.end())
+            if not sentence or used.taken(match.start(), sentence):
+                continue
+            used.claim(match.start(), match.end(), sentence)
+            if len(found) >= limit:
+                extra += 1
+            else:
+                found.append(
+                    {
+                        "phrase": match.group(0).strip(),
+                        "quote": sentence,
+                        "source": "policy",
+                    }
+                )
+            break
+    return found, extra
+
+
+def _item(section_id: str, entries: List[Dict[str, Any]], prominent: bool = False) -> Dict[str, Any]:
+    """One card line: the first quote, and every quote behind it."""
+    item: Dict[str, Any] = {
+        "id": section_id,
+        "label": LABELS.get(section_id, section_id),
+        "prominent": prominent,
+        "state": "not_stated",
+        "headline": HEADLINES["not_stated"],
+        "phrase": None,
+        "quote": None,
+        "source": None,
+        "quotes": [],
+        "open": False,
+    }
+    if entries:
+        first = entries[0]
+        # When the phrase that matched is the label itself ("Testing window"),
+        # quoting it back says nothing, so the line just says the policy states it.
+        headline = 'the policy states: "%s"' % first["phrase"]
+        if first["phrase"].strip().lower() == item["label"].strip().lower():
+            headline = HEADLINES["stated"]
+        item.update(
+            state="stated",
+            headline=headline,
+            phrase=first["phrase"],
+            quote=first["quote"],
+            source=first["source"],
+            quotes=list(entries),
+            # A short quote is shown open: it is one line on a phone, and hiding
+            # it behind a tap would hide the thing the line is about. A required
+            # identification is always open, however long.
+            open=prominent or (len(entries) == 1 and len(first["quote"]) <= 180),
+        )
+    return item
+
+
+def _automated_item(forbidden: List[Dict[str, Any]], allowed: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The automation line, from the policy text and nothing else."""
+    if forbidden:
+        item = _item("automated_scanning", forbidden)
+        # A stated prohibition is never collapsed: it is the line that changes
+        # whether a run happens.
+        item.update(state="forbidden", headline=HEADLINES["forbidden"], open=True)
+        return item
+    if allowed:
+        item = _item("automated_scanning", allowed)
+        item.update(state="allowed", headline=HEADLINES["allowed"])
+        return item
+    return _item("automated_scanning", [])
+
+
+def _gate(verdict: Dict[str, Any]) -> Dict[str, Any]:
+    """This app's own verdict, quoted, so the card can show it as ours."""
+    first = (verdict.get("matches") or [{}])[0]
+    return {
+        "status": verdict.get("status"),
+        "reason": first.get("category"),
+        "rule_id": first.get("id"),
+        "phrase": first.get("phrase"),
+        "quote": first.get("sentence"),
+        "source": first.get("source"),
+    }
+
+
+def build(
+    policy: Optional[str],
+    instructions: Optional[List[str]] = None,
+    *,
+    read_ok: bool = True,
+    truncated: bool = False,
+    patterns: Optional[Dict[str, Any]] = None,
+    rules: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """The pre-scan brief for one program, from that program's own policy text.
+
+    `read_ok` says whether the program record was read at all. With no policy
+    text the card is unavailable either way; the reason differs between "the
+    call failed" and "the program published none", and both say nothing about
+    what is allowed.
+    """
+    patterns = patterns if patterns is not None else load_patterns()
+    text = (policy or "").strip()
+    instruction_count = len([entry for entry in (instructions or []) if str(entry or "").strip()])
+
+    brief: Dict[str, Any] = {
+        "status": "ok",
+        "reason": None,
+        "message": None,
+        "truncated": bool(truncated),
+        "items": [],
+        "finding_classes": [],
+        "other_requirements": [],
+        "requirement_overflow": 0,
+        "asset_instruction_count": instruction_count,
+        "gate": None,
+        "disclaimer": DISCLAIMER,
+    }
+    if not text:
+        reason = "no_policy_text" if read_ok else "policy_unavailable"
+        brief.update(status="unavailable", reason=reason, message=UNAVAILABLE_MESSAGES[reason])
+        return brief
+
+    verdict = program_rules.check(text, instructions, program_rules.CLASS_AUTOMATED, rules=rules)
+    used = _Used()
+
+    # The automation line reads the policy for both directions: a stated
+    # prohibition first, then a stated permission. A policy that states neither
+    # is "not stated", which is not the same as allowed.
+    forbidden, _ = _collect(_section(patterns, "automated_scanning_forbidden"), text, used, 1)
+    allowed: List[Dict[str, Any]] = []
+    if not forbidden:
+        allowed, _ = _collect(_section(patterns, "automated_scanning_allowed"), text, used, 1)
+    automated = _automated_item(forbidden, allowed)
+
+    identification_section = _section(patterns, "required_identification")
+    identification, _ = _collect(identification_section, text, used, _limit(identification_section, 4))
+    rate_section = _section(patterns, "request_rate")
+    rate, _ = _collect(rate_section, text, used, 1)
+    window_section = _section(patterns, "testing_window")
+    window, _ = _collect(window_section, text, used, 1)
+    classes_section = _section(patterns, "finding_classes")
+    classes, _ = _collect(classes_section, text, used, _limit(classes_section, 6))
+    others_section = _section(patterns, "other_requirements")
+    others, overflow = _collect(others_section, text, used, _limit(others_section, 6))
+
+    brief["items"] = [
+        automated,
+        _item("request_rate", rate),
+        _item("testing_window", window),
+        _item("required_identification", identification, prominent=True),
+    ]
+    brief["finding_classes"] = classes
+    brief["other_requirements"] = others
+    brief["requirement_overflow"] = overflow
+    brief["gate"] = _gate(verdict)
+    return brief

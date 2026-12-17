@@ -226,3 +226,55 @@ def test_the_scope_view_reports_the_verdict_from_the_same_check():
     assert "Could not check this program" in js
     page = Path("engine/hackerone_api.py").read_text(encoding="utf-8")
     assert "_rules_verdict(policy_text, assets)" in page
+
+
+# ------------------------------------- a scope sentence is not report-only
+def test_a_scope_sentence_no_longer_refuses_a_whole_program():
+    """A bare "do not test" scopes an asset or a target, it does not refuse testing.
+
+    Amazon's "if an asset is not in scope, do not test it as part of VRP" and
+    Shopify's "do not test vulnerabilities against support staff" both refused
+    the whole program as "reports only", though neither program says that.
+    """
+    for policy in (
+        "If an asset is not associated with a domain or product identified as in-scope "
+        "in this Policy, do not test it as part of VRP.",
+        "- Do not contact Shopify Support about the bug bounty program, including asking "
+        "about scope, and do not test vulnerabilities against support staff.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "allowed", (policy, result)
+
+
+def test_a_program_that_really_accepts_reports_only_is_still_refused():
+    for policy in (
+        "We only accept reports. Please do not test.",
+        "Reports only, thank you.",
+        "Testing is not permitted on this program.",
+        "No testing allowed without prior approval.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "blocked", policy
+        assert result["reason"] == "report_only"
+
+
+def test_the_prohibited_wording_is_still_refused():
+    """The regex that catches "automated tools, scripts, bots ... are prohibited"."""
+    for policy in (
+        "Automated tools, scripts, bots, and high-volume attacks are prohibited",
+        "Automated scanning is strictly prohibited.",
+        "Automated tools are not permitted under this program.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "blocked", policy
+        assert result["reason"] == "automated_scanning_forbidden"
+        assert "automated" in result["matches"][0]["phrase"].lower()
+
+
+def test_a_stated_permission_is_still_not_refused():
+    result = program_rules.check(
+        "Limited usage of automated scanners/tools is allowed with above User-Agent applied.",
+        None,
+        program_rules.CLASS_AUTOMATED,
+    )
+    assert result["status"] == "allowed"

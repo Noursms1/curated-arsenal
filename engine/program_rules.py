@@ -41,6 +41,25 @@ def tool_class(tool_id: Optional[str], rules: Optional[Dict[str, Any]] = None) -
     return rules.get("default_tool_class") or CLASS_AUTOMATED
 
 
+def compile_phrase(phrase: str) -> "re.Pattern[str]":
+    """One phrase from a config file as a case-insensitive matcher.
+
+    A phrase is literal words, and any run of spaces in it matches any run of
+    whitespace, so a policy that wraps a line still matches. A phrase that
+    starts with "re:" is a regular expression, for the wordings a list of
+    literals cannot cover. Both files of patterns use this, so a phrase behaves
+    the same whether it refuses a run or only appears on the brief.
+    """
+    if phrase.startswith("re:"):
+        return re.compile(phrase[3:], re.I)
+    return re.compile(r"\b" + re.escape(phrase).replace(r"\ ", r"\s+") + r"\b", re.I)
+
+
+def sentence_around(text: str, start: int, end: int) -> str:
+    """Public name for the sentence extractor, so the brief quotes the same way."""
+    return _sentence_around(text, start, end)
+
+
 def _sentence_around(text: str, start: int, end: int) -> str:
     """The sentence the matched phrase sits in, plus the next one when short.
 
@@ -98,7 +117,7 @@ def check(
         if pattern.get("applies_to") and pattern["applies_to"] != tool:
             continue
         for phrase in pattern.get("phrases", []):
-            expression = re.compile(r"\b" + re.escape(phrase).replace(r"\ ", r"\s+") + r"\b", re.I)
+            expression = compile_phrase(phrase)
             for source, text in texts:
                 found = expression.search(text)
                 if not found:
