@@ -167,6 +167,35 @@ class Engagement:
         )
 
 
+def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
+    """Why a target matched nothing, and how much of the scope a scan can check.
+
+    A program's structured scope mixes asset types: hosts, wildcards and IP
+    ranges a scan can match, and app store ids, source repositories or hardware
+    it cannot. Counting only the matchable ones made a refusal read as though
+    the program had four assets when HackerOne lists twenty-one, so both
+    numbers are given and the unmatchable types are named.
+    """
+    scannable = len(scope.assets)
+    other = getattr(scope, "other_assets", None) or {}
+    other_count = sum(other.values())
+    if not other_count:
+        return (
+            "Target '%s' matches none of the %d in-scope assets HackerOne returns "
+            "for program '%s'." % (host, scannable, program)
+        )
+    kinds = ", ".join(
+        "%d %s" % (count, asset_type) for asset_type, count in sorted(other.items())
+    )
+    return (
+        "Target '%s' does not match any asset this scan can check for program '%s': "
+        "it matches none of the %d host, wildcard or IP-range entries HackerOne "
+        "returns. The program lists %d in-scope assets in total; the other %d are "
+        "types a hostname scan cannot match (%s), so they were not considered."
+        % (host, program, scannable, scannable + other_count, other_count, kinds)
+    )
+
+
 class EngagementStore:
     """Reads and writes one scope file per program."""
 
@@ -374,12 +403,7 @@ class EngagementStore:
             )
         asset = first_match(scope.assets, host)
         if asset is None:
-            raise ScopeDenied(
-                "not_in_scope",
-                "Target '%s' matches none of the %d in-scope assets HackerOne returns "
-                "for program '%s'."
-                % (host, len(scope.assets), program),
-            )
+            raise ScopeDenied("not_in_scope", _not_in_scope_message(host, program, scope))
         detail = scope.detail_for(asset.label) if hasattr(scope, "detail_for") else {}
 
         # The program's own rules decide whether this kind of tool may run at
