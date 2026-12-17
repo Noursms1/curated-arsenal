@@ -32,6 +32,8 @@
             </div>
             <div id="h1-settings" style="margin-top:10px;"></div>
             <pre id="smartOutput" class="wf-output" style="display:none; color: #ffcc00; max-height: 400px;"></pre>
+            <div id="suggest-mount"></div>
+            <pre id="suggest-output" class="wf-output" style="display:none; color: #00ffcc; max-height: 400px; margin-top: 10px;"></pre>
         </div>
 
         <!-- Search & Filters -->
@@ -67,7 +69,21 @@
     </main>
 
     <script src="/static/js/arsenal-client.js"></script>
-    <script>document.addEventListener('DOMContentLoaded', function () { arsenal.renderSettings('h1-settings'); });</script>
+    <script src="/static/js/suggestions.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            arsenal.renderSettings('h1-settings');
+            /* Same panel as a tool page, mounted on the target box that is already
+             * here. A ticked row runs that tool's own route, in order, one request
+             * each, through the same gate and the same rate limit. */
+            ArsenalSuggestions.mount({
+                mount: "suggest-mount",
+                target: "smartTarget",
+                output: "suggest-output",
+                heading: "Suggested for this target"
+            });
+        });
+    </script>
     <script>
         function filterTools() {
             const input = document.getElementById('searchInput').value.toLowerCase();
