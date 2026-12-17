@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 from . import contract
+from .hackerone_api import counts_arithmetic, describe_counts
 from .scope import (
     Asset,
     Authorization,
@@ -168,31 +169,36 @@ class Engagement:
 
 
 def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
-    """Why a target matched nothing, and how much of the scope a scan can check.
+    """Why a target matched nothing, and how the program's assets break down.
 
     A program's structured scope mixes asset types: hosts, wildcards and IP
-    ranges a scan can match, and app store ids, source repositories or hardware
-    it cannot. Counting only the matchable ones made a refusal read as though
-    the program had four assets when HackerOne lists twenty-one, so both
-    numbers are given and the unmatchable types are named.
+    ranges a scan can match; app store ids, source repositories or hardware it
+    cannot; and entries the program lists but does not accept submissions for.
+    The three buckets come from one parse (engine.hackerone_api.parse_assets_counted)
+    and sum to the number of assets the program card shows, so the arithmetic in
+    a refusal is the arithmetic on the card, and no type can appear on both
+    sides of the sentence.
     """
-    scannable = len(scope.assets)
-    other = getattr(scope, "other_assets", None) or {}
-    other_count = sum(other.values())
-    if not other_count:
+    counts = dict(getattr(scope, "counts", None) or {})
+    if not counts.get("unmatchable"):
+        # A scope built without counts (a stored engagement, an older record):
+        # fall back to whatever type breakdown it carries.
+        counts["unmatchable"] = dict(getattr(scope, "other_assets", None) or {})
+    if "matchable" not in counts:
+        counts["matchable"] = len(scope.assets)
+    matchable = int(counts.get("matchable") or 0)
+    if not counts.get("unmatchable") and not counts.get("excluded"):
         return (
             "Target '%s' matches none of the %d in-scope assets HackerOne returns "
-            "for program '%s'." % (host, scannable, program)
+            "for program '%s'." % (host, matchable, program)
         )
-    kinds = ", ".join(
-        "%d %s" % (count, asset_type) for asset_type, count in sorted(other.items())
-    )
+    total = counts.get("total")
+    if total is None:
+        total = matchable + sum(counts["unmatchable"].values()) + int(counts.get("excluded") or 0)
     return (
-        "Target '%s' does not match any asset this scan can check for program '%s': "
-        "it matches none of the %d host, wildcard or IP-range entries HackerOne "
-        "returns. The program lists %d in-scope assets in total; the other %d are "
-        "types a hostname scan cannot match (%s), so they were not considered."
-        % (host, program, scannable, scannable + other_count, other_count, kinds)
+        "Target '%s' does not match any asset this scan can check for program "
+        "'%s'. HackerOne lists %d assets for it: %s. That is %s."
+        % (host, program, total, describe_counts(counts), counts_arithmetic(counts))
     )
 
 

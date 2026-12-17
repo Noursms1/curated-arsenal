@@ -141,7 +141,7 @@ def test_assets_a_scan_cannot_check_are_counted():
             {"attributes": {"asset_type": "SOURCE_CODE", "asset_identifier": "https://github.com/coinbase/x"}},
         ]
     }
-    assets, excluded, _details, other = parse_assets_counted(payload)
+    assets, excluded, _details, other, _counts = parse_assets_counted(payload)
     assert len(assets) == 3
     assert excluded == []
     assert other == {"google_play_app_id": 1, "source_code": 1}
@@ -160,46 +160,139 @@ def test_a_non_scannable_asset_marked_out_of_scope_is_not_counted():
             }
         ]
     }
-    assets, excluded, _details, other = parse_assets_counted(payload)
+    assets, excluded, _details, other, _counts = parse_assets_counted(payload)
     assert assets == []
     assert excluded == []
     assert other == {}
 
 
-def test_the_refusal_says_what_it_could_and_could_not_check(client, auth, monkeypatch):
-    scope = ProgramScope(
-        program="coinbase",
-        assets=[
-            Asset("exact", "coinbase.test"),
-            Asset("wildcard", "wallet.test"),
-            Asset("cidr", "203.0.113.0/24"),
-            Asset("exact", "api.coinbase.test"),
-        ],
-        out_of_scope=[],
-        fetched_at="2026-12-17T00:00:00.000Z",
-        policy="Only test accounts you own. Automated scanning is allowed.",
-        other_assets={
-            "google_play_app_id": 8,
-            "apple_store_app_id": 3,
-            "source_code": 5,
-            "url": 1,
-        },
+def _coinbase_scope_entries():
+    """The shape HackerOne's structured_scopes page has for coinbase.
+
+    21 entries: 16 open to submissions (4 host/wildcard/IP plus 1 cidr, and 11 of
+    types a hostname scan cannot reach) and 5 listed but closed to submissions.
+    Two of the source repositories pay no bounty, which is how the program card
+    reads 21 assets, 14 bounty eligible, 7 not.
+    """
+
+    def entry(asset_type, identifier, submission=True, bounty=True):
+        return {
+            "attributes": {
+                "asset_type": asset_type,
+                "asset_identifier": identifier,
+                "eligible_for_submission": submission,
+                "eligible_for_bounty": bounty if submission else False,
+            }
+        }
+
+    entries = [
+        entry("DOMAIN", "coinbase.com"),
+        entry("DOMAIN", "www.coinbase.com"),
+        entry("WILDCARD", "*.coinbase.com"),
+        entry("IP_ADDRESS", "203.0.113.7"),
+        entry("CIDR", "198.51.100.0/24"),
+        entry("APPLE_STORE_APP_ID", "id123456789"),
+        entry("APPLE_STORE_APP_ID", "id987654321"),
+        entry("GOOGLE_PLAY_APP_ID", "com.coinbase.android"),
+        entry("GOOGLE_PLAY_APP_ID", "com.coinbase.ios"),
+        entry("OTHER", "coinbase-hardware-wallet"),
+        entry("OTHER", "coinbase-otc-desk"),
+        entry("OTHER", "coinbase-cloud"),
+        entry("SOURCE_CODE", "https://github.com/coinbase/a"),
+        entry("SOURCE_CODE", "https://github.com/coinbase/b", bounty=False),
+        entry("SOURCE_CODE", "https://github.com/coinbase/c", bounty=False),
+        entry("SOURCE_CODE", "https://github.com/coinbase/d"),
+        entry("DOMAIN", "retired.coinbase.com", submission=False),
+        entry("DOMAIN", "staging.coinbase.com", submission=False),
+        entry("CIDR", "203.0.113.0/28", submission=False),
+        entry("SOURCE_CODE", "https://github.com/coinbase/archived", submission=False),
+        entry("OTHER", "coinbase-decommissioned", submission=False),
+    ]
+    return entries
+
+
+class _ScopedRequests:
+    """Answers the calls the card and the run gate make, with one scope page."""
+
+    def __init__(self, entries):
+        self.entries = entries
+
+    def get(self, url, *args, **kwargs):
+        url = str(url)
+        if "scope_exclusions" in url:
+            return _Response({"data": [], "links": {}})
+        if "structured_scopes" in url:
+            return _Response({"data": self.entries, "links": {}})
+        return _Response({"attributes": dict(RECORD_ATTRIBUTES), "id": "x", "type": "program"})
+
+
+def test_the_card_and_the_refusal_count_one_asset_set(monkeypatch):
+    """One program, one asset set: the card's numbers and the gate's add up."""
+    _install(monkeypatch, _ScopedRequests(_coinbase_scope_entries()))
+    detail = fetch_program_detail("coinbase", "hunter", "token")
+    counts = detail["scope_counts"]
+    assert counts["total"] == 21
+    assert counts["matchable"] == 5
+    assert sum(counts["unmatchable"].values()) == 11
+    assert counts["excluded"] == 5
+    # The card's own list is the same 21 entries, so its summary line adds up.
+    assert len(detail["assets"]) == 21
+    assert sum(1 for a in detail["assets"] if a["eligible_for_bounty"] is True) == 14
+
+    hackerone_api.CACHE.clear()
+    scope = fetch_program_scope("coinbase", "hunter", "token")
+    assert scope.counts == counts
+    assert len(scope.assets) == 5
+
+
+def test_a_cidr_is_on_one_side_of_the_sentence_only(monkeypatch):
+    """A cidr is matchable or it is not; it cannot be both in one refusal."""
+    _install(monkeypatch, _ScopedRequests(_coinbase_scope_entries()))
+    scope = fetch_program_scope("coinbase", "hunter", "token")
+    counts = scope.counts
+    assert counts["matchable_types"].get("cidr") == 1
+    assert "cidr" not in counts["unmatchable"]
+    # No asset type is counted in more than one bucket, and the buckets are the
+    # total the program card shows.
+    assert not set(counts["matchable_types"]) & set(counts["unmatchable"])
+    assert (
+        counts["matchable"]
+        + sum(counts["unmatchable"].values())
+        + counts["excluded"]
+        == counts["total"]
+        == 21
     )
-    monkeypatch.setattr(hackerone_api, "fetch_program_scope", lambda *a, **k: scope)
-    response = client.post(
-        "/api/run_tool/crtsh",
-        json={"program": "coinbase", "scope_mode": "program", "args": ["not-listed.test"]},
-        headers=dict(auth, **H1),
+
+
+def test_the_refusal_says_what_it_could_and_could_not_check(monkeypatch):
+    from engine.engagements import _not_in_scope_message
+
+    _install(monkeypatch, _ScopedRequests(_coinbase_scope_entries()))
+    scope = fetch_program_scope("coinbase", "hunter", "token")
+    message = _not_in_scope_message("com.coinbase.android", "coinbase", scope)
+    assert message == (
+        "Target 'com.coinbase.android' does not match any asset this scan can check "
+        "for program 'coinbase'. HackerOne lists 21 assets for it: 5 a hostname scan "
+        "can match (1 cidr, 2 domain, 1 ip_address, 1 wildcard), 11 of types it cannot "
+        "match (2 apple_store_app_id, 2 google_play_app_id, 3 other, 4 source_code) and "
+        "5 listed out of scope for submission. That is 5 + 11 + 5 = 21."
     )
-    assert response.status_code == 403
-    payload = response.get_json()
-    assert payload["error"]["detail"]["reason"] == "not_in_scope"
-    message = payload["error"]["message"]
-    assert "does not match any asset this scan can check" in message
-    assert "none of the 4 host, wildcard or IP-range entries" in message
-    assert "lists 21 in-scope assets in total" in message
-    assert "the other 17" in message
-    assert "google_play_app_id" in message
+    # Every type the sentence names appears once, on its own side.
+    assert message.count("cidr") == 1
+
+
+def test_a_program_with_no_host_assets_says_how_many_it_does_list(monkeypatch):
+    entries = [e for e in _coinbase_scope_entries() if e["attributes"]["asset_type"] != "DOMAIN"
+               and e["attributes"]["asset_type"] not in ("WILDCARD", "IP_ADDRESS", "CIDR")]
+    _install(monkeypatch, _ScopedRequests(entries))
+    with pytest.raises(hackerone_api.HackerOneUnavailable) as caught:
+        fetch_program_scope("coinbase", "hunter", "token")
+    message = str(caught.value)
+    assert message.startswith("HackerOne returned no host assets this app can scan for that program.")
+    assert "It lists 13 assets" in message
+    assert "0 a hostname scan can match" not in message
+    assert "11 of types it cannot match" in message
+    assert "= 13" in message
 
 
 def test_a_refusal_with_nothing_unmatchable_keeps_the_short_message():

@@ -771,7 +771,24 @@
             const bounty = assets.filter(function (asset) {
                 return asset.eligible_for_bounty === true;
             }).length;
-            return { total: assets.length, bounty: bounty, other: assets.length - bounty };
+            /* The server's own counts, from the parse the run gate uses. Without
+             * them (an older payload) the raw list is all there is, and the card
+             * says so by falling back rather than inventing a breakdown. */
+            const counts = detail.scope_counts || null;
+            const unmatchable = counts
+                ? Object.keys(counts.unmatchable || {}).reduce(function (sum, key) {
+                      return sum + counts.unmatchable[key];
+                  }, 0)
+                : 0;
+            const total = counts && typeof counts.total === "number" ? counts.total : assets.length;
+            return {
+                total: total,
+                bounty: bounty,
+                other: total - bounty,
+                matchable: counts ? counts.matchable : null,
+                unmatchable: counts ? unmatchable : null,
+                excluded: counts ? counts.excluded : null
+            };
         };
 
         const assetRow = function (asset) {
@@ -1173,8 +1190,17 @@
                     handle +
                         ": " +
                         counts.total +
-                        (counts.total === 1 ? " in-scope asset" : " in-scope assets") +
-                        (counts.bounty ? " (" + counts.bounty + " bounty eligible)" : "")
+                        (counts.total === 1 ? " asset" : " assets") +
+                        (counts.bounty ? " (" + counts.bounty + " bounty eligible)" : "") +
+                        (counts.matchable === null
+                            ? ""
+                            : "; " +
+                              counts.matchable +
+                              " matchable by a host scan, " +
+                              counts.unmatchable +
+                              " not, " +
+                              counts.excluded +
+                              " out of scope")
                 )
             );
         });

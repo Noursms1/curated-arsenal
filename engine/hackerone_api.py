@@ -43,6 +43,10 @@ HOST_ASSET_TYPES = {
     "DOMAIN": "exact",
     "WILDCARD": "wildcard",
     "IP_ADDRESS": "cidr",
+    # HackerOne lists ranges as `cidr` and single addresses as `ip_address`.
+    # Both are matchable, and leaving `cidr` out put the same entry on both sides
+    # of one refusal sentence.
+    "CIDR": "cidr",
 }
 
 
@@ -77,6 +81,9 @@ class ProgramScope:
     # counted by asset_type. Counted rather than dropped in silence, so a
     # refusal can say how much of the program's scope it could not consider.
     other_assets: Dict[str, int] = field(default_factory=dict)
+    # matchable + unmatchable + excluded, over the entries HackerOne returned.
+    # The same numbers the program card shows, from the same parse.
+    counts: Dict[str, Any] = field(default_factory=dict)
 
     def detail_for(self, label: str) -> Dict[str, Any]:
         return dict(self.details.get(label) or {})
@@ -235,37 +242,137 @@ def credentials_present(username: Optional[str], token: Optional[str]) -> bool:
 
 def parse_assets(payload: Dict[str, Any]) -> Tuple[List[Asset], List[Asset]]:
     """Split a structured_scopes page into in-scope and out-of-scope assets."""
-    in_scope, out_of_scope, _ = parse_assets_detailed(payload)
+    in_scope, out_of_scope, _details = parse_assets_detailed(payload)
     return in_scope, out_of_scope
+
+
+def empty_counts() -> Dict[str, Any]:
+    """The three buckets every reader of a program's assets must share.
+
+    An entry lands in exactly one of them: excluded (HackerOne lists it but does
+    not accept submissions for it), matchable (a host, wildcard or IP range a
+    hostname scan can check) or unmatchable (any other type). Every entry with
+    an identifier counts towards total, so the three sum to it and no asset type
+    can appear in more than one bucket.
+    """
+    return {
+        "matchable": 0,
+        "matchable_types": {},
+        "unmatchable": {},
+        "excluded": 0,
+        "total": 0,
+    }
+
+
+def merge_counts(target: Dict[str, Any], page: Dict[str, Any]) -> Dict[str, Any]:
+    """Add one page's counts into a running total, in place."""
+    for name in ("matchable", "excluded", "total"):
+        target[name] = target.get(name, 0) + page.get(name, 0)
+    for bucket in ("matchable_types", "unmatchable"):
+        running = target.setdefault(bucket, {})
+        for asset_type, count in (page.get(bucket) or {}).items():
+            running[asset_type] = running.get(asset_type, 0) + count
+    return target
+
+
+def _named_types(mapping: Dict[str, int]) -> str:
+    return ", ".join(
+        "%d %s" % (count, asset_type) for asset_type, count in sorted(mapping.items())
+    )
+
+
+def describe_counts(counts: Dict[str, Any]) -> str:
+    """A program's assets as one readable breakdown, bucket by bucket.
+
+    Every entry lands in exactly one bucket, so the numbers add up to the total
+    the program card shows and no asset type is named on more than one side.
+    """
+    counts = counts or {}
+    unmatchable = dict(counts.get("unmatchable") or {})
+    matchable = int(counts.get("matchable") or 0)
+    excluded = int(counts.get("excluded") or 0)
+    buckets = []
+    if matchable:
+        types_named = _named_types(counts.get("matchable_types") or {})
+        buckets.append(
+            "%d a hostname scan can match%s"
+            % (matchable, " (" + types_named + ")" if types_named else "")
+        )
+    if unmatchable:
+        buckets.append(
+            "%d of types it cannot match (%s)"
+            % (sum(unmatchable.values()), _named_types(unmatchable))
+        )
+    if excluded:
+        buckets.append("%d listed out of scope for submission" % excluded)
+    if not buckets:
+        return "none"
+    if len(buckets) == 1:
+        return buckets[0]
+    return ", ".join(buckets[:-1]) + " and " + buckets[-1]
+
+
+def counts_arithmetic(counts: Dict[str, Any]) -> str:
+    """"5 + 11 + 5 = 21": the buckets and the total they sum to."""
+    counts = counts or {}
+    terms = [
+        int(counts.get("matchable") or 0),
+        sum((counts.get("unmatchable") or {}).values()),
+        int(counts.get("excluded") or 0),
+    ]
+    total = counts.get("total")
+    if total is None:
+        total = sum(terms)
+    shown = [n for n in terms if n]
+    if len(shown) < 2:
+        return "%d" % total
+    return "%s = %d" % (" + ".join(str(n) for n in shown), total)
 
 
 def parse_assets_counted(
     payload: Dict[str, Any]
-) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]], Dict[str, int]]:
-    """The assets, their fields, and a count of the in-scope assets a scan cannot check.
+) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]], Dict[str, int], Dict[str, Any]]:
+    """The assets, their fields, and the counts of every entry HackerOne returned.
 
     HackerOne lists assets a hostname scan has no way to match: app store ids,
     source repositories, hardware. They are counted by type instead of being
     dropped in silence, so a refusal can say how much of the program's scope it
     could not consider rather than implying the program has fewer assets.
+
+    The counts are over entries, not over the deduplicated matchable list, so
+    that matchable + unmatchable + excluded is exactly the number of assets the
+    program card shows.
     """
     in_scope: List[Asset] = []
     out_of_scope: List[Asset] = []
     details: Dict[str, Dict[str, Any]] = {}
     other: Dict[str, int] = {}
+    counts = empty_counts()
     for item in payload.get("data", []) or []:
         attributes = item.get("attributes", {}) or {}
         raw_type = str(attributes.get("asset_type") or "").upper()
         identifier = str(attributes.get("asset_identifier") or "").strip()
         if not identifier:
             continue
+        counts["total"] += 1
+        if attributes.get("eligible_for_submission") is False:
+            # Listed, but not open to submissions: neither matchable nor one of
+            # the types a hostname scan cannot reach.
+            counts["excluded"] += 1
+            if raw_type not in HOST_ASSET_TYPES:
+                continue
         if raw_type not in HOST_ASSET_TYPES:
-            # Only in-scope ones: an exclusion of a type we cannot scan is
-            # already irrelevant to a hostname check.
             if attributes.get("eligible_for_submission") is not False:
                 key = raw_type.lower() or "untyped"
                 other[key] = other.get(key, 0) + 1
+                counts["unmatchable"][key] = counts["unmatchable"].get(key, 0) + 1
             continue
+        if attributes.get("eligible_for_submission") is not False:
+            counts["matchable"] += 1
+            matchable_key = raw_type.lower() or "untyped"
+            counts["matchable_types"][matchable_key] = (
+                counts["matchable_types"].get(matchable_key, 0) + 1
+            )
         kind = HOST_ASSET_TYPES[raw_type]
         try:
             if kind == "wildcard":
@@ -295,14 +402,14 @@ def parse_assets_counted(
             "max_severity": attributes.get("max_severity"),
             "instruction": attributes.get("instruction"),
         }
-    return in_scope, out_of_scope, details, other
+    return in_scope, out_of_scope, details, other, counts
 
 
 def parse_assets_detailed(
     payload: Dict[str, Any]
 ) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]]]:
     """The assets plus, per asset, the fields HackerOne sent for it."""
-    in_scope, out_of_scope, details, _other = parse_assets_counted(payload)
+    in_scope, out_of_scope, details, _other, _counts = parse_assets_counted(payload)
     return in_scope, out_of_scope, details
 
 
@@ -549,9 +656,14 @@ def fetch_program_detail(
 
     assets: List[Dict[str, Any]] = []
     asset_keys: set = set()
+    scope_counts: Dict[str, Any] = empty_counts()
     scope_url = base + "/structured_scopes"
     for page in range(1, MAX_PAGES + 1):
         payload = _json(_get(scope_url, username, token, {"page[number]": page, "page[size]": PAGE_SIZE}, timeout))
+        # The same parse the run gate uses, so the card and a refusal count the
+        # same entries: matchable + unmatchable + excluded == total.
+        _paged_assets, _paged_excluded, _paged_details, _paged_other, page_counts = parse_assets_counted(payload)
+        merge_counts(scope_counts, page_counts)
         for item in payload.get("data", []) or []:
             attributes = _attributes(item)
             asset_keys.update(attributes.keys())
@@ -603,6 +715,8 @@ def fetch_program_detail(
         "details_response_keys": details_response_keys,
         "policy_source": details_source if (policy_text or None) else None,
         "assets": assets,
+        # One set of counts for the card and for any refusal about this program.
+        "scope_counts": scope_counts,
         "exclusions": exclusions,
         "response_keys": sorted(set(program_attributes.keys()) | set(asset_keys)),
         "asset_keys": sorted(asset_keys),
@@ -641,6 +755,7 @@ def fetch_program_scope(
     excluded: List[Asset] = []
     details: Dict[str, Dict[str, Any]] = {}
     other_assets: Dict[str, int] = {}
+    counts: Dict[str, Any] = empty_counts()
     for page in range(1, MAX_PAGES + 1):
         try:
             response = requests.get(
@@ -666,7 +781,8 @@ def fetch_program_scope(
             payload = response.json()
         except ValueError:
             raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
-        page_assets, page_excluded, page_details, page_other = parse_assets_counted(payload)
+        page_assets, page_excluded, page_details, page_other, page_counts = parse_assets_counted(payload)
+        merge_counts(counts, page_counts)
         assets.extend(page_assets)
         excluded.extend(page_excluded)
         details.update(page_details)
@@ -697,6 +813,12 @@ def fetch_program_scope(
         pass
 
     if not assets:
+        if counts.get("total"):
+            raise HackerOneUnavailable(
+                "HackerOne returned no host assets this app can scan for that "
+                "program. It lists %d assets: %s. That is %s."
+                % (counts["total"], describe_counts(counts), counts_arithmetic(counts))
+            )
         raise HackerOneUnavailable(
             "HackerOne returned no host assets this app can scan for that program."
         )
@@ -723,6 +845,7 @@ def fetch_program_scope(
             if detail.get("instruction")
         ],
         other_assets=other_assets,
+        counts=counts,
     )
     if use_cache:
         CACHE.set(key, scope)
