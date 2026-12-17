@@ -46,11 +46,12 @@ GROUP_MAP = {
         "cidr_subnet_calc", "cidr_subnet_calculator",
     ],
     "network_discovery": [
-        "ipv6_port_scanner", "ipv6_range_scanner", "port_scanner", "port_scanner_v4",
+        "ipv6_port_scanner", "ipv6_range_scanner", "ipv6_range_port_scanner", "port_scanner", "port_scanner_v4",
         "port_scanner_v41_final", "snmp_community_tester", "tcp_connect_scanner",
         "tcp_port_scanner",
     ],
     "web_scanning": [
+        "ipv6_http_range_scanner",
         "advanced_domain_scanner_v2", "advanced_scanner", "domain_scanner",
         "domain_scanner_v2", "websecscanner", "wprecon", "http_methods_tester",
         "http_security_header_scanner", "cookie_security_analyzer", "bypass_403",
@@ -101,6 +102,7 @@ GROUP_MAP = {
         "yara_matching_v108", "yara_rule_tester_validate_rules_against",
     ],
     "smart_contract_security": [
+        "erc20_allowance_reader",
         "access_control", "address_validator", "erc20_allowance_checker",
         "erc20_approval_checker", "eth_address_validator", "evm_address_validator",
         "evm_wallet_validator", "gas_price_analyzer", "integer_overflow",
@@ -133,6 +135,14 @@ DEPRECATIONS = {
     "password_strength_analyzer": ["pwd_strength_analyzer"],
     "cidr_subnet_calculator": ["cidr_subnet_calc"],
     "multi_decoder_v2": ["base64_payload_extractor"],
+    # Added when the catalogue was verified: the older tool crashes on its own
+    # deep-query template, the v92 does the same job and completes.
+    "graphql_introspection_v92": ["graphql_introspection"],
+    # Ids that named the wrong thing: the old id stays as an alias so an
+    # existing bookmark still resolves to the tool that does the job.
+    "erc20_allowance_reader": ["wallte"],
+    "ipv6_http_range_scanner": ["ipv6_range_scanner"],
+    "ipv6_range_port_scanner": ["ipv6_port_scanner"],
 }
 
 # Duplicate families left for review: grouped in the docs, each member marked

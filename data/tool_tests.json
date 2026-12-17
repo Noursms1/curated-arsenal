@@ -1,0 +1,931 @@
+{
+ "tools": {
+  "access_control": {
+   "argv": [],
+   "expect": "needs_network",
+   "reason": "queries a public chain API for the contract ABI",
+   "stdin": ""
+  },
+  "address_validator": {
+   "argv": [],
+   "stdin": ""
+  },
+  "advanced_domain_scanner_v2": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "advanced_scanner": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "api_key_leak": {
+   "argv": [
+    "--target",
+    "{sandbox}",
+    "--type",
+    "dir"
+   ],
+   "stdin": ""
+  },
+  "api_key_leak_v5": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "asn_ip_range_mapper_given_domain_find_al": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "azure_blob": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "azure_blob_v100": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "base64_payload_extractor": {
+   "argv": [],
+   "stdin": ""
+  },
+  "bypass_403": {
+   "argv": [
+    "{admin}"
+   ],
+   "stdin": ""
+  },
+  "certificate_transparency": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "certificate_transparency_v11": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "cidr_subnet_calc": {
+   "argv": [
+    "127.0.0.0/30"
+   ],
+   "stdin": ""
+  },
+  "cidr_subnet_calculator": {
+   "argv": [
+    "127.0.0.0/30"
+   ],
+   "stdin": ""
+  },
+  "cloud_assets": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "cloud_assets_v66": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "cloud_metadata": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "cloud_metadata_ssrf_tester_aws_gcp_azure": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "cloud_metadata_v104": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "cloud_metadata_v4": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "cookie_security_analyzer": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "crtsh": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network",
+   "stdin": ""
+  },
+  "crtsh_subdomain_enumerator": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "csrf": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "csrf_tester_token_presence_token_validat": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "dns_axfr_tester": {
+   "argv": [
+    "127.0.0.1",
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "dns_records": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "needs a DNS resolver; there is none offline",
+   "stdin": ""
+  },
+  "dns_records_enumerator_a_aaaa_mx_txt_ns": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "dns_records_v3": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "needs a DNS resolver; there is none offline",
+   "stdin": ""
+  },
+  "dns_resolver": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "needs a DNS resolver; there is none offline",
+   "stdin": ""
+  },
+  "domain_scanner": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "domain_scanner_v2": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "email_breach": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "email_breach_aggregator_hibp_leakcheck_d": {
+   "argv": [
+    "--self-test"
+   ],
+   "reason": "queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold",
+   "status": "untested",
+   "stdin": ""
+  },
+  "email_breach_v421": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "erc20_allowance_checker": {
+   "argv": [
+    "{target}",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "stdin": ""
+  },
+  "erc20_allowance_reader": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "--rpc",
+    "{target_https}"
+   ],
+   "expect": "needs_network",
+   "reason": "refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node",
+   "stdin": ""
+  },
+  "erc20_approval_checker": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "stdin": ""
+  },
+  "eth_address_validator": {
+   "argv": [
+    "ethereum",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "stdin": ""
+  },
+  "evm_address_validator": {
+   "argv": [],
+   "stdin": ""
+  },
+  "evm_wallet_validator": {
+   "argv": [],
+   "stdin": ""
+  },
+  "file_signature_verifier": {
+   "argv": [
+    "{pe}"
+   ],
+   "stdin": ""
+  },
+  "gas_price_analyzer": {
+   "argv": [],
+   "stdin": ""
+  },
+  "github_secret_scanner_search_org_repos_f": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "github_secrets": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "gql_assessor": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "graphql_introspection": {
+   "argv": [
+    "{graphql}"
+   ],
+   "stdin": ""
+  },
+  "graphql_introspection_v92": {
+   "argv": [
+    "{graphql}"
+   ],
+   "stdin": ""
+  },
+  "graphql_security_scanner_introspection_f": {
+   "argv": [
+    "{graphql}"
+   ],
+   "stdin": ""
+  },
+  "hardcoded_keys": {
+   "argv": [
+    "{js}"
+   ],
+   "stdin": ""
+  },
+  "hash_identifier": {
+   "argv": [
+    "5d41402abc4b2a76b9719d911017c592"
+   ],
+   "stdin": ""
+  },
+  "http_methods_tester": {
+   "argv": [],
+   "stdin": "{target}\n"
+  },
+  "http_security_header_scanner": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "idor_test": {
+   "argv": [
+    "{target}",
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "idor_test_v82": {
+   "argv": [
+    "--target",
+    "{target}",
+    "--endpoint",
+    "api/users/",
+    "--ids",
+    "1,2"
+   ],
+   "stdin": ""
+  },
+  "integer_overflow": {
+   "argv": [],
+   "expect": "needs_network",
+   "reason": "reads contract source from a public chain explorer",
+   "stdin": ""
+  },
+  "integer_overflow_v62": {
+   "argv": [
+    "{sol}",
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "ip_geolocation_lookup": {
+   "argv": [
+    "127.0.0.1"
+   ],
+   "expect": "needs_network",
+   "reason": "looks the address up on ip-api.com",
+   "stdin": ""
+  },
+  "ipv6_http_range_scanner": {
+   "argv": [
+    "::1/128"
+   ],
+   "stdin": ""
+  },
+  "ipv6_http_scanner": {
+   "argv": [
+    "::1"
+   ],
+   "stdin": ""
+  },
+  "ipv6_port_scanner": {
+   "argv": [
+    "::1/128",
+    "{port}"
+   ],
+   "note": "alias of ipv6_range_port_scanner; runs the same file",
+   "stdin": ""
+  },
+  "ipv6_range_port_scanner": {
+   "argv": [
+    "::1/128",
+    "{port}"
+   ],
+   "stdin": ""
+  },
+  "ipv6_range_scanner": {
+   "argv": [
+    "::1/128"
+   ],
+   "note": "alias of ipv6_http_range_scanner; runs the same file",
+   "stdin": ""
+  },
+  "is_contract_checker": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "expect": "needs_network",
+   "reason": "asks a public chain API whether the address is a contract",
+   "stdin": ""
+  },
+  "jwt_analysis": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "jwt_analysis_v58": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "jwt_decoder": {
+   "argv": [],
+   "stdin": "{jwt_token}\n"
+  },
+  "jwt_forge": {
+   "argv": [
+    "--token",
+    "{jwt}",
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "jwt_tester": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "leak_monitor": {
+   "argv": [
+    "password"
+   ],
+   "stdin": ""
+  },
+  "leak_monitor_v2": {
+   "argv": [
+    "password"
+   ],
+   "stdin": ""
+  },
+  "macro_extraction": {
+   "argv": [
+    "{doc}"
+   ],
+   "stdin": ""
+  },
+  "macro_extraction_v533": {
+   "argv": [
+    "{doc}"
+   ],
+   "stdin": ""
+  },
+  "malware_analyzer": {
+   "argv": [
+    "{pe}"
+   ],
+   "stdin": ""
+  },
+  "multi_decoder_v2": {
+   "argv": [],
+   "stdin": "test\n"
+  },
+  "oauth_2_0_misconfig_tester_redirect_uri": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "oauth_misconfig": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "oauth_misconfig_v112": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "open_redirect": {
+   "argv": [
+    "-u",
+    "{target}",
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "open_redirect_advanced_30_bypass_payload": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "open_redirect_checker": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "open_redirect_v1": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "password_hash_identifier_hashcat_hash_mo": {
+   "argv": [
+    "5d41402abc4b2a76b9719d911017c592"
+   ],
+   "stdin": ""
+  },
+  "password_strength_analyzer": {
+   "argv": [],
+   "stdin": ""
+  },
+  "pe_analysis": {
+   "argv": [
+    "{pe}"
+   ],
+   "stdin": ""
+  },
+  "pe_analysis_v17": {
+   "argv": [
+    "{pe}"
+   ],
+   "stdin": ""
+  },
+  "pe_analysis_v96": {
+   "argv": [
+    "{pe}"
+   ],
+   "stdin": ""
+  },
+  "pe_file_analyzer_imports_exports_section": {
+   "argv": [
+    "{pe}"
+   ],
+   "stdin": ""
+  },
+  "port_scanner": {
+   "argv": [],
+   "stdin": "example.com\n"
+  },
+  "port_scanner_v4": {
+   "argv": [],
+   "stdin": "example.com\n"
+  },
+  "port_scanner_v41_final": {
+   "argv": [],
+   "stdin": "example.com\n"
+  },
+  "pwd_strength_analyzer": {
+   "argv": [
+    "correct-horse-battery"
+   ],
+   "stdin": ""
+  },
+  "pwd_strength_analyzer1": {
+   "argv": [
+    "--password",
+    "correct-horse-battery"
+   ],
+   "stdin": ""
+  },
+  "reentrancy": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "reentrancy_detector": {
+   "argv": [],
+   "stdin": ""
+  },
+  "reentrancy_scanner": {
+   "argv": [],
+   "stdin": ""
+  },
+  "reentrancy_v88": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "rest_api_fuzzer_endpoint_discovery_metho": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "s3_buckets": {
+   "argv": [
+    "--bucket",
+    "arsenal-test-bucket"
+   ],
+   "expect": "needs_credential",
+   "reason": "boto3 has no AWS credentials here; it lists buckets through the AWS API",
+   "stdin": ""
+  },
+  "s3_buckets_v12": {
+   "argv": [
+    "--target",
+    "arsenal-test-bucket"
+   ],
+   "expect": "needs_credential",
+   "reason": "boto3 has no AWS credentials here",
+   "stdin": ""
+  },
+  "s3_buckets_v84": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "smart_contract_scanner_reentrancy_intege": {
+   "argv": [
+    "--source",
+    "{sol}",
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "snmp_community_tester": {
+   "argv": [
+    "127.0.0.1",
+    "public"
+   ],
+   "stdin": ""
+  },
+  "social_media": {
+   "argv": [
+    "testuser"
+   ],
+   "stdin": ""
+  },
+  "social_media_osint_username_enumeration": {
+   "argv": [
+    "testuser"
+   ],
+   "stdin": ""
+  },
+  "social_media_v17": {
+   "argv": [
+    "testuser"
+   ],
+   "stdin": ""
+  },
+  "social_media_v74": {
+   "argv": [
+    "-t",
+    "testuser"
+   ],
+   "stdin": ""
+  },
+  "sql_injection_error_based_time_based_boo": {
+   "argv": [
+    "{search}"
+   ],
+   "stdin": ""
+  },
+  "sqli": {
+   "argv": [
+    "{search}"
+   ],
+   "stdin": ""
+  },
+  "sqli_v343": {
+   "argv": [
+    "{search}"
+   ],
+   "stdin": ""
+  },
+  "ssrf": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "ssrf_v7": {
+   "argv": [
+    "--url",
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "subdomain_archive_fetcher": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "subdomain_enum": {
+   "argv": [],
+   "stdin": "example.com\n"
+  },
+  "subdomain_enumeration": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "subdomain_enumeration_v2": {
+   "argv": [
+    "example.com"
+   ],
+   "stdin": ""
+  },
+  "subdomain_enumeration_v70": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "subdomain_finder_via_certificate_transpa": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "queries crt.sh",
+   "stdin": ""
+  },
+  "subdomain_takeover": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "subdomain_takeover_dangling_cname_s3_her": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "subdomain_takeover_v0": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "subdomain_takeover_v78": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "subenum": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network",
+   "stdin": ""
+  },
+  "subenum1": {
+   "argv": [
+    "example.com"
+   ],
+   "expect": "needs_network",
+   "reason": "queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network",
+   "stdin": ""
+  },
+  "tcp_connect_scanner": {
+   "argv": [
+    "{host}",
+    "--ports",
+    "{port}"
+   ],
+   "stdin": ""
+  },
+  "tcp_port_scanner": {
+   "argv": [
+    "127.0.0.0/30",
+    "{port}"
+   ],
+   "stdin": ""
+  },
+  "tls_analysis": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "tls_ssl_analyzer_cert_chain_cipher_suite": {
+   "argv": [
+    "--self-test"
+   ],
+   "expect": "needs_network",
+   "reason": "its self-test opens a TLS session to a public host",
+   "stdin": ""
+  },
+  "token_allowance_checker": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "stdin": ""
+  },
+  "token_approval_checker": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+   ],
+   "stdin": ""
+  },
+  "url_extractor": {
+   "argv": [],
+   "stdin": "{sample}\n"
+  },
+  "wallet_activity_tracker_transactions_tok": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "wallet_address_validator": {
+   "argv": [],
+   "stdin": ""
+  },
+  "wallet_validator": {
+   "argv": [],
+   "stdin": "{host}\n"
+  },
+  "wallte": {
+   "argv": [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "--rpc",
+    "{target_https}"
+   ],
+   "expect": "needs_network",
+   "reason": "refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node",
+   "stdin": ""
+  },
+  "wayback_machine_url_extractor_js_files_f": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "wayback_urls": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "weak_crypto_detector_md5_sha1_des_usage": {
+   "argv": [
+    "{js}"
+   ],
+   "stdin": ""
+  },
+  "weak_hash": {
+   "argv": [
+    "{js}"
+   ],
+   "stdin": ""
+  },
+  "websecscanner": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "wprecon": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "xss_reflected": {
+   "argv": [
+    "{search}"
+   ],
+   "stdin": ""
+  },
+  "xss_stored": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": ""
+  },
+  "yara_matching": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "yara_matching_v108": {
+   "argv": [
+    "--self-test"
+   ],
+   "stdin": ""
+  },
+  "yara_rule_tester_validate_rules_against": {
+   "argv": [
+    "--rules",
+    "{rule}",
+    "--samples",
+    "{bin}"
+   ],
+   "stdin": ""
+  }
+ }
+}

@@ -1,11 +1,15 @@
-# Review: Reentrancy Detector
+# Reentrancy Detector
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Scans Solidity source for reentrancy patterns. It runs offline. Verified: starts and runs against a local target.
 
-## Original File
-`reentrancy_detector_1792800533.py`
+- **Group:** `smart_contract_security`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python reentrancy_detector.py`
+- **Merge state:** merge_candidate
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

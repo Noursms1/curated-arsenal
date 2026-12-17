@@ -205,11 +205,19 @@ def integrity_report(registry: Registry) -> Dict[str, Any]:
         for name in os.listdir(registry.scripts_dir)
         if name.endswith(".py")
     }
+    # An old id that points at a canonical tool has no script of its own on
+    # purpose: it is an alias, and the id it names is still served.
+    aliases = {
+        tool["id"]
+        for tool in tools
+        if tool.get("replaced_by") and tool["id"] not in on_disk
+    }
     return {
         "tool_count": len(tools),
         "problems": problems,
         "missing_script": sorted(missing_script),
         "missing_review": sorted(missing_review),
         "unregistered_scripts": sorted(on_disk - ids),
-        "registered_without_script": sorted(ids - on_disk),
+        "registered_without_script": sorted((ids - on_disk) - aliases),
+        "alias_ids": sorted(aliases),
     }

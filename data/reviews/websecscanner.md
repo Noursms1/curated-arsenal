@@ -1,28 +1,15 @@
-# Review: Websecscanner
+# WebSecScanner
 
-## Overview
-Auto-generated review for `websecscanner`.
+Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. Verified: starts and runs against a local target.
 
-## Metadata
-- Category: Web Security Scanner
-- Techniques: N/A
-- Functions: 10
-- Self-test: Yes
-- Standardized JSON: Yes
+- **Group:** `web_scanning`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python websecscanner.py http://127.0.0.1:PORT/`
+- **Merge state:** merge_candidate
 
-## Description
-CATEGORY: Web Security Scanner
-A production-ready Python tool that performs:
-1. CORS misconfiguration detection
-2. HTTP methods enumeration
-3. Security headers verification
-It outputs a single JSON object with the scan results.## Usage
-```
-python websecscanner.py <target>
-python websecscanner.py --self-test
-```
+## What it was checked against
 
-## Quality
-- [x] Multi-functional
-- [x] Self-test
-- [x] JSON output
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

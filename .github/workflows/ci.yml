@@ -39,6 +39,9 @@ jobs:
       - name: Run the suite
         run: python -m pytest -q
 
+      - name: Catalogue is consistent
+        run: python -m pytest -q tests/test_catalogue.py
+
   registry:
     name: registry is consistent
     runs-on: ubuntu-latest

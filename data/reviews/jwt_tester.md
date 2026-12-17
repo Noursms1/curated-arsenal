@@ -1,27 +1,15 @@
-# Review: Jwt Tester
+# Jwt Tester
 
-## Overview
-Auto-generated review for `jwt_tester`.
+Tests a JWT for weak signing and algorithm confusion. It needs network access. Verified: starts and runs against a local target.
 
-## Metadata
-- Category: Security - JWT Analysis Tool
-- Techniques: N/A
-- Functions: 6
-- Self-test: Yes
-- Standardized JSON: Yes
+- **Group:** `api_security`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python jwt_tester.py --self-test`
+- **Merge state:** merge_candidate
 
-## Description
-CATEGORY: Security - JWT Analysis Tool
+## What it was checked against
 
-This production‑grade script provides three core capabilities for assessing JSON Web Tokens (JWT):
-1. **Weakness Detection** – identifies usage of the insecure "none" algorithm.
-2. **Algorithm Confusion Check** – attempts to verify a token under mismatched alg## Usage
-```
-python jwt_tester.py <target>
-python jwt_tester.py --self-test
-```
-
-## Quality
-- [x] Multi-functional
-- [x] Self-test
-- [x] JSON output
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

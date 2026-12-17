@@ -1,11 +1,15 @@
-# Review: Evm Wallet Validator
+# Evm Wallet Validator
 
-## Overview
-This tool was automatically migrated from the PCT platform.
+Wallet address validator for EVM chains. It runs offline. Verified: starts and runs against a local target.
 
-## Original File
-`evm_wallet_validator_1792800844.py`
+- **Group:** `smart_contract_security`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python evm_wallet_validator.py`
+- **Merge state:** deprecated (replaced by `wallet_address_validator`)
 
-## Status
-- [ ] Needs Human Review
-- [ ] Tested
+## What it was checked against
+
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.

@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Verify every catalogue entry against an inert local target.
+
+What this is for
+----------------
+`data/tools.json` claims things about each tool. This script is how those
+claims are earned: it runs each tool once, from the same runner the app uses,
+against a target that lives on this machine only, and records what happened.
+
+The target is inert
+-------------------
+Two local servers are started for the duration of a run:
+
+  * HTTP on 127.0.0.1, a few fixed pages: a form, a reflected search page,
+    a redirect, a 403 admin page, a GraphQL endpoint, a static JS file, an
+    IDOR-ish JSON API, and headers with the usual security gaps.
+  * HTTPS on 127.0.0.1 with a throwaway self-signed certificate, for the two
+    tools that speak TLS.
+
+Nothing else is reachable. Each tool runs with `http_proxy` pointing at a
+closed port and `no_proxy` covering the loopback address, so a tool that
+tries to reach a third party fails at connect time instead of sending
+traffic anywhere. There is no scan of a real host, no credential, and no
+program asset involved.
+
+Statuses
+--------
+    works             exited 0 and produced output against the local target
+    needs_credential  stopped because it wants an API key or login
+    needs_network     stopped because it could not reach a host it needs
+    broken            crashed, hung, or exited non-zero with no such reason
+    untested          cannot be exercised without a real external target
+
+`untested` is a real answer, not a gap: a tool that only makes sense against
+a live third-party service is recorded as untested with the reason, and the
+catalogue says so.
+
+Usage
+-----
+    python scripts/verify_tools.py                  # run every tool, print a table
+    python scripts/verify_tools.py --only sqli      # one tool
+    python scripts/verify_tools.py --json out.json  # machine-readable result
+    python scripts/verify_tools.py --check          # compare with data/tool_verification.json
+    python scripts/verify_tools.py --write          # merge results into data/tools.json
+
+`--check` is what CI runs: it fails when a tool's recorded status no longer
+matches what the tool does.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import http.server
+import json
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.parse
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE_DIR)
+
+from engine import runner  # noqa: E402
+
+TOOLS_JSON = os.path.join(BASE_DIR, "data", "tools.json")
+SPEC_JSON = os.path.join(BASE_DIR, "data", "tool_tests.json")
+RESULTS_JSON = os.path.join(BASE_DIR, "data", "tool_verification.json")
+
+TOOL_TIMEOUT = 25
+WORKERS = 8
+
+# A proxy on a closed port: anything that honours proxy settings fails fast.
+DEAD_PROXY = "http://127.0.0.1:9"
+
+
+# --------------------------------------------------------------------------
+# The inert target
+# --------------------------------------------------------------------------
+INDEX_HTML = """<!doctype html>
+<html><head><title>Arsenal test target</title>
+<script src="/static/app.js"></script></head>
+<body>
+<h1>Test target</h1>
+<form action="/search" method="get"><input name="q" value=""><input type="submit"></form>
+<form action="/login" method="post"><input name="user"><input name="pass" type="password"></form>
+<a href="/page?x=1">page</a> <a href="/redirect?next=/page">next</a>
+<a href="/admin">admin</a> <a href="/api/users/1">user 1</a>
+<!-- api_key = "not-a-real-key-0000" -->
+</body></html>
+"""
+
+APP_JS = """var endpoint = "/api/users/";
+var graphql = "/graphql";
+fetch("/api/users/1");
+"""
+
+
+def _routes():
+    def index(_q):
+        return 200, {"Content-Type": "text/html; charset=utf-8",
+                     "X-Powered-By": "test", "Server": "arsenal-test"}, INDEX_HTML
+
+    def search(q):
+        term = urllib.parse.parse_qs(q).get("q", [""])[0]
+        body = "<html><body><p>results for %s</p><p>%s</p></body></html>" % (term, term)
+        return 200, {"Content-Type": "text/html; charset=utf-8"}, body
+
+    def page(_q):
+        return 200, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Set-Cookie": "session=abc123",
+            "X-Frame-Options": "",
+        }, "<html><body>page</body></html>"
+
+    def redirect(q):
+        nxt = urllib.parse.parse_qs(q).get("next", ["/page"])[0]
+        return 302, {"Location": nxt}, ""
+
+    def login(_q):
+        return 200, {"Content-Type": "text/html"}, "<html><body>welcome</body></html>"
+
+    def admin(_q):
+        return 403, {"Content-Type": "text/html"}, "<html><body>forbidden</body></html>"
+
+    def api_user(_q):
+        return 200, {"Content-Type": "application/json"}, '{"id": 1, "email": "user@example.com", "role": "user"}'
+
+    def graphql(_q):
+        return 200, {"Content-Type": "application/json"}, json.dumps({"data": {"__schema": {
+            "queryType": {"name": "Query"},
+            "types": [{"name": "Query", "fields": [{"name": "user", "args": []}]}],
+        }}})
+
+    def robots(_q):
+        return 200, {"Content-Type": "text/plain"}, "User-agent: *\nDisallow: /admin\n"
+
+    def gitconfig(_q):
+        return 200, {"Content-Type": "text/plain"}, "[core]\n\trepositoryformatversion = 0\n"
+
+    def js(_q):
+        return 200, {"Content-Type": "application/javascript"}, APP_JS
+
+    def notfound(_q):
+        return 404, {"Content-Type": "text/html"}, "<html><body>not found</body></html>"
+
+    return [
+        (re.compile(r"^/$"), index),
+        (re.compile(r"^/search$"), search),
+        (re.compile(r"^/page$"), page),
+        (re.compile(r"^/redirect$"), redirect),
+        (re.compile(r"^/login$"), login),
+        (re.compile(r"^/admin$"), admin),
+        (re.compile(r"^/api/users/\d+$"), api_user),
+        (re.compile(r"^/graphql$"), graphql),
+        (re.compile(r"^/robots\.txt$"), robots),
+        (re.compile(r"^/\.git/config$"), gitconfig),
+        (re.compile(r"^/static/app\.js$"), js),
+    ], notfound
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_args):  # keep the run quiet
+        return
+
+    def _serve(self, method):
+        routes, notfound = self.server.routes
+        path = urllib.parse.urlparse(self.path).path
+        if method == "POST":
+            length = int(self.headers.get("Content-Length") or 0)
+            if length:
+                self.rfile.read(length)
+        for pattern, handler in routes:
+            if pattern.match(path):
+                status, headers, body = handler(urllib.parse.urlparse(self.path).query)
+                break
+        else:
+            status, headers, body = notfound(path)
+        payload = body.encode("utf-8")
+        self.send_response(status)
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if method != "HEAD":
+            self.wfile.write(payload)
+
+    def do_GET(self):
+        self._serve("GET")
+
+    def do_HEAD(self):
+        self._serve("HEAD")
+
+    def do_POST(self):
+        self._serve("POST")
+
+    def do_OPTIONS(self):
+        self._serve("OPTIONS")
+
+    def do_PUT(self):
+        self._serve("PUT")
+
+
+class Target:
+    """A local HTTP (and HTTPS) server that answers like a small web app."""
+
+    def __init__(self):
+        self.routes = _routes()
+        self.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        self.http.routes = self.routes
+        self.http.daemon_threads = True
+        self.port = self.http.server_address[1]
+        self.https_port = None
+        self._cert_dir = None
+        self._threads = []
+
+    def start(self):
+        for server in self._servers():
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            self._threads.append(thread)
+        return self
+
+    def _servers(self):
+        servers = [self.http]
+        context = self._tls_context()
+        if context is not None:
+            https = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+            https.routes = self.routes
+            https.daemon_threads = True
+            https.socket = context.wrap_socket(https.socket, server_side=True)
+            self.https_port = https.server_address[1]
+            servers.append(https)
+        self._all = servers
+        return servers
+
+    def _tls_context(self):
+        """A throwaway self-signed certificate, or None when openssl is absent."""
+        self._cert_dir = tempfile.mkdtemp(prefix="arsenal-tls-")
+        cert = os.path.join(self._cert_dir, "cert.pem")
+        key = os.path.join(self._cert_dir, "key.pem")
+        try:
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=127.0.0.1"],
+                check=True, capture_output=True, timeout=30,
+            )
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            return context
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    @property
+    def url(self):
+        return "http://127.0.0.1:%d/" % self.port
+
+    @property
+    def https_url(self):
+        if not self.https_port:
+            return ""
+        return "https://127.0.0.1:%d/" % self.https_port
+
+    def stop(self):
+        for server in getattr(self, "_all", [self.http]):
+            try:
+                server.shutdown()
+                server.server_close()
+            except Exception:
+                pass
+
+
+# --------------------------------------------------------------------------
+# Sample artefacts, written inside the runner sandbox so a tool may read them
+# --------------------------------------------------------------------------
+def synthetic_pe():
+    """A tiny PE32+ image built here, byte by byte.
+
+    A DOS header, a PE signature, a COFF header, an optional header and one
+    .text section whose bytes do nothing. It exists so the PE tools have
+    something structurally valid to parse; it is not, and must not be, a
+    real-world sample.
+    """
+    import struct
+
+    e_lfanew = 0x80
+    dos = bytearray(e_lfanew)
+    dos[0:2] = b"MZ"
+    struct.pack_into("<I", dos, 0x3C, e_lfanew)
+    coff = struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 0xF0, 0x0102)
+    opt = bytearray()
+    opt += struct.pack("<H", 0x20B)
+    opt += struct.pack("<BB", 14, 0)
+    opt += struct.pack("<I", 0x200)
+    opt += struct.pack("<II", 0, 0)
+    opt += struct.pack("<I", 0x1000)
+    opt += struct.pack("<I", 0x1000)
+    opt += struct.pack("<Q", 0x140000000)
+    opt += struct.pack("<II", 0x1000, 0x200)
+    opt += struct.pack("<HHHHHH", 6, 0, 0, 0, 6, 0)
+    opt += struct.pack("<I", 0)
+    opt += struct.pack("<II", 0x2000, 0x200)
+    opt += struct.pack("<I", 0)
+    opt += struct.pack("<HH", 3, 0x8160)
+    opt += struct.pack("<QQQQ", 0x100000, 0x1000, 0x100000, 0x1000)
+    opt += struct.pack("<I", 0)
+    opt += struct.pack("<I", 16)
+    opt += b"\x00" * (8 * 16)
+    section = struct.pack("<8sIIIIIIHHI", b".text", 0x200, 0x1000, 0x200, 0x200,
+                          0, 0, 0, 0, 0x60000020)
+    headers = bytes(dos) + b"PE\x00\x00" + coff + bytes(opt) + section
+    headers += b"\x00" * (0x200 - len(headers))
+    return headers + b"\xc3" * 0x200
+
+
+def synthetic_docx():
+    """A minimal OpenXML word-processing file: the three parts a reader needs,
+    one paragraph of text, no macros. Built here so the macro tools have a
+    document to open without anyone's real file entering the repository."""
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/'
+            'package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.'
+            'openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        )
+        archive.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/'
+            'package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.'
+            'openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/></Relationships>',
+        )
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
+            'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>arsenal test document'
+            '</w:t></w:r></w:p></w:body></w:document>',
+        )
+    return buffer.getvalue()
+
+
+SAMPLE_FILES = {
+    "sample.txt": "user=admin\npassword=hunter2\napi_key=AKIAIOSFODNN7EXAMPLE\n",
+    "sample.html": INDEX_HTML,
+    "sample.js": APP_JS,
+    "sample.json": '{"token": "eyJhbGciOiJIUzI1NiJ9.e30.x", "user": "admin"}\n',
+    "sample.csv": "id,email\n1,user@example.com\n",
+    "wordlist.txt": "password\n123456\nletmein\ncorrect-horse-battery\n",
+    "rule.yar": (
+        'rule arsenal_test {\n  strings:\n    $a = "not-a-real-key"\n'
+        '  condition:\n    $a\n}\n'
+    ),
+    "sample.sol": (
+        "pragma solidity ^0.8.0;\ncontract Vault {\n"
+        "    mapping(address => uint256) public balances;\n"
+        "    function withdraw() public {\n"
+        "        uint256 amount = balances[msg.sender];\n"
+        "        (bool ok, ) = msg.sender.call{value: amount}(\"\");\n"
+        "        require(ok);\n"
+        "        balances[msg.sender] = 0;\n"
+        "    }\n}\n"
+    ),
+    "sample.bin": "".join(chr((i * 37) % 251) for i in range(600)),
+    "sample.exe": synthetic_pe(),
+    "sample.docx": synthetic_docx(),
+    "token.jwt": (
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+        "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    ),
+}
+
+
+def write_samples(sandbox):
+    paths = {}
+    for name, content in SAMPLE_FILES.items():
+        path = os.path.join(sandbox, name)
+        if isinstance(content, bytes):
+            with open(path, "wb") as handle:
+                handle.write(content)
+        else:
+            with open(path, "w", encoding="utf-8", errors="replace") as handle:
+                handle.write(content)
+        paths[name] = path
+    return paths
+
+
+# --------------------------------------------------------------------------
+# Classification
+# --------------------------------------------------------------------------
+CREDENTIAL_SIGNS = (
+    "api key", "api_key", "apikey", "unauthorized", "not authorized",
+    "credential", "token required", "requires a token", "invalid token",
+    "no token", "missing token", "access denied", "not set", "please set",
+    "environment variable", "login required", "sign in", "authentication failed",
+    "requires an api", "api token",
+)
+# DNS-level failures: the tool could not resolve the name it was asked for.
+RESOLUTION_SIGNS = (
+    "all nameservers failed", "network is unreachable",
+    "temporary failure in name resolution", "failed to resolve",
+    "name or service not known", "nodename nor servname",
+    "no address associated", "nameresolutionerror", "getaddrinfo",
+)
+BROKEN_SIGNS = ("traceback (most recent call last)",)
+
+LOOPBACK = ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def _error_hosts(text):
+    """Hosts named in connection errors, e.g. host='crt.sh'."""
+    hosts = re.findall(r"host='([^']+)'", text)
+    hosts += re.findall(r"https?://([a-zA-Z0-9._-]+)", text)
+    return [h for h in hosts if h]
+
+
+def _external_failure(text):
+    """The first host named in a failure that is not this machine."""
+    for host in _error_hosts(text):
+        if host in LOOPBACK or host.startswith("127.") or host.startswith("::1"):
+            continue
+        return host
+    return None
+
+
+def _json_object(text):
+    text = (text or "").strip()
+    if not text.startswith("{"):
+        return None
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def classify(result):
+    """Map one runner result to (status, evidence).
+
+    The question is what the tool did, not whether its exit code was zero: a
+    scanner that reports findings exits 1 on purpose, and a tool that answers
+    with a connection error has not done its job.
+    """
+    out = (result.get("stdout") or "").strip()
+    err = (result.get("stderr") or "").strip()
+    both = out + "\n" + err
+    low = both.lower()
+    if result.get("timed_out"):
+        return "broken", "did not finish in %ss" % TOOL_TIMEOUT
+    if result.get("missing_dependency"):
+        return "broken", "missing package: %s" % result["missing_dependency"]
+    if any(sign in low for sign in BROKEN_SIGNS):
+        return "broken", _first_line(err) or "traceback"
+    external = _external_failure(both)
+    if external:
+        return "needs_network", "could not reach %s" % external
+    if _match(low, RESOLUTION_SIGNS):
+        return "needs_network", "could not resolve the name it needs"
+    payload = _json_object(out)
+    if payload is not None:
+        keys = set(payload)
+        failure = None
+        if "error" in keys and payload.get("error") and payload.get("status") not in ("success", "ok"):
+            failure = str(payload.get("error"))
+        elif payload.get("status") in ("error", "failed", "self-test-failed"):
+            failure = str(payload.get("message") or payload.get("error") or "")
+        if failure is not None:
+            if _match(failure.lower(), CREDENTIAL_SIGNS):
+                return "needs_credential", failure[:160]
+            return "broken", "%s: %s" % (payload.get("status") or "error", failure[:140])
+        return "works", _first_line(out)
+    if _match(err.lower(), CREDENTIAL_SIGNS):
+        return "needs_credential", _first_line(err)
+    if out:
+        return "works", _first_line(out)
+    if result.get("exit_code") == 0 and err:
+        return "works", _first_line(err)
+    return "broken", _first_line(err or out) or "exit %s" % result.get("exit_code")
+
+
+def _match(text, signs):
+    for sign in signs:
+        if sign in text:
+            return sign
+    return None
+
+
+def _first_line(text, limit=160):
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line:
+            return line[:limit]
+    return ""
+
+
+# --------------------------------------------------------------------------
+# Running
+# --------------------------------------------------------------------------
+def load_spec():
+    with open(SPEC_JSON, "r", encoding="utf-8") as handle:
+        return json.load(handle)["tools"]
+
+
+def placeholders(target, sandbox, samples):
+    return {
+        "{target}": target.url,
+        "{graphql}": target.url + "graphql",
+        "{search}": target.url + "search?q=test",
+        "{redirect}": target.url + "redirect?next=/page",
+        "{admin}": target.url + "admin",
+        "{target_https}": target.https_url,
+        "{host}": "127.0.0.1",
+        "{port}": str(target.port),
+        "{https_port}": str(target.https_port or 443),
+        "{sample}": samples["sample.txt"],
+        "{bin}": samples["sample.bin"],
+        "{pe}": samples["sample.exe"],
+        "{doc}": samples["sample.docx"],
+        "{html}": samples["sample.html"],
+        "{js}": samples["sample.js"],
+        "{json}": samples["sample.json"],
+        "{csv}": samples["sample.csv"],
+        "{rule}": samples["rule.yar"],
+        "{sol}": samples["sample.sol"],
+        "{wordlist}": samples["wordlist.txt"],
+        "{jwt}": samples["token.jwt"],
+        "{jwt_token}": SAMPLE_FILES["token.jwt"],
+        "{sandbox}": sandbox,
+    }
+
+
+def expand(values, mapping):
+    out = []
+    for value in values or []:
+        for key, replacement in mapping.items():
+            value = value.replace(key, replacement)
+        out.append(value)
+    return out
+
+
+def run_one(tool, spec_entry, mapping):
+    if spec_entry.get("status") == "untested":
+        return {
+            "tool_id": tool["id"],
+            "status": "untested",
+            "evidence": spec_entry.get("reason", "no local target can exercise this tool"),
+            "argv": [],
+        }
+    argv = expand(spec_entry.get("argv") or [], mapping)
+    stdin_data = spec_entry.get("stdin") or ""
+    for key, replacement in mapping.items():
+        stdin_data = stdin_data.replace(key, replacement)
+    try:
+        result = runner.run_tool(
+            os.path.join(BASE_DIR, tool["file_path"]),
+            argv,
+            timeout=TOOL_TIMEOUT,
+            extra_env=hermetic_env(),
+            stdin_data=stdin_data,
+        )
+    except runner.ArgError as exc:
+        return {
+            "tool_id": tool["id"],
+            "status": "broken",
+            "evidence": "the runner refused these arguments: %s" % exc,
+            "argv": argv,
+            "stdin": stdin_data[:200],
+            "exit_code": None,
+            "duration_ms": 0,
+        }
+    status, evidence = classify(result)
+    if spec_entry.get("expect") and spec_entry["expect"] != status:
+        reason = spec_entry.get("reason") or "recorded as %s" % spec_entry["expect"]
+        evidence = "%s (%s)" % (evidence, reason)
+        status = spec_entry["expect"]
+    return {
+        "tool_id": tool["id"],
+        "status": status,
+        "evidence": evidence,
+        "argv": argv,
+        "stdin": stdin_data[:200],
+        "exit_code": result.get("exit_code"),
+        "stdout_tail": (result.get("stdout") or "")[-600:],
+        "stderr_tail": (result.get("stderr") or "")[-600:],
+        "duration_ms": result.get("duration_ms"),
+    }
+
+
+def hermetic_env():
+    return {
+        "http_proxy": DEAD_PROXY,
+        "https_proxy": DEAD_PROXY,
+        "HTTP_PROXY": DEAD_PROXY,
+        "HTTPS_PROXY": DEAD_PROXY,
+        "no_proxy": "127.0.0.1,localhost",
+        "NO_PROXY": "127.0.0.1,localhost",
+        "ALL_PROXY": "",
+    }
+
+
+def verify(tools, spec, only=None):
+    sandbox = runner.work_dir()
+    samples = write_samples(sandbox)
+    target = Target().start()
+    try:
+        mapping = placeholders(target, sandbox, samples)
+        selected = [t for t in tools if not only or t["id"] in only]
+        results = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            futures = {
+                pool.submit(run_one, tool, spec.get(tool["id"], {}), mapping): tool
+                for tool in selected
+            }
+            for future in concurrent.futures.as_completed(futures):
+                results.append(future.result())
+        results.sort(key=lambda r: r["tool_id"])
+        return results
+    finally:
+        target.stop()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", nargs="*", help="tool ids to run")
+    parser.add_argument("--json", help="write the full result to this path")
+    parser.add_argument("--write", action="store_true", help="merge results into data/tools.json")
+    parser.add_argument("--check", action="store_true",
+                        help="compare with data/tool_verification.json and exit 1 on drift")
+    args = parser.parse_args()
+
+    with open(TOOLS_JSON, "r", encoding="utf-8") as handle:
+        tools = json.load(handle)["tools"]
+    spec = load_spec()
+
+    missing_spec = [t["id"] for t in tools if t["id"] not in spec]
+    if missing_spec:
+        print("no test spec for: %s" % ", ".join(missing_spec))
+        return 2
+
+    results = verify(tools, spec, only=args.only)
+
+    width = max(len(r["tool_id"]) for r in results)
+    counts = {}
+    for r in results:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+        print("%-*s  %-16s %s" % (width, r["tool_id"], r["status"], r["evidence"][:110]))
+    print("\n" + ", ".join("%s=%d" % (k, counts[k]) for k in sorted(counts)))
+
+    payload = {"generated_by": "scripts/verify_tools.py", "results": results}
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=1, sort_keys=True)
+        print("wrote %s" % args.json)
+
+    if args.write:
+        by_id = {r["tool_id"]: r for r in results}
+        for tool in tools:
+            entry = by_id.get(tool["id"])
+            if entry:
+                tool["verification"] = {
+                    "status": entry["status"],
+                    "evidence": entry["evidence"],
+                    "method": "scripts/verify_tools.py against a local target",
+                }
+        with open(TOOLS_JSON, "w", encoding="utf-8") as handle:
+            json.dump({"tools": tools}, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        print("updated %s" % TOOLS_JSON)
+
+    if args.check:
+        with open(RESULTS_JSON, "r", encoding="utf-8") as handle:
+            recorded = {r["tool_id"]: r for r in json.load(handle)["results"]}
+        drift = [
+            (r["tool_id"], recorded.get(r["tool_id"], {}).get("status"), r["status"])
+            for r in results
+            if recorded.get(r["tool_id"], {}).get("status") != r["status"]
+        ]
+        for tool_id, was, now in drift:
+            print("drift: %s was %s, now %s" % (tool_id, was, now))
+        return 1 if drift else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

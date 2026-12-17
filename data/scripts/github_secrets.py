@@ -33,8 +33,10 @@ def get_auth_headers():
 
 def safe_request(method, url, **kwargs):
     """Wrap requests with try/except and rate limiting."""
+    headers = get_auth_headers()
+    headers.update(kwargs.pop("headers", None) or {})
     try:
-        response = requests.request(method, url, headers=get_auth_headers(), timeout=15, **kwargs)
+        response = requests.request(method, url, headers=headers, timeout=15, **kwargs)
         time.sleep(0.5)  # rate limiting
         response.raise_for_status()
         return response

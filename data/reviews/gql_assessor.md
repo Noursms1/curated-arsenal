@@ -1,28 +1,15 @@
-# Review: Gql Assessor
+# GraphQL Assessor
 
-## Overview
-Auto-generated review for `gql_assessor`.
+Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. Verified: starts and runs against a local target.
 
-## Metadata
-- Category: Security Tool - GraphQL Assessment
-- Techniques: N/A
-- Functions: 8
-- Self-test: Yes
-- Standardized JSON: Yes
+- **Group:** `api_security`
+- **Verified:** works - ran and printed a JSON report
+- **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
+- **Example:** `python gql_assessor.py http://127.0.0.1:PORT/`
+- **Merge state:** merge_candidate
 
-## Description
-CATEGORY: Security Tool - GraphQL Assessment
+## What it was checked against
 
-This tool performs three main capabilities against a target host:
-1. GraphQL endpoint discovery (common paths probing).
-2. GraphQL introspection query execution to retrieve the schema.
-3. Basic IDOR testing on discovered mutations that accept an `id` arg## Usage
-```
-python gql_assessor.py <target>
-python gql_assessor.py --self-test
-```
-
-## Quality
-- [x] Multi-functional
-- [x] Self-test
-- [x] JSON output
+Nothing outside this machine: a local HTTP and HTTPS test server, the sample
+files the verifier writes (including a synthetic PE and a synthetic .docx), and
+the reserved documentation domain. No third party, no credential, no program asset.
