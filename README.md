@@ -4,6 +4,8 @@ A showroom for AI-generated security tools: a Flask app that lists the tools,
 shows each one's source and review, and runs a tool against a target that an
 authorised bug-bounty program scope allows.
 
+Released under the MIT licence. See [LICENSE](LICENSE).
+
 - 144 Python tools in `data/scripts`, each with a review in `data/reviews` that
   states what it does, what it needs, and how it was verified
 - 12 functional groups: 21 duplicates merged into a canonical tool (kept as
@@ -163,4 +165,5 @@ docs/                  API.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.
 
 ## License
 
-Private project. Tools are for testing assets you are authorised to test.
+MIT, copyright (c) 2026 Nour Omar. The full text is in [LICENSE](LICENSE).
+Tools are for testing assets you are authorised to test.
