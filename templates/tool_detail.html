@@ -46,16 +46,7 @@
                     </div>
                 </div>
                 <div id="h1-settings" style="padding:0 12px 8px 12px;"></div>
-            <div class="suggest-panel" id="suggest-panel" style="display: none;">
-                <h4>Suggested for this target</h4>
-                <p class="suggest-summary" id="suggest-summary"></p>
-                <div class="suggest-policy" id="suggest-policy" style="display: none;"></div>
-                <ul class="suggest-list" id="suggest-list"></ul>
-                <div class="suggest-actions">
-                    <button id="suggest-run" onclick="runSuggested()" disabled>Run ticked</button>
-                    <span class="suggest-note" id="suggest-note"></span>
-                </div>
-            </div>
+            <div id="suggest-mount"></div>
                 <div class="terminal-input-row">
                     <span class="prompt">$</span>
                     <input type="text" id="program-input" placeholder="HackerOne program (e.g., example-program)" />
@@ -82,6 +73,7 @@
     </div>
 
     <script src="/static/js/arsenal-client.js"></script>
+    <script src="/static/js/suggestions.js"></script>
     <script>document.addEventListener('DOMContentLoaded', function () { arsenal.renderSettings('h1-settings'); });</script>
     <script>
         let currentOutput = "";
@@ -182,215 +174,23 @@
             btn.disabled = false;
         }
 
-        /* ---- Suggestion panel -------------------------------------------------
-         * What fits the typed target, and what the run gate would do with each.
-         * The server answers both questions in one call, using the same checks
-         * api_run_tool uses, so a row the panel offers is a row that will run and
-         * a row it marks refused would have been refused anyway. Nothing here
-         * runs on its own: the button is the only thing that starts a tool.
-         */
-        let suggestions = [];
-        let suggestTimer = null;
-        let suggestSeq = 0;
-
-        function suggestEsc(text) {
-            return String(text === null || text === undefined ? "" : text)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;");
-        }
-
-        function programHandle() {
-            const current = arsenal.currentProgram ? arsenal.currentProgram() : null;
-            if (current && current.handle) {
-                return current.handle;
-            }
-            const field = document.getElementById("program-input");
-            return field ? field.value.trim() : "";
-        }
-
-        function scheduleSuggestions() {
-            clearTimeout(suggestTimer);
-            suggestTimer = setTimeout(loadSuggestions, 450);
-        }
-
-        async function loadSuggestions() {
-            const panel = document.getElementById("suggest-panel");
-            const target = document.getElementById("args-input").value.trim();
-            if (!target) {
-                panel.style.display = "none";
-                suggestions = [];
-                return;
-            }
-            const seq = ++suggestSeq;
-            let res;
-            try {
-                res = await arsenal.fetch("/api/tool_suggestions", {
-                    method: "POST",
-                    body: JSON.stringify({ target: target, program: programHandle() })
-                });
-            } catch (error) {
-                res = { ok: false, status: 0, data: {} };
-            }
-            if (seq !== suggestSeq) {
-                return; /* a later keystroke owns the panel now */
-            }
-            if (!res.ok) {
-                suggestions = [];
-                panel.style.display = "block";
-                document.getElementById("suggest-summary").innerText = "Could not work out what fits this target.";
-                document.getElementById("suggest-policy").style.display = "none";
-                document.getElementById("suggest-list").innerHTML = "";
-                document.getElementById("suggest-note").innerText =
-                    arsenal.errorText(res.data) || ("Request failed (HTTP " + res.status + ")");
-                document.getElementById("suggest-run").disabled = true;
-                return;
-            }
-            renderSuggestions(res.data.result || {});
-        }
-
-        function renderSuggestions(result) {
-            suggestions = result.candidates || [];
-            const panel = document.getElementById("suggest-panel");
-            const policy = document.getElementById("suggest-policy");
-            const note = document.getElementById("suggest-note");
-            panel.style.display = "block";
-
-            const runnable = suggestions.filter(function (item) { return item.runnable; }).length;
-            const refused = suggestions.length - runnable;
-            const kind = result.detected_type && result.detected_type !== "unknown"
-                ? result.detected_type + " target"
-                : "unrecognised target";
-            document.getElementById("suggest-summary").innerText =
-                kind + " / " + (result.program ? "program " + result.program : "no program selected") +
-                " / " + runnable + " of " + suggestions.length + " can run";
-
-            const verdict = result.policy || null;
-            if (verdict && verdict.status === "blocked") {
-                policy.className = "suggest-policy";
-                policy.style.display = "block";
-                policy.innerHTML = "<strong>The program forbids automated tools.</strong> Its own words: " +
-                    suggestEsc(verdict.sentence || verdict.message || "");
-            } else if (verdict && verdict.status === "unknown") {
-                policy.className = "suggest-policy unknown";
-                policy.style.display = "block";
-                policy.innerText = "The program published no rule text this app can read, so whether an " +
-                    "automated tool is allowed is unknown. The run gate refuses in that state, and so does this panel.";
-            } else if (verdict && verdict.status === "allowed") {
-                policy.className = "suggest-policy ok";
-                policy.style.display = "block";
-                policy.innerText = "Program policy: nothing in its text forbids automated tools.";
-            } else {
-                policy.style.display = "none";
-            }
-
-            let html = "";
-            suggestions.forEach(function (item) {
-                const ok = !!item.runnable;
-                const boxId = "pick-" + item.id;
-                html += '<li class="suggest-row ' + (ok ? "allowed" : "refused") + '">';
-                html += '<input type="checkbox" id="' + boxId + '" data-id="' + suggestEsc(item.id) + '"' +
-                    (ok && item.ticked ? " checked" : "") + (ok ? "" : " disabled") + ">";
-                html += '<label class="suggest-body" for="' + boxId + '">';
-                html += '<div class="suggest-name">' + suggestEsc(item.name || item.id) +
-                    (item.origin === "program" ? '<span class="suggest-tag">from the program</span>' : "") + "</div>";
-                html += '<div class="suggest-reason">' + suggestEsc(item.reason || "") + "</div>";
-                if (!ok) {
-                    html += '<div class="suggest-refusal"><strong>Refused, cannot be run:</strong> ' +
-                        suggestEsc(item.refused_reason || "no reason recorded") + "</div>";
-                }
-                html += "</label></li>";
-            });
-            document.getElementById("suggest-list").innerHTML = html ||
-                '<li class="suggest-row refused"><span class="suggest-body">' +
-                '<div class="suggest-name">No tool here fits this target</div>' +
-                '<div class="suggest-refusal"><strong>Refused, cannot be run:</strong> ' +
-                "this repository has no tool for that target type.</div></span></li>";
-
-            const notes = (result.notes || []).slice();
-            if (refused > 0) {
-                notes.unshift(refused + " refused " + (refused === 1 ? "row is" : "rows are") + " not run.");
-            }
-            note.innerText = notes.join(" ");
-            note.className = "suggest-note" + (refused > 0 || (result.notes || []).length ? " warn" : "");
-            document.getElementById("suggest-list").addEventListener("change", updateRunButton);
-            updateRunButton();
-        }
-
-        function tickedItems() {
-            return suggestions.filter(function (item) {
-                const box = document.getElementById("pick-" + item.id);
-                return box && box.checked && item.runnable;
-            });
-        }
-
-        function updateRunButton() {
-            const picked = tickedItems().length;
-            const button = document.getElementById("suggest-run");
-            button.disabled = picked === 0;
-            button.innerText = picked ? "Run " + picked + " ticked" : "Run ticked";
-        }
-
-        async function runSuggested() {
-            const picked = tickedItems();
-            if (!picked.length) {
-                return;
-            }
-            const out = document.getElementById("terminal-output");
-            const button = document.getElementById("suggest-run");
-            button.disabled = true;
-            const program = programHandle();
-            let text = "";
-            for (let index = 0; index < picked.length; index++) {
-                const item = picked[index];
-                text += "== " + (item.name || item.id) + " (" + (index + 1) + "/" + picked.length + ")\n";
-                out.innerText = text + "Executing...";
-                let res;
-                try {
-                    res = await arsenal.fetch("/api/run_tool/" + encodeURIComponent(item.id), {
-                        method: "POST",
-                        body: JSON.stringify({ args: item.argv, program: program })
-                    });
-                } catch (error) {
-                    text += "request failed: " + error.message + "\n\n";
-                    continue;
-                }
-                const data = res.data || {};
-                lastEnvelope = data;
-                if (!res.ok || data.status !== "ok" || !data.result) {
-                    text += (arsenal.errorText(data) || ("Request failed (HTTP " + res.status + ")")) + "\n";
-                    if (res.status === 401 || res.status === 403 || res.status === 429) {
-                        text += "Stopped here: the gate refused this run, so the tools after it were not started.\n";
-                        break;
-                    }
-                    text += "\n";
-                    continue;
-                }
-                const run = data.result;
-                const scope = arsenal.authorizationText(data);
-                text += (scope ? scope + "\n" + "=".repeat(60) + "\n" : "");
-                text += (run.stdout || "") + (run.stderr ? "\n[STDERR]\n" + run.stderr : "") + "\n\n";
-                out.innerText = text;
-            }
-            currentOutput = text;
-            out.innerText = text || "(no output)";
-            updateRunButton();
-        }
-
+        /* The panel itself lives in static/js/suggestions.js, shared with the
+         * home page. This page only says where to put it and what to run it
+         * against. */
         document.addEventListener("DOMContentLoaded", function () {
-            const args = document.getElementById("args-input");
-            if (args) {
-                args.addEventListener("input", scheduleSuggestions);
-                if (args.value.trim()) {
-                    scheduleSuggestions();
+            ArsenalSuggestions.mount({
+                mount: "suggest-mount",
+                target: "args-input",
+                program: "program-input",
+                output: "terminal-output",
+                heading: "Suggested for this target",
+                onResult: function (text, envelope) {
+                    currentOutput = text;
+                    if (envelope) {
+                        lastEnvelope = envelope;
+                    }
                 }
-            }
-            const programField = document.getElementById("program-input");
-            if (programField) {
-                programField.addEventListener("input", scheduleSuggestions);
-            }
-            document.addEventListener("arsenal:program", scheduleSuggestions);
+            });
         });
 
         // Beautify JSON

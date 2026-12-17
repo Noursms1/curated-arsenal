@@ -235,3 +235,22 @@ def test_a_refused_row_is_a_run_the_gate_refuses(client, auth):
     )
     assert run.status_code == 403, run.get_json()
     assert run.get_json()["error"]["detail"]["reason"] == "not_in_scope"
+
+
+# -- one panel, mounted twice -------------------------------------------------
+def test_both_pages_mount_the_same_panel(client):
+    for path in ("/", "/tool/crtsh"):
+        body = client.get(path).get_data(as_text=True)
+        assert "suggest-mount" in body, path
+        assert "/static/js/suggestions.js" in body, path
+
+
+def test_the_panel_is_not_implemented_twice():
+    """A placement change, not a second implementation: the markup and the call
+    live in the shared module, and neither template may carry its own copy."""
+    for name in ("index.html", "tool_detail.html"):
+        with open(os.path.join(BASE_DIR, "templates", name), encoding="utf-8") as handle:
+            text = handle.read()
+        assert "suggest-list" not in text, name
+        assert "api/tool_suggestions" not in text, name
+        assert "suggest-run" not in text, name
