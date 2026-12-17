@@ -540,6 +540,123 @@
       }
     },
     {
+      "id": "android_manifest_audit",
+      "name": "Android Manifest Audit",
+      "category": "Build",
+      "description": "Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, and components counted by declared export status. Verified against a synthetic APK.",
+      "language": "Python",
+      "file_path": "data/scripts/android_manifest_audit.py",
+      "review_path": "data/reviews/android_manifest_audit.md",
+      "usage": "python android_manifest_audit.py app.apk [--network-config network_security_config.xml]",
+      "tags": [
+        "Build",
+        "Python",
+        "Static",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 95,
+      "created_at": "2026-12-17T20:16:00.000000",
+      "is_manual": false,
+      "level": 1,
+      "metrics": {
+        "Speed": 9,
+        "Accuracy": 8,
+        "Stealth": 9,
+        "Coverage": 5,
+        "Ease of Use": 9
+      },
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a synthetic APK and printed the manifest report",
+        "checked": "2026-12-17",
+        "method": "scripts/verify_tools.py against a local target"
+      },
+      "version": "1.0.0",
+      "function_group": "build_audit",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical"
+    },
+    {
+      "id": "ios_app_plist_audit",
+      "name": "iOS App Plist Audit",
+      "category": "Build",
+      "description": "Reviews the main app Info.plist inside an iOS IPA you maintain: bundle id, App Transport Security flags, exception-domain and URL-scheme counts, file sharing and embedded frameworks. Verified against a synthetic IPA.",
+      "language": "Python",
+      "file_path": "data/scripts/ios_app_plist_audit.py",
+      "review_path": "data/reviews/ios_app_plist_audit.md",
+      "usage": "python ios_app_plist_audit.py app.ipa",
+      "tags": [
+        "Build",
+        "Python",
+        "Static",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 95,
+      "created_at": "2026-12-17T20:16:00.000000",
+      "is_manual": false,
+      "level": 1,
+      "metrics": {
+        "Speed": 9,
+        "Accuracy": 8,
+        "Stealth": 9,
+        "Coverage": 5,
+        "Ease of Use": 9
+      },
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a synthetic IPA and printed the plist report",
+        "checked": "2026-12-17",
+        "method": "scripts/verify_tools.py against a local target"
+      },
+      "version": "1.0.0",
+      "function_group": "build_audit",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical"
+    },
+    {
+      "id": "source_tree_audit",
+      "name": "Source Tree Audit",
+      "category": "Build",
+      "description": "Scans a source tree you maintain for likely literal credentials, private-key headers and a fixed set of risky Python calls, and matches exact dependency pins against a local advisory snapshot. Verified against a synthetic tree.",
+      "language": "Python",
+      "file_path": "data/scripts/source_tree_audit.py",
+      "review_path": "data/reviews/source_tree_audit.md",
+      "usage": "python source_tree_audit.py ./src [--advisories advisories.json]",
+      "tags": [
+        "Build",
+        "Python",
+        "Static",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 95,
+      "created_at": "2026-12-17T20:16:00.000000",
+      "is_manual": false,
+      "level": 1,
+      "metrics": {
+        "Speed": 7,
+        "Accuracy": 7,
+        "Stealth": 9,
+        "Coverage": 6,
+        "Ease of Use": 9
+      },
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a synthetic source tree and printed the findings report",
+        "checked": "2026-12-17",
+        "method": "scripts/verify_tools.py against a local target"
+      },
+      "version": "1.0.0",
+      "function_group": "build_audit",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical"
+    },
+    {
       "id": "azure_blob",
       "name": "Azure Blob",
       "category": "Cloud",

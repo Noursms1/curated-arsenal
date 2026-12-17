@@ -15,8 +15,12 @@ how to check it again.
 
 The sample files the verifier writes are synthetic and generated in code: text, JS,
 JSON, a YARA rule, a Solidity snippet with a reentrancy pattern, a minimal PE32+
-image built header by header (`synthetic_pe()`), and a minimal OpenXML document
-(`synthetic_docx()`). No real-world sample is in the repository.
+image built header by header (`synthetic_pe()`), a minimal OpenXML document
+(`synthetic_docx()`), a minimal APK whose AndroidManifest.xml is compiled binary
+XML the way a real build carries it (`synthetic_android_apk()`), a minimal IPA
+with one app bundle (`synthetic_ipa()`), and a source tree holding one placeholder
+credential, one `eval` and two dependency pins (`synthetic_source_tree()`). No
+real-world sample is in the repository.
 
 Each tool is then started the way `data/tool_tests.json` says, through
 `engine.runner` (the same sandbox the app uses), with `http_proxy` pointed at a
@@ -42,12 +46,12 @@ could not be run.
 
 | status | tools |
 | --- | --- |
-| `works` | 97 |
+| `works` | 100 |
 | `needs_network` | 46 |
 | `needs_credential` | 3 |
 | `untested` | 1 |
 | `broken` | 0 |
-| **total** | **147** |
+| **total** | **150** |
 
 ### Broken, with the reason
 

@@ -1,6 +1,6 @@
 # Tool consolidation
 
-144 tools were generated across many iterations, so the registry carries a lot of
+147 tools were generated across many iterations, so the registry carries a lot of
 near-duplicates: the same check written five times, or a v1 and a v41 of the same
 scanner. This is the grouping, the duplicates, and what was merged.
 
@@ -8,9 +8,9 @@ scanner. This is the grouping, the duplicates, and what was merged.
 
 | measure | count |
 | --- | --- |
-| tools in the catalogue | 144 tools plus 3 old ids kept as aliases |
+| tools in the catalogue | 147 tools plus 3 old ids kept as aliases |
 | deprecated, replaced by a canonical tool | 21 |
-| canonical | 33 |
+| canonical | 36 |
 | still a merge candidate | 93 |
 | duplicate families left open | 31 |
 
@@ -24,6 +24,7 @@ is reversible by clearing the flag.
 | group | tools | canonical | deprecated | open candidates |
 | --- | --- | --- | --- | --- |
 | `api_security` | 14 | 1 | 1 | 12 |
+| `build_audit` | 3 | 3 | 0 | 0 |
 | `cloud_security` | 15 | 0 | 0 | 15 |
 | `crypto_tls` | 10 | 2 | 2 | 6 |
 | `dns_reconnaissance` | 8 | 3 | 1 | 4 |

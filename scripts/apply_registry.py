@@ -115,6 +115,12 @@ GROUP_MAP = {
     "encoding_utilities": [
         "base64_payload_extractor", "multi_decoder_v2", "url_extractor",
     ],
+    # Reviews of an artefact you maintain (a build, an app bundle, a source
+    # tree) rather than of someone else's service. Static only: no network, no
+    # device, no code in the input is run.
+    "build_audit": [
+        "android_manifest_audit", "ios_app_plist_audit", "source_tree_audit",
+    ],
 }
 
 # Merges applied now. Key: the canonical tool that stays. Value: tools retired

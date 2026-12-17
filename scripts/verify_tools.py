@@ -353,7 +353,147 @@ def synthetic_docx():
     return buffer.getvalue()
 
 
+def _android_binary_xml(xml_text):
+    """Compile a manifest the way aapt does: one string pool, then elements.
+
+    A real APK carries compiled XML, so the Android fixture is compiled too;
+    the plain-text form is covered by the tool's own tests. Layout reference:
+    AOSP androidfw/ResourceTypes.h.
+    """
+    import struct
+    import xml.etree.ElementTree as ET
+
+    pool, nodes, none = [], [], 0xFFFFFFFF
+
+    def ref(text):
+        if text is None:
+            return none
+        if text not in pool:
+            pool.append(text)
+        return pool.index(text)
+
+    def qname(name):
+        if name.startswith("{"):
+            uri, local = name[1:].split("}", 1)
+            return ref(uri), ref(local)
+        return none, ref(name)
+
+    def chunk(kind, extra, content):
+        return struct.pack("<HHI", kind, 8 + len(extra), 8 + len(extra) + len(content)) + extra + content
+
+    def visit(node):
+        data = bytearray()
+        for key, value in node.attrib.items():
+            attr_ns, attr_key = qname(key)
+            if value in ("true", "false"):
+                kind, number = 0x12, (0xFFFFFFFF if value == "true" else 0)
+            elif value.isdecimal():
+                kind, number = 0x10, int(value)
+            elif value.startswith("@"):
+                kind, number = 0x01, 0x7F010001
+            else:
+                kind, number = 0x03, ref(value)
+            data.extend(struct.pack("<IIIHBBI", attr_ns, attr_key, none, 8, 0, kind, number))
+        qualified = struct.pack("<II", *qname(node.tag))
+        ext = qualified + struct.pack("<6H", 20, 20, len(node.attrib), 0, 0, 0)
+        node_header = struct.pack("<II", 1, none)
+        nodes.append(chunk(0x0102, node_header, ext + data))
+        for child in node:
+            visit(child)
+        nodes.append(chunk(0x0103, node_header, qualified))
+
+    visit(ET.fromstring(xml_text))
+    offsets, text = bytearray(), bytearray()
+    for string in pool:
+        offsets.extend(struct.pack("<I", len(text)))
+        raw = string.encode("utf-8")
+        text.extend(bytes([len(string.encode("utf-16le")) // 2, len(raw)]) + raw + bytes(1))
+    text.extend(bytes((-len(text)) % 4))
+    string_header = struct.pack("<5I", len(pool), 0, 0x100, 28 + len(offsets), 0)
+    return chunk(3, b"", chunk(1, string_header, offsets + text) + b"".join(nodes))
+
+
+def synthetic_android_apk():
+    """A minimal APK holding one compiled AndroidManifest.xml and nothing else.
+
+    One exported activity with an intent filter, one receiver with no export
+    flag, one non-exported provider, a debuggable app that forbids backup: each
+    count in the report has something to count. Synthetic: no real package, no
+    code, no resources.
+    """
+    import io
+    import zipfile
+
+    manifest = (
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+        'package="test.example.fixture">'
+        '<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>'
+        '<application android:debuggable="true" android:allowBackup="false">'
+        '<activity android:name=".Fixture" android:exported="true"><intent-filter/></activity>'
+        '<receiver android:name=".FixtureReceiver"/>'
+        '<provider android:name=".FixtureProvider" android:exported="false"/>'
+        "</application></manifest>"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("AndroidManifest.xml", _android_binary_xml(manifest))
+    return buffer.getvalue()
+
+
+def synthetic_ipa():
+    """A minimal IPA: one app bundle, a binary Info.plist, one framework.
+
+    Declares the ATS flag, one exception domain and two URL schemes so the
+    report has a true and a count to show. Synthetic: no real bundle id.
+    """
+    import io
+    import plistlib
+    import zipfile
+
+    info = {
+        "CFBundleIdentifier": "test.example.fixture",
+        "NSAppTransportSecurity": {
+            "NSAllowsArbitraryLoads": True,
+            "NSExceptionDomains": {"example.invalid": {}},
+        },
+        "CFBundleURLTypes": [{"CFBundleURLSchemes": ["FixtureOne", "FixtureTwo"]}],
+        "UIFileSharingEnabled": False,
+        "LSSupportsOpeningDocumentsInPlace": True,
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("Payload/Fixture.app/Info.plist", plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+        archive.writestr("Payload/Fixture.app/Frameworks/Fixture.framework/Fixture", b"synthetic")
+    return buffer.getvalue()
+
+
+def synthetic_source_tree():
+    """A tiny source tree with one of each thing the audit reports.
+
+    Every value is a placeholder, not a credential: the point is that the tool
+    finds the shape of it and does not echo the value into the report.
+    """
+    return {
+        "module.py": 'API_KEY = "fixture-value"\neval("1 + 1")\n',
+        ".env": "DATABASE_PASSWORD=fixture-value\n",
+        "requirements-test.txt": "fixture-pkg==1.2.3\nignored>=1\n",
+        "package-lock.json": json.dumps(
+            {"packages": {"": {}, "node_modules/fixture-pkg": {"version": "4.2.0"}}}
+        ),
+    }
+
+
 SAMPLE_FILES = {
+    "fixture.apk": synthetic_android_apk(),
+    "fixture.ipa": synthetic_ipa(),
+    "fixture-tree": synthetic_source_tree(),
+    "advisories.json": json.dumps(
+        [
+            {"ecosystem": "pypi", "name": "fixture-pkg", "version": "1.2.3", "id": "FIXTURE-1"},
+            {"ecosystem": "npm", "name": "fixture-pkg", "version": "4.2.0", "id": "FIXTURE-2"},
+        ],
+        indent=1,
+    ),
     "sample.txt": "user=admin\npassword=hunter2\napi_key=AKIAIOSFODNN7EXAMPLE\n",
     "sample.html": INDEX_HTML,
     "sample.js": APP_JS,
@@ -389,7 +529,14 @@ def write_samples(sandbox):
     paths = {}
     for name, content in SAMPLE_FILES.items():
         path = os.path.join(sandbox, name)
-        if isinstance(content, bytes):
+        if isinstance(content, dict):
+            # A sample tree: one directory of text files, for the tools that
+            # read a source directory rather than a single artefact.
+            os.makedirs(path, exist_ok=True)
+            for inner, text in content.items():
+                with open(os.path.join(path, inner), "w", encoding="utf-8", errors="replace") as handle:
+                    handle.write(text)
+        elif isinstance(content, bytes):
             with open(path, "wb") as handle:
                 handle.write(content)
         else:
@@ -530,6 +677,10 @@ def placeholders(target, sandbox, samples):
         "{bin}": samples["sample.bin"],
         "{pe}": samples["sample.exe"],
         "{doc}": samples["sample.docx"],
+        "{apk}": samples["fixture.apk"],
+        "{ipa}": samples["fixture.ipa"],
+        "{tree}": samples["fixture-tree"],
+        "{advisories}": samples["advisories.json"],
         "{html}": samples["sample.html"],
         "{js}": samples["sample.js"],
         "{json}": samples["sample.json"],
