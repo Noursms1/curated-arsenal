@@ -33,7 +33,7 @@ from engine.engagements import EngagementError, EngagementStore, normalise_progr
 from engine.keys import KeyStore
 from engine.plans import PlanCatalogue
 from engine.registry import Registry, RegistryError
-from engine.scope import ScopeError, extract_host
+from engine.scope import ScopeDenied, ScopeError, extract_host
 from engine.security import (
     ADMIN_HEADER,
     ADMIN_SECRET_ENV,
@@ -571,6 +571,189 @@ def api_run_tool(tool_id: str):
             extra={"hackerone_handle": handle},
         )
     return call.respond(result=payload, extra={"hackerone_handle": handle})
+
+
+# --------------------------------------------------------------------------
+# The suggestion panel
+# --------------------------------------------------------------------------
+def _suggestion_verdict(
+    call: Any,
+    program: str,
+    argv: List[str],
+    declared: Optional[str],
+    lookup: Any,
+    allow_attested: bool,
+    strict: bool,
+    tool_class: str,
+    cache: Dict[Any, Dict[str, Any]],
+) -> Dict[str, Any]:
+    """What api_run_tool would do with this argv, without doing it.
+
+    The checks run in the same order api_run_tool runs them: the argument
+    validator, then the "a selected program needs a checkable target" refusal,
+    then the program requirement, then the scope and rule gate itself. The rate
+    limiter is deliberately not touched: a preview must not spend the budget the
+    run needs, and the run still has to earn its own permission.
+
+    Nothing here starts a tool, writes a run record, or sets call.authorization.
+    """
+    try:
+        clean = runner.validate_argv(argv)
+    except runner.ArgError as exc:
+        return {"runnable": False, "reason": str(exc)}
+    targets = _targets_in(clean)
+    if strict and not targets:
+        return {
+            "runnable": False,
+            "reason": "A program is selected, so the run has to name a target that can be "
+            "checked against that program's scope. None of this tool's arguments is one.",
+        }
+    if not program:
+        if targets:
+            return {
+                "runnable": False,
+                "reason": "No program is selected: the run gate requires the HackerOne "
+                "program the target belongs to.",
+            }
+        return {"runnable": True}
+    if not targets:
+        # api_run_tool only consults the gate when an argument names a target, so
+        # a local file with no network argument never reaches it.
+        return {"runnable": True}
+    if call.engagements is None:
+        return {"runnable": False, "reason": "Scope storage is unavailable on this deployment."}
+
+    key = (tool_class, tuple(targets))
+    if key in cache:
+        return cache[key]
+    verdict: Dict[str, Any] = {"runnable": True}
+    for target in targets:
+        try:
+            call.engagements.authorize(
+                program,
+                target,
+                declared,
+                call.key_label,
+                hackerone=lookup,
+                allow_attested=allow_attested,
+                strict=strict,
+                tool_class=tool_class,
+            )
+        except ScopeDenied as denied:
+            verdict = {"runnable": False, "reason": denied.message}
+            break
+        except ScopeError as exc:
+            verdict = {"runnable": False, "reason": str(exc)}
+            break
+    cache[key] = verdict
+    return verdict
+
+
+def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
+    """The program's own verdict on automated tools, in its own words."""
+    from engine import program_rules
+
+    if scope is None:
+        return None
+    verdict = program_rules.check(
+        getattr(scope, "policy", None),
+        getattr(scope, "instructions", None),
+        program_rules.CLASS_AUTOMATED,
+    )
+    sentence = None
+    if verdict.get("matches"):
+        sentence = verdict["matches"][0].get("sentence")
+    return {
+        "status": verdict.get("status"),
+        "message": verdict.get("message"),
+        "sentence": sentence,
+    }
+
+
+@app.route("/api/tool_suggestions", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_tool_suggestions():
+    """Which tools fit this target, and what the run gate would do with each.
+
+    Read-only. No tool starts, no run record is written, the rate limit is not
+    spent, and every verdict comes from the same calls api_run_tool makes in the
+    same order, so the panel cannot offer a run the gate then refuses.
+    """
+    from engine import program_rules
+
+    call = current_call()
+    body = _json_body()
+    target = str(body.get("target") or "").strip()
+    if not target:
+        raise ApiDenied("invalid_request", "target is required.", 400)
+    raw_program = str(body.get("program") or "").strip()
+    program = ""
+    if raw_program:
+        try:
+            program = normalise_program(raw_program)
+        except EngagementError as exc:
+            raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_program"})
+    strict = _scope_mode(body) == "program"
+    declared = _declared_entry(body)
+    allow_attested = _allow_attested(body)
+    lookup = _hackerone_lookup()
+
+    asset_types: List[str] = []
+    scope = None
+    scope_note: Optional[str] = None
+    if program:
+        try:
+            if lookup is not None:
+                scope = lookup(program)
+            elif call.engagements is not None:
+                engagement = call.engagements.get(program)
+                if engagement is not None:
+                    scope_note = "the scope file stored for this program"
+        except Exception as exc:  # HackerOneError, or anything the lookup raises
+            scope_note = "HackerOne could not return this program's scope: %s" % exc
+        if scope is not None:
+            asset_types = list(getattr(scope, "other_assets", {}) or {})
+
+    plan = scan_planner.suggest_tools(target, registry().public_tools(), asset_types)
+    cache: Dict[Any, Dict[str, Any]] = {}
+    candidates = []
+    for item in plan["candidates"]:
+        tool = item["tool"]
+        verdict = _suggestion_verdict(
+            call,
+            program,
+            list(item["argv"]),
+            declared,
+            lookup,
+            allow_attested,
+            strict,
+            program_rules.tool_class(tool.get("id")),
+            cache,
+        )
+        candidates.append(
+            {
+                "id": tool.get("id"),
+                "name": tool.get("name"),
+                "argv": list(item["argv"]),
+                "reason": item["reason"],
+                "origin": item["origin"],
+                "runnable": verdict["runnable"],
+                "ticked": verdict["runnable"],
+                "refused_reason": verdict.get("reason"),
+            }
+        )
+    return call.respond(
+        result={
+            "target": target,
+            "detected_type": plan["detected_type"],
+            "program": program or None,
+            "scope_source": scope_note,
+            "policy": _program_policy(scope),
+            "notes": plan["notes"],
+            "candidates": candidates,
+            "runnable_count": sum(1 for item in candidates if item["runnable"]),
+        }
+    )
 
 
 @app.route("/api/workflow/recon", methods=["POST"])

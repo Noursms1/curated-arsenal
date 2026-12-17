@@ -24,6 +24,23 @@ SKIP_KEYWORDS = (
 DOMAIN_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 IPV4_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 
+# A target that is a file rather than a host. The static build tools read a
+# local artefact, so this is the shape they take.
+ARTEFACT_SUFFIXES = (
+    ".apk", ".aab", ".apks", ".xapk", ".ipa", ".appx", ".msix", ".exe", ".dll", ".elf",
+)
+PATH_PREFIXES = ("/", "./", "../", "~/", ".\\", "..\\")
+
+# The asset types HackerOne lets a program list that a hostname scan cannot
+# reach, and the tool that speaks to each one.
+SOURCE_ASSET_KEYS = frozenset({"sourcecode"})
+APK_ASSET_KEYS = frozenset({"androidapk"})
+IPA_ASSET_KEYS = frozenset({"iosipa"})
+STORE_ASSET_KEYS = frozenset(
+    {"androidplaystore", "iosappstore", "iostestflight", "windowsmicrosoftstore"}
+)
+REASON_LIMIT = 170
+
 
 def detect_target_type(target: str) -> str:
     """One of: url, ip, domain, unknown."""
@@ -104,3 +121,177 @@ def _argv_for(
             return [target if target.lower().startswith(("http://", "https://")) else "https://" + target]
         return ["https://" + host]
     return [host]
+
+
+# --------------------------------------------------------------------------
+# The suggestion panel: which tools fit this target, and why
+# --------------------------------------------------------------------------
+ROLE_TEXT = {
+    "url": "web target",
+    "domain": "domain target",
+    "ip": "IP target",
+    "file": "local file",
+}
+
+# Which registry categories can act on which target type. Written out rather
+# than inferred, so a reader can see the rule that put a tool in the list.
+CATEGORIES_FOR = {
+    "url": ("web", "api"),
+    "domain": ("recon", "network", "web"),
+    "ip": ("network",),
+    "file": ("build", "malware"),
+}
+
+
+def classify_target(target: str) -> str:
+    """One of: url, ip, domain, file, unknown.
+
+    The host cases come from detect_target_type, the same detector the smart
+    scan uses, so the app has one answer to "what is this target". The file case
+    is the one a hostname detector cannot see: a path to an artefact the static
+    build tools read.
+    """
+    kind = detect_target_type(target)
+    if kind != "unknown":
+        return kind
+    value = (target or "").strip()
+    if not value:
+        return "unknown"
+    if value.lower().endswith(ARTEFACT_SUFFIXES) or value.startswith(PATH_PREFIXES):
+        return "file"
+    return "unknown"
+
+
+def asset_key(value: Any) -> str:
+    """HackerOne asset types in one spelling: sourceCode and SOURCE_CODE agree."""
+    return re.sub(r"[^a-z0-9]", "", str(value or "").lower())
+
+
+def _lower_first(text: str) -> str:
+    """Lowercase a leading common word; leave acronyms and names alone."""
+    word = text.split(" ", 1)[0]
+    if len(word) > 1 and word.isupper():
+        return text
+    tail = word[1:]
+    if tail and tail.islower():
+        return text[:1].lower() + text[1:]
+    return text
+
+
+def capability(tool: Dict[str, Any]) -> str:
+    """What the tool does, in its own first sentence."""
+    text = (tool.get("description") or "").strip()
+    if not text:
+        return (tool.get("name") or tool.get("id") or "").strip()
+    first = re.split(r"(?<=\.)\s+", text)[0].rstrip(".")
+    return _lower_first(first)
+
+
+def _trim(text: str, limit: int = REASON_LIMIT) -> str:
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0]
+    return cut.rstrip(",;:") + "..."
+
+
+def _reason(tool: Dict[str, Any], role: str) -> str:
+    return _trim("%s: %s" % (role, capability(tool)))
+
+
+def suggest_tools(
+    target: str,
+    tools: Sequence[Dict[str, Any]],
+    asset_types: Iterable[Any] = (),
+    limit: int = 8,
+) -> Dict[str, Any]:
+    """Candidate tools for a typed target, each with the reason it is listed.
+
+    Returns {"detected_type", "candidates", "notes"}. A candidate is
+    {"tool", "argv", "reason", "origin"}: origin is "target" when the tool fits
+    the target's own type, or "program" when it is here because the program
+    lists an asset type only that tool can speak to.
+
+    Nothing here decides permission. app.py asks the run gate about every
+    candidate before showing it as runnable.
+    """
+    kind = classify_target(target)
+    notes: List[str] = []
+    candidates: List[Dict[str, Any]] = []
+    seen_ids: set = set()
+    role = ROLE_TEXT.get(kind, "target")
+
+    def add(tool: Dict[str, Any], argv: List[str], origin: str, reason: str) -> None:
+        tool_id = tool.get("id")
+        if not tool_id or tool_id in seen_ids or len(candidates) >= limit:
+            return
+        seen_ids.add(tool_id)
+        candidates.append({"tool": tool, "argv": argv, "reason": reason, "origin": origin})
+
+    # The program's own asset types first: the ones a hostname scan cannot
+    # reach, so a target that fills every slot itself must not crowd them out.
+    keys = {asset_key(value) for value in asset_types}
+    by_id = {tool.get("id"): tool for tool in tools}
+    wanted_build: List[tuple] = []
+    if keys & SOURCE_ASSET_KEYS:
+        wanted_build.append(("source_tree_audit", "the program lists source-code assets"))
+    if keys & APK_ASSET_KEYS:
+        wanted_build.append(("android_manifest_audit", "the program lists Android APK assets"))
+    if keys & IPA_ASSET_KEYS:
+        wanted_build.append(("ios_app_plist_audit", "the program lists iOS IPA assets"))
+    for tool_id, why in wanted_build:
+        tool = by_id.get(tool_id)
+        if tool is not None:
+            add(tool, [], "program", _trim("%s, and it %s" % (why, capability(tool))))
+
+    if kind in CATEGORIES_FOR:
+        wanted = CATEGORIES_FOR[kind]
+        seen_bases: set = set()
+        for tool in tools:
+            if len(candidates) >= limit:
+                break
+            if tool.get("deprecated") or _skip(tool):
+                continue
+            if (tool.get("category") or "").lower() not in wanted:
+                continue
+            base = re.split(r"[_ ]", (tool.get("id") or "").lower())[0]
+            if base in seen_bases:
+                continue
+            if kind == "file":
+                argv: Optional[List[str]] = [target]
+            else:
+                argv = _argv_for(tool, host_of(target), target, kind)
+            if argv is None:
+                continue
+            seen_bases.add(base)
+            add(tool, argv, "target", _reason(tool, role))
+    elif kind == "unknown":
+        notes.append(
+            "Nothing here reads this as a target: not a URL, a host, an IP, or a path to "
+            "an artefact."
+        )
+
+    # The program's own asset types: the ones a hostname scan cannot reach.
+    keys = {asset_key(value) for value in asset_types}
+    by_id = {tool.get("id"): tool for tool in tools}
+    wanted_build: List[tuple] = []
+    if keys & SOURCE_ASSET_KEYS:
+        wanted_build.append(("source_tree_audit", "the program lists source-code assets"))
+    if keys & APK_ASSET_KEYS:
+        wanted_build.append(("android_manifest_audit", "the program lists Android APK assets"))
+    if keys & IPA_ASSET_KEYS:
+        wanted_build.append(("ios_app_plist_audit", "the program lists iOS IPA assets"))
+    for tool_id, why in wanted_build:
+        tool = by_id.get(tool_id)
+        if tool is not None:
+            add(tool, [], "program", _trim("%s, and it %s" % (why, capability(tool))))
+    if keys & STORE_ASSET_KEYS:
+        notes.append(
+            "This program lists app store ids. A store id is not a file, so the APK or IPA "
+            "has to be supplied before a static build tool can read it."
+        )
+    if keys & {"hardware", "aimodel"}:
+        notes.append(
+            "This program lists an asset type no check here covers: it needs the physical "
+            "device, or a model to send inputs to."
+        )
+    return {"detected_type": kind, "candidates": candidates, "notes": notes}
