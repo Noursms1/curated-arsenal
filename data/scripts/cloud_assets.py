@@ -10,9 +10,9 @@ TOOL_NAME = "CloudRecon"
 VERSION = "1.0.0"
 SLEEP_INTERVAL = 0.5
 
-def safe_get(url, params=None, headers=None):
+def safe_get(url, params=None, headers=None, timeout=10):
     try:
-        resp = requests.get(url, params=params, headers=headers, timeout=10)
+        resp = requests.get(url, params=params, headers=headers, timeout=timeout)
         time.sleep(SLEEP_INTERVAL)
         return resp
     except Exception as e:
@@ -31,23 +31,38 @@ def check_s3_bucket(bucket_name):
     else:
         return {"public": None, "status_code": resp.status_code}
 
-def enumerate_crtsh(domain):
+def enumerate_crtsh(domain, attempts=3):
+    """crt.sh, retried with backoff.
+
+    It times out and, under load, answers with an HTML page instead of JSON. Both
+    are worth another try; only the last failure is reported, with the count.
+    """
     url = "https://crt.sh/"
     params = {"q": f"%25.{domain}", "output": "json"}
-    resp = safe_get(url, params=params)
-    if isinstance(resp, Exception):
-        return {"error": str(resp)}
-    try:
-        data = resp.json()
+    last = "no attempt was made"
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(2 ** attempt)
+        resp = safe_get(url, params=params, timeout=25)
+        if isinstance(resp, Exception):
+            last = str(resp)
+            continue
+        if resp.status_code in (429, 500, 502, 503, 504):
+            last = "HTTP %d" % resp.status_code
+            continue
+        try:
+            data = resp.json()
+        except Exception:
+            last = "non-JSON response (%r)" % (resp.text[:120],)
+            continue
         subdomains = set()
         for entry in data:
             name = entry.get("name_value", "")
             for sub in name.splitlines():
                 if sub.endswith(domain):
                     subdomains.add(sub.strip())
-        return {"subdomains": sorted(subdomains)}
-    except Exception as e:
-        return {"error": str(e)}
+        return {"subdomains": sorted(subdomains), "attempts": attempt + 1}
+    return {"error": "crt.sh gave no JSON in %d attempts: %s" % (attempts, last)}
 
 def check_azure_storage(account_name):
     url = f"https://{account_name}.blob.core.windows.net"

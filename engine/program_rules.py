@@ -73,8 +73,9 @@ def _sentence_around(text: str, start: int, end: int) -> str:
     ]
     right = min(right_candidates) if right_candidates else len(text)
     sentence = text[left + 1 : right + 1].strip()
-    if len(sentence) < 160 and right < len(text) - 2:
-        following = text[right + 1 :].lstrip()
+    following = text[right + 1 :].lstrip() if right < len(text) - 2 else ""
+    # Never extend across a heading: the next section is a different rule.
+    if len(sentence) < 160 and following and not following.startswith("#"):
         extra_candidates = [
             pos for pos in (following.find("\n"), following.find(". "), following.find("! ")) if pos != -1
         ]

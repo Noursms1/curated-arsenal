@@ -57,28 +57,80 @@ def reverse_dns(ip):
     except Exception:
         return None
 
-def get_asn_info(ip):
-    """
-    Query iptoasn API for ASN information.
-    Returns dict with keys: asn, org, network (CIDR), ip.
-    """
-    url = f"https://api.iptoasn.com/v1/as/ip/{ip}"
-    resp = rate_limited_request("GET", url)
+def _from_iptoasn(ip):
+    resp = rate_limited_request("GET", f"https://api.iptoasn.com/v1/as/ip/{ip}")
     if not resp:
         return None
-    try:
-        data = resp.json()
-        if data.get("as_number") is None:
-            return None
-        return {
-            "ip": ip,
-            "asn": data.get("as_number"),
-            "org": data.get("as_description"),
-            "network": data.get("as_prefix")
-        }
-    except Exception as e:
-        logger.error(f"Parsing ASN info failed for {ip}: {e}")
+    data = resp.json()
+    if data.get("as_number") is None:
         return None
+    return {
+        "ip": ip,
+        "asn": data.get("as_number"),
+        "org": data.get("as_description"),
+        "network": data.get("as_prefix"),
+        "source": "api.iptoasn.com",
+    }
+
+
+def _from_bgpview(ip):
+    """Second source: one API refusing is not the same as no ASN existing."""
+    resp = rate_limited_request("GET", f"https://api.bgpview.io/ip/{ip}")
+    if not resp:
+        return None
+    data = (resp.json() or {}).get("data") or {}
+    prefixes = data.get("prefixes") or []
+    if not prefixes:
+        return None
+    first = prefixes[0]
+    asn = first.get("asn") or {}
+    if asn.get("asn") is None:
+        return None
+    return {
+        "ip": ip,
+        "asn": asn.get("asn"),
+        "org": asn.get("description") or asn.get("name"),
+        "network": first.get("prefix"),
+        "source": "api.bgpview.io",
+    }
+
+
+def _from_ipinfo(ip):
+    resp = rate_limited_request("GET", f"https://ipinfo.io/{ip}/json")
+    if not resp:
+        return None
+    data = resp.json() or {}
+    org = str(data.get("org") or "").strip()
+    if not org.upper().startswith("AS"):
+        return None
+    parts = org.split(None, 1)
+    return {
+        "ip": ip,
+        "asn": parts[0][2:],
+        "org": parts[1] if len(parts) > 1 else None,
+        "network": None,
+        "source": "ipinfo.io",
+    }
+
+
+def get_asn_info(ip):
+    """
+    ASN information for one address, from the first source that answers.
+
+    iptoasn started answering 403 for this deployment, and one refused API was
+    being reported as "no ASN". Two more sources are tried, and the record says
+    which one answered.
+    """
+    for source in (_from_iptoasn, _from_bgpview, _from_ipinfo):
+        try:
+            record = source(ip)
+        except Exception as e:
+            logger.error(f"{source.__name__} failed for {ip}: {e}")
+            continue
+        if record:
+            return record
+    logger.error(f"No ASN source answered for {ip}")
+    return None
 
 def group_by_asn(asn_records):
     """Group ASN records by ASN number."""
@@ -138,7 +190,20 @@ def process_domain(domain):
             rec["reverse_dns"] = reverse_dns(ip)
         asn_records.append(rec)
     groups = group_by_asn(asn_records)
-    return build_output(domain, groups)
+    output = build_output(domain, groups)
+    answered = sorted({r["source"] for r in asn_records if r and r.get("source")})
+    if answered:
+        output["asn_source"] = answered
+    elif ips:
+        # DNS worked, so the addresses are known and the ASN lookup is what did
+        # not run. That is not "no ASN", and it is not a clean result either.
+        output["status"] = "partial"
+        output["findings"] = [
+            "Resolved %d address(es) but no ASN source answered for them "
+            "(api.iptoasn.com, api.bgpview.io, ipinfo.io)." % len(ips)
+        ]
+        output["results"] = {"ips": sorted(ips)}
+    return output
 
 def self_test():
     """Run a basic self‑test on example.com."""

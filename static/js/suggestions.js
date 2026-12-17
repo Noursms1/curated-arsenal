@@ -144,7 +144,12 @@
             } else if (verdict && verdict.status === "allowed") {
                 policyEl.className = "suggest-policy ok";
                 policyEl.style.display = "block";
-                policyEl.innerText = "Program policy: nothing in its text forbids automated tools.";
+                /* "Nothing forbids it" is not the same as "go ahead": a policy can
+                 * allow the run and still close what it produces unvalidated. */
+                policyEl.innerText = verdict.requirement
+                    ? "Program policy: automated tools are not forbidden, but unvalidated " +
+                      "automated findings are ineligible. Its own words: " + verdict.requirement
+                    : "Program policy: nothing in its text forbids automated tools.";
             } else {
                 policyEl.style.display = "none";
             }

@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import program_rules
@@ -54,6 +55,7 @@ DISCLAIMER = (
 
 LABELS = {
     "automated_scanning": "Automated scanning",
+    "automated_findings": "Automated findings",
     "request_rate": "Request rate",
     "testing_window": "Testing window",
     "required_identification": "Required identification",
@@ -62,6 +64,12 @@ LABELS = {
 HEADLINES = {
     "forbidden": "forbidden by this program's policy",
     "allowed": "allowed by this program's policy",
+    # Running is not forbidden, and the policy says what unvalidated output is
+    # worth. Both halves are quoted, so the line cannot be read as permission.
+    "needs_validation": (
+        "not forbidden to run, but unvalidated automated findings are ineligible "
+        "under this program's policy"
+    ),
     "not_stated": "not stated in this program's policy",
     "stated": "the policy states it",
 }
@@ -125,8 +133,44 @@ class _Used:
         return any(begin <= start < stop for begin, stop in self.spans)
 
 
+HEADING_RE = re.compile(r"^#{1,6}\s*(.+?)\s*$", re.MULTILINE)
+
+
+def sections_of(text: str) -> List[Tuple[str, int, int]]:
+    """(heading, start, end) for every markdown heading and the text under it."""
+    if not text:
+        return []
+    marks = [(m.group(1).strip(), m.start(), m.end()) for m in HEADING_RE.finditer(text)]
+    out: List[Tuple[str, int, int]] = []
+    for index, (heading, start, _end) in enumerate(marks):
+        stop = marks[index + 1][1] if index + 1 < len(marks) else len(text)
+        out.append((heading, start, stop))
+    return out
+
+
+def legal_spans(patterns: Dict[str, Any], text: str) -> List[Tuple[int, int]]:
+    """The stretches of text under a legal or commercial heading.
+
+    "You must comply with all applicable laws" is a term of participation, not a
+    requirement on a scan. Listed beside "must be reproducible on the latest
+    version" it buries the requirements that matter.
+    """
+    words = [str(word).lower() for word in (_section(patterns, "legal").get("headings") or [])]
+    spans: List[Tuple[int, int]] = []
+    for heading, start, stop in sections_of(text):
+        lowered = heading.lower()
+        if any(word in lowered for word in words):
+            spans.append((start, stop))
+    return spans
+
+
 def _collect(
-    section: Dict[str, Any], text: str, used: _Used, limit: int
+    section: Dict[str, Any],
+    text: str,
+    used: _Used,
+    limit: int,
+    avoid: Optional[List[Tuple[int, int]]] = None,
+    avoid_phrases: Optional[List[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], int]:
     """Up to `limit` quoted matches for this section, and how many were left over.
 
@@ -142,8 +186,16 @@ def _collect(
     for phrase in section.get("phrases") or []:
         expression = program_rules.compile_phrase(phrase)
         for match in expression.finditer(text):
+            if avoid and any(begin <= match.start() < stop for begin, stop in avoid):
+                continue
             sentence = program_rules.sentence_around(text, match.start(), match.end())
+            # Shown as plain text on the card, so markdown emphasis is noise.
+            sentence = sentence.replace("**", "")
             if not sentence or used.taken(match.start(), sentence):
+                continue
+            if avoid_phrases and any(
+                phrase in sentence.lower() for phrase in avoid_phrases
+            ):
                 continue
             used.claim(match.start(), match.end(), sentence)
             if len(found) >= limit:
@@ -158,6 +210,42 @@ def _collect(
                 )
             break
     return found, extra
+
+
+INELIGIBLE_HEADING = re.compile(
+    r"ineligible|known issues|out of scope|non-?qualifying", re.I
+)
+BULLET_RE = re.compile(r"^\s*[-*\u2022]\s+(.+?)\s*$", re.MULTILINE)
+
+
+def ineligible_classes(text: str, used: _Used, limit: int = 60) -> List[Dict[str, Any]]:
+    """Every bullet under a heading that names the ineligible classes.
+
+    Keyword matching found five of about thirty: the list is one heading followed
+    by bullets that rarely repeat the word "ineligible". It is the part of the
+    policy a researcher needs most, so it is read as a list.
+    """
+    found: List[Dict[str, Any]] = []
+    if not text:
+        return found
+    for heading, start, stop in sections_of(text):
+        if not INELIGIBLE_HEADING.search(heading):
+            continue
+        body = text[start:stop]
+        for match in BULLET_RE.finditer(body):
+            line_start = body.rfind("\n", 0, match.start()) + 1
+            if body[line_start:match.start()].strip().startswith("#"):
+                continue
+            quote = match.group(1).replace("**", "").strip()
+            if not quote or len(quote) < 8:
+                continue
+            if used.taken(start + match.start(), quote):
+                continue
+            used.claim(start + match.start(), start + match.end(), quote)
+            if len(found) >= limit:
+                return found
+            found.append({"phrase": "-", "quote": quote, "source": "policy"})
+    return found
 
 
 def _item(section_id: str, entries: List[Dict[str, Any]], prominent: bool = False) -> Dict[str, Any]:
@@ -196,13 +284,31 @@ def _item(section_id: str, entries: List[Dict[str, Any]], prominent: bool = Fals
     return item
 
 
-def _automated_item(forbidden: List[Dict[str, Any]], allowed: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """The automation line, from the policy text and nothing else."""
+def _automated_item(
+    forbidden: List[Dict[str, Any]],
+    allowed: List[Dict[str, Any]],
+    requirement: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """The automation line, from the policy text and nothing else.
+
+    A policy can allow running automated tools and still close what they produce
+    unvalidated. Saying "not stated" about that policy is wrong, and saying
+    "allowed" alone would be worse: it reads as permission for the reports too.
+    """
     if forbidden:
         item = _item("automated_scanning", forbidden)
         # A stated prohibition is never collapsed: it is the line that changes
         # whether a run happens.
         item.update(state="forbidden", headline=HEADLINES["forbidden"], open=True)
+        return item
+    if requirement:
+        item = _item("automated_scanning", requirement)
+        item.update(
+            state="needs_validation",
+            headline=HEADLINES["needs_validation"],
+            open=True,
+            requirement=list(requirement),
+        )
         return item
     if allowed:
         item = _item("automated_scanning", allowed)
@@ -270,9 +376,12 @@ def build(
     # is "not stated", which is not the same as allowed.
     forbidden, _ = _collect(_section(patterns, "automated_scanning_forbidden"), text, used, 1)
     allowed: List[Dict[str, Any]] = []
-    if not forbidden:
+    requirement, _ = _collect(
+        _section(patterns, "automated_reporting_requirement"), text, used, 1
+    )
+    if not forbidden and not requirement:
         allowed, _ = _collect(_section(patterns, "automated_scanning_allowed"), text, used, 1)
-    automated = _automated_item(forbidden, allowed)
+    automated = _automated_item(forbidden, allowed, requirement)
 
     identification_section = _section(patterns, "required_identification")
     identification, _ = _collect(identification_section, text, used, _limit(identification_section, 4))
@@ -280,10 +389,30 @@ def build(
     rate, _ = _collect(rate_section, text, used, 1)
     window_section = _section(patterns, "testing_window")
     window, _ = _collect(window_section, text, used, 1)
+    # The policy's own ineligible list first: it is the complete list, and
+    # keyword matching over the same text only ever finds fragments of it.
+    classes = ineligible_classes(text, used)
     classes_section = _section(patterns, "finding_classes")
-    classes, _ = _collect(classes_section, text, used, _limit(classes_section, 6))
+    keyword_classes, _ = _collect(classes_section, text, used, _limit(classes_section, 6))
+    for entry in keyword_classes:
+        quote = " ".join(entry["quote"].lower().split())
+        if any(
+            quote in " ".join(existing["quote"].lower().split())
+            or " ".join(existing["quote"].lower().split()) in quote
+            for existing in classes
+        ):
+            continue
+        classes.append(entry)
     others_section = _section(patterns, "other_requirements")
-    others, overflow = _collect(others_section, text, used, _limit(others_section, 6))
+    legal_section = _section(patterns, "legal")
+    others, overflow = _collect(
+        others_section,
+        text,
+        used,
+        _limit(others_section, 6),
+        avoid=legal_spans(patterns, text),
+        avoid_phrases=[str(p).lower() for p in (legal_section.get("phrases") or [])],
+    )
 
     brief["items"] = [
         automated,

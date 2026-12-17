@@ -212,6 +212,10 @@
                     text += "🎯 Target: " + data.target + "\n";
                     text += "📋 Detected Type: " + String(data.detected_type || "").toUpperCase() + "\n";
                     text += "🔧 Tools Run: " + data.tools_run + "\n";
+                    if (data.checks_not_run) {
+                        text += "⚠️ Checks that did not run: " + data.checks_not_run +
+                            " of " + data.tools_run + ". An error below is not a clean result.\n";
+                    }
                     text += "=".repeat(60) + "\n\n";
                     
                     (data.results || []).forEach((r, i) => {

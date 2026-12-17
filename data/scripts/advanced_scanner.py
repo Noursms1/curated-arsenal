@@ -11,6 +11,21 @@ import ipaddress
 import sys
 import warnings
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 
 try:
     import requests
@@ -47,7 +62,7 @@ class AdvancedScanner:
 
     def resolve_ip(self):
         try:
-            self.ip = socket.gethostbyname(self.target)
+            self.ip = socket.gethostbyname(_hostname(self.target))
             self.results["ip"] = self.ip
             ip_obj = ipaddress.ip_address(self.ip)
             if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local:

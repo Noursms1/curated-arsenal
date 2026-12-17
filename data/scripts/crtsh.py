@@ -124,10 +124,39 @@ def query_crtsh(
     domain: str,
     timeout: int,
     quiet: bool,
+    attempts: int = 3,
+) -> List[dict]:
+    """crt.sh, retried with backoff on the failures another try can fix.
+
+    A timeout and an HTML body under load are both retryable; a 4xx is not. The
+    last error is raised with the number of attempts behind it.
+    """
+    last: Optional[Exception] = None
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(2 ** attempt)
+        try:
+            return _query_crtsh_once(session, domain, timeout, quiet)
+        except RuntimeError as exc:
+            last = exc
+            retryable = any(
+                marker in str(exc)
+                for marker in ("network", "non-JSON", "timed out", "Timeout", "404")
+            )
+            if not retryable:
+                raise
+    raise RuntimeError("%s (after %d attempts)" % (last, attempts))
+
+
+def _query_crtsh_once(
+    session: requests.Session,
+    domain: str,
+    timeout: int,
+    quiet: bool,
 ) -> List[dict]:
     """
     يستعلم crt.sh ويعيد list of dict (كل عنصر شهادة).
-    يرفع RuntimeError عند فشل بعد كل المحاولات.
+    يرفع RuntimeError عند فشل.
     """
     log(f"[crt.sh] querying %.{domain} ...", quiet)
     polite_delay()
@@ -146,9 +175,16 @@ def query_crtsh(
         raise RuntimeError("crt.sh: 503 Service Unavailable (busy)")
     if resp.status_code == 429:
         raise RuntimeError("crt.sh: 429 Too Many Requests")
+    if resp.status_code == 404:
+        # crt.sh answers 404 for a valid query under load as well as for no rows,
+        # so this is worth another try before it is believed.
+        raise RuntimeError("crt.sh: 404 Not Found (busy, or no rows)")
     if resp.status_code >= 500:
         raise RuntimeError(f"crt.sh: HTTP {resp.status_code}")
-    resp.raise_for_status()
+    try:
+        resp.raise_for_status()
+    except requests.HTTPError as exc:
+        raise RuntimeError(f"network: {exc}") from exc
 
     text = resp.text.strip()
     if not text:

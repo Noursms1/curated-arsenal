@@ -29,6 +29,21 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlsplit
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 
 # ============================================================================
 # Configuration
@@ -112,7 +127,7 @@ def clean_domain(domain):
 def resolve_dns(domain):
     """تحويل النطاق لـ IP"""
     try:
-        return socket.gethostbyname(domain)
+        return socket.gethostbyname(_hostname(domain))
     except socket.gaierror:
         return None
 

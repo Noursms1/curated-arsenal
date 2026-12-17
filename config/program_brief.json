@@ -7,7 +7,7 @@
       "label": "Required identification",
       "prominent": true,
       "limit": 4,
-      "_comment": "How the program wants a researcher to identify themselves. A stated User-Agent or researcher alias is a hard requirement, so the card shows these expanded rather than collapsed.",
+      "_comment": "How the program wants a researcher to identify themselves. A stated User-Agent or researcher alias is a hard requirement, so the card shows these expanded rather than collapsed. The Test Plan wording is covered too: \"Please use your hacker email alias when testing (h1username@wearehackerone.com)\" is a required identification even though it names no header.",
       "phrases": [
         "re:\\buser[- ]agent\\b",
         "re:\\b(?:researcher|hacker|bounty|security)\\s+(?:alias|handle|username)\\b",
@@ -19,7 +19,11 @@
         "bug bounty header",
         "re:\\bcustom header\\b",
         "re:\\bidentify(?:ing)? yourself\\b",
-        "re:\\binclude your alias\\b"
+        "re:\\binclude your alias\\b",
+        "re:\\bhacker email alias\\b",
+        "re:\\b[a-z0-9._%+-]+@wearehackerone\\.com\\b",
+        "re:\\buse your\\b[^.\\n]{0,60}\\b(?:alias|email|header|user[- ]agent)\\b",
+        "re:\\bwhen testing\\b[^.\\n]{0,80}@wearehackerone\\.com"
       ]
     },
     {
@@ -45,6 +49,18 @@
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
+      ]
+    },
+    {
+      "id": "automated_reporting_requirement",
+      "label": "Automated findings",
+      "limit": 1,
+      "_comment": "A requirement on the report, not on the run. A program that says reports from automated tools must be validated has not forbidden automated tools: it has said what happens to unvalidated output. Reading that as silence made the card say 'not stated' about the one thing the policy does say.",
+      "phrases": [
+        "re:\\breports?\\b[^.\\n]{0,80}\\bautomated\\b[^.\\n]{0,80}\\b(?:not\\s+(?:been\\s+)?validated|unvalidated|without\\s+(?:verifying|validating|validation))",
+        "re:\\bautomated\\s+(?:tools?|scanners?|scanning|findings?)\\b[^.\\n]{0,80}\\b(?:without\\s+(?:verifying|validating)|not\\s+(?:been\\s+)?validated|unvalidated)\\b",
+        "re:\\bunvalidated\\s+automated\\b",
+        "re:\\bautomated\\b[^.\\n]{0,40}\\bunvalidated\\b"
       ]
     },
     {
@@ -118,7 +134,7 @@
       "id": "other_requirements",
       "label": "Other hard requirements",
       "limit": 6,
-      "_comment": "What is left: the policy's own musts and prohibitions that the sections above did not already quote. This is a sample of the strongest wordings, not a full reading of the policy, and the card says when there is more.",
+      "_comment": "What is left: the policy's own musts and prohibitions that the sections above did not already quote. A bare 'do not' used to be here, and it matched the program describing itself (\"Documents in the Ads Transparency Center do not disclose private account information\"), so it now counts only as an imperative.",
       "phrases": [
         "re:\\byou must\\b",
         "re:\\bmust be\\b",
@@ -128,7 +144,32 @@
         "re:\\bmust not\\b",
         "re:\\bprohibited\\b",
         "re:\\bnot permitted\\b",
-        "re:\\bdo not\\b"
+        "re:\\bplease do not\\b",
+        "re:(?:^|[\\n.!?;:]\\s*|[-*•]\\s+)do not\\b"
+      ]
+    },
+    {
+      "id": "legal",
+      "label": "Legal terms",
+      "prominent": false,
+      "limit": 3,
+      "_comment": "Headings whose text is legal or commercial terms rather than a requirement on testing. Matched by heading, and what they contain is kept out of the hard requirements: 'You must comply with all applicable laws' is not a rule about a scan, and listing it beside 'must be reproducible on the latest version' made the real requirements harder to see.",
+      "headings": [
+        "legal",
+        "fine print",
+        "terms",
+        "compliance",
+        "taxes",
+        "eligibility"
+      ],
+      "phrases": [
+        "applicable laws",
+        "legally prohibited",
+        "responsible for any applicable taxes",
+        "terms of this program",
+        "sole discretion",
+        "retroactively",
+        "bound by these rules"
       ]
     }
   ]

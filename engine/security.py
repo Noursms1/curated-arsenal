@@ -239,7 +239,15 @@ class ApiCall:
         if not allowed:
             raise ApiDenied(
                 "rate_limited",
-                "Rate limit reached for this program. Wait before running another scan.",
+                "Rate limit reached: this app allows %d scan%s per minute per program "
+                "for this key, and the window clears in %d second%s. This is this app's "
+                "own limit, not HackerOne's."
+                % (
+                    authorization.rate_limit_per_minute,
+                    "" if authorization.rate_limit_per_minute == 1 else "s",
+                    retry_after,
+                    "" if retry_after == 1 else "s",
+                ),
                 429,
                 {
                     "retry_after_seconds": retry_after,

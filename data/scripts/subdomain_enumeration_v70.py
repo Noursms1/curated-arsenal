@@ -4,12 +4,26 @@ import json
 import sys
 import time
 import socket
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 import requests
 import dns.resolver
 import dns.query
 import dns.exception
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 
 TOOL_NAME = "PySubEnum"
 VERSION = "1.0.0"
@@ -68,7 +82,7 @@ def zone_transfer_subdomains(domain):
         ns_servers = []
     for ns in ns_servers:
         try:
-            ns_ip = socket.gethostbyname(ns)
+            ns_ip = socket.gethostbyname(_hostname(ns))
             zone = dns.query.xfr(ns_ip, domain, timeout=10)
             if zone:
                 for name, node in zone.nodes.items():

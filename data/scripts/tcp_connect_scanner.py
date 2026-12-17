@@ -13,6 +13,21 @@ import json
 import socket
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlsplit
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 
 COMMON_SERVICES = {
     21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS",
@@ -98,7 +113,7 @@ def main():
         sys.exit(1)
 
     try:
-        target_ip = socket.gethostbyname(args.target)
+        target_ip = socket.gethostbyname(_hostname(args.target))
     except socket.gaierror:
         print(json.dumps({"error": "DNS failed for " + args.target}, ensure_ascii=False))
         sys.exit(1)

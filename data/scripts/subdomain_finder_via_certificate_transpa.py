@@ -10,9 +10,23 @@ import json
 import sys
 import time
 import socket
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 import requests
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 
 TOOL_NAME = "SubDomainCT"
 VERSION = "1.0"
@@ -105,7 +119,7 @@ def live_check(subdomains):
         entry = {"resolved": False, "http": False, "https": False, "technologies": []}
         # DNS resolution
         try:
-            socket.gethostbyname(sub)
+            socket.gethostbyname(_hostname(sub))
             entry["resolved"] = True
         except socket.gaierror:
             live[sub] = entry

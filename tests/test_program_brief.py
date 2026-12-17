@@ -189,6 +189,8 @@ def test_other_hard_requirements_are_quoted_and_counted():
             "Load testing is prohibited.",
             "Pivoting is not permitted.",
             "Do not disclose before resolution.",
+            # one more than the card shows, so the overflow count is exercised
+            "Stop at once if you reach another customer's data.",
         ]
     )
     brief = program_brief.build(policy)
@@ -357,3 +359,91 @@ def test_the_panel_shows_the_card_before_the_run_controls():
     css = Path("static/css/style.css").read_text(encoding="utf-8")
     assert ".h1-brief-must" in css
     assert ".h1-brief-out" in css
+
+
+# ------------------------------------------- the spacexsi policy, as published
+SPACEXSI_POLICY = """This program is for security vulnerability reports only. Billing disputes, unauthorized charges, account issues, and general product questions should be sent to SpaceXSI Support. Non-security support requests will be closed without review.
+
+# Legal Fine Print
+
+- You must comply with all applicable laws in connection with your participation in this program. You are also responsible for any applicable taxes associated with any reward you receive.
+- We may modify the terms of this program or terminate this program at any time. We won't apply any changes we make to these program terms retroactively.
+
+# Rules of Engagement
+
+When researching security issues, especially those which may compromise the privacy of others, you must use test accounts in order to respect our users' privacy. Accessing private information of other users, performing actions that may negatively affect SpaceXSI users (e.g., spam, denial of service), or sending reports from automated tools without verifying them will immediately disqualify the report and may result in additional steps being taken.
+
+# Report Eligibility
+
+## General
+
+- You must be the first reporter of the vulnerability.
+- We must not be legally prohibited from rewarding you.
+
+# Ineligible/Known Issues
+
+- Attacks requiring physical access to a user's device.
+- Vulnerabilities as reported by automated tools that have not been validated.
+- SSL/TLS scan reports (ie: output from sites such as SSL Labs).
+- Banner grabbing issues (figuring out what web server we use, etc.)
+- Volumetric Denial of Service (DoS) attacks.
+- Logout CSRF.
+- Password and account recovery policies, such as reset link expiration or password complexity.
+- Open redirects unless they can demonstrate a higher security risk than phishing.
+- System prompt extraction.
+- Malicious MCP servers the user chose to install.
+- Public information disclosure.
+
+## X
+
+- Documents in the Ads Transparency Center do not disclose private account information. We intentionally disclose the advertising status of accounts to better inform our users of ads being run our platform.
+
+# Test Plan
+
+- Users can sign up for a free account through our websites
+- Please use your **hacker email alias** when testing (h1username@wearehackerone.com)
+"""
+
+
+def test_automated_tools_are_not_reported_as_unmentioned_when_they_are_required_to_be_validated():
+    """The policy says what unvalidated automated output is worth, not that it is silent."""
+    item = _item(program_brief.build(SPACEXSI_POLICY), "automated_scanning")
+    assert item["state"] == "needs_validation", item
+    assert "unvalidated automated findings are ineligible" in item["headline"]
+    assert "without verifying" in item["quote"]
+
+
+def test_the_test_plan_alias_is_a_required_identification():
+    item = _item(program_brief.build(SPACEXSI_POLICY), "required_identification")
+    assert item["state"] == "stated", item
+    assert "hacker email alias" in item["phrase"].lower()
+
+
+def test_legal_terms_are_not_hard_requirements():
+    brief = program_brief.build(SPACEXSI_POLICY)
+    quotes = " ".join(entry["quote"] for entry in brief["other_requirements"]).lower()
+    assert "applicable laws" not in quotes
+    assert "legally prohibited" not in quotes
+    assert "retroactively" not in quotes
+
+
+def test_a_sentence_about_the_program_is_not_an_instruction_to_the_reader():
+    brief = program_brief.build(SPACEXSI_POLICY)
+    quotes = " ".join(entry["quote"] for entry in brief["other_requirements"]).lower()
+    assert "ads transparency center" not in quotes
+
+
+def test_the_ineligible_list_is_read_as_a_list():
+    brief = program_brief.build(SPACEXSI_POLICY)
+    quotes = [entry["quote"].lower() for entry in brief["finding_classes"]]
+    assert len(quotes) >= 11, quotes
+    for expected in (
+        "ssl/tls scan reports",
+        "banner grabbing",
+        "volumetric denial of service",
+        "logout csrf",
+        "system prompt extraction",
+        "malicious mcp servers",
+        "public information disclosure",
+    ):
+        assert any(expected in quote for quote in quotes), expected

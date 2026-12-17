@@ -11,6 +11,21 @@ import sys
 import json
 import re
 import concurrent.futures
+from urllib.parse import urlsplit
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 try:
     import requests
     import urllib3
@@ -260,7 +275,7 @@ def scan_host(host, ports=None, max_workers=30):
         ports = COMMON_PORTS
     result = {"host": host, "ip": None, "open_ports": [], "error": None}
     try:
-        result["ip"] = socket.gethostbyname(host)
+        result["ip"] = socket.gethostbyname(_hostname(host))
     except socket.gaierror as e:
         result["error"] = f"DNS failed: {e}"
         return result

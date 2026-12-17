@@ -5,12 +5,28 @@
 - Version age filter (skips ancient versions)
 - Proper subdomain probing
 """
+import ipaddress
 import socket
 import ssl
 import sys
 import json
 import re
 import concurrent.futures
+from urllib.parse import urlsplit
+
+def _hostname(value):
+    """Bare hostname from a target that may carry a scheme or a path.
+
+    A tool is sometimes handed "https://x.ai" by a caller that wanted a URL.
+    Resolving that string fails, so every resolver here goes through this first.
+    """
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).hostname or "").strip().lower()
+    if text.count(":") == 1:  # host:port
+        return text.split(":")[0].strip().lower()
+    return text.rstrip("/").strip().lower()
+
 try:
     import requests
     import urllib3
@@ -269,15 +285,56 @@ def scan_port(host, port, service, risk):
     return info
 
 
+# A target behind one of these is reached at its edge, not its origin, so a port
+# scan of it says nothing about the servers the program actually runs.
+CDN_RANGES = {
+    "Cloudflare": (
+        "104.16.0.0/13", "172.64.0.0/13", "173.245.48.0/20", "103.21.244.0/22",
+        "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+        "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+        "162.158.0.0/15", "131.0.72.0/22", "199.27.128.0/21",
+    ),
+    "Fastly": ("151.101.0.0/16", "199.232.0.0/16"),
+    "Amazon CloudFront": ("13.32.0.0/15", "13.224.0.0/14", "52.84.0.0/15",
+                          "54.230.0.0/16", "205.251.192.0/19"),
+    "Akamai": ("23.32.0.0/11", "104.64.0.0/10"),
+}
+
+
+def cdn_for(ip):
+    """Which CDN edge an address belongs to, or None."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    for provider, ranges in CDN_RANGES.items():
+        for block in ranges:
+            if address in ipaddress.ip_network(block):
+                return provider
+    return None
+
+
 def scan_host(host, ports=None, max_workers=30):
     if ports is None:
         ports = COMMON_PORTS
+    host = _hostname(host)
     result = {"host": host, "ip": None, "open_ports": [], "error": None}
     try:
         result["ip"] = socket.gethostbyname(host)
     except socket.gaierror as e:
-        result["error"] = f"DNS failed: {e}"
+        result["error"] = f"DNS failed for '{host}': {e}"
         return result
+    provider = cdn_for(result["ip"])
+    if provider:
+        result["fronted"] = {
+            "provider": provider,
+            "ip": result["ip"],
+            "note": (
+                "%s resolves to %s, which is %s's edge network, so this scan reaches "
+                "the edge, not the origin. What it reports belongs to %s, not to the "
+                "origin server." % (host, result["ip"], provider, provider)
+            ),
+        }
     
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as ex:
         futures = [ex.submit(scan_port, host, p, s, r) for p, (s, r) in ports.items()]
@@ -290,8 +347,22 @@ def scan_host(host, ports=None, max_workers=30):
 
 
 def calculate_host_risk(open_ports):
+    """The risk block. "level" is a severity; "state" says whether it was checked.
+
+    A check that did not run is its own state, never a clean verdict, and the
+    label says so in words for the reader.
+    """
     if not open_ports:
-        return {"score": 0, "level": "🟢 Safe", "issues": []}
+        # No open port among the ones tried is a fact about this scan, not a
+        # clean bill of health for the host.
+        return {
+            "score": 0,
+            "level": "info",
+            "label": "⚪ No open ports found",
+            "state": "checked",
+            "checked": True,
+            "issues": [],
+        }
     score = 0
     issues = []
     weights = {"critical": 25, "high": 15, "medium": 8, "low": 2}
@@ -308,8 +379,22 @@ def calculate_host_risk(open_ports):
         if "waf_detected" in p:
             issues.append(f"🛡️ Port {p['port']}: WAF = {', '.join(p['waf_detected'])}")
     score = min(100, score)
-    level = "🔴 Critical" if score >= 70 else "🟠 High" if score >= 40 else "🟡 Medium" if score >= 15 else "🟢 Low"
-    return {"score": score, "level": level, "issues": issues}
+    if score >= 70:
+        level, label = "critical", "🔴 Critical"
+    elif score >= 40:
+        level, label = "high", "🟠 High"
+    elif score >= 15:
+        level, label = "medium", "🟡 Medium"
+    else:
+        level, label = "low", "🟢 Low"
+    return {
+        "score": score,
+        "level": level,
+        "label": label,
+        "state": "checked",
+        "checked": True,
+        "issues": issues,
+    }
 
 
 def is_host_alive(host, timeout=3):
@@ -349,7 +434,31 @@ def fetch_subdomains(domain, timeout=20, limit=50):
 def scan(target, multi_target=False, limit_subdomains=20):
     if not multi_target:
         result = scan_host(target)
-        result["risk"] = calculate_host_risk(result.get("open_ports", []))
+        if result.get("error"):
+            # The check did not run. That is not a clean result and must never be
+            # reported as one.
+            result["status"] = "not_checked"
+            result["risk"] = {
+                "score": None,
+                "level": "unknown",
+                "label": "⚪ Not checked",
+                "state": "not_checked",
+                "checked": False,
+                "issues": ["Nothing was scanned: " + result["error"]],
+            }
+        elif result.get("fronted"):
+            result["status"] = "partial"
+            risk = calculate_host_risk(result.get("open_ports", []))
+            risk["checked"] = False
+            risk["origin_reachable"] = False
+            risk["issues"] = list(risk.get("issues") or []) + [result["fronted"]["note"]]
+            # The origin was not reached, whatever the edge answered.
+            risk["label"] = "⚪ Edge only, origin not checked"
+            risk["state"] = "edge_only"
+            result["risk"] = risk
+        else:
+            result["status"] = "success"
+            result["risk"] = calculate_host_risk(result.get("open_ports", []))
         return result
     
     subs = fetch_subdomains(target, limit=limit_subdomains)

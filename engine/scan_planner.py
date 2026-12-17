@@ -130,7 +130,12 @@ def _argv_for(
     haystack = name + " " + tool_id
     if "axfr" in haystack:
         return None  # needs a nameserver plus a domain
-    if "scanner" in haystack or "bypass" in haystack or "cookie" in haystack or "http_" in haystack:
+    # A URL is only right for a tool that speaks HTTP. It was handed to anything
+    # with "scanner" in its name, so a port scanner got "https://x.ai" and then
+    # tried to resolve that as a hostname.
+    category = (tool.get("category") or "").lower()
+    wants_url = category in ("web", "api")
+    if wants_url:
         if target_type == "url" or "/" in target:
             return [target if target.lower().startswith(("http://", "https://")) else "https://" + target]
         return ["https://" + host]

@@ -362,15 +362,30 @@ def _parse_stdout(stdout: str) -> Optional[Any]:
 
 
 def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
-    """The machine-readable result of one tool run."""
+    """The machine-readable result of one tool run.
+
+    The status is the tool's own when it reports one: a check that could not run
+    is "not_checked", never a clean result, and the terminal line and the summary
+    both read this field.
+    """
+    parsed = _parse_stdout(result.get("stdout", ""))
+    status = result.get("status")
+    if isinstance(parsed, dict):
+        own = str(parsed.get("status") or "").strip().lower()
+        if own in ("error", "failed", "timeout", "not_checked"):
+            status = "not_checked"
+        elif own == "partial" and status == "ok":
+            status = "partial"
+        elif parsed.get("error") and status == "ok":
+            status = "not_checked"
     payload = {
         "tool_id": tool.get("id"),
         "tool_version": registry().version_of(tool),
-        "status": result.get("status"),
+        "status": status,
         "exit_code": result.get("exit_code"),
         "stdout": result.get("stdout", ""),
         "stderr": result.get("stderr", ""),
-        "parsed": _parse_stdout(result.get("stdout", "")),
+        "parsed": parsed,
         "timed_out": result.get("timed_out", False),
         "missing_dependency": result.get("missing_dependency"),
         "duration_ms": result.get("duration_ms", 0),
@@ -690,10 +705,25 @@ def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
     sentence = None
     if verdict.get("matches"):
         sentence = verdict["matches"][0].get("sentence")
+    # A policy can allow the run and still close what it produces unvalidated,
+    # and the panel says so instead of "nothing forbids it".
+    requirement = None
+    if verdict.get("status") == "allowed":
+        from engine import program_brief
+
+        try:
+            card = program_brief.build(getattr(scope, "policy", None))
+        except Exception:  # noqa: BLE001 - the panel must not fail on a card
+            card = {}
+        for item in card.get("items") or []:
+            if item.get("id") == "automated_scanning" and item.get("state") == "needs_validation":
+                requirement = item.get("quote")
+                break
     return {
         "status": verdict.get("status"),
         "message": verdict.get("message"),
         "sentence": sentence,
+        "requirement": requirement,
     }
 
 
@@ -888,6 +918,9 @@ def api_smart_scan():
             "target": target,
             "detected_type": target_type,
             "tools_run": len(results),
+            "checks_not_run": sum(
+                1 for item in results if item.get("status") == "not_checked"
+            ),
             "results": results,
         },
         extra={"hackerone_handle": handle},
