@@ -73,6 +73,10 @@ class ProgramScope:
     details: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     policy: Optional[str] = None
     instructions: List[str] = field(default_factory=list)
+    # In-scope assets HackerOne lists that a hostname scan has no way to match,
+    # counted by asset_type. Counted rather than dropped in silence, so a
+    # refusal can say how much of the program's scope it could not consider.
+    other_assets: Dict[str, int] = field(default_factory=dict)
 
     def detail_for(self, label: str) -> Dict[str, Any]:
         return dict(self.details.get(label) or {})
@@ -82,6 +86,7 @@ class ProgramScope:
             "program": self.program,
             "asset_count": len(self.assets),
             "out_of_scope_count": len(self.out_of_scope),
+            "other_asset_count": sum(self.other_assets.values()),
             "fetched_at": self.fetched_at,
         }
 
@@ -144,6 +149,23 @@ def _attributes(item: Any) -> Dict[str, Any]:
         return {}
     attributes = item.get("attributes")
     return attributes if isinstance(attributes, dict) else {}
+
+
+def _resource_attributes(payload: Any) -> Dict[str, Any]:
+    """The attributes of one JSON:API resource, however HackerOne wrapped it.
+
+    The documented shape for a single program is {"data": {"attributes": ...}}.
+    Production also answers with the bare resource: attributes, id,
+    relationships and type at the top level and no "data" key at all, which the
+    panel reported as "carried no program record this page could read" while
+    naming exactly those keys. Both mean the same record, so both are read.
+    """
+    if not isinstance(payload, dict):
+        return {}
+    attributes = _attributes(payload.get("data"))
+    if attributes:
+        return attributes
+    return _attributes(payload)
 
 
 class ScopeCache:
@@ -217,18 +239,32 @@ def parse_assets(payload: Dict[str, Any]) -> Tuple[List[Asset], List[Asset]]:
     return in_scope, out_of_scope
 
 
-def parse_assets_detailed(
+def parse_assets_counted(
     payload: Dict[str, Any]
-) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]]]:
-    """The assets plus, per asset, the fields HackerOne sent for it."""
+) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]], Dict[str, int]]:
+    """The assets, their fields, and a count of the in-scope assets a scan cannot check.
+
+    HackerOne lists assets a hostname scan has no way to match: app store ids,
+    source repositories, hardware. They are counted by type instead of being
+    dropped in silence, so a refusal can say how much of the program's scope it
+    could not consider rather than implying the program has fewer assets.
+    """
     in_scope: List[Asset] = []
     out_of_scope: List[Asset] = []
     details: Dict[str, Dict[str, Any]] = {}
+    other: Dict[str, int] = {}
     for item in payload.get("data", []) or []:
         attributes = item.get("attributes", {}) or {}
         raw_type = str(attributes.get("asset_type") or "").upper()
         identifier = str(attributes.get("asset_identifier") or "").strip()
-        if not identifier or raw_type not in HOST_ASSET_TYPES:
+        if not identifier:
+            continue
+        if raw_type not in HOST_ASSET_TYPES:
+            # Only in-scope ones: an exclusion of a type we cannot scan is
+            # already irrelevant to a hostname check.
+            if attributes.get("eligible_for_submission") is not False:
+                key = raw_type.lower() or "untyped"
+                other[key] = other.get(key, 0) + 1
             continue
         kind = HOST_ASSET_TYPES[raw_type]
         try:
@@ -259,6 +295,14 @@ def parse_assets_detailed(
             "max_severity": attributes.get("max_severity"),
             "instruction": attributes.get("instruction"),
         }
+    return in_scope, out_of_scope, details, other
+
+
+def parse_assets_detailed(
+    payload: Dict[str, Any]
+) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]]]:
+    """The assets plus, per asset, the fields HackerOne sent for it."""
+    in_scope, out_of_scope, details, _other = parse_assets_counted(payload)
     return in_scope, out_of_scope, details
 
 
@@ -398,7 +442,7 @@ def _program_record(handle: str, username: str, token: str, timeout: int) -> Dic
                 payload = response.json()
             except ValueError:
                 payload = {}
-            attributes = _attributes(payload.get("data") if isinstance(payload, dict) else None)
+            attributes = _resource_attributes(payload)
             if attributes:
                 return attributes
     except HackerOneCredentialsRejected:
@@ -443,9 +487,7 @@ def fetch_program_detail(
             program_payload = response.json()
         except ValueError:
             raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
-        program_attributes = _attributes(
-            program_payload.get("data") if isinstance(program_payload, dict) else None
-        )
+        program_attributes = _resource_attributes(program_payload)
         if not program_attributes:
             details_available = False
             details_error = "empty_record"
@@ -562,6 +604,7 @@ def fetch_program_scope(
     assets: List[Asset] = []
     excluded: List[Asset] = []
     details: Dict[str, Dict[str, Any]] = {}
+    other_assets: Dict[str, int] = {}
     for page in range(1, MAX_PAGES + 1):
         try:
             response = requests.get(
@@ -587,10 +630,12 @@ def fetch_program_scope(
             payload = response.json()
         except ValueError:
             raise HackerOneUnavailable("HackerOne returned a body that is not JSON.")
-        page_assets, page_excluded, page_details = parse_assets_detailed(payload)
+        page_assets, page_excluded, page_details, page_other = parse_assets_counted(payload)
         assets.extend(page_assets)
         excluded.extend(page_excluded)
         details.update(page_details)
+        for asset_type, count in page_other.items():
+            other_assets[asset_type] = other_assets.get(asset_type, 0) + count
         if not (payload.get("links") or {}).get("next"):
             break
     # The program's own exclusions are part of its scope. A program with none is
@@ -641,6 +686,7 @@ def fetch_program_scope(
             for detail in details.values()
             if detail.get("instruction")
         ],
+        other_assets=other_assets,
     )
     if use_cache:
         CACHE.set(key, scope)
