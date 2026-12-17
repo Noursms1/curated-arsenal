@@ -209,3 +209,32 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings details.h1-brief-must { border-color: #d29922; border-left: 3px solid #d29922; }
 .h1-settings details.h1-brief-must > summary { color: #d29922; font-weight: 600; }
 .h1-settings .h1-brief-out { margin: 6px 0; padding: 6px 8px; border-left: 2px solid #ff7b72; background: #1b1113; color: #ff9b94; font-size: 11px; line-height: 1.5; }
+
+/* Suggestion panel: what fits this target, above the run box.
+   A refused row is red and says why in words, so it reads the same without
+   colour, and its checkbox is disabled: a run the gate refuses cannot be
+   ticked. */
+.suggest-panel { background: var(--card-bg); border: 1px solid var(--border); border-top: none; padding: 12px 14px 10px 14px; }
+.suggest-panel h4 { margin: 0 0 6px 0; color: var(--accent); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+.suggest-summary { font-size: 12px; color: #8b949e; margin: 0 0 8px 0; }
+.suggest-policy { font-size: 12px; border-left: 3px solid #f85149; background: rgba(248, 81, 73, .08); color: #ffb3ae; padding: 8px 10px; border-radius: 4px; margin: 0 0 10px 0; }
+.suggest-policy.ok { border-left-color: #2ea043; background: rgba(46, 160, 67, .08); color: #7ee787; }
+.suggest-policy.unknown { border-left-color: #d29922; background: rgba(210, 153, 34, .08); color: #e3b341; }
+.suggest-list { list-style: none; margin: 0 0 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.suggest-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: #000; }
+.suggest-row.allowed { border-left: 3px solid var(--accent); }
+.suggest-row.refused { border-color: #f85149; border-left: 3px solid #f85149; background: rgba(248, 81, 73, .06); }
+.suggest-row input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); }
+.suggest-row input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
+.suggest-body { flex: 1; min-width: 0; }
+.suggest-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.suggest-row.refused .suggest-name { color: #ff7b72; }
+.suggest-reason { font-size: 12px; color: #8b949e; margin-top: 2px; }
+.suggest-refusal { font-size: 12px; color: #ffb3ae; margin-top: 4px; }
+.suggest-refusal strong { color: #f85149; }
+.suggest-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #8b949e; border: 1px solid var(--border); border-radius: 10px; padding: 1px 6px; margin-left: 6px; }
+.suggest-actions { display: flex; align-items: center; gap: 12px; }
+#suggest-run { background: var(--accent); color: #000; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+#suggest-run:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+.suggest-note { font-size: 12px; color: #8b949e; }
+.suggest-note.warn { color: #e3b341; }

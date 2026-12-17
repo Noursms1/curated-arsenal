@@ -299,6 +299,15 @@
         } catch (error) {
             /* a full storage quota is not worth failing a scan over */
         }
+        /* The tool page keeps a suggestion panel that has to be rebuilt when the
+         * program changes: the program's asset types and its policy decide which
+         * tools are offered and which the gate would refuse. Same document, so a
+         * storage event would never fire. */
+        try {
+            document.dispatchEvent(new CustomEvent("arsenal:program", { detail: detail || null }));
+        } catch (error) {
+            /* a browser without CustomEvent is not worth failing a scan over */
+        }
     }
 
     function currentProgram() {
@@ -1129,6 +1138,7 @@
         hackeroneCredentials: hackeroneCredentials,
         setHackeroneCredentials: setHackeroneCredentials,
         clearHackeroneCredentials: clearHackeroneCredentials,
+        currentProgram: currentProgram,
         renderSettings: renderSettings
     };
 })();
