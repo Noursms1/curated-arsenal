@@ -238,9 +238,9 @@ def test_the_gate_verdict_is_reported_as_the_apps_verdict_not_the_programs():
     policy = "If an asset is not in scope, do not test it as part of this program."
     brief = program_brief.build(policy)
     assert _item(brief, "automated_scanning")["state"] == "not_stated"
-    assert brief["gate"]["status"] == "blocked"
-    assert brief["gate"]["phrase"].lower() == "do not test"
-    assert brief["gate"]["quote"] == policy
+    # the sentence scopes an asset, so it no longer refuses the whole program
+    assert brief["gate"]["status"] == "allowed"
+    assert brief["gate"]["phrase"] is None
 
 
 def test_the_card_and_the_run_gate_read_the_same_policy():
