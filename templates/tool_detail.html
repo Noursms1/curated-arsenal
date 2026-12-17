@@ -5,8 +5,6 @@
     <title>{{ tool.name }} | Curated Arsenal</title>
     <link rel="stylesheet" href="/static/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
     <header>
@@ -20,7 +18,6 @@
             <div class="meta-box">
                 <p><strong>Category:</strong> {{ tool.category }}</p>
                 <p><strong>Usage:</strong> <code>{{ tool.usage }}</code></p>
-                <button onclick="downloadPDF()" class="btn-download" style="background: #e74c3c; border:none; cursor:pointer;">📄 PDF Report</button>
             </div>
             
             <div class="chart-box">
