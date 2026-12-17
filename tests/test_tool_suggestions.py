@@ -444,6 +444,80 @@ def test_two_programs_in_sequence_agree_across_card_panel_and_run(client, auth, 
     assert 'out.innerText = "Ready..."' in tool_page
 
 
+PROGRAM_C = {
+    "policy": POLICY_WITHOUT_AUTOMATION,
+    "assets": [
+        {"asset_type": "URL", "asset_identifier": "https://api.hackerone.com/v1"},
+        {
+            "asset_type": "GOOGLE_PLAY_APP_ID",
+            "asset_identifier": "com.twitter.android",
+            "max_severity": "critical",
+        },
+    ],
+}
+
+
+def test_a_store_id_in_scope_is_in_scope_not_a_missing_asset(client, auth, hackerone):
+    """com.twitter.android is listed, and a hostname scan still cannot check it.
+
+    Saying "does not match any asset this scan can check" read as "out of scope"
+    about an asset that is bounty eligible. The refusal now says what it is, with
+    the program's own row for it, and names the tool that can read it.
+    """
+    hackerone({"spacexsi": PROGRAM_C})
+    run = client.post(
+        "/api/run_tool/crtsh",
+        json={"args": ["com.twitter.android"], "program": "spacexsi", "scope_mode": "program"},
+        headers=h1_headers(auth),
+    )
+    assert run.status_code == 403, run.get_json()
+    error = run.get_json()["error"]
+    assert error["detail"]["reason"] == "in_scope_wrong_scan_type", error
+    message = error["message"]
+    assert "is in scope for program 'spacexsi'" in message
+    assert "google_play_app_id" in message
+    assert "com.twitter.android" in message
+    assert "max severity critical" in message
+    assert "android_manifest_audit" in message
+    assert "/tool/android_manifest_audit" in message
+    assert "does not match any asset" not in message
+
+    # A target the program does not list at all is still not_in_scope.
+    absent = client.post(
+        "/api/run_tool/crtsh",
+        json={"args": ["nobody.example"], "program": "spacexsi", "scope_mode": "program"},
+        headers=h1_headers(auth),
+    )
+    assert absent.status_code == 403
+    absent_error = absent.get_json()["error"]
+    assert absent_error["detail"]["reason"] == "not_in_scope"
+    assert "does not match any asset" in absent_error["message"]
+    assert "android_manifest_audit" not in absent_error["message"]
+
+
+def test_the_panel_offers_the_tool_that_reads_a_store_id(client, auth, hackerone):
+    hackerone({"spacexsi": PROGRAM_C})
+    panel = h1_panel(
+        client, auth, target="com.twitter.android", program="spacexsi", scope_mode="program"
+    )
+    ids = [row["id"] for row in panel["candidates"]]
+    assert "android_manifest_audit" in ids, ids
+    assert ids[0] == "android_manifest_audit", ids
+    assert panel["detected_type"] == "google_play_app_id"
+    notes = " ".join(panel.get("notes") or [])
+    assert "store id, not a file" in notes
+    assert "android_manifest_audit" in notes
+    # the row says why it cannot open a package id, and names its own artefact
+    row = [r for r in panel["candidates"] if r["id"] == "android_manifest_audit"][0]
+    assert row["runnable"] is False
+    assert "is a store id, not a file" in row["refused_reason"]
+    assert "an APK or AAB" in row["refused_reason"]
+    assert "/tool/android_manifest_audit" in row["refused_reason"]
+    # no hostname tool is offered as runnable against a package id
+    for other_row in panel["candidates"]:
+        assert not other_row.get("runnable"), other_row
+
+
 def test_with_no_program_selected_nothing_borrows_the_previous_policy(client, auth, hackerone):
     hackerone({"prog-a": PROGRAM_A})
     assert card(client, auth, "prog-a")["rules"]["status"] == "blocked"

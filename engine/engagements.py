@@ -40,7 +40,12 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 from . import contract
-from .hackerone_api import asset_count, counts_arithmetic, describe_counts
+from .hackerone_api import (
+    asset_count,
+    counts_arithmetic,
+    describe_counts,
+    unmatchable_asset_for,
+)
 from .scope import (
     Asset,
     Authorization,
@@ -166,6 +171,89 @@ class Engagement:
             assets=assets,
             out_of_scope=parse_assets(record.get("out_of_scope")),
         )
+
+
+# The tool that reads an asset type a hostname scan cannot reach, and what it
+# actually reads, so a refusal points at the right page instead of leaving the
+# reader with "not in scope".
+ASSET_TOOLS = {
+    "GOOGLE_PLAY_APP_ID": (
+        "android_manifest_audit",
+        "reads the merged Android manifest inside an APK or AAB you supply",
+    ),
+    "APPLE_STORE_APP_ID": (
+        "ios_app_plist_audit",
+        "reads the main Info.plist inside an iOS IPA you supply",
+    ),
+}
+
+
+def _eligibility_words(detail: Dict[str, Any]) -> str:
+    words = []
+    if detail.get("eligible_for_bounty") is True:
+        words.append("bounty eligible")
+    elif detail.get("eligible_for_bounty") is False:
+        words.append("not bounty eligible")
+    if detail.get("eligible_for_submission") is True:
+        words.append("submission eligible")
+    elif detail.get("eligible_for_submission") is False:
+        words.append("not submission eligible")
+    if detail.get("max_severity"):
+        words.append("max severity %s" % detail["max_severity"])
+    return ", ".join(words) or "no eligibility stated"
+
+
+def _wrong_scan_type_message(
+    host: str, program: str, detail: Dict[str, Any], scope: Any = None
+) -> str:
+    """The target is in scope, as an asset type a hostname scan cannot check.
+
+    Saying "does not match any asset this scan can check" was read, fairly, as
+    "out of scope": the target is listed, bounty eligible, and simply not a
+    hostname. This says that, quotes the program's own row for it, and names the
+    tool that can read it.
+    """
+    asset_type = str(detail.get("type") or "").upper()
+    identifier = detail.get("identifier") or host
+    tool_id, reads = ASSET_TOOLS.get(asset_type, (None, None))
+    if tool_id:
+        pointer = (
+            "Our %s %s: /tool/%s. A store id on its own gives it nothing to open, "
+            "so nothing here will fetch or scan the app for you."
+            % (tool_id, reads, tool_id)
+        )
+    elif asset_type == "DOWNLOADABLE_EXECUTABLES":
+        pointer = (
+            "Nothing here reads a downloadable executable: the build tools we ship "
+            "read Android manifests, iOS plists and source trees, not a standalone "
+            "binary, so no tool in this app can check it."
+        )
+    else:
+        pointer = (
+            "No tool in this app reads a %s asset, so none of them can check it."
+            % (asset_type.lower() or "asset")
+        )
+    message = (
+        "Target '%s' is in scope for program '%s', with asset type %s ('%s': %s). A "
+        "hostname scan cannot check that type, which is why nothing here matched it. %s"
+        % (
+            host,
+            program,
+            asset_type.lower() or "an asset",
+            identifier,
+            _eligibility_words(detail),
+            pointer,
+        )
+    )
+    counts = getattr(scope, "counts", None) or {}
+    if counts.get("total"):
+        arithmetic = counts_arithmetic(counts)
+        message += " HackerOne lists %s for this program: %s.%s" % (
+            asset_count(counts["total"]),
+            describe_counts(counts),
+            (" That is %s." % arithmetic) if arithmetic else "",
+        )
+    return message
 
 
 def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
@@ -416,6 +504,15 @@ class EngagementStore:
             )
         asset = first_match(scope.assets, host)
         if asset is None:
+            # The program may list this exact target as a type a hostname scan
+            # cannot check. That is in scope, and saying otherwise misleads the
+            # caller about the program's own scope.
+            unmatchable = unmatchable_asset_for(scope, host)
+            if unmatchable:
+                raise ScopeDenied(
+                    "in_scope_wrong_scan_type",
+                    _wrong_scan_type_message(host, program, unmatchable, scope),
+                )
             raise ScopeDenied("not_in_scope", _not_in_scope_message(host, program, scope))
         detail = scope.detail_for(asset.label) if hasattr(scope, "detail_for") else {}
 

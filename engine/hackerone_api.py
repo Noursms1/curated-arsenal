@@ -38,6 +38,11 @@ USERNAME_HEADER = "X-HackerOne-Username"
 TOKEN_HEADER = "X-HackerOne-Token"
 
 # HackerOne asset types that name a host this app can check a target against.
+# Details for an entry a hostname scan cannot check are kept under this prefix,
+# keyed apart from the host labels, so a target that names one of them can be
+# answered with "in scope as that asset" rather than "not in scope".
+OTHER_DETAIL_PREFIX = "other:"
+
 HOST_ASSET_TYPES = {
     "URL": "exact",
     "DOMAIN": "exact",
@@ -275,6 +280,29 @@ def merge_counts(target: Dict[str, Any], page: Dict[str, Any]) -> Dict[str, Any]
     return target
 
 
+def unmatchable_asset_for(scope: Any, target: str) -> Dict[str, Any]:
+    """The program's own entry for a target whose type a hostname scan cannot check.
+
+    Returns {} when the program lists nothing for this target, which is the
+    genuine "not in scope" case. A store id is written both as the package name
+    and, for Apple, with an "id" prefix, so both spellings are tried.
+    """
+    details = getattr(scope, "details", None) or {}
+    wanted = str(target or "").strip().lower()
+    if not wanted:
+        return {}
+    spellings = [wanted]
+    if wanted.startswith("id") and wanted[2:].isdigit():
+        spellings.append(wanted[2:])
+    elif wanted.isdigit():
+        spellings.append("id" + wanted)
+    for spelling in spellings:
+        detail = details.get(OTHER_DETAIL_PREFIX + spelling)
+        if detail:
+            return dict(detail)
+    return {}
+
+
 def asset_count(count: int) -> str:
     """"1 asset", "21 assets": a count a sentence can carry."""
     return "%d asset" % count if count == 1 else "%d assets" % count
@@ -372,6 +400,15 @@ def parse_assets_counted(
                 key = raw_type.lower() or "untyped"
                 other[key] = other.get(key, 0) + 1
                 counts["unmatchable"][key] = counts["unmatchable"].get(key, 0) + 1
+                details[OTHER_DETAIL_PREFIX + identifier.lower()] = {
+                    "identifier": identifier,
+                    "type": raw_type,
+                    "eligible_for_bounty": attributes.get("eligible_for_bounty"),
+                    "eligible_for_submission": attributes.get("eligible_for_submission"),
+                    "max_severity": attributes.get("max_severity"),
+                    "instruction": attributes.get("instruction"),
+                    "matchable": False,
+                }
             continue
         if attributes.get("eligible_for_submission") is not False:
             counts["matchable"] += 1
@@ -407,6 +444,7 @@ def parse_assets_counted(
             "eligible_for_submission": attributes.get("eligible_for_submission"),
             "max_severity": attributes.get("max_severity"),
             "instruction": attributes.get("instruction"),
+            "matchable": True,
         }
     return in_scope, out_of_scope, details, other, counts
 

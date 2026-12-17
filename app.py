@@ -586,6 +586,8 @@ def _suggestion_verdict(
     strict: bool,
     tool_class: str,
     cache: Dict[Any, Dict[str, Any]],
+    store_asset: Optional[Dict[str, Any]] = None,
+    tool_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """What api_run_tool would do with this argv, without doing it.
 
@@ -603,6 +605,31 @@ def _suggestion_verdict(
         return {"runnable": False, "reason": str(exc)}
     targets = _targets_in(clean)
     if strict and not targets:
+        if store_asset:
+            artefacts = {
+                "android_manifest_audit": "an APK or AAB",
+                "ios_app_plist_audit": "an IPA",
+                "source_tree_audit": "a source tree",
+            }
+            # The target is the program's own store id and this tool reads a
+            # file. Saying "name a target" would be wrong: the target is named,
+            # it is just not a file this tool can open.
+            return {
+                "runnable": False,
+                "reason": "'%s' is a store id, not a file. %s reads %s you supply at "
+                "/tool/%s; nothing here downloads an app from a store."
+                % (
+                    store_asset.get("identifier") or "the target",
+                    tool_id or "this tool",
+                    artefacts.get(
+                        tool_id or "",
+                        "an APK or AAB"
+                        if str(store_asset.get("type") or "").upper() == "GOOGLE_PLAY_APP_ID"
+                        else "an IPA",
+                    ),
+                    tool_id or "",
+                ),
+            }
         return {
             "runnable": False,
             "reason": "A program is selected, so the run has to name a target that can be "
@@ -714,7 +741,14 @@ def api_tool_suggestions():
         if scope is not None:
             asset_types = list(getattr(scope, "other_assets", {}) or {})
 
-    plan = scan_planner.suggest_tools(target, registry().public_tools(), asset_types)
+    # The target may be one of the program's own store ids, which a hostname
+    # scan cannot check: the panel then offers the tool that can read it.
+    from engine.hackerone_api import unmatchable_asset_for
+
+    store_asset = unmatchable_asset_for(scope, target) if scope is not None else {}
+    plan = scan_planner.suggest_tools(
+        target, registry().public_tools(), asset_types, store_asset=store_asset
+    )
     cache: Dict[Any, Dict[str, Any]] = {}
     candidates = []
     for item in plan["candidates"]:
@@ -729,6 +763,8 @@ def api_tool_suggestions():
             strict,
             program_rules.tool_class(tool.get("id")),
             cache,
+            store_asset,
+            tool.get("id"),
         )
         candidates.append(
             {

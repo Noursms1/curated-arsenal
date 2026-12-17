@@ -37,8 +37,22 @@ SOURCE_ASSET_KEYS = frozenset({"sourcecode"})
 APK_ASSET_KEYS = frozenset({"androidapk"})
 IPA_ASSET_KEYS = frozenset({"iosipa"})
 STORE_ASSET_KEYS = frozenset(
-    {"androidplaystore", "iosappstore", "iostestflight", "windowsmicrosoftstore"}
+    {
+        "androidplaystore",
+        "iosappstore",
+        "iostestflight",
+        "windowsmicrosoftstore",
+        "googleplayappid",
+        "applestoreappid",
+    }
 )
+
+# A target that is one of the program's own store ids: the type names HackerOne
+# uses, and the tool here that can read that artefact.
+STORE_ASSET_TOOLS = {
+    "GOOGLE_PLAY_APP_ID": "android_manifest_audit",
+    "APPLE_STORE_APP_ID": "ios_app_plist_audit",
+}
 REASON_LIMIT = 170
 
 
@@ -203,6 +217,7 @@ def suggest_tools(
     tools: Sequence[Dict[str, Any]],
     asset_types: Iterable[Any] = (),
     limit: int = 8,
+    store_asset: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Candidate tools for a typed target, each with the reason it is listed.
 
@@ -218,6 +233,12 @@ def suggest_tools(
     notes: List[str] = []
     candidates: List[Dict[str, Any]] = []
     seen_ids: set = set()
+    store_type = str((store_asset or {}).get("type") or "").upper()
+    if store_type:
+        # A store id is spelled like a hostname ("com.twitter.android") but the
+        # program lists it as an app, so it is treated as that app. Hostname
+        # tools are not offered for it, and the tool that reads the artefact is.
+        kind = store_type.lower()
     role = ROLE_TEXT.get(kind, "target")
 
     def add(tool: Dict[str, Any], argv: List[str], origin: str, reason: str) -> None:
@@ -242,6 +263,32 @@ def suggest_tools(
         tool = by_id.get(tool_id)
         if tool is not None:
             add(tool, [], "program", _trim("%s, and it %s" % (why, capability(tool))))
+
+    # The target is one of the program's own store ids. That is the one case
+    # where the program names the exact asset and the right tool can be named
+    # back, instead of leaving a hostname scan to refuse it as out of scope.
+    store_tool = STORE_ASSET_TOOLS.get(store_type)
+    if store_tool:
+        tool = by_id.get(store_tool)
+        if tool is not None:
+            add(
+                tool,
+                [],
+                "program",
+                _trim(
+                    "the target is the program's own %s asset, and it %s"
+                    % (store_type.lower(), capability(tool))
+                ),
+            )
+        notes.append(
+            "%s is a store id, not a file: %s needs the %s supplied before it can "
+            "read anything, and nothing here downloads apps from a store."
+            % (
+                (store_asset or {}).get("identifier") or target,
+                store_tool,
+                "APK or AAB" if store_type == "GOOGLE_PLAY_APP_ID" else "IPA",
+            )
+        )
 
     if kind in CATEGORIES_FOR:
         wanted = CATEGORIES_FOR[kind]
@@ -270,20 +317,9 @@ def suggest_tools(
             "an artefact."
         )
 
-    # The program's own asset types: the ones a hostname scan cannot reach.
+    # The asset types no check here covers, said plainly rather than offered as a
+    # tool that cannot read them. The build tools were offered above, once.
     keys = {asset_key(value) for value in asset_types}
-    by_id = {tool.get("id"): tool for tool in tools}
-    wanted_build: List[tuple] = []
-    if keys & SOURCE_ASSET_KEYS:
-        wanted_build.append(("source_tree_audit", "the program lists source-code assets"))
-    if keys & APK_ASSET_KEYS:
-        wanted_build.append(("android_manifest_audit", "the program lists Android APK assets"))
-    if keys & IPA_ASSET_KEYS:
-        wanted_build.append(("ios_app_plist_audit", "the program lists iOS IPA assets"))
-    for tool_id, why in wanted_build:
-        tool = by_id.get(tool_id)
-        if tool is not None:
-            add(tool, [], "program", _trim("%s, and it %s" % (why, capability(tool))))
     if keys & STORE_ASSET_KEYS:
         notes.append(
             "This program lists app store ids. A store id is not a file, so the APK or IPA "
