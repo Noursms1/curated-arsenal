@@ -28,6 +28,7 @@
             <p style="font-size:12px; color:#8b949e;">Enter a target, we auto-detect its type, pick the right tools, and run them all in one terminal.</p>
             <div class="workflow-input">
                 <input type="text" id="smartTarget" placeholder="Domain, IP, or URL (e.g., hackerone.com)">
+                <input type="text" id="smartProgram" placeholder="HackerOne program (e.g., example-program)" style="max-width: 260px;">
                 <button onclick="runSmartScan()" id="smartBtn" style="background: #ff7b72; color: white;">Auto Scan</button>
             </div>
             <div id="h1-settings" style="margin-top:10px;"></div>
@@ -79,6 +80,7 @@
             ArsenalSuggestions.mount({
                 mount: "suggest-mount",
                 target: "smartTarget",
+                program: "smartProgram",
                 output: "suggest-output",
                 heading: "Suggested for this target"
             });
