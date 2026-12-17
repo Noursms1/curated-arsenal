@@ -271,6 +271,72 @@ def test_a_sentence_about_what_a_report_is_for_is_not_report_only():
         assert verdict["status"] == "allowed", (policy, verdict)
 
 
+def test_a_place_or_owner_qualifier_is_not_a_program_wide_ban():
+    """Where or for whom testing is off is not a program that refuses testing.
+
+    "Testing is not allowed on production systems" and "No testing allowed on
+    accounts you do not own" both refused the whole program. The phrase only
+    refuses when nothing scopes it to a place or an owner.
+    """
+    for policy in (
+        "Testing is not allowed on production systems; please use staging.",
+        "No testing allowed on accounts you do not own.",
+        "Testing is not allowed in production.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "allowed", (policy, result)
+
+    # the same phrase, unscoped or scoped to the program itself, still refuses
+    for policy in (
+        "Testing is not permitted on this program.",
+        "No testing allowed without prior approval.",
+        "Testing is not allowed in any form.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "blocked", (policy, result)
+        assert result["reason"] == "report_only"
+
+
+def test_a_permission_or_a_report_about_tooling_is_not_a_ban_on_tooling():
+    """A policy may accept scanner output, or welcome reports made without tools.
+
+    "scanner output" refused a program that accepts it when it shows impact, and
+    "without automated tools" refused a policy inviting findings submitted that
+    way. A rule about what a report may not be is a finding class on the card,
+    not a refusal to run.
+    """
+    for policy in (
+        "We accept scanner output if it demonstrates impact with a clear repro.",
+        "You can submit findings without automated tools if you prefer.",
+        "Reports where no automated tools were used are also welcome.",
+        "Reports where no automated scanners were used are welcome too.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "allowed", (policy, result)
+
+    # a prohibition that names the method still refuses
+    for policy in (
+        "Do not use automated tools or scanners.",
+        "No automated tools.",
+        "Testing without automated tools is prohibited.",
+        "No scanners are permitted against production.",
+    ):
+        result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert result["status"] == "blocked", (policy, result)
+        assert result["reason"] == "automated_scanning_forbidden"
+
+
+def test_a_reporting_rule_is_still_quoted_on_the_card():
+    """The reporting rule the refusal list no longer carries is a finding class."""
+    from engine import program_brief
+
+    policy = "Reports that are raw scanner output will be closed as N/A."
+    assert program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)["status"] == "allowed"
+    brief = program_brief.build(policy)
+    assert brief["finding_classes"], brief
+    assert "raw scanner output" in brief["finding_classes"][0]["quote"]
+
+
 def test_a_program_that_really_accepts_reports_only_is_still_refused():
     for policy in (
         "We only accept reports. Please do not test.",

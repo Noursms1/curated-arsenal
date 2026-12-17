@@ -275,6 +275,11 @@ def merge_counts(target: Dict[str, Any], page: Dict[str, Any]) -> Dict[str, Any]
     return target
 
 
+def asset_count(count: int) -> str:
+    """"1 asset", "21 assets": a count a sentence can carry."""
+    return "%d asset" % count if count == 1 else "%d assets" % count
+
+
 def _named_types(mapping: Dict[str, int]) -> str:
     return ", ".join(
         "%d %s" % (count, asset_type) for asset_type, count in sorted(mapping.items())
@@ -818,9 +823,9 @@ def fetch_program_scope(
             arithmetic = counts_arithmetic(counts)
             raise HackerOneUnavailable(
                 "HackerOne returned no host assets this app can scan for that "
-                "program. It lists %d assets: %s.%s"
+                "program. It lists %s: %s.%s"
                 % (
-                    counts["total"],
+                    asset_count(counts["total"]),
                     describe_counts(counts),
                     (" That is %s." % arithmetic) if arithmetic else "",
                 )

@@ -10,16 +10,17 @@
         "do not use automated tools",
         "do not use automated scanners",
         "do not use automated scanning",
-        "no automated tools",
-        "no automated scanners",
-        "no automated scanning",
         "automated tools are not allowed",
         "automated scanners are not allowed",
         "automated scanning is not allowed",
         "automated tools or scanners",
-        "without automated tools",
-        "refrain from using automated"
-      ]
+        "re:without\\s+(?:the\\s+use\\s+of\\s+)?automated\\s+tools?\\s+(?:is|are)\\s+(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|banned)",
+        "refrain from using automated",
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
+      ],
+      "_comment": "A prohibition, and only a prohibition. A bare \"no automated tools\" is guarded against the one wording that describes a report rather than a ban (\"Reports where no automated tools were used are also welcome\"), and \"without automated tools\" only counts when it is the subject of a prohibition, because a policy may also invite findings submitted without them."
     },
     {
       "id": "no-scanners",
@@ -29,9 +30,9 @@
         "do not use scanners",
         "no scanners",
         "do not run scanners",
-        "scanners are not permitted",
-        "scanner output"
-      ]
+        "scanners are not permitted"
+      ],
+      "_comment": "Running a scanner, not what a report made with one is. \"scanner output\" used to live here and refused programs that accept scanner output when it shows impact, and refused policies whose only rule was that raw scanner output is closed as N/A. That rule is a finding class, and the card already quotes it through the finding_classes section of config/program_brief.json."
     },
     {
       "id": "automation-prohibited",
@@ -46,7 +47,7 @@
       "id": "report-only",
       "category": "report_only",
       "applies_to": "automated",
-      "_comment": "A program that accepts reports and not testing. Two wordings are deliberately absent. A bare \"do not test\" is how a policy scopes one asset or one target, not how it refuses testing altogether. And a bare \"reports only\" is how a policy says what a report is FOR: \"This program is for security vulnerability reports only. Billing disputes ... should be sent to Support\" means security reports rather than billing complaints, not \"do not test\", and matching it refused a whole legitimate program. So \"reports only\" counts only as the clause's own statement, and the accept-shaped wordings are listed explicitly.",
+      "_comment": "A program that accepts reports and not testing. Two wordings are deliberately absent. A bare \"do not test\" is how a policy scopes one asset or one target, not how it refuses testing altogether. And a bare \"reports only\" is how a policy says what a report is FOR: \"This program is for security vulnerability reports only. Billing disputes ... should be sent to Support\" means security reports rather than billing complaints, not \"do not test\", and matching it refused a whole legitimate program. So \"reports only\" counts only as the clause's own statement, and the accept-shaped wordings are listed explicitly. The testing phrases carry the same guard: \"testing is not allowed on production systems\" and \"no testing allowed on accounts you do not own\" scope where or for whom testing is off, and refused the whole program; \"testing is not permitted on this program\" and \"no testing allowed without prior approval\" still refuse.",
       "phrases": [
         "re:(?:^|[-*•\\n.;:!?]\\s*)reports?\\s+only\\b(?!\\s+for\\b)",
         "re:\\b(?:we\\s+)?(?:only\\s+)?accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\s+only\\b(?!\\s+for\\b)",
@@ -54,9 +55,9 @@
         "re:\\b(?:this\\s+program\\s+)?only\\s+accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
         "re:\\baccepts?\\s+only\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
         "re:\\breports?\\s+only\\s*[,;:]\\s*(?:no|not|please\\s+do\\s+not)\\b",
-        "no testing allowed",
-        "testing is not permitted",
-        "testing is not allowed"
+        "re:\\bno\\s+testing\\s+(?:is\\s+)?allowed\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))",
+        "re:\\btesting\\s+is\\s+not\\s+allowed\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))",
+        "re:\\btesting\\s+is\\s+not\\s+permitted\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))"
       ]
     }
   ],

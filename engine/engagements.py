@@ -40,7 +40,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 from . import contract
-from .hackerone_api import counts_arithmetic, describe_counts
+from .hackerone_api import asset_count, counts_arithmetic, describe_counts
 from .scope import (
     Asset,
     Authorization,
@@ -198,11 +198,11 @@ def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
     arithmetic = counts_arithmetic(counts)
     return (
         "Target '%s' does not match any asset this scan can check for program "
-        "'%s'. HackerOne lists %d assets for it: %s.%s"
+        "'%s'. HackerOne lists %s for it: %s.%s"
         % (
             host,
             program,
-            total,
+            asset_count(total),
             describe_counts(counts),
             (" That is %s." % arithmetic) if arithmetic else "",
         )

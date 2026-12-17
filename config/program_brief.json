@@ -26,14 +26,11 @@
       "id": "automated_scanning_forbidden",
       "label": "Automated scanning",
       "limit": 1,
-      "_comment": "A prohibition, and only a prohibition: every phrase here carries the verb that forbids. A bare noun like 'automated scanners/tools' is left out on purpose, because it appears in policies that permit them ('Limited usage of automated scanners/tools is allowed').",
+      "_comment": "A prohibition, and only a prohibition: every phrase here carries the verb that forbids. A bare noun like 'automated scanners/tools' is left out on purpose, because it appears in policies that permit them ('Limited usage of automated scanners/tools is allowed'). \"No automated tools\" carries the same guard as the refusal list, so a policy that welcomes reports made without them is not labelled a prohibition on the card.",
       "phrases": [
         "do not use automated tools",
         "do not use automated scanners",
         "do not use automated scanning",
-        "no automated tools",
-        "no automated scanners",
-        "no automated scanning",
         "automated tools are not allowed",
         "automated scanners are not allowed",
         "automated scanning is not allowed",
@@ -44,7 +41,10 @@
         "no scanners",
         "scanners are not permitted",
         "refrain from using automated",
-        "re:\\bautomated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)\\b"
+        "re:\\bautomated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)\\b",
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
       ]
     },
     {

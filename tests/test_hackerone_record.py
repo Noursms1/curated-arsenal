@@ -295,6 +295,22 @@ def test_a_program_with_no_host_assets_says_how_many_it_does_list(monkeypatch):
     assert "= 13" in message
 
 
+def test_a_one_asset_program_is_counted_in_the_singular():
+    from engine.engagements import _not_in_scope_message
+
+    scope = ProgramScope(
+        program="p",
+        assets=[],
+        counts={"matchable": 0, "matchable_types": {}, "unmatchable": {"other": 1},
+                "excluded": 0, "total": 1},
+    )
+    message = _not_in_scope_message("x.test", "p", scope)
+    assert "HackerOne lists 1 asset for it" in message
+    assert "1 assets" not in message
+    # nothing to add up, so no equation is tacked on
+    assert "That is" not in message
+
+
 def test_a_refusal_with_nothing_unmatchable_keeps_the_short_message():
     from engine.engagements import _not_in_scope_message
 
