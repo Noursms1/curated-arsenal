@@ -254,3 +254,203 @@ def test_the_panel_is_not_implemented_twice():
         assert "suggest-list" not in text, name
         assert "api/tool_suggestions" not in text, name
         assert "suggest-run" not in text, name
+
+
+# -- one program, one set of facts -------------------------------------------
+POLICY_WITH_AUTOMATION = (
+    "## Policy\n\n| Topic | Rule |\n| --- | --- |\n"
+    "| Automation | Automated tools, scripts, bots, and high-volume attacks are prohibited |\n"
+)
+POLICY_WITHOUT_AUTOMATION = (
+    "We welcome reports. Include clear steps to reproduce and the impact."
+)
+
+H1_HEADERS = {"X-HackerOne-Username": "researcher", "X-HackerOne-Token": "token"}
+
+
+class _HackerOne:
+    """Programs routed by URL, with a switch to break the record endpoint."""
+
+    def __init__(self, programs, fail_record_for=()):
+        self.programs = programs
+        self.fail_record_for = set(fail_record_for)
+
+    @staticmethod
+    def _response(payload, status=200):
+        class _R:
+            def __init__(self, body, code):
+                self.status_code = code
+                self._body = body
+
+            def json(self):
+                return self._body
+
+        return _R(payload, status)
+
+    def get(self, url, params=None, auth=None, headers=None, timeout=None):
+        url = str(url)
+        for handle, record in self.programs.items():
+            if url.endswith("/programs/" + handle):
+                if handle in self.fail_record_for:
+                    return self._response({}, status=500)
+                return self._response(
+                    {
+                        "data": {
+                            "type": "program",
+                            "attributes": {
+                                "handle": handle,
+                                "name": handle,
+                                "state": "public_mode",
+                                "policy": record["policy"],
+                            },
+                        }
+                    }
+                )
+            if "/programs/%s/structured_scopes" % handle in url:
+                return self._response(
+                    {
+                        "data": [
+                            {
+                                "type": "structured-scope",
+                                "attributes": dict(
+                                    asset,
+                                    eligible_for_submission=True,
+                                    eligible_for_bounty=False,
+                                ),
+                            }
+                            for asset in record["assets"]
+                        ]
+                    }
+                )
+            if "/programs/%s/scope_exclusions" % handle in url:
+                return self._response({"data": []})
+        if url.endswith("/programs"):
+            return self._response(
+                {
+                    "data": [
+                        {
+                            "type": "program",
+                            "attributes": {
+                                "handle": handle,
+                                "name": handle,
+                                "state": "public_mode",
+                                "policy": record["policy"],
+                            },
+                        }
+                        for handle, record in self.programs.items()
+                    ]
+                }
+            )
+        return self._response({"data": []}, status=404)
+
+
+@pytest.fixture
+def hackerone(monkeypatch):
+    import sys
+
+    from engine import hackerone_api
+
+    def install(programs, fail_record_for=()):
+        fake = _HackerOne(programs, fail_record_for)
+        monkeypatch.setitem(sys.modules, "requests", fake)
+        hackerone_api.CACHE.clear()
+        hackerone_api._LIST_ATTRIBUTES.clear()
+        return fake
+
+    return install
+
+
+PROGRAM_A = {
+    "policy": POLICY_WITH_AUTOMATION,
+    "assets": [{"asset_type": "URL", "asset_identifier": "https://api.hackerone.com/v1"}],
+}
+PROGRAM_B = {
+    "policy": POLICY_WITHOUT_AUTOMATION,
+    "assets": [{"asset_type": "other", "asset_identifier": "ASN: 13335"}],
+}
+
+
+def h1_headers(auth):
+    headers = dict(auth)
+    headers.update(H1_HEADERS)
+    return headers
+
+
+def card(client, auth, handle):
+    response = client.get(
+        "/api/hackerone/programs/%s/scope" % handle, headers=h1_headers(auth)
+    )
+    assert response.status_code == 200, response.get_json()
+    return response.get_json()["result"]
+
+
+def h1_panel(client, auth, **body):
+    response = client.post("/api/tool_suggestions", json=body, headers=h1_headers(auth))
+    assert response.status_code == 200, response.get_json()
+    return response.get_json()["result"]
+
+
+def test_two_programs_in_sequence_agree_across_card_panel_and_run(client, auth, hackerone):
+    """The card, the panel and the gate must all speak for the same program."""
+    hackerone({"prog-a": PROGRAM_A, "prog-b": PROGRAM_B})
+    first = card(client, auth, "prog-a")
+    assert first["rules"]["status"] == "blocked"
+    assert "Automated tools" in first["rules"]["message"]
+
+    second = card(client, auth, "prog-b")
+    assert second["rules"]["status"] == "allowed", second["rules"]
+    assert second["policy"] and "Automated tools" not in second["policy"]
+
+    panel = h1_panel(
+        client, auth, target="api.hackerone.com", program="prog-b", scope_mode="program"
+    )
+    run = client.post(
+        "/api/run_tool/http_methods_tester",
+        json={"args": ["api.hackerone.com"], "program": "prog-b", "scope_mode": "program"},
+        headers=h1_headers(auth),
+    )
+    body = run.get_json()
+    assert run.status_code >= 400
+    panel_reason = panel["candidates"][0]["refused_reason"]
+    assert panel_reason == body["error"]["message"], (panel_reason, body["error"])
+    assert "Automated tools" not in panel_reason
+    assert "Automated tools" not in body["error"]["message"]
+
+
+def test_with_no_program_selected_nothing_borrows_the_previous_policy(client, auth, hackerone):
+    hackerone({"prog-a": PROGRAM_A})
+    assert card(client, auth, "prog-a")["rules"]["status"] == "blocked"
+
+    panel = suggestions(client, auth, target="api.hackerone.com")
+    assert panel["runnable_count"] == 0
+    for row in panel["candidates"]:
+        assert "No program is selected" in row["refused_reason"]
+        assert "Automated tools" not in row["refused_reason"]
+
+    run = client.post(
+        "/api/run_tool/http_methods_tester",
+        json={"args": ["api.hackerone.com"]},
+        headers=auth,
+    )
+    assert run.status_code == 400
+    assert run.get_json()["error"]["detail"]["reason"] == "program_required"
+
+
+def test_the_gate_reads_the_policy_the_card_read(client, auth, hackerone):
+    """Even when the program record stops answering after the card was read."""
+    fake = hackerone({"prog-c": PROGRAM_A})
+    first = card(client, auth, "prog-c")
+    assert first["rules"]["status"] == "blocked"
+
+    # The record endpoint now fails; the gate must still read the policy the card
+    # read, rather than fall silent or borrow another program's.
+    fake.fail_record_for.add("prog-c")
+    run = client.post(
+        "/api/run_tool/http_methods_tester",
+        json={"args": ["api.hackerone.com"], "program": "prog-c", "scope_mode": "program"},
+        headers=h1_headers(auth),
+    )
+    body = run.get_json()
+    assert run.status_code == 403, body
+    assert body["error"]["detail"]["reason"] == "program_rule_forbidden"
+    assert "Automated tools" in body["error"]["message"]

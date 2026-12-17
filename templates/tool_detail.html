@@ -132,8 +132,7 @@
             document.getElementById('chainsPanel').style.display = 'none';
             
             try {
-                const programInput = document.getElementById('program-input');
-                const program = programInput ? programInput.value.trim() : "";
+                const program = arsenal.programHandle();
                 const res = await arsenal.fetch("/api/run_tool/{{ tool.id }}", {
                     method: "POST",
                     body: JSON.stringify({args: args, program: program})

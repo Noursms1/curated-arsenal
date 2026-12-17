@@ -283,8 +283,9 @@ def test_the_page_can_opt_in_to_an_attested_scan_without_a_program():
     assert 'id="h1-allow-attested"' in js
     assert "applyAttested" in js
     assert 'body.allow_attested = true' in js
-    # never when a program is selected: that path is strict
-    assert "if (currentProgram() && currentProgram().handle) {" in js
+    # never when a program is selected: that path is strict. The guard reads the
+    # one helper that answers "which program", not a second copy of the check.
+    assert "if (programHandle()) {" in js
 
 
 def test_the_panel_cannot_claim_a_key_it_no_longer_holds():

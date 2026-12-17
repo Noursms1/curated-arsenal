@@ -107,7 +107,7 @@
         if (!attestedAllowed()) {
             return settings;
         }
-        if (currentProgram() && currentProgram().handle) {
+        if (programHandle()) {
             return settings;
         }
         if (url.indexOf("/api/") !== 0 || typeof settings.body !== "string") {
@@ -135,8 +135,8 @@
     }
 
     function applySelectedProgram(url, settings) {
-        const program = currentProgram();
-        if (!program || !program.handle || typeof settings.body !== "string") {
+        const handle = programHandle();
+        if (!handle || typeof settings.body !== "string") {
             return settings;
         }
         if (url.indexOf("/api/") !== 0) {
@@ -151,7 +151,7 @@
         } catch (error) {
             return settings;
         }
-        body.program = program.handle;
+        body.program = handle;
         body.scope_mode = "program";
         settings.body = JSON.stringify(body);
         return settings;
@@ -299,6 +299,19 @@
         } catch (error) {
             /* a full storage quota is not worth failing a scan over */
         }
+        /* The field is the one answer to "which program", so it follows the
+         * selection: the new handle on a selection, empty while a change is in
+         * flight. A run in that window is refused for naming no program, which
+         * is true, rather than being checked against the previous program's
+         * policy. */
+        try {
+            const field = programField();
+            if (field) {
+                field.value = detail && detail.handle ? detail.handle : "";
+            }
+        } catch (error) {
+            /* a page without the field is the home page's business, not a scan's */
+        }
         /* The tool page keeps a suggestion panel that has to be rebuilt when the
          * program changes: the program's asset types and its policy decide which
          * tools are offered and which the gate would refuse. Same document, so a
@@ -316,6 +329,38 @@
         } catch (error) {
             return null;
         }
+    }
+
+    /* Which program this request is for. One answer, from one place.
+     *
+     * The visible field is the truth when the page has one, and the selection
+     * writes it (see rememberProgram). Reading the field first is what stops the
+     * card, the panel and the run from disagreeing after a program change: a
+     * field that is empty means "no program", which the gate refuses, instead of
+     * falling back to whatever the previous program was. */
+    function programField() {
+        return document.getElementById("program-input") || document.getElementById("smartProgram");
+    }
+
+    function programHandle() {
+        const field = programField();
+        const selected = currentProgram();
+        const stored = selected && selected.handle ? selected.handle : "";
+        if (!field) {
+            return stored;
+        }
+        const value = (field.value || "").trim();
+        if (value) {
+            return value;
+        }
+        /* A page loaded after the selection has an empty field and a stored
+         * program: the stored one is the selection, so the field follows it here
+         * too rather than reporting no program. When the selection is cleared,
+         * the store is cleared first, so this cannot resurrect the old handle. */
+        if (stored) {
+            field.value = stored;
+        }
+        return stored;
     }
 
     function assetFor(target) {
@@ -1149,6 +1194,7 @@
         setHackeroneCredentials: setHackeroneCredentials,
         clearHackeroneCredentials: clearHackeroneCredentials,
         currentProgram: currentProgram,
+        programHandle: programHandle,
         renderSettings: renderSettings
     };
 })();

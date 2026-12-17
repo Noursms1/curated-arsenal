@@ -61,11 +61,10 @@
         let seq = 0;
 
         function programHandle() {
-            const selected = window.arsenal && window.arsenal.currentProgram
-                ? window.arsenal.currentProgram()
-                : null;
-            if (selected && selected.handle) {
-                return selected.handle;
+            /* The same helper the run uses, so the panel and the run can never
+             * be checked against different programs. */
+            if (window.arsenal && window.arsenal.programHandle) {
+                return window.arsenal.programHandle();
             }
             return programEl ? programEl.value.trim() : "";
         }

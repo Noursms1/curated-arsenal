@@ -466,6 +466,7 @@ def _program_record(handle: str, username: str, token: str, timeout: int) -> Dic
                 payload = {}
             attributes = _resource_attributes(payload)
             if attributes:
+                _remember_program_attributes(username, handle, attributes)
                 return attributes
     except HackerOneCredentialsRejected:
         raise
@@ -534,6 +535,11 @@ def fetch_program_detail(
         if fallback:
             program_attributes = fallback
             details_source = "list"
+    if program_attributes:
+        # The gate reads this program's policy through _program_record, which
+        # falls back to the remembered record. Remembering what this call just
+        # read is what keeps the card and the gate on the same text.
+        _remember_program_attributes(username, handle, program_attributes)
     program = _present(program_attributes, PROGRAM_FIELDS)
     policy = program_attributes.get("policy")
     policy_text = policy if isinstance(policy, str) else ""

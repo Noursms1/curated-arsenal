@@ -54,13 +54,20 @@ def clean_env(monkeypatch, tmp_path):
         "ARSENAL_ADMIN_SECRET",
     ):
         monkeypatch.delenv(name, raising=False)
-    from engine import security
+    from engine import hackerone_api, security
 
     security.LIMITER.reset()
     security.FORM_LIMITER.reset()
+    # The HackerOne lookups cache per account and per program, and the program
+    # records the card reads are remembered for the gate. Both are process-wide,
+    # so one test could otherwise answer for another test's program.
+    hackerone_api.CACHE.clear()
+    hackerone_api._LIST_ATTRIBUTES.clear()
     yield
     security.LIMITER.reset()
     security.FORM_LIMITER.reset()
+    hackerone_api.CACHE.clear()
+    hackerone_api._LIST_ATTRIBUTES.clear()
 
 
 @pytest.fixture
