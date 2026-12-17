@@ -254,6 +254,7 @@
             programEl.addEventListener("input", schedule);
         }
         document.addEventListener("arsenal:program", schedule);
+        document.addEventListener("arsenal:attested", schedule);
         if (target()) {
             schedule();
         }

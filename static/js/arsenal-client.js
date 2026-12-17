@@ -594,6 +594,16 @@
                 } else {
                     sessionStorage.removeItem(ALLOW_ATTESTED);
                 }
+                /* This switch decides whether the run gate accepts a target with
+                 * no HackerOne scope behind it, so the suggestion panel has to
+                 * ask again: a refusal recorded before the toggle is stale. */
+                try {
+                    document.dispatchEvent(
+                        new CustomEvent("arsenal:attested", { detail: allowAttested.checked })
+                    );
+                } catch (error) {
+                    /* a browser without CustomEvent is not worth failing a scan over */
+                }
             });
         }
 
