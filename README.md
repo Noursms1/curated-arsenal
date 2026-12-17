@@ -6,9 +6,9 @@ authorised bug-bounty program scope allows.
 
 Released under the MIT licence. See [LICENSE](LICENSE).
 
-- 144 Python tools in `data/scripts`, each with a review in `data/reviews` that
+- 147 Python tools in `data/scripts`, each with a review in `data/reviews` that
   states what it does, what it needs, and how it was verified
-- 12 functional groups: 21 duplicates merged into a canonical tool (kept as
+- 13 functional groups: 21 duplicates merged into a canonical tool (kept as
   aliases, not deleted), 93 still flagged for a merge decision (see
   `docs/TOOL_CONSOLIDATION.md`)
 - One JSON envelope for every API response, with `scan_id`, timestamps, tool id
@@ -32,7 +32,7 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   with a green or red state that survives a reload
 - Every tool carries a verified status - `works`, `needs_credential`,
   `needs_network`, `broken` or `untested` - earned by running it against a local
-  target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). 97 run
+  target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). 100 run
   cleanly, 46 need a network, 3 need a credential, 0 are broken, 1 cannot be
   tested offline
 - A pre-scan compliance brief: selecting a program shows a short card of what

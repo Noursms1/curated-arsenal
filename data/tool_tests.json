@@ -22,6 +22,12 @@
    ],
    "stdin": ""
   },
+  "android_manifest_audit": {
+   "argv": [
+    "{apk}"
+   ],
+   "stdin": ""
+  },
   "api_key_leak": {
    "argv": [
     "--target",
@@ -369,6 +375,12 @@
    ],
    "stdin": ""
   },
+  "ios_app_plist_audit": {
+   "argv": [
+    "{ipa}"
+   ],
+   "stdin": ""
+  },
   "ip_geolocation_lookup": {
    "argv": [
     "127.0.0.1"
@@ -673,6 +685,14 @@
    "argv": [
     "-t",
     "testuser"
+   ],
+   "stdin": ""
+  },
+  "source_tree_audit": {
+   "argv": [
+    "{tree}",
+    "--advisories",
+    "{advisories}"
    ],
    "stdin": ""
   },

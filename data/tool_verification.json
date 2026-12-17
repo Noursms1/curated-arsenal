@@ -51,6 +51,19 @@
   },
   {
    "argv": [
+    "/tmp/arsenal-work/fixture.apk"
+   ],
+   "duration_ms": 120,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "ved\": 0,\n      \"with_intent_filters\": 0\n    },\n    \"receiver\": {\n      \"explicitly_exported\": 0,\n      \"explicitly_unexported\": 0,\n      \"unset_or_unresolved\": 1,\n      \"with_intent_filters\": 0\n    },\n    \"service\": {\n      \"explicitly_exported\": 0,\n      \"explicitly_unexported\": 0,\n      \"unset_or_unresolved\": 0,\n      \"with_intent_filters\": 0\n    }\n  },\n  \"debuggable_declared\": true,\n  \"min_sdk_declared\": \"24\",\n  \"network_config_referenced\": false,\n  \"network_config_review\": null,\n  \"package\": \"test.example.fixture\",\n  \"target_sdk_declared\": \"35\",\n  \"uses_cleartext_traffic_declared\": null\n}\n",
+   "tool_id": "android_manifest_audit"
+  },
+  {
+   "argv": [
     "--target",
     "/tmp/arsenal-work",
     "--type",
@@ -755,6 +768,19 @@
   },
   {
    "argv": [
+    "/tmp/arsenal-work/fixture.ipa"
+   ],
+   "duration_ms": 119,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\n  \"ats_declared_flags\": {\n    \"NSAllowsArbitraryLoads\": true,\n    \"NSAllowsArbitraryLoadsForMedia\": null,\n    \"NSAllowsArbitraryLoadsInWebContent\": null,\n    \"NSAllowsLocalNetworking\": null\n  },\n  \"ats_exception_domain_count\": 1,\n  \"bundle_id\": \"test.example.fixture\",\n  \"embedded_frameworks\": [\n    \"Fixture.framework\"\n  ],\n  \"file_sharing_declared\": false,\n  \"open_documents_in_place_declared\": true,\n  \"url_scheme_count\": 2\n}\n",
+   "tool_id": "ios_app_plist_audit"
+  },
+  {
+   "argv": [
     "127.0.0.1"
    ],
    "duration_ms": 409,
@@ -1399,6 +1425,21 @@
    "stdin": "",
    "stdout_tail": "Max retries exceeded with url: /testuser/?__a=1&__d=dis (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    },\n    \"reddit\": {\n      \"error\": \"HTTPSConnectionPool(host='www.reddit.com', port=443): Max retries exceeded with url: /user/testuser/about.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\"\n    }\n  }\n}\n",
    "tool_id": "social_media_v74"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/fixture-tree",
+    "--advisories",
+    "/tmp/arsenal-work/advisories.json"
+   ],
+   "duration_ms": 119,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "ential-assignment\"\n    },\n    {\n      \"file\": \"module.py\",\n      \"line\": 1,\n      \"rule\": \"literal-credential-assignment\"\n    },\n    {\n      \"file\": \"module.py\",\n      \"line\": 2,\n      \"rule\": \"python-eval\"\n    },\n    {\n      \"advisory\": \"FIXTURE-2\",\n      \"ecosystem\": \"npm\",\n      \"file\": \"package-lock.json\",\n      \"line\": null,\n      \"rule\": \"offline-advisory-exact-match\"\n    },\n    {\n      \"advisory\": \"FIXTURE-1\",\n      \"ecosystem\": \"pypi\",\n      \"file\": \"requirements-test.txt\",\n      \"line\": 1,\n      \"rule\": \"offline-advisory-exact-match\"\n    }\n  ],\n  \"skipped\": [],\n  \"truncated\": false\n}\n",
+   "tool_id": "source_tree_audit"
   },
   {
    "argv": [
