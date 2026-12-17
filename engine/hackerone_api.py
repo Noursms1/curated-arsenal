@@ -325,7 +325,8 @@ def counts_arithmetic(counts: Dict[str, Any]) -> str:
         total = sum(terms)
     shown = [n for n in terms if n]
     if len(shown) < 2:
-        return "%d" % total
+        # Nothing to add up: the sentence says the total without an equation.
+        return ""
     return "%s = %d" % (" + ".join(str(n) for n in shown), total)
 
 
@@ -814,10 +815,15 @@ def fetch_program_scope(
 
     if not assets:
         if counts.get("total"):
+            arithmetic = counts_arithmetic(counts)
             raise HackerOneUnavailable(
                 "HackerOne returned no host assets this app can scan for that "
-                "program. It lists %d assets: %s. That is %s."
-                % (counts["total"], describe_counts(counts), counts_arithmetic(counts))
+                "program. It lists %d assets: %s.%s"
+                % (
+                    counts["total"],
+                    describe_counts(counts),
+                    (" That is %s." % arithmetic) if arithmetic else "",
+                )
             )
         raise HackerOneUnavailable(
             "HackerOne returned no host assets this app can scan for that program."

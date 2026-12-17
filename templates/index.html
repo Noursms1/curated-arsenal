@@ -15,6 +15,7 @@
         <div class="workflow-box">
             <h3>🚀 Auto Recon Workflow</h3>
             <p style="font-size:12px; color:#8b949e;">Runs Subdomain Enum, then scans the first 3 live subdomains.</p>
+            <p style="font-size:12px; color:#8b949e;" id="wfProgramNote"></p>
             <div class="workflow-input">
                 <input type="text" id="wfTarget" placeholder="Enter target domain (e.g., hackerone.com)">
                 <button onclick="runWorkflow()" id="wfBtn">Start Workflow</button>
@@ -119,9 +120,46 @@
             });
         }
 
+        /* Which program a run here is for, from the one helper every other box
+         * reads. There is no program field in this box, so reading one left the
+         * body's program empty and the answer on screen came from whatever the
+         * selection happened to be at the time. */
+        function workflowProgram() {
+            return (window.arsenal && arsenal.programHandle) ? arsenal.programHandle() : "";
+        }
+
+        /* The box above says which program it will run under, and a change of
+         * program clears what the previous one produced: an old refusal sitting
+         * under a new program's card reads as that program's answer. */
+        function paintWorkflowProgram() {
+            const note = document.getElementById('wfProgramNote');
+            if (!note) return;
+            const handle = workflowProgram();
+            note.textContent = handle
+                ? "Program: " + handle
+                : "No program selected yet: a run is refused until one is.";
+        }
+
+        function clearWorkflowOutputs() {
+            ['wfOutput', 'smartOutput'].forEach(function (id) {
+                const out = document.getElementById(id);
+                if (out) {
+                    out.innerText = "";
+                    out.style.display = 'none';
+                }
+            });
+        }
+
+        document.addEventListener('arsenal:program', function () {
+            clearWorkflowOutputs();
+            paintWorkflowProgram();
+        });
+
+        window.addEventListener('load', paintWorkflowProgram);
+
         async function runWorkflow() {
             const target = document.getElementById('wfTarget').value;
-            const program = (document.getElementById('wfProgram') || {}).value || "";
+            const program = workflowProgram();
             const btn = document.getElementById('wfBtn');
             const out = document.getElementById('wfOutput');
             if(!target) return alert("Enter a target!");
@@ -148,7 +186,7 @@
 
         async function runSmartScan() {
             const target = document.getElementById('smartTarget').value;
-            const program = (document.getElementById('smartProgram') || {}).value || "";
+            const program = workflowProgram();
             const btn = document.getElementById('smartBtn');
             const out = document.getElementById('smartOutput');
             if(!target) return alert("Enter a target!");

@@ -192,6 +192,16 @@
             });
         });
 
+        /* A change of program clears what the previous one produced: a refusal
+         * or a result left in the terminal reads as this program's answer. */
+        document.addEventListener("arsenal:program", function () {
+            const out = document.getElementById('terminal-output');
+            if (!out) { return; }
+            currentOutput = "";
+            lastEnvelope = null;
+            out.innerText = "Ready...";
+        });
+
         // Beautify JSON
         function beautifyJSON() {
             const parsed = extractJSON(currentOutput);

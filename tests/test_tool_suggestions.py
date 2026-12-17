@@ -416,6 +416,33 @@ def test_two_programs_in_sequence_agree_across_card_panel_and_run(client, auth, 
     assert "Automated tools" not in panel_reason
     assert "Automated tools" not in body["error"]["message"]
 
+    # The Auto Recon Workflow box is a fourth reader of "which program". It has no
+    # program field of its own, so it answers from the same helper as the rest,
+    # and it clears what the previous program produced.
+    workflow = client.post(
+        "/api/workflow/recon",
+        json={"target": "api.hackerone.com", "program": "prog-b", "scope_mode": "program"},
+        headers=h1_headers(auth),
+    )
+    # prog-b's only asset is an ASN, which a hostname scan cannot match, so this
+    # is the "no host assets" refusal rather than a scope mismatch: either way it
+    # answers for prog-b and never for the program read before it.
+    assert workflow.status_code in (403, 502), workflow.get_json()
+    workflow_message = workflow.get_json()["error"]["message"]
+    assert "prog-a" not in workflow_message
+    assert "1 other" in workflow_message
+
+    from pathlib import Path
+
+    home = Path("templates/index.html").read_text(encoding="utf-8")
+    assert "'wfProgram'" not in home, "the workflow box has no program field to read"
+    assert "arsenal.programHandle()" in home
+    assert 'document.addEventListener(\'arsenal:program\'' in home
+    assert "clearWorkflowOutputs" in home
+    tool_page = Path("templates/tool_detail.html").read_text(encoding="utf-8")
+    assert 'document.addEventListener("arsenal:program"' in tool_page
+    assert 'out.innerText = "Ready..."' in tool_page
+
 
 def test_with_no_program_selected_nothing_borrows_the_previous_policy(client, auth, hackerone):
     hackerone({"prog-a": PROGRAM_A})

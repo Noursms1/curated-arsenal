@@ -195,10 +195,17 @@ def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
     total = counts.get("total")
     if total is None:
         total = matchable + sum(counts["unmatchable"].values()) + int(counts.get("excluded") or 0)
+    arithmetic = counts_arithmetic(counts)
     return (
         "Target '%s' does not match any asset this scan can check for program "
-        "'%s'. HackerOne lists %d assets for it: %s. That is %s."
-        % (host, program, total, describe_counts(counts), counts_arithmetic(counts))
+        "'%s'. HackerOne lists %d assets for it: %s.%s"
+        % (
+            host,
+            program,
+            total,
+            describe_counts(counts),
+            (" That is %s." % arithmetic) if arithmetic else "",
+        )
     )
 
 

@@ -246,6 +246,31 @@ def test_a_scope_sentence_no_longer_refuses_a_whole_program():
         assert result["status"] == "allowed", (policy, result)
 
 
+def test_a_sentence_about_what_a_report_is_for_is_not_report_only():
+    """spacexsi says it is for security reports rather than billing complaints.
+
+    "This program is for security vulnerability reports only" scopes what the
+    program is for. It does not say testing is off, and reading it as report-only
+    refused the whole program.
+    """
+    spacexsi = (
+        "This program is for security vulnerability reports only. Billing disputes, "
+        "unauthorized charges, account issues, and general product questions should be "
+        "sent to SpaceXSI Support."
+    )
+    result = program_rules.check(spacexsi, None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "allowed", result
+    assert result["reason"] is None
+
+    for policy in (
+        # a report being about something is not a ban on testing
+        "This program accepts reports only for vulnerabilities in our production domains.",
+        "Reports only for security issues; billing questions go to Support.",
+    ):
+        verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+        assert verdict["status"] == "allowed", (policy, verdict)
+
+
 def test_a_program_that_really_accepts_reports_only_is_still_refused():
     for policy in (
         "We only accept reports. Please do not test.",

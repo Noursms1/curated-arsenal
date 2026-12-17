@@ -46,11 +46,14 @@
       "id": "report-only",
       "category": "report_only",
       "applies_to": "automated",
-      "_comment": "A program that accepts reports and not testing. A bare \"do not test\" is deliberately absent: it is how a policy scopes one asset (\"if an asset is not in scope, do not test it\") or one target (\"do not test support staff\"), not how it refuses testing altogether, and matching it refused whole programs whose policies permit testing. The scope check answers which targets may be tested; this category is for the program that says testing itself is off.",
+      "_comment": "A program that accepts reports and not testing. Two wordings are deliberately absent. A bare \"do not test\" is how a policy scopes one asset or one target, not how it refuses testing altogether. And a bare \"reports only\" is how a policy says what a report is FOR: \"This program is for security vulnerability reports only. Billing disputes ... should be sent to Support\" means security reports rather than billing complaints, not \"do not test\", and matching it refused a whole legitimate program. So \"reports only\" counts only as the clause's own statement, and the accept-shaped wordings are listed explicitly.",
       "phrases": [
-        "report only",
-        "reports only",
-        "we only accept reports",
+        "re:(?:^|[-*•\\n.;:!?]\\s*)reports?\\s+only\\b(?!\\s+for\\b)",
+        "re:\\b(?:we\\s+)?(?:only\\s+)?accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\s+only\\b(?!\\s+for\\b)",
+        "re:\\bwe\\s+only\\s+accept\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
+        "re:\\b(?:this\\s+program\\s+)?only\\s+accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
+        "re:\\baccepts?\\s+only\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
+        "re:\\breports?\\s+only\\s*[,;:]\\s*(?:no|not|please\\s+do\\s+not)\\b",
         "no testing allowed",
         "testing is not permitted",
         "testing is not allowed"
