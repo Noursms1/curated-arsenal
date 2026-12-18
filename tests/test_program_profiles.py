@@ -550,37 +550,21 @@ def test_an_unreadable_policy_marks_the_posture_as_last_known():
 REWRITTEN_POLICY = "Automated scanning is welcome. Stay under 5 requests per second."
 
 
-def _slack_that_last_allowed(tmp_path):
-    """A slack profile whose last reading permitted automated testing.
+def _a_profile_that_last_allowed():
+    """A profile whose last reading genuinely permitted automated testing.
 
-    Not the committed profile, which forbids it. This is the fixture the
-    attestation rule is about: a permission that may no longer hold, because the
-    policy it was read from has changed since.
+    Cloudflare's Program Rules permit scanners within a narrow scope, and the
+    policy still says so. Slack is not usable here: it has no sentence that
+    permits automated testing, so a stale-allowed Slack fixture would be a state
+    the policy never had.
     """
-    policy = _policy("slack")
-    path = tmp_path / "slack-allow.md"
-    path.write_text(policy, encoding="utf-8")
-    return {
-        "handle": "slack",
-        "name": "Slack",
-        "source": {
-            "url": "https://hackerone.com/slack",
-            "fetched_at": "2026-12-18T13:50:00Z",
-            "snapshot": str(path),
-        },
-        "automation": {
-            "state": "allowed",
-            "quote": (
-                "Non-automated testing is allowed on production Slack infrastructure, "
-                "preferably using dedicated test teams."
-            ),
-            "section": "Eligibility for the Bug Bounty Program",
-        },
-    }
+    profile = json.loads(json.dumps(program_profiles.get_profile("cloudflare")))
+    assert program_profiles.automation_state(profile) == "allowed"
+    return profile
 
 
 def test_a_last_known_permission_needs_the_caller_to_attest(tmp_path):
-    profile = _slack_that_last_allowed(tmp_path)
+    profile = _a_profile_that_last_allowed()
     assert program_profiles.automation_state(profile) == "allowed"
 
     refused = program_rules.check(
@@ -616,7 +600,7 @@ def test_a_last_known_permission_needs_the_caller_to_attest(tmp_path):
 
 
 def test_a_last_known_permission_needs_consent_when_the_policy_cannot_be_read(tmp_path):
-    profile = _slack_that_last_allowed(tmp_path)
+    profile = _a_profile_that_last_allowed()
     refused = program_rules.check(None, None, program_rules.CLASS_AUTOMATED, profile=profile)
     assert refused["status"] == "blocked"
     assert refused["reason"] == "profile_stale_attested_required"
@@ -638,6 +622,53 @@ def test_a_last_known_prohibition_needs_no_consent_and_cannot_be_attested_away(t
     )
     assert attested["status"] == "blocked", "consent cannot unlock a prohibition"
     assert attested["attested"] is False
+
+
+def test_the_slack_eligibility_sentence_does_not_permit_automated_testing():
+    """The sentence says what is allowed, and it is not automated testing.
+
+    "Non-automated testing is allowed" contains the word and permits the opposite
+    of automation. It sits in a section that permits, so the section rule cannot
+    catch it: the subject has to.
+    """
+    sentence = (
+        "Non-automated testing is allowed on production Slack infrastructure, "
+        "preferably using dedicated test teams."
+    )
+    profile = {
+        "handle": "slack",
+        "name": "Slack",
+        "source": {"snapshot": "data/policies/slack.md"},
+        "automation": {
+            "state": "allowed",
+            "quote": sentence,
+            "section": "Eligibility for the Bug Bounty Program",
+        },
+    }
+    assert program_profiles.section_is_prohibitive(
+        _policy("slack"), "Eligibility for the Bug Bounty Program"
+    ) is False
+    assert program_profiles.automation_state(profile) == "forbidden"
+    problems = program_profiles.section_problems(profile)
+    assert any("different subject" in problem for problem in problems), problems
+
+    decided = program_rules.check(
+        _policy("slack"), None, program_rules.CLASS_AUTOMATED, profile=profile
+    )
+    assert decided["status"] == "blocked"
+
+
+def test_a_permission_for_automated_testing_still_reads_as_one():
+    """The subject rule is not a blanket refusal: these sentences do permit."""
+    amazon = program_profiles.field_of(program_profiles.get_profile("amazonvrp"), "automation")
+    assert program_profiles.permission_attaches_to_automation(amazon["quote"]) is True
+    assert program_profiles.automation_state(program_profiles.get_profile("amazonvrp")) == "allowed"
+    # Cloudflare's rule constrains scanners rather than granting them in so many
+    # words; it states no permission and no prohibition, and the profile reads it
+    # as a permission with conditions, which is what the sentence presupposes.
+    cloudflare = program_profiles.field_of(program_profiles.get_profile("cloudflare"), "automation")
+    assert program_profiles.permission_attaches_to_automation(cloudflare["quote"]) is None
+    assert program_profiles.automation_state(program_profiles.get_profile("cloudflare")) == "allowed"
 
 
 def test_a_last_known_validation_requirement_needs_no_consent():

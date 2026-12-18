@@ -84,6 +84,21 @@ SECTION_FRAMING_PHRASES = (
 
 _HEADING = re.compile(r"^#{1,6}\s*(.+?)\s*#*$")
 
+# A sentence can contain the word "allowed" and still permit something else. Slack's
+# eligibility section says "Non-automated testing is allowed": the subject is
+# non-automated testing, so as an automation permission it says the opposite of
+# what it says. Read as a permission, the word is doing the work and the sentence
+# is not.
+_PERMISSION_PHRASE = re.compile(
+    r"\b(allowed|permitted|permissible|welcome|may (?:use|run|conduct|perform)|"
+    r"can (?:use|run|conduct|perform))\b",
+    re.I,
+)
+_NON_AUTOMATION_SUBJECT = re.compile(
+    r"\b(non[-\s]?automated|not automated|unautomated|manual(?:ly)?)\b", re.I
+)
+_NEGATED_PERMISSION = re.compile(r"\b(not|never|no longer)\s+$", re.I)
+
 _FIELDS = ("automation", "identification", "request_rate", "testing_window")
 
 
@@ -183,6 +198,38 @@ def unreadable_reason(profile: Optional[Dict[str, Any]]) -> Optional[str]:
     return None
 
 
+def permission_attaches_to_automation(quote: Optional[str]) -> Optional[bool]:
+    """Whether the permission in a sentence is a permission for automated testing.
+
+    True when a permission phrase in the sentence is about automated testing,
+    False when its subject is something else (non-automated, not automated,
+    manual testing) or the permission is negated, and None when the sentence
+    states no permission at all, which is the case for a prohibition or a report
+    requirement.
+
+    This is the check the word "allowed" cannot make on its own. A sentence is
+    read for what it says is allowed, not for containing the word.
+    """
+    if not quote:
+        return None
+    verdict: Optional[bool] = None
+    for match in _PERMISSION_PHRASE.finditer(quote):
+        clause_start = max(
+            quote.rfind(".", 0, match.start()),
+            quote.rfind(";", 0, match.start()),
+            quote.rfind(",", 0, match.start()),
+        ) + 1
+        before = quote[clause_start : match.start()]
+        if _NEGATED_PERMISSION.search(before):
+            if verdict is None:
+                verdict = False
+            continue
+        if _NON_AUTOMATION_SUBJECT.search(before):
+            return False
+        verdict = True
+    return verdict
+
+
 def automation_state(profile: Optional[Dict[str, Any]]) -> Optional[str]:
     """The recorded automation state, with the section rule applied.
 
@@ -201,6 +248,10 @@ def automation_state(profile: Optional[Dict[str, Any]]) -> Optional[str]:
     if state not in AUTOMATION_STATES:
         return None
     if state in (AUTOMATION_ALLOWED, AUTOMATION_NEEDS_VALIDATION):
+        # A permission is a permission for something. A sentence that permits
+        # non-automated or manual testing does not permit automated testing.
+        if permission_attaches_to_automation(entry.get("quote")) is False:
+            return AUTOMATION_FORBIDDEN
         # Both the section the profile recorded and the section the sentence is
         # really in: a mislabelled section is a reading error, and neither one
         # may turn a prohibition into a permission.
@@ -426,6 +477,11 @@ def section_problems(
             problems.append(
                 "%s: %r is read as a permission, but it sits under %r, which prohibits"
                 % (label, str(quote)[:80], actual or recorded)
+            )
+        if permission and permission_attaches_to_automation(quote) is False:
+            problems.append(
+                "%s: %r is read as a permission, but the permission is for a different "
+                "subject than automated testing" % (label, str(quote)[:80])
             )
 
     for name in ("automation", "request_rate", "testing_window"):

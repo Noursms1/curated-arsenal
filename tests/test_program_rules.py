@@ -407,30 +407,19 @@ def test_a_stated_permission_is_still_not_refused():
 
 
 # ------------------------- a last-known permission runs only when the caller attests
-def _slack_that_last_allowed(tmp_path):
-    """A slack profile whose last reading permitted automated testing."""
+def _a_profile_that_last_allowed():
+    """A profile whose last reading genuinely permitted automated testing.
+
+    Cloudflare permits scanners within a narrow scope. Slack has no sentence that
+    permits automated testing, so it cannot stand in for this case.
+    """
+    import copy
+
     from engine import program_profiles
 
-    policy = program_profiles.read_snapshot(program_profiles.get_profile("slack"))
-    path = tmp_path / "slack-allow.md"
-    path.write_text(policy, encoding="utf-8")
-    return {
-        "handle": "slack",
-        "name": "Slack",
-        "source": {
-            "url": "https://hackerone.com/slack",
-            "fetched_at": "2026-12-18T13:50:00Z",
-            "snapshot": str(path),
-        },
-        "automation": {
-            "state": "allowed",
-            "quote": (
-                "Non-automated testing is allowed on production Slack infrastructure, "
-                "preferably using dedicated test teams."
-            ),
-            "section": "Eligibility for the Bug Bounty Program",
-        },
-    }
+    profile = copy.deepcopy(program_profiles.get_profile("cloudflare"))
+    assert program_profiles.automation_state(profile) == "allowed"
+    return profile
 
 
 def test_a_last_known_permission_is_refused_until_the_caller_attests(
@@ -444,14 +433,14 @@ def test_a_last_known_permission_is_refused_until_the_caller_attests(
     from app import audit, runner
     from engine import program_profiles
 
-    profile = _slack_that_last_allowed(tmp_path)
+    profile = _a_profile_that_last_allowed()
     monkeypatch.setattr(program_profiles, "get_profile", lambda *a, **k: profile)
-    _patch(monkeypatch, _scope(FRIENDLY_POLICY, handle="slack"))
+    _patch(monkeypatch, _scope(FRIENDLY_POLICY, handle="cloudflare"))
     monkeypatch.setattr(runner, "run_tool", _ok_run)
     records = []
     monkeypatch.setattr(audit, "record_run", lambda **kw: records.append(kw) or kw)
 
-    body = {"program": "slack", "scope_mode": "program", "args": ["www.vimeo.com"]}
+    body = {"program": "cloudflare", "scope_mode": "program", "args": ["www.vimeo.com"]}
     refused = client.post("/api/run_tool/crtsh", json=body, headers=dict(auth, **H1))
     assert refused.status_code == 403, refused.get_data(as_text=True)
     message = refused.get_json()["error"]["message"]
