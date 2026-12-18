@@ -1515,20 +1515,21 @@
         });
         card.appendChild(meta);
 
+        /* The validation state gets its own line, always: it answers a different
+         * question from the observation confidence, so it does not sit next to
+         * it where "certain" and "not validated yet" read as one contradiction.
+         * A finding with no validation block has not been validated, and says
+         * so instead of staying silent. */
         const validation = finding.validation || {};
-        if (validation.state) {
-            /* The validation state gets its own line. It answers a different
-             * question from the observation confidence, so it does not sit next
-             * to it where the two read as one contradictory claim. */
-            const line = el("p", validation.state === "validated"
-                ? "finding-submittable" : "finding-not-submittable");
-            line.appendChild(stateBadge(finding));
-            line.appendChild(document.createTextNode(validation.state === "validated"
-                ? " This finding was confirmed by re-issuing its own recorded request."
-                : " Not submittable: this finding was not validated." +
-                  (validation.detail ? " " + validation.detail : "")));
-            card.appendChild(line);
-        }
+        const state = String(validation.state || "");
+        const stateLine = el("p", state === "validated"
+            ? "finding-submittable" : "finding-not-submittable");
+        stateLine.appendChild(stateBadge(finding));
+        stateLine.appendChild(document.createTextNode(state === "validated"
+            ? " This finding was confirmed by re-issuing its own recorded request."
+            : " Not submittable: this finding was not validated." +
+              (validation.detail ? " " + validation.detail : "")));
+        card.appendChild(stateLine);
 
         if (finding.checked) { card.appendChild(el("p", "finding-checked", "Checked: " + finding.checked)); }
         if (finding.why_it_matters) {

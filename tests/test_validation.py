@@ -383,7 +383,7 @@ def test_the_card_does_not_read_certainty_as_an_unvalidated_claim():
     assert 'finding.confidence + " confidence"' not in script
     # The badge is still built, and it is no longer pushed into the meta line.
     assert 'bits.push(stateBadge(finding))' not in script
-    assert "line.appendChild(stateBadge(finding))" in script
+    assert "stateLine.appendChild(stateBadge(finding))" in script
     assert "finding-submittable" in script
 
 
