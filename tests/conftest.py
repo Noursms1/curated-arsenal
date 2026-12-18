@@ -189,3 +189,155 @@ def access_client(client, access):
             app.config.pop("ARSENAL_ACCESS", None)
         else:
             app.config["ARSENAL_ACCESS"] = previous
+
+
+# --------------------------------------------------------------------------
+# A recon report built by hand, for the routes that read one
+#
+# engine.recon is tested against its own sources in test_recon_sources.py.
+# These helpers are for its callers, which must never reach the network in a
+# test. They live here rather than in a module of their own because
+# scripts/audit_imports.py treats conftest as local and a new top-level test
+# module would be reported as an undeclared third-party import.
+# --------------------------------------------------------------------------
+def recon_outcomes(*specs):
+    """(id, label, state, detail, count) tuples -> the ledger a step carries."""
+    return [
+        {
+            "id": spec[0],
+            "label": spec[1],
+            "step": spec[5] if len(spec) > 5 else "subdomains",
+            "state": spec[2],
+            "detail": spec[3],
+            "count": spec[4],
+            "duration_ms": 1,
+            "url": "",
+        }
+        for spec in specs
+    ]
+
+
+def recon_report(
+    target="in-scope.test",
+    apex="in-scope.test",
+    hosts=(),
+    resolved=(),
+    live=(),
+    sentence="No source answered.",
+    state=None,
+    sources=None,
+    findings=None,
+    edge_only=False,
+):
+    """One report with every step present, in the shape engine.recon returns.
+
+    `hosts` are the names the subdomain step found, `resolved` are the ones the
+    DNS step was handed, and `live` are the ones that answered with an address.
+    A host in `resolved` but not in `live` did not resolve.
+    """
+    host_list = list(hosts)
+    resolved_list = list(resolved)
+    live_set = set(live)
+    dns_hosts = [
+        {
+            "host": host,
+            "state": "answered" if host in live_set else "empty",
+            "records": {},
+            "addresses": ["192.0.2.10"] if host in live_set else [],
+            "cnames": [],
+            "nameservers": [],
+            "edge": [],
+            "duration_ms": 1,
+        }
+        for host in resolved_list
+    ]
+    step_state = state or ("answered" if host_list else "empty")
+    return {
+        "recon_version": "1",
+        "target": target,
+        "host": target,
+        "apex": apex,
+        "program": None,
+        "started_at": "2026-12-18T00:00:00.000Z",
+        "finished_at": "2026-12-18T00:00:01.000Z",
+        "duration_ms": 1000,
+        "steps": {
+            "subdomains": {
+                "state": step_state,
+                "partial": False,
+                "sentence": sentence,
+                "duration_ms": 1,
+                "outcomes": sources or [],
+                "apex": apex,
+                "count": len(host_list),
+                "hosts": [
+                    {"host": host, "sources": ["certspotter"], "ips": []} for host in host_list
+                ],
+                "resolved_hosts": resolved_list,
+            },
+            "dns": {
+                "state": "answered" if dns_hosts else "could_not_ask",
+                "partial": False,
+                "sentence": "%d host(s) resolved" % len(dns_hosts),
+                "duration_ms": 1,
+                "outcomes": [],
+                "count": len(dns_hosts),
+                "hosts": dns_hosts,
+            },
+            "endpoints": {
+                "state": "answered",
+                "partial": False,
+                "sentence": "no endpoint",
+                "duration_ms": 1,
+                "outcomes": [],
+                "count": 0,
+                "page_url": "",
+                "endpoints": [],
+            },
+            "fingerprint": {
+                "state": "answered",
+                "partial": False,
+                "sentence": "nothing named",
+                "duration_ms": 1,
+                "outcomes": [],
+                "technologies": [],
+            },
+            "asn": {
+                "state": "answered",
+                "partial": False,
+                "sentence": "one network",
+                "duration_ms": 1,
+                "outcomes": [],
+                "records": [],
+                "skipped_addresses": [],
+            },
+        },
+        "edge": {
+            "edge_only": edge_only,
+            "cdns": ["Cloudflare"] if edge_only else [],
+            "waf": [],
+            "dns_provider": [],
+            "evidence": [],
+            "note": "",
+        },
+        "what_to_test": {"run": [], "skip": [], "notes": [], "edge_only": edge_only},
+        "sources": sources or [],
+        "summary": {},
+        "findings": findings or [],
+    }
+
+
+def patch_recon_run(monkeypatch, built):
+    """Point engine.recon.run at a built report and return the call log."""
+    from engine import recon as recon_module
+
+    calls = {"count": 0}
+
+    def fake_run(target, **kwargs):
+        calls["count"] += 1
+        calls["target"] = target
+        calls["kwargs"] = kwargs
+        return built
+
+    monkeypatch.setattr(recon_module, "run", fake_run)
+    return calls
