@@ -1319,7 +1319,10 @@ def api_workflow_recon():
     # Kept for the target's history, so this run can be compared with the next
     # one on the same target. The helper swallows a storage failure: losing the
     # history must not lose the result the caller is waiting for.
-    _record_history(
+    # The page validates a run by id, and a validation that cannot name its run
+    # writes its states nowhere: the reader sees them for a minute and then the
+    # run is gone. The id travels with the findings and the report.
+    result["run_id"] = _record_history(
         call,
         target,
         "workflow",

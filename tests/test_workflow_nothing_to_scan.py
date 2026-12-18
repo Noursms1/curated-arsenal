@@ -385,3 +385,23 @@ def test_the_workflow_keeps_the_policy_it_ran_against(client, auth, monkeypatch)
     assert ref["source"] == "hackerone"
     kept = app_module.history_book().policy_for(run)
     assert kept["text"] == policy_text
+
+
+def test_the_workflow_hands_back_the_run_id_it_kept(client, auth, monkeypatch):
+    """The page validates by run id. Without one it falls back to a route that
+    persists nothing, and the states a reader just saw are lost."""
+    _nothing_found(monkeypatch, sentence="crt.sh refused to answer.")
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert isinstance(result["run_id"], str) and result["run_id"].startswith("r_")
+
+    listed = client.get(
+        "/api/history/target?target=%s&program=%s" % (SCOPE_HOST, PROGRAM), headers=auth
+    ).get_json()["result"]
+    assert listed["run"]["run_id"] == result["run_id"]
