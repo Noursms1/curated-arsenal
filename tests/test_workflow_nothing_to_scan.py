@@ -348,3 +348,64 @@ def test_a_workflow_that_scanned_nothing_is_recorded_as_not_checked(client, auth
     assert recorded["status"] == "not_checked"
     assert recorded["tools"][0]["id"] == "recon"
     assert recorded["tools"][0]["status"] == "not_checked"
+
+
+# ------------------------------------------- the policy the run was read under
+def test_the_workflow_keeps_the_policy_it_ran_against(client, auth, monkeypatch):
+    """Validation re-issues a finding's own request and checks the prohibition
+    first. It reads that policy from the run record before anywhere else, so the
+    run has to carry the text the gate itself read."""
+    from types import SimpleNamespace
+
+    import app as app_module
+
+    policy_text = "DO NOT use automated tools or scanners."
+    scope = SimpleNamespace(
+        program=PROGRAM,
+        policy=policy_text,
+        instructions=[],
+        other_assets={},
+        fetched_at="2026-12-18T09:58:00Z",
+    )
+    monkeypatch.setattr(app_module, "_program_scope", lambda lookup, handle: scope)
+    _nothing_found(monkeypatch, sentence="crt.sh refused to answer.")
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+
+    listed = client.get(
+        "/api/history/target?target=%s&program=%s" % (SCOPE_HOST, PROGRAM), headers=auth
+    ).get_json()["result"]
+    run = listed["run"]
+    assert run and run.get("target") == SCOPE_HOST, listed
+    kept = run["policy"]
+    assert kept["text"] == policy_text
+    assert kept["source"] == "HackerOne program policy for %s" % PROGRAM
+    assert kept["read_at"] == "2026-12-18T09:58:00Z"
+
+
+def test_a_workflow_with_no_readable_policy_records_none(client, auth, monkeypatch):
+    from types import SimpleNamespace
+
+    import app as app_module
+
+    scope = SimpleNamespace(program=PROGRAM, policy=None, instructions=[],
+                            other_assets={}, fetched_at="")
+    monkeypatch.setattr(app_module, "_program_scope", lambda lookup, handle: scope)
+    _nothing_found(monkeypatch, sentence="crt.sh refused to answer.")
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    listed = client.get(
+        "/api/history/target?target=%s&program=%s" % (SCOPE_HOST, PROGRAM), headers=auth
+    ).get_json()["result"]
+    assert listed["run"], listed
+    assert "policy" not in listed["run"]
