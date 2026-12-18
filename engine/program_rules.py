@@ -104,6 +104,12 @@ def check(
     is none, the patterns in config/program_rules.json decide exactly as before.
     The generic matches are still returned beside a profile decision, so an
     override can be seen rather than guessed at.
+
+    A profile with a posture decides it even when the live policy has moved past
+    the sentence the profile was built from, or could not be read at all. The
+    decision is then marked as the last posture read, with its date. The
+    alternative, handing the decision back to the keyword rules, lets a program
+    rewrite one paragraph and silently re-permit the runs it prohibits.
     """
     rules = rules or load_rules()
     from . import program_profiles
@@ -111,19 +117,7 @@ def check(
     if profile is None and handle:
         profile = program_profiles.get_profile(handle)
 
-    # A profile decides only while the live policy still carries the sentence it
-    # was built from. When the program has rewritten its policy, the profile is a
-    # stale reading and the keyword rules take over again rather than an old
-    # decision quietly standing in for a new policy.
-    stale = program_profiles.drift(profile, policy)
     generic = _generic_check(policy, instructions, tool, rules)
-    if stale:
-        generic.update(
-            decided_by="rules",
-            profile=(profile or {}).get("handle"),
-            profile_stale=stale,
-        )
-        return generic
     if profile is None or tool != CLASS_AUTOMATED:
         generic["decided_by"] = "rules"
         return generic
@@ -173,6 +167,56 @@ def check(
             for match in generic["matches"]
         ],
     }
+    _mark_posture(decided, profile, policy)
+    return _floor(decided, verdict)
+
+
+def _mark_posture(
+    decided: Dict[str, Any], profile: Dict[str, Any], policy: Optional[str]
+) -> None:
+    """Say whether this posture is a reading of the live policy or the last one.
+
+    Two ways it is not current: the live policy no longer carries the sentence
+    the profile was built from, or there was no live policy to read. Both are
+    recorded on the decision, and both put the date in the message, because a
+    refusal that quotes a policy as it no longer stands has to say so.
+    """
+    from . import program_profiles
+
+    stale = program_profiles.drift(profile, policy)
+    live = bool(policy and policy.strip())
+    decided["posture_current"] = not stale and live
+    decided["profile_stale"] = stale
+    if stale:
+        note = program_profiles.last_known_note(
+            profile, "The live policy has changed since this profile was read."
+        )
+    elif not live:
+        note = program_profiles.last_known_note(profile, "The live policy could not be read.")
+    else:
+        note = None
+    decided["posture_note"] = note
+    if note and decided.get("message"):
+        decided["message"] = "%s %s" % (decided["message"], note)
+
+
+def _floor(decided: Dict[str, Any], verdict: Dict[str, Any]) -> Dict[str, Any]:
+    """A profile's prohibition or validation requirement is a floor.
+
+    Nothing downstream may turn it into a plain permission: a keyword reading, a
+    stale policy or an unreadable one can add a refusal, never remove one. This
+    is the last statement of that rule, so no later change to the branches above
+    can quietly upgrade a program that prohibits automated testing.
+    """
+    from . import program_profiles
+
+    state = verdict.get("state")
+    if state == program_profiles.AUTOMATION_FORBIDDEN:
+        decided["status"] = "blocked"
+        decided["needs_validation"] = False
+    elif state == program_profiles.AUTOMATION_NEEDS_VALIDATION:
+        decided["needs_validation"] = True
+        decided["requirement"] = verdict.get("quote")
     return decided
 
 

@@ -550,9 +550,12 @@ def drift(profile: Optional[Dict[str, Any]], live_text: Optional[str]) -> Option
     """Why this profile no longer matches the live policy, or None.
 
     A profile is a reading of a policy as published on a date. If the live text
-    has been replaced, the profile's quotes are no longer in it, and applying the
-    profile would let an old reading decide a run against a new policy. That is
-    the one case where the generic rules take over again, and the card says so.
+    has been replaced, the profile's quotes are no longer in it. The profile's
+    automation posture still stands as the last one read, marked as last-known,
+    because falling back to the keyword rules here would let a program rewrite
+    one paragraph and silently re-permit the runs it prohibits. A profile that
+    recorded a permission stays a permission, which is why the posture travels
+    with its date instead of being applied as if it were current.
     """
     if not profile or not live_text or not live_text.strip():
         return None
@@ -564,7 +567,23 @@ def drift(profile: Optional[Dict[str, Any]], live_text: Optional[str]) -> Option
     source = profile.get("source") or {}
     return (
         "The live policy no longer contains the sentence this profile was built from "
-        "(%s, read on %s). The profile is out of date for this program, so the generic "
-        "reading is used until it is refreshed."
+        "(%s, read on %s). The posture below is the last one read from that policy, "
+        "not a reading of the policy as it stands."
         % (source.get("url") or profile.get("handle"), source.get("fetched_at") or "an earlier date")
+    )
+
+
+def last_known_note(profile: Optional[Dict[str, Any]], reason: str) -> str:
+    """The line that marks a posture as last-known rather than current.
+
+    Shown on the card and carried in a refusal, so nobody reads an old reading
+    as today's policy. The date is the one the policy was read on, which is the
+    only date the profile has.
+    """
+    source = (profile or {}).get("source") or {}
+    fetched = str(source.get("fetched_at") or "").strip()
+    when = " on %s" % fetched if fetched else ""
+    return (
+        "%s The posture shown is the last one read%s, not a reading of the policy "
+        "as it stands." % (reason.strip(), when)
     )

@@ -342,6 +342,11 @@ def _gate(verdict: Dict[str, Any]) -> Dict[str, Any]:
         "profile_state": verdict.get("profile_state"),
         "needs_validation": bool(verdict.get("needs_validation")),
         "overridden": list(verdict.get("overridden") or []),
+        # Whether the posture is a reading of the live policy or the last one read,
+        # and the sentence that says so when it is the last one.
+        "posture_current": verdict.get("posture_current", True),
+        "posture_note": verdict.get("posture_note"),
+        "profile_stale": verdict.get("profile_stale"),
     }
 
 
@@ -519,13 +524,25 @@ def build(
     if profile is None and handle:
         profile = program_profiles.get_profile(handle, profiles)
     text = (policy or "").strip()
-    # A profile read on an earlier date stops applying when the live policy no
-    # longer carries the sentence it was built from. The card keeps saying the
-    # profile exists, and says it is out of date.
+    # A profile read on an earlier date is not a reading of the live policy. Its
+    # automation posture still stands, marked as the last one read: the posture is
+    # what the run gate refuses on, and dropping it would let a program rewrite
+    # one paragraph and silently re-permit the runs it prohibits. The rest of the
+    # profile is a reading of a policy that has changed, so those fields stop
+    # applying and the generic reading covers them again.
     stale = program_profiles.drift(profile, text)
     profile_header = program_profiles.describe(profile)
-    if stale:
-        profile = None
+    posture_note = None
+    if profile is not None:
+        if stale:
+            posture_note = program_profiles.last_known_note(
+                profile, "The live policy has changed since this profile was read."
+            )
+        elif not text:
+            posture_note = program_profiles.last_known_note(
+                profile, "The live policy could not be read."
+            )
+    profile_fields = None if stale else profile
     instruction_count = len([entry for entry in (instructions or []) if str(entry or "").strip()])
 
     brief: Dict[str, Any] = {
@@ -542,6 +559,8 @@ def build(
         "disclaimer": DISCLAIMER,
         "profile": profile_header,
         "profile_stale": stale,
+        "posture_current": posture_note is None,
+        "posture_note": posture_note,
         "fixed_payouts": [],
         "eligibility_exceptions": [],
         "asset_families": [],
@@ -645,11 +664,15 @@ def build(
         )
 
     if profile is not None:
+        # The automation line travels even when the profile is stale: it is the
+        # run gate's floor, and it says on the card that it is the last one read.
         automation = program_profiles.field_of(profile, "automation")
         automation_item = _profile_item("automated_scanning", automation)
         if automation_item is not None:
             items["automated_scanning"] = automation_item
 
+    if profile_fields is not None:
+        profile = profile_fields
         for section_id, field_name in (
             ("request_rate", "request_rate"),
             ("testing_window", "testing_window"),

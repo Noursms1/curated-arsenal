@@ -319,11 +319,18 @@ shows above the run controls. It never decides anything and never fills a gap:
 - `gate`: what this app will do with a run, as the app's own verdict. `status`
   `blocked` carries the rule `reason`, the matched `phrase` and the `quote` the
   run would be refused with. `decided_by` is `profile` or `rules`, and
-  `overridden` lists the keyword matches a profile set aside
+  `overridden` lists the keyword matches a profile set aside. A profile decision
+  carries `posture_current` and `posture_note` too, so a refusal that quotes a
+  policy as it no longer stands says so in the refusal itself
 - `profile`: the program profile behind the card, when there is one: `handle`,
   `name`, `url`, `fetched_at`, `notes`. `profile_stale` is set when the live
-  policy no longer contains the sentence the profile was built from, and the
-  generic reading is used instead
+  policy no longer contains the sentence the profile was built from
+- `posture_current`, `posture_note`: whether the `automated_scanning` line is a
+  reading of the live policy. It is `false`, with the sentence and the date, when
+  the policy has changed since the profile was read or could not be read at all.
+  The posture then stands as the last one read: a changed policy does not turn a
+  prohibition into a permission, and the rest of the profile's fields stop
+  applying, so they come from the generic reading again
 - `fixed_payouts`, `eligibility_exceptions`, `asset_families`,
   `cross_asset_rules`, `payout_model`: the parts of a profile a keyword reading
   has no place for. Each entry carries its own `quote` and `section`

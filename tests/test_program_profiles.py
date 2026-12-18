@@ -233,12 +233,24 @@ def test_an_amazon_profile_is_reached_through_the_name_people_use():
     assert any("amazonvrpresearcher" in quote["quote"] for quote in identification["quotes"])
 
 
-def test_the_card_does_not_apply_a_profile_the_live_policy_has_moved_past():
+def test_the_card_keeps_the_last_posture_when_the_live_policy_has_moved_past():
+    """A rewritten policy does not re-permit what the profile last read as forbidden.
+
+    The posture survives, marked as the last one read with its date. The rest of
+    the profile is a reading of a policy that has changed, so it stops applying.
+    """
     card = program_brief.build("Automated scanning is welcome. Stay under 5 per second.",
                                handle="vimeo")
     assert card["profile"]["handle"] == "vimeo"
     assert card["profile_stale"]
-    assert card["gate"]["decided_by"] == "rules"
+    assert card["posture_current"] is False
+    assert card["posture_note"]
+    assert "2026-12-18" in card["posture_note"]
+    assert "last one read" in card["posture_note"]
+    assert card["gate"]["decided_by"] == "profile"
+    assert card["gate"]["status"] == "blocked"
+    assert card["gate"]["posture_current"] is False
+    assert _item(card, "automated_scanning")["state"] == "forbidden"
     assert card["fixed_payouts"] == []
 
 
@@ -295,6 +307,8 @@ def test_the_panel_says_when_a_verdict_came_from_the_profile():
     assert "Grey areas this program explicitly allows" in js
     assert "Asset families" in js
     assert "Rules that cross assets" in js
+    # A posture that is the last one read is labelled as such on the card.
+    assert "brief.posture_note" in js
     css = (ROOT / "static" / "css" / "style.css").read_text(encoding="utf-8")
     assert ".h1-profile-row" in css
 
@@ -464,3 +478,69 @@ def test_the_section_rule_does_not_fire_on_a_section_that_allows_testing():
     assert program_profiles.automation_state(
         _slack_profile("allowed", entry["quote"], entry["section"])
     ) == "allowed"
+
+
+# ------------------------------------------------ a changed policy does not unblock
+def _slack_without_its_anchor(tmp_path):
+    """Slack's policy with the automation sentence deleted, as a rewrite would."""
+    policy = _policy("slack")
+    anchor = program_profiles.field_of(program_profiles.get_profile("slack"), "automation")["quote"]
+    assert anchor in policy
+    rewritten = policy.replace("- " + anchor + "\n", "")
+    assert anchor not in rewritten
+    path = tmp_path / "slack-rewritten.md"
+    path.write_text(rewritten, encoding="utf-8")
+    profile = json.loads(json.dumps(program_profiles.get_profile("slack")))
+    profile["source"]["snapshot"] = str(path)
+    return profile, rewritten
+
+
+def test_slack_still_refuses_when_its_policy_no_longer_carries_the_sentence(tmp_path):
+    """The dangerous case: a program rewrites one paragraph.
+
+    The profile stops matching, and the posture it last read still refuses the
+    run, marked as the last one read with the date the policy was read.
+    """
+    profile, rewritten = _slack_without_its_anchor(tmp_path)
+    assert program_profiles.drift(profile, rewritten)
+
+    decided = program_rules.check(rewritten, None, program_rules.CLASS_AUTOMATED, profile=profile)
+    assert decided["status"] == "blocked"
+    assert decided["decided_by"] == "profile"
+    assert decided["posture_current"] is False
+    assert "last one read" in decided["message"]
+    assert "2026-12-18" in decided["message"]
+
+    card = program_brief.build(rewritten, profile=profile)
+    assert card["profile_stale"]
+    assert card["posture_current"] is False
+    assert "last one read" in card["posture_note"]
+    assert "2026-12-18" in card["posture_note"]
+    assert card["gate"]["status"] == "blocked"
+    assert _item(card, "automated_scanning")["state"] == "forbidden"
+
+
+def test_no_path_returns_allowed_for_slack(tmp_path):
+    """Whatever the app can see of the policy, slack is never a permission."""
+    profile, rewritten = _slack_without_its_anchor(tmp_path)
+    cases = {
+        "the policy it was read from": _policy("slack"),
+        "a rewritten policy": rewritten,
+        "no policy at all": None,
+        "an empty policy": "   ",
+    }
+    for label, text in cases.items():
+        decided = program_rules.check(text, None, program_rules.CLASS_AUTOMATED, profile=profile)
+        assert decided["status"] == "blocked", label
+        assert decided["needs_validation"] is False, label
+        card = program_brief.build(text, profile=profile)
+        assert card["gate"]["status"] == "blocked", label
+
+
+def test_an_unreadable_policy_marks_the_posture_as_last_known():
+    card = program_brief.build(None, handle="slack")
+    assert card["status"] == "profile_only"
+    assert card["posture_current"] is False
+    assert "could not be read" in card["posture_note"]
+    assert "2026-12-18" in card["posture_note"]
+    assert card["gate"]["status"] == "blocked"

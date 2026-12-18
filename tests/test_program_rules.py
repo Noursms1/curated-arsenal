@@ -121,6 +121,23 @@ def test_a_scan_is_refused_with_the_program_sentence(client, auth, monkeypatch):
 
 
 def test_a_scan_runs_when_the_program_permits_it(client, auth, monkeypatch):
+    """A permitting policy and no profile: the keyword rules decide, as before."""
+    from app import runner
+
+    _patch(monkeypatch, _scope(FRIENDLY_POLICY, handle="unprofiled"))
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"program": "unprofiled", "scope_mode": "program", "args": ["www.vimeo.com"]},
+        headers=dict(auth, **H1),
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+
+
+def test_a_rewritten_policy_does_not_re_permit_a_profiled_program(client, auth, monkeypatch):
+    """Vimeo's profile forbids automated scanning. A live policy that says nothing
+    about it does not turn that into a permission: the posture the profile last
+    read still refuses the run, and says it is the last one read."""
     from app import runner
 
     _patch(monkeypatch, _scope(FRIENDLY_POLICY))
@@ -130,7 +147,11 @@ def test_a_scan_runs_when_the_program_permits_it(client, auth, monkeypatch):
         json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
         headers=dict(auth, **H1),
     )
-    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.status_code == 403, response.get_data(as_text=True)
+    message = response.get_json()["error"]["message"]
+    assert "DO NOT use automated tools or scanners" in message
+    assert "last one read" in message
+    assert "2026-12-18" in message
 
 
 def test_a_scan_is_refused_when_the_policy_could_not_be_read(client, auth, monkeypatch):

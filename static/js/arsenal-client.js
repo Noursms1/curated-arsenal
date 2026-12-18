@@ -905,8 +905,13 @@
                         esc(brief.message || "The program policy could not be read.") +
                         "</p>"
                 );
-                parts.push('<p class="h1-hint">' + esc(brief.disclaimer || "") + "</p></div>");
-                return parts.join("");
+                // A profile-only card carries fields, read from the policy as it
+                // was published. An unavailable one carries none, and saying so
+                // is the whole card.
+                if (brief.status !== "profile_only") {
+                    parts.push('<p class="h1-hint">' + esc(brief.disclaimer || "") + "</p></div>");
+                    return parts.join("");
+                }
             }
             const items = brief.items || [];
             const hasQuotes = function (item) {
@@ -944,7 +949,13 @@
                 });
             }
             if (brief.profile_stale) {
+                // The stale line already says the posture below is the last one
+                // read, with the date, so the posture note would repeat it.
                 parts.push('<p class="h1-brief-out">! ' + esc(brief.profile_stale) + "</p>");
+            } else if (brief.posture_note) {
+                // The other way a posture is not current: the policy could not be
+                // read at all.
+                parts.push('<p class="h1-brief-out">! ' + esc(brief.posture_note) + "</p>");
             }
 
             const gate = brief.gate || null;
