@@ -1,0 +1,219 @@
+# -*- coding: utf-8 -*-
+"""Run history: what a target looked like last time, and what changed since."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from engine import findings, history
+from engine.access import FileStateStore
+
+
+class _Store(FileStateStore):
+    """A store that keeps the document in memory, so a test writes nothing."""
+
+    kind = "memory"
+
+    def __init__(self):
+        self.doc = None
+        self.path = ":memory:"
+
+    def load_doc(self):
+        return self.doc
+
+    def save_doc(self, doc):
+        self.doc = json.loads(json.dumps(doc))
+
+
+def _finding(title, severity="medium", kind=None, target="in-scope.test"):
+    return findings.make_finding(
+        title=title, target=target, severity=severity,
+        tool={"id": "crtsh", "version": "1.0"}, kind=kind or title,
+        evidence_items=[findings.evidence("output", "seen", title)],
+    )
+
+
+def _run(at, items, program="test-program", target="in-scope.test"):
+    return history.make_run(program=program, target=target, route="smart_scan",
+                            findings=items, at=at,
+                            tools=[{"id": "crtsh", "version": "1.0", "status": "ok"}])
+
+
+def test_a_run_keeps_the_program_target_tools_and_findings():
+    run = _run("2026-12-18T10:00:00Z", [_finding("Missing HSTS", "low")])
+    assert run["program"] == "test-program"
+    assert run["target"] == "in-scope.test"
+    assert run["tools"][0]["id"] == "crtsh"
+    assert run["findings"][0]["title"] == "Missing HSTS"
+    assert run["counts"] == {"total": 1, "by_severity": {
+        "critical": 0, "high": 0, "medium": 0, "low": 1, "info": 0}}
+    assert run["run_id"].startswith("r_")
+
+
+def test_the_same_run_at_the_same_moment_has_one_id():
+    assert _run("2026-12-18T10:00:00Z", [_finding("A")])["run_id"] == \
+        _run("2026-12-18T10:00:00Z", [_finding("A")])["run_id"]
+    assert _run("2026-12-18T10:00:00Z", [_finding("A")])["run_id"] != \
+        _run("2026-12-18T11:00:00Z", [_finding("A")])["run_id"]
+
+
+def test_history_is_newest_first_and_narrowed_by_target():
+    store = _Store()
+    book = history.History(store)
+    book.append(_run("2026-12-18T10:00:00Z", [_finding("A")]))
+    book.append(_run("2026-12-18T12:00:00Z", [_finding("B")]))
+    book.append(_run("2026-12-18T11:00:00Z", [_finding("C")], target="other.test"))
+    rows = book.runs(program="test-program", target="in-scope.test")
+    assert [row["at"] for row in rows] == ["2026-12-18T12:00:00Z", "2026-12-18T10:00:00Z"]
+    # Newest activity first: in-scope.test ran at 12:00, other.test at 11:00.
+    assert [item["target"] for item in book.targets()] == ["in-scope.test", "other.test"]
+    assert book.targets()[0]["run_count"] == 2
+    assert book.run(rows[0]["run_id"])["at"] == "2026-12-18T12:00:00Z"
+
+
+def test_the_diff_says_new_gone_and_unchanged():
+    first = _run("2026-12-18T10:00:00Z", [_finding("Stays"), _finding("Disappears")])
+    second = _run("2026-12-18T12:00:00Z", [_finding("Stays"), _finding("Appears")])
+    delta = history.diff(first, second)
+    assert delta["has_previous"] is True
+    assert [item["title"] for item in delta["new"]] == ["Appears"]
+    assert [item["title"] for item in delta["gone"]] == ["Disappears"]
+    assert [item["title"] for item in delta["unchanged"]] == ["Stays"]
+
+
+def test_a_first_run_is_not_a_clean_baseline():
+    delta = history.diff(None, _run("2026-12-18T10:00:00Z", [_finding("A")]))
+    assert delta["has_previous"] is False
+    assert [item["title"] for item in delta["new"]] == ["A"]
+    assert delta["gone"] == [] and delta["unchanged"] == []
+
+
+def test_latest_with_diff_reads_the_last_two_runs():
+    book = history.History(_Store())
+    book.append(_run("2026-12-18T10:00:00Z", [_finding("Stays"), _finding("Disappears")]))
+    book.append(_run("2026-12-18T12:00:00Z", [_finding("Stays")]))
+    latest = book.latest_with_diff("test-program", "in-scope.test")
+    assert latest["run"]["at"] == "2026-12-18T12:00:00Z"
+    assert latest["previous"]["at"] == "2026-12-18T10:00:00Z"
+    assert [item["title"] for item in latest["diff"]["gone"]] == ["Disappears"]
+    assert [item["title"] for item in latest["diff"]["unchanged"]] == ["Stays"]
+
+
+def test_a_target_with_no_history_says_so():
+    latest = history.History(_Store()).latest_with_diff("test-program", "nothing.test")
+    assert latest["run"] is None
+    assert latest["diff"]["has_previous"] is False
+    assert latest["diff"]["new"] == []
+
+
+def test_an_export_is_a_report_document():
+    run = _run("2026-12-18T10:00:00Z",
+               [_finding("Missing HSTS", "low"), _finding("Open S3 bucket", "high")])
+    run["scope"] = {"value": "*.in-scope.test", "type": "wildcard", "verification": "verified"}
+    document = history.export_markdown(run)
+    assert document.startswith("# Run report: in-scope.test")
+    assert "- Program: test-program" in document
+    assert "- Scope asset: *.in-scope.test (wildcard, verified)" in document
+    assert "- Tools: crtsh 1.0" in document
+    # Worst finding first, and each is a full report block.
+    assert document.index("## Open S3 bucket") < document.index("## Missing HSTS")
+    assert "### Steps to reproduce" in document
+
+
+def test_an_empty_run_exports_a_plain_sentence():
+    document = history.export_markdown(_run("2026-12-18T10:00:00Z", []))
+    assert "No findings: the tools ran and reported nothing to submit." in document
+
+
+def test_history_survives_a_round_trip_through_the_store():
+    store = _Store()
+    book = history.History(store)
+    book.append(_run("2026-12-18T10:00:00Z", [_finding("A")]))
+    again = history.History(store)
+    assert again.runs()[0]["findings"][0]["title"] == "A"
+
+
+def test_the_oldest_runs_fall_off(monkeypatch):
+    monkeypatch.setattr(history, "MAX_RUNS", 3)
+    book = history.History(_Store())
+    for hour in range(5):
+        book.append(_run("2026-12-18T1%d:00:00Z" % hour, [_finding("A")]))
+    assert len(book.runs(limit=10)) == 3
+    assert book.runs(limit=1)[0]["at"] == "2026-12-18T14:00:00Z"
+
+
+# --------------------------------------------------------------- the routes
+def _scan(client, auth, monkeypatch, titles):
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": [
+                    {"title": title, "severity": "medium", "detail": title,
+                     "kind": title} for title in titles]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/smart_scan",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    return response.get_json()["result"]
+
+
+def test_a_scan_is_kept_and_the_next_one_is_compared(client, auth, monkeypatch):
+    from conftest import PROGRAM, SCOPE_HOST
+
+    _scan(client, auth, monkeypatch, ["Stays", "Disappears"])
+    _scan(client, auth, monkeypatch, ["Stays", "Appears"])
+
+    listing = client.get("/api/history", headers=auth)
+    assert listing.status_code == 200, listing.get_data(as_text=True)
+    targets = listing.get_json()["result"]["targets"]
+    assert targets[0]["target"] == SCOPE_HOST
+    assert targets[0]["run_count"] == 2
+
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth)
+    assert detail.status_code == 200, detail.get_data(as_text=True)
+    body = detail.get_json()["result"]
+    assert body["run"]["findings"]
+    assert [item["title"] for item in body["diff"]["new"]] == ["Appears"]
+    assert [item["title"] for item in body["diff"]["gone"]] == ["Disappears"]
+    assert [item["title"] for item in body["diff"]["unchanged"]] == ["Stays"]
+    assert len(body["history"]) == 2
+
+
+def test_a_run_can_be_fetched_and_exported(client, auth, monkeypatch):
+    from conftest import PROGRAM, SCOPE_HOST
+
+    _scan(client, auth, monkeypatch, ["Open S3 bucket"])
+    listing = client.get("/api/history", headers=auth).get_json()["result"]["targets"]
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth).get_json()["result"]
+    run_id = detail["run"]["run_id"]
+
+    fetched = client.get("/api/history/run/%s" % run_id, headers=auth)
+    assert fetched.status_code == 200
+    assert fetched.get_json()["result"]["run"]["run_id"] == run_id
+
+    exported = client.get("/api/history/run/%s/export" % run_id, headers=auth)
+    assert exported.status_code == 200
+    document = exported.get_json()["result"]["document"]
+    assert document.startswith("# Run report: %s" % SCOPE_HOST)
+    assert "## Open S3 bucket" in document
+
+    download = client.get("/api/history/run/%s/export" % run_id,
+                          query_string={"download": "1"}, headers=auth)
+    assert download.status_code == 200
+    assert download.mimetype == "text/markdown"
+    assert download.get_data(as_text=True).startswith("# Run report")
+
+
+def test_history_needs_the_same_key_as_everything_else(client):
+    assert client.get("/api/history").status_code in (401, 403)
+    assert client.get("/api/history/run/r_missing").status_code in (401, 403)

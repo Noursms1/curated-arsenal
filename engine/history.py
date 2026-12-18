@@ -1,0 +1,225 @@
+# -*- coding: utf-8 -*-
+"""Run history: every run kept, so a target can be compared with its last run.
+
+A run is what a researcher did at one moment: the program, the target, the
+tools and their versions, the findings, and when. Keeping it makes two things
+possible that a log cannot: a target's own history, and a diff between
+consecutive runs that says which findings are new, which are gone and which
+are unchanged.
+
+Storage is the deployment's existing state store (Redis REST in production,
+a JSON document locally), under its own key, so nothing here depends on a
+writable filesystem.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any, Dict, Iterable, List, Optional
+
+from engine import access
+from engine.findings import SEVERITIES, SEVERITY_RANK, report_block, sort_findings
+
+DOC_VERSION = 1
+MAX_RUNS = 500
+
+
+class HistoryError(RuntimeError):
+    """The history could not be read or written."""
+
+
+def store_from_env():
+    """The deployment's store, under a history key of its own."""
+    base = access.state_store_from_env()
+    if getattr(base, "kind", "") == "redis":
+        return access.RedisRestStateStore(
+            base.url, base.token, "%s:history" % base.prefix
+        )
+    return access.FileStateStore(base.path + ".history.json")
+
+
+def counts(findings: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    by_severity = {name: 0 for name in SEVERITIES}
+    total = 0
+    for finding in findings or []:
+        total += 1
+        severity = str(finding.get("severity") or "info").lower()
+        by_severity[severity if severity in by_severity else "info"] += 1
+    return {"total": total, "by_severity": by_severity}
+
+
+def _run_id(program: str, target: str, at: str, findings: List[Dict[str, Any]]) -> str:
+    seed = "|".join([
+        str(program or ""), str(target or ""), str(at or ""),
+        ",".join(sorted(str(item.get("fingerprint") or item.get("id") or "")
+                        for item in findings)),
+    ])
+    return "r_" + hashlib.sha1(seed.encode("utf-8")).hexdigest()[:14]
+
+
+def make_run(*, program: Optional[str], target: str, route: str,
+             findings: Optional[Iterable[Dict[str, Any]]] = None,
+             tools: Optional[Iterable[Dict[str, Any]]] = None,
+             at: str, scope: Optional[Dict[str, Any]] = None,
+             status: str = "ok") -> Dict[str, Any]:
+    """One run record, ready to append."""
+    found = sort_findings(findings or [])
+    entry = {
+        "run_id": _run_id(program or "", target, at, found),
+        "at": at,
+        "route": route,
+        "program": program or None,
+        "target": target,
+        "status": status,
+        "scope": dict(scope or {}),
+        "tools": [dict(tool) for tool in tools or []],
+        "findings": found,
+        "counts": counts(found),
+    }
+    return entry
+
+
+def _key(finding: Dict[str, Any]) -> str:
+    return str(finding.get("fingerprint") or finding.get("id") or finding.get("title") or "")
+
+
+def diff(previous: Optional[Dict[str, Any]], current: Dict[str, Any]) -> Dict[str, Any]:
+    """New, gone and unchanged findings between two runs on the same target.
+
+    With no previous run, every finding is new and nothing is gone: a first run
+    has nothing to be compared against, and saying so is not the same as saying
+    the target was clean before.
+    """
+    current_findings = (current or {}).get("findings") or []
+    if not previous:
+        return {
+            "has_previous": False,
+            "previous_run_id": None,
+            "new": list(current_findings),
+            "gone": [],
+            "unchanged": [],
+        }
+    before = {_key(finding): finding for finding in previous.get("findings") or []}
+    after = {_key(finding): finding for finding in current_findings}
+    return {
+        "has_previous": True,
+        "previous_run_id": previous.get("run_id"),
+        "new": [finding for key, finding in after.items() if key not in before],
+        "gone": [finding for key, finding in before.items() if key not in after],
+        "unchanged": [finding for key, finding in after.items() if key in before],
+    }
+
+
+def export_markdown(run: Dict[str, Any]) -> str:
+    """One run as a report document, findings in submission order."""
+    findings = sort_findings(run.get("findings") or [])
+    scope = run.get("scope") or {}
+    lines = [
+        "# Run report: %s" % (run.get("target") or ""),
+        "",
+        "- Program: %s" % (run.get("program") or "none"),
+        "- Target: %s" % (run.get("target") or ""),
+        "- Run at: %s" % (run.get("at") or ""),
+        "- Route: %s" % (run.get("route") or ""),
+        "- Run id: %s" % (run.get("run_id") or ""),
+    ]
+    if scope.get("value"):
+        lines.append("- Scope asset: %s (%s, %s)" % (
+            scope.get("value"), scope.get("type") or "asset",
+            scope.get("verification") or "unverified"))
+    tools = [tool for tool in run.get("tools") or [] if tool.get("id")]
+    if tools:
+        lines.append("- Tools: %s" % ", ".join(
+            "%s %s" % (tool.get("id"), tool.get("version") or "") for tool in tools).strip())
+    summary = run.get("counts") or counts(findings)
+    lines += ["- Findings: %d" % summary.get("total", len(findings)), ""]
+    if not findings:
+        lines += ["No findings: the tools ran and reported nothing to submit.", ""]
+        return "\n".join(lines).rstrip() + "\n"
+    for finding in findings:
+        lines.append(report_block(finding).rstrip())
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+class History:
+    """The run history document, read and written through a state store."""
+
+    def __init__(self, store=None):
+        self.store = store if store is not None else store_from_env()
+
+    def _load(self) -> Dict[str, Any]:
+        try:
+            doc = self.store.load_doc()
+        except access.StateUnavailable as exc:
+            raise HistoryError("the run history could not be read: %s" % exc)
+        if not isinstance(doc, dict):
+            return {"version": DOC_VERSION, "runs": []}
+        doc.setdefault("version", DOC_VERSION)
+        runs = doc.get("runs")
+        doc["runs"] = [run for run in runs if isinstance(run, dict)] if isinstance(runs, list) else []
+        return doc
+
+    def _save(self, doc: Dict[str, Any]) -> None:
+        try:
+            self.store.save_doc(doc)
+        except access.StateUnavailable as exc:
+            raise HistoryError("the run history could not be written: %s" % exc)
+
+    def append(self, entry: Dict[str, Any]) -> Dict[str, Any]:
+        """Keep one run. The newest MAX_RUNS are kept; older ones fall off."""
+        doc = self._load()
+        doc["runs"].append(entry)
+        doc["runs"] = doc["runs"][-MAX_RUNS:]
+        self._save(doc)
+        return entry
+
+    def record(self, **kwargs: Any) -> Dict[str, Any]:
+        return self.append(make_run(**kwargs))
+
+    def runs(self, program: Optional[str] = None, target: Optional[str] = None,
+             limit: int = 20) -> List[Dict[str, Any]]:
+        """Newest first, optionally narrowed to one program and target."""
+        rows = self._load()["runs"]
+        if program is not None:
+            rows = [row for row in rows if (row.get("program") or None) == (program or None)]
+        if target is not None:
+            rows = [row for row in rows if (row.get("target") or "") == target]
+        rows = list(reversed(rows))
+        return rows[:max(1, int(limit))]
+
+    def run(self, run_id: str) -> Optional[Dict[str, Any]]:
+        for row in reversed(self._load()["runs"]):
+            if row.get("run_id") == run_id:
+                return row
+        return None
+
+    def latest_with_diff(self, program: Optional[str], target: str) -> Dict[str, Any]:
+        """The target's last two runs, and what changed between them."""
+        rows = self.runs(program=program, target=target, limit=2)
+        if not rows:
+            return {"target": target, "program": program, "run": None,
+                    "previous": None, "diff": diff(None, {"findings": []})}
+        current = rows[0]
+        previous = rows[1] if len(rows) > 1 else None
+        return {"target": target, "program": program, "run": current,
+                "previous": previous, "diff": diff(previous, current)}
+
+    def targets(self, program: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Every target with history, newest activity first."""
+        seen: Dict[tuple, Dict[str, Any]] = {}
+        for row in self._load()["runs"]:
+            if program is not None and (row.get("program") or None) != (program or None):
+                continue
+            key = (row.get("program"), row.get("target"))
+            entry = seen.setdefault(key, {
+                "program": row.get("program"), "target": row.get("target"),
+                "run_count": 0, "last_run_at": "", "last_run_id": "",
+                "last_counts": {},
+            })
+            entry["run_count"] += 1
+            if str(row.get("at") or "") >= str(entry["last_run_at"] or ""):
+                entry["last_run_at"] = row.get("at") or ""
+                entry["last_run_id"] = row.get("run_id") or ""
+                entry["last_counts"] = row.get("counts") or {}
+        return sorted(seen.values(), key=lambda item: str(item["last_run_at"]), reverse=True)

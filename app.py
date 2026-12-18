@@ -27,7 +27,8 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
-from engine import audit, contract, findings as findings_model, recon, runner, scan_planner
+from engine import (audit, contract, findings as findings_model, history, recon,
+                    runner, scan_planner)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -444,6 +445,35 @@ def _run_one(
             "stderr": "",
         }
     return runner.run_tool(script, argv, hackerone_handle=hackerone_handle)
+
+
+def history_book():
+    """The run history on the deployment's state store.
+
+    Built per call, not cached: the store is chosen from the environment, and a
+    cached book would keep pointing at whichever configuration it first saw.
+    """
+    try:
+        return history.History()
+    except history.HistoryError as exc:
+        raise ApiDenied("state_unavailable", str(exc), 503)
+
+
+def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
+                    tools: List[Dict[str, Any]], status: str = "ok") -> None:
+    """Keep this run so the target can be compared with it later.
+
+    Recording never fails a run: the history is a convenience, and losing it
+    must not lose the result the caller is waiting for.
+    """
+    try:
+        history_book().record(
+            program=(call.authorization.program if call.authorization else None),
+            target=target, route=route, findings=findings, tools=tools,
+            at=_now_iso(), scope=_scope_asset(call), status=status,
+        )
+    except (history.HistoryError, ApiDenied):
+        pass
 
 
 def _collected_findings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -1113,6 +1143,11 @@ def api_smart_scan():
             finding for item in results for finding in item.get("findings") or []
         )
     )
+    _record_history(
+        call, target, "smart_scan", collected,
+        [{"id": item.get("tool_id"), "version": item.get("tool_version"),
+          "status": item.get("status")} for item in results],
+    )
     return call.respond(
         result={
             "target": target,
@@ -1329,6 +1364,79 @@ def api_analyze_chains():
     except Exception as exc:  # noqa: BLE001 - reported as a clean API error
         raise ApiDenied("internal_error", "Chain analysis failed: %s" % exc, 500)
     return call.respond(result={"chains": chains, "total": len(chains)})
+
+
+@app.route("/api/history", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_history():
+    call = current_call()
+    program = (request.args.get("program") or "").strip() or None
+    book = history_book()
+    return call.respond(
+        result={
+            "program": program,
+            "targets": book.targets(program),
+            "runs_kept": len(book.runs(limit=history.MAX_RUNS)),
+        }
+    )
+
+
+@app.route("/api/history/target", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_history_target():
+    call = current_call()
+    target = (request.args.get("target") or "").strip()
+    if not target:
+        raise ApiDenied("invalid_request", "target is required.", 400)
+    program = (request.args.get("program") or "").strip() or None
+    book = history_book()
+    latest = book.latest_with_diff(program, target)
+    runs = book.runs(program=program, target=target, limit=20)
+    return call.respond(
+        result={
+            "target": target,
+            "program": program,
+            "run": latest["run"],
+            "previous": latest["previous"],
+            "diff": latest["diff"],
+            "history": [
+                {"run_id": row.get("run_id"), "at": row.get("at"),
+                 "route": row.get("route"), "counts": row.get("counts")}
+                for row in runs
+            ],
+        }
+    )
+
+
+@app.route("/api/history/run/<run_id>", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_history_run(run_id: str):
+    call = current_call()
+    run = history_book().run(run_id)
+    if run is None:
+        raise ApiDenied("not_found", "No run with that id is kept.", 404,
+                        {"run_id": run_id})
+    return call.respond(result={"run": run})
+
+
+@app.route("/api/history/run/<run_id>/export", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_history_export(run_id: str):
+    call = current_call()
+    run = history_book().run(run_id)
+    if run is None:
+        raise ApiDenied("not_found", "No run with that id is kept.", 404,
+                        {"run_id": run_id})
+    document = history.export_markdown(run)
+    response = call.respond(
+        result={"run_id": run_id, "format": "markdown", "document": document}
+    )
+    if request.args.get("download"):
+        return current_app.response_class(
+            document, mimetype="text/markdown",
+            headers={"Content-Disposition": "attachment; filename=\"%s.md\"" % run_id},
+        )
+    return response
 
 
 @app.route("/api/health")
