@@ -1723,7 +1723,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 10: the classification ('unlimited', 'finite', 'zero') was a field nothing turned into a finding, so an unlimited approval read as a value. It is a medium finding now with the spender named; no data from any node is not_checked; a missing argument prints a JSON report instead of help text on stderr; and the self-test's [OK] lines moved to stderr with a JSON verdict on stdout. Its callback kind is not set: this tool reads an allowance, it does not send a payload.",
    "group": "smart_contract_security",
    "id": "erc20_allowance_reader",
    "inputs": [

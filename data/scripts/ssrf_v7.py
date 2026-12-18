@@ -178,7 +178,10 @@ def callback_block(payloads: List[str], sent: List[str]) -> Dict[str, Any]:
     if not payloads:
         return {}
     host = os.environ.get(OAST_HOST_ENV, "").strip()
-    return {"host": host, "payloads": list(payloads), "sent": bool(sent)}
+    # `kind` says what a callback would prove, so the engine grades a proven
+    # blind SSRF as high rather than as a generic medium.
+    return {"host": host, "payloads": list(payloads), "sent": bool(sent),
+            "kind": "blind_ssrf"}
 
 
 def scan(target: str, payloads: List[str]) -> Dict[str, Any]:

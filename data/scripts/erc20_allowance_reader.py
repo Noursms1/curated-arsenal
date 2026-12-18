@@ -23,6 +23,16 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 from eth_utils import is_address, keccak, to_checksum_address
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 # ============================================================
 # ثوابت
 # ============================================================
@@ -216,7 +226,7 @@ def _self_test() -> int:
         print(f"[FAIL] selector = {SELECTOR!r}", file=sys.stderr)
         ok = False
     else:
-        print(f"[OK] selector = 0x{SELECTOR}")
+        print(f"[OK] selector = 0x{SELECTOR}", file=sys.stderr)
 
     owner = "0x0000000000000000000000000000000000000001"
     spender = "0x0000000000000000000000000000000000000002"
@@ -231,13 +241,26 @@ def _self_test() -> int:
               file=sys.stderr)
         ok = False
     else:
-        print("[OK] calldata")
+        print("[OK] calldata", file=sys.stderr)
 
     assert decode_uint256("0x") is None
     assert decode_uint256("0x0") == 0
     assert decode_uint256("0xff") == 255
-    print("[OK] decode_uint256")
+    print("[OK] decode_uint256", file=sys.stderr)
 
+    print(json.dumps(_contract.report(
+        tool="erc20_allowance_reader",
+        target="local fixtures",
+        status="self-test passed" if ok else "self-test failed",
+        summary="Self-test %s: selector, calldata and decode checked against known values."
+                % ("passed" if ok else "failed"),
+        findings=[],
+        results={"passed": ok},
+        diagnostics=[] if ok else [{"check": "self_test",
+                                    "message": "a fixture value did not match"}],
+        error=None if ok else "a fixture value did not match",
+        extra={"version": "1.0.0"},
+    ), indent=2))
     return 0 if ok else 1
 
 # ============================================================
@@ -275,7 +298,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _self_test()
 
     if not (args.token and args.owner and args.spender):
-        _build_parser().print_help(sys.stderr)
+        _emit(_contract.not_checked(
+            tool="erc20_allowance_reader", target=None,
+            reason="token, owner and spender are all required", check="input"), args.pretty)
         return 2
 
     try:
@@ -289,13 +314,44 @@ def main(argv: Optional[List[str]] = None) -> int:
             rpcs=args.rpc or list(DEFAULT_RPCS),
             block=args.block,
         )
+        # The classification was a word in the JSON ("unlimited", "finite",
+        # "zero") that nothing turned into a finding, so an unlimited approval
+        # read as a field.
+        findings = []
+        if result.get("classification") == "unlimited":
+            findings.append(_contract.finding(
+                title="Unlimited token approval to %s" % result["spender"],
+                severity="medium",
+                kind="erc20_unlimited_approval",
+                detail="the allowance is the maximum uint256, so the spender can move the "
+                       "whole balance",
+                checked="read allowance(owner, spender) on %s at block %s"
+                        % (result["token"], result["block"]),
+                evidence_items=[_contract.evidence(
+                    "chain", "allowance", "2**256-1 for spender %s" % result["spender"])],
+                why_it_matters="An unlimited approval survives until it is revoked, so a "
+                               "compromised spender drains the wallet whenever it likes.",
+                remediation="Approve the amount you need, or revoke the approval after use.",
+            ))
+        report = _contract.report(
+            tool="erc20_allowance_reader",
+            target=result["token"],
+            status="completed" if result.get("classification") != "no_data" else "not_checked",
+            findings=findings,
+            results=result,
+            diagnostics=[] if result.get("classification") != "no_data" else
+                        [{"check": "rpc", "message": "no node returned a value for allowance"}],
+            error=None if result.get("classification") != "no_data"
+            else "no node returned a value for allowance",
+            extra={"version": "1.0.0"},
+        )
         if args.quiet:
-            result = {
+            report["results"] = {
                 "allowance": result["allowance"],
                 "classification": result["classification"],
             }
-        _emit(result, args.pretty)
-        return 0
+        _emit(report, args.pretty)
+        return 0 if report["status"] == "completed" else 1
 
     except InvalidAddress as e:
         _emit({"error": str(e), "kind": "invalid_address"}, args.pretty)
