@@ -1042,3 +1042,389 @@ def test_the_endpoint_step_still_carries_what_the_page_reads(monkeypatch):
     assert by_value["/login"]["method"] == "POST"
     assert [item["name"] for item in by_value["/login"]["parameters"]] == ["user"]
     assert by_value["/api/v2/users"]["parameters"][0]["name"] == "id"
+
+
+# ------------------------------------------------- does the path answer
+def _step(entries):
+    return {
+        "endpoints": entries,
+        "count": len(entries),
+        "with_parameters": sum(1 for item in entries if item.get("parameters")),
+        "state": states.ANSWERED,
+        "sentence": "candidate endpoints",
+        "outcomes": [],
+    }
+
+
+def _entry(value, kind="path", host="h.example", method="GET", parameters=None, state="referenced"):
+    return {
+        "value": value,
+        "kind": kind,
+        "host": host,
+        "method": method,
+        "parameters": list(parameters or []),
+        "state": state,
+        "source_url": "https://h.example/",
+    }
+
+
+def _answer(url, status=200, location="", content_type="text/html", state=None, detail=""):
+    headers = {"content-type": content_type}
+    if location:
+        headers["location"] = location
+    if state is None:
+        if status in (401, 403, 407, 429):
+            state = states.BLOCKED
+        elif 200 <= status < 400:
+            state = states.ANSWERED
+        else:
+            state = states.COULD_NOT_ASK
+    return http.Answer(
+        url=url, state=state, status=status, headers=headers, final_url=url, detail=detail
+    )
+
+
+class _Recorder:
+    """A fetcher that answers from a table and remembers every call."""
+
+    def __init__(self, answers=None, default_status=404):
+        self.calls = []
+        self.answers = answers or {}
+        self.default_status = default_status
+
+    def __call__(self, url, **kwargs):
+        self.calls.append({"url": url, "kwargs": kwargs})
+        return self.answers.get(url) or _answer(url, status=self.default_status)
+
+
+def test_one_request_per_path_and_the_status_is_recorded():
+    step = _step([_entry("/pricing"), _entry("/api/v1/users", kind="api_endpoint")])
+    fetcher = _Recorder(
+        {
+            "https://h.example/pricing": _answer("https://h.example/pricing", status=200),
+            "https://h.example/api/v1/users": _answer("https://h.example/api/v1/users", status=404),
+        }
+    )
+    summary = endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    assert [call["url"] for call in fetcher.calls] == [
+        "https://h.example/api/v1/users",
+        "https://h.example/pricing",
+    ]
+    for call in fetcher.calls:
+        assert call["kwargs"]["retries"] == 0
+        assert call["kwargs"]["allow_redirects"] is False
+        assert "?" not in call["url"]
+    assert summary["attempted"] == 2
+    assert summary["answered"] == 1
+    assert summary["not_found"] == 1
+    by_value = {entry["value"]: entry for entry in step["endpoints"]}
+    assert by_value["/pricing"]["existence"] == "answered"
+    assert by_value["/pricing"]["route"]["status"] == 200
+    assert by_value["/pricing"]["route"]["content_type"] == "text/html"
+    assert by_value["/api/v1/users"]["existence"] == "not_found"
+    assert by_value["/api/v1/users"]["route"]["status"] == 404
+
+
+def test_a_redirect_is_its_own_fact_with_its_location():
+    step = _step([_entry("/mweb-signin-start")])
+    fetcher = _Recorder(
+        {
+            "https://h.example/mweb-signin-start": _answer(
+                "https://h.example/mweb-signin-start",
+                status=302,
+                location="https://h.example/login?next=%2Fmweb-signin-start",
+            )
+        }
+    )
+    endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    entry = step["endpoints"][0]
+    assert entry["existence"] == "redirected"
+    assert entry["route"]["status"] == 302
+    assert entry["route"]["location"].endswith("%2Fmweb-signin-start")
+    assert entry["route"]["lands_on"] == "login"
+
+
+def test_a_challenge_page_served_with_a_200_is_a_refusal_not_an_answer():
+    step = _step([_entry("/admin")])
+    fetcher = _Recorder(
+        {
+            "https://h.example/admin": _answer(
+                "https://h.example/admin",
+                status=200,
+                state=states.BLOCKED,
+                detail="a challenge page instead of the site (just a moment)",
+            )
+        }
+    )
+    endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    entry = step["endpoints"][0]
+    assert entry["existence"] == "refused"
+    assert entry["route"]["status"] == 200
+
+
+def test_a_path_on_another_host_is_never_requested():
+    step = _step(
+        [
+            _entry("https://www.googletagmanager.com/gtm.js", kind="url", host="www.googletagmanager.com"),
+            _entry("https://api.h.example/v1/x", kind="api_endpoint", host="api.h.example"),
+            _entry("/pricing"),
+        ]
+    )
+    fetcher = _Recorder({"https://h.example/pricing": _answer("https://h.example/pricing")})
+    endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    assert [call["url"] for call in fetcher.calls] == ["https://h.example/pricing"]
+
+
+def test_a_post_route_and_a_query_string_are_not_requested():
+    step = _step(
+        [
+            _entry("/login", method="POST"),
+            _entry("/search?q=1"),
+            _entry("/already", state="confirmed"),
+            _entry("/static/app.js"),
+        ]
+    )
+    fetcher = _Recorder()
+    summary = endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    assert fetcher.calls == []
+    assert summary["attempted"] == 0
+    assert summary["state"] == "not_checked"
+
+
+def test_the_cap_is_respected_and_the_rest_are_counted():
+    step = _step([_entry("/p%d" % index) for index in range(5)])
+    fetcher = _Recorder()
+    summary = endpoints.confirm_paths(step, host="h.example", limit=2, delay=0, fetcher=fetcher)
+    assert len(fetcher.calls) == 2
+    assert summary["attempted"] == 2
+    assert summary["over_cap"] == 3
+    unchecked = [entry for entry in step["endpoints"] if entry.get("existence") != "not_found"]
+    assert len(unchecked) == 3
+
+
+def test_the_wait_is_paid_between_requests_and_never_before_the_first():
+    step = _step([_entry("/a"), _entry("/b"), _entry("/c")])
+    waits = []
+    endpoints.confirm_paths(
+        step, host="h.example", delay=1.5, fetcher=_Recorder(), sleeper=waits.append
+    )
+    assert waits == [1.5, 1.5]
+
+
+def test_a_forbidden_program_gets_no_request_at_all():
+    step = _step([_entry("/pricing")])
+    called = []
+
+    def fetcher(url, **kwargs):  # pragma: no cover - it must never run
+        called.append(url)
+        return _answer(url)
+
+    profile = {
+        "handle": "strictco",
+        "name": "StrictCo",
+        "automation": {
+            "state": "forbidden",
+            "quote": "Do not use automated tools or scanners against our assets.",
+            "section": "Rules",
+        },
+    }
+    summary = recon._confirm_routes(
+        step,
+        "h.example",
+        program="strictco",
+        profile=profile,
+        policy="Do not use automated tools or scanners against our assets.",
+        verify=True,
+        limit=10,
+        delay=0,
+        timeout=5,
+    )
+    assert called == []
+    assert summary["state"] == "not_checked"
+    assert summary["reason"] == "program_forbidden"
+    assert "automated tools or scanners" in summary["sentence"]
+    assert summary["posture"]["status"] == "blocked"
+    assert step["endpoints"][0].get("existence") is None
+
+
+def test_a_program_that_only_closes_unvalidated_reports_is_allowed():
+    profile = {
+        "handle": "slack",
+        "name": "Slack",
+        "automation": {
+            "state": "needs_validation",
+            "quote": "Sending vulnerability reports using automated tools without validation",
+            "section": "Non-Qualifying Vulnerabilities",
+        },
+    }
+    posture = recon._posture("slack", profile, None)
+    assert posture["status"] == "allowed"
+    assert posture["needs_validation"] is True
+    assert "without validation" in posture["sentence"]
+
+
+def test_a_stated_rate_sets_the_wait_and_a_silent_policy_uses_the_default():
+    stated = {"request_rate": {"quote": "Please send no more than 10 requests per minute."}}
+    assert recon._route_delay(stated) == 6.0
+    faster = {"request_rate": {"quote": "5 requests per second is fine"}}
+    assert recon._route_delay(faster) == 0.2
+    assert recon._route_delay({}) == recon.DEFAULT_ROUTE_DELAY
+    assert recon._route_delay(None) == recon.DEFAULT_ROUTE_DELAY
+
+
+def test_what_answered_ranks_above_what_was_never_asked_and_404_sits_below_both():
+    step = _step(
+        [
+            dict(
+                _entry("/answered", parameters=[{"name": "next", "in": "query", "confidence": "observed", "source": "a link"}]),
+                state="confirmed",
+                existence="answered",
+                route={"state": "answered", "status": 200, "location": ""},
+            ),
+            dict(
+                _entry("/unchecked", parameters=[{"name": "next", "in": "query", "confidence": "observed", "source": "a link"}]),
+                existence="unchecked",
+            ),
+            dict(
+                _entry("/gone", parameters=[{"name": "next", "in": "query", "confidence": "observed", "source": "a link"}]),
+                existence="not_found",
+                route={"state": "not_found", "status": 404, "location": ""},
+            ),
+        ]
+    )
+    plan = whattotest.test_plan(
+        step,
+        [{"id": "open_redirect_advanced_30_bypass_payload", "name": "Redirect", "status": "live"}],
+        {},
+        host="h.example",
+        apex="h.example",
+        routes={"state": "checked", "attempted": 3, "answered": 1, "not_found": 1},
+    )
+    order = [entry["endpoint"] for entry in plan["entries"]]
+    assert order[0] == "/answered"
+    assert order[-1] == "/gone"
+    assert plan["entries"][0]["existence"] == "answered"
+    assert plan["entries"][0]["route_status"] == 200
+    assert plan["entries"][0]["endpoint_state"] == "confirmed"
+    assert plan["answered_endpoints"] == 1
+    assert plan["not_found_endpoints"] == 1
+    assert any("came back 404" in note for note in plan["notes"])
+
+
+def test_the_plan_says_when_the_cap_left_paths_unasked():
+    step = _step([_entry("/a", parameters=[{"name": "next", "in": "query", "confidence": "observed", "source": "a link"}])])
+    plan = whattotest.test_plan(
+        step,
+        [{"id": "open_redirect_advanced_30_bypass_payload", "name": "Redirect", "status": "live"}],
+        {},
+        host="h.example",
+        apex="h.example",
+        routes={"state": "checked", "attempted": 1, "answered": 1, "over_cap": 4},
+    )
+    assert any("over this run's cap" in note for note in plan["notes"])
+
+
+def test_the_plan_says_a_forbidden_program_was_never_asked():
+    step = _step([_entry("/a", parameters=[{"name": "next", "in": "query", "confidence": "observed", "source": "a link"}])])
+    plan = whattotest.test_plan(
+        step,
+        [{"id": "open_redirect_advanced_30_bypass_payload", "name": "Redirect", "status": "live"}],
+        {},
+        host="h.example",
+        apex="h.example",
+        routes={
+            "state": "not_checked",
+            "reason": "program_forbidden",
+            "attempted": 0,
+            "posture": {"status": "blocked", "sentence": "Do not use automated tools."},
+        },
+    )
+    assert any("prohibit automated testing" in note for note in plan["notes"])
+    assert any("Do not use automated tools." in note for note in plan["notes"])
+
+
+def test_an_answer_promotes_the_entry_and_a_404_does_not():
+    step = _step([_entry("/here"), _entry("/gone")])
+    fetcher = _Recorder(
+        {
+            "https://h.example/here": _answer("https://h.example/here", status=302, location="/login"),
+            "https://h.example/gone": _answer("https://h.example/gone", status=404),
+        }
+    )
+    endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    by_value = {entry["value"]: entry for entry in step["endpoints"]}
+    assert by_value["/here"]["state"] == "confirmed"
+    assert by_value["/here"]["existence"] == "redirected"
+    assert by_value["/gone"]["state"] == "referenced"
+    assert by_value["/gone"]["existence"] == "not_found"
+
+
+def test_a_path_the_plan_wants_is_asked_about_before_one_it_has_no_use_for():
+    step = _step([_entry("/412"), _entry("/pricing"), _entry("/contact")])
+    fetcher = _Recorder()
+    endpoints.confirm_paths(
+        step,
+        host="h.example",
+        limit=2,
+        delay=0,
+        fetcher=fetcher,
+        priority=["/contact", "/pricing"],
+    )
+    assert [call["url"] for call in fetcher.calls] == [
+        "https://h.example/contact",
+        "https://h.example/pricing",
+    ]
+
+
+def test_the_route_passes_the_route_cap_and_the_policy_to_the_chain(client, auth, monkeypatch):
+    from engine import recon as recon_module
+
+    seen = {}
+
+    def fake_run(target, **kwargs):
+        seen.update(kwargs)
+        return {
+            "recon_version": "1",
+            "target": target,
+            "steps": {},
+            "sources": [],
+            "summary": {},
+            "findings": [],
+        }
+
+    monkeypatch.setattr(recon_module, "run", fake_run)
+    response = client.post(
+        "/api/recon",
+        json={"target": "in-scope.test", "program": "test-program", "max_route_checks": 999},
+        headers=auth,
+    )
+    assert response.status_code == 200
+    assert seen["max_route_checks"] == 50
+    assert "policy" in seen
+
+
+def test_a_route_cap_that_is_not_a_number_is_refused(client, auth):
+    response = client.post(
+        "/api/recon",
+        json={"target": "in-scope.test", "program": "test-program", "max_route_checks": "many"},
+        headers=auth,
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"]["code"] == "invalid_request"
+
+
+def test_a_cap_of_zero_turns_the_check_off():
+    step = _step([_entry("/pricing")])
+    summary = recon._confirm_routes(
+        step,
+        "h.example",
+        program=None,
+        profile=None,
+        policy=None,
+        verify=True,
+        limit=0,
+        delay=0,
+        timeout=5,
+    )
+    assert summary["state"] == "not_checked"
+    assert summary["attempted"] == 0

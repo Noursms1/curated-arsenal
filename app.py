@@ -1026,6 +1026,35 @@ def _asset_types_for(lookup: Any, program: str) -> List[str]:
     return list(getattr(scope, "other_assets", {}) or {})
 
 
+def _scope_policy(lookup: Any, program: str) -> Optional[str]:
+    """The program's live policy text, for the rules check the chain runs itself.
+
+    The chain makes one request of its own account now - does this path answer -
+    so it asks the same question the run gate asks before a tool starts. The
+    profile can answer that on its own, but the live text is what shows a profile
+    has gone stale, and the caller already has it in hand.
+    """
+    if lookup is None:
+        return None
+    try:
+        scope = lookup(program)
+    except Exception:  # noqa: BLE001 - the recon itself does not depend on it
+        return None
+    return getattr(scope, "policy", None) if scope is not None else None
+
+
+def _route_check_cap(body: Dict[str, Any]) -> int:
+    """How many candidate paths this run may ask about. 0 turns the check off."""
+    raw = body.get("max_route_checks")
+    if raw is None:
+        return recon.DEFAULT_ROUTE_CHECKS
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "max_route_checks must be a whole number.", 400)
+    return max(0, min(value, 50))
+
+
 def _live_hosts(report: Dict[str, Any], limit: int = 3) -> List[str]:
     """The hosts the chain found alive, in the order it ranked them.
 
@@ -1132,6 +1161,8 @@ def api_workflow_recon():
         tools=registry().public_tools(),
         max_hosts=max_hosts,
         include_endpoints=bool(body.get("include_endpoints", True)),
+        max_route_checks=_route_check_cap(body),
+        policy=_scope_policy(lookup, program),
     )
     step = report["steps"]["subdomains"]
     result: Dict[str, Any] = {
@@ -1229,6 +1260,7 @@ def api_recon():
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
 
     asset_types: List[str] = []
+    scope = None
     if lookup is not None:
         try:
             scope = lookup(program)
@@ -1250,6 +1282,8 @@ def api_recon():
         tools=registry().public_tools(),
         max_hosts=max_hosts,
         include_endpoints=bool(body.get("include_endpoints", True)),
+        max_route_checks=_route_check_cap(body),
+        policy=getattr(scope, "policy", None) if scope is not None else None,
     )
     return call.respond(result=report, extra={"hackerone_handle": _hackerone_handle(body)})
 

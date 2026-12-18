@@ -21,12 +21,20 @@ scan of a Cloudflare address reports on Cloudflare; and a test plan that turns
 each endpoint and parameter into the tool that can test it, with the check and
 the reason, ordered by what is most likely to pay.
 
+Between the endpoint step and the plan, the chain asks each candidate path once
+whether it answers - one GET, no payload, no variants - so the plan can rank a
+route that exists above a string in a bundle. That is the only request it makes
+to something it discovered rather than something it was pointed at, so the
+program's own rules are read first and a program that forbids automated testing
+gets no request at all.
+
 This module runs nothing and grants nothing. app.py runs the gate and the
 tools; this produces the picture the gate and the researcher work from.
 """
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
@@ -40,6 +48,11 @@ RECON_TOOL_ID = "recon"
 RECON_TOOL_VERSION = "1.0.0"
 
 DEFAULT_MAX_HOSTS = 20
+
+# One GET per candidate path, this many per run, this far apart. The caller can
+# ask for fewer or for none; it cannot ask for more than endpoints.MAX_ROUTE_CHECKS.
+DEFAULT_ROUTE_CHECKS = endpoints.DEFAULT_ROUTE_CHECKS
+DEFAULT_ROUTE_DELAY = endpoints.DEFAULT_ROUTE_DELAY
 
 # Networks that are only ever an edge: an address in one of these is not an
 # origin. Amazon, Google and Microsoft are not in this set because an EC2,
@@ -238,8 +251,22 @@ def run(
     max_hosts: int = DEFAULT_MAX_HOSTS,
     timeout: float = 12,
     include_endpoints: bool = True,
+    verify_routes: bool = True,
+    max_route_checks: int = DEFAULT_ROUTE_CHECKS,
+    route_delay: Optional[float] = None,
+    policy: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Run the chain and return the report. Never raises for a source failure."""
+    """Run the chain and return the report. Never raises for a source failure.
+
+    verify_routes asks each candidate path once whether it answers. It is on by
+    default and it is the only request this chain makes to a path it discovered
+    rather than to something it was pointed at, so the program's own rules are
+    read first: a program that forbids automated testing gets no request at all,
+    and the report says which rule stopped it. `policy` is the program's live
+    policy text when the caller has it, which is what lets a profile that has
+    gone stale be noticed instead of quietly obeyed.
+    """
     started = time.monotonic()
     began_at = contract.utc_now()
     target_host = host_of(target)
@@ -410,6 +437,34 @@ def run(
     }
 
     report["edge"] = _edge_for(dns_step.get("hosts") or [], by_address, page, target_host)
+    # The plan is built twice on purpose: the first pass is what decides which
+    # paths are worth spending the cap on, the second carries the answers back
+    # into the ranking. Neither pass costs a request.
+    preview = whattotest.test_plan(
+        report["steps"]["endpoints"],
+        tools,
+        report["edge"],
+        host=target_host,
+        apex=apex,
+    )
+    route_checks = _confirm_routes(
+        endpoints_step,
+        target_host,
+        program=program,
+        profile=profile,
+        policy=policy,
+        verify=bool(verify_routes),
+        limit=max_route_checks,
+        delay=route_delay,
+        timeout=timeout,
+        priority=[item.get("endpoint") for item in preview.get("entries") or []],
+    )
+    if route_checks.get("state") == "checked":
+        endpoints_step["sentence"] = (endpoints_step.get("sentence") or "").strip() + " " + (
+            route_checks.get("sentence") or ""
+        ).strip()
+        endpoints_step["sentence"] = endpoints_step["sentence"].strip()
+    report["route_checks"] = route_checks
     report["what_to_test"] = whattotest.plan(report, tools, asset_types)
     report["test_plan"] = whattotest.test_plan(
         report["steps"]["endpoints"],
@@ -417,6 +472,7 @@ def run(
         report["edge"],
         host=target_host,
         apex=apex,
+        routes=route_checks,
     )
     report["sources"] = _ledger(report)
     report["summary"] = _summary(report)
@@ -425,6 +481,123 @@ def run(
     report["finished_at"] = contract.isoformat(contract.utc_now())
     report["duration_ms"] = int((time.monotonic() - started) * 1000)
     return report
+
+
+def _posture(
+    program: Optional[str],
+    profile: Optional[Dict[str, Any]] = None,
+    policy: Optional[str] = None,
+) -> Dict[str, Any]:
+    """What the program's own rules say about a request the chain makes itself.
+
+    The same check the run gate uses, asked about the one class of request this
+    chain makes on its own account. A profile decides when the program has one
+    and it still matches the live policy; otherwise the policy text decides, and
+    when there is no text at all the answer is "unknown", which is not the same
+    as "allowed" and is reported as its own reading.
+    """
+    from engine import program_profiles, program_rules
+
+    known = profile if profile is not None else program_profiles.get_profile(program)
+    verdict = program_rules.check(
+        policy, None, program_rules.CLASS_AUTOMATED, None, known
+    )
+    matches = verdict.get("matches") or []
+    return {
+        "status": verdict.get("status"),
+        "reason": verdict.get("reason"),
+        "decided_by": verdict.get("decided_by"),
+        "profile": verdict.get("profile"),
+        "profile_stale": verdict.get("profile_stale"),
+        "needs_validation": bool(verdict.get("needs_validation")),
+        "sentence": (matches[0].get("sentence") if matches else None),
+        "requirement": verdict.get("requirement"),
+    }
+
+
+def _route_delay(profile: Optional[Dict[str, Any]]) -> float:
+    """How long to wait between two route checks, from the program's own rate.
+
+    A program that states a rate gets that rate. One that states nothing gets one
+    request a second, which is slow enough to be polite and fast enough to finish
+    a capped run. The number is only read from a rate the policy states in words;
+    anything else falls back to the default rather than guessing.
+    """
+    from engine import program_profiles
+
+    entry = program_profiles.field_of(profile, "request_rate") or {}
+    text = " ".join(str(entry.get(key) or "") for key in ("quote", "note"))
+    found = re.search(r"(\d+)\s*(?:requests?|req/s|rps)?\s*(?:per|/|a|each)\s*(second|minute|hour|day)", text, re.I)
+    if not found:
+        found = re.search(r"(\d+)\s*(?:requests?)\s*(?:per|/)\s*(second|minute|hour|day)", text, re.I)
+    if not found:
+        return DEFAULT_ROUTE_DELAY
+    try:
+        count = max(1, int(found.group(1)))
+    except (TypeError, ValueError):
+        return DEFAULT_ROUTE_DELAY
+    unit = found.group(2).lower()
+    window = {"second": 1.0, "minute": 60.0, "hour": 3600.0, "day": 86400.0}[unit]
+    return max(0.1, round(window / count, 2))
+
+
+def _confirm_routes(
+    endpoints_step: Dict[str, Any],
+    host: str,
+    *,
+    program: Optional[str],
+    profile: Optional[Dict[str, Any]],
+    policy: Optional[str],
+    verify: bool,
+    limit: int,
+    delay: Optional[float],
+    timeout: float,
+    priority: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Ask the candidate paths whether they answer, if the program allows it.
+
+    Four things can stop it, and each one is reported in its own words: the
+    caller turned it off, the run found no endpoint to ask about, the program's
+    rules forbid automated requests, or the cap is zero.
+    """
+    from engine import program_profiles
+
+    known = profile if profile is not None else program_profiles.get_profile(program)
+    posture = _posture(program, known, policy)
+    if not verify:
+        return dict(endpoints.no_route_checks("disabled"), posture=posture)
+    if not (endpoints_step.get("endpoints") or []):
+        return dict(
+            endpoints.no_route_checks(
+                "no_candidate_path",
+                "No endpoint was found, so no path was asked for.",
+            ),
+            posture=posture,
+        )
+    if int(limit) <= 0:
+        return dict(endpoints.no_route_checks("disabled"), posture=posture)
+    if posture.get("status") == "blocked":
+        quote = posture.get("sentence") or ""
+        return dict(
+            endpoints.no_route_checks(
+                "program_forbidden",
+                "No path was asked for, because the program's rules prohibit automated "
+                "testing%s. The endpoints below are strings the site served, not routes that "
+                "were called." % (": \"%s\"" % quote if quote else ""),
+            ),
+            posture=posture,
+        )
+    wait = _route_delay(known) if delay is None else max(0.0, float(delay))
+    summary = endpoints.confirm_paths(
+        endpoints_step,
+        host=host,
+        limit=limit,
+        delay=wait,
+        timeout=timeout,
+        priority=priority,
+    )
+    summary["posture"] = posture
+    return summary
 
 
 def _ledger(report: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -459,6 +632,11 @@ def _summary(report: Dict[str, Any]) -> Dict[str, Any]:
         "endpoints_with_parameters": (steps.get("endpoints") or {}).get("with_parameters", 0),
         "planned_tests": (report.get("test_plan") or {}).get("total_entries", 0),
         "untestable_endpoints": (report.get("test_plan") or {}).get("untestable_total", 0),
+        "routes_checked": (report.get("route_checks") or {}).get("attempted", 0),
+        "routes_answered": (report.get("route_checks") or {}).get("answered", 0),
+        "routes_redirected": (report.get("route_checks") or {}).get("redirected", 0),
+        "routes_not_found": (report.get("route_checks") or {}).get("not_found", 0),
+        "routes_unchecked_over_cap": (report.get("route_checks") or {}).get("over_cap", 0),
         "technologies_found": len((steps.get("fingerprint") or {}).get("technologies") or []),
         "networks_found": len((steps.get("asn") or {}).get("records") or []),
         "edge_only": bool((report.get("edge") or {}).get("edge_only")),

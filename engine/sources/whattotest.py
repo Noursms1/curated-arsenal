@@ -633,11 +633,30 @@ def in_scope(value: str, host: str, apex: str) -> bool:
     return False
 
 
+# How a route's own answer moves it up or down the queue. A path this run asked
+# and got an answer from is a real target; one that came back 404 is evidence
+# the path does not exist, so it sits below a path nobody has asked about yet.
+# What "the route is there" means once a path has been asked. A redirect and a
+# refusal both prove the path exists; a 404 proves it does not.
+EXISTS_STATES = ("answered", "redirected", "refused", "rejected")
+
+EXISTENCE_SCORE = {
+    "answered": 60,
+    "redirected": 45,
+    "refused": 45,
+    "rejected": 35,
+    "unchecked": 0,
+    "could_not_ask": 0,
+    "not_found": -40,
+}
+
+
 def _score(entry: Dict[str, Any]) -> int:
     """How likely this one is to pay, in a number that only orders the list."""
     score = 0
     if entry.get("endpoint_state") == "confirmed":
         score += 50
+    score += EXISTENCE_SCORE.get(entry.get("existence") or "unchecked", 0)
     if entry.get("parameter_confidence") == "observed":
         score += 25
     if entry.get("shape") in ("identifier", "redirect", "url"):
@@ -658,17 +677,22 @@ def test_plan(
     limit: int = PLAN_LIMIT,
     host: str = "",
     apex: str = "",
+    routes: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """A plan, not a tool list: this endpoint, this method, this parameter, this
     tool, this check, and why.
 
     Every entry says whether the endpoint was confirmed to answer or only
     referenced in a file, and whether the parameter was observed in the site's
-    own markup or inferred from a name. An endpoint nothing can test is not
-    dressed up as a target: it goes in `untestable` with the reason.
+    own markup or inferred from a name. When the run asked the path and recorded
+    an answer, that answer is in the entry too, and it moves the entry: what
+    answered outranks what was never asked, and what came back 404 sits below
+    both. An endpoint nothing can test is not dressed up as a target: it goes in
+    `untestable` with the reason.
     """
     by_id = _index(tools)
     edge = edge or {}
+    routes = routes or {}
     edge_only = bool(edge.get("edge_only"))
     endpoints = list(endpoints_step.get("endpoints") or [])
     entries: List[Dict[str, Any]] = []
@@ -691,6 +715,10 @@ def test_plan(
                 "endpoint": endpoint.get("value"),
                 "kind": endpoint.get("kind"),
                 "endpoint_state": endpoint.get("state", "referenced"),
+                "existence": endpoint.get("existence") or "unchecked",
+                "route_status": (endpoint.get("route") or {}).get("status"),
+                "route_location": (endpoint.get("route") or {}).get("location") or None,
+                "route_lands_on": (endpoint.get("route") or {}).get("lands_on") or None,
                 "method": endpoint.get("method") or "GET",
                 "parameter": parameter.get("name"),
                 "parameter_in": parameter.get("in"),
@@ -782,13 +810,33 @@ def test_plan(
                     "methods it allows is the first thing to learn about it",
                 )
             elif kind in ("path", "url"):
+                existence = endpoint.get("existence") or "unchecked"
+                route = endpoint.get("route") or {}
+                if existence == "not_found":
+                    reason = (
+                        "it names no parameter and is not an API path, and this run asked it "
+                        "once: HTTP %s, so there is nothing there to test"
+                        % (route.get("status") if route.get("status") is not None else "404")
+                    )
+                elif existence in ("answered", "redirected", "refused", "rejected"):
+                    reason = (
+                        "it names no parameter and is not an API path, so nothing in the "
+                        "catalogue tests it. It answered (HTTP %s), so it is a page rather than "
+                        "a parameter anybody can vary"
+                        % (route.get("status") if route.get("status") is not None else "?")
+                    )
+                else:
+                    reason = (
+                        "it names no parameter and is not an API path: nothing in the catalogue "
+                        "tests a bare path, and this run did not ask it, so it is still only a "
+                        "string in a file"
+                    )
                 untestable.append(
                     {
                         "endpoint": value,
                         "method": endpoint.get("method") or "GET",
                         "parameter": None,
-                        "why_not": "it names no parameter and is not an API path: nothing in the "
-                        "catalogue tests a bare path, and calling it would only confirm it exists",
+                        "why_not": reason,
                     }
                 )
             continue
@@ -848,12 +896,82 @@ def test_plan(
         entry["rank"] = index
 
     notes: List[str] = []
-    referenced = sum(1 for item in kept if item["endpoint_state"] != "confirmed")
-    if referenced:
+    checked = routes.get("state") == "checked"
+    # Counted per endpoint, from the answer this run got when it asked. An
+    # endpoint that was never asked is not in any of these buckets, and the page
+    # and bundles the run fetched are not either: they were read, not probed.
+    asked: Dict[str, int] = {}
+    unchecked = 0
+    for endpoint in endpoints:
+        if not in_scope(str(endpoint.get("value") or ""), host, apex):
+            continue
+        route = endpoint.get("route")
+        if isinstance(route, dict) and route.get("state"):
+            asked[route["state"]] = asked.get(route["state"], 0) + 1
+        elif (endpoint.get("existence") or "unchecked") == "unchecked":
+            unchecked += 1
+    confirmed = sum(asked.get(state, 0) for state in EXISTS_STATES)
+    if checked:
+        note = (
+            "%d path(s) were asked for once each, with no payload: %d answered, %d redirected, "
+            "%d refused the request, %d came back 404 and %d never answered."
+            % (
+                routes.get("attempted", 0),
+                routes.get("answered", 0),
+                routes.get("redirected", 0),
+                routes.get("refused", 0),
+                routes.get("not_found", 0),
+                routes.get("could_not_ask", 0),
+            )
+        )
+        if routes.get("not_found"):
+            note += " A 404 is a fact as well: those paths rank below anything that answered."
+        notes.append(note)
+        if routes.get("over_cap"):
+            notes.append(
+                "%d more path(s) were left unasked because they were over this run's cap of "
+                "%d, so they are still only strings in a file."
+                % (routes["over_cap"], routes.get("cap", 0) or routes.get("attempted", 0))
+            )
+        if routes.get("refused") or routes.get("redirected"):
+            notes.append(
+                "A refusal or a redirect to a sign-in page means the route exists and kept the "
+                "request out. That is a better target than a page that answered, and it is not "
+                "evidence of a vulnerability."
+            )
+    posture = routes.get("posture") or {}
+    if routes.get("reason") == "program_forbidden":
+        notes.append(
+            "No path was asked for: the program's rules prohibit automated testing%s. The "
+            "routes below are strings the site served, not routes that were called."
+            % (": \"%s\"" % posture["sentence"] if posture.get("sentence") else "")
+        )
+    elif posture.get("needs_validation"):
+        notes.append(
+            "The program allows this and closes automated findings that were not validated%s. "
+            "Everything below is a lead to confirm by hand, not a result to report as it stands."
+            % (": \"%s\"" % posture["sentence"] if posture.get("sentence") else "")
+        )
+    elif routes.get("reason") == "disabled":
+        notes.append(
+            "The route check was turned off for this run, so every path below is still only a "
+            "string in a file."
+        )
+    elif routes.get("reason") == "no_candidate_path" and checked is False and endpoints:
+        notes.append(
+            "No path was on the authorised host and unchecked, so none of them was asked for."
+        )
+    referenced = sum(1 for item in kept if (item.get("existence") or "unchecked") == "unchecked")
+    if referenced and not checked:
         notes.append(
             "%d of the %d entries point at a path that was only referenced in a file, not "
             "fetched. The first request to it is the one that confirms it exists, and the tool "
             "records what it got." % (referenced, len(kept))
+        )
+    elif referenced:
+        notes.append(
+            "%d of the %d entries point at a path that is still only referenced in a file, "
+            "because it was over the cap or on another host." % (referenced, len(kept))
         )
     inferred = sum(1 for item in kept if item["parameter_confidence"] != "observed")
     if inferred:
@@ -880,7 +998,13 @@ def test_plan(
         "untestable": untestable[:limit],
         "untestable_total": len(untestable),
         "notes": notes,
-        "confirmed_endpoints": sum(1 for item in kept if item["endpoint_state"] == "confirmed"),
+        "confirmed_endpoints": confirmed,
+        "checked_endpoints": routes.get("attempted", 0),
+        "answered_endpoints": asked.get("answered", 0),
+        "redirected_endpoints": asked.get("redirected", 0),
+        "refused_endpoints": asked.get("refused", 0) + asked.get("rejected", 0),
+        "not_found_endpoints": asked.get("not_found", 0),
+        "unchecked_endpoints": unchecked,
         "observed_parameters": sum(1 for item in kept if item["parameter_confidence"] == "observed"),
         "third_party_endpoints": third_party,
     }

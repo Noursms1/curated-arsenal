@@ -88,9 +88,55 @@ lands in `test_plan["untestable"]` with the reason, and the counts are in
 `gclid`) and static assets with a query string are left out the same way, and
 `third_party_endpoints` says how many were dropped.
 
-Nothing in the plan requests a candidate path: asking would be a test, and the
-gate owns tests. So `confirmed_endpoints` only ever counts the page URL and the
-bundles that were actually fetched.
+## Asking a path whether it answers
+
+A path read out of a bundle is a reference. `report["route_checks"]` asks the
+candidate paths whether they answer, once each, so the plan can rank a route
+that exists above a string that might not.
+
+What it does is deliberately small. One `GET` per path, with no payload, no
+query string, no header tricks, no variants, and no following of the redirect:
+the 3xx and its `Location` are the fact, and following it would be a second
+request. Only paths on the host this run was authorised for are candidates; a
+path on another host under the apex is a different asset with its own scope
+entry, so it stays referenced and is never asked. Only `GET` is a candidate, and
+static files are skipped.
+
+Three things gate it, in this order:
+
+1. **The program's own rules.** The same check the run gate uses: the program's
+   profile first, the live policy text when the caller has it, and the keyword
+   rules when neither decides. A program that forbids automated testing gets no
+   request at all, and the report quotes the rule that stopped it. A program
+   that only closes unvalidated automated reports is allowed, and the plan says
+   in its own words that everything in it is a lead to confirm by hand.
+2. **The rate.** A program that states a request rate gets it; one that states
+   nothing gets one request a second.
+3. **The cap.** Ten paths per run by default, `max_route_checks` on the request
+   to change it, fifty at most, and `0` turns the check off. The plan says how
+   many were asked and how many were left for being over the cap.
+
+Each answer is recorded as evidence: the status code, the `Location` and whether
+it lands on a sign-in page, the final URL, and the content type. Those become
+one of six facts about the path:
+
+| state | what happened |
+| --- | --- |
+| `answered` | 2xx |
+| `redirected` | 3xx, with the `Location` it would go to |
+| `refused` | 401, 403, 407, 429, or a challenge page served with a 200 |
+| `rejected` | any other 4xx: the route exists and refused this request |
+| `not_found` | 404 or 410 |
+| `could_not_ask` | a 5xx or a transport failure: the route was not asked, it failed |
+
+`answered`, `redirected`, `refused` and `rejected` all mean the route is there,
+and they set the endpoint's `state` to `confirmed` on the strength of it. A 404
+does not: it keeps the entry referenced and ranks it below a path nobody has
+asked about yet, because "this does not exist" is weaker evidence than "nobody
+has looked".
+
+None of this is a finding. It is plan evidence, and `report["findings"]` is
+unchanged by it.
 
 ## The edge
 
@@ -133,6 +179,20 @@ Run on 2026-12-18 against `api.slack.com` (apex `slack.com`) and `x.ai`:
 | urlscan | answered, nothing under the apex | answered |
 | Wayback CDX | answered | answered |
 | the site's HTML | answered | HTTP 403 from Cloudflare |
+
+Run on the same day against `slack.com` with the existence check on and then
+off, from the same endpoint set:
+
+| | check off | check on |
+| --- | --- | --- |
+| paths asked | 0 | 10 (37 to 45 more left over the cap, by run) |
+| answered 200 | 0 | 7 |
+| redirected | 0 | 1 (`/mweb-signin-start` -> 302 -> `/signin`) |
+| refused | 0 | 1 (`/get-started`, HTTP 403) |
+| 404 | 0 | 1 (`/412`, a numeric path out of a bundle) |
+| endpoints confirmed | 0 | 9 |
+| plan entries on a confirmed route | 0 of 16 | 12 of 16 |
+| the route check's own wall time | 0s | 10.6s |
 
 `api.slack.com` came back edge-only on Amazon CloudFront, from `x-amz-cf-id`
 and `server: envoy`. `x.ai` came back edge-only on Cloudflare, from `cf-ray`,

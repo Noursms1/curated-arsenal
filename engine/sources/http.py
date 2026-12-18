@@ -183,6 +183,7 @@ def fetch(
     max_bytes: int = DEFAULT_MAX_BYTES,
     expect: str = "json",
     retries: int = 1,
+    allow_redirects: bool = True,
 ) -> Answer:
     """GET one URL and classify what came back.
 
@@ -190,6 +191,12 @@ def fetch(
     the next. A retry is only for a failed transport, never for a refusal:
     asking a provider that already said no a second time is impolite and does
     not change the answer.
+
+    Redirects are followed by default, which is what a data API wants: the
+    answer is at the end of the chain. allow_redirects=False stops at the first
+    response instead, so the caller sees the 3xx itself and the Location header
+    that says where it would go, without a second request. The route check in
+    engine.sources.endpoints is the one caller that needs that.
     """
     sent = {"User-Agent": USER_AGENT, "Accept": "*/*"}
     if expect == "json":
@@ -205,7 +212,12 @@ def fetch(
         started = time.monotonic()
         try:
             response = requests.get(
-                url, params=params, headers=sent, timeout=timeout, stream=True
+                url,
+                params=params,
+                headers=sent,
+                timeout=timeout,
+                stream=True,
+                allow_redirects=allow_redirects,
             )
             try:
                 raw = response.raw.read(max_bytes + 1, decode_content=True) or b""

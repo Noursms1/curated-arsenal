@@ -13,8 +13,11 @@ parameters the endpoint takes. A parameter that a form or a query string spells
 out is observed; a parameter inferred from a path segment is inferred, and the
 entry says which.
 
-This module only reports. It does not request a candidate path to see whether
-it answers: that is a test, and the run gate decides those.
+This module reports, and it asks one question of a path: does it answer. That
+is the only request it makes on its own account - one GET per candidate path,
+no payload, no variants - and only after engine.recon has read the program's
+own rules and found that automated requests are not forbidden. Everything else
+it knows comes from what the site already served.
 """
 from __future__ import annotations
 
@@ -32,6 +35,38 @@ MAX_SCRIPTS = 10
 MAX_SCRIPT_BYTES = 1_500_000
 MAX_ENDPOINTS = 120
 MAX_PARAMETERS = 12
+
+# The existence check. One GET per candidate path, and this many of them per
+# run unless the caller asks for fewer. ROUTE_DELAY is the gap between two of
+# them: a program that states a rate replaces it, and a program that states
+# nothing gets one request a second, which no policy this chain reads has ever
+# called too fast.
+DEFAULT_ROUTE_CHECKS = 10
+MAX_ROUTE_CHECKS = 50
+DEFAULT_ROUTE_DELAY = 1.0
+ROUTE_MAX_BYTES = 20_000
+
+# What asking one path established. "unchecked" is where every path starts and
+# is not a fact about it; the rest are what came back.
+EXISTENCE_ANSWERED = "answered"
+EXISTENCE_REDIRECTED = "redirected"
+EXISTENCE_REFUSED = "refused"
+EXISTENCE_REJECTED = "rejected"
+EXISTENCE_NOT_FOUND = "not_found"
+EXISTENCE_UNREACHABLE = "could_not_ask"
+EXISTENCE_UNCHECKED = "unchecked"
+
+# The states that mean the route is there. A refusal and a rejected request are
+# both answers: the path exists and it kept us out, which is a better target
+# than a page nobody guarded.
+EXISTS = (EXISTENCE_ANSWERED, EXISTENCE_REDIRECTED, EXISTENCE_REFUSED, EXISTENCE_REJECTED)
+
+# A redirect that lands on one of these went to a sign-in door, which is worth
+# saying in words rather than leaving as a URL.
+LOGIN_MARKERS = (
+    "login", "log-in", "signin", "sign-in", "sign_in", "sso", "auth",
+    "session", "register", "signup", "sign-up", "account/verify",
+)
 
 # A path literal in a quoted string, with any query string the code wrote with it.
 PATH_RE = re.compile(
@@ -60,6 +95,10 @@ NOISE_EXTENSIONS = (
     ".ttf", ".eot", ".map", ".webp", ".avif", ".mp4", ".webm", ".mp3", ".pdf",
     ".bmp", ".tiff", ".otf",
 )
+
+# Files, not routes. Asking a bundle or a stylesheet whether it answers says
+# nothing about the application, and it is not what the existence check is for.
+STATIC_EXTENSIONS = NOISE_EXTENSIONS + (".js", ".mjs", ".json", ".xml", ".txt", ".csv")
 
 NOISE_FRAGMENTS = (
     "/node_modules/",
@@ -485,9 +524,11 @@ def extract(
     that refuses us produces a blocked outcome with the reason, not an empty
     endpoint list.
 
-    An entry is "confirmed" only when this run fetched that exact URL and it
-    answered: the page itself and the bundles that were read. Everything else is
-    "referenced", which is a string in a file, not a route that was called.
+    An entry is "confirmed" only when this run saw that exact URL answer: the
+    page itself, the bundles that were read, and any candidate path the
+    existence check in confirm_paths asked about and got an answer from.
+    Everything else is "referenced", which is a string in a file, not a route
+    that was called.
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -664,6 +705,7 @@ def extract(
         )
         key = str(entry.get("value") or "").rstrip("/")
         entry["state"] = "confirmed" if key in fetched else "referenced"
+        entry["existence"] = EXISTENCE_ANSWERED if key in fetched else EXISTENCE_UNCHECKED
         entry["parameter_count"] = len(entry.get("parameters") or [])
 
     step_state = states.rollup(outcomes)
@@ -689,4 +731,247 @@ def extract(
         "sentence": sentence,
         "page_url": page_url,
         "duration_ms": int((time.monotonic() - started) * 1000),
+    }
+
+
+# --------------------------------------------------------------------------
+# does the path answer
+# --------------------------------------------------------------------------
+# One GET per candidate path. Not a test: nothing is varied, no payload is sent,
+# no query string is added, and the answer is recorded as a fact about the route
+# rather than as a finding. A path that answers and a path that 404s are both
+# useful, and they are kept apart.
+def route_candidates(
+    step: Dict[str, Any],
+    host: str,
+    limit: int = DEFAULT_ROUTE_CHECKS,
+    priority: Optional[Sequence[str]] = None,
+) -> Tuple[List[Dict[str, Any]], int]:
+    """The paths worth asking about, and how many were left over the cap.
+
+    Only paths on the host this run was authorised for are candidates. A path on
+    another host under the apex is a different asset with its own scope entry,
+    and the chain has no authority to ask it anything, so it stays referenced.
+    Only GET is a candidate: asking a POST route with no body establishes
+    nothing and is a request nobody approved.
+    """
+    wanted = max(0, min(int(limit), MAX_ROUTE_CHECKS))
+    # A path the plan already wants to test is asked about before one it has no
+    # use for: the cap is small, and spending it on a numeric path out of a
+    # bundle leaves the entry that would actually be worked on unconfirmed.
+    order = {value: index for index, value in enumerate(priority or [])}
+    target = (host or "").strip().lower().rstrip(".")
+    seen: Set[str] = set()
+    eligible: List[Dict[str, Any]] = []
+    for entry in step.get("endpoints") or []:
+        value = str(entry.get("value") or "")
+        if not value:
+            continue
+        if (entry.get("method") or "GET").upper() != "GET":
+            continue
+        if entry.get("state") == "confirmed":
+            continue
+        if entry.get("existence") not in (None, EXISTENCE_UNCHECKED):
+            continue
+        if (entry.get("host") or "").strip().lower().rstrip(".") != target:
+            continue
+        if _is_noise(value):
+            continue
+        if any(token in value for token in ("{", "}", "$", "<", ">", "*", "?")):
+            continue
+        path = urlsplit(value).path if is_absolute_url(value) else value.split("?")[0]
+        if not path or path in seen:
+            continue
+        if path.lower().endswith(STATIC_EXTENSIONS):
+            continue
+        seen.add(path)
+        eligible.append(entry)
+    eligible.sort(
+        key=lambda item: (
+            order.get(item.get("value"), len(order)),
+            0 if item.get("parameters") else 1,
+            KIND_ORDER.get(item.get("kind"), 9),
+            len(item.get("value") or ""),
+            item.get("value") or "",
+        )
+    )
+    return eligible[:wanted], max(0, len(eligible) - wanted)
+
+
+def _existence_of(status: Optional[int], answer: Any) -> str:
+    """What one answer says about the route, from the status and the shape.
+
+    A challenge page served with a 200 is the edge answering, not the route, and
+    calling that "answered" would be the same mistake as calling a blocked scan
+    clean. It is a refusal: something exists there and it kept us out.
+    """
+    if status is None:
+        return EXISTENCE_UNREACHABLE
+    if getattr(answer, "state", "") == states.BLOCKED and 200 <= status < 300:
+        return EXISTENCE_REFUSED
+    if 200 <= status < 300:
+        return EXISTENCE_ANSWERED
+    if 300 <= status < 400:
+        return EXISTENCE_REDIRECTED
+    if status in (401, 403, 407, 429):
+        return EXISTENCE_REFUSED
+    if status in (404, 410):
+        return EXISTENCE_NOT_FOUND
+    if 400 <= status < 500:
+        return EXISTENCE_REJECTED
+    return EXISTENCE_UNREACHABLE
+
+
+def check_route(
+    url: str,
+    *,
+    timeout: float = 12,
+    fetcher: Any = None,
+) -> Dict[str, Any]:
+    """One GET, recorded as the status, where it points and what it serves.
+
+    Redirects are not followed: the 3xx and its Location header are the fact, and
+    following it would be a second request. The final URL and content type are
+    kept as well, because they are what a reader checks the status against.
+    """
+    import time as _time
+
+    fetch = fetcher or http.fetch
+    began = _time.monotonic()
+    answer = fetch(
+        url,
+        timeout=timeout,
+        expect="html",
+        retries=0,
+        max_bytes=ROUTE_MAX_BYTES,
+        headers=_browser_headers(),
+        allow_redirects=False,
+    )
+    status = getattr(answer, "status", None)
+    headers = {str(k).lower(): str(v) for k, v in (getattr(answer, "headers", None) or {}).items()}
+    location = headers.get("location") or ""
+    content_type = (headers.get("content-type") or "").split(";")[0].strip().lower()
+    existence = _existence_of(status, answer)
+
+    landing = ""
+    if location:
+        target = urlsplit(urljoin(url, location))
+        landing = "login" if any(marker in (target.path or "").lower() for marker in LOGIN_MARKERS) else "other page"
+    return {
+        "requested_url": url,
+        "state": existence,
+        "status": status,
+        "location": location,
+        "lands_on": landing,
+        "final_url": getattr(answer, "final_url", "") or url,
+        "content_type": content_type,
+        "detail": getattr(answer, "detail", "") or "",
+        "duration_ms": int((_time.monotonic() - began) * 1000),
+    }
+
+
+def _route_sentence(checks: Dict[str, int], attempted: int, over_cap: int) -> str:
+    """What the checks established, in one sentence, with every count in it."""
+    if not attempted:
+        return "No candidate path was asked for, so none of them is confirmed."
+    parts = []
+    if checks.get(EXISTENCE_ANSWERED):
+        parts.append("%d answered" % checks[EXISTENCE_ANSWERED])
+    if checks.get(EXISTENCE_REDIRECTED):
+        parts.append("%d redirected" % checks[EXISTENCE_REDIRECTED])
+    if checks.get(EXISTENCE_REFUSED):
+        parts.append("%d refused the request" % checks[EXISTENCE_REFUSED])
+    if checks.get(EXISTENCE_REJECTED):
+        parts.append("%d rejected it" % checks[EXISTENCE_REJECTED])
+    if checks.get(EXISTENCE_NOT_FOUND):
+        parts.append("%d came back 404" % checks[EXISTENCE_NOT_FOUND])
+    if checks.get(EXISTENCE_UNREACHABLE):
+        parts.append("%d never answered" % checks[EXISTENCE_UNREACHABLE])
+    sentence = "%d candidate path(s) were asked for once each, with no payload: %s." % (
+        attempted,
+        ", ".join(parts) if parts else "and none of them said anything",
+    )
+    if over_cap:
+        sentence += " %d more were left unasked, over this run's cap." % over_cap
+    return sentence
+
+
+def confirm_paths(
+    step: Dict[str, Any],
+    *,
+    host: str,
+    limit: int = DEFAULT_ROUTE_CHECKS,
+    delay: float = DEFAULT_ROUTE_DELAY,
+    timeout: float = 12,
+    fetcher: Any = None,
+    sleeper: Any = None,
+    priority: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Ask each candidate path once and write what came back onto the entry.
+
+    The sleep between requests is the politeness the policy asks for, and it is
+    paid before the request rather than after, so a run that stops at the cap
+    never sends one request more than the cap allows.
+    """
+    import time as _time
+
+    wait = sleeper or _time.sleep
+    began = _time.monotonic()
+    candidates, over_cap = route_candidates(step, host, limit=limit, priority=priority)
+    counts: Dict[str, int] = {}
+    checked: List[Dict[str, Any]] = []
+    for index, entry in enumerate(candidates):
+        if index and delay > 0:
+            wait(delay)
+        value = str(entry.get("value") or "")
+        url = value if is_absolute_url(value) else _home_url(host).rstrip("/") + (
+            value if value.startswith("/") else "/" + value
+        )
+        result = check_route(url, timeout=timeout, fetcher=fetcher)
+        entry["existence"] = result["state"]
+        entry["route"] = result
+        # "Confirmed" means this run saw the route answer, and a redirect or a
+        # refusal is an answer: the path is there and it did something. A 404 is
+        # not, and it keeps the entry referenced rather than promoting it.
+        if result["state"] in EXISTS:
+            entry["state"] = "confirmed"
+        counts[result["state"]] = counts.get(result["state"], 0) + 1
+        checked.append({"endpoint": value, **result})
+    return {
+        "state": "checked" if candidates else "not_checked",
+        "reason": None if candidates else "no_candidate_path",
+        "sentence": _route_sentence(counts, len(candidates), over_cap),
+        "attempted": len(candidates),
+        "cap": max(0, min(int(limit), MAX_ROUTE_CHECKS)),
+        "over_cap": over_cap,
+        "delay_seconds": delay,
+        "answered": counts.get(EXISTENCE_ANSWERED, 0),
+        "redirected": counts.get(EXISTENCE_REDIRECTED, 0),
+        "refused": counts.get(EXISTENCE_REFUSED, 0),
+        "rejected": counts.get(EXISTENCE_REJECTED, 0),
+        "not_found": counts.get(EXISTENCE_NOT_FOUND, 0),
+        "could_not_ask": counts.get(EXISTENCE_UNREACHABLE, 0),
+        "results": checked,
+        "duration_ms": int((_time.monotonic() - began) * 1000),
+    }
+
+
+def no_route_checks(reason: str, sentence: str = "") -> Dict[str, Any]:
+    """The route check did not run, and the report says why rather than nothing."""
+    return {
+        "state": "not_checked",
+        "reason": reason,
+        "sentence": sentence or "No candidate path was asked for.",
+        "attempted": 0,
+        "cap": 0,
+        "over_cap": 0,
+        "delay_seconds": 0,
+        "answered": 0,
+        "redirected": 0,
+        "refused": 0,
+        "rejected": 0,
+        "not_found": 0,
+        "could_not_ask": 0,
+        "results": [],
+        "duration_ms": 0,
     }
