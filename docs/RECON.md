@@ -59,6 +59,39 @@ and another did not, and the step sentence says the result is incomplete.
    ipinfo, in that order, none of which needs a key. iptoasn is not used: it
    serves a multi-megabyte full-table dump per lookup.
 
+## From endpoints to a test plan
+
+`report["test_plan"]` turns the endpoints step into an ordered list of tests
+somebody could run, rather than a list of URLs. Each entry is one endpoint plus
+one parameter:
+
+```
+{rank, endpoint, method, parameter, parameter_in, parameter_confidence,
+ endpoint_state, shape, tool, check, reason}
+```
+
+`parameter_in` is where the parameter lives: `query`, `path`, `form`, `json` or
+`none`. `parameter_confidence` is `observed` when the site itself showed the
+name (a query string it linked, a form field it rendered, a body key in a
+bundle) and `inferred` when the name came from the path shape - a segment under
+`/users/` looks like an id, so `id` is proposed, and the entry says so.
+`endpoint_state` is `confirmed` only when this run fetched that exact URL, and
+`referenced` for anything read out of a bundle or a link, because a path in a
+minified file is a reference and not a route that answers.
+
+The shape of the value decides the tool: a parameter whose name or sample value
+is a URL is routed to the open-redirect tools, an identifier to the injection
+and traversal tools, a token to the auth checks, and so on. Where no tool in
+the catalogue can test a parameter, the entry is not planned as actionable - it
+lands in `test_plan["untestable"]` with the reason, and the counts are in
+`untestable_total`. Third-party hosts, tracking parameters (`utm_*`, `fbclid`,
+`gclid`) and static assets with a query string are left out the same way, and
+`third_party_endpoints` says how many were dropped.
+
+Nothing in the plan requests a candidate path: asking would be a test, and the
+gate owns tests. So `confirmed_endpoints` only ever counts the page URL and the
+bundles that were actually fetched.
+
 ## The edge
 
 `edge.edge_only` is true only when something says so: a header the edge sets

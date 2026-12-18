@@ -5,7 +5,8 @@ One call, five steps, one report:
 
     1  subdomains   certificate transparency and host indexes, several sources
     2  dns          A, AAAA, CNAME, MX, TXT and NS, and the edge a host sits in
-    3  endpoints    paths, hosts and API endpoints from the HTML and the bundles
+    3  endpoints    paths, hosts, API endpoints and the parameters they take, from
+                    the HTML and the bundles
     4  fingerprint  technology, with the version when the site discloses it
     5  asn          the network each address is announced by
 
@@ -14,9 +15,11 @@ say "the provider refused", "the provider was never reached" and "the provider
 answered and there was nothing" as three different things. Nothing here reports
 success for work it did not do.
 
-The report also carries the tools worth running next, and the ones that cannot
-say anything about an edge-fronted host, because a port scan of a Cloudflare
-address reports on Cloudflare.
+The report also carries two things a researcher acts on: the tools worth running
+and the ones that cannot say anything about an edge-fronted host, because a port
+scan of a Cloudflare address reports on Cloudflare; and a test plan that turns
+each endpoint and parameter into the tool that can test it, with the check and
+the reason, ordered by what is most likely to pay.
 
 This module runs nothing and grants nothing. app.py runs the gate and the
 tools; this produces the picture the gate and the researcher work from.
@@ -383,6 +386,7 @@ def run(
                 endpoints_step,
                 {
                     "count": endpoints_step.get("count", 0),
+                    "with_parameters": endpoints_step.get("with_parameters", 0),
                     "page_url": endpoints_step.get("page_url", ""),
                     "endpoints": endpoints_step.get("endpoints") or [],
                 },
@@ -407,6 +411,13 @@ def run(
 
     report["edge"] = _edge_for(dns_step.get("hosts") or [], by_address, page, target_host)
     report["what_to_test"] = whattotest.plan(report, tools, asset_types)
+    report["test_plan"] = whattotest.test_plan(
+        report["steps"]["endpoints"],
+        tools,
+        report["edge"],
+        host=target_host,
+        apex=apex,
+    )
     report["sources"] = _ledger(report)
     report["summary"] = _summary(report)
     report["findings"] = to_findings(report)
@@ -445,6 +456,9 @@ def _summary(report: Dict[str, Any]) -> Dict[str, Any]:
         "hosts_found": (steps.get("subdomains") or {}).get("count", 0),
         "hosts_resolved": (steps.get("dns") or {}).get("count", 0),
         "endpoints_found": (steps.get("endpoints") or {}).get("count", 0),
+        "endpoints_with_parameters": (steps.get("endpoints") or {}).get("with_parameters", 0),
+        "planned_tests": (report.get("test_plan") or {}).get("total_entries", 0),
+        "untestable_endpoints": (report.get("test_plan") or {}).get("untestable_total", 0),
         "technologies_found": len((steps.get("fingerprint") or {}).get("technologies") or []),
         "networks_found": len((steps.get("asn") or {}).get("records") or []),
         "edge_only": bool((report.get("edge") or {}).get("edge_only")),
@@ -750,6 +764,51 @@ def to_findings(report: Dict[str, Any]) -> List[Dict[str, Any]]:
                 impact="A direct address for an in-scope host, where a check describes the "
                 "host rather than a provider's edge.",
                 source_ids=["dns"],
+            )
+        )
+
+    plan = report.get("test_plan") or {}
+    if plan.get("entries"):
+        top = plan["entries"][:4]
+        findings.append(
+            _finding(
+                report,
+                kind="test_plan",
+                detail="%d planned test(s)" % plan.get("total_entries", 0),
+                title="%d endpoint parameter(s) ready to test on %s"
+                % (plan.get("total_entries", 0), host),
+                severity="info",
+                confidence="firm",
+                checked="the HTML and the JavaScript bundles were read for paths and the "
+                "parameters they take, and each was routed to the tool that can test it",
+                why_it_matters="This is where recon stops being a list and becomes a test: each "
+                "row names an endpoint, a method, a parameter and the check it invites. A row "
+                "built on a referenced path or an inferred name is a lead, and the row says which.",
+                remediation="Nothing to fix. Run the named tool against the named endpoint.",
+                evidence=[
+                    {
+                        "kind": "path",
+                        "label": "%s %s" % (item.get("method"), item.get("endpoint")),
+                        "excerpt": "parameter %s (%s, %s) -> %s: %s"
+                        % (
+                            item.get("parameter") or "none",
+                            item.get("parameter_in"),
+                            item.get("parameter_confidence"),
+                            item.get("tool_id"),
+                            item.get("check"),
+                        ),
+                    }
+                    for item in top
+                ],
+                summary="%d of %d endpoint(s) carry a parameter, and %d of the planned tests rest "
+                "on a path that was only referenced rather than fetched."
+                % (
+                    (steps.get("endpoints") or {}).get("with_parameters", 0),
+                    (steps.get("endpoints") or {}).get("count", 0),
+                    plan.get("total_entries", 0) - plan.get("confirmed_endpoints", 0),
+                ),
+                impact="A ranked list of requests to make, each with the tool and the check.",
+                source_ids=["endpoints"],
             )
         )
 

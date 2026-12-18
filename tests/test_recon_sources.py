@@ -830,3 +830,215 @@ def test_a_refusal_is_the_reason_that_fits_the_tool(registry):
     assert "UDP" in refused["snmp_community_tester"]
     assert "edge address" in refused["port_scanner_v41_final"]
     assert refused["snmp_community_tester"] != refused["port_scanner_v41_final"]
+
+
+# ------------------------------------------- endpoints become testable targets
+def _endpoint(value, kind="path", method="GET", parameters=None, state="referenced",
+              source_url="https://h.example/app.js"):
+    return {
+        "value": value,
+        "kind": kind,
+        "method": method,
+        "source_url": source_url,
+        "state": state,
+        "parameters": parameters or [],
+    }
+
+
+def _param(name, where="query", confidence="observed"):
+    return {"name": name, "in": where, "confidence": confidence, "source": "test"}
+
+
+def test_a_form_gives_up_its_fields():
+    body = (
+        '<form action="/login" method="post">'
+        '<input type="hidden" name="csrf_token" value="x">'
+        '<input name="email"><input name="password" type="password">'
+        "</form>"
+    )
+    found = endpoints.forms(body, "https://h.example/")
+    assert len(found) == 1
+    form = found[0]
+    assert form["value"] == "/login"
+    assert form["method"] == "POST"
+    assert [item["name"] for item in form["parameters"]] == ["csrf_token", "email", "password"]
+    assert all(item["confidence"] == "observed" for item in form["parameters"])
+
+
+def test_a_json_body_key_is_read_as_a_parameter():
+    body = 'fetch("/api/v1/orders", {method: "POST", body: JSON.stringify({order_id: 1, note: "x"})})'
+    found = endpoints.from_bundle(body, "https://h.example/app.js", "h.example")
+    entry = next(item for item in found if item["value"] == "/api/v1/orders")
+    assert entry["method"] == "POST"
+    names = {(item["name"], item["in"]) for item in entry["parameters"]}
+    assert ("order_id", "body") in names
+    assert ("note", "body") in names
+
+
+def test_a_path_segment_standing_for_an_id_is_inferred_not_observed():
+    found = endpoints.path_parameters("/api/v1/users/{id}/orders")
+    assert found[0]["name"] == "id"
+    assert found[0]["in"] == "path"
+    assert found[0]["confidence"] == "inferred"
+    # A bare number names nothing, so it is reported by position, not invented.
+    bare = endpoints.path_parameters("/api/v1/users/42")
+    assert bare[0]["name"] == "segment4"
+    assert bare[0]["confidence"] == "inferred"
+
+
+def test_two_links_to_one_path_are_one_endpoint_with_two_parameters():
+    entries = endpoints._dedupe(
+        [
+            {"value": "/contact?campaign=a", "kind": "path", "source_url": "u1", "method": "GET",
+             "parameters": endpoints.query_parameters("/contact?campaign=a")},
+            {"value": "/contact?campaign=b&from_nav=1", "kind": "path", "source_url": "u2",
+             "method": "GET",
+             "parameters": endpoints.query_parameters("/contact?campaign=b&from_nav=1")},
+        ]
+    )
+    assert len(entries) == 1
+    assert entries[0]["value"] == "/contact"
+    assert [item["name"] for item in entries[0]["parameters"]] == ["campaign", "from_nav"]
+
+
+def _plan_step(*endpoints_found):
+    return {"endpoints": list(endpoints_found), "count": len(endpoints_found), "state": "answered"}
+
+
+def _routing_tools():
+    return _registry_tools() + [
+        {"id": "idor_test", "name": "IDOR", "category": "API"},
+        {"id": "csrf_tester_token_presence_token_validat", "name": "CSRF", "category": "Web"},
+        {"id": "ssrf_v7", "name": "SSRF", "category": "Web"},
+        {"id": "open_redirect_advanced_30_bypass_payload", "name": "Redirect", "category": "Web"},
+        {"id": "xss_reflected", "name": "XSS", "category": "Web"},
+        {"id": "rest_api_fuzzer_endpoint_discovery_metho", "name": "REST", "category": "API"},
+        {"id": "gql_assessor", "name": "GraphQL", "category": "Web"},
+        {"id": "sqli", "name": "SQLi", "category": "Web"},
+        {"id": "bypass_403", "name": "403", "category": "Web"},
+        {"id": "open_redirect", "name": "Redirect plain", "category": "Web"},
+    ]
+
+
+def test_the_plan_routes_each_shape_to_the_tool_that_tests_it():
+    step = _plan_step(
+        _endpoint("/api/users", "api_endpoint", "GET", [_param("id")]),
+        _endpoint("/login", "form", "POST", [_param("csrf_token", "body")]),
+        _endpoint("/api/fetch", "api_endpoint", "GET", [_param("url")]),
+        _endpoint("/auth", "api_endpoint", "GET", [_param("redirect_uri")]),
+        _endpoint("/search", "api_endpoint", "GET", [_param("q")]),
+    )
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": True}, host="h.example", apex="h.example"
+    )
+    routed = {(item["endpoint"], item["parameter"]): item["tool_id"] for item in result["entries"]}
+    assert routed[("/api/users", "id")] == "idor_test"
+    assert routed[("/login", "csrf_token")] == "csrf_tester_token_presence_token_validat"
+    assert routed[("/api/fetch", "url")] == "ssrf_v7"
+    assert routed[("/auth", "redirect_uri")] == "open_redirect_advanced_30_bypass_payload"
+    assert routed[("/search", "q")] == "xss_reflected"
+    for item in result["entries"]:
+        assert item["check"] and item["why"]
+
+
+def test_an_endpoint_on_another_host_is_never_offered():
+    step = _plan_step(
+        _endpoint("https://www.googletagmanager.com/gtm.js", "url", "GET", [_param("id")]),
+        _endpoint("https://slack.com/login", "api_endpoint", "GET", [_param("next")]),
+    )
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": True}, host="slack.com", apex="slack.com"
+    )
+    offered = [item["endpoint"] for item in result["entries"]]
+    assert all("googletagmanager" not in value for value in offered)
+    assert result["third_party_endpoints"] == 1
+
+
+def test_an_endpoint_nothing_can_test_is_named_as_untestable():
+    step = _plan_step(_endpoint("/pricing", "path", "GET", []))
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": True}, host="h.example", apex="h.example"
+    )
+    assert result["entries"] == []
+    assert result["untestable_total"] == 1
+    assert "no parameter" in result["untestable"][0]["why_not"]
+
+
+def test_a_json_body_key_nothing_can_send_is_untestable():
+    step = _plan_step(_endpoint("/api/orders", "api_endpoint", "POST", [_param("note", "body")]))
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": True}, host="h.example", apex="h.example"
+    )
+    assert result["entries"] == []
+    assert "JSON body" in result["untestable"][0]["why_not"]
+
+
+def test_a_tracking_parameter_is_not_offered_as_a_test():
+    step = _plan_step(_endpoint("/pricing", "path", "GET", [_param("_gl"), _param("utm_source")]))
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": True}, host="h.example", apex="h.example"
+    )
+    assert result["entries"] == []
+    assert all("tracking" in item["why_not"] for item in result["untestable"])
+
+
+def test_the_plan_says_which_endpoints_answered_and_which_were_referenced():
+    step = _plan_step(
+        _endpoint("/a", "api_endpoint", "GET", [_param("q")], state="confirmed"),
+        _endpoint("/b", "api_endpoint", "GET", [_param("q")], state="referenced"),
+    )
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": False}, host="h.example", apex="h.example"
+    )
+    states = {item["endpoint"]: item["endpoint_state"] for item in result["entries"]}
+    assert states == {"/a": "confirmed", "/b": "referenced"}
+    assert any("only referenced" in note for note in result["notes"])
+
+
+def test_the_plan_puts_a_confirmed_endpoint_before_a_referenced_one():
+    step = _plan_step(
+        _endpoint("/referenced", "path", "GET", [_param("q")], state="referenced"),
+        _endpoint("/confirmed", "path", "GET", [_param("q")], state="confirmed"),
+    )
+    result = whattotest.test_plan(
+        step, _routing_tools(), {"edge_only": False}, host="h.example", apex="h.example"
+    )
+    assert result["entries"][0]["endpoint"] == "/confirmed"
+    assert [item["rank"] for item in result["entries"]] == [1, 2]
+
+
+def test_the_endpoint_step_still_carries_what_the_page_reads(monkeypatch):
+    """The report shape stays backwards compatible: value, kind, source_url and
+    host on every endpoint, and a state and sentence on the step."""
+    page = http.Answer(
+        url="https://h.example/",
+        state=states.ANSWERED,
+        status=200,
+        body='<form action="/login" method="post"><input name="user"></form>'
+        '<script src="/app.js"></script><a href="/api/v2/users?id=1">u</a>',
+        headers={"content-type": "text/html"},
+        final_url="https://h.example/",
+    )
+    bundle = http.Answer(
+        url="https://h.example/app.js",
+        state=states.ANSWERED,
+        status=200,
+        body='fetch("/api/v3/orders?limit=10")',
+        headers={"content-type": "application/javascript"},
+        final_url="https://h.example/app.js",
+    )
+
+    def fake_fetch(url, **kwargs):
+        return bundle if url.endswith(".js") else page
+
+    monkeypatch.setattr(endpoints.http, "fetch", fake_fetch)
+    result = endpoints.extract("h.example")
+    assert result["state"] == states.ANSWERED
+    assert result["sentence"]
+    assert result["with_parameters"] >= 2
+    for entry in result["endpoints"]:
+        assert {"value", "kind", "source_url", "host", "method", "parameters", "state"} <= set(entry)
+    by_value = {entry["value"]: entry for entry in result["endpoints"]}
+    assert by_value["/login"]["method"] == "POST"
+    assert [item["name"] for item in by_value["/login"]["parameters"]] == ["user"]
+    assert by_value["/api/v2/users"]["parameters"][0]["name"] == "id"

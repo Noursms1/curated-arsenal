@@ -501,3 +501,386 @@ def plan(
         "edge_only": edge_only,
         "providers": providers,
     }
+
+
+# --------------------------------------------------------------------------
+# From an endpoint to a test
+# --------------------------------------------------------------------------
+# The shape a parameter has, judged from its name and where it sits. This is a
+# guess about a name, and every entry built from it says so.
+IDENTIFIER_NAMES = frozenset(
+    {
+        "id", "ids", "uuid", "guid", "uid", "key", "ref", "slug", "number", "no",
+        "user", "userid", "user_id", "account", "account_id", "customer", "customer_id",
+        "order", "order_id", "invoice", "invoice_id", "ticket", "ticket_id", "post",
+        "post_id", "comment", "comment_id", "file", "file_id", "doc", "doc_id",
+        "project", "project_id", "item", "item_id", "product", "product_id", "member",
+        "member_id", "org", "org_id", "tenant", "tenant_id", "group", "group_id",
+    }
+)
+
+REDIRECT_NAMES = frozenset(
+    {
+        "next", "redirect", "redirect_uri", "redirect_url", "return", "return_to",
+        "returnurl", "returnto", "callback", "continue", "goto", "dest", "destination",
+        "target", "r", "u", "to",
+    }
+)
+
+URL_NAMES = frozenset(
+    {
+        "url", "uri", "link", "href", "src", "source", "host", "domain", "endpoint",
+        "webhook", "feed", "image", "img", "avatar", "proxy", "path", "remote",
+        "load", "fetch", "site", "origin", "service",
+    }
+)
+
+TOKEN_NAMES = frozenset(
+    {"token", "csrf", "csrf_token", "_token", "authenticity_token", "nonce", "state", "xsrf"}
+)
+
+# Shape -> the capabilities that can test it, most likely to pay first.
+SHAPE_ROUTES: Dict[str, tuple] = {
+    "identifier": ("idor", "bypass_403"),
+    "redirect": ("redirect",),
+    "url": ("ssrf",),
+    "token": ("csrf",),
+    "text": ("xss", "sqli"),
+}
+
+SHAPE_CHECKS = {
+    "identifier": "object-level access control: whether another object's id answers for you",
+    "redirect": "open redirect: whether the value can send the browser to a host you choose",
+    "url": "server-side request forgery: whether the server fetches the URL you supply",
+    "token": "CSRF: whether the token is present and whether the server rejects a request without it",
+    "text": "injection: whether the value reaches the page unescaped or reaches a query",
+}
+
+# Why a parameter of a given shape is worth the request, in a sentence.
+SHAPE_WHY = {
+    "identifier": "an identifier in a request is the classic object-level access-control test: "
+    "the value names someone else's object, and the question is whether the server checks whose it is",
+    "redirect": "a parameter that decides where the browser goes next is the whole open-redirect "
+    "question, and it is answered in one request",
+    "url": "a parameter the server fetches is the whole SSRF question: the server makes the request, "
+    "not the browser",
+    "token": "a form that carries a token is one the server may or may not validate, and that is "
+    "a single request to find out",
+    "text": "a parameter that comes back in the response is the shortest path to a reflected "
+    "injection, and it costs one request",
+}
+
+# Parameters that exist to identify a campaign or a click, not to be parsed by
+# the application. Naming one as a test target wastes a request.
+TRACKING_NAMES = frozenset(
+    {
+        "_gl", "_ga", "_gac", "gclid", "dclid", "fbclid", "msclkid", "yclid", "twclid",
+        "mc_cid", "mc_eid", "igshid", "ref_src", "vero_id", "oly_enc_id", "oly_anon_id",
+        "s_kwcid", "ef_id", "wickedid", "_hsenc", "_hsmi", "mkt_tok", "spm", "scm",
+    }
+)
+
+PLAN_LIMIT = 25
+
+
+def shape_of(name: str, where: str) -> str:
+    """What kind of value this parameter carries, from its name and its place."""
+    low = (name or "").strip().lower()
+    if low in IDENTIFIER_NAMES or low.endswith("_id") or (low.endswith("id") and len(low) > 3):
+        return "identifier"
+    if low in REDIRECT_NAMES:
+        return "redirect"
+    if low in URL_NAMES or low.endswith("_url") or low.endswith("_uri"):
+        return "url"
+    if low in TOKEN_NAMES:
+        return "token"
+    if where == "path":
+        return "identifier"
+    return "text"
+
+
+def _route(by_id: Dict[str, Dict[str, Any]], capability: str) -> Optional[Dict[str, Any]]:
+    spec = CAPABILITIES.get(capability)
+    if not spec:
+        return None
+    for entry in spec["ids"]:
+        tool_id = entry[0] if isinstance(entry, (tuple, list)) else entry
+        tool = _live(by_id, tool_id)
+        if tool is not None:
+            return tool
+    return None
+
+
+def in_scope(value: str, host: str, apex: str) -> bool:
+    """Whether an endpoint's host is the target or under the target's apex.
+
+    An endpoint on googletagmanager or github is a string the page happens to
+    carry. It is not the program's asset, and offering it as a target would send
+    a researcher at somebody else's site.
+    """
+    text = (value or "").strip()
+    if not text.lower().startswith(("http://", "https://", "//")):
+        return True  # a path on the target itself
+    from urllib.parse import urlsplit
+
+    other = (urlsplit(text if not text.startswith("//") else "https:" + text).hostname or "").lower()
+    if not other:
+        return False
+    for known in (host, apex):
+        known = (known or "").strip().lower()
+        if known and (other == known or other.endswith("." + known)):
+            return True
+    return False
+
+
+def _score(entry: Dict[str, Any]) -> int:
+    """How likely this one is to pay, in a number that only orders the list."""
+    score = 0
+    if entry.get("endpoint_state") == "confirmed":
+        score += 50
+    if entry.get("parameter_confidence") == "observed":
+        score += 25
+    if entry.get("shape") in ("identifier", "redirect", "url"):
+        score += 20
+    if entry.get("kind") == "api_endpoint":
+        score += 10
+    if entry.get("method") == "GET":
+        score += 5
+    if entry.get("kind") == "form":
+        score += 5
+    return score
+
+
+def test_plan(
+    endpoints_step: Dict[str, Any],
+    tools: Sequence[Dict[str, Any]],
+    edge: Optional[Dict[str, Any]] = None,
+    limit: int = PLAN_LIMIT,
+    host: str = "",
+    apex: str = "",
+) -> Dict[str, Any]:
+    """A plan, not a tool list: this endpoint, this method, this parameter, this
+    tool, this check, and why.
+
+    Every entry says whether the endpoint was confirmed to answer or only
+    referenced in a file, and whether the parameter was observed in the site's
+    own markup or inferred from a name. An endpoint nothing can test is not
+    dressed up as a target: it goes in `untestable` with the reason.
+    """
+    by_id = _index(tools)
+    edge = edge or {}
+    edge_only = bool(edge.get("edge_only"))
+    endpoints = list(endpoints_step.get("endpoints") or [])
+    entries: List[Dict[str, Any]] = []
+    untestable: List[Dict[str, Any]] = []
+
+    def add(endpoint, parameter, capability, shape, why):
+        tool = _route(by_id, capability)
+        if tool is None:
+            untestable.append(
+                {
+                    "endpoint": endpoint.get("value"),
+                    "method": endpoint.get("method") or "GET",
+                    "parameter": parameter.get("name"),
+                    "why_not": "no live tool in the catalogue serves the %s check" % capability,
+                }
+            )
+            return
+        entries.append(
+            {
+                "endpoint": endpoint.get("value"),
+                "kind": endpoint.get("kind"),
+                "endpoint_state": endpoint.get("state", "referenced"),
+                "method": endpoint.get("method") or "GET",
+                "parameter": parameter.get("name"),
+                "parameter_in": parameter.get("in"),
+                "parameter_source": parameter.get("source"),
+                "parameter_confidence": parameter.get("confidence", "inferred"),
+                "shape": shape,
+                "tool_id": tool["id"],
+                "tool_name": tool.get("name") or tool["id"],
+                "check": SHAPE_CHECKS.get(shape, "the check this tool performs"),
+                "why": why,
+                "source_url": endpoint.get("source_url"),
+                "unaffected_by_edge": capability in EDGE_PROOF,
+            }
+        )
+
+    third_party = 0
+    for endpoint in endpoints:
+        parameters = endpoint.get("parameters") or []
+        kind = endpoint.get("kind")
+        value = str(endpoint.get("value") or "")
+
+        if not in_scope(value, host, apex):
+            third_party += 1
+            if parameters:
+                untestable.append(
+                    {
+                        "endpoint": value,
+                        "method": endpoint.get("method") or "GET",
+                        "parameter": parameters[0].get("name"),
+                        "why_not": "it is on another host, which the program's scope does not "
+                        "cover: it is a string this page carries, not an asset to test",
+                    }
+                )
+            continue
+
+        path_only = value.split("?")[0].lower()
+        if path_only.endswith(".js") or path_only.endswith(".css"):
+            if parameters:
+                untestable.append(
+                    {
+                        "endpoint": value,
+                        "method": endpoint.get("method") or "GET",
+                        "parameter": parameters[0].get("name"),
+                        "why_not": "the query on a static asset is a cache-buster, not an input "
+                        "the application parses",
+                    }
+                )
+            continue
+
+        if kind == "form":
+            # A form is a CSRF question before it is anything else, whatever its
+            # fields are called.
+            carries_token = any(
+                (item.get("name") or "").lower() in TOKEN_NAMES for item in parameters
+            )
+            add(
+                endpoint,
+                {
+                    "name": parameters[0]["name"] if parameters else "form",
+                    "in": "body",
+                    "source": "a form on the page",
+                    "confidence": "observed",
+                },
+                "csrf",
+                "token" if carries_token else "text",
+                "a form is where a CSRF token is either checked or ignored, and the fields it "
+                "carries say which request to send",
+            )
+
+        if "/graphql" in value.lower() or "/gql" in value.lower():
+            add(
+                endpoint,
+                {"name": "query", "in": "body", "source": "the path", "confidence": "observed"},
+                "graphql",
+                "text",
+                "a GraphQL path answers an introspection query, which is the schema in one request",
+            )
+            continue
+
+        if not parameters:
+            if kind == "api_endpoint":
+                add(
+                    endpoint,
+                    {"name": "", "in": "none", "source": "no parameter found",
+                     "confidence": "inferred"},
+                    "rest_api",
+                    "none",
+                    "an API path with no visible parameter still answers for a method, and which "
+                    "methods it allows is the first thing to learn about it",
+                )
+            elif kind in ("path", "url"):
+                untestable.append(
+                    {
+                        "endpoint": value,
+                        "method": endpoint.get("method") or "GET",
+                        "parameter": None,
+                        "why_not": "it names no parameter and is not an API path: nothing in the "
+                        "catalogue tests a bare path, and calling it would only confirm it exists",
+                    }
+                )
+            continue
+
+        for parameter in parameters:
+            name_low = (parameter.get("name") or "").strip().lower()
+            if name_low in TRACKING_NAMES or name_low.startswith("utm_"):
+                untestable.append(
+                    {
+                        "endpoint": value,
+                        "method": endpoint.get("method") or "GET",
+                        "parameter": parameter.get("name"),
+                        "why_not": "a tracking parameter: it identifies a campaign or a click, "
+                        "not an input the application acts on",
+                    }
+                )
+                continue
+            shape = shape_of(name_low, parameter.get("in", "query"))
+            if parameter.get("in") == "body" and shape == "text":
+                untestable.append(
+                    {
+                        "endpoint": value,
+                        "method": endpoint.get("method") or "GET",
+                        "parameter": parameter.get("name"),
+                        "why_not": "a JSON body key: no tool in the catalogue sends a chosen value "
+                        "in a JSON body, so this field has nothing to test it",
+                    }
+                )
+                continue
+            routed = False
+            for capability in SHAPE_ROUTES.get(shape, ()):
+                if capability == "csrf" and parameter.get("in") != "body":
+                    # A token in a query string is not what a CSRF check tests.
+                    continue
+                add(endpoint, parameter, capability, shape, SHAPE_WHY.get(shape, ""))
+                routed = True
+                if capability in ("idor", "xss"):
+                    break  # the first check on this shape is the one to run
+            if not routed:
+                untestable.append(
+                    {
+                        "endpoint": value,
+                        "method": endpoint.get("method") or "GET",
+                        "parameter": parameter.get("name"),
+                        "why_not": "no tool in the catalogue serves the %s check" % shape,
+                    }
+                )
+
+    for entry in entries:
+        entry["rank_score"] = _score(entry)
+    entries.sort(
+        key=lambda item: (-item["rank_score"], item.get("endpoint") or "", item.get("parameter") or "")
+    )
+    total = len(entries)
+    kept = entries[: max(1, int(limit))]
+    for index, entry in enumerate(kept, start=1):
+        entry["rank"] = index
+
+    notes: List[str] = []
+    referenced = sum(1 for item in kept if item["endpoint_state"] != "confirmed")
+    if referenced:
+        notes.append(
+            "%d of the %d entries point at a path that was only referenced in a file, not "
+            "fetched. The first request to it is the one that confirms it exists, and the tool "
+            "records what it got." % (referenced, len(kept))
+        )
+    inferred = sum(1 for item in kept if item["parameter_confidence"] != "observed")
+    if inferred:
+        notes.append(
+            "%d of the %d entries rest on a parameter name that was inferred rather than read "
+            "from the site's own markup." % (inferred, len(kept))
+        )
+    if edge_only:
+        notes.append(
+            "This target is edge-only, so these are application checks that go through the edge. "
+            "A blocked payload means the request never reached the application, and a check that "
+            "reports nothing after being blocked has established nothing."
+        )
+    if third_party:
+        notes.append(
+            "%d endpoint(s) were on another host and were left out: this page carries strings "
+            "for analytics, fonts and CDNs that are not the program's assets." % third_party
+        )
+    if not kept and not untestable:
+        notes.append("No endpoint was found, so there is nothing to plan.")
+    return {
+        "entries": kept,
+        "total_entries": total,
+        "untestable": untestable[:limit],
+        "untestable_total": len(untestable),
+        "notes": notes,
+        "confirmed_endpoints": sum(1 for item in kept if item["endpoint_state"] == "confirmed"),
+        "observed_parameters": sum(1 for item in kept if item["parameter_confidence"] == "observed"),
+        "third_party_endpoints": third_party,
+    }
