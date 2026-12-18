@@ -27,6 +27,16 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 # محاولة تحميل مكتبات اختيارية
 try:
     import requests
@@ -309,6 +319,16 @@ def search_local_dump(file_path, query, max_results=50):
 # ============================================================================
 # 6) Unified Check
 # ============================================================================
+def _mask_query(query, query_type):
+    """A password passed as the query is still a password."""
+    text = str(query or "")
+    if query_type != "password":
+        return text
+    if len(text) <= 6:
+        return text[:1] + "..."
+    return "%s...%s" % (text[:2], text[-2:])
+
+
 def check_leaks(query, query_type="email", local_file=None):
     """الدالة الرئيسية"""
     result = {
@@ -338,7 +358,10 @@ def check_leaks(query, query_type="email", local_file=None):
     # ===== Email =====
     elif query_type == "email":
         if not EMAIL_REGEX.match(query):
-            return {**result, "error": "Invalid email format"}
+            return _contract.not_checked(
+                tool="leak_monitor", target=_mask_query(query, query_type),
+                reason="not an email address, and the query type is email",
+                check="input", results={"sources": {}})
 
         email_result = check_email_hibp(query)
         result["sources"]["hibp_breaches"] = email_result
@@ -381,7 +404,10 @@ def check_leaks(query, query_type="email", local_file=None):
                 result["total_findings"] += lc_result.get("count", 0)
 
     else:
-        return {**result, "error": f"Unknown query_type: {query_type}"}
+        return _contract.not_checked(
+            tool="leak_monitor", target=_mask_query(query, query_type),
+            reason="unknown query type %s" % query_type, check="input",
+            results={"sources": {}})
 
     # ===== Local file =====
     if local_file:
@@ -393,6 +419,70 @@ def check_leaks(query, query_type="email", local_file=None):
             result["available_sources"].append("local_dump")
             if local_result.get("matches_found"):
                 result["total_findings"] += local_result.get("matches_found", 0)
+
+    # ===== Findings =====
+    # The whole result was counts: total_findings was an integer, so a breached
+    # address and a clean one produced the same shape of report and the engine
+    # read nothing.
+    findings = []
+    sources = result["sources"]
+
+    def add(title, severity, why, fix, evidence_label, evidence_text):
+        findings.append(_contract.finding(
+            title=title,
+            severity=severity,
+            kind=evidence_label,
+            detail=evidence_text,
+            checked="queried %s for the %s" % (evidence_label, query_type),
+            evidence_items=[_contract.evidence("response", evidence_label, evidence_text)],
+            why_it_matters=why,
+            remediation=fix,
+        ))
+
+    if query_type == "password":
+        pwned = sources.get("hibp_pwned_passwords") or {}
+        if pwned.get("pwned"):
+            add("Password appears in known breach data", "high",
+                "The password is on a list that is tried against every service.",
+                "Change it everywhere it is used, and use a manager.",
+                "hibp_pwned_passwords",
+                "%s appearance(s) in the breach corpus" % pwned.get("count", "some"))
+    else:
+        breaches = sources.get("hibp_breaches") or {}
+        if breaches.get("pwned"):
+            add("%s appears in %s known breach(es)" % (query_type, breaches.get("count", "?")),
+                "medium",
+                "The address or handle is in breach data, so it is on a list.",
+                "Change reused passwords and turn on two-factor authentication.",
+                "hibp_breaches", "count: %s" % breaches.get("count"))
+        leakcheck = sources.get("leakcheck") or {}
+        if leakcheck.get("found"):
+            add("%s found in the leakcheck index" % query_type, "medium",
+                "The identifier appears in a public leak index.",
+                "Check what was exposed and rotate anything still in use.",
+                "leakcheck", "count: %s" % leakcheck.get("count"))
+
+    local = sources.get("local_dump") or {}
+    if local.get("matches_found"):
+        shown, note = _contract.cap_list(local.get("matches") or [], 10)
+        add("%d match(es) for %s in the local dump" % (local["matches_found"], query_type),
+            "high",
+            "A local dump holding this identifier means it was in the source of that dump.",
+            "Treat everything in the dump as compromised.",
+            "local_dump", "; ".join(str(item) for item in shown) + ((" " + note) if note else ""))
+
+    result["findings"] = findings
+    result["summary"] = ("%s (%s): %d finding(s) from %d available source(s); %d source(s) "
+                         "were not configured." % (
+                             _mask_query(query, query_type), query_type, len(findings),
+                             len(result["available_sources"]),
+                             len(result["missing_sources"])))
+    result["status"] = ("completed" if result["available_sources"] else "not_checked")
+    if result["status"] == "not_checked":
+        result["error"] = ("none of the sources is configured (%s)"
+                           % ", ".join(result["missing_sources"]))
+    # A password typed as the query is a secret; it does not go into the report.
+    result["query"] = _mask_query(query, query_type)
 
     # ===== Risk level =====
     tf = result["total_findings"]
@@ -418,17 +508,35 @@ def check_leaks(query, query_type="email", local_file=None):
 # ============================================================================
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "Usage: leak_monitor.py <query> [type] [local_file]"}))
+        print(json.dumps(_contract.not_checked(
+            tool="leak_monitor", target=None,
+            reason="usage: <query> [type] [local_file]", check="input"), indent=2))
         sys.exit(1)
 
     query = sys.argv[1]
     qtype = sys.argv[2] if len(sys.argv) > 2 else ("password" if len(query) < 20 and "@" not in query else "email")
     local_file = sys.argv[3] if len(sys.argv) > 3 else None
 
-    _log(f"Checking: {qtype} = {query}")
+    _log("Checking: %s = %s" % (qtype, _mask_query(query, qtype)))
     try:
         result = check_leaks(query, qtype, local_file)
-        print(json.dumps(result, indent=2, ensure_ascii=False))
     except Exception as e:
-        print(json.dumps({"error": str(e), "trace": "internal_error"}))
-        sys.exit(1)
+        result = _contract.not_checked(
+            tool="leak_monitor", target=_mask_query(query, qtype),
+            reason="the check stopped: %s" % e, check="run")
+    # The report the engine reads carries findings, diagnostics and a status; the
+    # per-source detail stays in results.
+    payload = _contract.report(
+        tool="leak_monitor",
+        target=result.get("query"),
+        status=result.get("status", "completed"),
+        summary=result.get("summary"),
+        findings=result.get("findings") or [],
+        results=result,
+        diagnostics=[{"check": "source", "message": "%s is not configured" % name}
+                     for name in result.get("missing_sources") or []],
+        error=result.get("error"),
+        extra={"version": "1.0.0"},
+    )
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    sys.exit(0 if payload["status"] == "completed" else 1)

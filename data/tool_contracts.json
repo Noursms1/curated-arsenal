@@ -3553,14 +3553,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "each source's failure is nested in sources.<name>.error",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 11: the result was counts - total_findings was an integer and the per-source dicts held the rest - so a breached address and a clean one produced the same shape of report and the engine read nothing. Each hit is a finding now (a pwned password high, breach and leakcheck hits medium, a local-dump match high) with the source as evidence; the per-source detail stays in results and the unconfigured sources are diagnostics. A run where no source is configured is not_checked rather than 'clean'. A password passed as the query is masked everywhere it appears, including the log line and the report's target.",
    "group": "osint",
    "id": "leak_monitor_v2",
    "inputs": [
@@ -3602,7 +3604,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 2,
-    "stdout_lines": 32,
+    "stdout_lines": 44,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/leak_monitor_v2.py",
