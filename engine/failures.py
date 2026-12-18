@@ -342,6 +342,38 @@ def summary_line(*, findings: List[Dict[str, Any]], status: str = "ok",
     return "No findings: %s ran and reported nothing to submit." % subject
 
 
+def no_findings_line(*, findings: List[Dict[str, Any]],
+                     diagnostics: Optional[List[Dict[str, Any]]] = None,
+                     diagnosis: Optional[Dict[str, Any]] = None,
+                     state: Optional[str] = None,
+                     subject: str = "the tool") -> Optional[str]:
+    """The sentence under an empty finding list, decided by the run's state.
+
+    One function, so the three surfaces cannot disagree: a run that could not
+    complete must never carry the clean sentence, and a run that failed before
+    reporting carries no clean line at all.
+
+    Returns None when there is nothing to add: findings exist (the cards speak),
+    the run failed (the summary is the failure sentence), or no check started
+    (the summary is the state sentence).
+    """
+    if findings:
+        return None
+    if state == "nothing_to_scan":
+        return None
+    category = (diagnosis or {}).get("category") or "none"
+    if category not in ("none", "not_checked"):
+        return None
+    if diagnostics:
+        count = len(diagnostics)
+        return ("No findings. %d check%s could not complete and %s listed above, so this "
+                "is not a clean result." % (
+                    count, "" if count == 1 else "s", "is" if count == 1 else "are"))
+    if category == "not_checked":
+        return None
+    return "No findings: %s ran and reported nothing to submit." % subject
+
+
 def _counts(findings: List[Dict[str, Any]]) -> str:
     total = len(findings or [])
     if not total:

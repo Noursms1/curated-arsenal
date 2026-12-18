@@ -445,6 +445,12 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         findings=payload["findings"], status=status or "ok", diagnosis=diagnosis,
         subject=tool.get("id") or "the tool", diagnostics=payload["diagnostics"],
     )
+    payload["no_findings_line"] = failures.no_findings_line(
+        findings=payload["findings"],
+        diagnostics=payload["diagnostics"],
+        diagnosis=diagnosis,
+        subject=tool.get("id") or "the tool",
+    )
     payload["stdout_lines"] = failures.line_count(result.get("stdout"))
     payload["stderr_lines"] = failures.line_count(result.get("stderr"))
     payload["stderr_errors"] = failures.error_count(result.get("stderr"))
@@ -519,8 +525,14 @@ def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
         if not isinstance(item, dict):
             continue
         for entry in item.get("diagnostics") or []:
-            if isinstance(entry, dict):
-                diagnostics.append(dict(entry, tool_id=item.get("tool_id")))
+            if not isinstance(entry, dict):
+                continue
+            record = dict(entry, tool_id=item.get("tool_id"))
+            # The same failure reported by several tools is one diagnostic, not
+            # a count of tools that could not reach the same source.
+            if not any(existing.get("message") == record.get("message")
+                       for existing in diagnostics):
+                diagnostics.append(record)
         label = "%s (%s)" % (item.get("tool_id") or "tool", item.get("status") or "")
         if item.get("stdout"):
             blocks.append("== %s ==\n%s" % (label, item["stdout"].rstrip()))
@@ -534,6 +546,12 @@ def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
         state=result.get("state"),
         state_message=result.get("message"),
         diagnostics=diagnostics,
+    )
+    result["no_findings_line"] = failures.no_findings_line(
+        findings=found,
+        diagnostics=diagnostics,
+        state=result.get("state"),
+        subject=subject,
     )
     result["raw_output"] = "\n\n".join(blocks)
     result["error_output"] = "\n\n".join(errors)
@@ -1288,6 +1306,7 @@ def api_smart_scan():
             "findings": collected,
             "summary": decorated["summary"],
             "diagnostics": decorated.get("diagnostics") or [],
+            "no_findings_line": decorated.get("no_findings_line"),
             "raw_output": decorated["raw_output"],
             "error_output": decorated["error_output"],
             "stdout_lines": decorated["stdout_lines"],

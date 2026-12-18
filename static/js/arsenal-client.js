@@ -1588,18 +1588,13 @@
                 "Diagnostic: " + (item.message || "")));
         });
 
-        /* 2. the findings */
-        if ((data.findings && data.findings.length) || data.showEmptyFindings) {
-            /* An empty list under a "check did not complete" summary must not
-             * read as a clean scan. */
-            let emptyText = data.emptyText;
-            if (data.diagnostics && data.diagnostics.length) {
-                emptyText = "No findings. The checks that could not complete are listed above, "
-                    + "and they are not counted here.";
-            } else if (data.failed) {
-                emptyText = "No findings: the run failed before it could report one.";
-            }
-            container.appendChild(findingsList(data.findings || [], emptyText));
+        /* 2. the findings. The sentence under an empty list is the server's
+         * decision (failures.no_findings_line), so a run that could not
+         * complete never carries the clean one. No sentence, no line. */
+        if (data.findings && data.findings.length) {
+            container.appendChild(findingsList(data.findings, null));
+        } else if (data.no_findings_line) {
+            container.appendChild(findingsList([], data.no_findings_line));
         }
 
         /* 3. the raw output, collapsed and secondary */

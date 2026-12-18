@@ -318,3 +318,95 @@ def test_a_scan_with_only_diagnostics_says_the_check_did_not_complete(client, au
     assert "not a clean result" in result["summary"]
     assert result["diagnostics"]
     assert "findings" not in result["summary"]
+
+
+# ------------------------- one sentence, decided by state, on every surface
+CLEAN = "No findings: the tools ran and reported nothing to submit."
+
+
+def test_a_clean_run_gets_the_clean_sentence():
+    assert failures.no_findings_line(findings=[], subject="the tools") == CLEAN
+    assert failures.no_findings_line(findings=[], subject="the scan") == \
+        "No findings: the scan ran and reported nothing to submit."
+
+
+def test_a_run_with_diagnostics_never_gets_the_clean_sentence():
+    line = failures.no_findings_line(
+        findings=[], diagnostics=[{"message": "DNS failed"}])
+    assert line == ("No findings. 1 check could not complete and is listed above, "
+                    "so this is not a clean result.")
+    two = failures.no_findings_line(
+        findings=[], diagnostics=[{"message": "a"}, {"message": "b"}])
+    assert two == ("No findings. 2 checks could not complete and are listed above, "
+                   "so this is not a clean result.")
+    assert CLEAN not in (line or "")
+
+
+def test_a_failed_run_gets_no_clean_line_at_all():
+    diagnosis = failures.diagnose(tool={"id": "t"}, status="timeout", timeout_seconds=60)
+    assert failures.no_findings_line(findings=[], diagnosis=diagnosis) is None
+    assert failures.no_findings_line(
+        findings=[], diagnosis={"category": "missing_dependency"}) is None
+
+
+def test_a_run_that_never_started_a_check_gets_no_clean_line():
+    assert failures.no_findings_line(findings=[], state="nothing_to_scan") is None
+
+
+def test_findings_present_means_no_sentence():
+    assert failures.no_findings_line(findings=[{"severity": "high"}]) is None
+
+
+def test_the_combination_he_saw_cannot_happen(client, auth, monkeypatch):
+    """A completed run with diagnostics and no findings, end to end."""
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 2,
+                "stdout": json.dumps({"findings": [
+                    {"title": "DNS failed: [Errno -2] Name or service not known"},
+                    {"title": "S3 bucket check error: unknown"},
+                ]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/smart_scan",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    body = response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["findings"] == []
+    assert result["diagnostics"]
+    assert result["no_findings_line"] == (
+        "No findings. 2 checks could not complete and are listed above, "
+        "so this is not a clean result.")
+    assert CLEAN not in body
+    assert result["summary"].startswith("The check did not complete:")
+
+
+def test_a_clean_scan_still_says_the_clean_sentence(client, auth, monkeypatch):
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": []})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/smart_scan",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    result = response.get_json()["result"]
+    assert result["no_findings_line"] == "No findings: the scan ran and reported nothing to submit."
+
+
+def test_no_surface_carries_a_clean_sentence_of_its_own():
+    """The sentence is the server's decision; the pages must not re-bake it."""
+    for path in ("templates/index.html", "templates/tool_detail.html",
+                 "static/js/arsenal-client.js"):
+        text = open(path, encoding="utf-8").read()
+        assert "reported nothing to submit" not in text, path
+        assert "no_findings_line" in text or path.endswith("arsenal-client.js"), path

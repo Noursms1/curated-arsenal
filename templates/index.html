@@ -195,8 +195,8 @@
                     arsenal.renderRun(document.getElementById('wfFindings'), {
                         summary: result.summary,
                         findings: result.findings || [],
-                        showEmptyFindings: true,
-                        emptyText: "No findings: the tools ran and reported nothing to submit.",
+                        no_findings_line: result.no_findings_line,
+                        diagnostics: result.diagnostics || [],
                         raw_output: result.raw_output,
                         error_output: result.error_output,
                         trace: {scan_id: res.data.scan_id || "", scope: scope},
@@ -238,8 +238,8 @@
                 arsenal.renderRun(document.getElementById('smartFindings'), {
                     summary: data.summary,
                     findings: data.findings || [],
-                    showEmptyFindings: true,
-                    emptyText: "No findings: the tools ran and reported nothing to submit.",
+                    no_findings_line: data.no_findings_line,
+                    diagnostics: data.diagnostics || [],
                     raw_output: data.raw_output,
                     error_output: data.error_output,
                     trace: {scan_id: res.data.scan_id || "",
