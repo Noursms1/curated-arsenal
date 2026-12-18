@@ -289,3 +289,87 @@ def test_a_proven_callback_is_evidence_on_the_finding_that_used_the_host():
     assert host in upgraded[0]["evidence"][-1]["excerpt"]
     assert upgraded[1]["evidence"] == []
     assert upgraded[1].get("confidence") != "certain"
+
+
+# ------------------------------------------------- what a proof becomes
+def test_a_proven_callback_becomes_one_finding_of_the_kind_the_tool_named():
+    from engine import findings as findings_model
+
+    finding = findings_model.from_callback(
+        {"host": "abcdefghijklmnopqrstuvwxyz0123456.oast.pro",
+         "payloads": ["http://abcdefghijklmnopqrstuvwxyz0123456.oast.pro/"],
+         "sent": True, "proven": True, "kind": "blind_ssrf",
+         "interaction": {"protocol": "http", "remote_address": "203.0.113.9",
+                         "request_line": "GET / HTTP/1.1"}},
+        {"id": "ssrf_v7", "version": "1.0.0"},
+        "example.test",
+    )
+    assert finding["kind"] == "blind_ssrf"
+    assert finding["severity"] == "high"
+    assert finding["confidence"] == "certain"
+    kinds = [item["kind"] for item in finding["evidence"]]
+    assert "callback" in kinds and "payload" in kinds
+
+
+def test_an_unknown_kind_is_a_generic_callback_and_never_an_ssrf():
+    from engine import findings as findings_model
+
+    finding = findings_model.from_callback(
+        {"host": "h.oast.pro", "payloads": [], "proven": True, "kind": "blind_xss_when_it_lands",
+         "interaction": {"protocol": "dns", "remote_address": "203.0.113.9", "request_line": ""}},
+        {"id": "xss_reflected", "version": "1.0.0"},
+        "example.test",
+    )
+    assert finding["kind"] == "blind_callback"
+    assert finding["severity"] == "medium"
+
+
+def test_a_callback_that_never_came_back_is_not_a_finding():
+    from engine import findings as findings_model
+
+    assert findings_model.from_callback(
+        {"host": "h.oast.pro", "payloads": ["x"], "sent": True, "proven": False,
+         "reason": "nothing_came_back", "interactions": []},
+        {"id": "ssrf_v7", "version": "1.0.0"},
+        "example.test",
+    ) is None
+
+
+def test_the_two_sentences_never_read_the_same():
+    import app as app_module
+
+    never = app_module._callback_sentence({"host": "h.oast.pro", "reason": "nothing_came_back"})
+    unavailable = app_module._callback_sentence(
+        {"host": "h.oast.pro", "reason": "callback_service_unavailable", "message": "unreachable"}
+    )
+    other = app_module._callback_sentence({"host": "h.oast.pro", "reason": "no_interaction"})
+    assert "never came back" in never and "not the same as no weakness" in never
+    assert "could not be asked" in unavailable and "unproven, not clean" in unavailable
+    assert "another host" in other
+    assert len({never, unavailable, other}) == 3
+
+
+def test_one_callback_is_one_finding_even_when_the_tool_reports_it_too(monkeypatch, tmp_path):
+    from engine import oast as oast_module
+    from engine import runner
+    import app as app_module
+
+    host = "abcdefghijklmnopqrstuvwxyz0123456.oast.pro"
+    script = _script(
+        tmp_path,
+        'print(json.dumps({"status": "ok", "callback": {"host": "%s", "payloads": ["p"], '
+        '"sent": True, "kind": "blind_ssrf"}, "findings": [{"title": "Blind SSRF", '
+        '"severity": "high", "kind": "blind_ssrf", "evidence": [{"kind": "request", '
+        '"label": "GET", "excerpt": "%s"}]}]}))\n' % (host, host),
+    )
+    monkeypatch.setattr(
+        oast_module, "poll",
+        lambda *a, **k: [{"protocol": "http", "unique_id": "abcdefghijklmnopqrstuvwxyz0123456",
+                          "full_id": "abcdefghijklmnopqrstuvwxyz0123456", "host": ""}],
+    )
+    result = runner.run_tool(script, [])
+    with app_module.app.app_context():
+        payload = app_module._tool_payload({"id": "ssrf_v7"}, result, target="example.test")
+    assert len(payload["findings"]) == 1
+    assert payload["findings"][0]["kind"] == "blind_ssrf"
+    assert any(item["kind"] == "callback" for item in payload["findings"][0]["evidence"])

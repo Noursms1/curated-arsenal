@@ -436,11 +436,35 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
     callback = result.get("callback")
     if isinstance(callback, dict):
         # The tool said what it sent; the engine asked whether it came back.
-        # Both halves travel with the payload, and a proven callback is
-        # evidence on the findings that used that host.
+        # Both halves travel with the payload. A proven callback becomes one
+        # finding of the kind the tool named; one that never came back is a
+        # sentence in the result and never a finding.
         payload["callback"] = callback
         if callback.get("proven"):
-            payload["findings"] = _with_callback_evidence(payload["findings"], callback)
+            before = list(payload["findings"])
+            upgraded = _with_callback_evidence(before, callback)
+            # A tool that already reports the finding the callback proves keeps
+            # that one finding. Only a run whose own output carries nothing gets
+            # the engine's: one callback is one finding, not two.
+            carried = any(left is not right for left, right in zip(before, upgraded))
+            payload["findings"] = upgraded
+            if not carried:
+                proof = findings_model.from_callback(
+                    callback,
+                    {"id": tool.get("id"), "version": payload.get("tool_version")},
+                    target or "",
+                    asset=asset,
+                    seen_at=_now_iso(),
+                )
+                if proof:
+                    payload["findings"] = payload["findings"] + [proof]
+        else:
+            payload["diagnostics"] = list(payload.get("diagnostics") or []) + [
+                {
+                    "check": "callback:%s" % (callback.get("host") or ""),
+                    "message": _callback_sentence(callback),
+                }
+            ]
     diagnosis = failures.diagnose(
         tool=tool,
         status=status or "ok",
@@ -470,6 +494,32 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
     if scan_id:
         payload["trace"] = {"scan_id": scan_id, "duration_ms": payload.get("duration_ms")}
     return payload
+
+
+def _callback_sentence(callback: Dict[str, Any]) -> str:
+    """What happened to a callback that did not come back, in words.
+
+    "Sent and never came back" and "the service could not be asked" are
+    different facts, and neither is "no finding".
+    """
+    host = callback.get("host") or "the callback host"
+    reason = str(callback.get("reason") or "")
+    if reason == "callback_service_unavailable":
+        return (
+            "A callback was sent to %s, and the callback service could not be asked whether "
+            "it arrived (%s). That is unproven, not clean." % (host, callback.get("message") or "no answer")
+        )
+    if reason == "not_sent":
+        return "The tool named a callback host but reported that it sent nothing to it."
+    if reason == "no_interaction":
+        return (
+            "A callback was sent to %s and the only interactions that came back were for "
+            "another host, so this one is unproven." % host
+        )
+    return (
+        "A callback was sent to %s and never came back, so the blind check is unproven. "
+        "That is not the same as no weakness." % host
+    )
 
 
 def _with_callback_evidence(findings: List[Dict[str, Any]],

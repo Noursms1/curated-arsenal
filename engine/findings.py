@@ -432,6 +432,82 @@ def adopt(entry: Dict[str, Any], tool: Dict[str, Any], target: str,
     return finding
 
 
+# What a proven out-of-band callback is worth, in one place. A tool names the
+# kind it was looking for; anything else is a callback that came back and
+# nothing more, and it is not labelled as the vulnerability the tool hoped for.
+CALLBACK_KINDS = {
+    "blind_ssrf": {
+        "severity": "high",
+        "title": "Blind SSRF: the target fetched an address we control",
+    },
+    "blind_xss": {
+        "severity": "high",
+        "title": "Blind XSS: the payload ran where it could reach our callback host",
+    },
+}
+CALLBACK_GENERIC = {
+    "kind": "blind_callback",
+    "severity": "medium",
+    "title": "Out-of-band callback from the target to a host we control",
+}
+
+
+def callback_kind(name: Any) -> Dict[str, Any]:
+    """The kind a proven callback is recorded as, and what it is worth."""
+    key = str(name or "").strip().lower()
+    if key in CALLBACK_KINDS:
+        return dict(CALLBACK_KINDS[key], kind=key)
+    return dict(CALLBACK_GENERIC)
+
+
+def from_callback(callback: Dict[str, Any], tool: Dict[str, Any], target: str,
+                  asset: Optional[Dict[str, Any]] = None, seen_at: str = "") -> Optional[Dict[str, Any]]:
+    """One finding for a callback that came back, or nothing at all.
+
+    Only a proven callback becomes a finding. A callback that was sent and never
+    came back is a sentence in the result, not a weakness: nothing a tool merely
+    attempted may read as a finding.
+    """
+    if not isinstance(callback, dict) or not callback.get("proven"):
+        return None
+    interaction = callback.get("interaction") or {}
+    host = str(callback.get("host") or "")
+    payloads = [str(item) for item in (callback.get("payloads") or []) if item]
+    wanted = callback_kind(callback.get("kind"))
+    evidence: List[Dict[str, Any]] = []
+    if payloads:
+        evidence.append(
+            {
+                "kind": "payload",
+                "label": "the payload that carried the callback host",
+                "excerpt": payloads[0][:MAX_EXCERPT],
+            }
+        )
+    evidence.append(
+        {
+            "kind": "callback",
+            "label": "out-of-band callback from %s" % (interaction.get("remote_address") or "the target"),
+            "excerpt": (
+                "%s %s reached %s"
+                % (
+                    (interaction.get("protocol") or "request").upper(),
+                    str(interaction.get("request_line") or "").strip()[:300],
+                    host,
+                )
+            ).strip()[:MAX_EXCERPT],
+        }
+    )
+    entry = {
+        "kind": wanted["kind"],
+        "title": wanted["title"],
+        "severity": wanted["severity"],
+        "confidence": "certain",
+        "detail": host,
+        "evidence": evidence,
+    }
+    return adopt(entry, tool, target, asset, seen_at)
+
+
 def from_tool_output(tool: Dict[str, Any], target: str,
                      parsed: Any, asset: Optional[Dict[str, Any]] = None,
                      checked: str = "", seen_at: str = "") -> List[Dict[str, Any]]:

@@ -375,6 +375,10 @@ def callback_block(stdout: str) -> Optional[Dict[str, Any]]:
         "host": host,
         "payloads": payloads,
         "sent": bool(block.get("sent", True)),
+        # What the tool was looking for. The engine records a proven callback as
+        # this kind, and as a generic one when the tool named nothing it knows:
+        # a callback that came back is not by itself an SSRF.
+        "kind": str(block.get("kind") or "").strip().lower()[:40],
     }
 
 
