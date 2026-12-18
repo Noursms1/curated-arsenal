@@ -2926,14 +2926,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 14: the whole report was `{\"responsive\": []}`, so a host that answered HTTP and a range where nothing answered read the same, and the loop walked net.hosts() of a /64 - 2^64 addresses - so on any real range it never finished. Each host that answers is a low finding with its status, server and title; the walk is capped at 4096 hosts with a diagnostic saying how much of the range was covered; a bad network is not_checked instead of `{\"error\": ...}` on stdout; the host list is capped.",
    "group": "web_scanning",
    "id": "ipv6_http_range_scanner",
    "inputs": [
@@ -2963,7 +2965,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 1,
+    "stdout_lines": 14,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/ipv6_http_range_scanner.py",
@@ -3080,14 +3082,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 14: the output was `{port: [hosts]}`, which the adapter read as no findings at all, and the host walk was uncapped. Each open host:port is a low finding now, results keep the per-port lists (capped) with the attempt count, the walk is capped at 1024 hosts and 5000 attempts with a diagnostic when either bites, and a bad network or port list is not_checked instead of an `error` key.",
    "group": "network_discovery",
    "id": "ipv6_range_port_scanner",
    "inputs": [
@@ -3124,7 +3128,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 1,
+    "stdout_lines": 17,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/ipv6_range_port_scanner.py",
@@ -4925,17 +4929,19 @@
    },
    "does": "Checks whether a username exists on a list of social platforms.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "prose"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 14: the output was prose, so the adapter read nothing; a request that failed was turned into a fake response with status 0 and recorded as `exists: false`, which made a network failure look like a username that is not on the platform; and status carried the exception text. The report is JSON now: each platform that answers positively is an info finding with its URL and profile picture, the per-platform detail (capped) is in results, a platform that did not answer is a diagnostic and never 'absent', a run where nothing answered is not_checked, and --json is accepted but no longer needed. The self-test hit github.com; it runs against a stub session now.",
    "group": "osint",
    "id": "social_media_osint_username_enumeration",
    "inputs": [
@@ -4979,12 +4985,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: none of the 20 platform(s) answered (20 failed).",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 25,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 181,
+    "summary": "Not checked: Not checked: none of the 20 platform(s) answered (20 failed)."
    },
    "script": "data/scripts/social_media_osint_username_enumeration.py",
    "size": {
@@ -6540,7 +6546,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 14: findings were plugin rows {plugin, cve_ids, status} with no severity and no evidence, so a site running revslider read the same as a site running nothing, and a site that never answered reported status 'partial' - a clean-looking report for a scan that read nothing. A plugin with a CVE is a medium finding, author enumeration and an answering xmlrpc.php low, version disclosure info, each with the page as evidence; request failures are diagnostics and a run where no request answered is not_checked. The self-test ran against httpbin.org; it runs against a stub session now and asserts the dead-site case.",
    "group": "web_scanning",
    "id": "wprecon",
    "inputs": [
@@ -6579,7 +6585,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 14,
+    "stdout_lines": 16,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/wprecon.py",

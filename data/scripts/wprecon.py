@@ -32,6 +32,15 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 # ----------------------------------------------------------------------
 # Simple built‑in CVE database (plugin_slug -> list of CVE identifiers)
 # In a production environment this would be replaced by a live feed.
@@ -57,6 +66,8 @@ class WPRecon:
         self.enumerated_users = []
         self.xmlrpc_success = False
         self.wp_version = None
+        self.failures = 0
+        self.answered = 0
 
     # ------------------------------------------------------------------
     # Helper: safe GET request with error handling and throttling
@@ -66,8 +77,12 @@ class WPRecon:
             resp = self.session.get(url, timeout=10, **kwargs)
             time.sleep(0.5)  # throttle
             resp.raise_for_status()
+            self.answered += 1
             return resp
-        except requests.RequestException as e:
+        except requests.RequestException:
+            # A request that failed is not a page without the thing on it: the
+            # count decides between "nothing found" and "nothing was read".
+            self.failures += 1
             return None
 
     # ------------------------------------------------------------------
@@ -161,39 +176,157 @@ class WPRecon:
     # ------------------------------------------------------------------
     # Produce final JSON output
     # ------------------------------------------------------------------
-    def output(self):
-        status = "success"
-        if not self.findings and not self.enumerated_users and not self.xmlrpc_success:
-            status = "partial"
-        output = {
-            "tool": "WPRecon",
-            "version": "1.0.0",
-            "target": self.base_url,
-            "status": status,
-            "technologies": {"wordpress_version": self.wp_version},
-            "findings": self.findings,
-            "results": {
-                "enumerated_users": self.enumerated_users,
-                "xmlrpc_accessible": self.xmlrpc_success,
-            },
+    def output(self, emit=True):
+        findings = []
+        for row in self.findings:
+            cves = row.get('cve_ids') or []
+            if not cves:
+                continue
+            findings.append(_contract.finding(
+                title='WordPress plugin %s matches %d known CVE(s)' % (row['plugin'], len(cves)),
+                severity='medium',
+                kind='wordpress_vulnerable_plugin',
+                detail='%s is in use on the site and the built-in CVE table lists %s for it'
+                       % (row['plugin'], ', '.join(cves)),
+                checked='found /wp-content/plugins/%s/ in the page and matched the built-in '
+                        'CVE table' % row['plugin'],
+                evidence_items=[_contract.evidence(
+                    'page', row['plugin'], '/wp-content/plugins/%s/' % row['plugin'])],
+                why_it_matters='A plugin with a published CVE is the usual way a WordPress '
+                               'site gets taken over, and the page says which one is running.',
+                remediation='Confirm the installed version and update or remove the plugin.',
+            ))
+        if self.enumerated_users:
+            users, cut = _contract.cap_list(self.enumerated_users)
+            findings.append(_contract.finding(
+                title='Author enumeration reveals %d username(s)' % len(self.enumerated_users),
+                severity='low',
+                kind='wordpress_user_enumeration',
+                detail='?author=N redirects to /author/<name>/ for %s'
+                       % ', '.join(self.enumerated_users[:10]),
+                checked='followed ?author=1..%d and read the redirect target' % USER_ENUM_LIMIT,
+                evidence_items=[_contract.evidence(
+                    'http', 'redirects', ', '.join(self.enumerated_users[:10]))],
+                why_it_matters='Valid usernames halve the work of a password attack.',
+                remediation='Turn off author archives or serve them without the login name.',
+            ))
+            self.enumerated_users = users
+        if self.xmlrpc_success:
+            findings.append(_contract.finding(
+                title='xmlrpc.php answers a pingback call',
+                severity='low',
+                kind='wordpress_xmlrpc_enabled',
+                detail='POST xmlrpc.php with pingback.ping answered 200 without a fault',
+                checked='sent one pingback.ping call to xmlrpc.php',
+                evidence_items=[_contract.evidence('http', 'xmlrpc.php', 'HTTP 200, no faultCode')],
+                why_it_matters='xmlrpc.php is used for login brute force and for pingback '
+                               'reflection against other hosts.',
+                remediation='Block xmlrpc.php at the web server unless something needs it.',
+            ))
+        if self.wp_version:
+            findings.append(_contract.finding(
+                title='WordPress version is disclosed',
+                severity='info',
+                kind='wordpress_version_disclosed',
+                detail='the generator meta tag says WordPress %s' % self.wp_version,
+                checked='read the generator meta tag on %s' % self.base_url,
+                evidence_items=[_contract.evidence(
+                    'page', 'generator', 'WordPress %s' % self.wp_version)],
+                why_it_matters='The version narrows which core exploits apply.',
+                remediation='Remove the generator tag, and keep core updated.',
+            ))
+
+        results = {
+            'wordpress_version': self.wp_version,
+            'plugins': _contract.cap_list(self.findings)[0],
+            'enumerated_users': self.enumerated_users,
+            'xmlrpc_accessible': self.xmlrpc_success,
+            'requests_answered': self.answered,
+            'requests_failed': self.failures,
         }
-        print(json.dumps(output, indent=2))
+        if not self.answered:
+            payload = _contract.not_checked(
+                tool='wprecon', target=self.base_url,
+                reason='no request to %s answered (%d failed)' % (self.base_url, self.failures),
+                check='request', results=results)
+        else:
+            diagnostics = []
+            if self.failures:
+                diagnostics.append({
+                    'check': 'request',
+                    'message': '%d request(s) to %s failed, so those paths were not read'
+                               % (self.failures, self.base_url),
+                })
+            note = '%d request(s) answered, %d failed; %d plugin(s), %d user(s), xmlrpc %s' % (
+                self.answered, self.failures, len(self.findings),
+                len(self.enumerated_users), self.xmlrpc_success)
+            payload = _contract.report(
+                tool='wprecon', target=self.base_url, status='completed',
+                summary=_contract.summary_line(self.base_url, findings, note, diagnostics),
+                findings=findings, results=results, diagnostics=diagnostics)
+        if emit:
+            _contract.emit(payload)
+        return payload
 
 
-# ----------------------------------------------------------------------
-# Self‑test routine – runs the scanner against a known safe target
-# ----------------------------------------------------------------------
+class _FakeResponse:
+    def __init__(self, text='', status_code=200, headers=None):
+        self.text = text
+        self.status_code = status_code
+        self.headers = headers or {}
+        self.content = text.encode()
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.RequestException('HTTP %s' % self.status_code)
+
+
+class _StubSession:
+    def __init__(self, pages):
+        self.pages = pages
+        self.headers = {}
+
+    def get(self, url, **kwargs):
+        if url not in self.pages:
+            raise requests.RequestException('no stub page for %s' % url)
+        return self.pages[url]
+
+    def post(self, url, **kwargs):
+        raise requests.RequestException('no stub endpoint for %s' % url)
+
+
 def self_test():
-    test_url = "https://httpbin.org"
-    scanner = WPRecon(test_url)
+    """Runs against a local stub: no traffic leaves the machine."""
+    base = 'http://127.0.0.1:1'
+    page = _FakeResponse(
+        '<meta name="generator" content="WordPress 6.4.2">'
+        '<link href="/wp-content/plugins/revslider/public.js">'
+        '<link href="/wp-content/plugins/akismet/a.css">')
+    redirect = _FakeResponse('', 301, {'Location': base + '/author/admin/'})
+    scanner = WPRecon(base)
+    pages = {base: page, base + '/': page, base + '/?author=1': redirect}
+    # A stub session, not a stubbed _get: the real request path runs, so the
+    # answer counter that decides between "nothing found" and "nothing read" is
+    # exercised too.
+    scanner.session = _StubSession(pages)
+    scanner.test_xmlrpc = lambda: None
     scanner.run()
-    # Minimal validation: ensure JSON can be generated without exception
-    try:
-        scanner.output()
-        sys.exit(0)
-    except Exception as e:
-        sys.stderr.write(f"Self‑test failed: {e}\n")
-        sys.exit(1)
+    payload = scanner.output(emit=False)
+    kinds = [f['kind'] for f in payload['findings']]
+    checks = {
+        'vulnerable plugin reported': 'wordpress_vulnerable_plugin' in kinds,
+        'clean plugin not reported': 'akismet' not in json.dumps(payload['findings']),
+        'username reported': 'wordpress_user_enumeration' in kinds,
+        'version reported': 'wordpress_version_disclosed' in kinds,
+    }
+    dead = WPRecon('http://127.0.0.1:1')
+    dead.session = _StubSession({})
+    dead.test_xmlrpc = lambda: None
+    dead.run()
+    checks['a dead site is not a clean site'] = dead.output(emit=False)['status'] == 'not_checked'
+    ok = all(checks.values())
+    print(json.dumps({'self_test': 'ok' if ok else 'failed', 'checks': checks}))
+    sys.exit(0 if ok else 1)
 
 
 def main():
