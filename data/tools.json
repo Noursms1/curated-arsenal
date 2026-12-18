@@ -115,7 +115,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "graphql_introspection",
@@ -230,7 +231,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "jwt_analysis",
@@ -459,7 +461,8 @@
         "evidence": "....",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "oauth_misconfig",
@@ -886,7 +889,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "cloud_metadata_v104",
@@ -4723,7 +4727,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "idor_test",
@@ -4762,7 +4767,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "idor_test_v82",
@@ -4877,7 +4883,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "open_redirect_checker",
@@ -4991,7 +4998,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "sql_injection_error_based_time_based_boo",
@@ -5028,7 +5036,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "sqli",
@@ -5184,7 +5193,8 @@
         "evidence": "could not reach 169.254.169.254",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "xss_reflected",
@@ -5223,7 +5233,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "xss_stored",
@@ -5262,7 +5273,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "advanced_domain_scanner_v2",
@@ -5416,7 +5428,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "domain_scanner",
@@ -5530,7 +5543,8 @@
         "evidence": "URL: {",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "http_security_header_scanner",
@@ -5568,7 +5582,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "ipv6_http_range_scanner",
@@ -5683,7 +5698,8 @@
         "evidence": "ran and printed a JSON report",
         "checked": "2026-12-16",
         "method": "scripts/verify_tools.py against a local target"
-      }
+      },
+      "session_headers": true
     },
     {
       "id": "wprecon",

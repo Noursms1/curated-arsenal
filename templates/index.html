@@ -40,6 +40,44 @@
             <pre id="suggest-output" class="wf-output" style="display:none; color: #00ffcc; max-height: 400px; margin-top: 10px;"></pre>
         </div>
 
+        <!-- Test-account session: the material never comes back out -->
+        <div class="workflow-box" style="border-color: #d29922; margin-top: 15px;">
+            <h3 style="color: #d29922;">🔑 Test-account session</h3>
+            <p style="font-size:12px; color:#8b949e;">
+                A session lets a tool act as a test account you own, so it can reach
+                what an anonymous visitor cannot. It is sealed before it is stored and
+                never shown again: not here, not in a finding, not in a report, not in
+                the history, not in an export. Only its label, its program and its host
+                come back. It is used only on the program and host it is saved for, and
+                only where the program allows authenticated testing.
+            </p>
+            <div class="workflow-input">
+                <input type="text" id="sessionLabel" placeholder="Label (e.g. acme test account)">
+                <input type="text" id="sessionProgram" placeholder="Program" style="max-width: 200px;">
+                <input type="text" id="sessionHost" placeholder="Host (e.g. app.example.com)" style="max-width: 240px;">
+            </div>
+            <label class="session-field-label" for="sessionCookies">Cookies, as name=value pairs, separated by semicolons</label>
+            <textarea id="sessionCookies" class="session-input" rows="2"
+                      placeholder="session=abc123; csrftoken=def456"></textarea>
+            <label class="session-field-label" for="sessionHeaders">Headers, one per line, as Name: value</label>
+            <textarea id="sessionHeaders" class="session-input" rows="2"
+                      placeholder="Authorization: Bearer ..."></textarea>
+            <div class="workflow-input">
+                <label class="session-owned">
+                    <input type="checkbox" id="sessionOwned"> This is an account I own
+                </label>
+                <button type="button" onclick="saveSession()" id="sessionSaveBtn">Save session</button>
+            </div>
+            <p id="sessionStatus" class="session-status"></p>
+            <div id="sessionList" class="session-list"></div>
+            <div class="workflow-input">
+                <label class="session-field-label" for="sessionPick">Use for a run</label>
+                <select id="sessionPick" class="session-pick">
+                    <option value="">No session (anonymous)</option>
+                </select>
+            </div>
+        </div>
+
         <!-- Run History -->
         <div class="workflow-box" style="border-color: #58a6ff; margin-top: 15px;">
             <h3 style="color: #58a6ff;">🕘 Run History</h3>
@@ -381,6 +419,173 @@
             btn.disabled = false; btn.innerText = "Start Workflow";
         }
 
+        /* Parse what the user pasted into the shape the API takes: cookies as
+         * name=value pairs, headers as one Name: value per line. Nothing here
+         * keeps the text once it is sent. */
+        function parseCookies(text) {
+            const out = {};
+            String(text || "").split(/[;\n]/).forEach(function (part) {
+                const item = part.trim();
+                if (!item) { return; }
+                const at = item.indexOf("=");
+                if (at < 1) { return; }
+                out[item.slice(0, at).trim()] = item.slice(at + 1).trim();
+            });
+            return out;
+        }
+
+        function parseHeaders(text) {
+            const out = {};
+            String(text || "").split("\n").forEach(function (line) {
+                const item = line.trim();
+                if (!item) { return; }
+                const at = item.indexOf(":");
+                if (at < 1) { return; }
+                out[item.slice(0, at).trim()] = item.slice(at + 1).trim();
+            });
+            return out;
+        }
+
+        function sessionStatus(text, failed) {
+            const node = document.getElementById('sessionStatus');
+            if (!node) { return; }
+            node.className = "session-status" + (failed ? " is-failed" : "");
+            node.textContent = text;
+        }
+
+        function renderSessionList(rows) {
+            const mount = document.getElementById('sessionList');
+            const pick = document.getElementById('sessionPick');
+            if (!mount) { return; }
+            mount.innerText = "";
+            if (pick) {
+                const chosen = pick.value;
+                pick.innerText = "";
+                const none = document.createElement("option");
+                none.value = "";
+                none.textContent = "No session (anonymous)";
+                pick.appendChild(none);
+                (rows || []).forEach(function (row) {
+                    const option = document.createElement("option");
+                    option.value = row.label;
+                    option.textContent = row.label + " · " + row.program + " · " + row.host;
+                    pick.appendChild(option);
+                });
+                pick.value = chosen;
+            }
+            if (!(rows || []).length) {
+                const empty = document.createElement("p");
+                empty.className = "session-empty";
+                empty.textContent = "No session saved yet.";
+                mount.appendChild(empty);
+                return;
+            }
+            rows.forEach(function (row) {
+                const line = document.createElement("div");
+                line.className = "session-row";
+                const text = document.createElement("span");
+                text.textContent = row.label + " · " + row.program + " · " + row.host +
+                    " · saved " + (row.created_at || "");
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "copy-btn ghost";
+                remove.textContent = "Delete";
+                remove.addEventListener("click", function () {
+                    deleteSession(row.label, remove);
+                });
+                line.appendChild(text);
+                line.appendChild(remove);
+                mount.appendChild(line);
+            });
+        }
+
+        async function loadSessions() {
+            const mount = document.getElementById('sessionList');
+            if (!mount) { return; }
+            try {
+                const res = await arsenal.fetch("/api/sessions");
+                if (!res.ok) {
+                    sessionStatus("Could not read the sessions: " +
+                        (arsenal.errorText(res.data) || ("HTTP " + res.status)), true);
+                    return;
+                }
+                renderSessionList((res.data.result || {}).sessions || []);
+            } catch (error) {
+                sessionStatus("Could not read the sessions: " + error.message, true);
+            }
+        }
+
+        async function saveSession() {
+            const button = document.getElementById('sessionSaveBtn');
+            const label = document.getElementById('sessionLabel').value.trim();
+            const program = (document.getElementById('sessionProgram').value.trim() ||
+                workflowProgram());
+            const host = document.getElementById('sessionHost').value.trim();
+            const cookies = parseCookies(document.getElementById('sessionCookies').value);
+            const headers = parseHeaders(document.getElementById('sessionHeaders').value);
+            const owned = document.getElementById('sessionOwned').checked;
+            if (!label || !program || !host) {
+                sessionStatus("A session needs a label, a program and a host.", true);
+                return;
+            }
+            if (!Object.keys(cookies).length && !Object.keys(headers).length) {
+                sessionStatus("Paste a cookie, an authorization header, or both.", true);
+                return;
+            }
+            if (!owned) {
+                sessionStatus("A session is only for an account you own.", true);
+                return;
+            }
+            button.disabled = true;
+            button.innerText = "Saving...";
+            try {
+                const res = await arsenal.fetch("/api/sessions", {
+                    method: "POST",
+                    body: JSON.stringify({label: label, program: program, host: host,
+                                          cookies: cookies, headers: headers,
+                                          account_owned: owned})
+                });
+                if (!res.ok) {
+                    sessionStatus("Could not save: " +
+                        (arsenal.errorText(res.data) || ("HTTP " + res.status)), true);
+                } else {
+                    const saved = (res.data.result || {}).session || {};
+                    sessionStatus("Saved \"" + saved.label + "\" for " + saved.program +
+                        " on " + saved.host + ". The material is sealed and will not be shown again.");
+                    // the pasted material is not kept on the page either
+                    document.getElementById('sessionCookies').value = "";
+                    document.getElementById('sessionHeaders').value = "";
+                    await loadSessions();
+                }
+            } catch (error) {
+                sessionStatus("Could not save: " + error.message, true);
+            }
+            button.disabled = false;
+            button.innerText = "Save session";
+        }
+
+        async function deleteSession(label, button) {
+            button.disabled = true;
+            try {
+                const res = await arsenal.fetch("/api/sessions/" + encodeURIComponent(label),
+                                                {method: "DELETE"});
+                if (!res.ok) {
+                    sessionStatus("Could not delete: " +
+                        (arsenal.errorText(res.data) || ("HTTP " + res.status)), true);
+                } else {
+                    sessionStatus("Deleted \"" + label + "\".");
+                    await loadSessions();
+                }
+            } catch (error) {
+                sessionStatus("Could not delete: " + error.message, true);
+            }
+            button.disabled = false;
+        }
+
+        window.addEventListener('load', function () {
+            if (document.getElementById('sessionList')) { loadSessions(); }
+        });
+
         async function runSmartScan() {
             const target = document.getElementById('smartTarget').value;
             const program = workflowProgram();
@@ -393,9 +598,11 @@
             out.innerText = "🔍 Detecting target type and selecting tools...\n\n";
 
             try {
+                const picked = document.getElementById('sessionPick');
                 const res = await arsenal.fetch("/api/smart_scan", {
                     method: "POST",
-                    body: JSON.stringify({target: target, program: program})
+                    body: JSON.stringify({target: target, program: program,
+                                          session: (picked && picked.value) || ""})
                 });
                 if (!res.ok) {
                     out.style.display = "block";

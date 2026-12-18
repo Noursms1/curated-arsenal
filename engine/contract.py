@@ -52,6 +52,7 @@ ERROR_CODES = (
     "not_configured",
     "scope_denied",
     "session_refused",
+    "session_unavailable",
     "rate_limited",
     "tool_not_found",
     "tool_file_missing",

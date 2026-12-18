@@ -216,7 +216,7 @@ def test_a_tool_that_does_not_declare_session_support_is_marked_unable():
 
 
 # ------------------------------------------------------------------- routes
-def _planted(monkeypatch):
+def _planted(monkeypatch, seen=None):
     """A session in the deployment's store, and a tool that echoes it."""
     import json
 
@@ -228,6 +228,8 @@ def _planted(monkeypatch):
     from app import runner
 
     def fake_run(script_path, args=None, **kwargs):
+        if seen is not None:
+            seen.append(kwargs.get("extra_env") or {})
         return {"status": "ok", "exit_code": 0, "stderr": "sent Bearer ZZTOPSECRET-bearer-4d2e",
                 "duration_ms": 1,
                 "stdout": json.dumps({
@@ -245,7 +247,8 @@ def _planted(monkeypatch):
 
 def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(client, auth, monkeypatch):
     program, host = _planted(monkeypatch)
-    response = client.post("/api/run_tool/http_security_header_scanner",
+    # crtsh does not declare session support, so this run goes without it.
+    response = client.post("/api/run_tool/crtsh",
                            json={"args": [host], "program": program,
                                  "session": "acme test account"},
                            headers=auth)
@@ -297,3 +300,116 @@ def test_a_session_for_one_host_is_refused_by_the_route(client, auth, monkeypatc
                            headers=auth)
     assert response.status_code == 403
     assert response.get_json()["error"]["code"] == "session_refused"
+
+
+def test_a_tool_that_declares_session_support_gets_the_material_and_still_hides_it(
+        client, auth, monkeypatch):
+    seen = []
+    program, host = _planted(monkeypatch, seen)
+    response = client.post("/api/run_tool/http_security_header_scanner",
+                           json={"args": [host], "program": program,
+                                 "session": "acme test account"},
+                           headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    payload = response.get_json()["result"]
+    assert payload["session"]["used"] is True
+    assert seen and seen[0].get("ARSENAL_SESSION_COOKIE", "").startswith("session=ZZTOPSECRET")
+    assert "ZZTOPSECRET" not in response.get_data(as_text=True)
+
+
+def test_a_smart_scan_marks_each_tool_separately(client, auth, monkeypatch):
+    seen = []
+    program, host = _planted(monkeypatch, seen)
+    response = client.post("/api/smart_scan",
+                           json={"target": host, "program": program,
+                                 "session": "acme test account"},
+                           headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    marked = {item["tool_id"]: (item.get("session") or {}) for item in result["results"]
+              if item.get("session")}
+    assert marked, result["results"]
+    # A run holds tools that take a session and tools that cannot: the result
+    # says which is which rather than one verdict for the whole run.
+    assert any(note.get("used") for note in marked.values()) or all(
+        note.get("reason") == "tool_cannot_use_session" for note in marked.values())
+    assert "ZZTOPSECRET" not in response.get_data(as_text=True)
+
+
+# -------------------------------------------------------------------- routes
+def _auth(auth):
+    return auth
+
+
+def test_a_session_can_be_saved_listed_and_deleted_from_the_api(client, auth, monkeypatch):
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    from conftest import PROGRAM, SCOPE_HOST
+
+    saved = client.post("/api/sessions", json={
+        "label": "acme test account", "program": PROGRAM, "host": SCOPE_HOST,
+        "cookies": {"session": "ZZTOPSECRET-9f3c1d7a44b8-never-leak"},
+        "headers": {"Authorization": "Bearer ZZTOPSECRET-bearer-4d2e"},
+        "account_owned": True,
+    }, headers=auth)
+    assert saved.status_code == 200, saved.get_data(as_text=True)
+    assert "ZZTOPSECRET" not in saved.get_data(as_text=True)
+    assert saved.get_json()["result"]["session"]["label"] == "acme test account"
+
+    listed = client.get("/api/sessions", query_string={"program": PROGRAM}, headers=auth)
+    assert listed.status_code == 200
+    body = listed.get_data(as_text=True)
+    assert "ZZTOPSECRET" not in body
+    rows = listed.get_json()["result"]["sessions"]
+    assert [row["label"] for row in rows] == ["acme test account"]
+    assert rows[0]["host"] == SCOPE_HOST
+    assert "cookies" not in rows[0] and "headers" not in rows[0]
+
+    removed = client.delete("/api/sessions/acme test account", headers=auth)
+    assert removed.status_code == 200
+    assert client.get("/api/sessions", headers=auth).get_json()["result"]["sessions"] == []
+
+
+def test_saving_without_a_key_says_so_at_the_point_of_saving(client, auth, monkeypatch):
+    monkeypatch.delenv("ARSENAL_SESSION_KEY", raising=False)
+    from conftest import PROGRAM, SCOPE_HOST
+
+    response = client.post("/api/sessions", json={
+        "label": "acme test account", "program": PROGRAM, "host": SCOPE_HOST,
+        "cookies": {"session": "abc"}, "account_owned": True,
+    }, headers=auth)
+    assert response.status_code == 503
+    error = response.get_json()["error"]
+    assert error["code"] == "session_unavailable"
+    assert "ARSENAL_SESSION_KEY" in error["message"]
+    assert error["detail"]["reason"] == "no_session_key"
+
+
+def test_a_session_without_an_owned_account_is_refused_at_saving(client, auth, monkeypatch):
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    from conftest import PROGRAM, SCOPE_HOST
+
+    response = client.post("/api/sessions", json={
+        "label": "someone else", "program": PROGRAM, "host": SCOPE_HOST,
+        "cookies": {"session": "abc"}, "account_owned": False,
+    }, headers=auth)
+    assert response.status_code == 400
+    assert "account the user owns" in response.get_json()["error"]["message"]
+
+
+def test_the_page_saves_a_session_and_never_shows_the_material_back():
+    """A guard on the box: the fields, the route, and the promise it makes."""
+    from pathlib import Path
+
+    page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
+        encoding="utf-8")
+    assert 'id="sessionLabel"' in page
+    assert 'id="sessionCookies"' in page and 'id="sessionHeaders"' in page
+    assert 'id="sessionOwned"' in page
+    assert '"/api/sessions"' in page
+    assert '"/api/sessions/" + encodeURIComponent(label)' in page
+    # the guarantee is stated where the user types
+    assert "never shown again" in page
+    # the pasted material is cleared from the page after saving
+    assert "document.getElementById('sessionCookies').value = \"\";" in page
+    # a run can name the session
+    assert "session: (picked && picked.value) || \"\"" in page

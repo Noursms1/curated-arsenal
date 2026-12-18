@@ -67,7 +67,17 @@ _PROHIBITIONS = (
 
 
 class SessionError(RuntimeError):
-    """A session could not be built, stored or opened."""
+    """A session could not be built, stored or opened.
+
+    The code is what a caller can act on: "no_session_key" is a deployment that
+    cannot seal anything, "invalid_session" is the material, "label_in_use" is a
+    name already taken for another program or host.
+    """
+
+    def __init__(self, code: str = "invalid_session", message: str = ""):
+        super().__init__(message or code)
+        self.code = code
+        self.message = message or code
 
 
 class SessionRefused(Exception):

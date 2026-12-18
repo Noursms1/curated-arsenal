@@ -517,7 +517,16 @@ def _session_store() -> "sessions.SessionStore":
     try:
         return sessions.SessionStore()
     except sessions.SessionError as exc:
-        raise ApiDenied("session_unavailable", str(exc), 503, {"reason": "no_session_key"})
+        raise ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
+
+
+def _session_failure(exc: "sessions.SessionError") -> "ApiDenied":
+    """The API error for a session that could not be built or stored."""
+    if exc.code in ("no_session_key", "bad_session_key", "sessions_unavailable"):
+        return ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
+    if exc.code == "label_in_use":
+        return ApiDenied("invalid_request", exc.message, 409, {"reason": exc.code})
+    return ApiDenied("invalid_request", exc.message, 400, {"reason": exc.code})
 
 
 def _attach_session(call, body: Dict[str, Any], target: Optional[str],
@@ -544,17 +553,45 @@ def _attach_session(call, body: Dict[str, Any], target: Optional[str],
     except sessions.SessionRefused as refused:
         raise ApiDenied("session_refused", refused.message, 403, refused.as_dict())
     call.fields["session_secrets"] = sessions.secrets_of(session)
-    if tool is not None and not sessions.tool_accepts(tool):
-        note = sessions.run_note(verdict, used=False, reason="tool_cannot_use_session")
-        call.fields["session"] = note
-        call.fields["session_note"] = (
-            "%s does not declare that it can take session headers, so it ran "
-            "without the session." % (tool.get("name") or tool.get("id") or "this tool")
-        )
-        return note
-    call.fields["session"] = sessions.run_note(verdict, used=True)
     call.fields["session_material"] = session
+    call.fields["session_verdict"] = verdict
+    note, _env = _session_for_tool(call, tool)
+    call.fields["session"] = sessions.run_note(verdict, used=note["used"],
+                                               reason=note.get("reason"))
     return call.fields["session"]
+
+
+def _session_for_tool(call, tool: Optional[Dict[str, Any]]) -> tuple:
+    """Whether this tool took the session, and the environment that carries it.
+
+    Per tool, not per run: a run can hold one tool that takes headers and one
+    that cannot, and the result has to say which is which.
+    """
+    material = (call.fields or {}).get("session_material")
+    if not material:
+        return {"used": False}, None
+    if sessions.tool_accepts(tool):
+        return {"used": True}, sessions.header_env(material)
+    return {"used": False, "reason": "tool_cannot_use_session"}, None
+
+
+def _note_tools(call, per_tool: List[Dict[str, Any]]) -> None:
+    """Put the per-tool session outcome on the run's session note."""
+    note = (call.fields or {}).get("session")
+    if not note:
+        return
+    note["tools"] = list(per_tool)
+    used = [item for item in per_tool if item.get("used")]
+    note["used"] = bool(used)
+    if used:
+        note.pop("reason", None)
+    else:
+        note["reason"] = "tool_cannot_use_session"
+        names = ", ".join(str(item.get("id")) for item in per_tool) or "every tool"
+        call.fields["session_note"] = (
+            "%s does not declare that it can take session headers, so the run "
+            "went without the session." % names
+        )
 
 
 def _session_secrets(call) -> List[str]:
@@ -817,7 +854,10 @@ def api_run_tool(tool_id: str):
 
     handle = _hackerone_handle(body)
     _attach_session(call, body, targets[0] if targets else None, tool)
-    result = _run_one(tool, argv, handle, extra_env=_session_env(call, tool))
+    _took, _env = _session_for_tool(call, tool)
+    if (call.fields or {}).get("session"):
+        _note_tools(call, [{"id": tool.get("id"), "used": bool(_took.get("used"))}])
+    result = _run_one(tool, argv, handle, extra_env=_env)
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else None,
@@ -1480,18 +1520,32 @@ def api_smart_scan():
     handle = _hackerone_handle(body)
     _attach_session(call, body, target)
     results = []
+    session_tools = []
     for plan in plans:
         tool = plan["tool"]
         call.tool_id = tool.get("id")
         call.tool_version = registry().version_of(tool)
-        run = _run_one(tool, plan["argv"], handle)
+        took, env = _session_for_tool(call, tool)
+        session_tools.append({"id": tool.get("id"), "used": bool(took.get("used"))})
+        run = _run_one(tool, plan["argv"], handle, extra_env=env)
         _record(call, tool, target, run.get("status", "ok"), 200, handle)
-        results.append(_tool_payload(tool, run, target=target, asset=_scope_asset(call)))
+        payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call))
+        if (call.fields or {}).get("session"):
+            payload["session"] = dict(took)
+        results.append(payload)
     collected = findings_model.sort_findings(
         findings_model.dedupe(
             finding for item in results for finding in item.get("findings") or []
         )
     )
+    if (call.fields or {}).get("session"):
+        _note_tools(call, session_tools)
+    # Everything the tools produced goes through the same redaction before it is
+    # recorded, returned or exported.
+    _secrets = _session_secrets(call)
+    if _secrets:
+        collected = sessions.scrub_document(collected, _secrets)
+        results = sessions.scrub_document(results, _secrets)
     run_id = _record_history(
         call, target, "smart_scan", collected,
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
@@ -1846,6 +1900,50 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     if policy_note:
         summary["policy_note"] = policy_note
     return {"findings": validated, "validation": summary}
+
+
+@app.route("/api/sessions", methods=["GET", "POST"])
+@tool_route(engagements, keys, access)
+def api_sessions():
+    """The sessions this deployment holds: labels here, material never."""
+    call = current_call()
+    store = _session_store()
+    if request.method == "GET":
+        program = (request.args.get("program") or "").strip() or None
+        try:
+            rows = store.list(program=program)
+        except sessions.SessionError as exc:
+            raise _session_failure(exc)
+        return call.respond(result={"sessions": rows, "sealed": True})
+    body = _json_body()
+    try:
+        saved = store.save({
+            "label": body.get("label"),
+            "program": body.get("program"),
+            "host": body.get("host"),
+            "cookies": body.get("cookies") or {},
+            "headers": body.get("headers") or {},
+            "account_owned": bool(body.get("account_owned")),
+        })
+    except sessions.SessionError as exc:
+        raise _session_failure(exc)
+    # What comes back is the label and where it is bound, never the material.
+    return call.respond(result={"session": saved})
+
+
+@app.route("/api/sessions/<path:label>", methods=["DELETE"])
+@tool_route(engagements, keys, access)
+def api_session_delete(label: str):
+    call = current_call()
+    store = _session_store()
+    try:
+        removed = store.delete(label)
+    except sessions.SessionError as exc:
+        raise _session_failure(exc)
+    if not removed:
+        raise ApiDenied("not_found", "No session with that label is stored.", 404,
+                        {"label": label})
+    return call.respond(result={"deleted": True, "label": label})
 
 
 @app.route("/api/validate/findings", methods=["POST"])
