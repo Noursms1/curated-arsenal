@@ -3720,7 +3720,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -3730,16 +3730,18 @@
    "does": "Reports hashes, PE structure, imports and a risk score for a file.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 12: the risk verdict and its sentences lived under risk.findings, where the adapter reads no findings at all, and the list mixed what was wrong with what was reassuring ('Signed by Microsoft', 'Windows system file'). Signature matches are findings now with the signature's own severity, packed sections medium, unsigned executables low, dangerous import combinations high or medium by kind, and embedded commands low with the strings capped; the score, the level and the reassuring notes stay in results. A missing file or an oversized one is not_checked instead of a bare error object.",
    "group": "malware_analysis",
    "id": "malware_analyzer",
    "inputs": [
@@ -3769,8 +3771,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 2,
-    "stdout_lines": 54,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 81,
+    "summary": "1 finding: 1 low."
    },
    "script": "data/scripts/malware_analyzer.py",
    "size": {

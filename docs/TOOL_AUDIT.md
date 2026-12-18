@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 31 findings-shaped entries were emitted across the catalogue and the adapter read 30 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 32 findings-shaped entries were emitted across the catalogue and the adapter read 31 of them.
 
 ## Counts
 
@@ -29,7 +29,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 | measure | count |
 | --- | --- |
-| tools whose output the findings adapter reads as intended | 9 |
+| tools whose output the findings adapter reads as intended | 10 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 16 |
+| no findings list at all | 15 |
 | findings list the adapter cannot title | 0 |
 | findings as strings | 0 |
 | a label printed before the JSON | 4 |
@@ -133,6 +133,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `jwt_tester` | batch 5: findings were sentences, so a token with alg none read as nothing and 'brute-force did not recover a secret' read as a finding. The three weaknesses are findings now (none-alg and confusion critical, weak secret high with the secret masked) and a failed brute force is a diagnostic. The self-test's own verdicts moved out of findings into results with a passed/failed status, and a missing token is not_checked instead of an error object. |
 | `leak_monitor_v2` | batch 11: the result was counts - total_findings was an integer and the per-source dicts held the rest - so a breached address and a clean one produced the same shape of report and the engine read nothing. Each hit is a finding now (a pwned password high, breach and leakcheck hits medium, a local-dump match high) with the source as evidence; the per-source detail stays in results and the unconfigured sources are diagnostics. A run where no source is configured is not_checked rather than 'clean'. A password passed as the query is masked everywhere it appears, including the log line and the report's target. |
 | `macro_extraction_v533` | batch 8: every finding was a sentence ('No VBA macros detected', 'Extracted 2 macro(s)', 'Target path is not a file'), so a document with an auto-running macro and a clean one produced the same report. A macro that uses AutoOpen with a shell or download call is a high finding now with the indicators as evidence; the extraction states and the VirusTotal refusal are diagnostics; a missing file is not_checked. The extracted macro source is capped with a count, since it is untrusted code and can be large. The self-test exercises the indicator list - the old one wrote an OLE header, admitted extraction would fail, and proved nothing. |
+| `malware_analyzer` | batch 12: the risk verdict and its sentences lived under risk.findings, where the adapter reads no findings at all, and the list mixed what was wrong with what was reassuring ('Signed by Microsoft', 'Windows system file'). Signature matches are findings now with the signature's own severity, packed sections medium, unsigned executables low, dangerous import combinations high or medium by kind, and embedded commands low with the strings capped; the score, the level and the reassuring notes stay in results. A missing file or an oversized one is not_checked instead of a bare error object. |
 | `multi_decoder_v2` | batch 6: the decoded values lived only in results with no findings and no cap, so a base64 blob decoded to megabytes of text and the adapter read nothing; each decoded form is an info finding now with the text capped at 500 characters and a note saying what was cut. input() printed a 'Text: ' prompt ahead of the JSON and blocked when there was no stdin - it reads stdin silently now. |
 | `oauth_2_0_misconfig_tester_redirect_uri` | batch 5: findings was one dict of check results where 'rejected' and 'not_reflected' sat beside the real weaknesses, so nothing distinguished a broken authorisation server from a well-configured one. An unvalidated redirect_uri is high, a missing state parameter and unenforced PKCE medium, a token in the authorisation response critical; the raw observations stay in results and a check that could not complete is a diagnostic. A crash is not_checked instead of an error object carrying the partial dict. |
 | `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
@@ -207,7 +208,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `url_extractor` | encoding_utilities | Pulls URLs out of a text file and prints them as JSON. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `file_signature_verifier` | malware_analysis | Reads a file's magic bytes and reports the type it detects. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `macro_extraction_v533` | malware_analysis | Extracts VBA macros from an Office document and can submit the hash to VirusTotal. | json-object | 0/0 | by-input | skipped | fix output | fixed |
-| `malware_analyzer` | malware_analysis | Reports hashes, PE structure, imports and a risk score for a file. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `malware_analyzer` | malware_analysis | Reports hashes, PE structure, imports and a risk score for a file. | json-object | 1/1 | by-input | skipped | fix output | fixed |
 | `pe_file_analyzer_imports_exports_section` | malware_analysis | Parses a PE file's imports, exports, sections and entropy. | json-object | 1/1 | by-input | skipped | keep | open |
 | `yara_rule_tester_validate_rules_against` | malware_analysis | Validates YARA rules and matches them against a sample or a URL. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `ipv6_range_port_scanner` | network_discovery | TCP-connects a port across an IPv6 range and reports which addresses answer. | json-object | 0/0 | unbounded | skipped | fix output | open |
