@@ -4,6 +4,7 @@
   "emits.entries_emitted": "entries in that container",
   "emits.entries_read_by_adapter": "what engine.findings.from_tool_output made of them",
   "emits.findings_container": "the findings-family key and its JSON type, as the tool printed it",
+  "emits.puts_own_failure_in_output": "true only when the captured run reads as a result while its own output carries a failure. A not_checked report's error field is excluded (that is the contract working), and the defects this audit found and fixed are kept in emits.own_failure_was so the history survives without inflating the count.",
   "emits.shape": "json-object | json-array | prose | nothing, from the captured run",
   "size.bounded": "true when the tool caps the collection it prints; by-input when the output cannot exceed what the caller passed in; false when it grows with what a remote source answers"
  },
@@ -29,9 +30,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "findings[0] is the input error: type input, status missing, detail 'No target address provided'",
+    "own_failure_evidence": "",
+    "own_failure_was": "findings[0] is the input error: type input, status missing, detail 'No target address provided'",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 2: the input error and the missing-key error are diagnostics, not findings; the role check is a diagnostic that says the role was not read, because it was a stub that always returned false and reported that as a finding; the placeholder API key is gone. It now reports whether the source is verified, which is what it can establish.",
@@ -116,6 +118,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -204,6 +207,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -283,6 +287,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -371,6 +376,7 @@
     },
     "non_result_evidence": "status is 'self-test' with 2 of 3 tests failing",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -467,9 +473,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "'no ASN source answered for them' as a finding string",
+    "own_failure_evidence": "",
+    "own_failure_was": "'no ASN source answered for them' as a finding string",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name.",
@@ -556,6 +563,7 @@
     },
     "non_result_evidence": "findings is ['Self-test executed']",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -705,6 +713,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -782,6 +791,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -860,9 +870,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "9 network errors as strings in findings, exit 0, status completed",
+    "own_failure_evidence": "",
+    "own_failure_was": "9 network errors as strings in findings, exit 0, status completed",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline.",
@@ -949,6 +960,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1037,6 +1049,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1114,6 +1127,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1273,6 +1287,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1360,9 +1375,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "the failure is nested in result.status while the envelope reads successful",
+    "own_failure_evidence": "",
+    "own_failure_was": "the failure is nested in result.status while the envelope reads successful",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 15: a refused connection was reported as result.status 'error' inside an envelope the adapter read as a successful run, and a transfer that worked was a base64 blob nobody could read. The zone is parsed now: a transfer with records is a high finding naming how many records and which names, with the first twenty records as evidence; a server that answers REFUSED is a completed run with no findings and the RCODE recorded; a nameserver that never answered is not_checked. Banners and names are capped.",
@@ -1447,6 +1463,7 @@
     },
     "non_result_evidence": "the whole payload is {'self_test': 'passed'}",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1535,6 +1552,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1623,6 +1641,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1721,6 +1740,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1871,6 +1891,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -1950,6 +1971,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2027,6 +2049,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2133,9 +2156,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "'Introspection failed or returned no schema.' as a finding string",
+    "own_failure_evidence": "",
+    "own_failure_was": "'Introspection failed or returned no schema.' as a finding string",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 4: findings were status sentences ('Introspection succeeded', 'Discovered endpoints: [...]', 'No mutations with id argument found') - so a clean check and an open schema read the same, and 'Introspection failed' was a finding rather than a failed check. An open schema is now a medium finding and a mutation that answers differently per id a high one; the missing endpoint and the skipped IDOR are diagnostics, and a run with no endpoint is not_checked. The introspection schema is trimmed in results with a type count. Offline self-test against a local GraphQL fixture.",
@@ -2222,6 +2246,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2310,6 +2335,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2398,6 +2424,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2475,6 +2502,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2554,6 +2582,7 @@
     },
     "non_result_evidence": "status is 'self-test passed' and findings is empty",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2681,6 +2710,7 @@
     },
     "non_result_evidence": "the whole payload is a self-test verdict",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2769,6 +2799,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2848,6 +2879,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -2927,6 +2959,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3004,6 +3037,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3083,6 +3117,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3169,6 +3204,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3246,6 +3282,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3323,6 +3360,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3442,6 +3480,7 @@
     },
     "non_result_evidence": "findings is two self-test sentences",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3561,7 +3600,8 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "each source's failure is nested in sources.<name>.error",
+    "own_failure_evidence": "results.sources.hibp_pwned_passwords.error carries a request failure while the report reads 'Clean' with 0 findings",
+    "own_failure_was": "each source's failure is nested in sources.<name>.error",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": true,
     "shape": "json-object"
@@ -3653,6 +3693,7 @@
     },
     "non_result_evidence": "findings is ['No VBA macros detected.']",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3741,6 +3782,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3820,6 +3862,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -3897,6 +3940,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4014,6 +4058,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4100,6 +4145,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-array"
@@ -4206,6 +4252,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4283,6 +4330,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4378,6 +4426,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4453,6 +4502,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4563,6 +4613,7 @@
     },
     "non_result_evidence": "findings is an empty object",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4660,9 +4711,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "'self-test failed: Failed to connect to proxy URL' as a finding string",
+    "own_failure_evidence": "",
+    "own_failure_was": "'self-test failed: Failed to connect to proxy URL' as a finding string",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 7: inverted - only API errors became findings, while the public-access block and the encryption state were recorded in results and never judged, so an account with a public, unencrypted bucket reported completed with no findings. classify() turns those settings into findings now (no block or settings off high, no default encryption medium) and the API errors are diagnostics; a run that could not list buckets is not_checked. Offline self-test on fabricated bucket settings, which is the logic that decides whether anything is reported.",
@@ -4749,9 +4801,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "a missing key is emitted as findings[0] = {'type': 'config', 'line': 0, 'description': 'Missing ETHERSCAN_API_KEY'}",
+    "own_failure_evidence": "",
+    "own_failure_was": "a missing key is emitted as findings[0] = {'type': 'config', 'line': 0, 'description': 'Missing ETHERSCAN_API_KEY'}",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 11: findings were {type, line, description} with no title or severity, and the access-control regex reported every public function - views, the constructor, internal helpers - so its noise buried the reentrancy finding next to it. State-changing functions without a modifier are low findings now, reentrancy high, unchecked calls and unchecked blocks medium, with the line as evidence. Two detection gaps fell out of writing the self-test honestly: the reentrancy check sliced the source one line late and looked for the word 'balance' where contracts write 'balances', so the canonical withdraw example was never reported; and the unchecked-call check only matched address(x).call(), not msg.sender.call(). A missing Etherscan key or unreadable source is not_checked instead of a finding of type 'config'.",
@@ -4851,6 +4904,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -4937,6 +4991,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5034,6 +5089,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5124,6 +5180,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5212,6 +5269,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5310,9 +5368,10 @@
     "entries_read_by_adapter": 0,
     "findings_container": {},
     "non_result_evidence": "",
-    "own_failure_evidence": "the error object sits where the subdomain list belongs",
+    "own_failure_evidence": "",
+    "own_failure_was": "the error object sits where the subdomain list belongs",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 1: --limit (default 2000) caps the host list, the error object no longer sits where the list belongs, and a failure returns status not_checked with a summary and a non-zero exit.",
@@ -5390,6 +5449,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5496,6 +5556,7 @@
     },
     "non_result_evidence": "findings is the integer 0",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5591,6 +5652,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5805,6 +5867,7 @@
     "findings_container": {},
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -5914,9 +5977,10 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "certificate_chain[0] is {'error': \"Can't open file\"}",
+    "own_failure_evidence": "",
+    "own_failure_was": "certificate_chain[0] is {'error': \"Can't open file\"}",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
    "fix_state": "batch 1: --self-test-target added. A bare --self-test now runs offline and contacts nothing; given a target it analyses that, and a certificate it cannot verify is reported as the observation rather than counted as a failed self-test. The spec points it at the loopback HTTPS target instead of www.google.com.",
@@ -6013,6 +6077,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6090,6 +6155,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6193,6 +6259,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6270,6 +6337,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6363,6 +6431,7 @@
     },
     "non_result_evidence": "findings is the integer 0",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6451,6 +6520,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6539,6 +6609,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6627,6 +6698,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6715,6 +6787,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
@@ -6803,6 +6876,7 @@
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
+    "own_failure_was": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"

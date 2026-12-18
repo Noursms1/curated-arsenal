@@ -30,7 +30,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 | measure | count |
 | --- | --- |
 | tools whose output the findings adapter reads as intended | 14 |
-| tools that write their own failure into the payload | 10 |
+| tools that write their own failure into the payload | 1 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 0 |
 | tools named in the what-to-test map | 36 |
@@ -92,7 +92,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 | findings list the adapter cannot title | 0 |
 | findings as strings | 0 |
 | a label printed before the JSON | 4 |
-| a failure inside the payload | 10 |
+| a failure inside the payload | 1 |
 | a self-test standing in for a result | 10 |
 
 ## What has changed so far
