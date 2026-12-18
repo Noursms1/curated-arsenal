@@ -156,8 +156,13 @@ def run_scan(target: str) -> dict:
     # Initial request for technology fingerprinting
     base_resp = fetch_url(url, "GET")
     if isinstance(base_resp, Exception):
-        scan_output["status"] = "error"
-        scan_output["results"]["error"] = str(base_resp)
+        # Nothing was checked. An error string in results read as a completed run
+        # with no issues, which is the one thing it must not read as.
+        scan_output["status"] = "not_checked"
+        scan_output["error"] = str(base_resp)
+        scan_output["summary"] = ("Not checked: %s did not answer (%s), so no check ran."
+                                  % (url, base_resp))
+        scan_output["diagnostics"] = [{"check": "base_request", "message": str(base_resp)}]
         return scan_output
 
     scan_output["technologies"] = fingerprint_technologies(base_resp)
@@ -174,20 +179,84 @@ def run_scan(target: str) -> dict:
     headers_res = check_security_headers(url)
     scan_output["findings"]["security_headers"] = headers_res
 
-    # Aggregate simple result summary
+    # The grouped view above is the useful one to read: it says which check said
+    # what. It is also a shape the findings adapter cannot read, because it looks
+    # for a list of entries and this is an object keyed by check family. So the
+    # same issues are also flattened into `findings`, each with the family it
+    # came from, and the grouped view moves to `checks` where nothing parses it.
+    flat = []
     issues = []
-    for category, data in scan_output["findings"].items():
-        issues.extend(data.get("issues", []))
+    for category, data in (scan_output["findings"] or {}).items():
+        for issue in data.get("issues", []) or []:
+            issues.append(issue)
+            flat.append(_finding(category, issue, url, data))
+    scan_output["checks"] = scan_output.pop("findings")
+    scan_output["findings"] = flat
     scan_output["results"]["total_issues"] = len(issues)
     scan_output["results"]["issues"] = issues
-
+    scan_output["summary"] = _summary(url, flat)
     return scan_output
 
 
+SEVERITY_BY_FAMILY = {
+    "cors": "medium",
+    "http_methods": "medium",
+    "security_headers": "low",
+}
+
+WHY = {
+    "cors": ("An origin the application does not need to trust can read its responses "
+             "with the visitor's cookies attached."),
+    "http_methods": ("A verb the edge passes through reaches the application, so the "
+                     "application has to refuse it rather than relying on the edge."),
+    "security_headers": ("A missing header removes a defence the browser would otherwise "
+                         "apply to every response."),
+}
+
+
+def _finding(family, issue, url, detail):
+    """One issue, in the shape the findings model reads."""
+    return {
+        "title": "%s: %s" % (family.replace("_", " "), issue),
+        "severity": SEVERITY_BY_FAMILY.get(family, "info"),
+        "confidence": "firm",
+        "kind": family,
+        "detail": issue,
+        "checked": "requested %s and read the %s response" % (url, family.replace("_", " ")),
+        "evidence": [{"kind": "response", "label": family,
+                      "excerpt": json.dumps(detail, ensure_ascii=False)[:300]}],
+        "why_it_matters": WHY.get(family, ""),
+        "remediation": "",
+    }
+
+
+def _summary(url, findings):
+    if not findings:
+        return ("%s answered and none of the CORS, method or header checks had anything "
+                "to report." % url)
+    counts = {}
+    for item in findings:
+        counts[item["kind"]] = counts.get(item["kind"], 0) + 1
+    parts = ", ".join("%d %s" % (count, name) for name, count in sorted(counts.items()))
+    return "%s: %d issue(s): %s." % (url, len(findings), parts)
+
+
 def self_test():
-    """Run a quick self‑test against httpbin.org."""
-    test_target = "https://httpbin.org"
-    print(json.dumps(run_scan(test_target), indent=2))
+    """Exercise the flattening with canned check results. Contacts nothing."""
+    detail = {"issues": ["No Allow header in OPTIONS response"]}
+    flat = [_finding("http_methods", issue, "http://target.local/", detail)
+            for issue in detail["issues"]]
+    assert flat[0]["title"].startswith("http methods: ")
+    assert flat[0]["severity"] == "medium"
+    report = {
+        "tool": TOOL_NAME, "version": VERSION, "target": None,
+        "status": "self-test",
+        "summary": "Self-test passed: an issue becomes a titled finding with its family.",
+        "findings": flat, "diagnostics": [], "checks": {},
+        "results": {"total_issues": len(flat)},
+    }
+    print(json.dumps(report, indent=2))
+    print("Self-test passed: offline, no request was made.", file=sys.stderr)
 
 
 def parse_args():
@@ -216,8 +285,13 @@ def main():
             {
                 "tool": TOOL_NAME,
                 "version": VERSION,
-                "status": "error",
+                "status": "not_checked",
+                "summary": "Not checked: no target was supplied.",
                 "error": "No target supplied",
+                "findings": [],
+                "diagnostics": [{"check": "input", "message": "No target supplied"}],
+                "checks": {},
+                "results": {},
             },
             indent=2,
         ))
