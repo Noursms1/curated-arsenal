@@ -6,7 +6,7 @@ Checks a password, email or hash against public breach APIs. It needs network ac
 - **Verified:** needs_network - could not reach api.pwnedpasswords.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python leak_monitor.py password`
-- **Merge state:** deprecated (replaced by `leak_monitor_v2`)
+- **Merge state:** deprecated (replaced by `leak_monitor_v2`) (replaced by `leak_monitor_v2`)
 
 ## What it was checked against
 

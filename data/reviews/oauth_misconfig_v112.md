@@ -6,7 +6,7 @@ Checks an OAuth authorisation endpoint for redirect_uri and state weaknesses. It
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python oauth_misconfig_v112.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `oauth_2_0_misconfig_tester_redirect_uri`)
 
 ## What it was checked against
 

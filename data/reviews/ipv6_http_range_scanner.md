@@ -6,7 +6,7 @@ Scans an IPv6 network for hosts that answer HTTP (this id used to be called `ipv
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python ipv6_http_range_scanner.py ::1/128`
-- **Merge state:** canonical
+- **Merge state:** canonical (replaced by `ipv6_http_range_scanner`)
 
 ## What it was checked against
 

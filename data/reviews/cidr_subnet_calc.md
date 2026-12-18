@@ -6,7 +6,7 @@ CIDR Subnet Calculator. It runs offline. Verified: starts and runs against a loc
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python cidr_subnet_calc.py 127.0.0.0/30`
-- **Merge state:** deprecated (replaced by `cidr_subnet_calculator`)
+- **Merge state:** deprecated (replaced by `cidr_subnet_calculator`) (replaced by `cidr_subnet_calculator`)
 
 ## What it was checked against
 

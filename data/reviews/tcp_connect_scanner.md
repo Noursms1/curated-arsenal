@@ -6,7 +6,7 @@ TCP-connects a port list against one host. It needs network access. Verified: st
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python tcp_connect_scanner.py 127.0.0.1 --ports PORT`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

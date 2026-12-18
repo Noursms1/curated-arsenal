@@ -6,7 +6,7 @@ Extracts and summarises VBA macros from an Office document. It needs network acc
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python macro_extraction_v533.py sample.docx`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

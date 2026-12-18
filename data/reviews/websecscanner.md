@@ -6,7 +6,7 @@ Checks CORS, allowed HTTP methods and security headers for a URL. It needs netwo
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python websecscanner.py http://127.0.0.1:PORT/`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

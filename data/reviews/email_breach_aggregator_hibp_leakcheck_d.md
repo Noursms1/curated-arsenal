@@ -6,7 +6,7 @@ Email Breach Aggregator Hibp Leakcheck D. It needs network access. Untested: que
 - **Verified:** untested - queries HIBP, LeakCheck and DeHashed, all of which need API keys this project does not hold
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python email_breach_aggregator_hibp_leakcheck_d.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `email_breach`)
 
 ## What it was checked against
 

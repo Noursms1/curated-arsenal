@@ -149,56 +149,75 @@ DEPRECATIONS = {
     "erc20_allowance_reader": ["wallte"],
     "ipv6_http_range_scanner": ["ipv6_range_scanner"],
     "ipv6_range_port_scanner": ["ipv6_port_scanner"],
+    # ---------------------------------------------------------------- the
+    # duplicate families. Each keeper accepts the same job the retired ids did
+    # and is the member that runs cleanly and covers the most ground; the
+    # comparison behind every line is in docs/TOOL_CONSOLIDATION.md. An id here
+    # still resolves: POST /api/run_tool/<old id> runs the keeper and reports
+    # aliased_from, and /tool/<old id> says what it was replaced by.
+    "subdomain_finder_via_certificate_transpa": [
+        "subdomain_enumeration", "subdomain_enumeration_v2",
+        "subdomain_enumeration_v70", "certificate_transparency",
+        "certificate_transparency_v11",
+    ],
+    "dns_records_enumerator_a_aaaa_mx_txt_ns": [
+        "dns_records", "dns_records_v3", "dns_resolver",
+    ],
+    "tcp_connect_scanner": ["tcp_port_scanner"],
+    "sql_injection_error_based_time_based_boo": ["sqli", "sqli_v343"],
+    "ssrf_v7": ["ssrf"],
+    "open_redirect_advanced_30_bypass_payload": [
+        "open_redirect", "open_redirect_v1", "open_redirect_checker",
+    ],
+    "csrf_tester_token_presence_token_validat": ["csrf"],
+    "idor_test": ["idor_test_v82"],
+    "cloud_metadata_ssrf_tester_aws_gcp_azure": [
+        "cloud_metadata", "cloud_metadata_v4", "cloud_metadata_v104",
+    ],
+    "s3_buckets_v84": ["s3_buckets", "s3_buckets_v12"],
+    "subdomain_takeover_dangling_cname_s3_her": [
+        "subdomain_takeover", "subdomain_takeover_v0", "subdomain_takeover_v78",
+    ],
+    "cloud_assets_v66": ["cloud_assets"],
+    "azure_blob_v100": ["azure_blob"],
+    "api_key_leak_v5": ["api_key_leak"],
+    "graphql_security_scanner_introspection_f": ["graphql_introspection_v92"],
+    "oauth_2_0_misconfig_tester_redirect_uri": [
+        "oauth_misconfig", "oauth_misconfig_v112",
+    ],
+    "jwt_tester": ["jwt_analysis", "jwt_analysis_v58"],
+    "email_breach": [
+        "email_breach_v421", "email_breach_aggregator_hibp_leakcheck_d",
+    ],
+    "github_secret_scanner_search_org_repos_f": ["github_secrets"],
+    "social_media_osint_username_enumeration": [
+        "social_media", "social_media_v17", "social_media_v74",
+    ],
+    "wayback_machine_url_extractor_js_files_f": ["wayback_urls"],
+    "pe_file_analyzer_imports_exports_section": [
+        "pe_analysis", "pe_analysis_v17", "pe_analysis_v96",
+    ],
+    "yara_rule_tester_validate_rules_against": [
+        "yara_matching", "yara_matching_v108",
+    ],
+    "macro_extraction_v533": ["macro_extraction"],
+    "tls_ssl_analyzer_cert_chain_cipher_suite": ["tls_analysis"],
+    "weak_crypto_detector_md5_sha1_des_usage": ["weak_hash"],
+    "smart_contract_scanner_reentrancy_intege": [
+        "reentrancy", "reentrancy_v88", "reentrancy_detector", "reentrancy_scanner",
+    ],
+    "integer_overflow_v62": ["integer_overflow"],
+    "erc20_allowance_checker": [
+        "erc20_approval_checker", "token_allowance_checker", "token_approval_checker",
+    ],
 }
 
-# Duplicate families left for review: grouped in the docs, each member marked
-# merge_status="merge_candidate".
-MERGE_CANDIDATES = [
-    ["subdomain_enumeration", "subdomain_enumeration_v2", "subdomain_enumeration_v70",
-     "certificate_transparency", "certificate_transparency_v11", "crtsh",
-     "subdomain_finder_via_certificate_transpa", "subdomain_archive_fetcher"],
-    ["dns_records", "dns_records_v3", "dns_records_enumerator_a_aaaa_mx_txt_ns",
-     "dns_resolver"],
-    ["tcp_connect_scanner", "tcp_port_scanner", "ipv6_port_scanner"],
-    ["sqli", "sqli_v343", "sql_injection_error_based_time_based_boo"],
-    ["ssrf", "ssrf_v7"],
-    ["open_redirect", "open_redirect_v1", "open_redirect_checker",
-     "open_redirect_advanced_30_bypass_payload"],
-    ["csrf", "csrf_tester_token_presence_token_validat"],
-    ["idor_test", "idor_test_v82"],
-    ["cloud_metadata", "cloud_metadata_v4", "cloud_metadata_v104",
-     "cloud_metadata_ssrf_tester_aws_gcp_azure"],
-    ["s3_buckets", "s3_buckets_v12", "s3_buckets_v84"],
-    ["subdomain_takeover", "subdomain_takeover_v0", "subdomain_takeover_v78",
-     "subdomain_takeover_dangling_cname_s3_her"],
-    ["cloud_assets", "cloud_assets_v66"],
-    ["azure_blob", "azure_blob_v100"],
-    ["api_key_leak", "api_key_leak_v5"],
-    ["graphql_introspection", "graphql_introspection_v92",
-     "graphql_security_scanner_introspection_f", "gql_assessor"],
-    ["oauth_misconfig", "oauth_misconfig_v112",
-     "oauth_2_0_misconfig_tester_redirect_uri"],
-    ["jwt_analysis", "jwt_analysis_v58", "jwt_tester", "jwt_forge"],
-    ["email_breach", "email_breach_v421", "email_breach_aggregator_hibp_leakcheck_d"],
-    ["github_secrets", "github_secret_scanner_search_org_repos_f"],
-    ["social_media", "social_media_v17", "social_media_v74",
-     "social_media_osint_username_enumeration"],
-    ["wayback_urls", "wayback_machine_url_extractor_js_files_f"],
-    ["pe_analysis", "pe_analysis_v17", "pe_analysis_v96",
-     "pe_file_analyzer_imports_exports_section"],
-    ["yara_matching", "yara_matching_v108",
-     "yara_rule_tester_validate_rules_against"],
-    ["macro_extraction", "macro_extraction_v533"],
-    ["tls_analysis", "tls_ssl_analyzer_cert_chain_cipher_suite"],
-    ["weak_hash", "weak_crypto_detector_md5_sha1_des_usage"],
-    ["reentrancy", "reentrancy_v88", "reentrancy_detector", "reentrancy_scanner",
-     "smart_contract_scanner_reentrancy_intege"],
-    ["integer_overflow", "integer_overflow_v62"],
-    ["erc20_allowance_checker", "erc20_approval_checker", "token_allowance_checker",
-     "token_approval_checker"],
-    ["password_strength_analyzer", "pwd_strength_analyzer1"],
-    ["domain_scanner", "advanced_scanner", "websecscanner"],
-]
+# Duplicate families left for review. Every family below was reviewed and
+# consolidated into one keeper; what is left here is empty on purpose. The
+# pairs that were deliberately not merged are recorded in
+# docs/TOOL_CONSOLIDATION.md with the reason, and each of those tools stays
+# canonical because it does a different job from its neighbour.
+MERGE_CANDIDATES = []
 
 
 def format_name(filename):
@@ -263,6 +282,20 @@ def build():
             if duplicate not in known:
                 raise SystemExit("duplicate tool %s is not registered" % duplicate)
             deprecated_by[duplicate] = canonical
+
+    # Flatten every alias onto the tool that actually runs. A keeper can itself
+    # be retired later (graphql_introspection_v92 gave way to a wider scanner),
+    # and an alias that points at another alias makes a saved link take two hops
+    # to reach the tool it names. Every id points at a live canonical tool.
+    for duplicate in list(deprecated_by):
+        seen = {duplicate}
+        target = deprecated_by[duplicate]
+        while target in deprecated_by:
+            if target in seen:
+                raise SystemExit("deprecation cycle at %s" % target)
+            seen.add(target)
+            target = deprecated_by[target]
+        deprecated_by[duplicate] = target
 
     candidates = set()
     for family in MERGE_CANDIDATES:

@@ -6,7 +6,7 @@ Scans a domain for open ports, headers and TLS, with optional proxy support. It 
 - **Verified:** works - [*] جارٍ فحص النطاق: example.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python domain_scanner_v2.py example.com`
-- **Merge state:** deprecated (replaced by `advanced_domain_scanner_v2`)
+- **Merge state:** deprecated (replaced by `advanced_domain_scanner_v2`) (replaced by `advanced_domain_scanner_v2`)
 
 ## What it was checked against
 

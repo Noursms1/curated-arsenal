@@ -6,7 +6,7 @@ Uses GitHub code search to look for secrets in an organisation's repos. It needs
 - **Verified:** needs_network - could not reach api.github.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python github_secret_scanner_search_org_repos_f.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

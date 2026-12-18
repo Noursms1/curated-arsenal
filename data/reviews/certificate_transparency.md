@@ -6,7 +6,7 @@ Lists a domain's subdomains from certificate transparency logs. It needs network
 - **Verified:** needs_network - could not reach crt.sh
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python certificate_transparency.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `subdomain_finder_via_certificate_transpa`)
 
 ## What it was checked against
 

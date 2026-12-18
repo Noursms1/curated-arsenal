@@ -6,7 +6,7 @@ Scores a password on entropy and character classes. It runs offline. Verified: s
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python pwd_strength_analyzer.py correct-horse-battery`
-- **Merge state:** deprecated (replaced by `password_strength_analyzer`)
+- **Merge state:** deprecated (replaced by `password_strength_analyzer`) (replaced by `password_strength_analyzer`)
 
 ## What it was checked against
 

@@ -6,7 +6,7 @@ Pulls base64 blobs out of text and decodes them. It runs offline. Verified: star
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python base64_payload_extractor.py`
-- **Merge state:** deprecated (replaced by `multi_decoder_v2`)
+- **Merge state:** deprecated (replaced by `multi_decoder_v2`) (replaced by `multi_decoder_v2`)
 
 ## What it was checked against
 

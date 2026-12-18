@@ -6,7 +6,7 @@ Scans a directory, URL or GitHub repo for hardcoded API key patterns. It needs n
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python api_key_leak.py --target <sandbox dir> --type dir`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `api_key_leak_v5`)
 
 ## What it was checked against
 

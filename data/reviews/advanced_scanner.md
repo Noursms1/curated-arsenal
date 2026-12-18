@@ -6,7 +6,7 @@ Scans a host for open ports, headers, TLS, WordPress paths and CORS. It needs ne
 - **Verified:** needs_network - could not resolve the name it needs
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python advanced_scanner.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

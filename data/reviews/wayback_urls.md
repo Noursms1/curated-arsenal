@@ -6,7 +6,7 @@ Lists a domain's historical URLs from the Wayback Machine. It needs network acce
 - **Verified:** needs_network - could not reach web.archive.org
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python wayback_urls.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `wayback_machine_url_extractor_js_files_f`)
 
 ## What it was checked against
 

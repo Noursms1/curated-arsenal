@@ -6,7 +6,7 @@ Tests an OAuth flow's redirect_uri handling. It needs network access. Verified: 
 - **Verified:** works - ....
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python oauth_2_0_misconfig_tester_redirect_uri.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

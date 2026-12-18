@@ -6,7 +6,7 @@ Decodes a JWT and reports algorithm and claim weaknesses. It needs network acces
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python jwt_analysis_v58.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `jwt_tester`)
 
 ## What it was checked against
 

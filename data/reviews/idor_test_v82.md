@@ -6,7 +6,7 @@ Walks object ids under an API base URL and reports ones that return other users'
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python idor_test_v82.py --target http://127.0.0.1:PORT/ --endpoint api/users/ --ids 1,2`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `idor_test`)
 
 ## What it was checked against
 

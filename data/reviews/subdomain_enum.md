@@ -6,7 +6,7 @@ PCT Subdomain Enumerator v2.0. It needs network access. Verified: stops when it 
 - **Verified:** needs_network - could not reach crt.sh
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python subdomain_enum.py`
-- **Merge state:** deprecated (replaced by `subenum1`)
+- **Merge state:** deprecated (replaced by `subenum1`) (replaced by `subenum1`)
 
 ## What it was checked against
 

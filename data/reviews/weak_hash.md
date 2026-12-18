@@ -6,7 +6,7 @@ Flags MD5, SHA-1 and DES use in a file or page. It needs network access. Verifie
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python weak_hash.py sample.js`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `weak_crypto_detector_md5_sha1_des_usage`)
 
 ## What it was checked against
 

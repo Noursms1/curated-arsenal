@@ -6,7 +6,7 @@ Probes the cloud metadata endpoints for AWS, Azure and GCP. It needs network acc
 - **Verified:** needs_network - could not reach 169.254.169.254
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python cloud_metadata_v4.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `cloud_metadata_ssrf_tester_aws_gcp_azure`)
 
 ## What it was checked against
 

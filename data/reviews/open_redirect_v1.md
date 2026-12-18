@@ -6,7 +6,7 @@ Tests a URL for open redirect through a payload wordlist. It needs network acces
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python open_redirect_v1.py http://127.0.0.1:PORT/`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `open_redirect_advanced_30_bypass_payload`)
 
 ## What it was checked against
 

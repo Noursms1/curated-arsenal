@@ -6,7 +6,7 @@ Wallet address validator for EVM chains. It runs offline. Verified: starts and r
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python evm_wallet_validator.py`
-- **Merge state:** deprecated (replaced by `wallet_address_validator`)
+- **Merge state:** deprecated (replaced by `wallet_address_validator`) (replaced by `wallet_address_validator`)
 
 ## What it was checked against
 

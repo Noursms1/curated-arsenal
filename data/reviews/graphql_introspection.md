@@ -6,7 +6,7 @@ Runs GraphQL introspection and reports schema depth and sensitive fields. It nee
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python graphql_introspection.py http://127.0.0.1:PORT/graphql`
-- **Merge state:** deprecated (replaced by `graphql_introspection_v92`)
+- **Merge state:** deprecated (replaced by `graphql_security_scanner_introspection_f`) (replaced by `graphql_introspection_v92`)
 
 ## What it was checked against
 

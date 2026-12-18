@@ -6,7 +6,7 @@ Parses a PE file: hashes, sections and imports; it reports a header_error on PE3
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python pe_analysis_v17.py sample.exe`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `pe_file_analyzer_imports_exports_section`)
 
 ## What it was checked against
 

@@ -6,7 +6,7 @@ Parses a PE file's imports, exports and section table. It runs offline. Verified
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python pe_file_analyzer_imports_exports_section.py sample.exe`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

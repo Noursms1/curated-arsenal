@@ -6,7 +6,7 @@ Reads a contract's source from a chain explorer and looks for unchecked arithmet
 - **Verified:** needs_network - Error: contract address required. (reads contract source from a public chain explorer)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python integer_overflow.py`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `integer_overflow_v62`)
 
 ## What it was checked against
 

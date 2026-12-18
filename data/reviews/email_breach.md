@@ -6,7 +6,7 @@ Checks an email against HIBP, Gravatar and reputation APIs. It needs network acc
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python email_breach.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

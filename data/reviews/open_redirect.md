@@ -6,7 +6,7 @@ Tests a URL for open redirect through a bypass payload list. It needs network ac
 - **Verified:** needs_network - could not reach httpbin.org
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python open_redirect.py -u http://127.0.0.1:PORT/ --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `open_redirect_advanced_30_bypass_payload`)
 
 ## What it was checked against
 

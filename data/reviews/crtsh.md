@@ -6,7 +6,7 @@ Pulls subdomains for a domain from crt.sh certificate transparency logs. It need
 - **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python crtsh.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 
@@ -24,7 +24,7 @@ Pulls subdomains for a domain from crt.sh certificate transparency logs. It need
 - **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python crtsh.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 
@@ -42,7 +42,7 @@ Pulls subdomains for a domain from crt.sh certificate transparency logs. It need
 - **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python crtsh.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 
@@ -61,7 +61,7 @@ Pulls subdomains for a domain from crt.sh certificate transparency logs. It need
 - **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python crtsh.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## Notes kept from the previous review
 

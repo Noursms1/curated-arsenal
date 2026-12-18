@@ -6,7 +6,7 @@ Reads a TLS endpoint's certificate, protocol versions and cipher suites. It need
 - **Verified:** needs_network - could not resolve the name it needs
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python tls_analysis.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `tls_ssl_analyzer_cert_chain_cipher_suite`)
 
 ## What it was checked against
 

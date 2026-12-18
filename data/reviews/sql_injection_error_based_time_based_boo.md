@@ -6,7 +6,7 @@ Sends SQL injection payloads and looks for error, boolean and time based signals
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python sql_injection_error_based_time_based_boo.py http://127.0.0.1:PORT/search?q=test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

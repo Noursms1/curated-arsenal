@@ -6,7 +6,7 @@ Queries A, AAAA, MX, TXT and NS records for a domain. It needs network access. V
 - **Verified:** needs_network - error:  (needs a DNS resolver; there is none offline)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python dns_records.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `dns_records_enumerator_a_aaaa_mx_txt_ns`)
 
 ## What it was checked against
 

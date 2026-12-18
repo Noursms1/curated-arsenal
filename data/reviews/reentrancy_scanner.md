@@ -6,7 +6,7 @@ Fetches a contract from Etherscan and scans its source for reentrancy. It needs 
 - **Verified:** needs_credential - استخدام: python reentrancy_scanner.py <contract_address> <etherscan_api_key>
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python reentrancy_scanner.py`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `smart_contract_scanner_reentrancy_intege`)
 
 ## What it was checked against
 

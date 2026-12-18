@@ -6,7 +6,7 @@ Tests a JWT for weak signing and algorithm confusion. It needs network access. V
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python jwt_tester.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

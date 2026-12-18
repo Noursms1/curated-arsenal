@@ -6,7 +6,7 @@ Scores a password on entropy, character classes and a common-password list. It r
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python pwd_strength_analyzer1.py --password correct-horse-battery`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

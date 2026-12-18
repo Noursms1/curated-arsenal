@@ -6,7 +6,7 @@ Scans Solidity source for unchecked arithmetic. It needs an API key and needs ne
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python integer_overflow_v62.py sample.sol --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

@@ -6,7 +6,7 @@ Validates YARA rules and scans sample files with them. It needs network access. 
 - **Verified:** works - Report written to yara_report.json
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python yara_rule_tester_validate_rules_against.py --rules rule.yar --samples sample.bin`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

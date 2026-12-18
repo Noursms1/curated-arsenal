@@ -6,7 +6,7 @@ Finds dangling CNAMEs that point at S3, Heroku and similar services. It needs ne
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python subdomain_takeover_dangling_cname_s3_her.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

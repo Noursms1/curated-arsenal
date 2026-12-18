@@ -6,7 +6,7 @@ Looks for a domain's cloud storage buckets by name. It needs network access. Ver
 - **Verified:** needs_network - could not reach example-com.s3.amazonaws.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python cloud_assets.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `cloud_assets_v66`)
 
 ## What it was checked against
 

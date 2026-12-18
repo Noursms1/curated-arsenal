@@ -6,7 +6,7 @@ Scans Solidity source for reentrancy patterns. It needs network access. Verified
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python reentrancy_v88.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `smart_contract_scanner_reentrancy_intege`)
 
 ## What it was checked against
 

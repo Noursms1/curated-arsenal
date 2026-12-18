@@ -6,7 +6,7 @@ Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs a
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python api_key_leak_v5.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

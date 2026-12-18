@@ -6,7 +6,7 @@ Scans a host for open TCP ports and service banners. It needs network access. Ve
 - **Verified:** needs_network - could not resolve the name it needs
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python port_scanner.py`
-- **Merge state:** deprecated (replaced by `port_scanner_v41_final`)
+- **Merge state:** deprecated (replaced by `port_scanner_v41_final`) (replaced by `port_scanner_v41_final`)
 
 ## What it was checked against
 

@@ -6,7 +6,7 @@ Re-signs and forges JWTs to test signature checking, with a wordlist mode. It ne
 - **Verified:** works - All self‑tests passed.
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python jwt_forge.py --token token.jwt --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

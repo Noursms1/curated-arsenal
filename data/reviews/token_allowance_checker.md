@@ -6,7 +6,7 @@ Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It runs 
 - **Verified:** needs_network - could not reach cloudflare-eth.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python token_allowance_checker.py 0x52908400098527886E0F7030069857D2E4169EE7 0x52908400098527886E0F7030069857D2E4169EE7 0x52908400098527886E0F7030069857D2E4169EE7`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `erc20_allowance_checker`)
 
 ## What it was checked against
 

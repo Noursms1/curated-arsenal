@@ -6,7 +6,7 @@ Checks for CSRF tokens and whether the server validates them. It needs network a
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python csrf_tester_token_presence_token_validat.py http://127.0.0.1:PORT/`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

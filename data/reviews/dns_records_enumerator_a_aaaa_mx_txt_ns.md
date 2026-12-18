@@ -6,7 +6,7 @@ Enumerates DNS records with wildcard detection and a zone-transfer attempt. It n
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python dns_records_enumerator_a_aaaa_mx_txt_ns.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

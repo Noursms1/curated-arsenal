@@ -6,7 +6,7 @@ Sends SSRF payloads to a parameter and reports callbacks to internal addresses. 
 - **Verified:** needs_network - could not reach 169.254.169.254
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python ssrf.py http://127.0.0.1:PORT/`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `ssrf_v7`)
 
 ## What it was checked against
 

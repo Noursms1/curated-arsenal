@@ -6,7 +6,7 @@ Checks a GraphQL endpoint for introspection, field enumeration, batch queries an
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python graphql_security_scanner_introspection_f.py http://127.0.0.1:PORT/graphql`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

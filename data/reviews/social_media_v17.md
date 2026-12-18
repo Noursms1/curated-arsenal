@@ -6,7 +6,7 @@ Checks which social platforms have a given username. It needs network access. Ve
 - **Verified:** needs_network - could not reach twitter.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python social_media_v17.py testuser`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `social_media_osint_username_enumeration`)
 
 ## What it was checked against
 

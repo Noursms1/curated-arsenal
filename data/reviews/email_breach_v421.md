@@ -6,7 +6,7 @@ Checks an email against public breach APIs. It needs network access. Verified: s
 - **Verified:** needs_network - could not reach haveibeenpwned.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python email_breach_v421.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `email_breach`)
 
 ## What it was checked against
 

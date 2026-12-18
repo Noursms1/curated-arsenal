@@ -6,7 +6,7 @@ Scans Solidity source for reentrancy and missing access control. It needs networ
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python smart_contract_scanner_reentrancy_intege.py --source sample.sol --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

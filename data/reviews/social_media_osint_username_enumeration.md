@@ -6,7 +6,7 @@ Checks 30+ platforms for a given username. It needs network access. Verified: st
 - **Verified:** needs_network - could not reach github.com
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python social_media_osint_username_enumeration.py testuser`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

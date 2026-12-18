@@ -12,6 +12,16 @@
         <h1>{{ tool.name }}</h1>
         <p>{{ tool.description }}</p>
     </header>
+
+    {% if tool.deprecated and tool.replaced_by %}
+    <div class="h1-alias-note" style="margin: 12px 0; padding: 12px 16px; border: 1px solid #ffa657; border-radius: 6px;">
+        <p style="margin: 0 0 6px;"><strong>This id was retired.</strong> It is kept so an old link still works, and
+        anything that runs <code>{{ tool.id }}</code> runs
+        <a href="/tool/{{ tool.replaced_by }}"><code>{{ tool.replaced_by }}</code></a> instead.</p>
+        <p style="margin: 0; font-size: 0.9em;">A scan reports <code>aliased_from: {{ tool.id }}</code>, so the record
+        says which id was asked for. The page below is the retired tool's own review, kept for history.</p>
+    </div>
+    {% endif %}
     
     <main class="detail-layout">
         <aside class="sidebar">

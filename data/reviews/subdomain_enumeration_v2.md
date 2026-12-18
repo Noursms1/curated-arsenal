@@ -6,7 +6,7 @@ Enumerates subdomains from certificate transparency and archive sources. It need
 - **Verified:** needs_network - could not reach crt.sh
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python subdomain_enumeration_v2.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `subdomain_finder_via_certificate_transpa`)
 
 ## What it was checked against
 

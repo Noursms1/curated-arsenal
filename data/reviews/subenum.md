@@ -6,7 +6,7 @@ Enumerates subdomains from Wayback, crt.sh and HackerTarget. It needs network ac
 - **Verified:** needs_network - did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python subenum.py example.com`
-- **Merge state:** deprecated (replaced by `subenum1`)
+- **Merge state:** deprecated (replaced by `subenum1`) (replaced by `subenum1`)
 
 ## What it was checked against
 

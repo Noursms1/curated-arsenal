@@ -6,7 +6,7 @@ Resolves a domain's CNAME and matches it against takeover-prone services. It nee
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python subdomain_takeover_v0.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `subdomain_takeover_dangling_cname_s3_her`)
 
 ## What it was checked against
 

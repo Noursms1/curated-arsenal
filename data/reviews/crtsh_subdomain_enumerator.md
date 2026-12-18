@@ -6,7 +6,7 @@ Asks crt.sh for the certificates of one domain and lists the names in them. It n
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python crtsh_subdomain_enumerator.py example.com`
-- **Merge state:** deprecated (replaced by `subenum1`)
+- **Merge state:** deprecated (replaced by `subenum1`) (replaced by `subenum1`)
 
 ## What it was checked against
 

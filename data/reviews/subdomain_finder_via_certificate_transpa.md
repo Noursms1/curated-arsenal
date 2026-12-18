@@ -6,7 +6,7 @@ Enumerates subdomains via crt.sh, OTX and URLScan, then validates them live. It 
 - **Verified:** needs_network - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python subdomain_finder_via_certificate_transpa.py example.com`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

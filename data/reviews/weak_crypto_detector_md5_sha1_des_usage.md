@@ -6,7 +6,7 @@ Flags MD5, SHA-1, DES and hardcoded keys in a JavaScript bundle. It needs networ
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python weak_crypto_detector_md5_sha1_des_usage.py sample.js`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

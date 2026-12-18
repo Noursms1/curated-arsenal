@@ -6,7 +6,7 @@ Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs ne
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python cloud_metadata_ssrf_tester_aws_gcp_azure.py http://127.0.0.1:PORT/`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

@@ -6,7 +6,7 @@ Checks forms and state-changing requests for CSRF tokens. It needs network acces
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python csrf.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `csrf_tester_token_presence_token_validat`)
 
 ## What it was checked against
 

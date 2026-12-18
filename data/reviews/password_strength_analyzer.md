@@ -6,7 +6,7 @@ Scores a password with zxcvbn and entropy. It runs offline. Verified: starts and
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python password_strength_analyzer.py`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

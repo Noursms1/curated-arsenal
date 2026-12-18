@@ -6,7 +6,7 @@ Requests a URL with redirect payloads and reports whether the Location header fo
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python open_redirect_checker.py http://127.0.0.1:PORT/`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `open_redirect_advanced_30_bypass_payload`)
 
 ## What it was checked against
 

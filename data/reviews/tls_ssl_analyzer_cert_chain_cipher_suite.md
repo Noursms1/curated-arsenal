@@ -6,7 +6,7 @@ Reads a TLS endpoint's certificate chain, ciphers, protocols and HSTS. It needs 
 - **Verified:** needs_network - could not resolve the name it needs
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python tls_ssl_analyzer_cert_chain_cipher_suite.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

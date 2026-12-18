@@ -6,7 +6,7 @@ Checks an EVM address for shape and EIP-55 checksum. It runs offline. Verified: 
 - **Verified:** works - Address: {
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python wallet_validator.py`
-- **Merge state:** deprecated (replaced by `wallet_address_validator`)
+- **Merge state:** deprecated (replaced by `wallet_address_validator`) (replaced by `wallet_address_validator`)
 
 ## What it was checked against
 

@@ -6,7 +6,7 @@ Lists Wayback URLs, finds JS files among them and scans their parameters. It nee
 - **Verified:** works - Self‑test failed: status is error
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python wayback_machine_url_extractor_js_files_f.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

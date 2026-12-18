@@ -6,7 +6,7 @@ Audits S3 bucket settings through boto3. It needs network access. Verified: star
 - **Verified:** works - ran and printed a JSON report
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python s3_buckets_v84.py --self-test`
-- **Merge state:** merge_candidate
+- **Merge state:** canonical
 
 ## What it was checked against
 

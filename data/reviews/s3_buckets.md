@@ -6,7 +6,7 @@ Lists S3 buckets and checks public access, encryption and object listing through
 - **Verified:** needs_credential - error:  (boto3 has no AWS credentials here; it lists buckets through the AWS API)
 - **Checked:** 2026-12-16 by `scripts/verify_tools.py` against a local target
 - **Example:** `python s3_buckets.py --bucket arsenal-test-bucket`
-- **Merge state:** merge_candidate
+- **Merge state:** deprecated (replaced by `s3_buckets_v84`)
 
 ## What it was checked against
 
