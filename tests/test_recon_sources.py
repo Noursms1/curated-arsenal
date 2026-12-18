@@ -819,3 +819,14 @@ def test_a_tool_that_needs_an_artefact_says_which_one(registry):
     assert "IPA" in skipped["ios_app_plist_audit"]
     assert "contract" in skipped["smart_contract_scanner_reentrancy_intege"]
     assert "token" in skipped["jwt_forge"]
+
+
+def test_a_refusal_is_the_reason_that_fits_the_tool(registry):
+    """SNMP is refused because the edge does not forward a UDP service on the
+    origin, not because it reaches an edge address. One reason for the whole
+    group would be the wrong fact about three of the four."""
+    _, edge, _ = _plans(registry)
+    refused = {item["tool_id"]: item["why_not"] for item in edge["skip"]}
+    assert "UDP" in refused["snmp_community_tester"]
+    assert "edge address" in refused["port_scanner_v41_final"]
+    assert refused["snmp_community_tester"] != refused["port_scanner_v41_final"]

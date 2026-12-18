@@ -219,6 +219,11 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "edge_blind": True,
         "cannot_reason": "a port scan of this target reaches the CDN's edge address, so every open port it "
         "reports is the CDN's and every closed one says nothing about the origin",
+        # SNMP is refused for a different reason, and saying "edge address" about
+        # a UDP service on the origin would be the wrong fact.
+        "refusals": {
+            "snmp_community_tester": "SNMP is a UDP service on the origin; the edge does not forward it",
+        },
     },
 }
 
@@ -387,7 +392,9 @@ def plan(
                         "tool_id": tool_id,
                         "name": tool.get("name") or tool_id,
                         "capability": name,
-                        "why_not": spec.get("cannot_reason") or spec["limit"],
+                        "why_not": (spec.get("refusals") or {}).get(tool_id)
+                        or spec.get("cannot_reason")
+                        or spec["limit"],
                     }
                 )
             continue
