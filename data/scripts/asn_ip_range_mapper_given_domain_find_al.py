@@ -141,18 +141,39 @@ def group_by_asn(asn_records):
     return groups
 
 def build_output(domain, asn_groups):
-    """Construct standardized JSON output."""
+    """Construct standardized JSON output.
+
+    An ASN is a recon fact, not a vulnerability, so it is a finding at info
+    severity with a title the adapter can read. The first version emitted the
+    facts as bare dicts with no title, and every one of them was dropped.
+    """
     findings = []
     results = {}
     for asn, records in asn_groups.items():
         org_names = {r["org"] for r in records if r["org"]}
         networks = {r["network"] for r in records if r["network"]}
         ips = {r["ip"] for r in records}
+        sources = sorted({r["source"] for r in records if r.get("source")})
+        org = ", ".join(sorted(org_names)) or "an unnamed holder"
         findings.append({
+            "title": "AS%s is %s" % (asn, org),
+            "severity": "info",
+            "confidence": "firm",
+            "kind": "asn_holder",
+            "detail": "%s; networks %s" % (org, ", ".join(sorted(networks)) or "not stated"),
+            "checked": ("resolved %s and asked %s for the ASN behind each address"
+                        % (domain, ", ".join(sources) or "no source")),
+            "evidence": [{"kind": "response", "label": "source: %s" % (", ".join(sources) or "?"),
+                          "excerpt": "AS%s %s %s"
+                                     % (asn, org, ", ".join(sorted(networks)))}],
+            "why_it_matters": ("The address ranges a program owns are what a CIDR scope entry "
+                               "actually covers, and a shared provider prefix is not the "
+                               "program's own network."),
+            "remediation": "",
             "asn": asn,
             "organizations": list(org_names),
             "networks": list(networks),
-            "ip_count": len(ips)
+            "ip_count": len(ips),
         })
         results[asn] = {
             "organization": list(org_names),
@@ -161,26 +182,43 @@ def build_output(domain, asn_groups):
         }
     output = {
         "tool": "asn_mapper",
-        "version": "1.0",
+        "version": "1.1",
         "target": domain,
-        "status": "success" if findings else "error",
+        "status": "completed" if findings else "not_checked",
+        "summary": _summary(domain, findings, len(asn_groups)),
         "technologies": ["dns", "asn_api", "reverse_dns"],
         "findings": findings,
+        "diagnostics": [],
         "results": results
     }
     return output
+
+
+def _summary(domain, findings, groups):
+    if not findings:
+        return "No ASN could be attributed to %s." % domain
+    holders = sorted({f["organizations"][0] if f["organizations"] else "unnamed"
+                      for f in findings})
+    return ("%d address range(s) for %s across %d ASN(s): %s."
+            % (len(findings), domain, groups, ", ".join(holders)))
 
 def process_domain(domain):
     """Full pipeline: resolve → ASN lookup → grouping → output."""
     ips = resolve_domain(domain)
     if not ips:
+        # DNS did not answer, so nothing was asked about any address. That is a
+        # diagnostic with a sentence, not an empty findings list.
         return {
             "tool": "asn_mapper",
-            "version": "1.0",
+            "version": "1.1",
             "target": domain,
-            "status": "error",
+            "status": "not_checked",
+            "summary": "Not checked: %s did not resolve, so no address was looked up." % domain,
+            "error": "%s did not resolve to an A record" % domain,
             "technologies": ["dns"],
             "findings": [],
+            "diagnostics": [{"check": "dns",
+                             "message": "no A record for %s" % domain}],
             "results": {}
         }
     asn_records = []
@@ -197,32 +235,45 @@ def process_domain(domain):
     elif ips:
         # DNS worked, so the addresses are known and the ASN lookup is what did
         # not run. That is not "no ASN", and it is not a clean result either.
-        output["status"] = "partial"
-        output["findings"] = [
-            "Resolved %d address(es) but no ASN source answered for them "
-            "(api.iptoasn.com, api.bgpview.io, ipinfo.io)." % len(ips)
-        ]
+        # The sentence used to sit in `findings` as a bare string, which the
+        # adapter dropped, and it matched no failure marker, so it was not a
+        # diagnostic either: the run read as a clean empty result.
+        message = ("Resolved %d address(es) but no ASN source answered for them "
+                   "(api.iptoasn.com, api.bgpview.io, ipinfo.io)." % len(ips))
+        output["status"] = "not_checked"
+        output["error"] = message
+        output["summary"] = "Not checked: %s" % message
+        output["findings"] = []
+        output["diagnostics"] = [{"check": "asn_lookup", "message": message}]
         output["results"] = {"ips": sorted(ips)}
     return output
 
 def self_test():
-    """Run a basic self‑test on example.com."""
-    test_domain = "example.com"
-    logger.info("Running self‑test...")
-    output = process_domain(test_domain)
-    required_keys = {"tool", "version", "target", "status", "technologies", "findings", "results"}
-    missing = required_keys - output.keys()
-    if missing:
-        logger.error(f"Self‑test failed: missing keys {missing}")
-        sys.exit(1)
-    if output["target"] != test_domain:
-        logger.error("Self‑test failed: target mismatch")
-        sys.exit(1)
-    if output["status"] not in {"success", "error"}:
-        logger.error("Self‑test failed: invalid status")
-        sys.exit(1)
-    logger.info("Self‑test passed.")
-    print(json.dumps(output, indent=2))
+    """Exercise the report shapes without resolving or asking anything.
+
+    The first version ran the whole pipeline against example.com, which is a
+    public name: a documented-hermetic verification was resolving it.
+    """
+    empty = build_output("example.invalid", {})
+    assert empty["status"] == "not_checked" and empty["findings"] == []
+
+    groups = {"15169": [{"asn": "15169", "org": "Google LLC",
+                         "network": "8.8.8.0/24", "ip": "8.8.8.8",
+                         "source": "api.bgpview.io"}]}
+    filled = build_output("example.invalid", groups)
+    assert filled["findings"] and filled["findings"][0]["title"].startswith("AS15169")
+    assert filled["findings"][0]["severity"] == "info"
+
+    report = {
+        "tool": "asn_mapper", "version": "1.1", "target": None,
+        "status": "self-test",
+        "summary": "Self-test passed: an empty map is not_checked and a filled one "
+                   "carries a titled finding.",
+        "technologies": ["dns", "asn_api", "reverse_dns"],
+        "findings": [], "diagnostics": [], "results": {},
+    }
+    print(json.dumps(report, indent=2))
+    logger.info("Self-test passed: offline, nothing was resolved.")
 
 def main():
     parser = argparse.ArgumentParser(description="ASN/IP range mapper for a given domain.")

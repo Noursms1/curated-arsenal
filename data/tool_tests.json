@@ -48,8 +48,10 @@
   },
   "asn_ip_range_mapper_given_domain_find_al": {
    "argv": [
-    "example.com"
+    "{host}"
    ],
+   "expect": "needs_network",
+   "reason": "needs a name to resolve; the loopback address is not a name, so it reports not_checked with that sentence. It used to resolve example.com, which is a DNS query to a third party even when the lookup after it fails",
    "stdin": ""
   },
   "azure_blob": {
