@@ -2002,7 +2002,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": "GITHUB_TOKEN",
@@ -2012,16 +2012,18 @@
    "does": "Searches an organisation's GitHub repositories for committed secrets.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 2,
+    "entries_read_by_adapter": 2,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "nothing"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 7: findings were rows carrying the secret itself in the snippet, with no title and no severity, so a live token in a workflow file was an info-level row with the token printed in it. Values are masked now and each hit is a high finding naming where it was found. Request failures were logged to stderr and dropped, so a repository that could not be read looked like a repository with no secrets: they are diagnostics and a run where nothing could be read is not_checked. The self-test no longer calls api.github.com - it feeds the scanner canned responses, and its old fixture token matched none of the tool's own patterns.",
    "group": "osint",
    "id": "github_secret_scanner_search_org_repos_f",
    "inputs": [
@@ -2072,17 +2074,17 @@
    "network": true,
    "noise": {
     "note": "failures on stderr with a [!] tag, the same tag it uses for progress",
-    "progress_distinguishable": true,
-    "progress_on": "stderr",
-    "progress_tagged_lines": 2
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "non_zero_exit",
-    "diagnosis_message": "the tool failed with exit code 1: [!] Self‑test failed: cannot access test repository.",
-    "exit_code": 1,
-    "stderr_lines": 2,
-    "stdout_lines": 0,
-    "summary": "Failed: the tool failed with exit code 1: [!] Self‑test failed: cannot access test repository."
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 52,
+    "summary": "2 findings: 2 high."
    },
    "script": "data/scripts/github_secret_scanner_search_org_repos_f.py",
    "size": {

@@ -14,6 +14,16 @@ from typing import List, Dict, Any, Optional
 
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 # -------------------- Constants --------------------
 VERSION = "1.0.0"
 API_BASE = "https://api.github.com"
@@ -46,8 +56,47 @@ def safe_request(method: str, url: str, headers: Dict[str, str], params: Optiona
         response.raise_for_status()
         return response
     except requests.RequestException as e:
+        # Recorded as well as logged: a repository that could not be read is not a
+        # repository with no secrets.
+        REQUEST_FAILURES.append({"check": "request", "message": "%s: %s" % (url, e)})
         sys.stderr.write(f"[!] Request error for {url}: {e}\n")
         return None
+
+REQUEST_FAILURES = []
+
+
+def mask(value: str) -> str:
+    """A matched secret is still a secret: the report shows where it is, not what."""
+    text = str(value or "")
+    if len(text) <= 12:
+        return text[:2] + "..." if text else ""
+    return "%s...%s" % (text[:6], text[-4:])
+
+
+def as_findings(raw):
+    """The scanner's rows carry the secret itself in the snippet.
+
+    They went out unmasked, and with no title and no severity, so a live token in
+    a workflow file read as an info-level row with the token printed in it.
+    """
+    out = []
+    for item in raw:
+        secret_type = str(item.get("type") or "secret")
+        where = str(item.get("location") or item.get("repo") or "")
+        out.append(_contract.finding(
+            title="%s committed to %s" % (secret_type.replace("_", " "), where),
+            severity="high",
+            kind="github_secret_%s" % secret_type,
+            detail="a %s pattern matched at %s" % (secret_type.replace("_", " "), where),
+            checked="read %s and matched the %s pattern" % (where, secret_type),
+            evidence_items=[_contract.evidence(
+                "source", where, mask(item.get("snippet") or ""))],
+            why_it_matters="A committed credential is in the clone, the fork and the "
+                           "history, even after it is deleted.",
+            remediation="Rotate the credential and load it from a secret store.",
+        ))
+    return out
+
 
 def extract_secrets(text: str) -> List[Dict[str, str]]:
     """Return list of detected secrets with type and snippet."""
@@ -176,54 +225,105 @@ def scan_organization(org: str, token: str) -> Dict[str, Any]:
             continue
         result = scan_repository(org, name, token)
         all_findings.extend(result.get("findings", []))
-    return {
-        "tool": "gh_secret_scanner",
-        "version": VERSION,
-        "target": org,
-        "status": "completed",
-        "technologies": ["GitHub", "Python", "Regex"],
-        "findings": all_findings,
-        "results": len(all_findings)
-    }
+    return _finish(org, all_findings, len(repos))
+
+def _finish(target, raw_findings, repos_scanned):
+    """One report shape for both entry points."""
+    findings = as_findings(raw_findings)
+    diagnostics = list(REQUEST_FAILURES)[:20]
+    if repos_scanned and len(diagnostics) >= repos_scanned and not raw_findings:
+        return _contract.not_checked(
+            tool="gh_secret_scanner", target=target,
+            reason="none of the %d repositories could be read (%d request(s) failed)"
+                   % (repos_scanned, len(REQUEST_FAILURES)),
+            check="request", results={"repositories": repos_scanned})
+    return _contract.report(
+        tool="gh_secret_scanner",
+        target=target,
+        status="completed",
+        summary=("%s: %d repositor%s read, %d secret(s) found, %d request(s) failed."
+                 % (target, repos_scanned, "y" if repos_scanned == 1 else "ies",
+                    len(findings), len(REQUEST_FAILURES))),
+        findings=findings,
+        results={"repositories": repos_scanned, "count": len(findings)},
+        diagnostics=diagnostics,
+        extra={"version": VERSION, "technologies": ["GitHub", "Python", "Regex"]},
+    )
+
 
 # -------------------- Self Test --------------------
 def run_self_test() -> int:
-    """Execute a lightweight self‑test against a known public repository."""
-    test_org = "githubtraining"
-    test_repo = "hellogitworld"
-    dummy_token = ""  # No token needed for public repos; will work unauthenticated with low rate limits.
-    headers = {"Accept": "application/vnd.github.v3+json"}
-    # Simple check: ensure we can fetch repo info and that no findings are reported.
-    repo_url = f"{API_BASE}/repos/{test_org}/{test_repo}"
-    resp = safe_request("GET", repo_url, headers)
-    if resp is None or resp.status_code != 200:
-        sys.stderr.write("[!] Self‑test failed: cannot access test repository.\n")
-        return 1
-    # Run minimal scan (only workflow files) to keep it fast.
-    findings = []
-    workflows_url = f"{API_BASE}/repos/{test_org}/{test_repo}/contents/.github/workflows"
-    wf_resp = safe_request("GET", workflows_url, headers)
-    if wf_resp and wf_resp.status_code == 200:
-        wf_files = wf_resp.json()
-        if isinstance(wf_files, list):
-            for wf in wf_files:
-                dl_url = wf.get("download_url")
-                if dl_url:
-                    content_resp = safe_request("GET", dl_url, headers)
-                    if content_resp:
-                        secret_hits = extract_secrets(content_resp.text)
-                        findings.extend(secret_hits)
-    output = {
-        "tool": "gh_secret_scanner",
-        "version": VERSION,
-        "target": f"{test_org}/{test_repo}",
-        "status": "self-test",
-        "technologies": ["GitHub", "Python", "Regex"],
-        "findings": findings,
-        "results": len(findings)
+    """Offline: feed the scanner canned GitHub responses.
+
+    It used to call api.github.com for real, so it failed whenever the network or
+    the rate limit did, and it asserted that a public repository had no secrets,
+    which is not a property of the scanner.
+    """
+    global safe_request
+
+    class FakeResponse:
+        def __init__(self, payload=None, text="", status_code=200):
+            self._payload = payload
+            self.text = text
+            self.status_code = status_code
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            return None
+
+    canned = {
+        "/contents/.github/workflows": FakeResponse(
+            payload=[{"name": "build.yml", "type": "file",
+                      "download_url": "https://example.test/build.yml"}]),
+        "https://example.test/build.yml": FakeResponse(
+            text='env:\n  SLACK: xoxb-0123456789-abcdefghij\n'
+                 '  api_key = "abcdefghij0123456789XYZ"\n'),
+        "/contents/.env": FakeResponse(payload={"encoding": "base64",
+                                                "content": "UEFTU1dPUkQ9aHVudGVyMg=="}),
     }
-    print(json.dumps(output, indent=2))
-    return 0 if len(findings) == 0 else 1
+
+    def fake_request(method, url, headers, params=None):
+        for needle, response in canned.items():
+            if url.endswith(needle) or needle in url:
+                return response
+        return FakeResponse(payload=[], status_code=404)
+
+    real = safe_request
+    try:
+        safe_request = fake_request
+        del REQUEST_FAILURES[:]
+        found = []
+        workflows = fake_request("GET", "https://api.github.test/contents/.github/workflows",
+                                 {}).json()
+        for wf in workflows:
+            found.extend(extract_secrets(
+                fake_request("GET", wf["download_url"], {}).text))
+    finally:
+        safe_request = real
+
+    # The fixture carries a Slack token and a generic api_key, which are the
+    # patterns this scanner actually has.
+    passed = len(found) >= 2
+    report = _contract.report(
+        tool="gh_secret_scanner",
+        target="local fixtures",
+        status="self-test passed" if passed else "self-test failed",
+        summary="Self-test %s: %d secret(s) in the canned workflow file."
+                % ("passed" if passed else "failed", len(found)),
+        findings=as_findings([
+            {"repo": "fixture/repo", "location": "workflow:build.yml",
+             "type": item["type"], "snippet": item["snippet"]} for item in found]),
+        results={"matched": len(found)},
+        diagnostics=[] if passed else [{"check": "self_test",
+                                        "message": "the canned token was not matched"}],
+        error=None if passed else "the canned token was not matched",
+        extra={"version": VERSION, "technologies": ["GitHub", "Python", "Regex"]},
+    )
+    print(json.dumps(report, indent=2))
+    return 0 if passed else 1
+
 
 # -------------------- CLI --------------------
 def main() -> None:
@@ -248,22 +348,15 @@ def main() -> None:
             sys.exit(1)
         owner, repo = args.repo.split("/", 1)
         result = scan_repository(owner, repo, token)
-        output = {
-            "tool": "gh_secret_scanner",
-            "version": VERSION,
-            "target": f"{owner}/{repo}",
-            "status": result.get("status", "unknown"),
-            "technologies": ["GitHub", "Python", "Regex"],
-            "findings": result.get("findings", []),
-            "results": len(result.get("findings", []))
-        }
-        print(json.dumps(output, indent=2))
+        print(json.dumps(_finish("%s/%s" % (owner, repo),
+                                 result.get("findings", []), 1), indent=2))
     elif args.org:
         result = scan_organization(args.org, token)
         print(json.dumps(result, indent=2))
     else:
-        sys.stderr.write("[!] Either --org or --repo must be specified.\n")
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="gh_secret_scanner", target=None,
+            reason="either --org or --repo must be given", check="input"))
 
 if __name__ == "__main__":
     main()
