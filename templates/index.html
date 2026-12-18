@@ -163,6 +163,171 @@
             });
         }
 
+        /* Run history: a target's runs, the diff since the last one, and an
+         * export. Every string came from a run, so it goes in as text. */
+        function historyRow(run) {
+            const row = document.createElement("div");
+            row.className = "history-row";
+            const when = document.createElement("span");
+            when.className = "history-when";
+            when.textContent = run.at || "";
+            const route = document.createElement("span");
+            route.className = "history-route";
+            route.textContent = run.route || "";
+            const counts = run.counts || {};
+            const total = counts.total === undefined ? 0 : counts.total;
+            const count = document.createElement("span");
+            count.className = "history-count";
+            count.textContent = total + (total === 1 ? " finding" : " findings");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "copy-btn ghost";
+            button.textContent = "Export report";
+            button.addEventListener("click", function () { exportRun(run.run_id, button); });
+            row.appendChild(when);
+            row.appendChild(route);
+            row.appendChild(count);
+            row.appendChild(button);
+            return row;
+        }
+
+        function diffGroup(title, items, className) {
+            const group = document.createElement("div");
+            group.className = "history-diff-group " + className;
+            const heading = document.createElement("h5");
+            heading.textContent = title + " (" + items.length + ")";
+            group.appendChild(heading);
+            if (!items.length) {
+                const none = document.createElement("p");
+                none.className = "history-none";
+                none.textContent = "none";
+                group.appendChild(none);
+                return group;
+            }
+            const list = document.createElement("ul");
+            list.className = "history-diff-list";
+            items.slice(0, 8).forEach(function (finding) {
+                const item = document.createElement("li");
+                item.textContent = (finding.severity ? finding.severity + ": " : "") +
+                    (finding.title || "finding");
+                list.appendChild(item);
+            });
+            if (items.length > 8) {
+                const more = document.createElement("li");
+                more.className = "history-none";
+                more.textContent = "+" + (items.length - 8) + " more";
+                list.appendChild(more);
+            }
+            group.appendChild(list);
+            return group;
+        }
+
+        function historyMessage(mount, text) {
+            mount.innerText = "";
+            mount.style.display = "block";
+            const line = document.createElement("p");
+            line.className = "findings-none";
+            line.textContent = text;
+            mount.appendChild(line);
+        }
+
+        function renderHistory(mount, data) {
+            mount.innerText = "";
+            mount.style.display = "block";
+            const run = data.run;
+            if (!run) {
+                historyMessage(mount, "No runs kept for " + (data.target || "this target") +
+                    " yet. Run a scan and it will be here.");
+                return;
+            }
+            const counts = run.counts || {};
+            const summary = document.createElement("p");
+            summary.className = "history-summary";
+            summary.textContent = "Last run " + (run.at || "") + " · " +
+                (run.route || "") + " · " +
+                (counts.total === undefined ? 0 : counts.total) + " findings";
+            mount.appendChild(summary);
+            const delta = data.diff || {};
+            const changes = document.createElement("div");
+            changes.className = "history-diff";
+            if (delta.has_previous) {
+                changes.appendChild(diffGroup("New since the last run", delta.new || [], "is-new"));
+                changes.appendChild(diffGroup("Gone since the last run", delta.gone || [], "is-gone"));
+                changes.appendChild(diffGroup("Unchanged", delta.unchanged || [], "is-same"));
+            } else {
+                const first = document.createElement("p");
+                first.className = "history-none";
+                first.textContent = "This is the first kept run for this target, so there " +
+                    "is nothing to compare it with yet.";
+                changes.appendChild(first);
+            }
+            mount.appendChild(changes);
+            const list = document.createElement("div");
+            list.className = "history-runs";
+            (data.history || []).forEach(function (item) { list.appendChild(historyRow(item)); });
+            mount.appendChild(list);
+        }
+
+        async function loadHistory() {
+            const field = document.getElementById("historyTarget");
+            const mount = document.getElementById("historyMount");
+            const btn = document.getElementById("historyBtn");
+            const target = (field && field.value || "").trim();
+            if (!mount) { return; }
+            if (!target) {
+                historyMessage(mount, "Enter a target to see its runs.");
+                return;
+            }
+            const program = workflowProgram();
+            btn.disabled = true;
+            btn.innerText = "Loading...";
+            historyMessage(mount, "Loading history...");
+            try {
+                const query = "?program=" + encodeURIComponent(program || "") +
+                    "&target=" + encodeURIComponent(target);
+                const res = await arsenal.fetch("/api/history/target" + query);
+                if (!res.ok) {
+                    historyMessage(mount, "Could not read the history: " +
+                        (arsenal.errorText(res.data) || ("HTTP " + res.status)));
+                } else {
+                    renderHistory(mount, res.data.result || {});
+                }
+            } catch (error) {
+                historyMessage(mount, "Could not read the history: " + error.message);
+            }
+            btn.disabled = false;
+            btn.innerText = "Load history";
+        }
+
+        async function exportRun(runId, button) {
+            const original = button.innerText;
+            button.disabled = true;
+            button.innerText = "Exporting...";
+            try {
+                const res = await arsenal.fetch("/api/history/run/" +
+                    encodeURIComponent(runId) + "/export");
+                if (!res.ok) {
+                    button.innerText = "Export failed";
+                    setTimeout(function () { button.innerText = original; button.disabled = false; }, 1500);
+                    return;
+                }
+                const documentText = (res.data.result || {}).document || "";
+                const blob = new Blob([documentText], { type: "text/markdown" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = runId + ".md";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+                button.innerText = "Exported";
+            } catch (error) {
+                button.innerText = "Export failed";
+            }
+            setTimeout(function () { button.innerText = original; button.disabled = false; }, 1500);
+        }
+
         document.addEventListener('arsenal:program', function () {
             clearWorkflowOutputs();
             paintWorkflowProgram();
