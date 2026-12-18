@@ -91,7 +91,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -174,9 +174,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "domain_sweep",
+    "in_map": true,
+    "reason": "one pass over headers, TLS and technology, which the edge still answers for",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -227,9 +227,9 @@
    "network": true,
    "noise": {
     "note": "progress on stderr with [*] and [-] tags; [-] means 'not detected', so the tag is not an error marker",
-    "progress_distinguishable": true,
-    "progress_on": "stderr",
-    "progress_tagged_lines": 5
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
    },
    "observed": {
     "diagnosis_category": "source_blocked",
@@ -253,9 +253,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "domain_sweep",
+    "in_map": true,
+    "reason": "same job as advanced_domain_scanner_v2, and it adds WordPress path probing and CORS checks to the same sweep",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -342,7 +342,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads an APK, IPA or source tree, so it needs the artefact supplied",
+    "skip_reason": "it reads an APK, an IPA or a source tree, so it needs the artefact supplied",
     "skipped_with_reason": true
    }
   },
@@ -439,8 +439,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it scans a directory or repository you supply, not a host",
+    "skipped_with_reason": true
    }
   },
   "asn_ip_range_mapper_given_domain_find_al": {
@@ -675,9 +675,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "cloud_assets",
+    "in_map": true,
+    "reason": "same job as cloud_assets_v66, and it reads an Azure container's access level, which the finder does not cover",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -1005,11 +1005,11 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
-    "skip_reason": "metadata endpoints are only reachable from inside an instance, through an SSRF; pointing it at a public host checks nothing",
-    "skipped_with_reason": true
+    "capability": "ssrf",
+    "in_map": true,
+    "reason": "same job as ssrf_v7, and it aims the payloads at the AWS, GCP and Azure metadata endpoints specifically, rather than at internal addresses in general",
+    "skip_reason": "",
+    "skipped_with_reason": false
    }
   },
   "cookie_security_analyzer": {
@@ -1327,9 +1327,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "csrf",
+    "in_map": true,
+    "reason": "a CSRF token is issued and checked by the application, which the edge passes through",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -1414,7 +1414,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "a zone transfer needs a nameserver that allows it, and this target's nameservers are the DNS provider's, not the program's",
+    "skip_reason": "it needs a nameserver address as well as the domain, and on this target the nameservers belong to the DNS provider; the DNS enumerator already attempts a transfer through them",
     "skipped_with_reason": true
    }
   },
@@ -1588,8 +1588,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it looks up an email address, a username or a leaked password, not a host",
+    "skipped_with_reason": true
    }
   },
   "erc20_allowance_checker": {
@@ -1686,7 +1686,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -1834,7 +1834,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -1911,7 +1911,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skip_reason": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
     "skipped_with_reason": true
    }
   },
@@ -1986,7 +1986,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -2093,8 +2093,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it searches an organisation's repositories through GitHub, so it needs the organisation named, not a host",
+    "skipped_with_reason": true
    }
   },
   "gql_assessor": {
@@ -2266,9 +2266,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "graphql",
+    "in_map": true,
+    "reason": "same job as gql_assessor, and it adds batch queries and mutation enumeration to the introspection check",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -2354,9 +2354,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "secrets",
+    "in_map": true,
+    "reason": "a key committed into a served file is readable through the edge",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -2634,9 +2634,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "idor",
+    "in_map": true,
+    "reason": "object identifiers are the application's own, and walking them is an application check",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -2726,7 +2726,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -2803,7 +2803,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads an APK, IPA or source tree, so it needs the artefact supplied",
+    "skip_reason": "it reads an APK, an IPA or a source tree, so it needs the artefact supplied",
     "skipped_with_reason": true
    }
   },
@@ -2877,9 +2877,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "ip_context",
+    "in_map": true,
+    "reason": "an IP target is an address, and its owner and location are public",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -2954,9 +2954,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "ipv6_http",
+    "in_map": true,
+    "reason": "same job as ipv6_http_scanner, and it sweeps a whole IPv6 range for hosts that answer HTTP, where the scanner takes one address",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -3031,9 +3031,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "ipv6_http",
+    "in_map": true,
+    "reason": "an IPv6 address reaches the host directly, and an edge in front of the A record does not cover the AAAA",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -3118,7 +3118,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's, and every closed one says nothing about the origin",
+    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's and every closed one says nothing about the origin",
     "skipped_with_reason": true
    }
   },
@@ -3195,7 +3195,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -3270,8 +3270,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it needs a token captured from the target, not a host: run jwt_tester against the site first",
+    "skipped_with_reason": true
    }
   },
   "jwt_forge": {
@@ -3388,8 +3388,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it needs a token captured from the target, not a host: run jwt_tester against the site first",
+    "skipped_with_reason": true
    }
   },
   "jwt_tester": {
@@ -3504,9 +3504,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "jwt",
+    "in_map": true,
+    "reason": "a token the site issues can be analysed, and a JWKS endpoint names how it is signed",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -3596,8 +3596,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it looks up an email address, a username or a leaked password, not a host",
+    "skipped_with_reason": true
    }
   },
   "macro_extraction_v533": {
@@ -3684,7 +3684,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skip_reason": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
     "skipped_with_reason": true
    }
   },
@@ -3761,7 +3761,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skip_reason": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
     "skipped_with_reason": true
    }
   },
@@ -3836,8 +3836,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it operates on input you supply, not on a target",
+    "skipped_with_reason": true
    }
   },
   "oauth_2_0_misconfig_tester_redirect_uri": {
@@ -3943,9 +3943,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "oauth",
+    "in_map": true,
+    "reason": "redirect_uri matching is application logic in the authorisation flow",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -4140,8 +4140,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it scores a password or names a hash format from input you supply, not from a host",
+    "skipped_with_reason": true
    }
   },
   "password_strength_analyzer": {
@@ -4215,8 +4215,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it scores a password or names a hash format from input you supply, not from a host",
+    "skipped_with_reason": true
    }
   },
   "pe_file_analyzer_imports_exports_section": {
@@ -4312,7 +4312,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skip_reason": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
     "skipped_with_reason": true
    }
   },
@@ -4387,7 +4387,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's, and every closed one says nothing about the origin",
+    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's and every closed one says nothing about the origin",
     "skipped_with_reason": true
    }
   },
@@ -4495,8 +4495,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it scores a password or names a hash format from input you supply, not from a host",
+    "skipped_with_reason": true
    }
   },
   "rest_api_fuzzer_endpoint_discovery_metho": {
@@ -4681,9 +4681,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "cloud_assets",
+    "in_map": true,
+    "reason": "same job as cloud_assets_v66, and it audits the bucket's own settings through boto3, where the finder only says the name exists",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -4786,7 +4786,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -4965,8 +4965,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it looks up an email address, a username or a leaked password, not a host",
+    "skipped_with_reason": true
    }
   },
   "source_tree_audit": {
@@ -5055,7 +5055,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads an APK, IPA or source tree, so it needs the artefact supplied",
+    "skip_reason": "it reads an APK, an IPA or a source tree, so it needs the artefact supplied",
     "skipped_with_reason": true
    }
   },
@@ -5424,9 +5424,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "subdomains",
+    "in_map": true,
+    "reason": "same job as subenum1, and it is a second enumeration path through certificate transparency, which still answers when crt.sh will not",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -5846,7 +5846,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's, and every closed one says nothing about the origin",
+    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's and every closed one says nothing about the origin",
     "skipped_with_reason": true
    }
   },
@@ -6021,8 +6021,8 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "",
-    "skipped_with_reason": false
+    "skip_reason": "it operates on input you supply, not on a target",
+    "skipped_with_reason": true
    }
   },
   "wallet_activity_tracker_transactions_tok": {
@@ -6124,7 +6124,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -6199,7 +6199,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skip_reason": "it reads a contract address, an ABI or Solidity source, not a host",
     "skipped_with_reason": true
    }
   },
@@ -6286,9 +6286,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "archive",
+    "in_map": true,
+    "reason": "same job as subdomain_archive_fetcher, and it picks the JavaScript files out of the archived URLs and scans their parameters, which a host list alone cannot",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -6374,9 +6374,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "bundle_hygiene",
+    "in_map": true,
+    "reason": "the JavaScript the site serves is readable through the edge, and it names its own primitives",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -6462,9 +6462,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "cors",
+    "in_map": true,
+    "reason": "CORS is decided by the application's response headers, which come through the edge",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -6550,9 +6550,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "wordpress",
+    "in_map": true,
+    "reason": "a WordPress site exposes its paths and versions through the edge",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -6726,9 +6726,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": null,
-    "in_map": false,
-    "reason": "",
+    "capability": "xss",
+    "in_map": true,
+    "reason": "same job as xss_reflected, and it submits to a form and checks the stored copy, which is the persistent case the reflected test cannot see",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -6849,7 +6849,7 @@
     "capability": null,
     "in_map": false,
     "reason": "",
-    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skip_reason": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
     "skipped_with_reason": true
    }
   }
