@@ -167,7 +167,13 @@ def source_tree(secret="fixture_j7QLmt480M"):
         json.dumps({"packages": {"": {}, "node_modules/sample-fixture": {"version": "4.2.0"}}}),
         encoding="utf-8",
     )
-    (root / "unreadable.py").symlink_to(sandbox() / "outside.py")
+    try:
+        (root / "unreadable.py").symlink_to(sandbox() / "outside.py")
+    except (OSError, NotImplementedError):
+        # Windows refuses to create a symlink without a privilege it does not
+        # grant by default. The audit still has to skip a non-regular file, so
+        # the test says why it cannot check that here instead of failing.
+        pytest.skip("this platform does not allow creating a symlink")
     (sandbox() / "outside.py").write_text('eval("outside")\n', encoding="utf-8")
     (root / "vendor").mkdir(exist_ok=True)
     (root / "vendor" / "vendor.py").write_text('eval("outside")\n', encoding="utf-8")

@@ -1,14 +1,15 @@
 # Tool consolidation
 
-147 tools were generated across many iterations, so the registry carries a lot of
-near-duplicates: the same check written five times, or a v1 and a v41 of the same
-scanner. This is the grouping, the duplicates, and what was merged.
+150 tool ids were generated across many iterations, from 147 scripts, so the
+registry carries a lot of near-duplicates: the same check written five times, or
+a v1 and a v41 of the same scanner. This is the grouping, the duplicates, and
+what was merged.
 
 ## Counts
 
 | measure | count |
 | --- | --- |
-| tools in the catalogue | 147 tools plus 3 old ids kept as aliases |
+| tools in the catalogue | 150 ids, from 147 scripts |
 | deprecated, replaced by a canonical tool | 21 |
 | canonical | 36 |
 | still a merge candidate | 93 |

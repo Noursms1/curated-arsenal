@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -265,7 +266,11 @@ def test_an_asset_instruction_reaches_the_card_only_through_the_gate():
 
 # --------------------------------------------------------------- the pattern file
 def test_the_patterns_live_in_one_editable_file_next_to_the_rules():
-    assert program_brief.PATTERNS_FILE.endswith("config/program_brief.json")
+    # Compared as paths: on Windows the separator is a backslash, and an
+    # endswith("config/...") check fails there for a correct file.
+    assert os.path.normpath(program_brief.PATTERNS_FILE) == os.path.normpath(
+        os.path.join(program_brief.BASE_DIR, "config", "program_brief.json")
+    )
     assert Path(program_brief.PATTERNS_FILE).parent == Path(program_rules.RULES_FILE).parent
     payload = json.loads(Path(program_brief.PATTERNS_FILE).read_text(encoding="utf-8"))
     ids = [section["id"] for section in payload["sections"]]

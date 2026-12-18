@@ -64,12 +64,25 @@ def work_dir() -> str:
     return path
 
 
+WINDOWS_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
 def _looks_like_path(token: str) -> bool:
+    """Whether an argument is a path the sandbox check has to look at.
+
+    Windows spellings count: a drive letter, and a UNC share. Without them a
+    "C:\\Users\\..." argument skipped the check on the one platform where it is
+    written that way.
+    """
     if token.startswith("~"):
         return True
     if os.path.isabs(token):
         return True
     if token.startswith("./") or token.startswith("../"):
+        return True
+    if WINDOWS_PATH_RE.match(token):
+        return True
+    if token.startswith("\\\\"):
         return True
     return False
 
@@ -142,12 +155,46 @@ def interpreter_path() -> str:
     return os.pathsep.join(entries)
 
 
+# A child interpreter on Windows cannot start, or cannot open a socket, without
+# the platform variables below. Names only: the values come from the parent, and
+# none of these carries a secret. Everything not listed is still dropped.
+WINDOWS_PLATFORM_ENV = (
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+    "OS",
+    "USERNAME",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "COMMONPROGRAMFILES",
+)
+
+
 def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """A minimal environment. Nothing from the server's env is inherited."""
+    """A minimal environment. Nothing from the server's env is inherited.
+
+    The scrubbing is the point, and it is the same on every platform: only the
+    names below survive. On Windows that set has to include the platform
+    variables a child interpreter needs to start at all, which is why they are
+    copied by name rather than the whole environment being passed through.
+    """
+    windows = os.name == "nt"
     env = {
-        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "PATH": os.environ.get("PATH", "") if windows else "/usr/local/bin:/usr/bin:/bin",
         "HOME": sandbox,
         "TMPDIR": sandbox,
+        "TEMP": sandbox,
+        "TMP": sandbox,
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
         "PYTHONIOENCODING": "utf-8",
@@ -155,6 +202,11 @@ def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str,
         "NO_COLOR": "1",
         "PYTHONPATH": interpreter_path(),
     }
+    if windows:
+        for name in WINDOWS_PLATFORM_ENV:
+            value = os.environ.get(name)
+            if value:
+                env[name] = value
     if extra:
         extra = dict(extra)
         # The bootstrap (sitecustomize in the sandbox, then the engine dir) has

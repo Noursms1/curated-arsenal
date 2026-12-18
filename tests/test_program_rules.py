@@ -2,6 +2,8 @@
 """A program's own rules decide whether a tool may run, before anything starts."""
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from engine import hackerone_api, program_rules
@@ -93,7 +95,9 @@ def test_the_patterns_live_in_one_editable_file():
     rules = program_rules.load_rules()
     assert rules["patterns"]
     assert all("phrases" in pattern for pattern in rules["patterns"])
-    assert program_rules.RULES_FILE.endswith("config/program_rules.json")
+    assert os.path.normpath(program_rules.RULES_FILE) == os.path.normpath(
+        os.path.join(program_rules.BASE_DIR, "config", "program_rules.json")
+    )
 
 
 # ------------------------------------------------------------------- the gate

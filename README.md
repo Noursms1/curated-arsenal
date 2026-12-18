@@ -6,8 +6,9 @@ authorised bug-bounty program scope allows.
 
 Released under the MIT licence. See [LICENSE](LICENSE).
 
-- 147 Python tools in `data/scripts`, each with a review in `data/reviews` that
-  states what it does, what it needs, and how it was verified
+- 150 tools in the registry (`data/tools.json`), from 147 scripts in
+  `data/scripts`, each with a review in `data/reviews` that states what it does,
+  what it needs, and how it was verified
 - 13 functional groups: 21 duplicates merged into a canonical tool (kept as
   aliases, not deleted), 93 still flagged for a merge decision (see
   `docs/TOOL_CONSOLIDATION.md`)

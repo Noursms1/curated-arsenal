@@ -106,14 +106,20 @@ def test_no_header_without_a_handle(tmp_path, local_server):
 def test_install_is_idempotent():
     import http.client
 
-    original = http.client.HTTPConnection.request
+    # Every hook install() touches is restored, not only request(). Leaving
+    # putrequest/putheader/endheaders patched (and the flag on endheaders) made
+    # this test decide what the wire tests below could observe.
+    connection = http.client.HTTPConnection
+    names = ("request", "putrequest", "putheader", "endheaders")
+    originals = {name: getattr(connection, name) for name in names}
     try:
         assert hackerone_header.install("nour") is True
-        patched = http.client.HTTPConnection.request
+        patched = connection.request
         assert hackerone_header.install("someone-else") is True
-        assert http.client.HTTPConnection.request is patched
+        assert connection.request is patched
     finally:
-        http.client.HTTPConnection.request = original
+        for name, original in originals.items():
+            setattr(connection, name, original)
 
 
 def test_bootstrap_is_written_only_when_a_handle_is_set(tmp_path):
