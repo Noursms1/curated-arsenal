@@ -5651,9 +5651,9 @@
       },
       "version": "1.0.0",
       "function_group": "web_scanning",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "canonical",
+      "deprecated": true,
+      "replaced_by": "ipv6_http_range_scanner",
+      "merge_status": "deprecated",
       "verification": {
         "status": "works",
         "evidence": "ran and printed a JSON report",

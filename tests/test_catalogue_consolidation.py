@@ -30,8 +30,10 @@ def registry():
 # ------------------------------------------------------------------ the counts
 def test_the_catalogue_is_one_canonical_tool_per_job():
     assert len(TOOLS) == 150, "an id is never deleted: 150 before, 150 after"
-    assert len(DEPRECATED) == 77
-    assert len(CANONICAL) == 73
+    # 78 deprecated / 72 canonical: ipv6_http_scanner joined the aliases when the
+    # audit merged it into ipv6_http_range_scanner (docs/TOOL_AUDIT.md).
+    assert len(DEPRECATED) == 78
+    assert len(CANONICAL) == 72
     assert not [tool for tool in TOOLS if tool.get("merge_status") == "merge_candidate"]
 
 
@@ -101,8 +103,8 @@ def test_every_record_carries_the_fields_the_catalogue_promises():
 def test_the_stats_add_up(registry):
     stats = registry.stats()
     assert stats["tool_count"] == 150
-    assert stats["canonical_count"] == 73
-    assert stats["deprecated_count"] == 77
+    assert stats["canonical_count"] == 72
+    assert stats["deprecated_count"] == 78
     assert stats["canonical_count"] + stats["deprecated_count"] == stats["tool_count"]
 
 

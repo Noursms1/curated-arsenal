@@ -33,9 +33,9 @@ The headline is the shape of that table: the catalogue's problem is not that its
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
-| tools named in the what-to-test map | 38 |
+| tools named in the what-to-test map | 37 |
 | tools the map skips with a reason | 35 |
-| tools the map neither names nor explains | 0 |
+| tools the map neither names nor explains | 1 |
 
 ## The ten worst offenders
 
@@ -132,6 +132,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `ios_app_plist_audit` | batch 13: one dict of facts, so NSAllowsArbitraryLoads: true - App Transport Security switched off - read the same as any other field. That is a high finding now, the weaker ATS relaxations medium, exception domains low, and file sharing medium; the plist facts stay in results. A plist that cannot be read is a JSON not_checked report. |
 | `ip_geolocation_lookup` | batch 8: it printed the lookup service's own JSON, so the report had no tool, target, status or findings at all, and a failure was {'error': ...} on stdout with exit 0. It is a fact lookup, so what it found goes in results and findings stays empty; a missing address or a refused lookup is a not_checked report with exit 1. |
 | `ipv6_http_range_scanner` | batch 14: the whole report was `{"responsive": []}`, so a host that answered HTTP and a range where nothing answered read the same, and the loop walked net.hosts() of a /64 - 2^64 addresses - so on any real range it never finished. Each host that answers is a low finding with its status, server and title; the walk is capped at 4096 hosts with a diagnostic saying how much of the range was covered; a bad network is not_checked instead of `{"error": ...}` on stdout; the host list is capped. |
+| `ipv6_http_scanner` | batch 15: merged into ipv6_http_range_scanner, which does the same job and is the one that reports. The id stays as an alias, so a saved run of ipv6_http_scanner resolves to the keeper (replaced_by in data/tools.json). |
 | `ipv6_range_port_scanner` | batch 14: the output was `{port: [hosts]}`, which the adapter read as no findings at all, and the host walk was uncapped. Each open host:port is a low finding now, results keep the per-port lists (capped) with the attempt count, the walk is capped at 1024 hosts and 5000 attempts with a diagnostic when either bites, and a bad network or port list is not_checked instead of an `error` key. |
 | `is_contract_checker` | batch 9: a bare {address, is_contract, code} object, and is_contract() returned False on any error - so a JSON-RPC node that was down looked like an address with no code. It returns None on error now and the run is not_checked; the bytecode in results is capped, and an invalid address is a JSON not_checked report instead of {'error': ...}. |
 | `jwt_forge` | batch 5: its findings were sentences the adapter dropped, so a token with no signature read as nothing; none-algorithm and algorithm confusion are critical findings now and a recovered secret a high one, with the secret masked. A crash is not_checked instead of a 'finding' printed to stderr, and --token is no longer required so --self-test can run at all. The self-test prints a JSON verdict rather than a bare line. |
@@ -259,7 +260,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 1/1 | unbounded | runs: methods | fix output | fixed |
 | `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 7/7 | unbounded | runs: headers | fix output | fixed |
 | `ipv6_http_range_scanner` | web_scanning | HTTP-probes each address in an IPv6 range and reports which respond. | json-object | 0/0 | unbounded | runs: ipv6_http | fix output | fixed |
-| `ipv6_http_scanner` | web_scanning | HTTP-probes a single IPv6 address. | json-object | 0/0 | unbounded | runs: ipv6_http | merge | open |
+| `ipv6_http_scanner` | web_scanning | HTTP-probes a single IPv6 address. | json-object | 0/0 | unbounded | **neither** | merge | fixed |
 | `websecscanner` | web_scanning | URL-level checks: CORS, allowed methods and security headers. | json-object | 2/2 | unbounded | runs: cors | fix output | fixed |
 | `wprecon` | web_scanning | Detects WordPress, its version, users and XML-RPC exposure. | json-object | 0/0 | unbounded | runs: wordpress | fix output | fixed |
 
@@ -273,9 +274,9 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 
 17 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
 
-### 3. The what-to-test map names 38 of 73 tools and explains 35 more
+### 3. The what-to-test map names 37 of 73 tools and explains 35 more
 
-Every canonical tool is now either named with a capability or skipped with a reason: 38 run, 35 are refused with a stated reason, and none are silent.
+1 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`.
 
 When this audit was first written the number was 31 silent tools. The map picked one tool per capability, so a second tool for the same capability vanished without a word, and whole capabilities were missing: CSRF, IDOR, OAuth redirect_uri, JWT, hardcoded secrets, weak crypto, IPv6 HTTP. The recon agent closed that in `c8243bf` ("Every tool is in the map, and a capability is not one tool") and `75a9037`, which also gave SNMP its own refusal instead of the port scanner's. The map is their file; the fix is theirs, and this manifest was rebuilt against it.
 

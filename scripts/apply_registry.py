@@ -147,7 +147,7 @@ DEPRECATIONS = {
     # Ids that named the wrong thing: the old id stays as an alias so an
     # existing bookmark still resolves to the tool that does the job.
     "erc20_allowance_reader": ["wallte"],
-    "ipv6_http_range_scanner": ["ipv6_range_scanner"],
+    "ipv6_http_range_scanner": ["ipv6_range_scanner", "ipv6_http_scanner"],
     "ipv6_range_port_scanner": ["ipv6_port_scanner"],
     # ---------------------------------------------------------------- the
     # duplicate families. Each keeper accepts the same job the retired ids did

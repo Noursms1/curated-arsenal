@@ -2986,7 +2986,7 @@
    "what_to_test": {
     "capability": "ipv6_http",
     "in_map": true,
-    "reason": "same job as ipv6_http_scanner, and it sweeps a whole IPv6 range for hosts that answer HTTP, where the scanner takes one address",
+    "reason": "same job as the tool before it, and it sweeps a whole IPv6 range for hosts that answer HTTP, where the scanner takes one address",
     "skip_reason": "",
     "skipped_with_reason": false
    }
@@ -3014,7 +3014,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 15: merged into ipv6_http_range_scanner, which does the same job and is the one that reports. The id stays as an alias, so a saved run of ipv6_http_scanner resolves to the keeper (replaced_by in data/tools.json).",
    "group": "web_scanning",
    "id": "ipv6_http_scanner",
    "inputs": [
@@ -3061,9 +3061,9 @@
    },
    "version": "1.0.0",
    "what_to_test": {
-    "capability": "ipv6_http",
-    "in_map": true,
-    "reason": "an IPv6 address reaches the host directly, and an edge in front of the A record does not cover the AAAA",
+    "capability": null,
+    "in_map": false,
+    "reason": "",
     "skip_reason": "",
     "skipped_with_reason": false
    }
