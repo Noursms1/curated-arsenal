@@ -1347,6 +1347,12 @@ def api_workflow_recon():
     # that does not belong to this run is a refusal, not a run that quietly
     # continues as an anonymous visitor.
     session_note = _attach_session(call, body, target)
+    if session_note:
+        # The chain's own fetches use the session, so this run did use it even
+        # when no tool does. Which tools took it is recorded per tool below.
+        session_note["used"] = True
+        session_note.pop("reason", None)
+        session_note["used_by"] = ["recon"]
     handle = _hackerone_handle(body)
     asset = _scope_asset(call)
     try:
@@ -1429,14 +1435,17 @@ def api_workflow_recon():
                 "so nothing was scanned. This is not a clean result." % (len(live), program)
             )
 
-    if session_note and scanner is not None and not sessions.tool_accepts(scanner):
-        # The chain used the session; this scanner cannot. Saying so keeps the
-        # run from reading as authenticated where only half of it was.
-        result["session_note"] = (
-            "%s does not declare that it can take session headers, so the scans ran "
-            "without the session while the chain's own requests used it."
-            % (scanner.get("name") or scanner.get("id") or "the web scanner")
-        )
+    if session_note and scanner is not None:
+        if _session_env(call, scanner) is not None:
+            session_note.setdefault("used_by", ["recon"]).append(scanner.get("id"))
+        else:
+            # The chain used the session; this scanner cannot. Saying so keeps
+            # the run from reading as authenticated where only half of it was.
+            result["session_note"] = (
+                "%s does not declare that it can take session headers, so the scans ran "
+                "without the session while the chain's own requests used it."
+                % (scanner.get("name") or scanner.get("id") or "the web scanner")
+            )
 
     result["findings"] = _workflow_findings(report, scans)
     # Kept for the target's history, so this run can be compared with the next

@@ -466,3 +466,23 @@ def test_the_workflow_uses_the_session_and_keeps_only_its_label(client, auth, mo
     run = detail.get_json()["result"]["run"]
     assert run["session"]["label"] == "test account one"
     assert run["session"]["account_owned"] is True
+
+
+def test_a_run_that_used_a_session_says_the_chain_used_it(client, auth, monkeypatch):
+    """The chain's own fetches use the session, so the note is not "no tool took
+    it": the scanner cannot take headers and the run says that separately."""
+    _save_session(monkeypatch)
+    built = recon_report(target=SCOPE_HOST, apex=SCOPE_HOST)
+    patch_recon_run(monkeypatch, built)
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM, "session": "test account one"},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    note = result["session"]
+    assert note["used"] is True
+    assert note["used_by"] == ["recon"]
+    assert "reason" not in note
