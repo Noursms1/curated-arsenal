@@ -30,3 +30,7 @@ data/reports/*.html
 # Access state written at runtime (callers, requests, last used).
 # Never committed: it holds runtime records, not configuration.
 data/access/
+
+# audit scratch: captures, static passes and the generators that made the report
+.audit/
+.venv/

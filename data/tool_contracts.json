@@ -1,0 +1,6759 @@
+{
+ "canonical_count": 73,
+ "field_notes": {
+  "emits.entries_emitted": "entries in that container",
+  "emits.entries_read_by_adapter": "what engine.findings.from_tool_output made of them",
+  "emits.findings_container": "the findings-family key and its JSON type, as the tool printed it",
+  "emits.shape": "json-object | json-array | prose | nothing, from the captured run",
+  "size.bounded": "true when the tool caps the collection it prints; by-input when the output cannot exceed what the caller passed in; false when it grows with what a remote source answers"
+ },
+ "generated_by": "audit of data/tools.json against engine/findings.py and engine/failures.py",
+ "tools": {
+  "access_control": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Audits a smart contract for ownership and access-control gaps.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "findings[0] is the input error: type input, status missing, detail 'No target address provided'",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "access_control",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": ""
+   },
+   "name": "Access Control",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "non_zero_exit",
+    "diagnosis_message": "the tool failed with exit code 1: \"status\": \"missing\",",
+    "exit_code": 1,
+    "stderr_lines": 0,
+    "stdout_lines": 14,
+    "summary": "Failed: the tool failed with exit code 1: \"status\": \"missing\","
+   },
+   "script": "data/scripts/access_control.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The clearest violation of the first rule in the catalogue: given no target it writes {\"type\": \"input\", \"status\": \"missing\", \"detail\": \"No target address provided\"} into findings, and the adapter turns that into a finding titled \"input\" on a run that never ran. Its own input error must be a diagnostic.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "error:  (queries a public chain API for the contract ABI)",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "advanced_domain_scanner_v2": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Host recon: ports, headers, TLS, WordPress paths and CORS for a domain.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "advanced_domain_scanner_v2",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--no-redirect"
+     ],
+     "kind": "flag",
+     "name": "no-redirect",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Advanced Domain Scanner V2",
+   "network": true,
+   "noise": {
+    "note": "one [*] progress line on stderr",
+    "progress_distinguishable": true,
+    "progress_on": "stderr",
+    "progress_tagged_lines": 1
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 1,
+    "stdout_lines": 21,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/advanced_domain_scanner_v2.py",
+   "size": {
+    "bounded": false,
+    "cap": "slices 1000 and 500000, which is not a cap in practice"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "554 lines that emit an issues list and no findings list. Its slice of 500000 on a collection is not a cap in any useful sense.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not resolve the name it needs",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "advanced_scanner": {
+   "adapter": {
+    "entries_lost": 4,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Host recon: open ports with banners, security headers, TLS and WordPress detection.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 4,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "advanced_scanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "domain",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Advanced Scanner",
+   "network": true,
+   "noise": {
+    "note": "progress on stderr with [*] and [-] tags; [-] means 'not detected', so the tag is not an error marker",
+    "progress_distinguishable": true,
+    "progress_on": "stderr",
+    "progress_tagged_lines": 5
+   },
+   "observed": {
+    "diagnosis_category": "source_blocked",
+    "diagnosis_message": "The source refused the request (cloudflare): the tool could not read it, which is not the same as finding nothing.",
+    "exit_code": 0,
+    "stderr_lines": 5,
+    "stdout_lines": 55,
+    "summary": "Failed: The source refused the request (cloudflare): the tool could not read it, which is not the same as finding nothing."
+   },
+   "script": "data/scripts/advanced_scanner.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Its findings list holds four entries with no title key, which the adapter drops, and the run is then diagnosed as \"the source refused the request (cloudflare)\" because a banner it printed says Server: cloudflare. It reaches its target with raw sockets, so the dead proxy the verifier sets does not contain it: the verification run scanned example.com.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not resolve the name it needs",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "android_manifest_audit": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reads a compiled AndroidManifest.xml out of an APK and reports exported components and insecure flags.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "build_audit",
+   "id": "android_manifest_audit",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "path",
+     "required": false,
+     "type": "Path"
+    },
+    {
+     "flags": [
+      "--network-config"
+     ],
+     "kind": "flag",
+     "name": "network-config",
+     "required": false,
+     "type": "Path"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{apk}"
+    ],
+    "stdin": ""
+   },
+   "name": "Android Manifest Audit",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 42,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/android_manifest_audit.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the manifest it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "A clean JSON report with no findings list: an exported activity with an intent filter is the finding and it sits in a components counter. allow_backup_declared is a boolean in the top level.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran against a synthetic APK and printed the manifest report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads an APK, IPA or source tree, so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "api_key_leak_v5": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Scans a directory, a URL or a GitHub repository for hardcoded API key patterns.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "status is 'self-test' with 2 of 3 tests failing",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "api_security",
+   "id": "api_key_leak_v5",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--github-token"
+     ],
+     "kind": "flag",
+     "name": "github-token",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Api Key Leak V5",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 25,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/api_key_leak_v5.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the caller's own input"
+   },
+   "verdict": "drop",
+   "verdict_reason": "Its own unit tests fail: mask_key and regex_detection both fail, and the regex set does not match a standard AKIA access key id, so the scanner cannot detect the thing it exists to detect while its record says works. What it does that the survivors do not is fetch a remote URL; hardcoded_keys already scans files, directories and the environment, github_secret_scanner already scans repositories, and the URL mode is one fetch feeding hardcoded_keys' patterns.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "asn_ip_range_mapper_given_domain_find_al": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "three free ASN sources, none requiring a key",
+    "required": false
+   },
+   "does": "Resolves a domain and reports the ASN, prefix and holder behind each address.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "'no ASN source answered for them' as a finding string",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "dns_reconnaissance",
+   "id": "asn_ip_range_mapper_given_domain_find_al",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "domain",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Asn Ip Range Mapper Given Domain Find Al",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 8,
+    "stdout_lines": 20,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/asn_ip_range_mapper_given_domain_find_al.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Its one statement, \"Resolved 2 address(es) but no ASN source answered for them\", lands nowhere: it is a bare string in findings, which the adapter drops, and it does not match a failure marker, so it is not a diagnostic either. The run reads as a clean empty result while the check never ran.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not resolve the name it needs",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "asn",
+    "in_map": true,
+    "reason": "the address ranges a program owns, which is what a CIDR scope entry actually covers",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "azure_blob_v100": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "connection string or SAS",
+    "note": "taken as --connection-string or --account-url plus --sas-token",
+    "required": true
+   },
+   "does": "Lists and reads an Azure blob container over a connection string or SAS URL.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "findings is ['Self-test executed']",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "cloud_security",
+   "id": "azure_blob_v100",
+   "inputs": [
+    {
+     "flags": [
+      "--connection-string"
+     ],
+     "kind": "flag",
+     "name": "connection-string",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--account-url"
+     ],
+     "kind": "flag",
+     "name": "account-url",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--sas-token"
+     ],
+     "kind": "flag",
+     "name": "sas-token",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--container"
+     ],
+     "kind": "flag",
+     "name": "container",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--blob"
+     ],
+     "kind": "flag",
+     "name": "blob",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--download-path"
+     ],
+     "kind": "flag",
+     "name": "download-path",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": [
+      "list-containers",
+      "list-blobs",
+      "download-blob",
+      "check-public"
+     ],
+     "flags": [
+      "--action"
+     ],
+     "kind": "flag",
+     "name": "action",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Azure Blob V100",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 20,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/azure_blob_v100.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings holds the string \"Self-test executed\" and nothing else, because the only run on record is --self-test. The tool's real result (list_containers, public_access) is in results with no findings list.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "bypass_403": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Tries 44 path and header tricks to get past a 403.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "bypass_403",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "url",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{admin}"
+    ],
+    "stdin": ""
+   },
+   "name": "Bypass 403",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 19,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/bypass_403.py",
+   "size": {
+    "bounded": false,
+    "cap": "44 fixed techniques"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Reports what it tried and how many failed, with an errors list, but has no findings list, so a bypass that worked has nowhere to go.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "bypass_403",
+    "in_map": true,
+    "reason": "a 403 from the edge and a 403 from the app are worth telling apart",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "cidr_subnet_calculator": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Calculates a CIDR block's network, mask, range and host count.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "dns_reconnaissance",
+   "id": "cidr_subnet_calculator",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "cidr",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "127.0.0.0/30"
+    ],
+    "stdin": ""
+   },
+   "name": "Cidr Subnet Calculator",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/cidr_subnet_calculator.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one block"
+   },
+   "verdict": "keep",
+   "verdict_reason": "A calculator, not a check, and the what-to-test map already says so. Output is a bounded JSON object with no findings to make.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it is a calculator, not a check: it produces no observation about the target",
+    "skipped_with_reason": true
+   }
+  },
+  "cloud_assets_v66": {
+   "adapter": {
+    "entries_lost": 9,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they are public.",
+   "emits": {
+    "diagnostics_read": 9,
+    "entries_emitted": 9,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "9 network errors as strings in findings, exit 0, status completed",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "cloud_security",
+   "id": "cloud_assets_v66",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Cloud Assets V66",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 61,
+    "summary": "The check did not complete: Network error for https://example.com.s3.amazonaws.com: HTTPSConnectionPool(host='example.com.s3.amazonaws.com', port=443): Max retries exceeded with url: / (Caused by Prox"
+   },
+   "script": "data/scripts/cloud_assets_v66.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap on candidate names"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The worst self-reporting in the catalogue: nine network failures were written into the findings list as strings, the tool exited 0 with status completed, and only the engine's failure-marker filter kept them out of the findings. The tool itself must route its own failures to diagnostics.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "could not reach example.com.s3.amazonaws.com",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "cloud_assets",
+    "in_map": true,
+    "reason": "storage buckets are named after the domain and are reached directly, not through the edge",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "cloud_metadata_ssrf_tester_aws_gcp_azure": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "cloud_security",
+   "id": "cloud_metadata_ssrf_tester_aws_gcp_azure",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Cloud Metadata Ssrf Tester Aws Gcp Azure",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 9,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/cloud_metadata_ssrf_tester_aws_gcp_azure.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is always empty; the verdict is a status word (no_metadata_exposed). A reachable metadata endpoint is critical and a blocked one is not evidence, and the payload cannot currently tell the two apart.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "metadata endpoints are only reachable from inside an instance, through an SSRF; pointing it at a public host checks nothing",
+    "skipped_with_reason": true
+   }
+  },
+  "cookie_security_analyzer": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reports Secure, HttpOnly and SameSite on the cookies a response sets.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "cookie_security_analyzer",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "url",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Cookie Security Analyzer",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 6,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/cookie_security_analyzer.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "A JSON object with cookies, error and an info line and no findings list. It also reports error: null, which is the right instinct expressed as a nullable field rather than as a diagnostic.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "cookies",
+    "in_map": true,
+    "reason": "cookie flags are set by the application and survive the edge",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "crtsh": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Pulls subdomains for a domain from crt.sh certificate transparency logs.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "nothing"
+   },
+   "group": "subdomain_enumeration",
+   "id": "crtsh",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "domain",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "-f",
+      "--file"
+     ],
+     "kind": "flag",
+     "name": "file",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": 60,
+     "flags": [
+      "--timeout"
+     ],
+     "kind": "flag",
+     "name": "timeout",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--include-apex"
+     ],
+     "kind": "flag",
+     "name": "include-apex",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--include-wildcards"
+     ],
+     "kind": "flag",
+     "name": "include-wildcards",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": [
+      "json",
+      "text"
+     ],
+     "default": "json",
+     "flags": [
+      "--format"
+     ],
+     "kind": "flag",
+     "name": "format",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--pretty"
+     ],
+     "kind": "flag",
+     "name": "pretty",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--quiet"
+     ],
+     "kind": "flag",
+     "name": "quiet",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Crtsh",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": null,
+    "stderr_lines": 0,
+    "stdout_lines": 0,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/crtsh.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap on hostnames"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The named offender, and worse than its reputation: there is no cap on the hostnames it prints, its own --timeout default is 60s which equals the runner's 60s limit so it cannot finish, and when the result passes the runner's 128 KB cut the JSON is severed mid-object and then parses to nothing, so a large dump reads as \"No findings: the tool ran and reported nothing to submit\". Its --format text mode is the one other tools pipe into, so it needs a cap and a summary line rather than a format change.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "certificate_transparency",
+    "in_map": true,
+    "reason": "every certificate ever issued for the apex names a host, including retired ones",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "csrf_tester_token_presence_token_validat": {
+   "adapter": {
+    "entries_lost": 4,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Checks a page for CSRF tokens, token validation and SameSite cookies.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 4,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "csrf_tester_token_presence_token_validat",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Csrf Tester Token Presence Token Validat",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 27,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/csrf_tester_token_presence_token_validat.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Found four things and reported all four as bare strings (\"No CSRF token detected in HTML\", \"possible CSRF protection missing\", \"No Set-Cookie header present\"), which the adapter drops, so a run that found four issues reads as no findings.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "dns_axfr_tester": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Asks a nameserver for a zone transfer and reports whether it was allowed.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "the failure is nested in result.status while the envelope reads successful",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "dns_reconnaissance",
+   "id": "dns_axfr_tester",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "nameserver",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "kind": "positional",
+     "name": "domain",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "127.0.0.1",
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Dns Axfr Tester",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/dns_axfr_tester.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The failure is nested: the envelope says nothing while result.status is error with a connection-refused reason. An allowed transfer is a finding and a refused one is a diagnostic, and neither reaches the engine.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "a zone transfer needs a nameserver that allows it, and this target's nameservers are the DNS provider's, not the program's",
+    "skipped_with_reason": true
+   }
+  },
+  "dns_records_enumerator_a_aaaa_mx_txt_ns": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Enumerates A, AAAA, CNAME, MX, TXT and NS records for a name.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "the whole payload is {'self_test': 'passed'}",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "dns_reconnaissance",
+   "id": "dns_records_enumerator_a_aaaa_mx_txt_ns",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Dns Records Enumerator A Aaaa Mx Txt Ns",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/dns_records_enumerator_a_aaaa_mx_txt_ns.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The only run on record is --self-test, which prints {\"self_test\": \"passed\"} and nothing else, so works means its self-test passed. A record set it did read has no findings list and no way to say a query was refused.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "dns",
+    "in_map": true,
+    "reason": "which network each host sits in, and which provider runs its zone",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "email_breach": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "breach source keys",
+    "note": "HIBP, LeakCheck and DeHashed all need a key",
+    "required": true
+   },
+   "does": "Checks an email address against breach and reputation sources.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "osint",
+   "id": "email_breach",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "email",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Email Breach",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 12,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/email_breach.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is empty and the breaches sit in results.breaches; a breach with a credential leak is the finding. Every source's refusal also has nowhere to go.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "erc20_allowance_checker": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reads an ERC-20 allowance for an owner and spender pair.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "erc20_allowance_checker",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "rpc_url",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "kind": "positional",
+     "name": "token",
+     "required": true,
+     "type": "address"
+    },
+    {
+     "kind": "positional",
+     "name": "owner",
+     "required": true,
+     "type": "address"
+    },
+    {
+     "kind": "positional",
+     "name": "spender",
+     "required": true,
+     "type": "address"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7"
+    ],
+    "stdin": ""
+   },
+   "name": "Erc20 Allowance Checker",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/erc20_allowance_checker.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the caller's own input"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Reports allowance: -1 with no state, so a failed read and an unlimited approval are the same number. Nothing in the payload says whether the call succeeded.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "erc20_allowance_reader": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "public RPC endpoints, no key",
+    "required": false
+   },
+   "does": "Reads ERC-20 allowances across several RPC endpoints.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "erc20_allowance_reader",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "token",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "kind": "positional",
+     "name": "owner",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "kind": "positional",
+     "name": "spender",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--rpc"
+     ],
+     "kind": "flag",
+     "name": "rpc",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": "latest",
+     "flags": [
+      "--block"
+     ],
+     "kind": "flag",
+     "name": "block",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--pretty"
+     ],
+     "kind": "flag",
+     "name": "pretty",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--quiet"
+     ],
+     "kind": "flag",
+     "name": "quiet",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--encode-only"
+     ],
+     "kind": "flag",
+     "name": "encode-only",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "--rpc",
+     "{target_https}"
+    ],
+    "stdin": ""
+   },
+   "name": "ERC20 Allowance Reader",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1.",
+    "exit_code": 1,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "Not checked: Not checked: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1."
+   },
+   "script": "data/scripts/erc20_allowance_reader.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the caller's own input"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Its failure is the whole payload: {\"error\": \"كل RPCs فشلت…\", \"kind\": \"rpc\"} with exit 1. The sentence is Arabic in a field a program parses, and the tool has no findings path for an allowance it did read.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "file_signature_verifier": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reads a file's magic bytes and reports the type it detects.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-array"
+   },
+   "group": "malware_analysis",
+   "id": "file_signature_verifier",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "files",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{pe}"
+    ],
+    "stdin": ""
+   },
+   "name": "File Signature Verifier",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 7,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/file_signature_verifier.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the files it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints a JSON array, and the adapter reads only objects, so a correct result is invisible. It needs an object wrapper with a findings list.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "[",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "gas_price_analyzer": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reads current gas prices from a public API.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "gas_price_analyzer",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "chain",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": ""
+   },
+   "name": "Gas Price Analyzer",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSC",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "Not checked: Not checked: HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to connect to proxy', NewConnection"
+   },
+   "script": "data/scripts/gas_price_analyzer.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "{\"error\": …} with exit 0, and the number it exists to report has no findings shape. It is also a chain statistic, not a finding about a target.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not reach ethgasstation.info",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "github_secret_scanner_search_org_repos_f": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "GITHUB_TOKEN",
+    "note": "taken as --token; the search API refuses anonymous use",
+    "required": true
+   },
+   "does": "Searches an organisation's GitHub repositories for committed secrets.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "nothing"
+   },
+   "group": "osint",
+   "id": "github_secret_scanner_search_org_repos_f",
+   "inputs": [
+    {
+     "flags": [
+      "--org"
+     ],
+     "kind": "flag",
+     "name": "org",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--repo"
+     ],
+     "kind": "flag",
+     "name": "repo",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--token"
+     ],
+     "kind": "flag",
+     "name": "token",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Github Secret Scanner Search Org Repos F",
+   "network": true,
+   "noise": {
+    "note": "failures on stderr with a [!] tag, the same tag it uses for progress",
+    "progress_distinguishable": true,
+    "progress_on": "stderr",
+    "progress_tagged_lines": 2
+   },
+   "observed": {
+    "diagnosis_category": "non_zero_exit",
+    "diagnosis_message": "the tool failed with exit code 1: [!] Self‑test failed: cannot access test repository.",
+    "exit_code": 1,
+    "stderr_lines": 2,
+    "stdout_lines": 0,
+    "summary": "Failed: the tool failed with exit code 1: [!] Self‑test failed: cannot access test repository."
+   },
+   "script": "data/scripts/github_secret_scanner_search_org_repos_f.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints nothing on stdout and exits 1 with the failure on stderr, so the run has no payload at all; a secret it did find would have no findings list to go in.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "could not reach api.github.com",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "gql_assessor": {
+   "adapter": {
+    "entries_lost": 3,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR.",
+   "emits": {
+    "diagnostics_read": 1,
+    "entries_emitted": 3,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "'Introspection failed or returned no schema.' as a finding string",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "api_security",
+   "id": "gql_assessor",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "GraphQL Assessor",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 19,
+    "summary": "The check did not complete: Introspection failed or returned no schema. That is not a finding, and it is not a clean result."
+   },
+   "script": "data/scripts/gql_assessor.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Its findings list holds sentences, not findings: \"No GraphQL endpoints discovered.\", \"Introspection failed or returned no schema.\" and \"No mutations with `id` argument found; IDOR test skipped.\" are diagnostics about checks that did not run, and one of them is the only one the engine could route. An exposed schema has to be a finding with a severity.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "graphql",
+    "in_map": true,
+    "reason": "an introspection query is answered by the application",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "graphql_security_scanner_introspection_f": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Runs an introspection query against a GraphQL endpoint and reports the schema it gets back.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "api_security",
+   "id": "graphql_security_scanner_introspection_f",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{graphql}"
+    ],
+    "stdin": ""
+   },
+   "name": "Graphql Security Scanner Introspection F",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/graphql_security_scanner_introspection_f.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is always empty; the schema lands in results.field_suggestions. An introspection response that returns the type system is the finding, and nothing in the payload says whether it was enabled.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "hardcoded_keys": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Scans a file, directory or the environment for hardcoded credentials and base64 secrets.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "crypto_tls",
+   "id": "hardcoded_keys",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{js}"
+    ],
+    "stdin": ""
+   },
+   "name": "Hardcoded Keys",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 10,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/hardcoded_keys.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the files it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is always empty; the count lands in results.total_findings and the matches are not printed at all in the captured run. A hardcoded credential is the finding.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "http_methods_tester": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "http_methods_tester",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "url",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": "{target}\n"
+   },
+   "name": "Http Methods Tester",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 81,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/http_methods_tester.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints the label \"URL: \" before the JSON, and puts the actual result in a vulnerabilities list nested inside each method, where nothing reads it: a PUT that accepts an upload is recorded as high severity and then lost.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "URL: {",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "methods",
+    "in_map": true,
+    "reason": "which verbs the edge passes through to the application",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "http_security_header_scanner": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reports which security response headers are missing.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "http_security_header_scanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "url",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Http Security Header Scanner",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 14,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/http_security_header_scanner.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Lists missing_headers and has no findings list, so seven missing headers produce zero findings and a summary that says the tool found nothing.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "headers",
+    "in_map": true,
+    "reason": "the response headers are the edge's and the application's, and they are readable through it",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "idor_test": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Probes sequential object ids for an IDOR.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "status is 'self-test passed' and findings is empty",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "idor_test",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": "items",
+     "flags": [
+      "--resource"
+     ],
+     "kind": "flag",
+     "name": "resource",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--auth-token"
+     ],
+     "kind": "flag",
+     "name": "auth-token",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": 1,
+     "flags": [
+      "--brute-start"
+     ],
+     "kind": "flag",
+     "name": "brute-start",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "default": 100,
+     "flags": [
+      "--brute-end"
+     ],
+     "kind": "flag",
+     "name": "brute-end",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}",
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Idor Test",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 10,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/idor_test.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The only run on record is --self-test, which reports status \"self-test passed\" with an empty findings list. An accessible object it found would have no findings shape.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "integer_overflow_v62": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Scans Solidity source for unchecked arithmetic that can overflow.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "the whole payload is a self-test verdict",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "integer_overflow_v62",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{sol}",
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Integer Overflow V62",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 10,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/integer_overflow_v62.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the source it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is empty and the only run on record is --self-test, which prints {\"self_test_passed\": true} as the whole payload.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "ios_app_plist_audit": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "build_audit",
+   "id": "ios_app_plist_audit",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "path",
+     "required": false,
+     "type": "Path"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{ipa}"
+    ],
+    "stdin": ""
+   },
+   "name": "iOS App Plist Audit",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 16,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/ios_app_plist_audit.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the plist it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Same shape as the Android audit: a JSON summary, no findings. NSAllowsArbitraryLoads: true is a reportable finding and it is a boolean in a nested object.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran against a synthetic IPA and printed the plist report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads an APK, IPA or source tree, so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "ip_geolocation_lookup": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "ip-api.com, no key",
+    "required": false
+   },
+   "does": "Looks up an address's geolocation and network owner.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "osint",
+   "id": "ip_geolocation_lookup",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "ip",
+     "required": true,
+     "type": "address"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "127.0.0.1"
+    ],
+    "stdin": ""
+   },
+   "name": "Ip Geolocation Lookup",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPC",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "Not checked: Not checked: HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable to connect to proxy', NewConnectio"
+   },
+   "script": "data/scripts/ip_geolocation_lookup.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints {\"error\": …} and exits 0. An error envelope with a success exit is the exact shape the engine's diagnosis has to guess at.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not reach ip-api.com",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "ipv6_http_range_scanner": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "HTTP-probes each address in an IPv6 range and reports which respond.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "ipv6_http_range_scanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "cidr",
+     "required": true,
+     "type": "ipv6-network"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "::1/128"
+    ],
+    "stdin": ""
+   },
+   "name": "IPv6 HTTP Range Scanner",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/ipv6_http_range_scanner.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints {\"responsive\": []} and nothing else: no statement of the range, the ports or whether the probe was refused.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "ipv6_http_scanner": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "HTTP-probes a single IPv6 address.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "ipv6_http_scanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "cidr",
+     "required": true,
+     "type": "ipv6-network"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "::1"
+    ],
+    "stdin": ""
+   },
+   "name": "Ipv6 Http Scanner",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 4,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/ipv6_http_scanner.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "merge",
+   "verdict_reason": "The same job as ipv6_http_range_scanner with a different key name (\"reachable\" against \"responsive\") for the same result. A single address is the /128 case of the range scanner, which already takes a range and reports per address, so nothing is lost by retiring this one.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "ipv6_range_port_scanner": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "TCP-connects a port across an IPv6 range and reports which addresses answer.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "network_discovery",
+   "id": "ipv6_range_port_scanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "cidr",
+     "required": true,
+     "type": "ipv6-network"
+    },
+    {
+     "kind": "positional",
+     "name": "ports",
+     "required": true,
+     "type": "port-list"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "::1/128",
+     "{port}"
+    ],
+    "stdin": ""
+   },
+   "name": "IPv6 Range Port Scanner",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/ipv6_range_port_scanner.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints {\"45619\": []}: a port-keyed object with no statement of what was scanned. An empty list and a range that was never reached are the same payload.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's, and every closed one says nothing about the origin",
+    "skipped_with_reason": true
+   }
+  },
+  "is_contract_checker": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Asks an RPC whether an address holds contract code.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "is_contract_checker",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "address",
+     "required": true,
+     "type": "address"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "0x52908400098527886E0F7030069857D2E4169EE7"
+    ],
+    "stdin": ""
+   },
+   "name": "Is Contract Checker",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/is_contract_checker.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the caller's own input"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Returns is_contract: false with an empty code field when the RPC cannot be reached, so \"not a contract\" and \"could not ask\" are the same answer. That is a false negative with no diagnostic anywhere in the payload.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "jwt_decoder": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Decodes a JWT's header and claims without verifying the signature.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "api_security",
+   "id": "jwt_decoder",
+   "inputs": [
+    {
+     "kind": "stdin-or-positional",
+     "name": "token",
+     "required": true,
+     "type": "jwt"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": "{jwt_token}\n"
+   },
+   "name": "Jwt Decoder",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/jwt_decoder.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one token"
+   },
+   "verdict": "keep",
+   "verdict_reason": "A 62-line decoder that prints a JSON object bounded by its own input. It is not a check and says so: signature_valid is null, so it never claims the token was verified. Nothing here to normalize.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "jwt_forge": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "a wordlist is the input; no key",
+    "required": false
+   },
+   "does": "Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "prose"
+   },
+   "group": "api_security",
+   "id": "jwt_forge",
+   "inputs": [
+    {
+     "flags": [
+      "--token"
+     ],
+     "kind": "flag",
+     "name": "token",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--url"
+     ],
+     "kind": "flag",
+     "name": "url",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--wordlist"
+     ],
+     "kind": "flag",
+     "name": "wordlist",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--jwks"
+     ],
+     "kind": "flag",
+     "name": "jwks",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--token",
+     "{jwt}",
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Jwt Forge",
+   "network": true,
+   "noise": {
+    "note": "PyJWT InsecureKeyLengthWarning on stderr, untagged",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 6,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/jwt_forge.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the caller's own input"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "With --token it forges, but the only output path prints prose: the captured run printed \"All self-tests passed.\" and nothing else. A recovered secret is the highest-value result in this group and it never becomes a finding.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "All self‑tests passed.",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "jwt_tester": {
+   "adapter": {
+    "entries_lost": 2,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 2,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "findings is two self-test sentences",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "api_security",
+   "id": "jwt_tester",
+   "inputs": [
+    {
+     "default": "",
+     "flags": [
+      "--url"
+     ],
+     "kind": "flag",
+     "name": "url",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--token"
+     ],
+     "kind": "flag",
+     "name": "token",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--jwks-url"
+     ],
+     "kind": "flag",
+     "name": "jwks-url",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--dict"
+     ],
+     "kind": "flag",
+     "name": "dict",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Jwt Tester",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 8,
+    "stdout_lines": 21,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/jwt_tester.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the caller's own input"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings holds self-test prose (\"Self-test: brute-force successfully recovered secret.\") as bare strings, which the adapter drops, so a recovered secret reads as no findings. Status completed, exit 0.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "leak_monitor_v2": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "HIBP_API_KEY",
+    "note": "HIBP is the only source that answers without a key; LEAKCHECK_API_KEY is read too",
+    "required": true
+   },
+   "does": "Checks a password or email against HIBP and LeakCheck for exposure.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "each source's failure is nested in sources.<name>.error",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "osint",
+   "id": "leak_monitor_v2",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "query",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "kind": "positional",
+     "name": "query_type",
+     "required": false,
+     "type": "enum(password|email)"
+    },
+    {
+     "kind": "positional",
+     "name": "local_file",
+     "required": false,
+     "type": "path"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "password"
+    ],
+    "stdin": ""
+   },
+   "name": "Leak Monitor V2",
+   "network": true,
+   "noise": {
+    "note": "progress on stderr with a [LEAK] tag",
+    "progress_distinguishable": true,
+    "progress_on": "stderr",
+    "progress_tagged_lines": 2
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 2,
+    "stdout_lines": 32,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/leak_monitor_v2.py",
+   "size": {
+    "bounded": false,
+    "cap": "slices per source (2, 5, 16, 200, 300)"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Each source's failure is nested inside sources.<name>.error, below the level the engine looks at, and there is no findings list. A source that was refused reads the same as a source that found nothing.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not reach api.pwnedpasswords.com",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "macro_extraction_v533": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Extracts VBA macros from an Office document and can submit the hash to VirusTotal.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "findings is ['No VBA macros detected.']",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "malware_analysis",
+   "id": "macro_extraction_v533",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{doc}"
+    ],
+    "stdin": ""
+   },
+   "name": "Macro Extraction V533",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 16,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/macro_extraction_v533.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the document it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Puts a clean result in the findings list: \"No VBA macros detected.\" A document with no macros found nothing; a document with macros has no finding shape to use.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "malware_analyzer": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reports hashes, PE structure, imports and a risk score for a file.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "malware_analysis",
+   "id": "malware_analyzer",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "file",
+     "required": true,
+     "type": "path"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{pe}"
+    ],
+    "stdin": ""
+   },
+   "name": "Malware Analyzer",
+   "network": false,
+   "noise": {
+    "note": "progress and its risk verdict both on stderr with a [MAL] tag",
+    "progress_distinguishable": true,
+    "progress_on": "stderr",
+    "progress_tagged_lines": 2
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 2,
+    "stdout_lines": 54,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/malware_analyzer.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the file it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "A rich JSON report with no findings list, and its actual verdict (\"Risk: Low (5/100)\") goes to stderr as a progress line, where the engine reads it as output noise rather than a result.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "multi_decoder_v2": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Detects and decodes base64, hex, URL and other encodings in a string.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "encoding_utilities",
+   "id": "multi_decoder_v2",
+   "inputs": [
+    {
+     "kind": "stdin-or-positional",
+     "name": "text",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": "test\n"
+   },
+   "name": "Multi Decoder V2",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 8,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/multi_decoder_v2.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one input string"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints the label \"Text: \" before the JSON object, so the payload is not JSON and the adapter reads it as prose. The label is the whole defect.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "Text: {",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "oauth_2_0_misconfig_tester_redirect_uri": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Tests an OAuth authorize endpoint for redirect_uri validation gaps.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "nothing"
+   },
+   "group": "api_security",
+   "id": "oauth_2_0_misconfig_tester_redirect_uri",
+   "inputs": [
+    {
+     "flags": [
+      "-e",
+      "--endpoint"
+     ],
+     "kind": "flag",
+     "name": "endpoint",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "-c",
+      "--client-id"
+     ],
+     "kind": "flag",
+     "name": "client-id",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "-r",
+      "--redirect-uri"
+     ],
+     "kind": "flag",
+     "name": "redirect-uri",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Oauth 2 0 Misconfig Tester Redirect Uri",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 4,
+    "stdout_lines": 0,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints nothing at all on stdout and exits 0: with --self-test the only output is unittest's dots and OK on stderr. A caller cannot tell this from a tool that ran and found nothing, which is exactly the failure the engine's summary is written to prevent.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "....",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "open_redirect_advanced_30_bypass_payload": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Tests a URL's parameters for open redirect with bypass payloads.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "open_redirect_advanced_30_bypass_payload",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Open Redirect Advanced 30 Bypass Payload",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 9,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/open_redirect_advanced_30_bypass_payload.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Emits status no_redirect_params_found with an empty findings list. That is a real result, but the engine reads an unrecognised status word and reports the run as having found nothing, which is the one sentence this state must not get.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "redirect",
+    "in_map": true,
+    "reason": "a redirect target is chosen by the application",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "password_hash_identifier_hashcat_hash_mo": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Identifies a hash's algorithm and prints the hashcat mode and a crack command.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "prose"
+   },
+   "group": "crypto_tls",
+   "id": "password_hash_identifier_hashcat_hash_mo",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "hash",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "-f",
+      "--file"
+     ],
+     "kind": "flag",
+     "name": "file",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "-j",
+      "--json"
+     ],
+     "kind": "flag",
+     "name": "json",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "5d41402abc4b2a76b9719d911017c592"
+    ],
+    "stdin": ""
+   },
+   "name": "Password Hash Identifier Hashcat Hash Mo",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 7,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/password_hash_identifier_hashcat_hash_mo.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one hash"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Output is a labelled prose block (\"Target: … | Status: identified | Description: MD5\"), so the adapter reads prose and finds nothing. The tool already has -j; the fix is to make JSON the only output and the hascat mode a field.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "Target: 5d41402abc4b2a76b9719d911017c592",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "password_strength_analyzer": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Scores a password's guessability with zxcvbn.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "crypto_tls",
+   "id": "password_strength_analyzer",
+   "inputs": [
+    {
+     "kind": "stdin-or-positional",
+     "name": "password",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": ""
+   },
+   "name": "Password Strength Analyzer",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/password_strength_analyzer.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one password"
+   },
+   "verdict": "keep",
+   "verdict_reason": "A 72-line utility that prints score and feedback for a password the caller supplied. It has no target and no findings to make; its output is already a bounded JSON object.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "pe_file_analyzer_imports_exports_section": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": true
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Parses a PE file's imports, exports, sections and entropy.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "malware_analysis",
+   "id": "pe_file_analyzer_imports_exports_section",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--json"
+     ],
+     "kind": "flag",
+     "name": "json",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{pe}"
+    ],
+    "stdin": ""
+   },
+   "name": "Pe File Analyzer Imports Exports Section",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "1 finding: 1 info."
+   },
+   "script": "data/scripts/pe_file_analyzer_imports_exports_section.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the file it was given"
+   },
+   "verdict": "keep",
+   "verdict_reason": "The one tool in the catalogue whose findings list the adapter reads as intended: one entry in, one finding out, with a type and a description. Severity is absent, which is honest here, since a PE signature is not a severity.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "port_scanner_v41_final": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "TCP port scan with banner grab, risk scoring and CVE mapping, optionally across subdomains.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "network_discovery",
+   "id": "port_scanner_v41_final",
+   "inputs": [
+    {
+     "kind": "prompt",
+     "name": "host",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": "example.com\n"
+   },
+   "name": "Port Scanner V41 Final",
+   "network": true,
+   "noise": {
+    "note": "prints an input() prompt on stdout before the payload",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "source_blocked",
+    "diagnosis_message": "The source refused the request (HTTP 429): the tool could not read it, which is not the same as finding nothing.",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 47,
+    "summary": "Failed: The source refused the request (HTTP 429): the tool could not read it, which is not the same as finding nothing."
+   },
+   "script": "data/scripts/port_scanner_v41_final.py",
+   "size": {
+    "bounded": false,
+    "cap": "400 ports, 50 subdomains"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints an input() prompt (\"Host/Domain: \") to stdout before the JSON, so the payload starts as prose. Its findings list holds four entries with no title key, which the adapter drops. Banners are printed whole (a full HTTP response per port), and it reaches targets with raw sockets, so the proxy the verifier sets does not stop it.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not resolve the name it needs",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's, and every closed one says nothing about the origin",
+    "skipped_with_reason": true
+   }
+  },
+  "pwd_strength_analyzer1": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Scores a password by entropy and character classes and can generate candidates.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "crypto_tls",
+   "id": "pwd_strength_analyzer1",
+   "inputs": [
+    {
+     "flags": [
+      "--password"
+     ],
+     "kind": "flag",
+     "name": "password",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--generate"
+     ],
+     "kind": "flag",
+     "name": "generate",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--symbols"
+     ],
+     "kind": "flag",
+     "name": "symbols",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--pretty"
+     ],
+     "kind": "flag",
+     "name": "pretty",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--password",
+     "correct-horse-battery"
+    ],
+    "stdin": ""
+   },
+   "name": "Pwd Strength Analyzer1",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/pwd_strength_analyzer1.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one password or one candidate list"
+   },
+   "verdict": "keep",
+   "verdict_reason": "The second scoring method, kept on purpose: zxcvbn models guessability, this one models entropy and can generate candidates. Bounded JSON, no target.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "rest_api_fuzzer_endpoint_discovery_metho": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Fuzzes candidate paths for API endpoints and reports the methods each answers.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "dict"
+    },
+    "non_result_evidence": "findings is an empty object",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "rest_api_fuzzer_endpoint_discovery_metho",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "-w",
+      "--wordlist"
+     ],
+     "kind": "flag",
+     "name": "wordlist",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Rest Api Fuzzer Endpoint Discovery Metho",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 18,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is an empty object, not a list, so the adapter skips it; the endpoints it confirmed sit in results. A path that answered with an unexpected method is the finding.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "rest_api",
+    "in_map": true,
+    "reason": "the endpoint step names candidate paths the API fuzzer can start from",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "s3_buckets_v84": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "AWS credentials",
+    "note": "anonymous access is checked first; boto3 credentials widen it",
+    "required": false
+   },
+   "does": "Audits an S3 bucket's ACL, policy and public access settings.",
+   "emits": {
+    "diagnostics_read": 1,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "'self-test failed: Failed to connect to proxy URL' as a finding string",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "cloud_security",
+   "id": "s3_buckets_v84",
+   "inputs": [
+    {
+     "flags": [
+      "--region"
+     ],
+     "kind": "flag",
+     "name": "region",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "S3 Buckets V84",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "non_zero_exit",
+    "diagnosis_message": "the tool failed with exit code 1: \"self-test failed: Failed to connect to proxy URL: \\\"http://127.0.0.1:9\\\"\"",
+    "exit_code": 1,
+    "stderr_lines": 0,
+    "stdout_lines": 10,
+    "summary": "Failed: the tool failed with exit code 1: \"self-test failed: Failed to connect to proxy URL: \\\"http://127.0.0.1:9\\\"\""
+   },
+   "script": "data/scripts/s3_buckets_v84.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Its own failure is in the findings list (\"self-test failed: Failed to connect to proxy URL\") and it exits 1, so a caller who reads only findings reads a failure as a result.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "smart_contract_scanner_reentrancy_intege": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "ETHERSCAN_API_KEY",
+    "note": "needed only for --address; --source works without it, and the missing key is then emitted as a finding",
+    "required": true
+   },
+   "does": "Scans Solidity for reentrancy, integer overflow and missing access control.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 5,
+    "entries_read_by_adapter": 5,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "a missing key is emitted as findings[0] = {'type': 'config', 'line': 0, 'description': 'Missing ETHERSCAN_API_KEY'}",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "smart_contract_scanner_reentrancy_intege",
+   "inputs": [
+    {
+     "flags": [
+      "--address"
+     ],
+     "kind": "flag",
+     "name": "address",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "kind": "flag",
+     "name": "source",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--source",
+     "{sol}",
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Smart Contract Scanner Reentrancy Intege",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "non_zero_exit",
+    "diagnosis_message": "the tool failed with exit code 1: \"description\": \"Function 'open' may be missing access restriction\"",
+    "exit_code": 1,
+    "stderr_lines": 0,
+    "stdout_lines": 37,
+    "summary": "Failed: the tool failed with exit code 1: \"description\": \"Function 'open' may be missing access restriction\""
+   },
+   "script": "data/scripts/smart_contract_scanner_reentrancy_intege.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the source it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Produces five real findings and then exits 1 with status fail, so the run is marked failed and the summary is a failure sentence while the findings sit underneath it. A scanner that finds something has not failed.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "snmp_community_tester": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Tries SNMP community strings against a host.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "network_discovery",
+   "id": "snmp_community_tester",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "kind": "positional",
+     "name": "communities",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "127.0.0.1",
+     "public"
+    ],
+    "stdin": ""
+   },
+   "name": "Snmp Community Tester",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/snmp_community_tester.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the communities it was given"
+   },
+   "verdict": "keep",
+   "verdict_reason": "Minimal, bounded JSON: what it tested and what answered. The what-to-test map already explains why an edge-fronted target makes it useless, which is the honest answer rather than a defect.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "SNMP is a UDP service on the origin; the edge does not forward it",
+    "skipped_with_reason": true
+   }
+  },
+  "social_media_osint_username_enumeration": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Checks whether a username exists on a list of social platforms.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "prose"
+   },
+   "group": "osint",
+   "id": "social_media_osint_username_enumeration",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "username",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--json"
+     ],
+     "kind": "flag",
+     "name": "json",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "testuser"
+    ],
+    "stdin": ""
+   },
+   "name": "Social Media Osint Username Enumeration",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 25,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/social_media_osint_username_enumeration.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints a prose table (\"Tool: SocialMediaOSINT v1.0.0 | Found on 0 platforms: …\") and the adapter reads prose. It has a --json flag; the fix is to make that the only output and to say, per platform, whether the answer was found, not found or not asked.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not reach github.com",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "source_tree_audit": {
+   "adapter": {
+    "entries_lost": 2,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Scans a source tree for literal credentials, dangerous calls and advisory-matched dependency pins.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 5,
+    "entries_read_by_adapter": 3,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "build_audit",
+   "id": "source_tree_audit",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "path",
+     "required": false,
+     "type": "Path"
+    },
+    {
+     "flags": [
+      "--advisories"
+     ],
+     "kind": "flag",
+     "name": "advisories",
+     "required": false,
+     "type": "Path"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{tree}",
+     "--advisories",
+     "{advisories}"
+    ],
+    "stdin": ""
+   },
+   "name": "Source Tree Audit",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 49,
+    "summary": "3 findings: 3 info."
+   },
+   "script": "data/scripts/source_tree_audit.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the tree it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The closest of the build tools to the contract, and still lossy: entries carry rule, file and line but no detail, so the adapter's fingerprint is the same for every entry with the same rule, and two distinct advisories (FIXTURE-1 and FIXTURE-2) collapsed into one finding. No severity anywhere.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran against a synthetic source tree and printed the findings report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads an APK, IPA or source tree, so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  },
+  "sql_injection_error_based_time_based_boo": {
+   "adapter": {
+    "entries_lost": 2,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Tests a URL's parameters for error-based, boolean-based and time-based SQL injection.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 2,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "sql_injection_error_based_time_based_boo",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{search}"
+    ],
+    "stdin": ""
+   },
+   "name": "Sql Injection Error Based Time Based Boo",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 28,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/sql_injection_error_based_time_based_boo.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Found two boolean-based differences and reported neither: entries carry parameter, technique, payload and difference with no title key, so the adapter drops them. Status is the word vulnerable with no severity, and the payloads are mangled (\"\\t0x27\\tAnD 1=1--\"), so a reader cannot reproduce the request.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "sqli",
+    "in_map": true,
+    "reason": "the application parses the parameter, not the edge",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "ssrf_v7": {
+   "adapter": {
+    "entries_lost": 3,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Injects URL payloads into a parameter and looks for evidence the server fetched them.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 4,
+    "entries_read_by_adapter": 1,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "ssrf_v7",
+   "inputs": [
+    {
+     "flags": [
+      "--url"
+     ],
+     "kind": "flag",
+     "name": "url",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--payloads"
+     ],
+     "kind": "flag",
+     "name": "payloads",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--url",
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Ssrf V7",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 58,
+    "summary": "1 finding: 1 info."
+   },
+   "script": "data/scripts/ssrf_v7.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "A false-positive generator: it sets potential_vuln when the response body contains any of \"aws\", \"metadata\", \"internal\", \"root\" or \"admin\", so any page that links to /admin is reported as four SSRF findings. It also collapsed those four to one because every entry shares the same issue string and has no detail.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not reach 169.254.169.254",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "ssrf",
+    "in_map": true,
+    "reason": "a URL parameter the app fetches is app logic",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "subdomain_archive_fetcher": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Pulls archived hosts for a domain from the Wayback CDX API.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "the error object sits where the subdomain list belongs",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "subdomain_enumeration",
+   "id": "subdomain_archive_fetcher",
+   "inputs": [
+    {
+     "kind": "stdin-or-positional",
+     "name": "domain",
+     "required": true,
+     "type": "domain"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Subdomain Archive Fetcher",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 6,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/subdomain_archive_fetcher.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap on archived hosts"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Puts its failure where the list belongs: {\"subdomains\": {\"error\": …}}. A reader asking for subdomains gets an object with one key and no count.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "could not reach web.archive.org",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "archive",
+    "in_map": true,
+    "reason": "archived URLs keep paths and parameters that the live site no longer links to",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "subdomain_finder_via_certificate_transpa": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "dict"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "subdomain_enumeration",
+   "id": "subdomain_finder_via_certificate_transpa",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "domain",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--otx-key"
+     ],
+     "kind": "flag",
+     "name": "otx-key",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--urlscan-key"
+     ],
+     "kind": "flag",
+     "name": "urlscan-key",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Subdomain Finder Via Certificate Transpa",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 17,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/subdomain_finder_via_certificate_transpa.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "merge",
+   "verdict_reason": "Three of its four steps are subenum1's, which reads five sources (crt.sh, Wayback, HackerTarget, OTX, URLScan) where this reads three. Its one unique step is the live HTTP probe, which subenum1 does not do despite docs/TOOL_CONSOLIDATION.md claiming the keeper validates live. Merging keeps the probe by moving it into subenum1 and retires a duplicate enumeration path.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "subdomain_takeover_dangling_cname_s3_her": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Finds subdomains whose CNAME points at a provider that no longer claims the name.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "int"
+    },
+    "non_result_evidence": "findings is the integer 0",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "cloud_security",
+   "id": "subdomain_takeover_dangling_cname_s3_her",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--wordlist"
+     ],
+     "kind": "flag",
+     "name": "wordlist",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Subdomain Takeover Dangling Cname S3 Her",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 9,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/subdomain_takeover_dangling_cname_s3_her.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is the integer 0, not a list. The adapter reads neither an int nor the empty list it stands for, so a takeover that was found and one that was not produce the same payload.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "takeover",
+    "in_map": true,
+    "reason": "a dangling CNAME is a DNS fact, so an edge in front of the site does not hide it",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "subenum1": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "OTX_API_KEY / URLSCAN_API_KEY",
+    "note": "optional; the headers are sent only when set, and crt.sh, Wayback and HackerTarget need no key",
+    "required": false
+   },
+   "does": "Enumerates subdomains from crt.sh, Wayback, HackerTarget, OTX and URLScan.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "nothing"
+   },
+   "group": "subdomain_enumeration",
+   "id": "subenum1",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "domain",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "kind": "flag",
+     "name": "file",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": "wayback,crt,hackertarget,otx,urlscan",
+     "flags": [
+      "--sources"
+     ],
+     "kind": "flag",
+     "name": "sources",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": 10000,
+     "flags": [
+      "--limit"
+     ],
+     "kind": "flag",
+     "name": "limit",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "default": "statuscode:200",
+     "flags": [
+      "--wayback-filter"
+     ],
+     "kind": "flag",
+     "name": "wayback-filter",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "default": 120,
+     "flags": [
+      "--timeout"
+     ],
+     "kind": "flag",
+     "name": "timeout",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "default": 4,
+     "flags": [
+      "--workers"
+     ],
+     "kind": "flag",
+     "name": "workers",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--include-apex"
+     ],
+     "kind": "flag",
+     "name": "include-apex",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--exclude"
+     ],
+     "kind": "flag",
+     "name": "exclude",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--output"
+     ],
+     "kind": "flag",
+     "name": "output",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": [
+      "json",
+      "text"
+     ],
+     "default": "json",
+     "flags": [
+      "--format"
+     ],
+     "kind": "flag",
+     "name": "format",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--pretty"
+     ],
+     "kind": "flag",
+     "name": "pretty",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--quiet"
+     ],
+     "kind": "flag",
+     "name": "quiet",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "flags": [
+      "--version"
+     ],
+     "kind": "flag",
+     "name": "version",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "example.com"
+    ],
+    "stdin": ""
+   },
+   "name": "Subenum1",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": null,
+    "stderr_lines": 0,
+    "stdout_lines": 0,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/subenum1.py",
+   "size": {
+    "bounded": false,
+    "cap": "--format text has no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "The keeper for subdomain enumeration and it emits no findings list at all; the captured run timed out at 25s with zero bytes on stdout, which the record masks with an expected status. --format text is unbounded and is what other tools pipe into, so the JSON path needs a cap, a summary line and a findings list.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "did not finish in 25s (queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network)",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "subdomains",
+    "in_map": true,
+    "reason": "the program's wildcard scope is only as big as the hosts you know about",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "tcp_connect_scanner": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "TCP connect scan over a port list.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "network_discovery",
+   "id": "tcp_connect_scanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--ports"
+     ],
+     "kind": "flag",
+     "name": "ports",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "default": 1.5,
+     "flags": [
+      "--timeout"
+     ],
+     "kind": "flag",
+     "name": "timeout",
+     "required": false,
+     "type": "float"
+    },
+    {
+     "default": 100,
+     "flags": [
+      "--workers"
+     ],
+     "kind": "flag",
+     "name": "workers",
+     "required": false,
+     "type": "int"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{host}",
+     "--ports",
+     "{port}"
+    ],
+    "stdin": ""
+   },
+   "name": "Tcp Connect Scanner",
+   "network": true,
+   "noise": {
+    "note": "one [*] progress line on stderr, the shape every tool should copy",
+    "progress_distinguishable": true,
+    "progress_on": "stderr",
+    "progress_tagged_lines": 1
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 1,
+    "stdout_lines": 13,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/tcp_connect_scanner.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the port list it was given"
+   },
+   "verdict": "keep",
+   "verdict_reason": "The disciplined port scanner: it reports the ports it scanned, the ones that answered and the state, with progress on stderr and a bounded JSON object on stdout. It is the shape port_scanner_v41_final should copy.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "a port scan of this target reaches the CDN's edge address, so every open port it reports is the CDN's, and every closed one says nothing about the origin",
+    "skipped_with_reason": true
+   }
+  },
+  "tls_ssl_analyzer_cert_chain_cipher_suite": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": true,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "dict"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "certificate_chain[0] is {'error': \"Can't open file\"}",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": true,
+    "shape": "json-object"
+   },
+   "group": "crypto_tls",
+   "id": "tls_ssl_analyzer_cert_chain_cipher_suite",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Tls Ssl Analyzer Cert Chain Cipher Suite",
+   "network": true,
+   "noise": {
+    "note": "untagged prose on stderr, and Python warnings it does not suppress",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 10,
+    "stdout_lines": 24,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "needs a wrapper",
+   "verdict_reason": "The payload is complete and deliberate: findings is an object keyed by certificate_chain, supported_protocols, negotiated_cipher and http_security_headers. Rewriting that shape would lose the structure, so the adapter needs a wrapper that turns each protocol the endpoint still offers and each chain defect into a finding. The chain entry itself holds {\"error\": \"Can't open file\"} as if it were a result, which is the tool's own failure inside the findings object.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "could not resolve the name it needs",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "tls",
+    "in_map": true,
+    "reason": "the certificate and cipher set on the endpoint the program lists",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "url_extractor": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Pulls URLs out of a text file and prints them as JSON.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "encoding_utilities",
+   "id": "url_extractor",
+   "inputs": [
+    {
+     "kind": "prompt",
+     "name": "file",
+     "required": true,
+     "type": "path"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": "{sample}\n"
+   },
+   "name": "Url Extractor",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 5,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/url_extractor.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "100 URLs"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Same defect as the decoder: a \"Path: \" label before the JSON object, capped at 100 URLs. Twelve lines of code between it and a readable result.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "Path: {",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "wallet_activity_tracker_transactions_tok": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": "ETHERSCAN_API_KEY",
+    "note": "the explorer API refuses anonymous use",
+    "required": true
+   },
+   "does": "Lists a wallet's transactions and token transfers from a block explorer.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "nothing"
+   },
+   "group": "smart_contract_security",
+   "id": "wallet_activity_tracker_transactions_tok",
+   "inputs": [
+    {
+     "flags": [
+      "--address"
+     ],
+     "kind": "flag",
+     "name": "address",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": [
+      "eth",
+      "bsc"
+     ],
+     "default": "eth",
+     "flags": [
+      "--chain"
+     ],
+     "kind": "flag",
+     "name": "chain",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Wallet Activity Tracker Transactions Tok",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "non_zero_exit",
+    "diagnosis_message": "the tool failed with exit code 1: ERROR: GET request failed for https://api.etherscan.io/api: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module=account",
+    "exit_code": 1,
+    "stderr_lines": 3,
+    "stdout_lines": 0,
+    "summary": "Failed: the tool failed with exit code 1: ERROR: GET request failed for https://api.etherscan.io/api: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module"
+   },
+   "script": "data/scripts/wallet_activity_tracker_transactions_tok.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints nothing on stdout and exits 1 with the failure on stderr.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "could not reach api.etherscan.io",
+    "status": "needs_network"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "wallet_address_validator": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Validates an EVM address's checksum.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "smart_contract_security",
+   "id": "wallet_address_validator",
+   "inputs": [
+    {
+     "kind": "stdin-or-positional",
+     "name": "address",
+     "required": true,
+     "type": "address"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [],
+    "stdin": ""
+   },
+   "name": "Wallet Address Validator",
+   "network": false,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/wallet_address_validator.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "one address"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Given no argument it reports {\"address\": \"\", \"valid\": false, \"checksum_verified\": true}: it verified a checksum on nothing. A missing input is an input error, not a result.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a contract address or a wallet, not a host",
+    "skipped_with_reason": true
+   }
+  },
+  "wayback_machine_url_extractor_js_files_f": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Pulls archived URLs and JavaScript files for a target from the Wayback CDX API.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "prose"
+   },
+   "group": "osint",
+   "id": "wayback_machine_url_extractor_js_files_f",
+   "inputs": [
+    {
+     "flags": [
+      "-t",
+      "--target"
+     ],
+     "kind": "flag",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--self-test"
+    ],
+    "stdin": ""
+   },
+   "name": "Wayback Machine Url Extractor Js Files F",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "non_zero_exit",
+    "diagnosis_message": "the tool failed with exit code 1: Self‑test failed: status is error",
+    "exit_code": 1,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "Failed: the tool failed with exit code 1: Self‑test failed: status is error"
+   },
+   "script": "data/scripts/wayback_machine_url_extractor_js_files_f.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Prints the prose line \"Self-test failed: status is error\" and exits 1. The failure is the only output and it is not JSON.",
+   "verification": {
+    "earned_by": "self-test only",
+    "note": "Self‑test failed: status is error",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "weak_crypto_detector_md5_sha1_des_usage": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Finds MD5, SHA-1 and DES use in a source file.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "int"
+    },
+    "non_result_evidence": "findings is the integer 0",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": true,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "crypto_tls",
+   "id": "weak_crypto_detector_md5_sha1_des_usage",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{js}"
+    ],
+    "stdin": ""
+   },
+   "name": "Weak Crypto Detector Md5 Sha1 Des Usage",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 12,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/weak_crypto_detector_md5_sha1_des_usage.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the file it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "findings is the integer 0 and results is an empty list; on a file with a real MD5 use the matches have nowhere to go. Status clean is emitted as a word.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "websecscanner": {
+   "adapter": {
+    "entries_lost": 1,
+    "needs_wrapper": true,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "URL-level checks: CORS, allowed methods and security headers.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "dict"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "websecscanner",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "WebSecScanner",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "credentials",
+    "diagnosis_message": "Credentials are missing or were rejected: \"Missing security headers: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy\".",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 44,
+    "summary": "Failed: Credentials are missing or were rejected: \"Missing security headers: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-P"
+   },
+   "script": "data/scripts/websecscanner.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "needs a wrapper",
+   "verdict_reason": "Its payload is complete and deliberately grouped: findings is an object keyed by cors, http_methods and security_headers, each with its own issues list. That shape is worth keeping and rewriting it would lose which check said what, so a wrapper maps each family's issues into findings. As it stands the run is also diagnosed as \"credentials are missing or were rejected\", which is false: the trigger is the phrase \"Missing security headers\" in its own findings.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "wprecon": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Detects WordPress, its version, users and XML-RPC exposure.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_scanning",
+   "id": "wprecon",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "WPRecon",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 14,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/wprecon.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Reports status partial with an empty findings list and a null version, so a detected WordPress with no version and a target that is not WordPress produce the same payload.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "xss_reflected": {
+   "adapter": {
+    "entries_lost": 4,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the response.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 4,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "xss_reflected",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{search}"
+    ],
+    "stdin": ""
+   },
+   "name": "Xss Reflected",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 33,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/xss_reflected.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Found four reflections and reported none of them: the entries hold parameter, payload, vulnerable and evidence with no title key, so the adapter drops all four and the run reads as no findings.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": "xss",
+    "in_map": true,
+    "reason": "reflected input is handled by the application, behind the edge",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "xss_stored": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Finds forms and submits XSS payloads to test for stored cross-site scripting.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {
+     "findings": "list"
+    },
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "json-object"
+   },
+   "group": "web_injection_testing",
+   "id": "xss_stored",
+   "inputs": [
+    {
+     "kind": "positional",
+     "name": "target",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "{target}"
+    ],
+    "stdin": ""
+   },
+   "name": "Xss Stored",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 28,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/xss_stored.py",
+   "size": {
+    "bounded": false,
+    "cap": "no cap"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Lists the forms it found with vulnerable: false and never says whether it tested storage. The per-form verdict lives in results, outside the findings list, and a form it could not submit is reported as not vulnerable.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "ran and printed a JSON report",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "",
+    "skipped_with_reason": false
+   }
+  },
+  "yara_rule_tester_validate_rules_against": {
+   "adapter": {
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": false
+   },
+   "credential": {
+    "name": null,
+    "note": "none",
+    "required": false
+   },
+   "does": "Validates YARA rules and matches them against a sample or a URL.",
+   "emits": {
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
+    "findings_container": {},
+    "non_result_evidence": "",
+    "own_failure_evidence": "",
+    "puts_non_result_in_findings": false,
+    "puts_own_failure_in_output": false,
+    "shape": "prose"
+   },
+   "group": "malware_analysis",
+   "id": "yara_rule_tester_validate_rules_against",
+   "inputs": [
+    {
+     "flags": [
+      "--rules"
+     ],
+     "kind": "flag",
+     "name": "rules",
+     "required": false,
+     "type": "Path"
+    },
+    {
+     "flags": [
+      "--samples"
+     ],
+     "kind": "flag",
+     "name": "samples",
+     "required": false,
+     "type": "Path"
+    },
+    {
+     "flags": [
+      "--url"
+     ],
+     "kind": "flag",
+     "name": "url",
+     "required": false,
+     "type": "str"
+    },
+    {
+     "default": "string",
+     "flags": [
+      "--output"
+     ],
+     "kind": "flag",
+     "name": "output",
+     "required": false,
+     "type": "Path"
+    },
+    {
+     "flags": [
+      "--self-test"
+     ],
+     "kind": "flag",
+     "name": "self-test",
+     "required": false,
+     "type": "boolean"
+    }
+   ],
+   "invocation_recorded": {
+    "argv": [
+     "--rules",
+     "{rule}",
+     "--samples",
+     "{bin}"
+    ],
+    "stdin": ""
+   },
+   "name": "Yara Rule Tester Validate Rules Against",
+   "network": true,
+   "noise": {
+    "note": "",
+    "progress_distinguishable": false,
+    "progress_on": "none",
+    "progress_tagged_lines": 0
+   },
+   "observed": {
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 1,
+    "summary": "No findings: the tool ran and reported nothing to submit."
+   },
+   "script": "data/scripts/yara_rule_tester_validate_rules_against.py",
+   "size": {
+    "bounded": "by-input",
+    "cap": "the samples it was given"
+   },
+   "verdict": "fix output",
+   "verdict_reason": "Writes yara_report.json inside the sandbox and prints one prose line (\"Report written to yara_report.json\"). The report never reaches the run record and the sandbox is thrown away, so every match is lost.",
+   "verification": {
+    "earned_by": "a run against the local target",
+    "note": "Report written to yara_report.json",
+    "status": "works"
+   },
+   "version": "1.0.0",
+   "what_to_test": {
+    "capability": null,
+    "in_map": false,
+    "reason": "",
+    "skip_reason": "it reads a file (PE, macro, YARA rule), so it needs the artefact supplied",
+    "skipped_with_reason": true
+   }
+  }
+ },
+ "verdict_counts": {
+  "drop": 1,
+  "fix output": 61,
+  "keep": 7,
+  "merge": 2,
+  "needs a wrapper": 2
+ }
+}

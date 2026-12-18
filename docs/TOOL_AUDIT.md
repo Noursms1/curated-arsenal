@@ -1,0 +1,220 @@
+# Tool audit
+
+Every canonical tool in `data/tools.json` was read, run, and judged. The machine-readable result is `data/tool_contracts.json`, one record per tool, and this is the same thing for a person. The verdicts here are decisions; the evidence behind each one is in the manifest next to it.
+
+Nothing in this audit changes how a tool behaves. It is the inventory that the batches of fixes below are worked from.
+
+## How the facts were earned
+
+Three passes, all reproducible:
+
+1. **Read.** An AST pass over each of the 73 scripts for its inputs, its imports, the environment variables it reads, where it prints, and whether it caps what it prints.
+2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 52 findings-shaped entries were emitted across the catalogue and the adapter read 11 of them.
+
+## Counts
+
+| verdict | tools |
+| --- | --- |
+| fix output | 61 |
+| needs a wrapper | 2 |
+| merge | 2 |
+| drop | 1 |
+| keep | 7 |
+| **total** | **73** |
+
+The headline is the shape of that table: the catalogue's problem is not that its tools do not run. 100 of 150 ids are recorded as working and none are broken. The problem is that almost none of them speak the findings contract, so a run that found something reports it in a shape nothing downstream can read.
+
+| measure | count |
+| --- | --- |
+| tools whose output the findings adapter reads as intended | 1 |
+| tools that write their own failure into the payload | 10 |
+| tools that put a non-result in the findings container | 10 |
+| tools whose recorded status was earned by `--self-test` alone | 18 |
+| tools named in the what-to-test map | 18 |
+| tools the map skips with a reason | 24 |
+| tools the map neither names nor explains | 31 |
+
+## The ten worst offenders
+
+Ordered by what a reader would get wrong if they trusted the run.
+
+1. `crtsh` — No cap on the hostnames it prints, its own `--timeout` default of 60s equals the runner's 60s limit so it cannot finish, and when a result passes the runner's 128 KB cut the JSON is severed mid-object and then parses to nothing: a large dump is reported as "No findings: the tool ran and reported nothing to submit".
+2. `access_control` — Given no target it writes `{"type": "input", "status": "missing", "detail": "No target address provided"}` into `findings`, and the adapter turns that into a finding titled "input" on a run that never ran.
+3. `cloud_assets_v66` — Nine network failures written into `findings` as strings, exit 0, status `completed`. Only the engine's failure-marker filter kept them out.
+4. `xss_reflected` — Four real reflected-XSS findings, none read: the entries hold parameter, payload, vulnerable and evidence, and the adapter needs a title key it does not have.
+5. `sql_injection_error_based_time_based_boo` — Two boolean-based findings dropped for the same reason, `status: vulnerable` with no severity, and payloads mangled with tab characters so a reader cannot reproduce the request.
+6. `ssrf_v7` — Flags `potential_ssrf` when the response body contains any of aws, metadata, internal, root or admin, so any page linking to `/admin` is reported as four SSRF findings, which then collapse to one because they share a fingerprint.
+7. `asn_ip_range_mapper_given_domain_find_al` — Its only statement, "Resolved 2 address(es) but no ASN source answered for them", lands nowhere: not a finding, because it is a bare string, and not a diagnostic, because it matches no failure marker. The run reads as a clean empty result.
+8. `websecscanner` — `findings` is an object keyed by cors, http_methods and security_headers, which the adapter cannot read, and the run is then diagnosed as "credentials are missing or were rejected" because its own output says "Missing security headers".
+9. `advanced_scanner` — Its four findings are dropped, and the run is diagnosed as "the source refused the request (cloudflare)" because a banner it printed says `Server: cloudflare`. It also reaches targets with raw sockets, so the verifier's dead proxy did not contain it: the verification run scanned example.com.
+10. `api_key_leak_v5` — Recorded as `works` while two of its own three unit tests fail: `mask_key` and `regex_detection`, the second because its patterns do not match a standard AKIA access key id. A secret scanner that cannot detect a secret.
+
+Close behind: `oauth_2_0_misconfig_tester_redirect_uri` prints nothing on stdout and exits 0; `port_scanner_v41_final` prints an `input()` prompt to stdout and is diagnosed as "HTTP 429" from a port number; `github_secret_scanner_search_org_repos_f` and `wallet_activity_tracker_transactions_tok` print nothing on stdout and exit 1.
+
+## Proposals
+
+### Drop (1)
+
+- **`api_key_leak_v5`** — Its own unit tests fail: mask_key and regex_detection both fail, and the regex set does not match a standard AKIA access key id, so the scanner cannot detect the thing it exists to detect while its record says works. What it does that the survivors do not is fetch a remote URL; hardcoded_keys already scans files, directories and the environment, github_secret_scanner already scans repositories, and the URL mode is one fetch feeding hardcoded_keys' patterns.
+
+### Merge (2)
+
+- **`ipv6_http_scanner`** — The same job as ipv6_http_range_scanner with a different key name ("reachable" against "responsive") for the same result. A single address is the /128 case of the range scanner, which already takes a range and reports per address, so nothing is lost by retiring this one.
+- **`subdomain_finder_via_certificate_transpa`** — Three of its four steps are subenum1's, which reads five sources (crt.sh, Wayback, HackerTarget, OTX, URLScan) where this reads three. Its one unique step is the live HTTP probe, which subenum1 does not do despite docs/TOOL_CONSOLIDATION.md claiming the keeper validates live. Merging keeps the probe by moving it into subenum1 and retires a duplicate enumeration path.
+
+Neither merge needs a tool deleted: a retired id keeps its record and its page, resolves to the survivor, and `aliased_from` says so. Both are reversible by clearing a flag in `scripts/apply_registry.py`.
+
+### Needs a wrapper (2)
+
+- **`tls_ssl_analyzer_cert_chain_cipher_suite`** — The payload is complete and deliberate: findings is an object keyed by certificate_chain, supported_protocols, negotiated_cipher and http_security_headers. Rewriting that shape would lose the structure, so the adapter needs a wrapper that turns each protocol the endpoint still offers and each chain defect into a finding. The chain entry itself holds {"error": "Can't open file"} as if it were a result, which is the tool's own failure inside the findings object.
+- **`websecscanner`** — Its payload is complete and deliberately grouped: findings is an object keyed by cors, http_methods and security_headers, each with its own issues list. That shape is worth keeping and rewriting it would lose which check said what, so a wrapper maps each family's issues into findings. As it stands the run is also diagnosed as "credentials are missing or were rejected", which is false: the trigger is the phrase "Missing security headers" in its own findings.
+
+These two are the only tools whose payload is complete and deliberately shaped. Rewriting the shape would lose which check said what, so the adapter gets a wrapper instead of the tool getting a new output format.
+
+### Keep (7)
+
+- **`cidr_subnet_calculator`** — A calculator, not a check, and the what-to-test map already says so. Output is a bounded JSON object with no findings to make.
+- **`jwt_decoder`** — A 62-line decoder that prints a JSON object bounded by its own input. It is not a check and says so: signature_valid is null, so it never claims the token was verified. Nothing here to normalize.
+- **`password_strength_analyzer`** — A 72-line utility that prints score and feedback for a password the caller supplied. It has no target and no findings to make; its output is already a bounded JSON object.
+- **`pe_file_analyzer_imports_exports_section`** — The one tool in the catalogue whose findings list the adapter reads as intended: one entry in, one finding out, with a type and a description. Severity is absent, which is honest here, since a PE signature is not a severity.
+- **`pwd_strength_analyzer1`** — The second scoring method, kept on purpose: zxcvbn models guessability, this one models entropy and can generate candidates. Bounded JSON, no target.
+- **`snmp_community_tester`** — Minimal, bounded JSON: what it tested and what answered. The what-to-test map already explains why an edge-fronted target makes it useless, which is the honest answer rather than a defect.
+- **`tcp_connect_scanner`** — The disciplined port scanner: it reports the ports it scanned, the ones that answered and the state, with progress on stderr and a bounded JSON object on stdout. It is the shape port_scanner_v41_final should copy.
+
+### Fix output (61)
+
+The rest. They work; they report in shapes nothing downstream reads. The defects sort into six kinds, and each kind is one mechanical change:
+
+| defect | tools |
+| --- | --- |
+| no findings list at all | 34 |
+| findings list the adapter cannot title | 14 |
+| findings as strings | 11 |
+| a label printed before the JSON | 4 |
+| a failure inside the payload | 10 |
+| a self-test standing in for a result | 10 |
+
+## The whole catalogue
+
+One row per canonical tool. `emits` is what the captured run printed; `read` is how many of its findings-shaped entries the adapter kept; `size` is whether the tool caps what it prints; `map` is whether the what-to-test map names it, skips it with a reason, or neither.
+
+| tool | group | what it does | emits | read | size | map | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `api_key_leak_v5` | api_security | Scans a directory, a URL or a GitHub repository for hardcoded API key patterns. | json-object | 0/0 | by-input | **neither** | drop |
+| `gql_assessor` | api_security | Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR. | json-object | 0/3 | unbounded | runs: graphql | fix output |
+| `graphql_security_scanner_introspection_f` | api_security | Runs an introspection query against a GraphQL endpoint and reports the schema it gets bac… | json-object | 0/0 | unbounded | **neither** | fix output |
+| `jwt_decoder` | api_security | Decodes a JWT's header and claims without verifying the signature. | json-object | 0/0 | by-input | **neither** | keep |
+| `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | prose | 0/0 | by-input | **neither** | fix output |
+| `jwt_tester` | api_security | Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion. | json-object | 0/2 | by-input | **neither** | fix output |
+| `oauth_2_0_misconfig_tester_redirect_uri` | api_security | Tests an OAuth authorize endpoint for redirect_uri validation gaps. | nothing | 0/0 | unbounded | **neither** | fix output |
+| `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 0/0 | by-input | skipped | fix output |
+| `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 0/0 | by-input | skipped | fix output |
+| `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 3/5 | by-input | skipped | fix output |
+| `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/1 | unbounded | **neither** | fix output |
+| `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/9 | unbounded | runs: cloud_assets | fix output |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | skipped | fix output |
+| `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/1 | unbounded | **neither** | fix output |
+| `subdomain_takeover_dangling_cname_s3_her` | cloud_security | Finds subdomains whose CNAME points at a provider that no longer claims the name. | json-object | 0/0 | unbounded | runs: takeover | fix output |
+| `hardcoded_keys` | crypto_tls | Scans a file, directory or the environment for hardcoded credentials and base64 secrets. | json-object | 0/0 | by-input | **neither** | fix output |
+| `password_hash_identifier_hashcat_hash_mo` | crypto_tls | Identifies a hash's algorithm and prints the hashcat mode and a crack command. | prose | 0/0 | by-input | **neither** | fix output |
+| `password_strength_analyzer` | crypto_tls | Scores a password's guessability with zxcvbn. | json-object | 0/0 | by-input | **neither** | keep |
+| `pwd_strength_analyzer1` | crypto_tls | Scores a password by entropy and character classes and can generate candidates. | json-object | 0/0 | by-input | **neither** | keep |
+| `tls_ssl_analyzer_cert_chain_cipher_suite` | crypto_tls | Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher. | json-object | 0/1 | unbounded | runs: tls | needs a wrapper |
+| `weak_crypto_detector_md5_sha1_des_usage` | crypto_tls | Finds MD5, SHA-1 and DES use in a source file. | json-object | 0/0 | by-input | **neither** | fix output |
+| `asn_ip_range_mapper_given_domain_find_al` | dns_reconnaissance | Resolves a domain and reports the ASN, prefix and holder behind each address. | json-object | 0/1 | unbounded | runs: asn | fix output |
+| `cidr_subnet_calculator` | dns_reconnaissance | Calculates a CIDR block's network, mask, range and host count. | json-object | 0/0 | by-input | skipped | keep |
+| `dns_axfr_tester` | dns_reconnaissance | Asks a nameserver for a zone transfer and reports whether it was allowed. | json-object | 0/0 | unbounded | skipped | fix output |
+| `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_reconnaissance | Enumerates A, AAAA, CNAME, MX, TXT and NS records for a name. | json-object | 0/0 | unbounded | runs: dns | fix output |
+| `multi_decoder_v2` | encoding_utilities | Detects and decodes base64, hex, URL and other encodings in a string. | json-object | 0/0 | by-input | **neither** | fix output |
+| `url_extractor` | encoding_utilities | Pulls URLs out of a text file and prints them as JSON. | json-object | 0/0 | by-input | **neither** | fix output |
+| `file_signature_verifier` | malware_analysis | Reads a file's magic bytes and reports the type it detects. | json-array | 0/0 | by-input | skipped | fix output |
+| `macro_extraction_v533` | malware_analysis | Extracts VBA macros from an Office document and can submit the hash to VirusTotal. | json-object | 0/1 | by-input | skipped | fix output |
+| `malware_analyzer` | malware_analysis | Reports hashes, PE structure, imports and a risk score for a file. | json-object | 0/0 | by-input | skipped | fix output |
+| `pe_file_analyzer_imports_exports_section` | malware_analysis | Parses a PE file's imports, exports, sections and entropy. | json-object | 1/1 | by-input | skipped | keep |
+| `yara_rule_tester_validate_rules_against` | malware_analysis | Validates YARA rules and matches them against a sample or a URL. | prose | 0/0 | by-input | skipped | fix output |
+| `ipv6_range_port_scanner` | network_discovery | TCP-connects a port across an IPv6 range and reports which addresses answer. | json-object | 0/0 | unbounded | skipped | fix output |
+| `port_scanner_v41_final` | network_discovery | TCP port scan with banner grab, risk scoring and CVE mapping, optionally across subdomain… | json-object | 0/0 | unbounded | skipped | fix output |
+| `snmp_community_tester` | network_discovery | Tries SNMP community strings against a host. | json-object | 0/0 | by-input | skipped | keep |
+| `tcp_connect_scanner` | network_discovery | TCP connect scan over a port list. | json-object | 0/0 | by-input | skipped | keep |
+| `email_breach` | osint | Checks an email address against breach and reputation sources. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `github_secret_scanner_search_org_repos_f` | osint | Searches an organisation's GitHub repositories for committed secrets. | nothing | 0/0 | unbounded | **neither** | fix output |
+| `ip_geolocation_lookup` | osint | Looks up an address's geolocation and network owner. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `leak_monitor_v2` | osint | Checks a password or email against HIBP and LeakCheck for exposure. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `social_media_osint_username_enumeration` | osint | Checks whether a username exists on a list of social platforms. | prose | 0/0 | unbounded | **neither** | fix output |
+| `wayback_machine_url_extractor_js_files_f` | osint | Pulls archived URLs and JavaScript files for a target from the Wayback CDX API. | prose | 0/0 | unbounded | **neither** | fix output |
+| `access_control` | smart_contract_security | Audits a smart contract for ownership and access-control gaps. | json-object | 1/1 | unbounded | skipped | fix output |
+| `erc20_allowance_checker` | smart_contract_security | Reads an ERC-20 allowance for an owner and spender pair. | json-object | 0/0 | by-input | skipped | fix output |
+| `erc20_allowance_reader` | smart_contract_security | Reads ERC-20 allowances across several RPC endpoints. | json-object | 0/0 | by-input | skipped | fix output |
+| `gas_price_analyzer` | smart_contract_security | Reads current gas prices from a public API. | json-object | 0/0 | unbounded | skipped | fix output |
+| `integer_overflow_v62` | smart_contract_security | Scans Solidity source for unchecked arithmetic that can overflow. | json-object | 0/0 | by-input | skipped | fix output |
+| `is_contract_checker` | smart_contract_security | Asks an RPC whether an address holds contract code. | json-object | 0/0 | by-input | skipped | fix output |
+| `smart_contract_scanner_reentrancy_intege` | smart_contract_security | Scans Solidity for reentrancy, integer overflow and missing access control. | json-object | 5/5 | by-input | skipped | fix output |
+| `wallet_activity_tracker_transactions_tok` | smart_contract_security | Lists a wallet's transactions and token transfers from a block explorer. | nothing | 0/0 | unbounded | skipped | fix output |
+| `wallet_address_validator` | smart_contract_security | Validates an EVM address's checksum. | json-object | 0/0 | by-input | skipped | fix output |
+| `crtsh` | subdomain_enumeration | Pulls subdomains for a domain from crt.sh certificate transparency logs. | nothing | 0/0 | unbounded | runs: certificate_transparency | fix output |
+| `subdomain_archive_fetcher` | subdomain_enumeration | Pulls archived hosts for a domain from the Wayback CDX API. | json-object | 0/0 | unbounded | runs: archive | fix output |
+| `subdomain_finder_via_certificate_transpa` | subdomain_enumeration | Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live. | json-object | 0/1 | unbounded | **neither** | merge |
+| `subenum1` | subdomain_enumeration | Enumerates subdomains from crt.sh, Wayback, HackerTarget, OTX and URLScan. | nothing | 0/0 | unbounded | runs: subdomains | fix output |
+| `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 0/4 | unbounded | **neither** | fix output |
+| `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `open_redirect_advanced_30_bypass_payload` | web_injection_testing | Tests a URL's parameters for open redirect with bypass payloads. | json-object | 0/0 | unbounded | runs: redirect | fix output |
+| `rest_api_fuzzer_endpoint_discovery_metho` | web_injection_testing | Fuzzes candidate paths for API endpoints and reports the methods each answers. | json-object | 0/1 | unbounded | runs: rest_api | fix output |
+| `sql_injection_error_based_time_based_boo` | web_injection_testing | Tests a URL's parameters for error-based, boolean-based and time-based SQL injection. | json-object | 0/2 | unbounded | runs: sqli | fix output |
+| `ssrf_v7` | web_injection_testing | Injects URL payloads into a parameter and looks for evidence the server fetched them. | json-object | 1/4 | unbounded | runs: ssrf | fix output |
+| `xss_reflected` | web_injection_testing | Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the re… | json-object | 0/4 | unbounded | runs: xss | fix output |
+| `xss_stored` | web_injection_testing | Finds forms and submits XSS payloads to test for stored cross-site scripting. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `advanced_domain_scanner_v2` | web_scanning | Host recon: ports, headers, TLS, WordPress paths and CORS for a domain. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `advanced_scanner` | web_scanning | Host recon: open ports with banners, security headers, TLS and WordPress detection. | json-object | 0/4 | unbounded | **neither** | fix output |
+| `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output |
+| `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output |
+| `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 0/0 | unbounded | runs: methods | fix output |
+| `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 0/0 | unbounded | runs: headers | fix output |
+| `ipv6_http_range_scanner` | web_scanning | HTTP-probes each address in an IPv6 range and reports which respond. | json-object | 0/0 | unbounded | **neither** | fix output |
+| `ipv6_http_scanner` | web_scanning | HTTP-probes a single IPv6 address. | json-object | 0/0 | unbounded | **neither** | merge |
+| `websecscanner` | web_scanning | URL-level checks: CORS, allowed methods and security headers. | json-object | 0/1 | unbounded | **neither** | needs a wrapper |
+| `wprecon` | web_scanning | Detects WordPress, its version, users and XML-RPC exposure. | json-object | 0/0 | unbounded | **neither** | fix output |
+
+## Four things that are not any one tool's fault
+
+### 1. The runner's byte cut turns a big result into a clean one
+
+`engine/runner.py` truncates stdout at 128 KB and appends `[output truncated]`. That severs a JSON object mid-key, `_parse_stdout` then recovers nothing, and the run reports "No findings: the tool ran and reported nothing to submit". A tool that dumps everything it saw therefore reads as a tool that found nothing. Per-tool caps with a summary line, which is the second fix rule, remove the cause; until every tool has one, the truncation is a silent false negative.
+
+### 2. `works` often means `--self-test` passed
+
+18 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
+
+### 3. The what-to-test map names 18 of 73 tools and explains 24 more
+
+31 tools appear in the plan with neither a reason to run nor a reason not to. The map picks one tool per capability, so a second tool for the same capability vanishes silently: `xss_stored`, `s3_buckets_v84`, `azure_blob_v100`, `graphql_security_scanner_introspection_f` and `wayback_machine_url_extractor_js_files_f` are all in that position. Whole capabilities are missing, not just tools: CSRF, IDOR, OAuth redirect_uri, JWT, hardcoded secrets, weak crypto and IPv6 HTTP have no entry, so the tools that serve them can never be suggested.
+
+The map also carries one claim that is not true: `docs/TOOL_CONSOLIDATION.md` says the subdomain keeper "validates live", and `subenum1` does not probe at all. That claim is the stated reason for keeping `crtsh` separate.
+
+### 4. The verification run reaches the network
+
+`README.md` and `docs/VERIFICATION.md` both say verification is hermetic: a dead proxy and no third party. That holds for tools that use `requests`, and not for the ones that open raw sockets. `port_scanner_v41_final` and `advanced_scanner` were both pointed at `example.com` by `data/tool_tests.json` and both connected: the captured banners carry live Cloudflare headers and a current date. `tls_ssl_analyzer_cert_chain_cipher_suite` opens a TLS session to `www.google.com` in its self-test. Three tools send real traffic to a third party during a verification that is documented as sending none.
+
+## The fix batches, worst first
+
+Every tool touched gets the same two things, before anything else:
+
+1. **Its own failure never looks like a result.** A failure goes to the diagnostics path the findings model already has, which means: nothing failure-shaped inside `findings`, `status` set to `not_checked` or `partial` rather than `completed`, and a non-zero exit only when the whole run failed.
+2. **Its raw output is capped, with a summary above it and a line count.** The cap is on the collection the tool prints, not on the bytes, so the JSON stays whole. The summary says how many items there were, how many were kept, and what the cap was.
+
+| batch | what | why first |
+| --- | --- |
+| 1 | `crtsh`, `subenum1`, `subdomain_archive_fetcher`, `advanced_domain_scanner_v2` | the unbounded dumps, where a big answer currently reads as no answer |
+| 2 | the ten offenders above | a failure reported as a result, and a result reported as nothing |
+| 3 | the six web-injection and web-scanning tools that drop their findings | `xss_reflected`, `sql_injection`, `ssrf_v7`, `csrf_tester`, `http_methods_tester`, `http_security_header_scanner` |
+| 4 | the two wrappers | `websecscanner`, `tls_ssl_analyzer_cert_chain_cipher_suite` |
+| 5 | the self-test tools | replace `--self-test` in `data/tool_tests.json` with a run that does the job |
+| 6 | the merges and the drop | `scripts/apply_registry.py`, then the full suite |
+
+Each batch lands on its own, with the suite green and the audit updated.
+
+## Not in this audit
+
+- `engine/findings.py`, `engine/sources/**`, `engine/recon.py`, the run history and the program profiles are other agents' work. Where a fix belongs there rather than in a tool, this report says so and stops: the failure-marker filter in `findings.py` and the `_AUTH_MARKERS` list in `failures.py` are the two places a wrong diagnosis comes from, and both are outside this task.
+- The reviews in `data/reviews` were not audited. `data/reviews/crtsh.md` contains its own text four times over, which suggests the review generator concatenates instead of replacing; that is worth a look but it is not a tool.
+- Every run behind this audit was pointed at the local inert target and none used a credential, with the three exceptions in section 4: those three reach a third party because `data/tool_tests.json` names one, and that is itself the finding.
