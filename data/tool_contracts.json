@@ -2300,7 +2300,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 4: findings was a list of {type, value} with no title or severity, and the value was the key itself - a live secret in the report. Values are masked now, each hit is a high-severity finding with the file or env var named, and a URL that refused to load is a diagnostic. Two real defects fell out: COMMON_KEY_NAMES used \\b around the names, so GITHUB_TOKEN and AWS_SECRET_ACCESS_KEY never matched (an underscore is a word character), and the self-test fixtures were shorter than the patterns they were meant to match, so it reported failures that were the fixtures' fault. The URL check in the self-test is local now instead of httpbin.org.",
    "group": "crypto_tls",
    "id": "hardcoded_keys",
    "inputs": [
@@ -2339,7 +2339,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 10,
+    "stdout_lines": 13,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/hardcoded_keys.py",
@@ -5454,7 +5454,7 @@
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
-     "findings": "int"
+     "findings": "list"
     },
     "non_result_evidence": "findings is the integer 0",
     "own_failure_evidence": "",
@@ -5462,7 +5462,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 4: findings was an integer count with the dicts in results, so a dangling CNAME read as a number. Each takeover is a high-severity finding with the CNAME and the unclaimed-resource page as evidence. is_unclaimed also matched any body containing 'not found' or 'error 404', which is what an ordinary 404 on a live site looks like - it reported takeovers that were not there; only the service's own signature counts now. A run where no candidate subdomain resolved is not_checked. Offline self-test against two fixtures (one dangling, one live 404).",
    "group": "cloud_security",
    "id": "subdomain_takeover_dangling_cname_s3_her",
    "inputs": [
@@ -5510,7 +5510,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 9,
+    "stdout_lines": 26,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/subdomain_takeover_dangling_cname_s3_her.py",
@@ -6316,7 +6316,7 @@
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
-     "findings": "int"
+     "findings": "list"
     },
     "non_result_evidence": "findings is the integer 0",
     "own_failure_evidence": "",
@@ -6324,7 +6324,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 4: findings was an integer count, so three weak-algorithm uses read as '3'. Each is a finding now (weak hash medium, weak cipher and hardcoded key high) with the line and snippet as evidence. A source that could not be read is not_checked instead of a clean run, and the self-test reads the finding list it now produces.",
    "group": "crypto_tls",
    "id": "weak_crypto_detector_md5_sha1_des_usage",
    "inputs": [
@@ -6363,7 +6363,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 12,
+    "stdout_lines": 14,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/weak_crypto_detector_md5_sha1_des_usage.py",

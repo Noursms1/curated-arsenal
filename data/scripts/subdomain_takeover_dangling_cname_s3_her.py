@@ -15,6 +15,15 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import dns.resolver
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 # Global constants
 TIMEOUT = 10
 RATE_LIMIT = 0.5  # seconds
@@ -61,15 +70,18 @@ def http_probe(url):
 
 
 def is_unclaimed(service, status_code, body):
-    """Determine if the response matches an unclaimed service signature."""
+    """Determine if the response matches an unclaimed service signature.
+
+    Only the service's own signature counts. The old version also matched any
+    body containing "not found" or "error 404", which is what an ordinary 404 on
+    a live site looks like - so it reported takeovers that were not there.
+    """
     if status_code is None or body is None:
         return False
-    signature = UNCLAIMED_SIGNATURES.get(service.lower())
-    if signature and signature.lower() in body.lower():
-        return True
-    # Generic 404/401 patterns
-    generic = ["not found", "no such", "does not exist", "error 404"]
-    return any(g in body.lower() for g in generic)
+    signature = UNCLAIMED_SIGNATURES.get((service or "").lower())
+    if not signature:
+        return False
+    return signature.lower() in body.lower()
 
 
 def detect_takeover(domain):
@@ -143,6 +155,8 @@ def run_scan(target, wordlist=None):
     Returns standardized JSON dict.
     """
     findings = []
+    checked = []
+    diagnostics = []
     subdomains = enumerate_subdomains(target, wordlist)
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
@@ -151,27 +165,92 @@ def run_scan(target, wordlist=None):
             sub = future_to_sub[future]
             try:
                 res = future.result()
-                if res["unclaimed"]:
-                    findings.append(res)
-            except Exception:
+            except Exception as exc:
+                diagnostics.append({"check": "probe", "message": "%s: %s" % (sub, exc)})
                 continue
+            checked.append(res)
+            if not res["unclaimed"]:
+                continue
+            # The verdict was a dict in a list plus an integer count in findings,
+            # so a dangling CNAME read as "3" with nothing behind it.
+            findings.append(_contract.finding(
+                title="Dangling CNAME to %s on %s" % (res["service"], res["domain"]),
+                severity="high",
+                kind="subdomain_takeover",
+                detail="the CNAME points at %s and the answer is the service's "
+                       "unclaimed-resource page" % res["cname"],
+                checked="resolved %s and fetched http://%s" % (res["domain"], res["domain"]),
+                evidence_items=[
+                    _contract.evidence("dns", "CNAME", res["cname"]),
+                    _contract.evidence("response", "HTTP %s" % res["status_code"],
+                                       res.get("evidence") or ""),
+                ],
+                why_it_matters="Anyone can register the name at the service and serve "
+                               "content on your subdomain, under your certificate.",
+                remediation="Remove the CNAME, or claim the name at the provider.",
+            ))
 
-    output = {
-        "tool": "TakeoverDetect",
-        "version": "1.0.0",
-        "target": target,
-        "status": "completed",
-        "technologies": list(set(f["service"] for f in findings if f["service"])),
-        "findings": len(findings),
-        "results": findings,
-    }
+    if not subdomains:
+        diagnostics.append({"check": "enumeration",
+                            "message": "none of the candidate names under %s resolved"
+                                       % target})
+    output = _contract.report(
+        tool="TakeoverDetect",
+        target=target,
+        status="completed" if subdomains else "not_checked",
+        summary=("%s: %d subdomain(s) resolved, %d with a dangling CNAME, %d check(s) "
+                 "could not run." % (target, len(subdomains), len(findings), len(diagnostics))
+                 if subdomains else
+                 "Not checked: no candidate subdomain under %s resolved." % target),
+        findings=findings,
+        results=checked,
+        diagnostics=diagnostics,
+        error=None if subdomains else "no candidate subdomain resolved",
+        extra={"version": "1.0.0",
+               "technologies": sorted(set(r["service"] for r in checked if r["service"]))},
+    )
     return output
 
 
 def self_test():
-    """Basic self‑test using a known safe domain (example.com)."""
-    test_target = "example.com"
-    print(json.dumps(run_scan(test_target), indent=2))
+    """Offline: two fixtures, one dangling CNAME and one live 404.
+
+    The old test scanned example.com over the network and asserted nothing, so it
+    could not fail. This one drives the same detection path with the DNS and HTTP
+    answers fixed, and checks that a plain 404 is not called a takeover.
+    """
+    global resolve_cname, http_probe
+    real_resolve, real_probe = resolve_cname, http_probe
+    fixtures = {
+        "dangling.example.test": (
+            "bucket.s3.amazonaws.com",
+            (404, "<Error><Code>NoSuchBucket</Code></Error>")),
+        "live.example.test": ("app.herokuapp.com", (404, "<html>Page not found</html>")),
+    }
+    try:
+        resolve_cname = lambda domain: fixtures.get(domain, (None, None))[0]
+        http_probe = lambda url: fixtures.get(
+            url.replace("http://", ""), (None, (None, None)))[1]
+        dangling = detect_takeover("dangling.example.test")
+        live = detect_takeover("live.example.test")
+    finally:
+        resolve_cname, http_probe = real_resolve, real_probe
+
+    passed = dangling["unclaimed"] and not live["unclaimed"]
+    report = _contract.report(
+        tool="TakeoverDetect",
+        target="local fixtures",
+        status="self-test passed" if passed else "self-test failed",
+        summary="Self-test %s: a dangling bucket CNAME is reported and a live 404 is not."
+                % ("passed" if passed else "failed"),
+        findings=[],
+        results={"dangling": dangling, "live": live},
+        diagnostics=[] if passed else [{"check": "self_test",
+                                        "message": "detection did not match the fixtures"}],
+        error=None if passed else "detection did not match the fixtures",
+    )
+    print(json.dumps(report, indent=2))
+    return passed
 
 
 def main():
@@ -182,12 +261,12 @@ def main():
     args = parser.parse_args()
 
     if args.self_test:
-        self_test()
-        sys.exit(0)
+        sys.exit(0 if self_test() else 1)
 
     if not args.target:
-        print("Error: target domain required.", file=sys.stderr)
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="TakeoverDetect", target=None, reason="no target domain was given",
+            check="input"))
 
     wordlist = None
     if args.wordlist:
@@ -195,11 +274,13 @@ def main():
             with open(args.wordlist, "r", encoding="utf-8") as f:
                 wordlist = [line.strip() for line in f if line.strip()]
         except Exception as e:
-            print(f"Failed to read wordlist: {e}", file=sys.stderr)
-            sys.exit(1)
+            _contract.emit(_contract.not_checked(
+                tool="TakeoverDetect", target=args.target,
+                reason="the wordlist %s could not be read (%s)" % (args.wordlist, e),
+                check="input"))
 
     result = run_scan(args.target, wordlist)
-    print(json.dumps(result, indent=2))
+    _contract.emit(result)
 
 
 if __name__ == "__main__":

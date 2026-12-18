@@ -16,6 +16,15 @@ from typing import List, Dict, Any, Tuple
 
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -152,15 +161,55 @@ def generate_report(
     else:
         technologies.append("Local")
 
-    report = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "technologies": technologies,
-        "findings": len(findings),
-        "results": findings,
-    }
+    # findings was an integer count, so the adapter saw "3" and nothing else:
+    # three weak-algorithm uses read as a number with no title and no evidence.
+    described = []
+    for item in findings:
+        algorithm = item.get("algorithm") or item.get("format") or "key"
+        kind = item.get("type") or "weak_crypto"
+        if kind == "weak_hash":
+            title = "Weak hash algorithm %s" % algorithm
+            severity = "medium"
+            why = ("A broken hash is reversible by anyone with a wordlist, so it "
+                   "protects nothing.")
+            fix = ("Use SHA-256 or better for integrity, and a password hash for "
+                   "passwords.")
+        elif kind == "weak_cipher":
+            title = "Weak cipher %s" % algorithm
+            severity = "high"
+            why = "The cipher is breakable, so the traffic it protects is readable."
+            fix = "Use AES-GCM."
+        else:
+            title = "Hardcoded %s key" % algorithm
+            severity = "high"
+            why = "A key in the source is a key in every copy of the source."
+            fix = "Load the key from the environment or a secret store."
+        described.append(_contract.finding(
+            title=title,
+            severity=severity,
+            kind=kind,
+            detail="at line %s: %s" % (item.get("line"),
+                                       item.get("snippet") or item.get("key")),
+            checked="read %s and matched the %s pattern" % (target, algorithm),
+            evidence_items=[_contract.evidence(
+                "source", "line %s" % item.get("line"),
+                item.get("snippet") or item.get("key"))],
+            why_it_matters=why,
+            remediation=fix,
+        ))
+    report = _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status=status,
+        summary=("%s: %d finding(s) in the %s source." % (target, len(described), source_type)
+                 if described else
+                 "%s: the %s source used no weak hash and carried no hardcoded key."
+                 % (target, source_type)),
+        findings=described,
+        results=findings,
+        diagnostics=[],
+        extra={"version": VERSION, "technologies": technologies},
+    )
     return report
 
 
@@ -168,7 +217,12 @@ def run_scan(target: str) -> Dict[str, Any]:
     """Main orchestration function."""
     content, source_type = fetch_content(target)
     if not content:
-        return generate_report(target, source_type, [])
+        # Nothing was read, so nothing was scanned. This used to be reported as a
+        # clean run.
+        return _contract.not_checked(
+            tool=TOOL_NAME, target=target,
+            reason="no %s source could be read from the target" % source_type,
+            check="fetch")
 
     hash_findings = scan_weak_hashes(content)
     key_findings = scan_hardcoded_keys(content)
@@ -197,11 +251,12 @@ def self_test() -> bool:
     try:
         tmp_path.write_text(test_js, encoding="utf-8")
         report = run_scan(str(tmp_path))
-        expected_findings = 5  # MD5, SHA1, DES, hex key, base64 key, ascii key (6 actually)
-        # We accept >=5 to allow variations
-        success = report["findings"] >= 5
+        # MD5, SHA1, DES, hex key, base64 key, ascii key: at least five of the six.
+        success = len(report["findings"]) >= 5
         if not success:
-            logging.error(f"Self‑test failed, expected >=5 findings, got {report['findings']}")
+            logging.error("Self-test failed, expected >=5 findings, got %d"
+                          % len(report["findings"]))
+        print(json.dumps(report, indent=2))
         return success
     except Exception as e:
         logging.error(f"Self‑test exception: {e}")
