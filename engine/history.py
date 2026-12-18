@@ -91,8 +91,7 @@ def make_run(*, program: Optional[str], target: str, route: str,
              tools: Optional[Iterable[Dict[str, Any]]] = None,
              at: str, scope: Optional[Dict[str, Any]] = None,
              status: str = "ok",
-             route_checks: Optional[Dict[str, Any]] = None,
-             policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+             route_checks: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append."""
     found = sort_findings(findings or [])
     entry = {
@@ -110,31 +109,7 @@ def make_run(*, program: Optional[str], target: str, route: str,
     summary = route_summary(route_checks)
     if summary is not None:
         entry["route_checks"] = summary
-    kept_policy = policy_record(policy)
-    if kept_policy is not None:
-        entry["policy"] = kept_policy
     return entry
-
-
-def policy_record(policy: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The policy a run was authorised against, kept on the run itself.
-
-    Validation re-issues a finding's own request and checks the program's
-    prohibition first. It reads that policy from the run record before anywhere
-    else, so the run carries the text the gate read, a label saying where it came
-    from, and the date it was read. No text means no record: an empty policy is
-    not permission.
-    """
-    if not isinstance(policy, dict):
-        return None
-    text = policy.get("text")
-    if not isinstance(text, str) or not text.strip():
-        return None
-    return {
-        "text": text,
-        "source": str(policy.get("source") or ""),
-        "read_at": str(policy.get("read_at") or ""),
-    }
 
 
 def _key(finding: Dict[str, Any]) -> str:

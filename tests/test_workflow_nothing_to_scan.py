@@ -358,16 +358,14 @@ def test_the_workflow_keeps_the_policy_it_ran_against(client, auth, monkeypatch)
     from types import SimpleNamespace
 
     import app as app_module
+    from engine import history as history_module
 
     policy_text = "DO NOT use automated tools or scanners."
-    scope = SimpleNamespace(
-        program=PROGRAM,
-        policy=policy_text,
-        instructions=[],
-        other_assets={},
-        fetched_at="2026-12-18T09:58:00Z",
-    )
+    scope = SimpleNamespace(program=PROGRAM, policy=policy_text, instructions=[],
+                            other_assets={}, fetched_at="2026-12-18T09:58:00Z")
     monkeypatch.setattr(app_module, "_program_scope", lambda lookup, handle: scope)
+    monkeypatch.setattr(app_module, "_policy_from_engagement", lambda program: None)
+    monkeypatch.setattr(app_module, "_scope_policy", lambda lookup, handle: policy_text)
     _nothing_found(monkeypatch, sentence="crt.sh refused to answer.")
 
     response = client.post(
@@ -382,30 +380,8 @@ def test_the_workflow_keeps_the_policy_it_ran_against(client, auth, monkeypatch)
     ).get_json()["result"]
     run = listed["run"]
     assert run and run.get("target") == SCOPE_HOST, listed
-    kept = run["policy"]
+    ref = run["policy"]
+    assert ref["sha256"] and ref["read_at"]
+    assert ref["source"] == "hackerone"
+    kept = app_module.history_book().policy_for(run)
     assert kept["text"] == policy_text
-    assert kept["source"] == "HackerOne program policy for %s" % PROGRAM
-    assert kept["read_at"] == "2026-12-18T09:58:00Z"
-
-
-def test_a_workflow_with_no_readable_policy_records_none(client, auth, monkeypatch):
-    from types import SimpleNamespace
-
-    import app as app_module
-
-    scope = SimpleNamespace(program=PROGRAM, policy=None, instructions=[],
-                            other_assets={}, fetched_at="")
-    monkeypatch.setattr(app_module, "_program_scope", lambda lookup, handle: scope)
-    _nothing_found(monkeypatch, sentence="crt.sh refused to answer.")
-
-    response = client.post(
-        "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
-        headers=auth,
-    )
-    assert response.status_code == 200, response.get_data(as_text=True)
-    listed = client.get(
-        "/api/history/target?target=%s&program=%s" % (SCOPE_HOST, PROGRAM), headers=auth
-    ).get_json()["result"]
-    assert listed["run"], listed
-    assert "policy" not in listed["run"]

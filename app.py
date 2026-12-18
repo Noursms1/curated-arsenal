@@ -513,8 +513,7 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
 
 def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
                     tools: List[Dict[str, Any]], status: str = "ok",
-                    route_checks: Optional[Dict[str, Any]] = None,
-                    policy: Optional[Dict[str, Any]] = None) -> None:
+                    route_checks: Optional[Dict[str, Any]] = None) -> None:
     """Keep this run so the target can be compared with it later.
 
     Recording never fails a run: the history is a convenience, and losing it
@@ -532,7 +531,6 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
             route_checks=route_checks,
-            policy=policy,
         )
     except (history.HistoryError, ApiDenied):
         pass
@@ -1067,26 +1065,6 @@ def _program_scope(lookup: Any, program: str) -> Any:
         return None
 
 
-def _policy_record(scope: Any, program: str) -> Optional[Dict[str, Any]]:
-    """The policy text this run was authorised against, and where it came from.
-
-    Validation re-issues a finding's own request, and before it sends anything it
-    checks the program's prohibition. It resolves that policy from the run record
-    first, so the record carries the text the gate itself read rather than
-    whatever text a later caller happens to pass. No text, no record: an empty
-    policy is not a policy that permits something.
-    """
-    text = getattr(scope, "policy", None) if scope is not None else None
-    if not isinstance(text, str) or not text.strip():
-        return None
-    handle = str(program or getattr(scope, "program", "") or "").strip()
-    return {
-        "text": text,
-        "source": ("HackerOne program policy for %s" % handle) if handle else "HackerOne program policy",
-        "read_at": str(getattr(scope, "fetched_at", "") or _now_iso()),
-    }
-
-
 def _asset_types_for(lookup: Any, program: str) -> List[str]:
     """The program's non-host asset types, which the what-to-test map reads."""
     if lookup is None:
@@ -1311,7 +1289,6 @@ def api_workflow_recon():
         _history_tools(report, scans),
         status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
         route_checks=report.get("route_checks"),
-        policy=_policy_record(scope, program),
     )
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
