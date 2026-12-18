@@ -212,3 +212,88 @@ def test_the_route_validates_a_kept_run(client, auth, monkeypatch):
 def test_validating_an_unknown_run_is_404(client, auth):
     response = client.post("/api/validate/run/r_missing", json={}, headers=auth)
     assert response.status_code == 404
+
+
+# ------------------------------------------------------------ policy source
+PERMISSIVE = "Automated scanning is welcome. Run whatever you like."
+
+
+def _blocking_sender(monkeypatch):
+    from engine import validation as module
+
+    monkeypatch.setattr(module, "_default_send", lambda request: ABSENT)
+
+
+def test_a_stored_run_policy_beats_a_permissive_body_copy(client, auth, monkeypatch):
+    """The record must not show a check that ran against text from this call."""
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": []})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth).get_json()["result"]
+    run_id = detail["run"]["run_id"]
+
+    # The kept run stands on a policy that forbids automated requests.
+    from engine import history as history_module
+
+    book = history_module.History()
+    run = book.run(run_id)
+    book.replace(dict(run, policy="No automated scanning. Do not use automated tools."))
+
+    _blocking_sender(monkeypatch)
+    response = client.post("/api/validate/run/%s" % run_id,
+                           json={"rate_seconds": 0, "policy": PERMISSIVE}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    summary = response.get_json()["result"]["validation"]
+    assert summary["policy_source"] == "run"
+    assert "differs from the run copy" in summary["policy_note"]
+    assert summary["program_prohibits"] is True
+
+
+def test_a_run_without_a_policy_uses_the_requests_copy_and_says_so(client, auth, monkeypatch):
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": [
+                    {"title": "Missing Content-Security-Policy header", "severity": "medium",
+                     "kind": "missing-header", "detail": "content-security-policy",
+                     "evidence": [{"kind": "request", "label": "GET /",
+                                   "excerpt": "GET / HTTP/1.1\\nHost: %s" % SCOPE_HOST}]}]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth).get_json()["result"]
+    run_id = detail["run"]["run_id"]
+
+    _blocking_sender(monkeypatch)
+    response = client.post("/api/validate/run/%s" % run_id,
+                           json={"rate_seconds": 0, "policy": PERMISSIVE}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    summary = response.get_json()["result"]["validation"]
+    assert summary["policy_source"] == "request"
+    assert "rested on the text in this request" in summary["policy_note"]
+
+
+def test_the_policy_text_is_read_from_a_run_or_from_an_engagement():
+    from app import _policy_from_engagement, _policy_from_run
+
+    assert _policy_from_run({"policy": "stored"}) == "stored"
+    assert _policy_from_run({"scope": {"policy_text": "in the scope"}}) == "in the scope"
+    assert _policy_from_run({"scope": {"asset": {}}}) is None
+    assert _policy_from_engagement(None) is None
+    assert _policy_from_engagement("a-program-that-is-not-stored") is None

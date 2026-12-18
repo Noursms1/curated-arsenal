@@ -1572,17 +1572,90 @@ def api_analyze_chains():
     return call.respond(result={"chains": chains, "total": len(chains)})
 
 
+def _policy_from_run(run: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The policy text a kept run carries, if it kept one."""
+    if not isinstance(run, dict):
+        return None
+    holders = [run, run.get("scope") if isinstance(run.get("scope"), dict) else {}]
+    for holder in holders:
+        for key in ("policy", "policy_text"):
+            text = holder.get(key)
+            if isinstance(text, str) and text.strip():
+                return text
+    return None
+
+
+def _policy_from_engagement(program: Optional[str]) -> Optional[str]:
+    """The policy text an engagement carries, if it carries one."""
+    if not program:
+        return None
+    try:
+        engagement = engagements.get(program)
+    except Exception:  # noqa: BLE001 - no stored engagement is not an error here
+        return None
+    if engagement is None:
+        return None
+    candidates = [getattr(engagement, "policy", None)]
+    try:
+        candidates.append((engagement.as_record() or {}).get("policy"))
+    except Exception:  # noqa: BLE001 - a malformed record is simply no policy
+        pass
+    for text in candidates:
+        if isinstance(text, str) and text.strip():
+            return text
+    return None
+
+
+def _policy_words(text: str) -> str:
+    return " ".join(str(text or "").split()).lower()
+
+
+def _resolve_policy(call, body: Dict[str, Any], run: Optional[Dict[str, Any]],
+                    lookup: Any = None) -> tuple:
+    """Which policy text the prohibition check rests on, and where it came from.
+
+    A validation that decides a program prohibits something must not rest on
+    text the caller typed in this call when the run already stood on a policy.
+    So the stored text wins: the run record first, then the engagement, then the
+    program's own live text, which is what the run gate read. Only when none of
+    those exist does the body's copy get used, and then it is marked as such.
+    """
+    program = call.authorization.program if call.authorization else None
+    body_policy = body.get("policy")
+    body_policy = body_policy if isinstance(body_policy, str) and body_policy.strip() else None
+
+    stored, source = _policy_from_run(run), "run"
+    if not stored:
+        stored, source = _policy_from_engagement(program), "engagement"
+    if not stored:
+        stored, source = _scope_policy(lookup, program), "program"
+    if stored:
+        note = None
+        if body_policy and _policy_words(body_policy) != _policy_words(stored):
+            note = ("The request also carried policy text that differs from the %s "
+                    "copy; the %s copy was used." % (source, source))
+        return stored, source, note
+    if body_policy:
+        return body_policy, "request", (
+            "No policy text was stored for this run or its program, so the "
+            "prohibition check rested on the text in this request.")
+    return None, "none", None
+
+
 def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
-              target: str) -> Dict[str, Any]:
+              target: str, run: Optional[Dict[str, Any]] = None,
+              lookup: Any = None) -> Dict[str, Any]:
     """Re-issue what each finding recorded, under the program's rules.
 
     The gate has already authorised the target before this is reached: nothing
     here sends a request the caller was not allowed to make.
     """
     program = call.authorization.program if call.authorization else None
-    # The program profile decides whether re-issuing is allowed at all; the
-    # caller may pass the policy text it read, for a program with no profile.
-    policy = body.get("policy") or None
+    # The program profile decides whether re-issuing is allowed at all. The
+    # policy text comes from the run or the engagement when either kept one,
+    # because a permissive string in this request must not be what the record
+    # shows the check ran against.
+    policy, policy_source, policy_note = _resolve_policy(call, body, run, lookup)
     validated, summary = validation.validate_findings(
         findings,
         policy=policy,
@@ -1591,6 +1664,9 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
         max_requests=int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS),
     )
     summary["summary"] = validation.summary_line(summary)
+    summary["policy_source"] = policy_source
+    if policy_note:
+        summary["policy_note"] = policy_note
     return {"findings": validated, "validation": summary}
 
 
@@ -1606,9 +1682,13 @@ def api_validate_findings():
     if target:
         program = _require_program(body, [target])
         strict = _scope_mode(body) == "program"
-        call.authorize(program, target, _declared_entry(body), _hackerone_lookup(),
+        lookup = _hackerone_lookup()
+        call.authorize(program, target, _declared_entry(body), lookup,
                        _allow_attested(body), strict)
-    result = _validate(call, body, [item for item in findings if isinstance(item, dict)], target)
+    else:
+        lookup = None
+    result = _validate(call, body, [item for item in findings if isinstance(item, dict)],
+                       target, lookup=lookup)
     return call.respond(result=result)
 
 
@@ -1625,9 +1705,12 @@ def api_validate_run(run_id: str):
     program = run.get("program")
     if target:
         strict = _scope_mode(body) == "program"
-        call.authorize(program, target, _declared_entry(body), _hackerone_lookup(),
+        lookup = _hackerone_lookup()
+        call.authorize(program, target, _declared_entry(body), lookup,
                        _allow_attested(body), strict)
-    result = _validate(call, body, run.get("findings") or [], target)
+    else:
+        lookup = None
+    result = _validate(call, body, run.get("findings") or [], target, run=run, lookup=lookup)
     # The kept run carries the states, so the next export and the diff agree.
     updated = dict(run, findings=result["findings"],
                    counts=history.counts(result["findings"]),
