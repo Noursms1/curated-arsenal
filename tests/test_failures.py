@@ -250,8 +250,71 @@ def test_the_result_reads_summary_then_findings_then_output():
     body = client.split("function renderRun(", 1)[1]
     summary = body.index("result-summary")
     findings = body.index("findingsList(")
-    raw = body.index('collapsed("Raw output"')
-    errors = body.index('collapsed("Error output"')
+    raw = body.index('collapsed(data.raw_label || "Raw output"')
+    errors = body.index('collapsed(label, data.error_output)')
     assert summary < findings < raw < errors
     assert 'el("details", "raw-output")' in client
     assert "open" not in client.split('el("details", "raw-output")', 1)[1][:80]
+
+
+# ------------------------------------ the block is labelled by what it holds
+def test_progress_lines_are_not_called_errors():
+    progress = "[*] scanning a.example.test\n[*] 40 hosts queued\n[+] done in 12s"
+    assert failures.error_count(progress) == 0
+    assert failures.output_label(progress) == "Progress output (3 lines)"
+
+
+def test_a_real_error_is_counted_and_labelled():
+    mixed = ("[*] scanning\n"
+             "urllib3 warning: retrying\n"
+             "Traceback (most recent call last):\n"
+             "ModuleNotFoundError: No module named 'dns'\n"
+             "HTTP 502 Bad Gateway")
+    assert failures.error_count(mixed) == 3
+    assert failures.output_label(mixed) == "Error output (5 lines, 3 errors)"
+
+
+def test_an_empty_block_is_labelled_with_zero_lines():
+    assert failures.output_label("") == "Error output (0 lines)"
+
+
+def test_a_tool_envelope_labels_its_error_block(client, auth, monkeypatch):
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stdout": "{\"findings\": []}",
+                "stderr": "[*] scanning " + SCOPE_HOST + "\n[*] done", "duration_ms": 2}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/run_tool/crtsh",
+                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+    payload = response.get_json()["result"]
+    assert payload["error_label"] == "Progress output (2 lines)"
+    assert payload["stderr_errors"] == 0
+    assert payload["stderr_lines"] == 2
+
+
+def test_a_scan_with_only_diagnostics_says_the_check_did_not_complete(client, auth, monkeypatch):
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 3,
+                "stdout": json.dumps({"findings": [
+                    {"title": "DNS failed: [Errno -2] Name or service not known"},
+                    {"title": "S3 bucket check error: unknown"},
+                ]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/smart_scan",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["findings"] == []
+    assert result["summary"].startswith("The check did not complete:")
+    assert "not a clean result" in result["summary"]
+    assert result["diagnostics"]
+    assert "findings" not in result["summary"]

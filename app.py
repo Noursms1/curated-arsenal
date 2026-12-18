@@ -440,12 +440,15 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         timeout_seconds=runner.timeout_seconds(),
     )
     payload["diagnosis"] = diagnosis
+    payload["diagnostics"] = findings_model.diagnostics_from_tool_output(parsed)
     payload["summary"] = failures.summary_line(
         findings=payload["findings"], status=status or "ok", diagnosis=diagnosis,
-        subject=tool.get("id") or "the tool",
+        subject=tool.get("id") or "the tool", diagnostics=payload["diagnostics"],
     )
     payload["stdout_lines"] = failures.line_count(result.get("stdout"))
     payload["stderr_lines"] = failures.line_count(result.get("stderr"))
+    payload["stderr_errors"] = failures.error_count(result.get("stderr"))
+    payload["error_label"] = failures.output_label(result.get("stderr"))
     if scan_id:
         payload["trace"] = {"scan_id": scan_id, "duration_ms": payload.get("duration_ms")}
     return payload
@@ -503,12 +506,6 @@ def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
     evidence behind it and stay secondary.
     """
     found = result.get("findings") or []
-    result["summary"] = failures.summary_line(
-        findings=found,
-        subject=subject,
-        state=result.get("state"),
-        state_message=result.get("message"),
-    )
     blocks: List[str] = []
     errors: List[str] = []
     step1 = result.get("step1_subdomains")
@@ -517,18 +514,36 @@ def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
         items.append(step1)
     items.extend(result.get("step2_scans") or [])
     items.extend(result.get("results") or [])
+    diagnostics: List[Dict[str, Any]] = []
     for item in items:
         if not isinstance(item, dict):
             continue
+        for entry in item.get("diagnostics") or []:
+            if isinstance(entry, dict):
+                diagnostics.append(dict(entry, tool_id=item.get("tool_id")))
         label = "%s (%s)" % (item.get("tool_id") or "tool", item.get("status") or "")
         if item.get("stdout"):
             blocks.append("== %s ==\n%s" % (label, item["stdout"].rstrip()))
         if item.get("stderr"):
             errors.append("== %s ==\n%s" % (label, item["stderr"].rstrip()))
+    if diagnostics:
+        result["diagnostics"] = diagnostics
+    result["summary"] = failures.summary_line(
+        findings=found,
+        subject=subject,
+        state=result.get("state"),
+        state_message=result.get("message"),
+        diagnostics=diagnostics,
+    )
     result["raw_output"] = "\n\n".join(blocks)
     result["error_output"] = "\n\n".join(errors)
     result["stdout_lines"] = failures.line_count(result["raw_output"])
     result["stderr_lines"] = failures.line_count(result["error_output"])
+    result["stderr_errors"] = failures.error_count(result["error_output"])
+    # The label says what the block holds: a section called "Error output" that
+    # carries only progress lines misleads as badly as a false clean result.
+    result["error_label"] = failures.output_label(result["error_output"])
+    result["raw_label"] = "Raw output (%d lines)" % result["stdout_lines"]
     return result
 
 
@@ -1272,6 +1287,7 @@ def api_smart_scan():
             "detected_type": target_type,
             "findings": collected,
             "summary": decorated["summary"],
+            "diagnostics": decorated.get("diagnostics") or [],
             "raw_output": decorated["raw_output"],
             "error_output": decorated["error_output"],
             "stdout_lines": decorated["stdout_lines"],

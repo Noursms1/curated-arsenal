@@ -392,3 +392,47 @@ def test_the_page_renders_finding_cards_with_a_copy_button():
     # in a finding came from a target or a tool.
     card_body = client.split("function findingCard(", 1)[1].split("function findingsList(", 1)[0]
     assert "innerHTML" not in card_body
+
+
+# ------------------- a tool's own failure is a diagnostic, never a finding
+REAL_FAILURES = [
+    "S3 bucket check error: unknown",
+    "crt.sh enumeration error: crt.sh gave no JSON in 3 attempts: non-JSON response",
+    "Azure storage check error: HTTPSConnectionPool(host='api.blob.core.windows.net', "
+    "port=443): Max retries exceeded",
+    "DNS failed: [Errno -2] Name or service not known",
+    "Introspection failed or returned no schema.",
+]
+
+
+def test_a_checks_own_failure_never_becomes_a_finding():
+    for message in REAL_FAILURES:
+        parsed = {"findings": [message]}
+        assert findings.from_tool_output({"id": "t", "version": "1"}, "a.test", parsed) == [], message
+        parsed = {"findings": [{"title": message}]}
+        assert findings.from_tool_output({"id": "t", "version": "1"}, "a.test", parsed) == [], message
+        parsed = {"findings": [{"name": message}]}
+        assert findings.from_tool_output({"id": "t", "version": "1"}, "a.test", parsed) == [], message
+
+
+def test_those_failures_land_in_the_diagnostics_instead():
+    parsed = {"findings": [{"title": message} for message in REAL_FAILURES]
+              + [REAL_FAILURES[0]]}
+    diagnostics = findings.diagnostics_from_tool_output(parsed)
+    messages = [item["message"] for item in diagnostics]
+    for expected in REAL_FAILURES:
+        assert expected in messages, expected
+    assert len(diagnostics) == 6
+
+
+def test_a_genuine_finding_still_lands_next_to_a_failure():
+    parsed = {"findings": [
+        {"title": "S3 bucket check error: unknown"},
+        {"title": "Public S3 bucket", "severity": "high", "kind": "open-bucket",
+         "detail": "bucket-name", "description": "the bucket lists its objects"},
+    ]}
+    found = findings.from_tool_output({"id": "cloud_assets", "version": "1"}, "a.test", parsed)
+    assert [item["title"] for item in found] == ["Public S3 bucket"]
+    assert found[0]["severity"] == "high"
+    assert [item["message"] for item in findings.diagnostics_from_tool_output(parsed)] == [
+        "S3 bucket check error: unknown"]

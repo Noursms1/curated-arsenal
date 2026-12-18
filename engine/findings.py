@@ -67,6 +67,69 @@ _FIX_KEYS = ("remediation", "fix", "recommendation", "solution", "advice")
 
 MAX_EXCERPT = 1500
 
+# A tool that could not reach a source often puts that failure in its findings
+# list, as a string or as a bare object. That is a diagnostic, not a finding: a
+# run that reports a finding for its own network error is a false positive of
+# the worst kind, because the reader cannot tell it from a real one.
+FAILURE_MARKERS = (
+    "error:",
+    "error ",
+    "failed",
+    "failure",
+    "exception",
+    "traceback",
+    "timed out",
+    "timeout",
+    "refused",
+    "denied",
+    "unreachable",
+    "no such host",
+    "name or service not known",
+    "max retries exceeded",
+    "connection",
+    "unknown",
+    "no schema",
+    "not found",
+    "gave no",
+    "could not",
+    "unable to",
+)
+
+
+def looks_like_failure(text: Any) -> bool:
+    """Whether a line reads like a check that did not complete."""
+    lowered = str(text or "").strip().lower()
+    if not lowered:
+        return False
+    return any(marker in lowered for marker in FAILURE_MARKERS)
+
+
+def diagnostics_from_tool_output(parsed: Any) -> List[Dict[str, str]]:
+    """The failures a tool reported inside its own output.
+
+    Kept out of the findings, and out of the count, so the run says "the check
+    did not complete" instead of reporting a finding it did not find.
+    """
+    if not isinstance(parsed, dict):
+        return []
+    found: List[Dict[str, str]] = []
+    for key in ("findings", "vulnerabilities", "issues", "alerts", "observations"):
+        value = parsed.get(key)
+        if not isinstance(value, list):
+            continue
+        for entry in value:
+            if isinstance(entry, str):
+                if looks_like_failure(entry):
+                    found.append({"kind": key, "message": entry.strip()})
+                continue
+            if not isinstance(entry, dict):
+                continue
+            title = _first(entry, _TITLE_KEYS) or _first(entry, _DETAIL_KEYS)
+            has_severity = bool(_first(entry, _SEVERITY_KEYS))
+            if not has_severity and looks_like_failure(title):
+                found.append({"kind": key, "message": title})
+    return found
+
 
 def normalise_severity(value: Any, default: str = "info") -> str:
     """One of SEVERITIES. An unrecognised word is not silently promoted."""
@@ -350,6 +413,12 @@ def from_tool_output(tool: Dict[str, Any], target: str,
         if entry.get("fingerprint") or entry.get("report") or entry.get("sources"):
             found.append(adopt(entry, tool_ref, target, asset, seen_at))
             continue
+        # A failure the tool reported about itself is a diagnostic, never a
+        # finding: no severity plus failure wording means the check did not run.
+        if not _first(entry, _SEVERITY_KEYS):
+            probe = _first(entry, _TITLE_KEYS) or _first(entry, _DETAIL_KEYS)
+            if looks_like_failure(probe):
+                continue
         state = str(entry.get("status") or "").strip().lower()
         if state in ("safe", "ok", "pass", "passed", "clean", "not_checked", "error"):
             continue

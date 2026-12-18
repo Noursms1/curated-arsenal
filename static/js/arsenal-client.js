@@ -1508,11 +1508,38 @@
 
     /* A collapsed section: the label says what it holds and how many lines, and
      * nothing inside competes with the summary or the findings until asked. */
+    const ERROR_LINE = /traceback|error|exception|failed|failure|refused|timed out|timeout|denied|forbidden|unauthorized|unable|could not|no such|not found|max retries exceeded/i;
+
+    function errorLines(text) {
+        return String(text || "").split("\n").filter(function (line) {
+            const trimmed = line.trim();
+            if (!trimmed) { return false; }
+            if (/^\[(\*|\+|i)\]/.test(trimmed)) { return false; }
+            return ERROR_LINE.test(trimmed);
+        }).length;
+    }
+
+    /* The label says what the block holds. A section called "Error output" that
+     * carries only progress lines misleads as badly as a false clean result. */
+    function outputLabel(base, text, errors) {
+        const lines = String(text || "").split("\n").filter(function (line) {
+            return line.trim();
+        }).length;
+        if (!lines) { return base + " (0 lines)"; }
+        const count = (errors === undefined || errors === null) ? errorLines(text) : errors;
+        if (!count) { return "Progress output (" + lines + " lines)"; }
+        return "Error output (" + lines + " lines, " + count + (count === 1 ? " error)" : " errors)");
+    }
+
     function collapsed(label, text) {
         const lines = String(text || "").split("\n").filter(function (line) { return line.trim(); });
         const details = el("details", "raw-output");
-        details.appendChild(el("summary", "raw-output-label",
-            label + " (" + lines.length + (lines.length === 1 ? " line" : " lines") + ")"));
+        /* A label that already says how many lines it holds is used as it is;
+         * the server sends one for the error block, which also counts errors. */
+        const text_ = /\(\d+\s+lines?/i.test(label)
+            ? label
+            : label + " (" + lines.length + (lines.length === 1 ? " line" : " lines") + ")";
+        details.appendChild(el("summary", "raw-output-label", text_));
         if (lines.length) {
             details.appendChild(el("pre", "raw-output-body", text));
         } else {
@@ -1554,18 +1581,36 @@
             container.appendChild(el("p", "result-hint", diagnosis.hint));
         }
 
+        /* the failures the tool reported about itself: not findings, and not
+         * silent either */
+        (data.diagnostics || []).forEach(function (item) {
+            container.appendChild(el("p", "result-diagnostic",
+                "Diagnostic: " + (item.message || "")));
+        });
+
         /* 2. the findings */
         if ((data.findings && data.findings.length) || data.showEmptyFindings) {
-            container.appendChild(findingsList(data.findings || [], data.emptyText));
+            /* An empty list under a "check did not complete" summary must not
+             * read as a clean scan. */
+            let emptyText = data.emptyText;
+            if (data.diagnostics && data.diagnostics.length) {
+                emptyText = "No findings. The checks that could not complete are listed above, "
+                    + "and they are not counted here.";
+            } else if (data.failed) {
+                emptyText = "No findings: the run failed before it could report one.";
+            }
+            container.appendChild(findingsList(data.findings || [], emptyText));
         }
 
         /* 3. the raw output, collapsed and secondary */
         const rawText = data.raw_output !== undefined ? data.raw_output : data.stdout;
         if (rawText !== undefined && rawText !== null) {
-            container.appendChild(collapsed("Raw output", rawText));
+            container.appendChild(collapsed(data.raw_label || "Raw output", rawText));
         }
         if (data.error_output !== undefined && data.error_output !== null) {
-            container.appendChild(collapsed("Error output", data.error_output));
+            const label = data.error_label ||
+                outputLabel("Error output", data.error_output, data.stderr_errors);
+            container.appendChild(collapsed(label, data.error_output));
         }
     }
 

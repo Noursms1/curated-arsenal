@@ -111,6 +111,62 @@ def line_count(text: Optional[str]) -> int:
     return len(_lines(text))
 
 
+# What a line that reports a failure looks like, as opposed to a progress line
+# ("[*] scanning ..."). A section labelled "Error output" that holds only
+# progress misleads in the same direction as a false clean result.
+ERROR_LINE_MARKERS = (
+    "traceback",
+    "error",
+    "exception",
+    "failed",
+    "failure",
+    "refused",
+    "timed out",
+    "timeout",
+    "denied",
+    "forbidden",
+    "unauthorized",
+    "unable",
+    "could not",
+    "no such",
+    "not found",
+    "max retries exceeded",
+    "bad gateway",
+    "service unavailable",
+    "too many requests",
+    "rate limit",
+    "429",
+    "502",
+    "503",
+    "504",
+)
+
+
+def is_error_line(line: str) -> bool:
+    lowered = str(line or "").strip().lower()
+    if not lowered:
+        return False
+    if lowered.startswith("[*]") or lowered.startswith("[+]") or lowered.startswith("[i]"):
+        return False
+    return any(marker in lowered for marker in ERROR_LINE_MARKERS)
+
+
+def error_count(text: Optional[str]) -> int:
+    return sum(1 for line in _lines(text) if is_error_line(line))
+
+
+def output_label(text: Optional[str]) -> str:
+    """What a block of tool output should be called, by what it holds."""
+    total = line_count(text)
+    errors = error_count(text)
+    if not total:
+        return "Error output (0 lines)"
+    if errors:
+        return "Error output (%d lines, %d error%s)" % (
+            total, errors, "" if errors == 1 else "s")
+    return "Progress output (%d lines)" % total
+
+
 def useful_line(stdout: Optional[str], stderr: Optional[str]) -> str:
     """The single most useful line the tool itself printed.
 
@@ -261,7 +317,8 @@ def diagnose(*, tool: Optional[Dict[str, Any]] = None, status: str = "ok",
 def summary_line(*, findings: List[Dict[str, Any]], status: str = "ok",
                  diagnosis: Optional[Dict[str, Any]] = None,
                  subject: str = "the tool", state: Optional[str] = None,
-                 state_message: Optional[str] = None) -> str:
+                 state_message: Optional[str] = None,
+                 diagnostics: Optional[List[Dict[str, str]]] = None) -> str:
     """The first line of a result: status, then what happened, in one sentence."""
     diagnosis = diagnosis or {}
     category = diagnosis.get("category") or "none"
@@ -276,6 +333,12 @@ def summary_line(*, findings: List[Dict[str, Any]], status: str = "ok",
             subject, _counts(findings) or "No findings from the parts that ran.")
     if findings:
         return _counts(findings)
+    if diagnostics:
+        first = str((diagnostics[0] or {}).get("message") or "").strip()
+        more = len(diagnostics) - 1
+        extra = (" (+%d more)" % more) if more else ""
+        return ("The check did not complete: %s%s. That is not a finding, and it is "
+                "not a clean result." % (first.rstrip("."), extra))
     return "No findings: %s ran and reported nothing to submit." % subject
 
 

@@ -304,3 +304,4 @@ details.raw-output > summary.raw-output-label { cursor: pointer; padding: 6px 10
 details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .raw-output-body { margin: 0; padding: 10px; border-top: 1px solid var(--border); font-size: 11px; color: #c9d1d9; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .raw-output-empty { margin: 0; padding: 8px 10px; font-size: 11px; color: #6e7681; border-top: 1px solid var(--border); }
+.result-diagnostic { font-size: 12px; color: #e3b341; margin: 6px 0 0; border-left: 3px solid #d29922; padding-left: 8px; }
