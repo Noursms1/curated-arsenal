@@ -1,9 +1,11 @@
 {
  "tools": {
   "access_control": {
-   "argv": [],
+   "argv": [
+    "0x0000000000000000000000000000000000000000"
+   ],
    "expect": "needs_network",
-   "reason": "queries a public chain API for the contract ABI",
+   "reason": "queries Etherscan for the ABI, which the dead proxy refuses; the refusal is a diagnostic and the run reports not_checked rather than a finding",
    "stdin": ""
   },
   "address_validator": {
@@ -104,8 +106,10 @@
   },
   "cloud_assets_v66": {
    "argv": [
-    "--self-test"
+    "{host}"
    ],
+   "expect": "needs_network",
+   "reason": "derives bucket names from the target and asks each provider; the dead proxy refuses every request, which is a diagnostic and reports not_checked",
    "stdin": ""
   },
   "cloud_metadata": {
