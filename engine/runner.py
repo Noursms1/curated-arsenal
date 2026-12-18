@@ -367,6 +367,13 @@ def run_tool(
     command = [sys.executable, "-s", "-B", script_path] + argv
     env_extra = dict(extra_env or {})
     env_extra.update(prepare_header_bootstrap(sandbox, hackerone_handle))
+    # A tool that needs somewhere for a blind finding to call back to finds the
+    # host here, with no per-run setup. Empty when the deployment has none, and
+    # it never reaches the network: a tool run does not wait on the callback
+    # service.
+    from engine import oast
+
+    env_extra.update(oast.tool_env())
     limit = timeout or timeout_seconds()
     try:
         completed = subprocess.run(
