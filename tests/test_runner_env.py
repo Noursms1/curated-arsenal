@@ -103,3 +103,39 @@ def test_dependency_failure_detail_names_the_tool(client, auth, monkeypatch):
     assert payload["error"]["code"] == "dependency_missing"
     assert payload["error"]["detail"]["package"] == "requests"
     assert payload["error"]["detail"]["tool_id"] == "crtsh"
+
+
+# ------------------------------------------- a path on another drive is a refusal
+def test_a_path_on_another_drive_is_refused_not_crashed(monkeypatch, tmp_path):
+    """Windows: commonpath raises when the two paths share no drive.
+
+    A D:\\ argument is outside the sandbox, so the answer is the same clean
+    refusal a path outside the directory gets, not a ValueError reaching the
+    request.
+    """
+    sandbox = str(tmp_path)
+
+    def no_common_prefix(paths):
+        raise ValueError("path is on mount 'D:', start on mount 'C:'")
+
+    monkeypatch.setattr(runner.os.path, "commonpath", no_common_prefix)
+    with pytest.raises(runner.ArgError) as caught:
+        runner._check_path_token(r"D:\work\payload.txt", sandbox)
+    assert "Path arguments must stay inside the tool sandbox directory." in str(caught.value)
+    # validate_argv is the surface the request actually reaches.
+    with pytest.raises(runner.ArgError):
+        runner.validate_argv([r"D:\work\payload.txt"], sandbox=sandbox)
+
+
+def test_a_path_inside_the_sandbox_still_passes(tmp_path):
+    sandbox = str(tmp_path)
+    inside = os.path.join(sandbox, "work", "out.txt")
+    runner._check_path_token(inside, sandbox)
+    runner._check_path_token("out=work/out.txt", sandbox)
+
+
+def test_a_path_outside_the_sandbox_is_still_refused(tmp_path):
+    sandbox = os.path.join(str(tmp_path), "sandbox")
+    os.makedirs(sandbox, exist_ok=True)
+    with pytest.raises(runner.ArgError):
+        runner._check_path_token(os.path.join(str(tmp_path), "elsewhere", "x.txt"), sandbox)

@@ -97,7 +97,14 @@ def _check_path_token(token: str, sandbox: str) -> None:
         return
     resolved = os.path.realpath(os.path.join(sandbox, candidate))
     sandbox_real = os.path.realpath(sandbox)
-    if os.path.commonpath([resolved, sandbox_real]) != sandbox_real:
+    try:
+        inside = os.path.commonpath([resolved, sandbox_real]) == sandbox_real
+    except ValueError:
+        # Windows: the two paths are on different drives, so they have no
+        # common prefix and commonpath raises instead of answering. A path on
+        # another drive is outside the sandbox, which is a refusal, not a crash.
+        inside = False
+    if not inside:
         raise ArgError(
             "Path arguments must stay inside the tool sandbox directory."
         )
