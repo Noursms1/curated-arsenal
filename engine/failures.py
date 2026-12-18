@@ -52,22 +52,27 @@ MODULE_PACKAGES = {
 
 _MISSING_MODULE = re.compile(r"No module named ['\"]([^'\"]+)['\"]")
 
-_AUTH_MARKERS = (
-    "unauthorized",
-    "authentication required",
-    "auth required",
-    "not authorized",
-    "invalid api key",
-    "invalid token",
-    "api key is required",
-    "api key required",
-    "missing api key",
-    "no api key",
-    "set otx_api_key",
-    "set shodan_api_key",
-    "set censys_api_id",
-    "credentials",
-    "401",
+# A credential failure, not the word "credentials". A finding about CORS carries
+# a field named allow_credentials, and matching that word made a successful scan
+# claim its credentials had been rejected: the same class of wrongness as a
+# false clean result.
+_AUTH_PATTERNS = (
+    re.compile(r"\b401\b"),
+    re.compile(r"\bunauthorized\b"),
+    re.compile(r"\bnot authorized\b"),
+    re.compile(r"\bnot authenticated\b"),
+    re.compile(r"\bunauthenticated\b"),
+    re.compile(r"\bauthentication (?:failed|required|error)\b"),
+    re.compile(r"\bauth(?:entication)? required\b"),
+    re.compile(r"\binvalid (?:api[-_ ]?key|token|credentials?)\b"),
+    re.compile(r"\b(?:api[-_ ]?key|token) (?:is )?(?:required|missing|expired|invalid)\b"),
+    re.compile(r"\bno api[-_ ]?key\b"),
+    re.compile(r"\bmissing (?:api[-_ ]?key|credentials?|token)\b"),
+    re.compile(r"\bcredentials? (?:are |is )?(?:missing|required|rejected|invalid|expired)\b"),
+    re.compile(r"\b(?:no|without) credentials\b"),
+    re.compile(r"\bset [a-z0-9_]*api_key\b"),
+    re.compile(r"\bset censys_api_id\b"),
+    re.compile(r"\b403 forbidden\b.*\bauth"),
 )
 
 _BLOCK_MARKERS = (
@@ -214,6 +219,15 @@ def _mentions(text: str, markers) -> Optional[str]:
     return None
 
 
+def _auth_marker(text: str) -> Optional[str]:
+    lowered = str(text or "").lower()
+    for pattern in _AUTH_PATTERNS:
+        match = pattern.search(lowered)
+        if match:
+            return match.group(0)
+    return None
+
+
 def _http_status(text: str) -> Optional[int]:
     for code in (429, 502, 503, 504, 403, 401, 500):
         if str(code) in text:
@@ -260,8 +274,17 @@ def diagnose(*, tool: Optional[Dict[str, Any]] = None, status: str = "ok",
             "hint": "Raise the timeout, or run it against a smaller target.",
         }
 
-    if combined:
-        auth_marker = _mentions(combined, _AUTH_MARKERS)
+    # A run that finished cleanly cannot be diagnosed as a credential failure
+    # from its own result body: a finding about a 401 endpoint, or a field named
+    # allow_credentials, is a fact about the target, not about this tool.
+    finished_cleanly = (
+        status in ("ok", "partial")
+        and exit_code in (None, 0)
+        and not (parsed or {}).get("error")
+    )
+    credential_text = (stderr or "") if finished_cleanly else combined
+    if credential_text:
+        auth_marker = _auth_marker(credential_text)
         if auth_marker:
             return {
                 "category": "credentials",
@@ -270,9 +293,18 @@ def diagnose(*, tool: Optional[Dict[str, Any]] = None, status: str = "ok",
                 "detail": cause_line,
                 "hint": "Set the key this tool needs, or use a source that needs none.",
             }
-        block_marker = _mentions(combined, _BLOCK_MARKERS)
+    reported_findings = any(
+        isinstance(parsed.get(key), list) and parsed.get(key)
+        for key in ("findings", "vulnerabilities", "issues", "alerts", "observations")
+    )
+    # A tool that finished cleanly and reported findings was not blocked by its
+    # source; a finding about a 403 route is a fact about the target. Only its
+    # error stream can still say otherwise.
+    block_text = (stderr or "") if (finished_cleanly and reported_findings) else combined
+    if block_text:
+        block_marker = _mentions(block_text, _BLOCK_MARKERS)
         if block_marker:
-            code = _http_status(combined)
+            code = _http_status(block_text)
             refusal = ("HTTP %d" % code) if code else block_marker
             return {
                 "category": "source_blocked",

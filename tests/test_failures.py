@@ -2,7 +2,7 @@
 """A failed run says its cause, not "the tool exited with an error"."""
 from __future__ import annotations
 
-from engine import failures
+from engine import failures, findings
 
 
 def test_a_missing_module_names_the_module_and_the_package():
@@ -410,3 +410,106 @@ def test_no_surface_carries_a_clean_sentence_of_its_own():
         text = open(path, encoding="utf-8").read()
         assert "reported nothing to submit" not in text, path
         assert "no_findings_line" in text or path.endswith("arsenal-client.js"), path
+
+
+# ---------------------- a field named allow_credentials is not a failed key
+CORS_STDOUT = """
+{"findings": [
+  {"title": "CORS allows any origin with credentials",
+   "severity": "medium", "kind": "cors", "detail": "allow_credentials",
+   "description": "Access-Control-Allow-Origin: * with Access-Control-Allow-Credentials: true",
+   "evidence": [{"kind": "response", "label": "headers",
+                 "excerpt": "access-control-allow-origin: *\\naccess-control-allow-credentials: true"}]},
+  {"title": "Missing HSTS", "severity": "low", "kind": "missing-hsts",
+   "detail": "strict-transport-security"}
+]}
+"""
+
+
+def test_a_cors_finding_about_allow_credentials_is_not_a_credentials_failure():
+    import json
+
+    result = failures.diagnose(
+        tool={"id": "websecscanner"}, status="ok", exit_code=0,
+        stdout=CORS_STDOUT, stderr="", parsed=json.loads(CORS_STDOUT),
+    )
+    assert result["category"] == "none"
+    assert result["message"] == ""
+
+
+def test_a_cors_finding_about_a_403_route_is_not_a_blocked_source():
+    import json
+
+    parsed = {"findings": [{"title": "403 Forbidden on /admin", "severity": "low",
+                            "kind": "access", "detail": "403 forbidden"}]}
+    result = failures.diagnose(tool={"id": "websecscanner"}, status="ok", exit_code=0,
+                               stdout=json.dumps(parsed), stderr="", parsed=parsed)
+    assert result["category"] == "none"
+
+
+def test_a_genuine_401_is_still_a_credentials_failure():
+    result = failures.diagnose(
+        tool={"id": "hackerone_api"}, status="error", exit_code=1, stdout="",
+        stderr="GET /v1/hackers/programs returned 401 Unauthorized",
+    )
+    assert result["category"] == "credentials"
+    assert result["message"].startswith("Credentials are missing or were rejected")
+
+
+def test_a_missing_key_is_still_a_credentials_failure():
+    result = failures.diagnose(tool={"id": "otx_lookup"}, status="error", exit_code=1,
+                               stdout="", stderr="OTX: auth required - set OTX_API_KEY")
+    assert result["category"] == "credentials"
+
+
+def test_a_clean_run_with_findings_is_never_diagnosed_from_its_own_body():
+    import json
+
+    parsed = {"findings": [{"title": "401 on the API root", "severity": "info",
+                            "kind": "auth", "detail": "401"}]}
+    result = failures.diagnose(tool={"id": "websecscanner"}, status="ok", exit_code=0,
+                               stdout=json.dumps(parsed), stderr="", parsed=parsed)
+    assert result["category"] == "none"
+
+
+# ------------------------------- a tool's own top-level diagnostics list
+def test_a_top_level_diagnostics_list_is_read():
+    parsed = {"diagnostics": [
+        {"check": "s3", "message": "S3 bucket check error: unknown"},
+        {"check": "azure", "message": "Azure storage check error: connection reset"},
+        "DNS failed: [Errno -2] Name or service not known",
+    ]}
+    diagnostics = findings.diagnostics_from_tool_output(parsed)
+    messages = [item["message"] for item in diagnostics]
+    assert "S3 bucket check error: unknown" in messages
+    assert "Azure storage check error: connection reset" in messages
+    assert "DNS failed: [Errno -2] Name or service not known" in messages
+    assert len(diagnostics) == 3
+    assert findings.from_tool_output({"id": "cloud_assets", "version": "1"}, "a.test", parsed) == []
+
+
+def test_a_top_level_diagnostics_list_drives_the_summary(client, auth, monkeypatch):
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 2,
+                "stdout": json.dumps({
+                    "diagnostics": [
+                        {"check": "s3", "message": "S3 bucket check error: unknown"},
+                        {"check": "dns", "message": "DNS failed: [Errno -2] Name or service not known"},
+                    ],
+                    "findings": [],
+                })}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/smart_scan",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["findings"] == []
+    assert len(result["diagnostics"]) == 2
+    assert result["summary"].startswith("The check did not complete:")
+    assert result["no_findings_line"].startswith("No findings. 2 checks could not complete")

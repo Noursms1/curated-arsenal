@@ -113,6 +113,25 @@ def diagnostics_from_tool_output(parsed: Any) -> List[Dict[str, str]]:
     if not isinstance(parsed, dict):
         return []
     found: List[Dict[str, str]] = []
+    # A tool that reports its own diagnostics at the top level is telling us
+    # exactly what this list is for. Read it, and do not make the tool smuggle
+    # its failures into the findings array for the filter to lift back out.
+    top_level = parsed.get("diagnostics")
+    if isinstance(top_level, list):
+        for entry in top_level:
+            if isinstance(entry, str):
+                if entry.strip():
+                    found.append({"kind": "diagnostics", "message": entry.strip()})
+                continue
+            if not isinstance(entry, dict):
+                continue
+            message = str(entry.get("message") or entry.get("detail") or "").strip()
+            if not message:
+                continue
+            record = {"kind": "diagnostics", "message": message}
+            if entry.get("check"):
+                record["check"] = str(entry["check"])
+            found.append(record)
     for key in ("findings", "vulnerabilities", "issues", "alerts", "observations"):
         value = parsed.get(key)
         if not isinstance(value, list):
