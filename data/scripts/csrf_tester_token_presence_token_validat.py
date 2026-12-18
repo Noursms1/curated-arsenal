@@ -178,14 +178,51 @@ def run_assessment(target):
     json_findings = json_endpoint_check(session, target)
     overall_findings.extend(json_findings)
 
-    status = "success" if overall_findings else "no findings"
+    # The four checks return sentences. They used to go straight into findings as
+    # bare strings, which the adapter drops, so a run that found four issues read
+    # as no findings at all. Each one becomes a titled finding with the check it
+    # came from, and the per-check lists stay in results.
+    families = {
+        "token_detection": (token_findings, "medium",
+                            "A form that changes state carries no CSRF token, so another "
+                            "site can submit it on the visitor's behalf."),
+        "token_validation": (validation_findings, "medium",
+                             "A token that is present but not checked gives the same "
+                             "protection as no token at all."),
+        "samesite_analysis": (samesite_findings, "low",
+                              "Without SameSite the browser attaches the cookie to "
+                              "cross-site requests."),
+        "json_endpoint": (json_findings, "medium",
+                          "A state-changing endpoint that does not differentiate token "
+                          "presence is reachable cross-site."),
+    }
+    findings = []
+    for family, (messages, severity, why) in families.items():
+        for message in messages:
+            findings.append({
+                "title": "%s: %s" % (family.replace("_", " "), message),
+                "severity": severity,
+                "confidence": "tentative",
+                "kind": family,
+                "detail": message,
+                "checked": "requested %s and read the %s response"
+                           % (target, family.replace("_", " ")),
+                "evidence": [{"kind": "response", "label": family, "excerpt": message}],
+                "why_it_matters": why,
+                "remediation": "",
+            })
     result = {
         "tool": "ForgeCSRFTester",
         "version": "1.0.0",
         "target": target,
-        "status": status,
+        "status": "completed",
+        "summary": ("%s: %d issue(s) across %d check(s)." % (target, len(findings), len(families))
+                    if findings else
+                    "%s answered and none of the four CSRF checks had anything to report."
+                    % target),
         "technologies": list(technologies),
-        "findings": overall_findings,
+        "findings": findings,
+        "diagnostics": [],
         "results": {
             "token_detection": token_findings,
             "token_validation": validation_findings,
@@ -242,9 +279,12 @@ def main():
             "tool": "ForgeCSRFTester",
             "version": "1.0.0",
             "target": args.target,
-            "status": "error",
+            "status": "not_checked",
+            "summary": "Not checked: %s could not be assessed (%s)." % (args.target, exc),
+            "error": "Unexpected error: %s" % exc,
             "technologies": [],
-            "findings": [f"Unexpected error: {exc}"],
+            "findings": [],
+            "diagnostics": [{"check": "assessment", "message": str(exc)}],
             "results": {}
         }
         print(json.dumps(error_output, indent=2), file=sys.stderr)

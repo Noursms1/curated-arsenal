@@ -8,7 +8,18 @@ from collections import deque
 
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 TOOL_NAME = "OpenRedirectScanner"
+REQUEST_ERRORS = []
+REQUESTS_OK = [0]
 VERSION = "1.0.0"
 PAYLOAD = "https://evil.com/redirect"
 
@@ -46,22 +57,37 @@ def check_redirect(url):
         resp = safe_request("GET", test_url, allow_redirects=False)
         time.sleep(0.5)
         if isinstance(resp, Exception):
+            # A request that never completed is not a clean parameter.
+            REQUEST_ERRORS.append({"check": "request",
+                                   "message": "%s: %s" % (test_url, resp)})
             continue
+        REQUESTS_OK[0] += 1
         if 300 <= resp.status_code < 400:
             location = resp.headers.get("Location", "")
             if PAYLOAD in location:
-                findings.append(
-                    {
-                        "url": test_url,
-                        "parameter": param,
-                        "redirect_to": location,
-                        "status_code": resp.status_code,
-                    }
-                )
+                findings.append(_contract.finding(
+                    title="Open redirect through the %s parameter" % param,
+                    severity="medium",
+                    kind="open_redirect",
+                    detail="the parameter controls the Location header",
+                    checked="sent %s to %s with the parameter set to an outside host"
+                            % (PAYLOAD, test_url),
+                    evidence_items=[
+                        _contract.evidence("request", "GET %s" % test_url, PAYLOAD),
+                        _contract.evidence("response", "HTTP %d" % resp.status_code,
+                                           "Location: %s" % location),
+                    ],
+                    why_it_matters="The link looks like the target's own domain, which is "
+                                   "what makes it work in phishing and in OAuth flows.",
+                    remediation="Only redirect to paths on an allow-list, not to anything "
+                                "the parameter names.",
+                ))
     return findings
 
 
 def scan_target(target):
+    del REQUEST_ERRORS[:]
+    REQUESTS_OK[0] = 0
     results = []
     findings = []
     if target.startswith("http://") or target.startswith("https://"):
@@ -73,15 +99,21 @@ def scan_target(target):
             with open(target, "r", encoding="utf-8") as f:
                 lines = [line.strip() for line in f if line.strip()]
         except Exception as e:
-            return {"status": "error", "error": str(e), "results": []}
+            # The list could not be read. Nothing was tested.
+            return {"status": "not_checked", "error": str(e), "results": [],
+                    "findings": [],
+                    "diagnostics": [{"check": "input", "message": str(e)}]}
         for line in lines:
             res = check_redirect(line)
             results.append({"target": line, "findings": res})
             findings.extend(res)
-    return {"status": "completed", "results": results, "findings": findings}
+    return {"status": "completed", "results": results, "findings": findings,
+            "diagnostics": list(REQUEST_ERRORS)}
 
 
 def crawl_site(start_url, max_depth=2):
+    del REQUEST_ERRORS[:]
+    REQUESTS_OK[0] = 0
     visited = set()
     queue = deque([(start_url, 0)])
     all_results = []
@@ -119,27 +151,64 @@ def crawl_site(start_url, max_depth=2):
             # BeautifulSoup not available or parsing error; skip further crawling
             pass
 
-    return {"status": "completed", "results": all_results, "findings": all_findings}
+    return {"status": "completed", "results": all_results, "findings": all_findings,
+            "diagnostics": list(REQUEST_ERRORS)}
 
 
 def self_test():
-    test_url = "https://httpbin.org/redirect-to"
-    # httpbin's redirect-to endpoint reflects the 'url' param, safe for test
-    result = check_redirect(f"{test_url}?url={urllib.parse.quote('https://example.com')}")
-    output = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": test_url,
-        "status": "self-test",
-        "findings": result,
-        "results": [{"target": test_url, "findings": result}],
-    }
+    # Offline: a local server that reflects a query parameter into Location,
+    # which is exactly what an open redirect is. The old test reached httpbin.org.
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            target = (query.get("next") or [""])[0]
+            if target:
+                self.send_response(302)
+                self.send_header("Location", target)
+                self.end_headers()
+                return
+            body = b"<html><body>nothing to redirect</body></html>"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        test_url = "http://127.0.0.1:%d/?next=start" % server.server_port
+        result = check_redirect(test_url)
+    finally:
+        server.shutdown()
+        server.server_close()
+    passed = bool(result)
+    output = _contract.report(
+        tool=TOOL_NAME,
+        target="local open-redirect fixture",
+        status="self-test passed" if passed else "self-test failed",
+        summary="Self-test %s: %d finding(s) against a server that reflects the parameter."
+                % ("passed" if passed else "failed", len(result)),
+        findings=result,
+        results=[{"target": "local fixture", "findings": len(result)}],
+        diagnostics=[] if passed else [{"check": "self_test",
+                                        "message": "the fixture redirect was not detected"}],
+        error=None if passed else "the fixture redirect was not detected",
+    )
     print(json.dumps(output, indent=2))
+    return 0 if passed else 1
 
 
 def main():
     parser = argparse.ArgumentParser(description="Detect open redirect vulnerabilities.")
-    group = parser.add_mutually_exclusive_group(required=True)
+    # Not required: --self-test has to be runnable on its own.
+    group = parser.add_mutually_exclusive_group(required=False)
     group.add_argument("-u", "--url", help="Target URL to scan")
     group.add_argument("-f", "--file", help="File containing list of URLs")
     group.add_argument("-c", "--crawl", help="Base URL to crawl for potential redirects")
@@ -148,8 +217,13 @@ def main():
     args = parser.parse_args()
 
     if args.self_test:
-        self_test()
-        return
+        sys.exit(self_test())
+
+    if not (args.url or args.file or args.crawl):
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=None,
+            reason="no -u/--url, -f/--file or -c/--crawl target was given",
+            check="input", results=[]))
 
     if args.url:
         target = args.url
@@ -160,26 +234,31 @@ def main():
 
     if args.url or args.file:
         scan_data = scan_target(target)
-        output = {
-            "tool": TOOL_NAME,
-            "version": VERSION,
-            "target": target,
-            "status": scan_data.get("status", "completed"),
-            "findings": scan_data.get("findings", []),
-            "results": scan_data.get("results", []),
-        }
     else:
-        crawl_data = crawl_site(args.crawl, max_depth=args.depth)
-        output = {
-            "tool": TOOL_NAME,
-            "version": VERSION,
-            "target": args.crawl,
-            "status": crawl_data.get("status", "completed"),
-            "findings": crawl_data.get("findings", []),
-            "results": crawl_data.get("results", []),
-        }
+        scan_data = crawl_site(args.crawl, max_depth=args.depth)
 
-    print(json.dumps(output, indent=2))
+    diagnostics = scan_data.get("diagnostics") or []
+    status = scan_data.get("status", "completed")
+    if status == "completed" and REQUESTS_OK[0] == 0 and diagnostics:
+        # Nothing answered, so nothing was checked. Saying "no findings" here
+        # would report a dead target as clean.
+        status = "not_checked"
+    tested = sum(len(item.get("findings") or []) for item in scan_data.get("results") or [])
+    output = _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status=status,
+        summary=None if status == "not_checked" else
+                "%s: %d finding(s); %d request(s) answered, %d failed."
+                % (target, len(scan_data.get("findings") or []),
+                   REQUESTS_OK[0], len(diagnostics)),
+        findings=scan_data.get("findings") or [],
+        results=scan_data.get("results") or [],
+        diagnostics=diagnostics,
+        error=scan_data.get("error"),
+        extra={"version": VERSION, "tested": tested},
+    )
+    _contract.emit(output)
 
 
 if __name__ == "__main__":

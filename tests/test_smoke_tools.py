@@ -27,7 +27,12 @@ import pytest
 from engine import runner
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS = sorted(glob.glob(os.path.join(BASE_DIR, "data", "scripts", "*.py")))
+# A leading underscore marks a shared module the tools import (_contract.py),
+# not a tool: it has no entry point and prints nothing on its own.
+SCRIPTS = sorted(
+    path for path in glob.glob(os.path.join(BASE_DIR, "data", "scripts", "*.py"))
+    if not os.path.basename(path).startswith("_")
+)
 
 SMOKE_TIMEOUT = 20
 

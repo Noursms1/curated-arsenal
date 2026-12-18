@@ -132,14 +132,83 @@ def test_methods(url):
     # ملخص
     enabled_methods = [m for m, r in results["methods"].items() 
                        if r.get("status", 0) in (200, 201, 204)]
+    dangerous = [m for m in enabled_methods if m in DANGEROUS_METHODS]
     results["summary"] = {
         "enabled_methods": enabled_methods,
-        "dangerous_methods": [m for m in enabled_methods if m in DANGEROUS_METHODS],
+        "dangerous_methods": dangerous,
         "total_vulnerabilities": total_vulns,
-        "risk_level": "🔴 Critical" if total_vulns >= 3 else "🟠 High" if total_vulns >= 1 else "🟢 Low",
+        "risk_level": "critical" if total_vulns >= 3 else "high" if total_vulns >= 1 else "low",
     }
+
+    # The verdict lived in a vulnerabilities list nested inside each method, where
+    # nothing read it: a PUT that accepts an upload was recorded as high severity
+    # and then lost. Each one becomes a finding now, and the per-method detail
+    # stays where it was.
+    findings = []
+    for method, record in results["methods"].items():
+        for vuln in record.get("vulnerabilities") or []:
+            findings.append({
+                "title": "%s: %s" % (method, vuln.get("type") or "unexpected method"),
+                "severity": vuln.get("severity") or "medium",
+                "confidence": "firm",
+                "kind": "http_method",
+                "detail": "%s answered %s" % (method, record.get("status")),
+                "checked": ("sent %s to %s and compared the answer with the methods the "
+                            "endpoint allows" % (method, url)),
+                "evidence": [{"kind": "response",
+                              "label": "%s %s" % (method, url),
+                              "excerpt": "HTTP %s, %s bytes"
+                                         % (record.get("status"),
+                                            record.get("content_length"))}],
+                "why_it_matters": ("A verb the edge passes through reaches the application, "
+                                   "so the application has to refuse it rather than relying "
+                                   "on the edge."),
+                "remediation": "Refuse %s at the application." % method,
+            })
+    results["findings"] = findings
+    results["diagnostics"] = [
+        {"check": method, "message": record["error"]}
+        for method, record in results["methods"].items() if record.get("error")
+    ]
+    results["status"] = "completed" if enabled_methods or findings else "not_checked"
+    results["summary_line"] = _summary_line(url, findings, enabled_methods,
+                                            results["diagnostics"], results["status"])
+    if results["status"] == "not_checked":
+        results["error"] = (results["diagnostics"][0]["message"]
+                            if results["diagnostics"] else "no method answered")
     return results
 
+
+def _summary_line(url, findings, enabled, diagnostics, status):
+    if status == "not_checked":
+        return ("Not checked: no method answered on %s (%d request(s) failed)."
+                % (url, len(diagnostics)))
+    if findings:
+        return ("%s: %d finding(s) across %d method(s) that answered; %d request(s) failed."
+                % (url, len(findings), len(enabled), len(diagnostics)))
+    return ("%s: %d method(s) answered and none was an unsafe verb; %d request(s) failed."
+            % (url, len(enabled), len(diagnostics)))
+
+
 if __name__ == "__main__":
-    url = sys.argv[1] if len(sys.argv) > 1 else input("URL: ")
-    print(json.dumps(test_methods(url), indent=2, ensure_ascii=False))
+    # The "URL: " label input() prints went to stdout ahead of the JSON, so the
+    # payload began as prose. Read stdin, and write nothing before the report.
+    if len(sys.argv) > 1:
+        target = sys.argv[1]
+    else:
+        target = sys.stdin.read().strip()
+    if not target:
+        print(json.dumps({
+            "tool": "HttpMethodsTester",
+            "url": None,
+            "status": "not_checked",
+            "summary": "Not checked: no target URL was given.",
+            "error": "No target URL provided",
+            "findings": [],
+            "diagnostics": [{"check": "input", "message": "No target URL provided"}],
+            "methods": {},
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+    report = test_methods(target)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    sys.exit(0 if report["status"] == "completed" else 1)

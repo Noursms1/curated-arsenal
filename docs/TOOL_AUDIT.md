@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 29 findings-shaped entries were emitted across the catalogue and the adapter read 12 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 36 findings-shaped entries were emitted across the catalogue and the adapter read 24 of them.
 
 ## Counts
 
@@ -29,7 +29,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 | measure | count |
 | --- | --- |
-| tools whose output the findings adapter reads as intended | 3 |
+| tools whose output the findings adapter reads as intended | 6 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
@@ -89,9 +89,9 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 34 |
-| findings list the adapter cannot title | 8 |
-| findings as strings | 6 |
+| no findings list at all | 32 |
+| findings list the adapter cannot title | 7 |
+| findings as strings | 5 |
 | a label printed before the JSON | 4 |
 | a failure inside the payload | 10 |
 | a self-test standing in for a result | 10 |
@@ -109,6 +109,11 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `asn_ip_range_mapper_given_domain_find_al` | batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name. |
 | `cloud_assets_v66` | batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline. |
 | `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
+| `csrf_tester_token_presence_token_validat` | batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry. |
+| `http_methods_tester` | batch 3: the verdict was a vulnerabilities list nested inside each method, where nothing read it; each becomes a titled finding and the per-method detail stays. The 'URL: ' label input() printed ahead of the JSON is gone (it reads stdin instead), a method that errored is a diagnostic, and a run where nothing answered is not_checked rather than a clean report. |
+| `http_security_header_scanner` | batch 3: a missing header is a titled finding (one per header) instead of an entry in a list nothing read; a request that failed is not_checked with the error in diagnostics, not a completed scan with no missing headers. |
+| `idor_test` | batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked. |
+| `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
 | `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
 | `sql_injection_error_based_time_based_boo` | batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test. |
 | `ssrf_v7` | batch 2: every candidate is paired with a control URL of the same length and a finding needs a difference the control does not cause, which removes the four false positives on any page mentioning admin; failures are diagnostics; offline self-test pinning all five comparison cases. |
@@ -117,6 +122,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `tls_ssl_analyzer_cert_chain_cipher_suite` | batch 1: --self-test-target added. A bare --self-test now runs offline and contacts nothing; given a target it analyses that, and a certificate it cannot verify is reported as the observation rather than counted as a failed self-test. The spec points it at the loopback HTTPS target instead of www.google.com. |
 | `websecscanner` | batch 2: the grouped findings are also flattened into a titled findings list with the family as kind, and the grouped view moves to checks, so the adapter reads both issues (0 of 2 before) without losing which check said what; a failed base request is not_checked instead of a completed run with no issues; offline self-test. |
 | `xss_reflected` | batch 2: one finding per parameter with every reflected payload as evidence, so the adapter reads all of them (4 of 4 dropped before); a failed request is a diagnostic and the parameter is not tested rather than safe; per-request verdicts and a summary; the self-test is offline. |
+| `xss_stored` | batch 3: a stored payload that came back unescaped is a high-severity titled finding with the request and the page it reappeared on; pages that did not answer are diagnostics; the self-test no longer reaches httpbin.org (it runs against a local page that stores what it is given). |
 
 Two changes are not per-tool and are worth naming here:
 
@@ -159,7 +165,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `password_hash_identifier_hashcat_hash_mo` | crypto_tls | Identifies a hash's algorithm and prints the hashcat mode and a crack command. | prose | 0/0 | by-input | skipped | fix output | open |
 | `password_strength_analyzer` | crypto_tls | Scores a password's guessability with zxcvbn. | json-object | 0/0 | by-input | skipped | keep | open |
 | `pwd_strength_analyzer1` | crypto_tls | Scores a password by entropy and character classes and can generate candidates. | json-object | 0/0 | by-input | skipped | keep | open |
-| `tls_ssl_analyzer_cert_chain_cipher_suite` | crypto_tls | Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher. | json-object | 0/1 | unbounded | runs: tls | needs a wrapper | fixed |
+| `tls_ssl_analyzer_cert_chain_cipher_suite` | crypto_tls | Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher. | json-object | 0/0 | unbounded | runs: tls | needs a wrapper | fixed |
 | `weak_crypto_detector_md5_sha1_des_usage` | crypto_tls | Finds MD5, SHA-1 and DES use in a source file. | json-object | 0/0 | by-input | runs: bundle_hygiene | fix output | open |
 | `asn_ip_range_mapper_given_domain_find_al` | dns_reconnaissance | Resolves a domain and reports the ASN, prefix and holder behind each address. | json-object | 0/0 | unbounded | runs: asn | fix output | fixed |
 | `cidr_subnet_calculator` | dns_reconnaissance | Calculates a CIDR block's network, mask, range and host count. | json-object | 0/0 | by-input | skipped | keep | open |
@@ -195,20 +201,20 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `subdomain_archive_fetcher` | subdomain_enumeration | Pulls archived hosts for a domain from the Wayback CDX API. | json-object | 0/0 | unbounded | runs: archive | fix output | fixed |
 | `subdomain_finder_via_certificate_transpa` | subdomain_enumeration | Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live. | json-object | 0/1 | unbounded | runs: subdomains | merge | open |
 | `subenum1` | subdomain_enumeration | Enumerates subdomains from crt.sh, Wayback, HackerTarget, OTX and URLScan. | json-object | 0/0 | unbounded | runs: subdomains | fix output | fixed |
-| `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 0/4 | unbounded | runs: csrf | fix output | open |
-| `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | runs: idor | fix output | open |
-| `open_redirect_advanced_30_bypass_payload` | web_injection_testing | Tests a URL's parameters for open redirect with bypass payloads. | json-object | 0/0 | unbounded | runs: redirect | fix output | open |
+| `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 4/4 | unbounded | runs: csrf | fix output | fixed |
+| `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | runs: idor | fix output | fixed |
+| `open_redirect_advanced_30_bypass_payload` | web_injection_testing | Tests a URL's parameters for open redirect with bypass payloads. | json-object | 0/0 | unbounded | runs: redirect | fix output | fixed |
 | `rest_api_fuzzer_endpoint_discovery_metho` | web_injection_testing | Fuzzes candidate paths for API endpoints and reports the methods each answers. | json-object | 0/1 | unbounded | runs: rest_api | fix output | open |
 | `sql_injection_error_based_time_based_boo` | web_injection_testing | Tests a URL's parameters for error-based, boolean-based and time-based SQL injection. | json-object | 0/0 | unbounded | runs: sqli | fix output | fixed |
 | `ssrf_v7` | web_injection_testing | Injects URL payloads into a parameter and looks for evidence the server fetched them. | json-object | 0/0 | unbounded | runs: ssrf | fix output | fixed |
 | `xss_reflected` | web_injection_testing | Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the re… | json-object | 1/1 | unbounded | runs: xss | fix output | fixed |
-| `xss_stored` | web_injection_testing | Finds forms and submits XSS payloads to test for stored cross-site scripting. | json-object | 0/0 | unbounded | runs: xss | fix output | open |
+| `xss_stored` | web_injection_testing | Finds forms and submits XSS payloads to test for stored cross-site scripting. | json-object | 0/0 | unbounded | runs: xss | fix output | fixed |
 | `advanced_domain_scanner_v2` | web_scanning | Host recon: ports, headers, TLS, WordPress paths and CORS for a domain. | json-object | 0/0 | unbounded | runs: domain_sweep | fix output | fixed |
 | `advanced_scanner` | web_scanning | Host recon: open ports with banners, security headers, TLS and WordPress detection. | json-object | 0/0 | unbounded | runs: domain_sweep | fix output | fixed |
 | `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output | open |
 | `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output | open |
-| `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 0/0 | unbounded | runs: methods | fix output | open |
-| `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 0/0 | unbounded | runs: headers | fix output | open |
+| `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 1/1 | unbounded | runs: methods | fix output | fixed |
+| `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 7/7 | unbounded | runs: headers | fix output | fixed |
 | `ipv6_http_range_scanner` | web_scanning | HTTP-probes each address in an IPv6 range and reports which respond. | json-object | 0/0 | unbounded | runs: ipv6_http | fix output | open |
 | `ipv6_http_scanner` | web_scanning | HTTP-probes a single IPv6 address. | json-object | 0/0 | unbounded | runs: ipv6_http | merge | open |
 | `websecscanner` | web_scanning | URL-level checks: CORS, allowed methods and security headers. | json-object | 2/2 | unbounded | runs: cors | fix output | fixed |

@@ -1250,9 +1250,9 @@
   },
   "csrf_tester_token_presence_token_validat": {
    "adapter": {
-    "entries_lost": 4,
+    "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -1263,7 +1263,7 @@
    "emits": {
     "diagnostics_read": 0,
     "entries_emitted": 4,
-    "entries_read_by_adapter": 0,
+    "entries_read_by_adapter": 4,
     "findings_container": {
      "findings": "list"
     },
@@ -1273,7 +1273,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry.",
    "group": "web_injection_testing",
    "id": "csrf_tester_token_presence_token_validat",
    "inputs": [
@@ -1312,8 +1312,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 27,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 93,
+    "summary": "4 findings: 3 medium, 1 low."
    },
    "script": "data/scripts/csrf_tester_token_presence_token_validat.py",
    "size": {
@@ -2367,7 +2367,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -2377,16 +2377,18 @@
    "does": "Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 3: the verdict was a vulnerabilities list nested inside each method, where nothing read it; each becomes a titled finding and the per-method detail stays. The 'URL: ' label input() printed ahead of the JSON is gone (it reads stdin instead), a method that errored is a diagnostic, and a run where nothing answered is not_checked rather than a clean report.",
    "group": "web_scanning",
    "id": "http_methods_tester",
    "inputs": [
@@ -2414,8 +2416,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 81,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 103,
+    "summary": "1 finding: 1 high."
    },
    "script": "data/scripts/http_methods_tester.py",
    "size": {
@@ -2442,7 +2444,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -2452,16 +2454,18 @@
    "does": "Reports which security response headers are missing.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 7,
+    "entries_read_by_adapter": 7,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 3: a missing header is a titled finding (one per header) instead of an entry in a list nothing read; a request that failed is not_checked with the error in diagnostics, not a completed scan with no missing headers.",
    "group": "web_scanning",
    "id": "http_security_header_scanner",
    "inputs": [
@@ -2491,8 +2495,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 14,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 139,
+    "summary": "7 findings: 7 low."
    },
    "script": "data/scripts/http_security_header_scanner.py",
    "size": {
@@ -2540,7 +2544,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked.",
    "group": "web_injection_testing",
    "id": "idor_test",
    "inputs": [
@@ -2619,7 +2623,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 10,
+    "stdout_lines": 11,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/idor_test.py",
@@ -3977,7 +3981,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test.",
    "group": "web_injection_testing",
    "id": "open_redirect_advanced_30_bypass_payload",
    "inputs": [
@@ -4016,7 +4020,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 9,
+    "stdout_lines": 15,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/open_redirect_advanced_30_bypass_payload.py",
@@ -5854,7 +5858,7 @@
   },
   "tls_ssl_analyzer_cert_chain_cipher_suite": {
    "adapter": {
-    "entries_lost": 1,
+    "entries_lost": 0,
     "needs_wrapper": true,
     "readable_as_it_stands": false
    },
@@ -5865,11 +5869,11 @@
    },
    "does": "Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher.",
    "emits": {
-    "diagnostics_read": 0,
-    "entries_emitted": 1,
+    "diagnostics_read": 3,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
-     "findings": "dict"
+     "findings": "list"
     },
     "non_result_evidence": "",
     "own_failure_evidence": "certificate_chain[0] is {'error': \"Can't open file\"}",
@@ -5924,12 +5928,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: the certificate could not be verified: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1009).",
     "exit_code": 0,
     "stderr_lines": 10,
-    "stdout_lines": 23,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 40,
+    "summary": "Not checked: Not checked: the certificate could not be verified: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1009)."
    },
    "script": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
    "size": {
@@ -6672,7 +6676,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 3: a stored payload that came back unescaped is a high-severity titled finding with the request and the page it reappeared on; pages that did not answer are diagnostics; the self-test no longer reaches httpbin.org (it runs against a local page that stores what it is given).",
    "group": "web_injection_testing",
    "id": "xss_stored",
    "inputs": [
@@ -6711,7 +6715,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 28,
+    "stdout_lines": 29,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/xss_stored.py",

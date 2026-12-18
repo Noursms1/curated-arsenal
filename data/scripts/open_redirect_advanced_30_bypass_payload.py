@@ -13,6 +13,15 @@ import urllib.parse
 from typing import List, Dict, Any
 
 import requests
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 import os
 
 
@@ -129,32 +138,40 @@ def build_test_url(original_url: str, param: str, payload: str) -> str:
 
 
 def test_payload(target: str, param: str, payload: str) -> Dict[str, Any]:
-    """Send a request with the payload and record if a redirect occurs."""
+    """Send the payload and read the redirect it produces.
+
+    The Location header is the evidence, so redirects are not followed: following
+    them meant this tool actually requested evil.com, and a payload that pointed
+    at an unreachable host raised instead of being recorded.
+    """
     test_url = build_test_url(target, param, payload)
     try:
-        resp = requests.get(test_url, timeout=REQUEST_TIMEOUT, allow_redirects=True,
-                             headers=_session_headers())
-        final_url = resp.url
-        redirected = resp.history != []
-        vulnerable = redirected and (payload.strip("/") in final_url or "evil.com" in final_url)
-        result = {
+        resp = requests.get(test_url, timeout=REQUEST_TIMEOUT, allow_redirects=False,
+                            headers=_session_headers())
+    except Exception as e:
+        # A payload that could not be delivered is not a refused payload.
+        return {
             "payload": payload,
             "test_url": test_url,
-            "final_url": final_url,
-            "redirected": redirected,
-            "vulnerable": vulnerable,
-            "status_code": resp.status_code,
-        }
-    except requests.RequestException as e:
-        result = {
-            "payload": payload,
-            "test_url": test_url,
-            "error": str(e),
+            "error": "%s: %s" % (type(e).__name__, e),
             "redirected": False,
             "vulnerable": False,
+            "not_checked": True,
         }
+    location = resp.headers.get("Location", "") or ""
+    redirected = 300 <= resp.status_code < 400
+    host = urllib.parse.urlparse(payload if "//" in payload else "//" + payload).netloc
+    vulnerable = bool(redirected and location and (
+        (host and host in location) or payload.strip("/") in location))
     time.sleep(RATE_LIMIT)
-    return result
+    return {
+        "payload": payload,
+        "test_url": test_url,
+        "final_url": location,
+        "redirected": redirected,
+        "vulnerable": vulnerable,
+        "status_code": resp.status_code,
+    }
 
 
 def simulate_oauth_chain(vuln_entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -178,42 +195,113 @@ def simulate_oauth_chain(vuln_entry: Dict[str, Any]) -> Dict[str, Any]:
 
 def run_scan(target: str) -> Dict[str, Any]:
     findings = []
+    attempted = []
+    diagnostics = []
     technologies = []  # placeholder for future tech detection
     redirect_params = extract_redirect_params(target)
     if not redirect_params:
-        status = "no_redirect_params_found"
+        status = "completed"
     else:
-        status = "scanned"
+        status = "completed"
         payloads = generate_payloads()
         for param in redirect_params:
             for payload in payloads:
                 result = test_payload(target, param, payload)
+                attempted.append({"parameter": param, "payload": payload,
+                                  "vulnerable": bool(result.get("vulnerable")),
+                                  "status_code": result.get("status_code")})
+                if result.get("not_checked"):
+                    diagnostics.append({"check": "payload %s" % payload,
+                                        "message": result.get("error") or "request failed"})
                 if result.get("vulnerable"):
                     oauth_chain = simulate_oauth_chain(result)
-                    findings.append({
-                        "parameter": param,
-                        "payload": payload,
-                        "final_url": result["final_url"],
-                        "oauth_chain": oauth_chain,
-                    })
-    output = {
-        "tool": "OpenRedirectAdvanced",
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "technologies": technologies,
-        "findings": findings,
-        "results": "completed",
-    }
+                    # The verdict used to be a dict with no title and no severity,
+                    # so a reflected redirect read as info-level noise.
+                    findings.append(_contract.finding(
+                        title="Open redirect through the %s parameter (%s)"
+                              % (param, payload),
+                        severity="medium",
+                        kind="open_redirect_bypass",
+                        detail="the parameter accepted a bypass payload and sent the browser off-site",
+                        checked="sent %d payload(s) to %s and read the Location header of each answer"
+                                % (len(payloads), target),
+                        evidence_items=[
+                            _contract.evidence("request", "GET %s" % result["test_url"], payload),
+                            _contract.evidence("response",
+                                               "HTTP %s" % result.get("status_code"),
+                                               "ended at %s" % result.get("final_url")),
+                            _contract.evidence("note", "OAuth chain",
+                                               oauth_chain.get("oauth_url")),
+                        ],
+                        why_it_matters="A redirect that leaves the site turns the domain "
+                                       "into a credible landing page for phishing.",
+                        remediation="Resolve the destination and allow only same-site paths.",
+                    ))
+    if redirect_params and not attempted:
+        diagnostics.append({"check": "scan", "message": "no payload was delivered"})
+    if attempted and all(item.get("not_checked") for item in attempted):
+        status = "not_checked"
+    output = _contract.report(
+        tool="OpenRedirectAdvanced",
+        target=target,
+        status=status,
+        summary=("%s: %d finding(s) from %d payload(s) over %d redirect parameter(s)."
+                 % (target, len(findings), len(attempted), len(redirect_params))
+                 if redirect_params else
+                 "%s: the URL carries no redirect-style parameter, so there was nothing "
+                 "to vary." % target),
+        findings=findings,
+        results={"attempted": len(attempted),
+                 "redirect_params": redirect_params,
+                 "payload_detail": attempted[:50]},
+        diagnostics=diagnostics,
+        error=None if status == "completed" else "no payload could be delivered",
+        extra={"version": VERSION, "technologies": technologies},
+    )
     return output
 
 
 def self_test() -> bool:
-    """Perform a minimal self‑test against httpbin.org."""
-    test_target = "https://httpbin.org/redirect-to?url=https://example.com"
-    result = run_scan(test_target)
-    # Expect at least one finding because payloads contain //evil.com which will redirect to evil.com
-    return isinstance(result, dict) and "findings" in result
+    """Offline: a local server that redirects wherever the next parameter says."""
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            target = (query.get("next") or [""])[0]
+            if target:
+                self.send_response(302)
+                self.send_header("Location", target)
+                self.end_headers()
+                return
+            body = b"<html><body>nothing to redirect</body></html>"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    global RATE_LIMIT
+    original_rate = RATE_LIMIT
+    RATE_LIMIT = 0
+    try:
+        report = run_scan("http://127.0.0.1:%d/?next=/home" % server.server_port)
+    finally:
+        RATE_LIMIT = original_rate
+        server.shutdown()
+        server.server_close()
+    passed = bool(report["findings"])
+    report["status"] = "self-test passed" if passed else "self-test failed"
+    report["summary"] = "Self-test %s: %d finding(s) against a server that reflects the parameter." % (
+        "passed" if passed else "failed", len(report["findings"]))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return passed
 
 
 def main() -> None:
@@ -227,27 +315,17 @@ def main() -> None:
         sys.exit(0 if success else 1)
 
     if not args.target:
-        print(json.dumps({
-            "tool": "OpenRedirectAdvanced",
-            "version": VERSION,
-            "status": "error",
-            "error": "No target URL provided",
-        }))
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="OpenRedirectAdvanced", target=None,
+            reason="no target URL was given", check="input"))
 
     try:
         output = run_scan(args.target)
         print(json.dumps(output, ensure_ascii=False, indent=2))
     except Exception as exc:
-        error_output = {
-            "tool": "OpenRedirectAdvanced",
-            "version": VERSION,
-            "target": args.target,
-            "status": "error",
-            "error": str(exc),
-        }
-        print(json.dumps(error_output, ensure_ascii=False, indent=2))
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="OpenRedirectAdvanced", target=args.target,
+            reason="the scan stopped: %s" % exc, check="scan"))
 
 
 if __name__ == "__main__":

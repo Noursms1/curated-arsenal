@@ -6,6 +6,15 @@ import time
 from urllib.parse import urljoin
 
 import requests
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 import os
 
 
@@ -171,16 +180,19 @@ def main():
 
     if args.self_test:
         success, message = run_self_test()
-        output = {
-            "tool": TOOL_NAME,
-            "version": VERSION,
-            "target": args.target,
-            "status": "self-test passed" if success else "self-test failed",
-            "findings": [] if success else [message],
-            "results": {"self_test": message},
-        }
-        print(json.dumps(output, indent=2))
-        sys.exit(0 if success else 1)
+        # A failed self-test is the tool's own failure, not a finding about the
+        # target. It goes to diagnostics so the report never claims a scan result.
+        payload = _contract.report(
+            tool=TOOL_NAME,
+            target=args.target,
+            status="self-test passed" if success else "self-test failed",
+            summary="Self-test %s: %s" % ("passed" if success else "failed", message),
+            findings=[],
+            results={"self_test": message},
+            diagnostics=[] if success else [{"check": "self_test", "message": message}],
+            error=None if success else message,
+        )
+        _contract.emit(payload, 0 if success else 1)
 
     auth_header = {"Authorization": f"Bearer {args.auth_token}"} if args.auth_token else None
 
@@ -221,16 +233,48 @@ def main():
         )
     results["brute_force"] = details_brute
 
-    output = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": args.target,
-        "status": "completed",
-        "findings": findings,
-        "results": results,
-    }
+    # The enumerated and brute-force verdicts used to be dicts with a bare type
+    # key, so a reachable ID that returned another tenant's record read as an
+    # info-level nothing. Each one becomes a titled finding with the IDs it hit.
+    described = []
+    for item in findings:
+        ids = item.get("vulnerable_ids") or []
+        shown, note = _contract.cap_list(ids, 25)
+        route = "enumerated ids" if item["type"] == "enumerated_idor" else "brute-forced ids"
+        described.append(_contract.finding(
+            title="Object-level authorisation missing on %s (%s)"
+                  % (item.get("resource"), item["type"].replace("_", " ")),
+            severity="high",
+            kind=item["type"],
+            detail="%d id(s) returned another owner's object without a matching token"
+                   % len(ids),
+            checked="requested %s%s and compared each answer with the unauthenticated one"
+                    % (args.target, args.resource),
+            evidence_items=[_contract.evidence(
+                "response",
+                route,
+                ", ".join(str(i) for i in shown) + ((" " + note) if note else ""),
+            )],
+            why_it_matters="Anyone who can guess an id can read or change another "
+                           "tenant's record.",
+            remediation="Check object ownership on every request, not just the "
+                        "presence of a session.",
+        ))
 
-    print(json.dumps(output, indent=2))
+    diagnostics = []
+    if not ids and not details_brute:
+        diagnostics.append({"check": "enumeration",
+                            "message": "%s%s returned no ids to test" % (args.target, args.resource)})
+    payload = _contract.report(
+        tool=TOOL_NAME,
+        target=args.target,
+        status="completed" if (ids or details_brute) else "not_checked",
+        findings=described,
+        results=results,
+        diagnostics=diagnostics,
+        error=None if (ids or details_brute) else "no object ids could be enumerated",
+    )
+    _contract.emit(payload)
 
 
 if __name__ == "__main__":

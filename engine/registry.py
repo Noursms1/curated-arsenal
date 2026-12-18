@@ -200,10 +200,12 @@ def integrity_report(registry: Registry) -> Dict[str, Any]:
                 )
             elif tool["replaced_by"] == tool_id:
                 problems.append("%s is replaced_by itself" % tool_id)
+    # A leading underscore marks a shared module the tools import, not a tool:
+    # _contract.py holds the output shape every tool builds its report with.
     on_disk = {
         os.path.splitext(name)[0]
         for name in os.listdir(registry.scripts_dir)
-        if name.endswith(".py")
+        if name.endswith(".py") and not name.startswith("_")
     }
     # An old id that points at a canonical tool has no script of its own on
     # purpose: it is an alias, and the id it names is still served.

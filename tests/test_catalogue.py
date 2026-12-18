@@ -41,8 +41,9 @@ IDS = [t["id"] for t in TOOLS]
 
 
 def test_every_script_is_registered():
+    # A leading underscore marks a shared module the tools import, not a tool.
     on_disk = {name[:-3] for name in os.listdir(os.path.join(BASE_DIR, "data", "scripts"))
-               if name.endswith(".py")}
+               if name.endswith(".py") and not name.startswith("_")}
     assert on_disk <= set(IDS), "scripts with no registry entry: %s" % (on_disk - set(IDS))
     for tool_id in {t["id"] for t in TOOLS} - on_disk:
         tool = next(t for t in TOOLS if t["id"] == tool_id)

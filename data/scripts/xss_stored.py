@@ -6,6 +6,15 @@ import time
 from urllib.parse import urljoin, urlparse
 
 import requests
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 from bs4 import BeautifulSoup
 import os
 
@@ -123,6 +132,7 @@ def verify_payload(page_url, session):
 
 def run_scan(target):
     session = requests.Session()
+    request_errors = []
     session.headers.update(_session_headers())
     findings = []
     results = []
@@ -132,6 +142,8 @@ def run_scan(target):
     for page in pages:
         resp = safe_get(page, session)
         if not resp:
+            # The page did not answer. That is not the same as a clean page.
+            request_errors.append({"check": "page", "message": "%s did not answer" % page})
             continue
         forms = extract_forms(resp.text, page)
         for form in forms:
@@ -149,29 +161,93 @@ def run_scan(target):
             }
             results.append(result_entry)
             if vulnerable:
-                findings.append({
-                    "url": page,
-                    "form_action": form["action"],
-                    "method": form["method"],
-                })
-    status = "completed"
-    return {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "findings": findings,
-        "results": results,
-    }
+                # The payload was stored and came back unescaped. That is the
+                # finding; the dict used to carry url/method only and read as
+                # info-level noise.
+                findings.append(_contract.finding(
+                    title="Stored XSS through %s form on %s"
+                          % (form["method"].upper(), form["action"]),
+                    severity="high",
+                    kind="stored_xss",
+                    detail="the submitted payload was returned unescaped on a later page load",
+                    checked="submitted a marker payload through the form on %s and re-read %s"
+                            % (page, form["action"]),
+                    evidence_items=[
+                        _contract.evidence("request",
+                                           "%s %s" % (form["method"].upper(), form["action"]),
+                                           "inputs: %s" % ", ".join(form["inputs"])),
+                        _contract.evidence("response", page, "payload present in the body"),
+                    ],
+                    why_it_matters="The script runs for every visitor who opens the page, "
+                                   "including staff.",
+                    remediation="Escape on output and validate on input; a filter on the "
+                                "way in is not enough.",
+                ))
+    status = "completed" if not request_errors or results else "not_checked"
+    return _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status=status,
+        findings=findings,
+        results=results,
+        diagnostics=request_errors,
+        error=None if status == "completed" else "no page answered",
+    )
 
 
 def self_test():
-    # Simple self‑test using a known safe URL; we expect no findings.
-    test_target = "https://httpbin.org/html"
-    report = run_scan(test_target)
-    # Override status to indicate self‑test
-    report["status"] = "self-test"
+    # Offline: a local page with a form that echoes what it is given, so the
+    # scan has to find the payload coming back unescaped.
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        stored = {"value": ""}
+
+        def _page(self, extra=""):
+            body = ('<html><body>%s<form action="/echo" method="post">'
+                    '<input name="q"></form></body></html>' % extra).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            # A stored-XSS page shows what was submitted earlier, which is what
+            # verify_payload looks for.
+            self._page(self.stored["value"])
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length).decode("utf-8", "replace")
+            from urllib.parse import parse_qs
+            values = parse_qs(raw)
+            self.stored["value"] = " ".join(v for vs in values.values() for v in vs)
+            body = ("<html><body>%s</body></html>" % self.stored["value"]).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        report = run_scan("http://127.0.0.1:%d/" % server.server_port)
+    finally:
+        server.shutdown()
+        server.server_close()
+    passed = bool(report["findings"])
+    report["status"] = "self-test passed" if passed else "self-test failed"
+    report["summary"] = "Self-test %s: %d finding(s) against a page that echoes input." % (
+        "passed" if passed else "failed", len(report["findings"]))
     print(json.dumps(report, indent=2))
+    return 0 if passed else 1
 
 
 def main():
@@ -185,23 +261,15 @@ def main():
     args = parser.parse_args()
 
     if args.self_test:
-        self_test()
-        sys.exit(0)
+        sys.exit(self_test())
 
     if not args.target:
-        print(json.dumps({
-            "tool": TOOL_NAME,
-            "version": VERSION,
-            "target": None,
-            "status": "error",
-            "findings": [],
-            "results": [],
-            "error": "Target URL not provided"
-        }, indent=2))
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=None, reason="no target URL was given",
+            check="input", results=[]))
 
     report = run_scan(args.target)
-    print(json.dumps(report, indent=2))
+    _contract.emit(report)
 
 
 if __name__ == "__main__":

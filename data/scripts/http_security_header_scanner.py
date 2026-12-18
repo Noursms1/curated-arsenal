@@ -43,9 +43,20 @@ def main():
     try:
         resp = requests.get(url, timeout=10, verify=False, headers=_session_headers())
     except Exception as e:
-        result = {"error": str(e)}
-        print(json.dumps(result, ensure_ascii=False))
-        return
+        # The check did not run. A bare {"error": ...} on a success exit read as
+        # a completed scan with no missing headers.
+        print(json.dumps({
+            "tool": "HttpSecurityHeaders",
+            "url": url,
+            "status": "not_checked",
+            "summary": "Not checked: %s did not answer (%s)." % (url, e),
+            "error": str(e),
+            "findings": [],
+            "diagnostics": [{"check": "request", "message": str(e)}],
+            "present_headers": {},
+            "missing_headers": [],
+        }, ensure_ascii=False))
+        sys.exit(1)
 
     security_headers = [
         "Content-Security-Policy",
@@ -60,8 +71,33 @@ def main():
     present = {h: resp.headers.get(h) for h in security_headers if h in resp.headers}
     missing = [h for h in security_headers if h not in resp.headers]
 
+    # One finding per missing header, so a page with seven gaps does not report
+    # zero findings because the gaps lived in a list nothing read.
+    findings = [{
+        "title": "%s is not set" % header,
+        "severity": "low",
+        "confidence": "firm",
+        "kind": "missing_security_header",
+        "detail": "the response carried no %s header" % header,
+        "checked": "requested %s and read the response headers" % url,
+        "evidence": [{"kind": "response", "label": "HTTP %d" % resp.status_code,
+                      "excerpt": "headers present: %s"
+                                 % (", ".join(sorted(present)) or "none of the seven")}],
+        "why_it_matters": ("A missing header removes a defence the browser would otherwise "
+                           "apply to every response from this host."),
+        "remediation": "Send %s on the responses that need it." % header,
+    } for header in missing]
+
     output = {
+        "tool": "HttpSecurityHeaders",
         "url": url,
+        "status": "completed",
+        "summary": ("%s: %d of %d security headers missing."
+                    % (url, len(missing), len(security_headers))
+                    if missing else
+                    "%s: all %d security headers present." % (url, len(security_headers))),
+        "findings": findings,
+        "diagnostics": [],
         "present_headers": present,
         "missing_headers": missing,
         "status_code": resp.status_code,
