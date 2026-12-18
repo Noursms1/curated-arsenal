@@ -4222,7 +4222,7 @@
       "version": "1.0.0",
       "function_group": "subdomain_enumeration",
       "deprecated": true,
-      "replaced_by": "subdomain_finder_via_certificate_transpa",
+      "replaced_by": "subenum1",
       "merge_status": "deprecated",
       "verification": {
         "status": "needs_network",
@@ -4261,7 +4261,7 @@
       "version": "1.0.0",
       "function_group": "subdomain_enumeration",
       "deprecated": true,
-      "replaced_by": "subdomain_finder_via_certificate_transpa",
+      "replaced_by": "subenum1",
       "merge_status": "deprecated",
       "verification": {
         "status": "needs_network",
@@ -4452,7 +4452,7 @@
       "version": "1.0.0",
       "function_group": "subdomain_enumeration",
       "deprecated": true,
-      "replaced_by": "subdomain_finder_via_certificate_transpa",
+      "replaced_by": "subenum1",
       "merge_status": "deprecated",
       "verification": {
         "status": "works",
@@ -4491,7 +4491,7 @@
       "version": "1.0.0",
       "function_group": "subdomain_enumeration",
       "deprecated": true,
-      "replaced_by": "subdomain_finder_via_certificate_transpa",
+      "replaced_by": "subenum1",
       "merge_status": "deprecated",
       "verification": {
         "status": "needs_network",
@@ -4530,7 +4530,7 @@
       "version": "1.0.0",
       "function_group": "subdomain_enumeration",
       "deprecated": true,
-      "replaced_by": "subdomain_finder_via_certificate_transpa",
+      "replaced_by": "subenum1",
       "merge_status": "deprecated",
       "verification": {
         "status": "works",
@@ -4566,9 +4566,9 @@
       },
       "version": "1.0.0",
       "function_group": "subdomain_enumeration",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "canonical",
+      "deprecated": true,
+      "replaced_by": "subenum1",
+      "merge_status": "deprecated",
       "verification": {
         "status": "needs_network",
         "evidence": "ran and printed a JSON report",

@@ -33,9 +33,9 @@ The headline is the shape of that table: the catalogue's problem is not that its
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 5 |
-| tools named in the what-to-test map | 37 |
+| tools named in the what-to-test map | 36 |
 | tools the map skips with a reason | 35 |
-| tools the map neither names nor explains | 1 |
+| tools the map neither names nor explains | 2 |
 
 ## The ten worst offenders
 
@@ -154,8 +154,9 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `sql_injection_error_based_time_based_boo` | batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test. |
 | `ssrf_v7` | batch 2: every candidate is paired with a control URL of the same length and a finding needs a difference the control does not cause, which removes the four false positives on any page mentioning admin; failures are diagnostics; offline self-test pinning all five comparison cases. |
 | `subdomain_archive_fetcher` | batch 1: --limit (default 2000) caps the host list, the error object no longer sits where the list belongs, and a failure returns status not_checked with a summary and a non-zero exit. |
+| `subdomain_finder_via_certificate_transpa` | batch 15: merged into subenum1, which now carries the live probe this tool had (resolved, http, https and the Server/X-Powered-By technologies per host) and already queried crt.sh itself. The id and the family under it are aliases, so a saved run resolves to subenum1 (replaced_by in data/tools.json). |
 | `subdomain_takeover_dangling_cname_s3_her` | batch 4: findings was an integer count with the dicts in results, so a dangling CNAME read as a number. Each takeover is a high-severity finding with the CNAME and the unclaimed-resource page as evidence. is_unclaimed also matched any body containing 'not found' or 'error 404', which is what an ordinary 404 on a live site looks like - it reported takeovers that were not there; only the service's own signature counts now. A run where no candidate subdomain resolved is not_checked. Offline self-test against two fixtures (one dangling, one live 404). |
-| `subenum1` | batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed.batch 15: the live probe from subdomain_finder_via_certificate_transpa moved in ahead of retiring that tool: each run resolves and HTTP-probes the first 10 kept hosts inside a 20s budget and adds live, live_count and technologies to the result, so enumeration says which names exist and the probe says which ones answer (--no-probe and --probe-limit). The registry merge waits on the recon engine's what-to-test map, which still names the finder as its candidate. |
+| `subenum1` | batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed.batch 15: the live probe from subdomain_finder_via_certificate_transpa moved in ahead of retiring that tool: each run resolves and HTTP-probes the first 10 kept hosts inside a 20s budget and adds live, live_count and technologies to the result, so enumeration says which names exist and the probe says which ones answer (--no-probe and --probe-limit). The registry merge followed: the finder and its family are aliases of subenum1. |
 | `tls_ssl_analyzer_cert_chain_cipher_suite` | batch 1: --self-test-target added. A bare --self-test now runs offline and contacts nothing; given a target it analyses that, and a certificate it cannot verify is reported as the observation rather than counted as a failed self-test. The spec points it at the loopback HTTPS target instead of www.google.com. |
 | `url_extractor` | batch 9: a bare {file, count, urls} object with no tool, target, status or findings, and input() printed a 'Path: ' prompt ahead of the JSON. It is a fact extraction, so the URLs stay in results (capped at 100 with a count of what was cut) and findings is empty; an unreadable file is not_checked. |
 | `wallet_activity_tracker_transactions_tok` | batch 12: the counts and the risk score were one dict in `findings`, which the adapter reads as a single opaque entry, so a wallet holding risky tokens and an empty one looked alike. Counts are results now, and a risk score of 7 or more is a medium finding naming the flagged tokens (capped); a chain that could not be read is not_checked. The self-test stubs the three fetchers instead of calling a public API, and asserts the counts reach results. |
@@ -243,7 +244,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `wallet_address_validator` | smart_contract_security | Validates an EVM address's checksum. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `crtsh` | subdomain_enumeration | Pulls subdomains for a domain from crt.sh certificate transparency logs. | json-object | 0/0 | unbounded | runs: certificate_transparency | fix output | fixed |
 | `subdomain_archive_fetcher` | subdomain_enumeration | Pulls archived hosts for a domain from the Wayback CDX API. | json-object | 0/0 | unbounded | runs: archive | fix output | fixed |
-| `subdomain_finder_via_certificate_transpa` | subdomain_enumeration | Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live. | json-object | 0/1 | unbounded | runs: subdomains | merge | open |
+| `subdomain_finder_via_certificate_transpa` | subdomain_enumeration | Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live. | json-object | 0/1 | unbounded | **neither** | merge | fixed |
 | `subenum1` | subdomain_enumeration | Enumerates subdomains from crt.sh, Wayback, HackerTarget, OTX and URLScan. | json-object | 0/0 | unbounded | runs: subdomains | fix output | fixed |
 | `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 4/4 | unbounded | runs: csrf | fix output | fixed |
 | `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | runs: idor | fix output | fixed |
@@ -274,9 +275,9 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 
 5 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
 
-### 3. The what-to-test map names 37 of 73 tools and explains 35 more
+### 3. The what-to-test map names 36 of 73 tools and explains 35 more
 
-1 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`.
+2 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`, `subdomain_finder_via_certificate_transpa`.
 
 When this audit was first written the number was 31 silent tools. The map picked one tool per capability, so a second tool for the same capability vanished without a word, and whole capabilities were missing: CSRF, IDOR, OAuth redirect_uri, JWT, hardcoded secrets, weak crypto, IPv6 HTTP. The recon agent closed that in `c8243bf` ("Every tool is in the map, and a capability is not one tool") and `75a9037`, which also gave SNMP its own refusal instead of the port scanner's. The map is their file; the fix is theirs, and this manifest was rebuilt against it.
 

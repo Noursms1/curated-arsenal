@@ -132,7 +132,14 @@ DEPRECATIONS = {
     "port_scanner_v41_final": ["port_scanner", "port_scanner_v4"],
     "leak_monitor_v2": ["leak_monitor"],
     "advanced_domain_scanner_v2": ["domain_scanner", "domain_scanner_v2"],
-    "subenum1": ["subenum", "subdomain_enum", "crtsh_subdomain_enumerator"],
+    "subenum1": [
+        "subenum", "subdomain_enum", "crtsh_subdomain_enumerator",
+        # The finder's live probe now runs inside subenum1 (see
+        # docs/TOOL_AUDIT.md), so its id and the family under it point here.
+        "subdomain_finder_via_certificate_transpa", "subdomain_enumeration",
+        "subdomain_enumeration_v2", "subdomain_enumeration_v70",
+        "certificate_transparency", "certificate_transparency_v11",
+    ],
     "wallet_address_validator": [
         "address_validator", "evm_address_validator", "evm_wallet_validator",
         "wallet_validator", "eth_address_validator",
@@ -155,11 +162,6 @@ DEPRECATIONS = {
     # comparison behind every line is in docs/TOOL_CONSOLIDATION.md. An id here
     # still resolves: POST /api/run_tool/<old id> runs the keeper and reports
     # aliased_from, and /tool/<old id> says what it was replaced by.
-    "subdomain_finder_via_certificate_transpa": [
-        "subdomain_enumeration", "subdomain_enumeration_v2",
-        "subdomain_enumeration_v70", "certificate_transparency",
-        "certificate_transparency_v11",
-    ],
     "dns_records_enumerator_a_aaaa_mx_txt_ns": [
         "dns_records", "dns_records_v3", "dns_resolver",
     ],
