@@ -229,19 +229,32 @@ def test_a_workflow_returns_its_findings(client, auth, monkeypatch):
     from app import runner
     from conftest import PROGRAM, SCOPE_HOST
 
+
     calls = []
 
     def fake_run(script_path, args=None, **kwargs):
         calls.append(list(args or []))
-        if len(calls) == 1:
-            body = {"subdomains": ["a.wild.test"]}
-        else:
-            body = {"findings": [{"title": "Directory listing enabled",
-                                  "severity": "medium", "path": "/files/"}]}
+        body = {"findings": [{"title": "Directory listing enabled",
+                              "severity": "medium", "path": "/files/"}]}
         return {"status": "ok", "exit_code": 0, "stdout": json.dumps(body),
                 "stderr": "", "duration_ms": 1}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
+    # Step 1 is the recon chain now, not a tool run: it is handed a report that
+    # says one host resolved, and step 2 scans that host.
+    from conftest import patch_recon_run, recon_report
+
+    patch_recon_run(
+        monkeypatch,
+        recon_report(
+            target=SCOPE_HOST,
+            apex="wild.test",
+            hosts=["a.wild.test"],
+            resolved=["a.wild.test"],
+            live=["a.wild.test"],
+            sentence="Cert Spotter answered: 1 host.",
+        ),
+    )
     response = client.post(
         "/api/workflow/recon",
         json={"target": SCOPE_HOST, "program": PROGRAM},

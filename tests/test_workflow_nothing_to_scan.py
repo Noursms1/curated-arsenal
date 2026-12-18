@@ -1,34 +1,39 @@
 # -*- coding: utf-8 -*-
 """A workflow that scanned nothing must not report a clean result.
 
-Step 1 of the recon workflow returned no subdomains, so step 2 had nothing to
-scan and reported "status": "complete" with an empty list. That is the same
-class as "not_checked": work that never ran rendered as success.
+Step 1 used to be one enumeration tool, and when it found no subdomain step 2
+reported "status": "complete" with an empty list: work that never ran rendered
+as success. Step 1 is now the recon chain, which says which of its sources
+answered, which had nothing, which refused and which were never reached, and
+the nothing_to_scan state survives the swap.
 """
 from __future__ import annotations
 
 import json
 import os
 
-from conftest import PROGRAM, SCOPE_HOST
+from conftest import PROGRAM, SCOPE_HOST, patch_recon_run, recon_outcomes, recon_report
+
+
+def _nothing_found(monkeypatch, **kwargs):
+    built = recon_report(target=SCOPE_HOST, apex=SCOPE_HOST, **kwargs)
+    return patch_recon_run(monkeypatch, built)
 
 
 def test_a_workflow_that_found_no_subdomains_is_not_a_success(client, auth, monkeypatch):
     from app import runner
 
     calls = []
+    monkeypatch.setattr(
+        runner,
+        "run_tool",
+        lambda script_path, args=None, **kw: calls.append(list(args or [])) or {"status": "ok"},
+    )
+    recon_calls = _nothing_found(
+        monkeypatch,
+        sentence="crt.sh could not be reached; Cert Spotter answered and had nothing.",
+    )
 
-    def fake_run(script_path, args=None, **kwargs):
-        calls.append(list(args or []))
-        return {
-            "status": "ok",
-            "exit_code": 0,
-            "stdout": json.dumps({"subdomains": []}),
-            "stderr": "",
-            "duration_ms": 1,
-        }
-
-    monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
         "/api/workflow/recon",
         json={"target": SCOPE_HOST, "program": PROGRAM},
@@ -40,30 +45,23 @@ def test_a_workflow_that_found_no_subdomains_is_not_a_success(client, auth, monk
     assert result["state"] == "nothing_to_scan"
     assert "nothing was scanned" in result["message"]
     assert SCOPE_HOST in result["message"]
+    # The sentence the chain produced survives into the message, so the reason
+    # is the chain's, not a generic one.
+    assert "Cert Spotter answered and had nothing" in result["message"]
     assert result["step2_scans"] == []
-    # Step 1 ran, and nothing else did: no scanner was handed an empty host list.
-    assert len(calls) == 1, calls
+    # The chain ran, and no tool was handed an empty host list.
+    assert recon_calls["count"] == 1
+    assert calls == [], calls
 
 
 def test_the_workflow_carries_which_sources_answered(client, auth, monkeypatch):
-    from app import runner
+    sources = recon_outcomes(
+        ("crt", "crt.sh", "blocked", "HTTP 502 from the provider", 0),
+        ("certspotter", "Cert Spotter", "empty", "answered, no host under in-scope.test", 0),
+        ("hackertarget", "HackerTarget", "could_not_ask", "timed out after 12s", 0),
+    )
+    _nothing_found(monkeypatch, sources=sources, sentence="crt.sh refused to answer.")
 
-    source_status = {
-        "crt": {"state": "blocked", "detail": "HTTP 502"},
-        "certspotter": {"state": "empty", "detail": "answered, no subdomains for this domain"},
-        "hackertarget": {"state": "empty", "detail": "answered, no subdomains for this domain"},
-    }
-
-    def fake_run(script_path, args=None, **kwargs):
-        return {
-            "status": "ok",
-            "exit_code": 0,
-            "stdout": json.dumps({"subdomains": [], "source_status": source_status}),
-            "stderr": "",
-            "duration_ms": 1,
-        }
-
-    monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
         "/api/workflow/recon",
         json={"target": SCOPE_HOST, "program": PROGRAM},
@@ -72,7 +70,14 @@ def test_the_workflow_carries_which_sources_answered(client, auth, monkeypatch):
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert result["state"] == "nothing_to_scan"
-    assert result["step1_sources"] == source_status
+    step1 = result["step1_subdomains"]
+    by_id = {item["id"]: item for item in step1["sources"]}
+    assert by_id["crt"]["state"] == "blocked"
+    assert "502" in by_id["crt"]["detail"]
+    assert by_id["certspotter"]["state"] == "empty"
+    assert by_id["hackertarget"]["state"] == "could_not_ask"
+    # The whole report travels with the result, so nothing is lost in the swap.
+    assert result["report"]["sources"] == sources
 
 
 def test_a_workflow_that_found_subdomains_still_scans(client, auth, monkeypatch):
@@ -82,19 +87,25 @@ def test_a_workflow_that_found_subdomains_still_scans(client, auth, monkeypatch)
 
     def fake_run(script_path, args=None, **kwargs):
         calls.append(list(args or []))
-        if len(calls) == 1:
-            stdout = {"subdomains": ["a.wild.test"]}
-        else:
-            stdout = {"findings": []}
         return {
             "status": "ok",
             "exit_code": 0,
-            "stdout": json.dumps(stdout),
+            "stdout": json.dumps({"findings": []}),
             "stderr": "",
             "duration_ms": 1,
         }
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
+    built = recon_report(
+        target=SCOPE_HOST,
+        apex="wild.test",
+        hosts=["a.wild.test"],
+        resolved=["a.wild.test"],
+        live=["a.wild.test"],
+        sentence="Cert Spotter answered: 1 host.",
+    )
+    patch_recon_run(monkeypatch, built)
+
     response = client.post(
         "/api/workflow/recon",
         json={"target": SCOPE_HOST, "program": PROGRAM},
@@ -103,8 +114,72 @@ def test_a_workflow_that_found_subdomains_still_scans(client, auth, monkeypatch)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert "state" not in result
-    assert len(calls) == 2, calls
+    assert calls == [["a.wild.test"]], calls
     assert len(result["step2_scans"]) == 1
+    assert result["step2_scans"][0]["tool_id"]
+    assert result["report"]["steps"]["subdomains"]["count"] == 1
+
+
+def test_only_the_hosts_that_resolved_are_scanned(client, auth, monkeypatch):
+    from app import runner
+
+    calls = []
+    monkeypatch.setattr(
+        runner,
+        "run_tool",
+        lambda script_path, args=None, **kw: calls.append(list(args or []))
+        or {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1},
+    )
+    built = recon_report(
+        target=SCOPE_HOST,
+        apex="wild.test",
+        hosts=["dead.wild.test", "a.wild.test"],
+        resolved=["dead.wild.test", "a.wild.test"],
+        live=["a.wild.test"],
+        sentence="one of two resolved",
+    )
+    patch_recon_run(monkeypatch, built)
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    result = response.get_json()["result"]
+    assert calls == [["a.wild.test"]], calls
+    assert len(result["step2_scans"]) == 1
+
+
+def test_a_host_outside_the_scope_is_not_scanned(client, auth, monkeypatch):
+    from app import runner
+
+    calls = []
+    monkeypatch.setattr(
+        runner,
+        "run_tool",
+        lambda script_path, args=None, **kw: calls.append(list(args or []))
+        or {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1},
+    )
+    built = recon_report(
+        target=SCOPE_HOST,
+        apex="wild.test",
+        hosts=["a.wild.test", "blocked.wild.test"],
+        resolved=["a.wild.test", "blocked.wild.test"],
+        live=["a.wild.test", "blocked.wild.test"],
+        sentence="two hosts",
+    )
+    patch_recon_run(monkeypatch, built)
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    result = response.get_json()["result"]
+    assert calls == [["a.wild.test"]], calls
+    skipped = result.get("step2_skipped_out_of_scope") or []
+    assert [item["target"] for item in skipped] == ["blocked.wild.test"]
+    assert skipped[0]["reason"]
 
 
 def test_the_terminal_shows_the_nothing_to_scan_state():

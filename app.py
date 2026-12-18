@@ -870,9 +870,68 @@ def api_tool_suggestions():
     )
 
 
+def _asset_types_for(lookup: Any, program: str) -> List[str]:
+    """The program's non-host asset types, which the what-to-test map reads."""
+    if lookup is None:
+        return []
+    try:
+        scope = lookup(program)
+    except Exception:  # noqa: BLE001 - the recon itself does not depend on it
+        return []
+    if scope is None:
+        return []
+    return list(getattr(scope, "other_assets", {}) or {})
+
+
+def _live_hosts(report: Dict[str, Any], limit: int = 3) -> List[str]:
+    """The hosts the chain found alive, in the order it ranked them.
+
+    Alive means the DNS step answered for the name with at least one address.
+    A host that did not resolve is not a host to scan, and an empty list here is
+    what turns into the nothing_to_scan state rather than an empty scan list.
+    """
+    steps = report.get("steps") or {}
+    resolved = (steps.get("subdomains") or {}).get("resolved_hosts") or []
+    by_host = {item.get("host"): item for item in (steps.get("dns") or {}).get("hosts") or []}
+    live: List[str] = []
+    for host in resolved:
+        record = by_host.get(host) or {}
+        if record.get("state") != recon.states.ANSWERED or not record.get("addresses"):
+            continue
+        if host not in live:
+            live.append(host)
+        if len(live) >= limit:
+            break
+    return live
+
+
+def _workflow_findings(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The chain's findings and the scans', deduplicated and worst first."""
+    found: List[Dict[str, Any]] = list(report.get("findings") or [])
+    for scan in scans or []:
+        found.extend(scan.get("findings") or [])
+    return findings_model.sort_findings(findings_model.dedupe(found))
+
+
 @app.route("/api/workflow/recon", methods=["POST"])
 @tool_route(engagements, keys, access)
 def api_workflow_recon():
+    """Auto Recon: the recon chain first, then a scan of the hosts it found alive.
+
+    Step 1 used to be one enumeration tool, and when that tool found nothing the
+    workflow reported a clean zero. It is now the chain's subdomain step, which
+    asks several certificate-transparency and host-index sources and says which
+    answered, which had nothing, which refused and which were never reached.
+
+    Step 2 scans the hosts that actually resolved, up to three, each checked
+    against the program's scope first. The result carries the whole recon report
+    - every step, the edge, the what-to-test map, the source ledger and the
+    findings - so the workflow shows the picture rather than one tool's stdout.
+
+    When the chain finds no host, or every host it found is out of scope, the
+    result keeps the nothing_to_scan state and says why in words. Nothing was
+    scanned is not a clean result.
+    """
     call = current_call()
     body = _json_body()
     target = str(body.get("target", "")).strip()
@@ -884,68 +943,87 @@ def api_workflow_recon():
     strict = _scope_mode(body) == "program"
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
 
-    subenum = _group_canonical("subdomain_enumeration")
-    if subenum is None:
-        raise ApiDenied("tool_not_found", "No subdomain enumeration tool is registered.", 404)
-    call.tool_id = subenum.get("id")
-    call.tool_version = registry().version_of(subenum)
-
     handle = _hackerone_handle(body)
-    first = _run_one(subenum, [scan_planner.host_of(target)], handle)
     asset = _scope_asset(call)
+    try:
+        max_hosts = int(body.get("max_hosts") or recon.DEFAULT_MAX_HOSTS)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "max_hosts must be a whole number.", 400)
+    max_hosts = max(1, min(max_hosts, 50))
+
+    report = recon.run(
+        target,
+        program=program,
+        asset_types=_asset_types_for(lookup, program),
+        tools=registry().public_tools(),
+        max_hosts=max_hosts,
+        include_endpoints=bool(body.get("include_endpoints", True)),
+    )
+    step = report["steps"]["subdomains"]
     result: Dict[str, Any] = {
-        "step1_subdomains": _tool_payload(
-            subenum, first, target=scan_planner.host_of(target), asset=asset
-        )
+        "target": target,
+        "program": program,
+        "step1_subdomains": {
+            "state": step.get("state"),
+            "partial": step.get("partial"),
+            "sentence": step.get("sentence"),
+            "count": step.get("count", 0),
+            "hosts": [item["host"] for item in (step.get("hosts") or [])[:50]],
+            "sources": step.get("outcomes") or [],
+        },
+        "step2_scans": [],
+        "report": report,
+        "findings": [],
     }
 
+    live = _live_hosts(report)
     scanner = _group_canonical("web_scanning")
-    parsed = _parse_stdout(first.get("stdout", "")) or {}
-    discovered = parsed.get("subdomains") if isinstance(parsed, dict) else None
-    if not (isinstance(discovered, list) and discovered):
-        # Nothing to scan is a state, not a success. The workflow found no host,
-        # so no check ran, and the result says that instead of an empty array
-        # under a complete-looking envelope.
+
+    if not live:
         result["state"] = "nothing_to_scan"
         result["message"] = (
-            "Subdomain enumeration found no subdomains for %s, so nothing was scanned. "
-            "No check ran on any host, and this is not a clean result." % target
-        )
-        result["step2_scans"] = []
-        result["findings"] = []
-        if isinstance(parsed, dict) and parsed.get("source_status"):
-            result["step1_sources"] = parsed["source_status"]
-        _record(call, subenum, target, first.get("status", "ok"), 200, handle)
+            "No host under %s resolved, so nothing was scanned. %s "
+            "No check ran on any host, and this is not a clean result."
+            % (report.get("apex") or target, step.get("sentence") or "")
+        ).strip()
+        result["findings"] = _workflow_findings(report, [])
+        _record(call, scanner, target, "not_checked", 200, handle)
         return call.respond(result=result, extra={"hackerone_handle": handle})
-    if scanner and isinstance(discovered, list) and discovered:
-        call.tool_id = scanner.get("id")
-        call.tool_version = registry().version_of(scanner)
-        scans = []
-        skipped = []
-        for subdomain in [str(item) for item in discovered][:3]:
-            try:
-                call.authorize(
-                    program,
-                    subdomain,
-                    _declared_entry(body),
-                    lookup,
-                    allow_attested,
-                    strict,
-                )
-            except ApiDenied as denied:
-                skipped.append({"target": subdomain, "reason": denied.detail.get("reason")})
-                continue
-            run = _run_one(scanner, [subdomain], handle)
-            _record(call, scanner, subdomain, run.get("status", "ok"), 200, handle)
-            scans.append(_tool_payload(scanner, run, target=subdomain, asset=asset))
-        result["step2_scans"] = scans
-        if skipped:
-            result["step2_skipped_out_of_scope"] = skipped
-        result["findings"] = _collected_findings(result)
-    elif scanner:
-        result["step2_scans"] = []
-    result["findings"] = _collected_findings(result)
-    _record(call, subenum, target, first.get("status", "ok"), 200, handle)
+
+    if scanner is None:
+        result["state"] = "nothing_to_scan"
+        result["message"] = (
+            "%d host(s) resolved, but no web scanner is registered, so nothing was "
+            "scanned. This is not a clean result." % len(live)
+        )
+        result["findings"] = _workflow_findings(report, [])
+        _record(call, None, target, "not_checked", 200, handle)
+        return call.respond(result=result, extra={"hackerone_handle": handle})
+
+    call.tool_id = scanner.get("id")
+    call.tool_version = registry().version_of(scanner)
+    scans: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
+    for host in live:
+        try:
+            call.authorize(program, host, _declared_entry(body), lookup, allow_attested, strict)
+        except ApiDenied as denied:
+            skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
+            continue
+        run = _run_one(scanner, [host], handle)
+        _record(call, scanner, host, run.get("status", "ok"), 200, handle)
+        scans.append(_tool_payload(scanner, run, target=host, asset=asset))
+
+    result["step2_scans"] = scans
+    if skipped:
+        result["step2_skipped_out_of_scope"] = skipped
+    if not scans:
+        result["state"] = "nothing_to_scan"
+        result["message"] = (
+            "The chain found %d host(s) and every one of them is outside %s's scope, so "
+            "nothing was scanned. This is not a clean result." % (len(live), program)
+        )
+    result["findings"] = _workflow_findings(report, scans)
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
 

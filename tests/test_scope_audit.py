@@ -361,8 +361,13 @@ def test_smart_scan_runs_only_targets_it_checked(client, auth, monkeypatch):
             assert host in ("alpha.test",), host
 
 
-def test_workflow_step_one_runs_the_checked_host(client, auth, monkeypatch):
-    from engine import scan_planner
+def test_workflow_step_two_runs_the_host_the_chain_resolved(client, auth, monkeypatch):
+    """The host handed to the scanner is the one the chain resolved, not the URL.
+
+    Step 1 is the recon chain now, so the host comes from its report. What this
+    still pins is that a URL target is reduced to its host before any tool sees
+    it, and that the host is checked against the scope first.
+    """
 
     monkeypatch.setattr(hackerone_api, "fetch_program_scope", _scope_for({"alpha": SCOPE_A}))
     captured = []
@@ -372,13 +377,25 @@ def test_workflow_step_one_runs_the_checked_host(client, auth, monkeypatch):
         return {
             "status": "ok",
             "exit_code": 0,
-            "stdout": json.dumps({"subdomains": []}),
+            "stdout": json.dumps({"findings": []}),
             "stderr": "",
             "duration_ms": 1,
         }
 
     monkeypatch.setattr(engine_runner, "run_tool", fake_run)
-    monkeypatch.setattr(scan_planner, "host_of", lambda target: "alpha.test")
+    from conftest import patch_recon_run, recon_report
+
+    patch_recon_run(
+        monkeypatch,
+        recon_report(
+            target="alpha.test",
+            apex="alpha.test",
+            hosts=["alpha.test"],
+            resolved=["alpha.test"],
+            live=["alpha.test"],
+            sentence="one host resolved",
+        ),
+    )
     response = client.post(
         "/api/workflow/recon",
         json={"target": "https://alpha.test/x", "program": "alpha", "scope_mode": "program"},
