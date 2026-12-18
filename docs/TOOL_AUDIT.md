@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 30 findings-shaped entries were emitted across the catalogue and the adapter read 28 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 31 findings-shaped entries were emitted across the catalogue and the adapter read 29 of them.
 
 ## Counts
 
@@ -29,7 +29,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 | measure | count |
 | --- | --- |
-| tools whose output the findings adapter reads as intended | 8 |
+| tools whose output the findings adapter reads as intended | 9 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 25 |
+| no findings list at all | 24 |
 | findings list the adapter cannot title | 1 |
 | findings as strings | 1 |
 | a label printed before the JSON | 4 |
@@ -115,12 +115,14 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
 | `csrf_tester_token_presence_token_validat` | batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry. |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | batch 5: findings were sentences, and 'Zone transfer failed or not allowed' - the expected answer - was one of them, so a healthy domain and an exposed one read alike. A wildcard is a low finding, an accepted AXFR a high one, and a refused transfer a diagnostic. The status string 'success' is 'completed' now and the report carries a summary. |
+| `email_breach` | batch 8: findings were the words 'breach', 'gravatar' and 'emailrep', which say nothing and read as three info-level rows - and a Gravatar page existing is not a vulnerability. A breach is a medium finding now with the breach names (capped) as evidence, Gravatar and emailrep are recorded in results and named in diagnostics as facts, and the status is completed instead of 'success'/'no_findings'. Offline self-test with the three services stubbed. |
 | `github_secret_scanner_search_org_repos_f` | batch 7: findings were rows carrying the secret itself in the snippet, with no title and no severity, so a live token in a workflow file was an info-level row with the token printed in it. Values are masked now and each hit is a high finding naming where it was found. Request failures were logged to stderr and dropped, so a repository that could not be read looked like a repository with no secrets: they are diagnostics and a run where nothing could be read is not_checked. The self-test no longer calls api.github.com - it feeds the scanner canned responses, and its old fixture token matched none of the tool's own patterns. |
 | `gql_assessor` | batch 4: findings were status sentences ('Introspection succeeded', 'Discovered endpoints: [...]', 'No mutations with id argument found') - so a clean check and an open schema read the same, and 'Introspection failed' was a finding rather than a failed check. An open schema is now a medium finding and a mutation that answers differently per id a high one; the missing endpoint and the skipped IDOR are diagnostics, and a run with no endpoint is not_checked. The introspection schema is trimmed in results with a type count. Offline self-test against a local GraphQL fixture. |
 | `hardcoded_keys` | batch 4: findings was a list of {type, value} with no title or severity, and the value was the key itself - a live secret in the report. Values are masked now, each hit is a high-severity finding with the file or env var named, and a URL that refused to load is a diagnostic. Two real defects fell out: COMMON_KEY_NAMES used \b around the names, so GITHUB_TOKEN and AWS_SECRET_ACCESS_KEY never matched (an underscore is a word character), and the self-test fixtures were shorter than the patterns they were meant to match, so it reported failures that were the fixtures' fault. The URL check in the self-test is local now instead of httpbin.org. |
 | `http_methods_tester` | batch 3: the verdict was a vulnerabilities list nested inside each method, where nothing read it; each becomes a titled finding and the per-method detail stays. The 'URL: ' label input() printed ahead of the JSON is gone (it reads stdin instead), a method that errored is a diagnostic, and a run where nothing answered is not_checked rather than a clean report. |
 | `http_security_header_scanner` | batch 3: a missing header is a titled finding (one per header) instead of an entry in a list nothing read; a request that failed is not_checked with the error in diagnostics, not a completed scan with no missing headers. |
 | `idor_test` | batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked. |
+| `ip_geolocation_lookup` | batch 8: it printed the lookup service's own JSON, so the report had no tool, target, status or findings at all, and a failure was {'error': ...} on stdout with exit 0. It is a fact lookup, so what it found goes in results and findings stays empty; a missing address or a refused lookup is a not_checked report with exit 1. |
 | `jwt_forge` | batch 5: its findings were sentences the adapter dropped, so a token with no signature read as nothing; none-algorithm and algorithm confusion are critical findings now and a recovered secret a high one, with the secret masked. A crash is not_checked instead of a 'finding' printed to stderr, and --token is no longer required so --self-test can run at all. The self-test prints a JSON verdict rather than a bare line. |
 | `jwt_tester` | batch 5: findings were sentences, so a token with alg none read as nothing and 'brute-force did not recover a secret' read as a finding. The three weaknesses are findings now (none-alg and confusion critical, weak secret high with the secret masked) and a failed brute force is a diagnostic. The self-test's own verdicts moved out of findings into results with a passed/failed status, and a missing token is not_checked instead of an error object. |
 | `multi_decoder_v2` | batch 6: the decoded values lived only in results with no findings and no cap, so a base64 blob decoded to megabytes of text and the adapter read nothing; each decoded form is an info finding now with the text capped at 500 characters and a note saying what was cut. input() printed a 'Text: ' prompt ahead of the JSON and blocked when there was no stdin - it reads stdin silently now. |
@@ -199,9 +201,9 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `port_scanner_v41_final` | network_discovery | TCP port scan with banner grab, risk scoring and CVE mapping, optionally across subdomain… | json-object | 0/0 | unbounded | skipped | fix output | fixed |
 | `snmp_community_tester` | network_discovery | Tries SNMP community strings against a host. | json-object | 0/0 | by-input | skipped | keep | open |
 | `tcp_connect_scanner` | network_discovery | TCP connect scan over a port list. | json-object | 0/0 | by-input | skipped | keep | open |
-| `email_breach` | osint | Checks an email address against breach and reputation sources. | json-object | 0/0 | unbounded | skipped | fix output | open |
+| `email_breach` | osint | Checks an email address against breach and reputation sources. | json-object | 1/1 | unbounded | skipped | fix output | fixed |
 | `github_secret_scanner_search_org_repos_f` | osint | Searches an organisation's GitHub repositories for committed secrets. | json-object | 2/2 | unbounded | skipped | fix output | fixed |
-| `ip_geolocation_lookup` | osint | Looks up an address's geolocation and network owner. | json-object | 0/0 | unbounded | runs: ip_context | fix output | open |
+| `ip_geolocation_lookup` | osint | Looks up an address's geolocation and network owner. | json-object | 0/0 | unbounded | runs: ip_context | fix output | fixed |
 | `leak_monitor_v2` | osint | Checks a password or email against HIBP and LeakCheck for exposure. | json-object | 0/0 | unbounded | skipped | fix output | open |
 | `social_media_osint_username_enumeration` | osint | Checks whether a username exists on a list of social platforms. | prose | 0/0 | unbounded | skipped | fix output | open |
 | `wayback_machine_url_extractor_js_files_f` | osint | Pulls archived URLs and JavaScript files for a target from the Wayback CDX API. | prose | 0/0 | unbounded | runs: archive | fix output | open |

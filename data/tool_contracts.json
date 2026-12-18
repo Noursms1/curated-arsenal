@@ -1516,7 +1516,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": "breach source keys",
@@ -1526,8 +1526,8 @@
    "does": "Checks an email address against breach and reputation sources.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
     "findings_container": {
      "findings": "list"
     },
@@ -1537,7 +1537,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 8: findings were the words 'breach', 'gravatar' and 'emailrep', which say nothing and read as three info-level rows - and a Gravatar page existing is not a vulnerability. A breach is a medium finding now with the breach names (capped) as evidence, Gravatar and emailrep are recorded in results and named in diagnostics as facts, and the status is completed instead of 'success'/'no_findings'. Offline self-test with the three services stubbed.",
    "group": "osint",
    "id": "email_breach",
    "inputs": [
@@ -1576,8 +1576,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 12,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 30,
+    "summary": "1 finding: 1 medium."
    },
    "script": "data/scripts/email_breach.py",
    "size": {
@@ -2834,17 +2834,19 @@
    },
    "does": "Looks up an address's geolocation and network owner.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 8: it printed the lookup service's own JSON, so the report had no tool, target, status or findings at all, and a failure was {'error': ...} on stdout with exit 0. It is a fact lookup, so what it found goes in results and findings stays empty; a missing address or a refused lookup is a not_checked report with exit 1.",
    "group": "osint",
    "id": "ip_geolocation_lookup",
    "inputs": [
@@ -2871,11 +2873,11 @@
    },
    "observed": {
     "diagnosis_category": "not_checked",
-    "diagnosis_message": "Not checked: HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPC",
+    "diagnosis_message": "Not checked: the lookup service did not answer: HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable to connect t",
     "exit_code": 0,
     "stderr_lines": 0,
     "stdout_lines": 1,
-    "summary": "Not checked: Not checked: HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable to connect to proxy', NewConnectio"
+    "summary": "Not checked: Not checked: the lookup service did not answer: HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://ip-api.com/json/127.0.0.1 (Caused by ProxyError('Unable"
    },
    "script": "data/scripts/ip_geolocation_lookup.py",
    "size": {
