@@ -570,7 +570,13 @@ def _session_for_tool(call, tool: Optional[Dict[str, Any]]) -> tuple:
     material = (call.fields or {}).get("session_material")
     if not material:
         return {"used": False}, None
-    if sessions.tool_accepts(tool):
+    path = None
+    if isinstance(tool, dict):
+        try:
+            path = registry().script_path(tool)
+        except (RegistryError, KeyError, TypeError):
+            path = None
+    if sessions.tool_accepts(tool, path):
         return {"used": True}, sessions.header_env(material)
     return {"used": False, "reason": "tool_cannot_use_session"}, None
 
@@ -598,11 +604,13 @@ def _session_secrets(call) -> List[str]:
     return list((call.fields or {}).get("session_secrets") or [])
 
 
+def _session_keep(call) -> List[str]:
+    """The session's label, program and host: readable, never redacted."""
+    return sessions.keep_fields((call.fields or {}).get("session_material"))
+
+
 def _session_env(call, tool: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
-    material = (call.fields or {}).get("session_material")
-    if not material or not sessions.tool_accepts(tool):
-        return None
-    return sessions.header_env(material)
+    return _session_for_tool(call, tool)[1]
 
 
 def _policy_for_run(call) -> Optional[Dict[str, Any]]:
@@ -867,8 +875,9 @@ def api_run_tool(tool_id: str):
         payload["session"] = dict(call.fields["session"])
         if call.fields.get("session_note"):
             payload["session_note"] = call.fields["session_note"]
-    # Nothing the session carried may come back out in readable form.
-    payload = sessions.scrub_document(payload, _session_secrets(call))
+    # Nothing the session carried may come back out in readable form; its own
+    # label, program and host are not material and stay readable.
+    payload = sessions.scrub_document(payload, _session_secrets(call), _session_keep(call))
     # A single tool run produces findings that have to be validated and has to
     # be visible in the target's history, so it keeps a run record like a smart
     # scan does. A run with no target and no findings says nothing about any
@@ -1573,8 +1582,9 @@ def api_smart_scan():
     # recorded, returned or exported.
     _secrets = _session_secrets(call)
     if _secrets:
-        collected = sessions.scrub_document(collected, _secrets)
-        results = sessions.scrub_document(results, _secrets)
+        _keep = _session_keep(call)
+        collected = sessions.scrub_document(collected, _secrets, _keep)
+        results = sessions.scrub_document(results, _secrets, _keep)
     run_id = _record_history(
         call, target, "smart_scan", collected,
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
@@ -1582,7 +1592,7 @@ def api_smart_scan():
     )
     decorated = sessions.scrub_document(
         _decorate_result({"findings": collected, "results": results}, "the scan"),
-        _session_secrets(call))
+        _session_secrets(call), _session_keep(call))
     collected = decorated.get("findings") or collected
     return call.respond(
         result={

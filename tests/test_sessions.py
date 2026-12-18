@@ -413,3 +413,165 @@ def test_the_page_saves_a_session_and_never_shows_the_material_back():
     assert "document.getElementById('sessionCookies').value = \"\";" in page
     # a run can name the session
     assert "session: (picked && picked.value) || \"\"" in page
+
+
+# ------------------------------------------- the claim matches the behaviour
+def _declared_tools():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    doc = json.loads((root / "data" / "tools.json").read_text(encoding="utf-8"))
+    tools = doc.get("tools") if isinstance(doc, dict) else doc
+    return root, [tool for tool in tools if tool.get("session_headers")]
+
+
+def test_every_declared_tool_actually_reads_the_session():
+    """A manifest claim with no read behind it is a lie the run would repeat.
+
+    This is the guard that keeps the list honest: declare a tool, and its script
+    has to read the variable, or this fails.
+    """
+    root, declared = _declared_tools()
+    assert declared, "no tool declares session support"
+    offenders = []
+    for tool in declared:
+        path = root / str(tool.get("file_path") or "")
+        try:
+            body = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            offenders.append("%s: script missing" % tool["id"])
+            continue
+        if "ARSENAL_SESSION_COOKIE" not in body and "ARSENAL_SESSION_HEADERS" not in body:
+            offenders.append("%s: %s never reads the session" % (tool["id"], path.name))
+    assert not offenders, offenders
+
+
+def test_a_declared_tool_whose_script_ignores_the_session_is_not_used(tmp_path):
+    """The runtime gate, not only the test: the claim alone never marks a run."""
+    script = tmp_path / "tool.py"
+    script.write_text("print('I make a request and ignore the environment')\n",
+                      encoding="utf-8")
+    tool = {"id": "pretender", "session_headers": True}
+    assert sessions.tool_accepts(tool) is True          # the claim
+    assert sessions.tool_accepts(tool, str(script)) is False   # the behaviour
+    assert sessions.script_reads_session(str(script)) is False
+
+    real = tmp_path / "real.py"
+    real.write_text("import os\nCOOKIE = os.environ.get('ARSENAL_SESSION_COOKIE')\n",
+                    encoding="utf-8")
+    assert sessions.tool_accepts(tool, str(real)) is True
+
+
+def test_the_helper_in_a_wired_tool_reads_the_session_from_the_environment(monkeypatch):
+    """Each wired script carries the helper, and it returns what it was given."""
+    import importlib.util
+    import sys
+
+    root, declared = _declared_tools()
+    monkeypatch.setenv("ARSENAL_SESSION_COOKIE", "session=ZZTOPSECRET-abc; b=2")
+    monkeypatch.setenv("ARSENAL_SESSION_HEADERS", "Authorization: Bearer ZZTOPSECRET-tok")
+    checked = []
+    for tool in declared:
+        path = root / str(tool.get("file_path") or "")
+        spec = importlib.util.spec_from_file_location("wired_%s" % tool["id"], path)
+        module = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+        except SystemExit:  # a script that exits on import still has the helper
+            pass
+        helper = getattr(module, "_session_headers", None)
+        assert helper is not None, "%s has no _session_headers" % tool["id"]
+        got = helper()
+        assert got.get("Cookie") == "session=ZZTOPSECRET-abc; b=2", tool["id"]
+        assert got.get("Authorization") == "Bearer ZZTOPSECRET-tok", tool["id"]
+        checked.append(tool["id"])
+    assert len(checked) == len(declared)
+
+
+def test_the_headers_reach_the_wire_for_a_tool_that_declares_them():
+    """End to end: the script sends the session header on the request it makes."""
+    import subprocess
+    import sys
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from pathlib import Path
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(dict(self.headers))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Security-Policy", "default-src 'self'")
+            self.end_headers()
+            self.wfile.write(b"<html><body>ok</body></html>")
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    try:
+        root = Path(__file__).resolve().parents[1]
+        script = root / "data" / "scripts" / "http_security_header_scanner.py"
+        env = {"PATH": "/usr/bin:/bin", "ARSENAL_SESSION_COOKIE": "session=ZZTOPSECRET-wire",
+               "ARSENAL_SESSION_HEADERS": "Authorization: Bearer ZZTOPSECRET-wire-token"}
+        subprocess.run([sys.executable, str(script), "http://127.0.0.1:%d/" % port],
+                       env=env, capture_output=True, timeout=60)
+    finally:
+        server.shutdown()
+    assert seen, "the tool made no request"
+    headers = {name.lower(): value for name, value in seen[0].items()}
+    assert headers.get("cookie") == "session=ZZTOPSECRET-wire"
+    assert headers.get("authorization") == "Bearer ZZTOPSECRET-wire-token"
+
+
+# ------------------------------------- the label is not the secret
+def test_a_label_that_shares_a_word_with_a_header_value_survives_redaction():
+    """The recon agent's case: label "acme test account", header value "acme".
+
+    The label is what identifies the session in the record and has to read back.
+    The header value is material and is redacted everywhere else.
+    """
+    session = sessions.normalise({
+        "label": "acme test account",
+        "program": "acme-test",
+        "host": "in-scope.test",
+        "cookies": {"session": "ZZTOPSECRET-9f3c1d7a44b8-never-leak"},
+        "headers": {"X-Tenant": "acme"},
+        "account_owned": True,
+    })
+    secrets = sessions.secrets_of(session)
+    keep = sessions.keep_fields(session)
+    assert "acme test account" in keep
+
+    sentence = ("Saved \"acme test account\" for acme-test on in-scope.test. "
+                "The tenant header was acme and the cookie was "
+                "ZZTOPSECRET-9f3c1d7a44b8-never-leak.")
+    scrubbed = sessions.scrub(sentence, secrets, keep)
+    assert '"acme test account"' in scrubbed          # the label reads back
+    assert "for acme-test on in-scope.test" in scrubbed
+    assert "tenant header was [redacted]" in scrubbed  # the value does not
+    assert "ZZTOPSECRET" not in scrubbed
+
+
+def test_the_same_case_through_a_whole_result():
+    session = sessions.normalise({
+        "label": "acme test account", "program": "acme-test", "host": "in-scope.test",
+        "cookies": {}, "headers": {"X-Tenant": "acme"}, "account_owned": True,
+    })
+    result = {
+        "session": {"label": "acme test account"},
+        "stdout": "tenant acme on acme test account",
+        "findings": [{"evidence": [{"excerpt": "X-Tenant: acme"}]}],
+    }
+    clean = sessions.scrub_document(result, sessions.secrets_of(session),
+                                    sessions.keep_fields(session))
+    assert clean["session"]["label"] == "acme test account"
+    assert "tenant [redacted] on acme test account" == clean["stdout"]
+    # the whole header line is material, so it goes; the label does not
+    assert clean["findings"][0]["evidence"][0]["excerpt"] == "[redacted]"

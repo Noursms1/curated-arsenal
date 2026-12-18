@@ -1,9 +1,30 @@
 import sys, json, requests
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 
 def fetch_url(url):
     """جلب رأس الاستجابة للعنوان المحدد مع مهلة 10 ثوانٍ وتعطيل التحقق من الشهادة."""
     try:
-        resp = requests.get(url, timeout=10, verify=False)
+        resp = requests.get(url, timeout=10, verify=False, headers=_session_headers())
         return resp
     except Exception as e:
         return e
@@ -61,7 +82,8 @@ def main():
     try:
         import requests
         # Use requests to get proper cookie objects
-        resp = requests.get(url, timeout=15, verify=False, allow_redirects=True)
+        resp = requests.get(url, timeout=15, verify=False, allow_redirects=True,
+                            headers=_session_headers())
         
         # requests handles Set-Cookie parsing correctly
         for c in resp.cookies:

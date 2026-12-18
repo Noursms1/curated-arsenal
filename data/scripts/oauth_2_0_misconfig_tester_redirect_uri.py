@@ -17,6 +17,27 @@ from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 
 import requests
 from requests.exceptions import RequestException, Timeout
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 
 # Global constants
 TIMEOUT = 10
@@ -26,6 +47,7 @@ USER_AGENT = "AutonomousForge-OAuthTester/1.0"
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 def _rate_limited_get(url, params=None, headers=None):
+    headers = {**_session_headers(), **(headers or {})}
     """Wrapper for GET with rate limiting and error handling."""
     time.sleep(RATE_LIMIT)
     try:

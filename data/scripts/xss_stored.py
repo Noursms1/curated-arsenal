@@ -7,6 +7,27 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 
 TOOL_NAME = "StoredXSSScanner"
 VERSION = "1.0.0"
@@ -102,6 +123,7 @@ def verify_payload(page_url, session):
 
 def run_scan(target):
     session = requests.Session()
+    session.headers.update(_session_headers())
     findings = []
     results = []
 

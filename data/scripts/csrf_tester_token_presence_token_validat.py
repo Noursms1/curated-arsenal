@@ -14,6 +14,27 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 
 # Global configuration
 REQUEST_TIMEOUT = 10  # seconds
@@ -24,7 +45,8 @@ def rate_limited_get(session, url, **kwargs):
     """Perform a GET request respecting rate limiting and timeout."""
     try:
         time.sleep(RATE_LIMIT_DELAY)
-        resp = session.get(url, timeout=REQUEST_TIMEOUT, headers={'User-Agent': USER_AGENT}, **kwargs)
+        resp = session.get(url, timeout=REQUEST_TIMEOUT,
+                           headers={**_session_headers(), 'User-Agent': USER_AGENT}, **kwargs)
         resp.raise_for_status()
         return resp
     except Exception as e:
@@ -36,11 +58,11 @@ def rate_limited_post(session, url, data=None, json_data=None, **kwargs):
         time.sleep(RATE_LIMIT_DELAY)
         if json_data is not None:
             resp = session.post(url, json=json_data, timeout=REQUEST_TIMEOUT,
-                                headers={'User-Agent': USER_AGENT, 'Content-Type': 'application/json'},
+                                headers={**_session_headers(), 'User-Agent': USER_AGENT, 'Content-Type': 'application/json'},
                                 **kwargs)
         else:
             resp = session.post(url, data=data, timeout=REQUEST_TIMEOUT,
-                                headers={'User-Agent': USER_AGENT},
+                                headers={**_session_headers(), 'User-Agent': USER_AGENT},
                                 **kwargs)
         resp.raise_for_status()
         return resp

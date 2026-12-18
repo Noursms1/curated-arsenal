@@ -358,27 +358,57 @@ def secrets_of(session: Dict[str, Any]) -> List[str]:
     return sorted(found, key=len, reverse=True)
 
 
-def scrub(text: Any, secrets: Iterable[str]) -> Any:
+# The label, the program and the host are the user's own words about the
+# session, not its secret: they are what identifies it in a record and they have
+# to read back. They are held aside while the material is redacted, so a label
+# that happens to contain a header value survives intact.
+_KEEP_OPEN = "\x00keep:"
+_KEEP_CLOSE = "\x00"
+
+
+def keep_fields(session: Optional[Dict[str, Any]]) -> List[str]:
+    """The session's own labels: readable, and never redacted."""
+    if not isinstance(session, dict):
+        return []
+    out = []
+    for key in ("label", "program", "host"):
+        value = session.get(key)
+        if isinstance(value, str) and value.strip():
+            out.append(value)
+    return sorted(set(out), key=len, reverse=True)
+
+
+def scrub(text: Any, secrets: Iterable[str], keep: Iterable[str] = ()) -> Any:
     if not isinstance(text, str) or not text:
         return text
     out = text
-    for secret in secrets or ():
+    held = []
+    for index, word in enumerate(sorted(set(keep or ()), key=len, reverse=True)):
+        if not word or word not in out:
+            continue
+        token = "%s%d%s" % (_KEEP_OPEN, index, _KEEP_CLOSE)
+        out = out.replace(word, token)
+        held.append((token, word))
+    for secret in sorted(set(secrets or ()), key=len, reverse=True):
         if secret and secret in out:
             out = out.replace(secret, REDACTED)
+    for token, word in held:
+        out = out.replace(token, word)
     return out
 
 
-def scrub_document(value: Any, secrets: Iterable[str]) -> Any:
+def scrub_document(value: Any, secrets: Iterable[str], keep: Iterable[str] = ()) -> Any:
     """The same redaction, through a whole result: strings anywhere in it."""
     secrets = list(secrets or ())
+    keep = list(keep or ())
     if not secrets:
         return value
     if isinstance(value, str):
-        return scrub(value, secrets)
+        return scrub(value, secrets, keep)
     if isinstance(value, list):
-        return [scrub_document(item, secrets) for item in value]
+        return [scrub_document(item, secrets, keep) for item in value]
     if isinstance(value, dict):
-        return {key: scrub_document(item, secrets) for key, item in value.items()}
+        return {key: scrub_document(item, secrets, keep) for key, item in value.items()}
     return value
 
 
@@ -465,16 +495,38 @@ SESSION_ENV_COOKIE = "ARSENAL_SESSION_COOKIE"
 SESSION_ENV_HEADERS = "ARSENAL_SESSION_HEADERS"
 
 
-def tool_accepts(tool: Optional[Dict[str, Any]]) -> bool:
-    """Whether this tool declares that it can take session headers.
+def script_reads_session(script_path: Optional[str]) -> bool:
+    """Whether the tool's own script reads the session it would be given.
 
-    Nothing is guessed: a tool that does not say so is marked as unable to use
-    a session, so a run never looks authenticated when it was not.
+    A manifest claim is not a behaviour. A tool declared to take a session whose
+    script never reads the variable would be marked as authenticated while it
+    ran anonymous, which is the exact shape of wrong this app exists to avoid,
+    so the script is read before the claim is believed.
+    """
+    if not script_path:
+        return False
+    try:
+        with open(script_path, "r", encoding="utf-8", errors="replace") as handle:
+            body = handle.read()
+    except OSError:
+        return False
+    return SESSION_ENV_COOKIE in body or SESSION_ENV_HEADERS in body
+
+
+def tool_accepts(tool: Optional[Dict[str, Any]], script_path: Optional[str] = None) -> bool:
+    """Whether this tool can actually take session headers.
+
+    Nothing is guessed: a tool that does not declare it, or whose script never
+    reads what it would be handed, is marked as unable to use a session, so a
+    run never looks authenticated when it was not.
     """
     if not isinstance(tool, dict):
         return False
-    declared = tool.get("session_headers")
-    return bool(declared) and bool(tool.get("accepts_session", True))
+    if not tool.get("session_headers"):
+        return False
+    if script_path is None:
+        return True
+    return script_reads_session(script_path)
 
 
 def header_env(session: Dict[str, Any]) -> Dict[str, str]:

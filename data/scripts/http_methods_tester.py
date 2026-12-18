@@ -1,6 +1,27 @@
 # -*- coding: utf-8 -*-
 """HTTP Methods Tester v2.0 - Full vulnerability detection"""
 import sys, json, time, re
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 try:
     import requests
     import urllib3
@@ -30,7 +51,7 @@ def _is_trace_reflected(body, marker="PCT_TRACE_TEST"):
 
 def test_single_method(url, method, marker):
     """اختبار method واحدة مع timeout"""
-    headers = {"User-Agent": UA}
+    headers = {**_session_headers(), "User-Agent": UA}
     if method == "TRACE":
         headers["X-Trace-Marker"] = marker
     try:

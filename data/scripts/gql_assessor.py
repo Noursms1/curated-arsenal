@@ -30,6 +30,27 @@ import time
 from urllib.parse import urljoin
 
 import requests
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 
 TOOL_NAME = "gql_assessor"
 VERSION = "1.0.0"
@@ -69,7 +90,8 @@ IDOR_TEST_IDS = [1, 2, 9999]  # simple set of IDs to test
 
 def _request(url, payload):
     """Send a POST request to a GraphQL endpoint with basic error handling."""
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {**_session_headers(), "Content-Type": "application/json",
+               "Accept": "application/json"}
     try:
         resp = requests.post(url, json=payload, headers=headers, timeout=10)
         time.sleep(0.5)  # polite delay

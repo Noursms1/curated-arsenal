@@ -6,6 +6,27 @@ import time
 from urllib.parse import urljoin
 
 import requests
+import os
+
+
+def _session_headers():
+    """The test-account session this run was given, if any.
+
+    A session arrives in the environment, never in the arguments: the runner
+    passes it for a tool that declares it can use one. With none, this is empty
+    and the tool makes the same anonymous request it always did.
+    """
+    out = {}
+    cookie = os.environ.get("ARSENAL_SESSION_COOKIE", "").strip()
+    if cookie:
+        out["Cookie"] = cookie
+    for line in os.environ.get("ARSENAL_SESSION_HEADERS", "").splitlines():
+        name, _, value = line.partition(":")
+        if name.strip() and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
 
 
 TOOL_NAME = "idor_tester"
@@ -14,7 +35,8 @@ VERSION = "1.0"
 
 def safe_get(url, headers=None, params=None):
     try:
-        resp = requests.get(url, headers=headers, params=params, timeout=10)
+        resp = requests.get(url, headers={**_session_headers(), **(headers or {})},
+                            params=params, timeout=10)
         time.sleep(0.5)
         return resp
     except Exception as e:
