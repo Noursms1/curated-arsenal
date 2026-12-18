@@ -1,0 +1,502 @@
+# -*- coding: utf-8 -*-
+"""A test-account session: what lets a tool act as the researcher's own account.
+
+Most findings that matter - IDOR, broken access control, anything behind a
+login - cannot be reached as an anonymous visitor. A session is the material
+that closes that gap, and it is also the most dangerous thing this app can
+hold, so the rules come before the feature:
+
+  * the material is sealed at rest and never appears in readable form in
+    anything durable: not in stdout, stderr, evidence, a finding, a report
+    block, the history document, the export, or a log line;
+  * a session belongs to one program and one host. Another program, or another
+    host, is refused: no fallback, no nearest match;
+  * a program that forbids automated or authenticated testing keeps its
+    sessions unused, and the run says which rule refused it;
+  * the account is one the user owns. A session that does not say so is
+    refused rather than assumed;
+  * what a run records about a session is its label and that the account is the
+    user's, never the material.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+from typing import Any, Dict, Iterable, List, Optional
+
+from engine import access, engagements, program_rules, scope
+
+STORE_KEY_SUFFIX = ":sessions"
+DOC_VERSION = 1
+KEY_ENV = "ARSENAL_SESSION_KEY"
+
+MAX_COOKIES = 40
+MAX_HEADERS = 20
+MAX_MATERIAL_BYTES = 16 * 1024
+MAX_LABEL = 64
+
+REDACTED = "[redacted]"
+
+# A header that would change how the request itself is framed is not session
+# material; sending it would rewrite the request rather than authenticate it.
+FORBIDDEN_HEADERS = frozenset({
+    "host", "content-length", "connection", "transfer-encoding", "cookie",
+})
+
+_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$")
+_COOKIE_NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
+_HEADER_NAME_RE = re.compile(r"^[A-Za-z0-9\-]{1,64}$")
+
+# What a policy says about testing that is not anonymous. A keyword reading is
+# all there is for a program with no profile, so it is reported as a reading
+# and quotes the sentence it stood on, the same way the automation rules do.
+_AUTH_TOPICS = (
+    "authenticated", "logged-in", "logged in", "test account", "test accounts",
+    "your own account", "credentials", "user session",
+)
+_MANUAL_TOPICS = (
+    "manual testing", "tested manually", "manual only", "by hand",
+)
+_PROHIBITIONS = (
+    "not permitted", "not allowed", "prohibited", "forbidden", "do not",
+    "don't", "must not", "may not", "no automated", "no authenticated",
+    "only manual", "manual only", "must be manual",
+)
+
+
+class SessionError(RuntimeError):
+    """A session could not be built, stored or opened."""
+
+
+class SessionRefused(Exception):
+    """This session may not be used for this run, and the reason says why."""
+
+    def __init__(self, reason: str, message: str, detail: Optional[Dict[str, Any]] = None):
+        super().__init__(message)
+        self.reason = reason
+        self.message = message
+        self.detail = detail or {}
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {"reason": self.reason, "message": self.message, **self.detail}
+
+
+# ------------------------------------------------------------------ storage
+def key_from_env(env: Optional[Dict[str, str]] = None) -> bytes:
+    """The sealing key, from the deployment's environment.
+
+    Sessions cannot be stored unsealed, so a deployment without a key stores no
+    sessions and says so rather than writing material to disk in the clear.
+    """
+    source = os.environ if env is None else env
+    raw = str(source.get(KEY_ENV) or "").strip()
+    if not raw:
+        raise SessionError(
+            "no_session_key",
+            "Sessions are sealed with %s, which is not set on this deployment, so "
+            "no session can be stored or opened." % KEY_ENV,
+        )
+    try:
+        key = base64.urlsafe_b64decode(raw.encode("utf-8"))
+    except Exception:  # noqa: BLE001 - a bad key is a configuration error
+        raise SessionError("bad_session_key", "%s is not valid base64." % KEY_ENV)
+    if len(key) != 32:
+        raise SessionError(
+            "bad_session_key",
+            "%s must be 32 bytes, base64-encoded (44 characters)." % KEY_ENV,
+        )
+    return key
+
+
+def store_from_env():
+    """The deployment's store, under a key of its own for sessions."""
+    base = access.state_store_from_env()
+    if getattr(base, "kind", "") == "redis":
+        return access.RedisRestStateStore(
+            base.url, base.token, "%s%s" % (base.prefix, STORE_KEY_SUFFIX)
+        )
+    return access.FileStateStore(base.path + ".sessions.json")
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _fernet(key: bytes):
+    from cryptography.fernet import Fernet
+
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def seal(material: Dict[str, Any], key: bytes) -> str:
+    return _fernet(key).encrypt(json.dumps(material, sort_keys=True).encode("utf-8")).decode("ascii")
+
+
+def unseal(token: str, key: bytes) -> Dict[str, Any]:
+    from cryptography.fernet import InvalidToken
+
+    try:
+        raw = _fernet(key).decrypt(str(token).encode("ascii"))
+    except (InvalidToken, ValueError, TypeError):
+        raise SessionError(
+            "session_unreadable",
+            "This session cannot be opened with the key this deployment holds. It "
+            "was sealed with a different one, so its material is not readable here.",
+        )
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise SessionError("session_unreadable", "This session's sealed material is not readable.")
+
+
+# -------------------------------------------------------------------- model
+def _text(value: Any, field: str, limit: int = 256) -> str:
+    if not isinstance(value, str):
+        raise SessionError("invalid_session", "%s must be a string." % field)
+    text = value.strip()
+    if not text:
+        raise SessionError("invalid_session", "%s is required." % field)
+    if len(text) > limit:
+        raise SessionError("invalid_session", "%s is too long." % field)
+    if "\r" in text or "\n" in text:
+        raise SessionError("invalid_session", "%s must not contain a line break." % field)
+    return text
+
+
+def _pairs(raw: Any, field: str, name_re: re.Pattern, limit: int) -> Dict[str, str]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SessionError("invalid_session", "%s must be an object of name/value pairs." % field)
+    if len(raw) > limit:
+        raise SessionError("invalid_session", "%s holds more than %d entries." % (field, limit))
+    out: Dict[str, str] = {}
+    for name, value in raw.items():
+        key = _text(name, "%s name" % field, 64)
+        if not name_re.match(key):
+            raise SessionError("invalid_session", "%s name %r is not a valid name." % (field, key))
+        out[key] = _text(value, "%s value for %s" % (field, key), 4096)
+    return out
+
+
+def normalise(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """One session, checked, with the material kept separate from its labels."""
+    if not isinstance(payload, dict):
+        raise SessionError("invalid_session", "A session must be an object.")
+    label = _text(payload.get("label"), "label", MAX_LABEL)
+    if not _LABEL_RE.match(label):
+        raise SessionError(
+            "invalid_session",
+            "A session label may contain letters, digits, spaces, dot, dash and "
+            "underscore, and must start with a letter or digit.",
+        )
+    program = engagements.normalise_program(payload.get("program"))
+    host = scope.normalise_host(_text(payload.get("host"), "host", 255))
+    cookies = _pairs(payload.get("cookies"), "cookie", _COOKIE_NAME_RE, MAX_COOKIES)
+    headers = _pairs(payload.get("headers"), "header", _HEADER_NAME_RE, MAX_HEADERS)
+    for name in headers:
+        if name.lower() in FORBIDDEN_HEADERS:
+            raise SessionError(
+                "invalid_session",
+                "%r is not session material: it changes the request rather than "
+                "authenticating it." % name,
+            )
+    if not cookies and not headers:
+        raise SessionError(
+            "invalid_session",
+            "A session needs a cookie, an authorization header, or both.",
+        )
+    if not payload.get("account_owned", False):
+        raise SessionError(
+            "account_not_owned",
+            "A session is only for an account the user owns. This one does not say so.",
+        )
+    size = len(json.dumps({"cookies": cookies, "headers": headers}).encode("utf-8"))
+    if size > MAX_MATERIAL_BYTES:
+        raise SessionError(
+            "invalid_session",
+            "This session's material is larger than %d bytes." % MAX_MATERIAL_BYTES,
+        )
+    return {
+        "label": label,
+        "program": program,
+        "host": host,
+        "cookies": cookies,
+        "headers": headers,
+        "account_owned": True,
+        "created_at": str(payload.get("created_at") or _now()),
+    }
+
+
+def material_of(session: Dict[str, Any]) -> Dict[str, Any]:
+    return {"cookies": dict(session.get("cookies") or {}),
+            "headers": dict(session.get("headers") or {})}
+
+
+def metadata_of(session: Dict[str, Any]) -> Dict[str, Any]:
+    """What may be shown or recorded: the labels, never the material."""
+    return {
+        "label": session.get("label"),
+        "program": session.get("program"),
+        "host": session.get("host"),
+        "account_owned": bool(session.get("account_owned")),
+        "created_at": session.get("created_at"),
+    }
+
+
+class SessionStore:
+    """Sessions, sealed, in the deployment's own state store."""
+
+    def __init__(self, store=None, key: Optional[bytes] = None):
+        self.key = key if key is not None else key_from_env()
+        self.store = store if store is not None else store_from_env()
+
+    def _load(self) -> Dict[str, Any]:
+        try:
+            doc = self.store.load_doc()
+        except access.StateUnavailable as exc:
+            raise SessionError("sessions_unavailable", "Sessions could not be read: %s" % exc)
+        if not isinstance(doc, dict):
+            return {"version": DOC_VERSION, "sessions": {}}
+        doc.setdefault("version", DOC_VERSION)
+        rows = doc.get("sessions")
+        doc["sessions"] = rows if isinstance(rows, dict) else {}
+        return doc
+
+    def _save(self, doc: Dict[str, Any]) -> None:
+        try:
+            self.store.save_doc(doc)
+        except access.StateUnavailable as exc:
+            raise SessionError("sessions_unavailable", "Sessions could not be written: %s" % exc)
+
+    def save(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        session = normalise(payload)
+        doc = self._load()
+        existing = doc["sessions"].get(session["label"])
+        if existing and (existing.get("program") != session["program"]
+                         or existing.get("host") != session["host"]):
+            raise SessionError(
+                "label_in_use",
+                "A session called %r already exists for %s on %s. Pick another label."
+                % (session["label"], existing.get("program"), existing.get("host")),
+            )
+        doc["sessions"][session["label"]] = {
+            **metadata_of(session),
+            "sealed": seal(material_of(session), self.key),
+        }
+        self._save(doc)
+        return metadata_of(session)
+
+    def list(self, program: Optional[str] = None) -> List[Dict[str, Any]]:
+        rows = self._load()["sessions"].values()
+        out = [metadata_of(row) for row in rows
+               if program is None or row.get("program") == program]
+        return sorted(out, key=lambda item: str(item.get("label")))
+
+    def get(self, label: str) -> Optional[Dict[str, Any]]:
+        row = self._load()["sessions"].get(str(label))
+        return metadata_of(row) if row else None
+
+    def open(self, label: str) -> Dict[str, Any]:
+        """The session with its material, for the run that may use it."""
+        row = self._load()["sessions"].get(str(label))
+        if not row:
+            raise SessionRefused(
+                "unknown_session",
+                "No session called %r is stored on this deployment." % label,
+            )
+        opened = dict(metadata_of(row))
+        opened.update(unseal(row.get("sealed"), self.key))
+        return opened
+
+    def delete(self, label: str) -> bool:
+        doc = self._load()
+        if str(label) not in doc["sessions"]:
+            return False
+        doc["sessions"].pop(str(label))
+        self._save(doc)
+        return True
+
+
+# --------------------------------------------------------------- redaction
+def secrets_of(session: Dict[str, Any]) -> List[str]:
+    """Every string that must never be read back, longest first.
+
+    The bare value, the pair as it would appear in a request, and the
+    percent-encoded form are all covered, because a tool that echoes a header
+    usually echoes the whole line.
+    """
+    from urllib.parse import quote
+
+    found = set()
+    for name, value in (session.get("cookies") or {}).items():
+        for item in (value, "%s=%s" % (name, value), quote(str(value))):
+            if item and len(item) >= 4:
+                found.add(item)
+    for name, value in (session.get("headers") or {}).items():
+        parts = str(value).split()
+        # "Bearer <token>": a tool that echoes the credential often echoes the
+        # token alone, so the token is a secret in its own right.
+        token = parts[-1] if len(parts) > 1 else ""
+        for item in (value, "%s: %s" % (name, value), quote(str(value)), token):
+            if item and len(item) >= 4:
+                found.add(item)
+    return sorted(found, key=len, reverse=True)
+
+
+def scrub(text: Any, secrets: Iterable[str]) -> Any:
+    if not isinstance(text, str) or not text:
+        return text
+    out = text
+    for secret in secrets or ():
+        if secret and secret in out:
+            out = out.replace(secret, REDACTED)
+    return out
+
+
+def scrub_document(value: Any, secrets: Iterable[str]) -> Any:
+    """The same redaction, through a whole result: strings anywhere in it."""
+    secrets = list(secrets or ())
+    if not secrets:
+        return value
+    if isinstance(value, str):
+        return scrub(value, secrets)
+    if isinstance(value, list):
+        return [scrub_document(item, secrets) for item in value]
+    if isinstance(value, dict):
+        return {key: scrub_document(item, secrets) for key, item in value.items()}
+    return value
+
+
+# ---------------------------------------------------------------- refusals
+def authenticated_verdict(policy: Optional[str]) -> Dict[str, Any]:
+    """What a policy says about testing that is not anonymous.
+
+    A keyword reading, reported as one: the sentence it stood on is quoted so a
+    refusal can be checked rather than trusted.
+    """
+    if not isinstance(policy, str) or not policy.strip():
+        return {"status": "unknown", "sentence": None,
+                "message": "No policy text to read."}
+    sentences = [item.strip() for item in re.split(r"(?<=[.!?])\s+|\n+", policy) if item.strip()]
+    for sentence in sentences:
+        low = sentence.lower()
+        prohibitions = [word for word in _PROHIBITIONS if word in low]
+        if not prohibitions:
+            continue
+        if any(topic in low for topic in _AUTH_TOPICS):
+            return {"status": "blocked", "sentence": sentence,
+                    "message": "The program's policy says: %s" % sentence}
+        if any(topic in low for topic in _MANUAL_TOPICS):
+            return {"status": "blocked", "sentence": sentence,
+                    "message": "The program's policy says: %s" % sentence}
+    return {"status": "allowed", "sentence": None,
+            "message": "The policy text does not prohibit authenticated testing."}
+
+
+def check_use(session: Dict[str, Any], *, program: Optional[str], host: Optional[str],
+              policy: Optional[str] = None, profile: Optional[Dict[str, Any]] = None,
+              rules: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Whether this session may be used for this program and host.
+
+    Raises SessionRefused with the reason. There is no fallback: a session for
+    one program is not used on another, and a session for one host is not used
+    on another host of the same program.
+    """
+    wanted = str(session.get("program") or "")
+    if not program or engagements.normalise_program(program) != wanted:
+        raise SessionRefused(
+            "program_mismatch",
+            "That session belongs to %s, so it cannot be used on %s."
+            % (wanted or "no program", program or "no program"),
+            {"session_program": wanted, "program": program},
+        )
+    try:
+        wanted_host = scope.normalise_host(str(host or ""))
+    except Exception:  # noqa: BLE001 - a bad host is a refusal, not a crash
+        raise SessionRefused("host_mismatch", "The target is not a host this session can be used on.")
+    if wanted_host != str(session.get("host") or ""):
+        raise SessionRefused(
+            "host_mismatch",
+            "That session belongs to %s, so it cannot be used on %s."
+            % (session.get("host"), wanted_host),
+            {"session_host": session.get("host"), "host": wanted_host},
+        )
+    verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED,
+                                  rules=rules, profile=profile, handle=wanted)
+    if verdict.get("status") == "blocked":
+        raise SessionRefused(
+            "program_prohibits",
+            verdict.get("message") or "This program does not allow automated testing.",
+            {"decided_by": verdict.get("decided_by"), "profile": verdict.get("profile")},
+        )
+    reading = authenticated_verdict(policy)
+    if reading["status"] == "blocked":
+        raise SessionRefused(
+            "authenticated_prohibited", reading["message"],
+            {"sentence": reading["sentence"], "decided_by": "rules"},
+        )
+    return {
+        "label": session.get("label"),
+        "program": wanted,
+        "host": session.get("host"),
+        "account_owned": bool(session.get("account_owned")),
+        "automation_posture": verdict.get("status"),
+        "automation_decided_by": verdict.get("decided_by"),
+    }
+
+
+# ------------------------------------------------- what a tool may receive
+SESSION_ENV_COOKIE = "ARSENAL_SESSION_COOKIE"
+SESSION_ENV_HEADERS = "ARSENAL_SESSION_HEADERS"
+
+
+def tool_accepts(tool: Optional[Dict[str, Any]]) -> bool:
+    """Whether this tool declares that it can take session headers.
+
+    Nothing is guessed: a tool that does not say so is marked as unable to use
+    a session, so a run never looks authenticated when it was not.
+    """
+    if not isinstance(tool, dict):
+        return False
+    declared = tool.get("session_headers")
+    return bool(declared) and bool(tool.get("accepts_session", True))
+
+
+def header_env(session: Dict[str, Any]) -> Dict[str, str]:
+    """The material as environment for a tool that declared it takes it.
+
+    Environment is passed to the child process only; it is never logged and the
+    runner's result carries stdout and stderr, which are scrubbed.
+    """
+    cookies = "; ".join("%s=%s" % (name, value)
+                        for name, value in (session.get("cookies") or {}).items())
+    headers = "\n".join("%s: %s" % (name, value)
+                        for name, value in (session.get("headers") or {}).items())
+    env: Dict[str, str] = {}
+    if cookies:
+        env[SESSION_ENV_COOKIE] = cookies
+    if headers:
+        env[SESSION_ENV_HEADERS] = headers
+    return env
+
+
+def run_note(session: Optional[Dict[str, Any]], *, used: bool,
+             reason: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """What a run records about a session: its label, and nothing usable."""
+    if not session:
+        return None
+    note = {
+        "label": session.get("label"),
+        "program": session.get("program"),
+        "host": session.get("host"),
+        "account_owned": bool(session.get("account_owned")),
+        "used": bool(used),
+    }
+    if reason:
+        note["reason"] = reason
+    return note

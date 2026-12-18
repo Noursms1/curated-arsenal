@@ -51,6 +51,7 @@ ERROR_CODES = (
     "unauthorized",
     "not_configured",
     "scope_denied",
+    "session_refused",
     "rate_limited",
     "tool_not_found",
     "tool_file_missing",

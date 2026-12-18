@@ -91,7 +91,8 @@ def make_run(*, program: Optional[str], target: str, route: str,
              tools: Optional[Iterable[Dict[str, Any]]] = None,
              at: str, scope: Optional[Dict[str, Any]] = None,
              status: str = "ok",
-             route_checks: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+             route_checks: Optional[Dict[str, Any]] = None,
+             session: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append."""
     found = sort_findings(findings or [])
     entry = {
@@ -109,6 +110,17 @@ def make_run(*, program: Optional[str], target: str, route: str,
     summary = route_summary(route_checks)
     if summary is not None:
         entry["route_checks"] = summary
+    # A session is recorded by label and by the fact that the account is the
+    # user's own. Its material never reaches this document.
+    if session:
+        entry["session"] = {
+            "label": session.get("label"),
+            "program": session.get("program"),
+            "host": session.get("host"),
+            "account_owned": bool(session.get("account_owned")),
+            "used": bool(session.get("used")),
+            **({"reason": session["reason"]} if session.get("reason") else {}),
+        }
     return entry
 
 

@@ -28,7 +28,8 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
 from engine import (audit, contract, failures, findings as findings_model, history,
-                    program_rules, recon, runner, scan_planner, validation)
+                    program_profiles, program_rules, recon, runner, scan_planner,
+                    sessions, validation)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -464,7 +465,8 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
 
 
 def _run_one(
-    tool: Dict[str, Any], argv: List[str], hackerone_handle: Optional[str] = None
+    tool: Dict[str, Any], argv: List[str], hackerone_handle: Optional[str] = None,
+    extra_env: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     try:
         script = registry().script_path(tool)
@@ -476,7 +478,8 @@ def _run_one(
             "stdout": "",
             "stderr": "",
         }
-    return runner.run_tool(script, argv, hackerone_handle=hackerone_handle)
+    return runner.run_tool(script, argv, hackerone_handle=hackerone_handle,
+                           extra_env=extra_env)
 
 
 def history_book():
@@ -508,6 +511,61 @@ def _memo_lookup(lookup: Any) -> Any:
         return cache[key]
 
     return memo
+
+
+def _session_store() -> "sessions.SessionStore":
+    try:
+        return sessions.SessionStore()
+    except sessions.SessionError as exc:
+        raise ApiDenied("session_unavailable", str(exc), 503, {"reason": "no_session_key"})
+
+
+def _attach_session(call, body: Dict[str, Any], target: Optional[str],
+                    tool: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """Open the session this run names, or refuse the run.
+
+    A session is only used where it belongs: the program and the host it was
+    stored for, under a program whose rules allow it. What a tool that cannot
+    take headers gets is a run marked as unable to use it, never a run that
+    looks authenticated and was not.
+    """
+    label = str(body.get("session") or "").strip()
+    if not label:
+        return None
+    store = _session_store()
+    program = call.authorization.program if call.authorization else body.get("program")
+    try:
+        session = store.open(label)
+        verdict = sessions.check_use(
+            session, program=program, host=target,
+            policy=body.get("policy"),
+            profile=program_profiles.get_profile(program) if program else None,
+        )
+    except sessions.SessionRefused as refused:
+        raise ApiDenied("session_refused", refused.message, 403, refused.as_dict())
+    call.fields["session_secrets"] = sessions.secrets_of(session)
+    if tool is not None and not sessions.tool_accepts(tool):
+        note = sessions.run_note(verdict, used=False, reason="tool_cannot_use_session")
+        call.fields["session"] = note
+        call.fields["session_note"] = (
+            "%s does not declare that it can take session headers, so it ran "
+            "without the session." % (tool.get("name") or tool.get("id") or "this tool")
+        )
+        return note
+    call.fields["session"] = sessions.run_note(verdict, used=True)
+    call.fields["session_material"] = session
+    return call.fields["session"]
+
+
+def _session_secrets(call) -> List[str]:
+    return list((call.fields or {}).get("session_secrets") or [])
+
+
+def _session_env(call, tool: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
+    material = (call.fields or {}).get("session_material")
+    if not material or not sessions.tool_accepts(tool):
+        return None
+    return sessions.header_env(material)
 
 
 def _policy_for_run(call) -> Optional[Dict[str, Any]]:
@@ -551,6 +609,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
         entry = book.record(
             policy=policy,
             skip_if_empty=skip_if_empty,
+            session=(call.fields or {}).get("session"),
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
@@ -757,12 +816,19 @@ def api_run_tool(tool_id: str):
             )
 
     handle = _hackerone_handle(body)
-    result = _run_one(tool, argv, handle)
+    _attach_session(call, body, targets[0] if targets else None, tool)
+    result = _run_one(tool, argv, handle, extra_env=_session_env(call, tool))
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else None,
         asset=_scope_asset(call), scan_id=call.scan_id,
     )
+    if call.fields.get("session"):
+        payload["session"] = dict(call.fields["session"])
+        if call.fields.get("session_note"):
+            payload["session_note"] = call.fields["session_note"]
+    # Nothing the session carried may come back out in readable form.
+    payload = sessions.scrub_document(payload, _session_secrets(call))
     # A single tool run produces findings that have to be validated and has to
     # be visible in the target's history, so it keeps a run record like a smart
     # scan does. A run with no target and no findings says nothing about any
@@ -1412,6 +1478,7 @@ def api_smart_scan():
             {"detected_type": target_type},
         )
     handle = _hackerone_handle(body)
+    _attach_session(call, body, target)
     results = []
     for plan in plans:
         tool = plan["tool"]
@@ -1430,7 +1497,10 @@ def api_smart_scan():
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
           "status": item.get("status")} for item in results],
     )
-    decorated = _decorate_result({"findings": collected, "results": results}, "the scan")
+    decorated = sessions.scrub_document(
+        _decorate_result({"findings": collected, "results": results}, "the scan"),
+        _session_secrets(call))
+    collected = decorated.get("findings") or collected
     return call.respond(
         result={
             "target": target,
@@ -1444,6 +1514,8 @@ def api_smart_scan():
             "stdout_lines": decorated["stdout_lines"],
             "stderr_lines": decorated["stderr_lines"],
             "run_id": run_id,
+            "session": dict(call.fields["session"]) if call.fields.get("session") else None,
+            "session_note": call.fields.get("session_note"),
             "tools_run": len(results),
             "checks_not_run": sum(
                 1 for item in results if item.get("status") == "not_checked"
