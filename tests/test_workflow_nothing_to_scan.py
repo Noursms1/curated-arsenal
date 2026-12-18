@@ -250,3 +250,87 @@ def test_the_chain_findings_survive_the_merge(client, auth, monkeypatch):
     found = response.get_json()["result"]["findings"]
     assert [item["id"] for item in found] == ["f_0123456789ab"]
     assert found[0]["fingerprint"] == chain_finding["fingerprint"]
+
+
+def test_the_workflow_keeps_a_run_in_the_history(client, auth, monkeypatch):
+    """Smart scans and single tool runs are in the history. A workflow run has
+    to be there too, with the chain and the scans it actually used."""
+    from app import runner
+
+    monkeypatch.setattr(
+        runner,
+        "run_tool",
+        lambda *a, **k: {
+            "status": "ok",
+            "exit_code": 0,
+            "stdout": "{}",
+            "stderr": "",
+            "duration_ms": 1,
+        },
+    )
+    patch_recon_run(
+        monkeypatch,
+        recon_report(
+            target=SCOPE_HOST,
+            apex="wild.test",
+            hosts=["a.wild.test"],
+            resolved=["a.wild.test"],
+            live=["a.wild.test"],
+            sentence="one host",
+        ),
+    )
+
+    run = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert run.status_code == 200, run.get_data(as_text=True)
+
+    response = client.get(
+        "/api/history/target",
+        query_string={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    recorded = response.get_json()["result"]["run"]
+    assert recorded["route"] == "workflow"
+    assert recorded["status"] == "ok"
+    tools = recorded["tools"]
+    assert tools[0]["id"] == "recon"
+    assert tools[0]["status"] == "ok"
+    assert len(tools) == 2
+
+
+def test_a_workflow_that_scanned_nothing_is_recorded_as_not_checked(client, auth, monkeypatch):
+    """The history must not turn "nothing was scanned" into a clean run.
+
+    The step here is blocked rather than empty: no provider answered, so the
+    chain entry is not_checked too. An empty step would record the chain as ok
+    (it asked and there was nothing) with the run still not_checked, which is
+    the distinction the states exist for.
+    """
+    _nothing_found(
+        monkeypatch,
+        state="blocked",
+        sources=recon_outcomes(("crt", "crt.sh", "blocked", "HTTP 502", 0)),
+        sentence="crt.sh refused to answer. Nothing was checked.",
+    )
+
+    run = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert run.status_code == 200, run.get_data(as_text=True)
+
+    response = client.get(
+        "/api/history/target",
+        query_string={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    recorded = response.get_json()["result"]["run"]
+    assert recorded["route"] == "workflow"
+    assert recorded["status"] == "not_checked"
+    assert recorded["tools"][0]["id"] == "recon"
+    assert recorded["tools"][0]["status"] == "not_checked"

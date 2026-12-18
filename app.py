@@ -943,6 +943,37 @@ def _workflow_findings(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> L
     return findings_model.sort_findings(findings_model.dedupe(found))
 
 
+def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """What the workflow actually used, for the run history.
+
+    The chain is one entry of its own: it is not a registry tool, but it is the
+    thing that did the work in step 1, and a history that listed only the scans
+    would say the run started with a scanner. Its status uses the same words a
+    tool payload uses, so "not_checked" here means what it means everywhere
+    else: nothing was actually checked.
+    """
+    step = (report.get("steps") or {}).get("subdomains") or {}
+    state = step.get("state")
+    if step.get("partial"):
+        chain_status = "partial"
+    elif state in ("answered", "empty"):
+        chain_status = "ok"
+    else:
+        chain_status = "not_checked"
+    tools: List[Dict[str, Any]] = [
+        {"id": recon.RECON_TOOL_ID, "version": recon.RECON_TOOL_VERSION, "status": chain_status}
+    ]
+    for scan in scans or []:
+        tools.append(
+            {
+                "id": scan.get("tool_id"),
+                "version": scan.get("tool_version"),
+                "status": scan.get("status"),
+            }
+        )
+    return tools
+
+
 @app.route("/api/workflow/recon", methods=["POST"])
 @tool_route(engagements, keys, access)
 def api_workflow_recon():
@@ -1008,6 +1039,8 @@ def api_workflow_recon():
 
     live = _live_hosts(report)
     scanner = _group_canonical("web_scanning")
+    scans: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
 
     if not live:
         result["state"] = "nothing_to_scan"
@@ -1016,44 +1049,48 @@ def api_workflow_recon():
             "No check ran on any host, and this is not a clean result."
             % (report.get("apex") or target, step.get("sentence") or "")
         ).strip()
-        result["findings"] = _workflow_findings(report, [])
         _record(call, scanner, target, "not_checked", 200, handle)
-        return call.respond(result=result, extra={"hackerone_handle": handle})
-
-    if scanner is None:
+    elif scanner is None:
         result["state"] = "nothing_to_scan"
         result["message"] = (
             "%d host(s) resolved, but no web scanner is registered, so nothing was "
             "scanned. This is not a clean result." % len(live)
         )
-        result["findings"] = _workflow_findings(report, [])
         _record(call, None, target, "not_checked", 200, handle)
-        return call.respond(result=result, extra={"hackerone_handle": handle})
+    else:
+        call.tool_id = scanner.get("id")
+        call.tool_version = registry().version_of(scanner)
+        for host in live:
+            try:
+                call.authorize(program, host, _declared_entry(body), lookup, allow_attested, strict)
+            except ApiDenied as denied:
+                skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
+                continue
+            run = _run_one(scanner, [host], handle)
+            _record(call, scanner, host, run.get("status", "ok"), 200, handle)
+            scans.append(_tool_payload(scanner, run, target=host, asset=asset))
+        result["step2_scans"] = scans
+        if skipped:
+            result["step2_skipped_out_of_scope"] = skipped
+        if not scans:
+            result["state"] = "nothing_to_scan"
+            result["message"] = (
+                "The chain found %d host(s) and every one of them is outside %s's scope, "
+                "so nothing was scanned. This is not a clean result." % (len(live), program)
+            )
 
-    call.tool_id = scanner.get("id")
-    call.tool_version = registry().version_of(scanner)
-    scans: List[Dict[str, Any]] = []
-    skipped: List[Dict[str, Any]] = []
-    for host in live:
-        try:
-            call.authorize(program, host, _declared_entry(body), lookup, allow_attested, strict)
-        except ApiDenied as denied:
-            skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
-            continue
-        run = _run_one(scanner, [host], handle)
-        _record(call, scanner, host, run.get("status", "ok"), 200, handle)
-        scans.append(_tool_payload(scanner, run, target=host, asset=asset))
-
-    result["step2_scans"] = scans
-    if skipped:
-        result["step2_skipped_out_of_scope"] = skipped
-    if not scans:
-        result["state"] = "nothing_to_scan"
-        result["message"] = (
-            "The chain found %d host(s) and every one of them is outside %s's scope, so "
-            "nothing was scanned. This is not a clean result." % (len(live), program)
-        )
     result["findings"] = _workflow_findings(report, scans)
+    # Kept for the target's history, so this run can be compared with the next
+    # one on the same target. The helper swallows a storage failure: losing the
+    # history must not lose the result the caller is waiting for.
+    _record_history(
+        call,
+        target,
+        "workflow",
+        result["findings"],
+        _history_tools(report, scans),
+        status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
+    )
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
 
