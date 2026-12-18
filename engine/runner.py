@@ -64,7 +64,9 @@ def work_dir() -> str:
     return path
 
 
-WINDOWS_PATH_RE = re.compile(r"^[A-Za-z]:[\\/]")
+# A drive letter with or without a separator ("C:\x", "C:x") and a UNC share
+# in either slash direction ("\\server\share", "//server/share").
+WINDOWS_PATH_RE = re.compile(r"^[A-Za-z]:")
 
 
 def _looks_like_path(token: str) -> bool:
@@ -82,7 +84,7 @@ def _looks_like_path(token: str) -> bool:
         return True
     if WINDOWS_PATH_RE.match(token):
         return True
-    if token.startswith("\\\\"):
+    if token.startswith("\\\\") or token.startswith("//"):
         return True
     return False
 
@@ -180,6 +182,29 @@ WINDOWS_PLATFORM_ENV = (
 )
 
 
+def _is_windows() -> bool:
+    """Read through a function so a test can exercise the Windows branch."""
+    return os.name == "nt"
+
+
+def _child_path(windows: bool) -> str:
+    """The PATH a child gets: the platform's own on Windows, a fixed one elsewhere.
+
+    The POSIX string is useless to a Windows interpreter looking for python and
+    its DLLs. The parent's PATH is used there instead, and PATH is not a secret;
+    every other server variable is still dropped.
+    """
+    if not windows:
+        return "/usr/local/bin:/usr/bin:/bin"
+    inherited = os.environ.get("PATH", "")
+    if inherited:
+        return inherited
+    root = os.environ.get("SYSTEMROOT") or os.environ.get("WINDIR") or "C:\\Windows"
+    return os.pathsep.join(
+        [os.path.join(root, "System32"), root, os.path.join(root, "System32", "Wbem")]
+    )
+
+
 def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """A minimal environment. Nothing from the server's env is inherited.
 
@@ -188,9 +213,9 @@ def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str,
     variables a child interpreter needs to start at all, which is why they are
     copied by name rather than the whole environment being passed through.
     """
-    windows = os.name == "nt"
+    windows = _is_windows()
     env = {
-        "PATH": os.environ.get("PATH", "") if windows else "/usr/local/bin:/usr/bin:/bin",
+        "PATH": _child_path(windows),
         "HOME": sandbox,
         "TMPDIR": sandbox,
         "TEMP": sandbox,

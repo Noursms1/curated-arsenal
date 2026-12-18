@@ -183,9 +183,24 @@ def test_cache_is_per_account(monkeypatch):
 
 
 def test_cache_expires():
-    cache = ScopeCache(seconds=0)
+    """The clock is injected: a zero-second TTL is a race, not a test.
+
+    With seconds=0 the entry expires only if time has advanced since the write,
+    and a platform whose clock ticks coarsely can leave the two readings equal,
+    which made this fail on Windows and pass on Linux.
+    """
+    now = [100.0]
+    cache = ScopeCache(seconds=60, clock=lambda: now[0])
     scope = ProgramScope(program="p", assets=[])
     cache.set("k", scope)
+    assert cache.get("k") is scope
+
+    now[0] += 59.0
+    assert cache.get("k") is scope
+
+    now[0] += 2.0
+    assert cache.get("k") is None
+    # and it stays gone
     assert cache.get("k") is None
 
 

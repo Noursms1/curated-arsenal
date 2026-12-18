@@ -19,7 +19,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from . import contract
@@ -183,9 +183,17 @@ def _resource_attributes(payload: Any) -> Dict[str, Any]:
 class ScopeCache:
     """A tiny TTL cache, keyed by account and program."""
 
-    def __init__(self, seconds: Optional[int] = None, max_entries: int = MAX_CACHE_ENTRIES):
+    def __init__(
+        self,
+        seconds: Optional[int] = None,
+        max_entries: int = MAX_CACHE_ENTRIES,
+        clock: Optional[Callable[[], float]] = None,
+    ):
         self.seconds = cache_seconds() if seconds is None else seconds
         self.max_entries = max_entries
+        # Injected so a test can move time instead of racing it: a zero-second
+        # TTL is a coin flip on a platform whose clock ticks coarsely.
+        self._clock = clock or time.monotonic
         self._entries: Dict[str, Tuple[float, ProgramScope]] = {}
         self._lock = threading.Lock()
 
@@ -195,7 +203,7 @@ class ScopeCache:
             if entry is None:
                 return None
             stored_at, scope = entry
-            if time.monotonic() - stored_at > self.seconds:
+            if self._clock() - stored_at > self.seconds:
                 self._entries.pop(key, None)
                 return None
             return scope
@@ -204,7 +212,7 @@ class ScopeCache:
         with self._lock:
             if len(self._entries) >= self.max_entries:
                 self._entries.clear()
-            self._entries[key] = (time.monotonic(), scope)
+            self._entries[key] = (self._clock(), scope)
 
     def clear(self) -> None:
         with self._lock:

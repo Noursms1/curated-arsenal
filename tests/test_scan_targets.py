@@ -143,3 +143,63 @@ def test_the_app_carries_the_tools_own_failed_state(client):
             {"status": "ok", "stdout": json.dumps({"status": "success", "error": None}), "stderr": ""},
         )
         assert payload["status"] == "ok"
+
+
+# ------------------------------------------------------- platform portability
+@pytest.mark.parametrize(
+    "token,expected",
+    [
+        # POSIX
+        ("/etc/passwd", True),
+        ("./relative", True),
+        ("../up", True),
+        ("~/home", True),
+        # Windows: drive letter with a separator, drive-relative, UNC in both
+        # slash directions. All four have to be checked against the sandbox.
+        ("C:\\Users\\nour\\a.py", True),
+        ("C:temp\\a.py", True),
+        ("\\\\server\\share\\a.py", True),
+        ("//server/share/a.py", True),
+        # a target, not a path
+        ("x.ai", False),
+        ("api.example.com", False),
+        ("192.0.2.10", False),
+    ],
+)
+def test_every_path_spelling_is_recognised(token, expected):
+    from engine import runner
+
+    assert runner._looks_like_path(token) is expected
+
+
+def test_a_windows_child_gets_a_windows_path(monkeypatch):
+    """The POSIX PATH is useless to a Windows interpreter looking for python."""
+    from engine import runner
+
+    monkeypatch.setattr(runner, "_is_windows", lambda: True)
+    monkeypatch.setenv("PATH", r"C:\Windows\System32;C:\Python310")
+    monkeypatch.setenv("SYSTEMROOT", r"C:\Windows")
+    monkeypatch.setenv("ARSENAL_API_KEY", "server-secret-value-0123456789")
+
+    env = runner.build_env("/sandbox")
+    assert env["PATH"] == r"C:\Windows\System32;C:\Python310"
+    assert env["SYSTEMROOT"] == r"C:\Windows"
+    # the scrubbing still holds: nothing secret, and only allowlisted names
+    assert "ARSENAL_API_KEY" not in env
+    assert all("server-secret" not in value for value in env.values())
+    assert set(env) <= set(runner.WINDOWS_PLATFORM_ENV) | {
+        "PATH", "HOME", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL",
+        "PYTHONIOENCODING", "PYTHONDONTWRITEBYTECODE", "NO_COLOR", "PYTHONPATH",
+    }
+
+
+def test_a_windows_child_with_no_inherited_path_still_has_one(monkeypatch):
+    from engine import runner
+
+    monkeypatch.setattr(runner, "_is_windows", lambda: True)
+    monkeypatch.delenv("PATH", raising=False)
+    monkeypatch.setenv("SYSTEMROOT", r"C:\Windows")
+    env = runner.build_env("/sandbox")
+    assert env["PATH"]
+    assert "System32" in env["PATH"]
+    assert "/usr/local/bin" not in env["PATH"]
