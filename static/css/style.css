@@ -10,7 +10,7 @@ main { max-width: 1400px; margin: 20px auto; padding: 0 20px; }
 .workflow-box { background: var(--card-bg); border: 1px solid var(--accent); border-radius: 8px; padding: 15px; max-width: 600px; margin: 20px auto; text-align: left; }
 .workflow-box h3 { margin: 0 0 10px 0; color: var(--accent); }
 .workflow-input { display: flex; gap: 10px; margin-top: 10px; }
-#wfTarget, #smartTarget { flex: 1; padding: 10px; background: #000; border: 1px solid var(--border); color: white; border-radius: 4px; }
+#wfTarget, #smartTarget, #historyTarget { flex: 1; padding: 10px; background: #000; border: 1px solid var(--border); color: white; border-radius: 4px; }
 #wfBtn, #smartBtn { background: var(--accent); color: #000; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; }
 .wf-output { background: #000; padding: 10px; border-radius: 4px; font-size: 12px; margin-top: 10px; max-height: 200px; overflow-y: auto; color: #00ff00; }
 
@@ -273,3 +273,21 @@ pre { margin: 0; border-radius: 8px; }
 .copy-btn { background: var(--accent); color: #000; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; }
 .copy-btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
 .copy-btn:hover { opacity: .85; }
+
+/* Run history: the runs a target has, and what changed since the last one. */
+.history { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.history-summary { font-size: 12px; color: #8b949e; margin: 0; }
+.history-diff { display: flex; flex-direction: column; gap: 8px; }
+.history-diff-group { border-left: 3px solid var(--border); padding: 6px 10px; background: #000; border-radius: 4px; }
+.history-diff-group.is-new { border-left-color: #f85149; }
+.history-diff-group.is-gone { border-left-color: #2ea043; }
+.history-diff-group.is-same { border-left-color: #30363d; }
+.history-diff-group h5 { margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #8b949e; }
+.history-diff-list { margin: 0; padding-left: 18px; font-size: 12px; color: #c9d1d9; }
+.history-diff-list li { margin: 2px 0; }
+.history-none { font-size: 12px; color: #8b949e; margin: 0; }
+.history-runs { display: flex; flex-direction: column; gap: 6px; }
+.history-row { display: flex; align-items: center; gap: 12px; font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; background: #000; }
+.history-when { color: #c9d1d9; }
+.history-route { color: #8b949e; }
+.history-count { color: #e3b341; margin-left: auto; }

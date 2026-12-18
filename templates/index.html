@@ -40,6 +40,17 @@
             <pre id="suggest-output" class="wf-output" style="display:none; color: #00ffcc; max-height: 400px; margin-top: 10px;"></pre>
         </div>
 
+        <!-- Run History -->
+        <div class="workflow-box" style="border-color: #58a6ff; margin-top: 15px;">
+            <h3 style="color: #58a6ff;">🕘 Run History</h3>
+            <p style="font-size:12px; color:#8b949e;">Every run is kept. Load a target to see its runs and what changed since the last one.</p>
+            <div class="workflow-input">
+                <input type="text" id="historyTarget" placeholder="Target (e.g. api.slack.com)">
+                <button onclick="loadHistory()" id="historyBtn" style="background: #58a6ff; color: #000;">Load history</button>
+            </div>
+            <div id="historyMount" class="history" style="display:none;"></div>
+        </div>
+
         <!-- Search & Filters -->
         <div class="search-container">
             <input type="text" id="searchInput" placeholder="🔍 Search tools..." onkeyup="filterTools()">
@@ -282,6 +293,123 @@
             mount.style.display = "block";
         }
 
+        /* A target's history: its runs, and what changed between the last two.
+         * Same rule as the finding cards: every string came from a run, so it
+         * goes in as text, never as markup. */
+        function historyRow(run) {
+            const row = el("div", "history-row");
+            const counts = run.counts || {};
+            row.appendChild(el("span", "history-when", run.at || ""));
+            row.appendChild(el("span", "history-route", run.route || ""));
+            const total = counts.total === undefined ? 0 : counts.total;
+            row.appendChild(el("span", "history-count",
+                total + (total === 1 ? " finding" : " findings")));
+            const button = el("button", "copy-btn ghost", "Export report");
+            button.type = "button";
+            button.addEventListener("click", function () { exportRun(run.run_id, button); });
+            row.appendChild(button);
+            return row;
+        }
+
+        function diffGroup(title, items, className) {
+            const group = el("div", "history-diff-group " + className);
+            group.appendChild(el("h5", "", title + " (" + items.length + ")"));
+            if (!items.length) {
+                group.appendChild(el("p", "history-none", "none"));
+                return group;
+            }
+            const list = el("ul", "history-diff-list");
+            items.slice(0, 8).forEach(function (finding) {
+                list.appendChild(el("li", "", (finding.severity ? finding.severity + ": " : "") +
+                    (finding.title || "finding")));
+            });
+            if (items.length > 8) {
+                list.appendChild(el("li", "history-none", "+" + (items.length - 8) + " more"));
+            }
+            group.appendChild(list);
+            return group;
+        }
+
+        function renderHistory(mount, data) {
+            mount.innerText = "";
+            mount.style.display = "block";
+            const run = data.run;
+            if (!run) {
+                mount.appendChild(el("p", "findings-none",
+                    "No runs kept for " + (data.target || "this target") +
+                    " yet. Run a scan and it will be here."));
+                return;
+            }
+            const counts = run.counts || {};
+            mount.appendChild(el("p", "history-summary",
+                "Last run " + (run.at || "") + " · " + (run.route || "") + " · " +
+                (counts.total === undefined ? 0 : counts.total) + " findings"));
+            const delta = data.diff || {};
+            const changes = el("div", "history-diff");
+            if (delta.has_previous) {
+                changes.appendChild(diffGroup("New since the last run", delta.new || [], "is-new"));
+                changes.appendChild(diffGroup("Gone since the last run", delta.gone || [], "is-gone"));
+                changes.appendChild(diffGroup("Unchanged", delta.unchanged || [], "is-same"));
+            } else {
+                changes.appendChild(el("p", "history-none",
+                    "This is the first kept run for this target, so there is nothing to compare it with yet."));
+            }
+            mount.appendChild(changes);
+            const list = el("div", "history-runs");
+            (data.history || []).forEach(function (item) { list.appendChild(historyRow(item)); });
+            mount.appendChild(list);
+        }
+
+        async function loadHistory() {
+            const target = document.getElementById('historyTarget').value.trim();
+            const program = workflowProgram();
+            const mount = document.getElementById('historyMount');
+            const btn = document.getElementById('historyBtn');
+            if (!target) return alert("Enter a target!");
+            btn.disabled = true; btn.innerText = "Loading...";
+            mount.style.display = "block"; mount.innerText = "Loading history...";
+            try {
+                const query = "?program=" + encodeURIComponent(program || "") +
+                    "&target=" + encodeURIComponent(target);
+                const res = await arsenal.fetch("/api/history/target" + query);
+                if (!res.ok) {
+                    mount.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
+                } else {
+                    renderHistory(mount, res.data.result || {});
+                }
+            } catch (e) {
+                mount.innerText = "Error: " + e.message;
+            }
+            btn.disabled = false; btn.innerText = "Load history";
+        }
+
+        async function exportRun(runId, button) {
+            const original = button.innerText;
+            button.disabled = true; button.innerText = "Exporting...";
+            try {
+                const res = await arsenal.fetch("/api/history/run/" + encodeURIComponent(runId) + "/export");
+                if (!res.ok) {
+                    button.innerText = "Export failed";
+                    setTimeout(function () { button.innerText = original; button.disabled = false; }, 1500);
+                    return;
+                }
+                const documentText = (res.data.result || {}).document || "";
+                const blob = new Blob([documentText], { type: "text/markdown" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = runId + ".md";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+                button.innerText = "Exported";
+            } catch (e) {
+                button.innerText = "Export failed";
+            }
+            setTimeout(function () { button.innerText = original; button.disabled = false; }, 1500);
+        }
+
         document.addEventListener('arsenal:program', function () {
             clearWorkflowOutputs();
             paintWorkflowProgram();
@@ -354,6 +482,8 @@
                     return;
                 }
                 const data = res.data.result || {};
+                const historyField = document.getElementById('historyTarget');
+                if (historyField && data.target) { historyField.value = data.target; }
                 renderFindings('smartFindings', data.findings || [],
                     "No findings: the tools ran and reported nothing to submit.");
                 {
