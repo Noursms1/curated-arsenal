@@ -54,6 +54,28 @@ reader, cannot be exercised at all without leaving the machine; those are the
 `needs_network` entries, and the status says so rather than pretending the run
 was contained.
 
+## A status is a measurement under a budget
+
+Every status above was earned inside a wall-clock budget: `TOOL_TIMEOUT` in
+`scripts/verify_tools.py`, 40 seconds, with four tools running at once. A budget
+is a real part of the measurement, and a budget tight enough to flake makes a
+green run untrustworthy in the same way a false clean result does. That is not
+theoretical: at 25 seconds and a pool of eight, a tool that waits on its own
+retry loop missed the budget on one run and passed in isolation and on the next
+two.
+
+So the harness now distinguishes the two things a miss can mean. A tool that
+exceeds the budget under the pool is re-run once with the machine to itself. If it
+finishes alone, the isolated run is the one recorded and the evidence line says
+the earlier miss was contention. If it does not, it is recorded `broken` with
+"did not finish in 40s with the machine to itself: a genuine hang".
+
+The smoke suite in `tests/test_smoke_tools.py` runs each tool's recorded spec the
+same way, with its own budget (`SPEC_TIMEOUT`, 30 seconds) and the same isolated
+re-run; a contention miss there is a warning that names the tool and both
+durations rather than a red suite, because a harness artifact should not read as
+a tool defect.
+
 ## The statuses
 
 | status | meaning |

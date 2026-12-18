@@ -72,8 +72,13 @@ TOOLS_JSON = os.path.join(BASE_DIR, "data", "tools.json")
 SPEC_JSON = os.path.join(BASE_DIR, "data", "tool_tests.json")
 RESULTS_JSON = os.path.join(BASE_DIR, "data", "tool_verification.json")
 
-TOOL_TIMEOUT = 25
-WORKERS = 8
+# A status measured under a budget that can flake is not a status. At 25s and a
+# pool of 8 a tool that waits on its own retry loop could miss the budget on one
+# run and pass on the next, and the recorded status would follow the weather. The
+# budget is wider than any tool needs against this target, the pool is smaller,
+# and a miss is re-run alone so the record can say which it was.
+TOOL_TIMEOUT = 40
+WORKERS = 4
 
 # A proxy on a closed port: anything that honours proxy settings fails fast.
 DEAD_PROXY = "http://127.0.0.1:9"
@@ -733,7 +738,28 @@ def run_one(tool, spec_entry, mapping):
             "exit_code": None,
             "duration_ms": 0,
         }
+    if result.get("timed_out"):
+        # One more try with the machine to itself. A tool that finishes alone was
+        # starved by the pool; a tool that does not has hung.
+        alone = runner.run_tool(
+            os.path.join(BASE_DIR, tool["file_path"]),
+            argv,
+            timeout=TOOL_TIMEOUT,
+            extra_env=hermetic_env(),
+            stdin_data=stdin_data,
+        )
+        if not alone["timed_out"]:
+            result = alone
+            starved = True
+        else:
+            starved = False
+    else:
+        starved = False
     status, evidence = classify(result)
+    if starved:
+        evidence = ("%s (it exceeded the %ss budget under a pool of %d and finished "
+                    "alone in %sms, so this is the run that counts)"
+                    % (evidence, TOOL_TIMEOUT, WORKERS, result.get("duration_ms")))
     if spec_entry.get("expect") and spec_entry["expect"] != status:
         reason = spec_entry.get("reason") or "recorded as %s" % spec_entry["expect"]
         evidence = "%s (%s)" % (evidence, reason)
