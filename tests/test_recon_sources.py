@@ -773,7 +773,6 @@ def test_a_second_tool_for_the_same_job_says_what_it_adds(registry):
         "azure_blob_v100",
         "graphql_security_scanner_introspection_f",
         "wayback_machine_url_extractor_js_files_f",
-        "subdomain_finder_via_certificate_transpa",
         "advanced_scanner",
         "cloud_metadata_ssrf_tester_aws_gcp_azure",
         "ipv6_http_range_scanner",

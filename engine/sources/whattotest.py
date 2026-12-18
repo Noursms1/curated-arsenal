@@ -38,7 +38,7 @@ STEP = "what_to_test"
 # that is not in the registry is simply not offered.
 CAPABILITIES: Dict[str, Dict[str, Any]] = {
     "subdomains": {
-        "ids": (("subenum1", None), ("subdomain_finder_via_certificate_transpa", "it is a second enumeration path through certificate transparency, which still answers when crt.sh will not"), ("subdomain_enumeration", None), ("subdomain_enumeration_v2", None)),
+        "ids": (("subenum1", None), ("subdomain_enumeration", None), ("subdomain_enumeration_v2", None)),
         "why": "the program's wildcard scope is only as big as the hosts you know about",
         "can_say": "hosts under the apex that a certificate or an archive named",
         "limit": "it lists names; it does not prove any of them is alive",

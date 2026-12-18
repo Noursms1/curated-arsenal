@@ -176,6 +176,12 @@ the edge's - and the tools that still can, which are the ones reading DNS,
 certificates, archives and storage buckets, plus the application-level checks
 that go through the edge to the app.
 
+One tool per job. `subdomain_finder_via_certificate_transpa` is not in the
+subdomain capability: it reads crt.sh, OTX and URLScan, all three of which
+`subenum1` reads alongside Wayback and HackerTarget, so it was never a second
+path - when crt.sh refuses, the keeper still has two sources the finder did not
+have. Do not add it back as a fallback.
+
 ## Findings
 
 `report["findings"]` is in the shared finding shape (`engine/findings.py`): one
