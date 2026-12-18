@@ -379,13 +379,16 @@ def test_a_route_finding_carries_its_report_block(client, auth, monkeypatch):
 
 def test_the_page_renders_finding_cards_with_a_copy_button():
     page = open("templates/index.html", encoding="utf-8").read()
+    client = open("static/js/arsenal-client.js", encoding="utf-8").read()
     assert 'id="wfFindings"' in page
     assert 'id="smartFindings"' in page
-    assert "function renderFindings(" in page
-    assert "function findingCard(" in page
-    assert "Copy report block" in page
-    assert "report_block" in page
+    # One renderer for every surface, in the shared client.
+    assert "function findingCard(" in client
+    assert "function renderRun(" in client
+    assert "Copy report block" in client
+    assert "report_block" in client
+    assert "arsenal.renderRun(" in page
     # Cards are built from text nodes, never from markup, because every string
     # in a finding came from a target or a tool.
-    card_body = page.split("function findingCard(", 1)[1].split("function renderFindings(", 1)[0]
+    card_body = client.split("function findingCard(", 1)[1].split("function findingsList(", 1)[0]
     assert "innerHTML" not in card_body

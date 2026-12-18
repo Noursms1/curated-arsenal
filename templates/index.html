@@ -163,253 +163,6 @@
             });
         }
 
-        /* Findings are the result; the terminal output is the evidence behind
-         * them. Cards are built with textContent, never innerHTML, because every
-         * string in a finding came from a target or a tool. */
-        const SEVERITY_ORDER = {critical: 5, high: 4, medium: 3, low: 2, info: 1};
-
-        function severityLabel(value) {
-            const name = String(value || "info").toLowerCase();
-            return name.charAt(0).toUpperCase() + name.slice(1);
-        }
-
-        function copyToClipboard(text, button) {
-            const done = function () {
-                const original = button.innerText;
-                button.innerText = "Copied";
-                setTimeout(function () { button.innerText = original; }, 1500);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
-            } else {
-                fallbackCopy(text, done);
-            }
-        }
-
-        function fallbackCopy(text, done) {
-            const area = document.createElement("textarea");
-            area.value = text;
-            area.style.position = "fixed";
-            area.style.opacity = "0";
-            document.body.appendChild(area);
-            area.select();
-            try { document.execCommand("copy"); done(); } catch (e) { /* nothing to do */ }
-            document.body.removeChild(area);
-        }
-
-        function el(tag, className, text) {
-            const node = document.createElement(tag);
-            if (className) { node.className = className; }
-            if (text !== undefined && text !== null) { node.textContent = String(text); }
-            return node;
-        }
-
-        function findingCard(finding) {
-            const severity = String(finding.severity || "info").toLowerCase();
-            const card = el("article", "finding sev-" + severity);
-
-            const head = el("div", "finding-head");
-            head.appendChild(el("span", "finding-sev", severityLabel(severity)));
-            head.appendChild(el("h4", "finding-title", finding.title || "Finding"));
-            card.appendChild(head);
-
-            const meta = el("p", "finding-meta");
-            const bits = [];
-            if (finding.confidence) { bits.push(finding.confidence + " confidence"); }
-            if (finding.target) { bits.push(finding.target); }
-            const asset = finding.asset || {};
-            if (asset.value) { bits.push("scope: " + asset.value + (asset.type ? " (" + asset.type + ")" : "")); }
-            const sources = (finding.sources || []).map(function (s) { return s.tool_id; }).filter(Boolean);
-            if (sources.length) { bits.push("found by " + Array.from(new Set(sources)).join(", ")); }
-            meta.textContent = bits.join(" · ");
-            card.appendChild(meta);
-
-            if (finding.checked) {
-                card.appendChild(el("p", "finding-checked", "Checked: " + finding.checked));
-            }
-            if (finding.why_it_matters) {
-                card.appendChild(el("p", "finding-why", "Why it matters: " + finding.why_it_matters));
-            }
-            if (finding.remediation) {
-                card.appendChild(el("p", "finding-fix", "Remediation: " + finding.remediation));
-            }
-
-            (finding.evidence || []).forEach(function (item) {
-                const block = el("div", "finding-evidence");
-                block.appendChild(el("span", "finding-evidence-label",
-                    (item.label || "evidence") + (item.kind ? " (" + item.kind + ")" : "")));
-                block.appendChild(el("pre", "", item.excerpt || ""));
-                card.appendChild(block);
-            });
-
-            const actions = el("div", "finding-actions");
-            const reportText = finding.report_block ||
-                ("## " + (finding.title || "Finding") + "\n\n" + JSON.stringify(finding.report || {}, null, 2));
-            const copy = el("button", "copy-btn", "Copy report block");
-            copy.type = "button";
-            copy.addEventListener("click", function () { copyToClipboard(reportText, copy); });
-            actions.appendChild(copy);
-            const toggle = el("button", "copy-btn ghost", "Show report block");
-            toggle.type = "button";
-            const reportBlock = el("pre", "finding-report", reportText);
-            reportBlock.style.display = "none";
-            toggle.addEventListener("click", function () {
-                const open = reportBlock.style.display === "none";
-                reportBlock.style.display = open ? "block" : "none";
-                toggle.innerText = open ? "Hide report block" : "Show report block";
-            });
-            actions.appendChild(toggle);
-            card.appendChild(actions);
-            card.appendChild(reportBlock);
-            return card;
-        }
-
-        function renderFindings(mountId, findings, emptyText) {
-            const mount = document.getElementById(mountId);
-            if (!mount) { return; }
-            mount.innerText = "";
-            const list = (findings || []).slice().sort(function (a, b) {
-                const left = SEVERITY_ORDER[String(a.severity || "info").toLowerCase()] || 0;
-                const right = SEVERITY_ORDER[String(b.severity || "info").toLowerCase()] || 0;
-                return right - left;
-            });
-            if (!list.length) {
-                mount.appendChild(el("p", "findings-none", emptyText || "No findings."));
-                mount.style.display = "block";
-                return;
-            }
-            const counts = {};
-            list.forEach(function (f) {
-                const key = String(f.severity || "info").toLowerCase();
-                counts[key] = (counts[key] || 0) + 1;
-            });
-            const summary = Object.keys(SEVERITY_ORDER)
-                .filter(function (key) { return counts[key]; })
-                .map(function (key) { return counts[key] + " " + key; })
-                .join(" · ");
-            mount.appendChild(el("p", "findings-summary",
-                list.length + (list.length === 1 ? " finding" : " findings") + " · " + summary));
-            list.forEach(function (finding) { mount.appendChild(findingCard(finding)); });
-            mount.style.display = "block";
-        }
-
-        /* A target's history: its runs, and what changed between the last two.
-         * Same rule as the finding cards: every string came from a run, so it
-         * goes in as text, never as markup. */
-        function historyRow(run) {
-            const row = el("div", "history-row");
-            const counts = run.counts || {};
-            row.appendChild(el("span", "history-when", run.at || ""));
-            row.appendChild(el("span", "history-route", run.route || ""));
-            const total = counts.total === undefined ? 0 : counts.total;
-            row.appendChild(el("span", "history-count",
-                total + (total === 1 ? " finding" : " findings")));
-            const button = el("button", "copy-btn ghost", "Export report");
-            button.type = "button";
-            button.addEventListener("click", function () { exportRun(run.run_id, button); });
-            row.appendChild(button);
-            return row;
-        }
-
-        function diffGroup(title, items, className) {
-            const group = el("div", "history-diff-group " + className);
-            group.appendChild(el("h5", "", title + " (" + items.length + ")"));
-            if (!items.length) {
-                group.appendChild(el("p", "history-none", "none"));
-                return group;
-            }
-            const list = el("ul", "history-diff-list");
-            items.slice(0, 8).forEach(function (finding) {
-                list.appendChild(el("li", "", (finding.severity ? finding.severity + ": " : "") +
-                    (finding.title || "finding")));
-            });
-            if (items.length > 8) {
-                list.appendChild(el("li", "history-none", "+" + (items.length - 8) + " more"));
-            }
-            group.appendChild(list);
-            return group;
-        }
-
-        function renderHistory(mount, data) {
-            mount.innerText = "";
-            mount.style.display = "block";
-            const run = data.run;
-            if (!run) {
-                mount.appendChild(el("p", "findings-none",
-                    "No runs kept for " + (data.target || "this target") +
-                    " yet. Run a scan and it will be here."));
-                return;
-            }
-            const counts = run.counts || {};
-            mount.appendChild(el("p", "history-summary",
-                "Last run " + (run.at || "") + " · " + (run.route || "") + " · " +
-                (counts.total === undefined ? 0 : counts.total) + " findings"));
-            const delta = data.diff || {};
-            const changes = el("div", "history-diff");
-            if (delta.has_previous) {
-                changes.appendChild(diffGroup("New since the last run", delta.new || [], "is-new"));
-                changes.appendChild(diffGroup("Gone since the last run", delta.gone || [], "is-gone"));
-                changes.appendChild(diffGroup("Unchanged", delta.unchanged || [], "is-same"));
-            } else {
-                changes.appendChild(el("p", "history-none",
-                    "This is the first kept run for this target, so there is nothing to compare it with yet."));
-            }
-            mount.appendChild(changes);
-            const list = el("div", "history-runs");
-            (data.history || []).forEach(function (item) { list.appendChild(historyRow(item)); });
-            mount.appendChild(list);
-        }
-
-        async function loadHistory() {
-            const target = document.getElementById('historyTarget').value.trim();
-            const program = workflowProgram();
-            const mount = document.getElementById('historyMount');
-            const btn = document.getElementById('historyBtn');
-            if (!target) return alert("Enter a target!");
-            btn.disabled = true; btn.innerText = "Loading...";
-            mount.style.display = "block"; mount.innerText = "Loading history...";
-            try {
-                const query = "?program=" + encodeURIComponent(program || "") +
-                    "&target=" + encodeURIComponent(target);
-                const res = await arsenal.fetch("/api/history/target" + query);
-                if (!res.ok) {
-                    mount.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
-                } else {
-                    renderHistory(mount, res.data.result || {});
-                }
-            } catch (e) {
-                mount.innerText = "Error: " + e.message;
-            }
-            btn.disabled = false; btn.innerText = "Load history";
-        }
-
-        async function exportRun(runId, button) {
-            const original = button.innerText;
-            button.disabled = true; button.innerText = "Exporting...";
-            try {
-                const res = await arsenal.fetch("/api/history/run/" + encodeURIComponent(runId) + "/export");
-                if (!res.ok) {
-                    button.innerText = "Export failed";
-                    setTimeout(function () { button.innerText = original; button.disabled = false; }, 1500);
-                    return;
-                }
-                const documentText = (res.data.result || {}).document || "";
-                const blob = new Blob([documentText], { type: "text/markdown" });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = runId + ".md";
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-                button.innerText = "Exported";
-            } catch (e) {
-                button.innerText = "Export failed";
-            }
-            setTimeout(function () { button.innerText = original; button.disabled = false; }, 1500);
-        }
-
         document.addEventListener('arsenal:program', function () {
             clearWorkflowOutputs();
             paintWorkflowProgram();
@@ -433,28 +186,25 @@
                     body: JSON.stringify({target: target, program: program})
                 });
                 if (!res.ok) {
+                    out.style.display = "block";
                     out.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
                 } else {
                     const scope = arsenal.authorizationText(res.data);
                     const result = res.data.result || {};
-                    /* A workflow that found nothing to scan says so in words: an
-                     * empty step2 array reads as "nothing found", which is a
-                     * different claim from "nothing was checked". */
-                    const stateLine = result.state === "nothing_to_scan"
-                        ? "⚠️ " + (result.message || "Nothing was scanned.") + "\n" + "=".repeat(60) + "\n"
-                        : "";
-                    const findings = result.findings || [];
-                    const countLine = result.state === "nothing_to_scan"
-                        ? ""
-                        : (findings.length
-                            ? "🔎 " + findings.length + (findings.length === 1 ? " finding" : " findings") +
-                              " below; the raw step output follows.\n" + "=".repeat(60) + "\n"
-                            : "🔎 No findings: the tools ran and reported nothing to submit.\n" + "=".repeat(60) + "\n");
-                    out.innerText = stateLine + countLine + (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + JSON.stringify(result, null, 2);
-                    renderFindings('wfFindings', findings,
-                        "No findings: the tools ran and reported nothing to submit.");
+                    out.style.display = "none";
+                    arsenal.renderRun(document.getElementById('wfFindings'), {
+                        summary: result.summary,
+                        findings: result.findings || [],
+                        showEmptyFindings: true,
+                        emptyText: "No findings: the tools ran and reported nothing to submit.",
+                        raw_output: result.raw_output,
+                        error_output: result.error_output,
+                        trace: {scan_id: res.data.scan_id || "", scope: scope},
+                        failed: /^(Failed|Not checked)/.test(result.summary || "")
+                    });
                 }
             } catch (e) {
+                out.style.display = "block";
                 out.innerText = "Error: " + e.message;
             }
             btn.disabled = false; btn.innerText = "Start Workflow";
@@ -477,6 +227,7 @@
                     body: JSON.stringify({target: target, program: program})
                 });
                 if (!res.ok) {
+                    out.style.display = "block";
                     out.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
                     btn.disabled = false; btn.innerText = "Auto Scan";
                     return;
@@ -484,36 +235,20 @@
                 const data = res.data.result || {};
                 const historyField = document.getElementById('historyTarget');
                 if (historyField && data.target) { historyField.value = data.target; }
-                renderFindings('smartFindings', data.findings || [],
-                    "No findings: the tools ran and reported nothing to submit.");
-                {
-                    const scope = arsenal.authorizationText(res.data);
-                    const findings = data.findings || [];
-                    let text = (scope ? scope + "\n" : "");
-                    text += "🎯 Target: " + data.target + "\n";
-                    text += "🔎 Findings: " + findings.length + "\n";
-                    text += "📋 Detected Type: " + String(data.detected_type || "").toUpperCase() + "\n";
-                    text += "🔧 Tools Run: " + data.tools_run + "\n";
-                    if (data.checks_not_run) {
-                        text += "⚠️ Checks that did not run: " + data.checks_not_run +
-                            " of " + data.tools_run + ". An error below is not a clean result.\n";
-                    }
-                    text += "=".repeat(60) + "\n\n";
-                    
-                    (data.results || []).forEach((r, i) => {
-                        text += "[" + (i+1) + "/" + data.tools_run + "] " + r.tool_id + " (" + r.status + ")\n";
-                        text += "-".repeat(60) + "\n";
-                        text += (r.stdout || "(No output)") + "\n";
-                        if (r.stderr && r.stderr.trim()) {
-                            text += "[STDERR]: " + r.stderr + "\n";
-                        }
-                        text += "\n" + "=".repeat(60) + "\n\n";
-                    });
-                    
-                    out.innerText = text;
-                }
+                arsenal.renderRun(document.getElementById('smartFindings'), {
+                    summary: data.summary,
+                    findings: data.findings || [],
+                    showEmptyFindings: true,
+                    emptyText: "No findings: the tools ran and reported nothing to submit.",
+                    raw_output: data.raw_output,
+                    error_output: data.error_output,
+                    trace: {scan_id: res.data.scan_id || "",
+                            scope: arsenal.authorizationText(res.data)},
+                    failed: /^(Failed|Not checked)/.test(data.summary || "")
+                });
             } catch (e) {
-                out.innerText = "❌ Error: " + e.message;
+                out.style.display = "block";
+                out.innerText = "Error: " + e.message;
             }
             btn.disabled = false; btn.innerText = "Auto Scan";
         }

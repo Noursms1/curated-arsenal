@@ -153,15 +153,32 @@
                 lastEnvelope = data;
 
                 if (data.status !== "ok" || !data.result) {
+                    /* A refused request still has a cause: lead with it. */
+                    const detail = data.error || {};
+                    out.style.display = "block";
                     currentOutput = arsenal.errorText(data) || ("Request failed (HTTP " + res.status + ")");
-                    out.innerText = currentOutput;
+                    arsenal.renderRun(out, {
+                        summary: (detail.message || currentOutput),
+                        failed: true,
+                        trace: {scan_id: data.scan_id || ""}
+                    });
                     return;
                 }
 
                 const run = data.result;
                 currentOutput = (run.stdout || "") + (run.stderr ? "\n[STDERR]\n" + run.stderr : "");
                 const scope = arsenal.authorizationText(data);
-                out.innerText = (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + (currentOutput || "(No output)");
+                arsenal.renderRun(out, {
+                    summary: run.summary,
+                    diagnosis: run.diagnosis,
+                    findings: run.findings || [],
+                    showEmptyFindings: true,
+                    emptyText: "No findings: the tool ran and reported nothing to submit.",
+                    raw_output: run.stdout,
+                    error_output: run.stderr,
+                    trace: {scan_id: data.scan_id || "", duration_ms: run.duration_ms, scope: scope},
+                    failed: run.status !== "ok" && run.status !== "partial"
+                });
 
                 // Parse JSON from stdout (pure)
                 const scanResult = run.parsed || extractJSON(run.stdout || "");

@@ -1387,3 +1387,195 @@
         renderSettings: renderSettings
     };
 })();
+
+/* ---------------------------------------------------------------- results
+ * One way to read a result, on every surface: the summary first, then the
+ * findings, then the raw output collapsed. Every string in a finding or a tool
+ * output came from a target or a tool, so it is set as text, never as markup.
+ */
+(function () {
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) { node.className = className; }
+        if (text !== undefined && text !== null) { node.textContent = String(text); }
+        return node;
+    }
+
+    const SEVERITY_ORDER = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
+
+    function severityLabel(value) {
+        const name = String(value || "info").toLowerCase();
+        return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    function fallbackCopy(text, done) {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand("copy"); done(); } catch (error) { /* nothing to do */ }
+        document.body.removeChild(area);
+    }
+
+    function copyToClipboard(text, button) {
+        const done = function () {
+            const original = button.innerText;
+            button.innerText = "Copied";
+            setTimeout(function () { button.innerText = original; }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+        } else {
+            fallbackCopy(text, done);
+        }
+    }
+
+    function findingCard(finding) {
+        const severity = String(finding.severity || "info").toLowerCase();
+        const card = el("article", "finding sev-" + severity);
+
+        const head = el("div", "finding-head");
+        head.appendChild(el("span", "finding-sev", severityLabel(severity)));
+        head.appendChild(el("h4", "finding-title", finding.title || "Finding"));
+        card.appendChild(head);
+
+        const bits = [];
+        if (finding.confidence) { bits.push(finding.confidence + " confidence"); }
+        if (finding.target) { bits.push(finding.target); }
+        const asset = finding.asset || {};
+        if (asset.value) {
+            bits.push("scope: " + asset.value + (asset.type ? " (" + asset.type + ")" : ""));
+        }
+        const sources = (finding.sources || []).map(function (item) { return item.tool_id; })
+            .filter(Boolean);
+        if (sources.length) { bits.push("found by " + Array.from(new Set(sources)).join(", ")); }
+        card.appendChild(el("p", "finding-meta", bits.join(" · ")));
+
+        if (finding.checked) { card.appendChild(el("p", "finding-checked", "Checked: " + finding.checked)); }
+        if (finding.why_it_matters) {
+            card.appendChild(el("p", "finding-why", "Why it matters: " + finding.why_it_matters));
+        }
+        if (finding.remediation) {
+            card.appendChild(el("p", "finding-fix", "Remediation: " + finding.remediation));
+        }
+
+        (finding.evidence || []).forEach(function (item) {
+            const block = el("div", "finding-evidence");
+            block.appendChild(el("span", "finding-evidence-label",
+                (item.label || "evidence") + (item.kind ? " (" + item.kind + ")" : "")));
+            block.appendChild(el("pre", "", item.excerpt || ""));
+            card.appendChild(block);
+        });
+
+        const actions = el("div", "finding-actions");
+        const reportText = finding.report_block ||
+            ("## " + (finding.title || "Finding") + "\n\n" + JSON.stringify(finding.report || {}, null, 2));
+        const copy = el("button", "copy-btn", "Copy report block");
+        copy.type = "button";
+        copy.addEventListener("click", function () { copyToClipboard(reportText, copy); });
+        actions.appendChild(copy);
+        const toggle = el("button", "copy-btn ghost", "Show report block");
+        toggle.type = "button";
+        const reportBlock = el("pre", "finding-report", reportText);
+        reportBlock.style.display = "none";
+        toggle.addEventListener("click", function () {
+            const open = reportBlock.style.display === "none";
+            reportBlock.style.display = open ? "block" : "none";
+            toggle.innerText = open ? "Hide report block" : "Show report block";
+        });
+        actions.appendChild(toggle);
+        card.appendChild(actions);
+        card.appendChild(reportBlock);
+        return card;
+    }
+
+    function findingsList(findings, emptyText) {
+        const wrap = el("div", "findings");
+        const list = (findings || []).slice().sort(function (a, b) {
+            const left = SEVERITY_ORDER[String(a.severity || "info").toLowerCase()] || 0;
+            const right = SEVERITY_ORDER[String(b.severity || "info").toLowerCase()] || 0;
+            return right - left;
+        });
+        if (!list.length) {
+            wrap.appendChild(el("p", "findings-none", emptyText || "No findings."));
+            return wrap;
+        }
+        list.forEach(function (finding) { wrap.appendChild(findingCard(finding)); });
+        return wrap;
+    }
+
+    /* A collapsed section: the label says what it holds and how many lines, and
+     * nothing inside competes with the summary or the findings until asked. */
+    function collapsed(label, text) {
+        const lines = String(text || "").split("\n").filter(function (line) { return line.trim(); });
+        const details = el("details", "raw-output");
+        details.appendChild(el("summary", "raw-output-label",
+            label + " (" + lines.length + (lines.length === 1 ? " line" : " lines") + ")"));
+        if (lines.length) {
+            details.appendChild(el("pre", "raw-output-body", text));
+        } else {
+            details.appendChild(el("p", "raw-output-empty", "nothing"));
+        }
+        return details;
+    }
+
+    function renderRun(container, run) {
+        if (!container) { return; }
+        const data = run || {};
+        container.innerText = "";
+        container.style.display = "block";
+
+        /* 1. the summary: status and what happened, in one line */
+        const summaryText = data.summary || (data.diagnosis && data.diagnosis.message) || "";
+        const head = el("p", "result-summary" + (data.failed ? " is-failed" : ""), summaryText);
+        container.appendChild(head);
+
+        /* the scan id belongs under the message, not in it */
+        const trace = data.trace || {};
+        const traceBits = [];
+        if (trace.scan_id) {
+            const id = String(trace.scan_id);
+            traceBits.push(id.indexOf("scan_") === 0 ? id : "scan " + id);
+        }
+        if (trace.scope) { traceBits.push(trace.scope); }
+        if (trace.duration_ms !== undefined && trace.duration_ms !== null) {
+            traceBits.push(trace.duration_ms + " ms");
+        }
+        if (traceBits.length) {
+            container.appendChild(el("p", "result-trace", traceBits.join(" · ")));
+        }
+        const diagnosis = data.diagnosis || {};
+        if (diagnosis.detail && diagnosis.detail !== summaryText) {
+            container.appendChild(el("p", "result-cause", diagnosis.detail));
+        }
+        if (diagnosis.hint) {
+            container.appendChild(el("p", "result-hint", diagnosis.hint));
+        }
+
+        /* 2. the findings */
+        if ((data.findings && data.findings.length) || data.showEmptyFindings) {
+            container.appendChild(findingsList(data.findings || [], data.emptyText));
+        }
+
+        /* 3. the raw output, collapsed and secondary */
+        const rawText = data.raw_output !== undefined ? data.raw_output : data.stdout;
+        if (rawText !== undefined && rawText !== null) {
+            container.appendChild(collapsed("Raw output", rawText));
+        }
+        if (data.error_output !== undefined && data.error_output !== null) {
+            container.appendChild(collapsed("Error output", data.error_output));
+        }
+    }
+
+    window.arsenal = window.arsenal || {};
+    window.arsenal.renderRun = renderRun;
+    window.arsenal.renderFindings = function (container, findings, emptyText) {
+        if (!container) { return; }
+        container.innerText = "";
+        container.style.display = "block";
+        container.appendChild(findingsList(findings, emptyText));
+    };
+    window.arsenal.findingCard = findingCard;
+})();

@@ -1,0 +1,292 @@
+# -*- coding: utf-8 -*-
+"""Why a run failed, in one sentence a researcher can act on.
+
+A tool that fails says "the tool exited with an error" and leaves the reader to
+open a log. The causes are not the same thing and they are not equally
+fixable: a missing package is one pip install, a timeout is a bigger timeout or
+a smaller job, a refused source is nothing the caller did, and a rejected
+credential is the caller's to replace. This module names the cause and says the
+sentence, so the result leads with it.
+
+Nothing here runs a tool, changes a status or decides that a failed check was
+clean. `not_checked` stays `not_checked`; a blocked source stays blocked.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional
+
+CATEGORIES = (
+    "missing_dependency",
+    "timeout",
+    "source_blocked",
+    "credentials",
+    "not_checked",
+    "non_zero_exit",
+    "none",
+)
+
+# The module a script imports, and the package that installs it. A missing
+# import is the most common failure and the one with the shortest fix, so the
+# sentence names both.
+MODULE_PACKAGES = {
+    "yaml": "PyYAML",
+    "dns": "dnspython",
+    "bs4": "beautifulsoup4",
+    "Crypto": "pycryptodome",
+    "PIL": "Pillow",
+    "jwt": "PyJWT",
+    "OpenSSL": "pyOpenSSL",
+    "cv2": "opencv-python",
+    "requests": "requests",
+    "lxml": "lxml",
+    "paramiko": "paramiko",
+    "scapy": "scapy",
+    "tldextract": "tldextract",
+    "whois": "python-whois",
+    "geoip2": "geoip2",
+    "shodan": "shodan",
+    "censys": "censys",
+    "wappalyzer": "python-Wappalyzer",
+}
+
+_MISSING_MODULE = re.compile(r"No module named ['\"]([^'\"]+)['\"]")
+
+_AUTH_MARKERS = (
+    "unauthorized",
+    "authentication required",
+    "auth required",
+    "not authorized",
+    "invalid api key",
+    "invalid token",
+    "api key is required",
+    "api key required",
+    "missing api key",
+    "no api key",
+    "set otx_api_key",
+    "set shodan_api_key",
+    "set censys_api_id",
+    "credentials",
+    "401",
+)
+
+_BLOCK_MARKERS = (
+    "403 forbidden",
+    "429 too many requests",
+    "too many requests",
+    "502 bad gateway",
+    "503 service unavailable",
+    "504 gateway time-out",
+    "504 gateway timeout",
+    "access denied",
+    "request blocked",
+    "just a moment",
+    "attention required",
+    "captcha",
+    "cloudflare",
+    "unsupported use of",
+)
+
+# Lines that carry the cause, most specific first. A traceback frame is not one.
+_CAUSE_PATTERNS = (
+    re.compile(r"(?:^|\W)(?:error|exception|failed|failure|refused|denied|invalid|unable|"
+               r"cannot|could not|couldn't|not found|no such|missing|required|timed out|"
+               r"timeout|forbidden|unauthorized)(?:\W|$)", re.IGNORECASE),
+)
+_TRACEBACK_NOISE = (
+    "Traceback (most recent call last)",
+    "During handling of the above exception",
+    "The above exception was the direct cause",
+    "    ^",
+)
+
+
+def _lines(text: Optional[str]) -> List[str]:
+    if not text:
+        return []
+    return [line.rstrip() for line in str(text).splitlines() if line.strip()]
+
+
+def line_count(text: Optional[str]) -> int:
+    return len(_lines(text))
+
+
+def useful_line(stdout: Optional[str], stderr: Optional[str]) -> str:
+    """The single most useful line the tool itself printed.
+
+    The last line that reads like a cause wins, because a script usually prints
+    its real error after the context. A traceback header or a bare caret is not
+    a cause and never wins.
+    """
+    candidates: List[str] = []
+    for line in _lines(stderr) + _lines(stdout):
+        stripped = line.strip()
+        if not stripped or stripped in _TRACEBACK_NOISE:
+            continue
+        if stripped.startswith('File "') or stripped.startswith("File '"):
+            continue
+        candidates.append(stripped)
+    for pattern in _CAUSE_PATTERNS:
+        matches = [line for line in candidates if pattern.search(line)]
+        if matches:
+            return _trim(matches[-1])
+    return _trim(candidates[-1]) if candidates else ""
+
+
+def _trim(text: str, limit: int = 300) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def missing_module(text: Optional[str]) -> Optional[str]:
+    match = _MISSING_MODULE.search(text or "")
+    return match.group(1) if match else None
+
+
+def _package_for(module: str) -> Optional[str]:
+    if module in MODULE_PACKAGES:
+        return MODULE_PACKAGES[module]
+    root = module.split(".")[0]
+    return MODULE_PACKAGES.get(root)
+
+
+def _mentions(text: str, markers) -> Optional[str]:
+    lowered = text.lower()
+    for marker in markers:
+        if marker in lowered:
+            return marker
+    return None
+
+
+def _http_status(text: str) -> Optional[int]:
+    for code in (429, 502, 503, 504, 403, 401, 500):
+        if str(code) in text:
+            return code
+    return None
+
+
+def diagnose(*, tool: Optional[Dict[str, Any]] = None, status: str = "ok",
+             exit_code: Optional[int] = None, stdout: Optional[str] = None,
+             stderr: Optional[str] = None, parsed: Optional[Dict[str, Any]] = None,
+             missing_dependency: Optional[str] = None,
+             timeout_seconds: Optional[int] = None) -> Dict[str, Any]:
+    """The cause of a failure, and the sentence that names it.
+
+    `category` is `none` for a run that did not fail. `message` is always a
+    sentence with the cause in it, never "the tool exited with an error".
+    """
+    parsed = parsed if isinstance(parsed, dict) else {}
+    name = (tool or {}).get("id") or "the tool"
+    combined = "\n".join(filter(None, [stderr or "", stdout or ""]))
+    cause_line = useful_line(stdout, stderr)
+
+    module = missing_dependency or missing_module(stderr) or missing_module(stdout) \
+        or missing_module(parsed.get("error"))
+    if module:
+        package = _package_for(module)
+        install = (" (package %s)" % package) if package and package != module else ""
+        return {
+            "category": "missing_dependency",
+            "message": "Missing dependency: %s needs the Python module '%s'%s, which is not "
+                       "installed here." % (name, module, install),
+            "detail": cause_line,
+            "hint": ("Install %s." % (package or module)) if package or module else "",
+        }
+
+    if status == "timeout":
+        waited = timeout_seconds if timeout_seconds else parsed.get("timeout_seconds")
+        when = ("after %ss" % waited) if waited else "before it finished"
+        return {
+            "category": "timeout",
+            "message": "Timed out %s: %s did not finish, so nothing it printed is a result."
+                       % (when, name),
+            "detail": cause_line,
+            "hint": "Raise the timeout, or run it against a smaller target.",
+        }
+
+    if combined:
+        auth_marker = _mentions(combined, _AUTH_MARKERS)
+        if auth_marker:
+            return {
+                "category": "credentials",
+                "message": "Credentials are missing or were rejected: %s."
+                           % (_trim(cause_line) or auth_marker),
+                "detail": cause_line,
+                "hint": "Set the key this tool needs, or use a source that needs none.",
+            }
+        block_marker = _mentions(combined, _BLOCK_MARKERS)
+        if block_marker:
+            code = _http_status(combined)
+            refusal = ("HTTP %d" % code) if code else block_marker
+            return {
+                "category": "source_blocked",
+                "message": "The source refused the request (%s): %s could not read it, "
+                           "which is not the same as finding nothing." % (refusal, name),
+                "detail": cause_line,
+                "hint": "Nothing to fix on this side; the provider blocked the request.",
+            }
+
+    if status == "not_checked" or parsed.get("status") == "not_checked" or parsed.get("error"):
+        sentence = _trim(str(parsed.get("error") or parsed.get("message") or ""))
+        if not sentence:
+            sentence = cause_line or "the tool reported that it could not run the check"
+        return {
+            "category": "not_checked",
+            "message": "Not checked: %s." % sentence.rstrip("."),
+            "detail": cause_line,
+            "hint": "",
+        }
+
+    if status in ("error", "failed") or (exit_code not in (None, 0)):
+        code = exit_code if exit_code is not None else parsed.get("exit_code")
+        if cause_line:
+            return {
+                "category": "non_zero_exit",
+                "message": "%s failed with exit code %s: %s"
+                           % (name, code if code is not None else "unknown", cause_line),
+                "detail": cause_line,
+                "hint": "",
+            }
+        return {
+            "category": "non_zero_exit",
+            "message": "%s exited with code %s and printed nothing that says why. "
+                       "Open its error output below." % (name, code if code is not None else "unknown"),
+            "detail": "",
+            "hint": "",
+        }
+
+    return {"category": "none", "message": "", "detail": "", "hint": ""}
+
+
+def summary_line(*, findings: List[Dict[str, Any]], status: str = "ok",
+                 diagnosis: Optional[Dict[str, Any]] = None,
+                 subject: str = "the tool", state: Optional[str] = None,
+                 state_message: Optional[str] = None) -> str:
+    """The first line of a result: status, then what happened, in one sentence."""
+    diagnosis = diagnosis or {}
+    category = diagnosis.get("category") or "none"
+    if state == "nothing_to_scan":
+        return state_message or "Nothing to scan: no host was found, so no check ran."
+    if category in ("missing_dependency", "timeout", "source_blocked", "credentials",
+                    "non_zero_exit", "not_checked"):
+        prefix = "Not checked" if category == "not_checked" else "Failed"
+        return "%s: %s" % (prefix, diagnosis.get("message") or "")
+    if status == "partial":
+        return "Partial: some of %s did not finish. %s" % (
+            subject, _counts(findings) or "No findings from the parts that ran.")
+    if findings:
+        return _counts(findings)
+    return "No findings: %s ran and reported nothing to submit." % subject
+
+
+def _counts(findings: List[Dict[str, Any]]) -> str:
+    total = len(findings or [])
+    if not total:
+        return ""
+    counts: Dict[str, int] = {}
+    for finding in findings:
+        severity = str(finding.get("severity") or "info").lower()
+        counts[severity] = counts.get(severity, 0) + 1
+    order = ("critical", "high", "medium", "low", "info")
+    parts = ["%d %s" % (counts[name], name) for name in order if counts.get(name)]
+    return "%d %s: %s." % (total, "finding" if total == 1 else "findings", ", ".join(parts))

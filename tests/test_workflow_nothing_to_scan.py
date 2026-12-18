@@ -182,10 +182,24 @@ def test_a_host_outside_the_scope_is_not_scanned(client, auth, monkeypatch):
     assert skipped[0]["reason"]
 
 
-def test_the_terminal_shows_the_nothing_to_scan_state():
+def test_the_page_shows_the_run_summary_the_server_built(client, auth, monkeypatch):
+    """The state sentence reaches the reader through the summary line."""
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"subdomains": []})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/workflow/recon",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["summary"] == result["message"]
+    assert "nothing was scanned" in result["summary"]
     page = open(os.path.join("templates", "index.html"), encoding="utf-8").read()
-    assert "nothing_to_scan" in page
-    assert "result.message" in page
+    assert "summary: result.summary" in page
 
 
 def test_the_chain_findings_survive_the_merge(client, auth, monkeypatch):

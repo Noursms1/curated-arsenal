@@ -27,8 +27,8 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
-from engine import (audit, contract, findings as findings_model, history, recon,
-                    runner, scan_planner)
+from engine import (audit, contract, failures, findings as findings_model, history,
+                    recon, runner, scan_planner)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -383,7 +383,8 @@ def _scope_asset(call) -> Dict[str, Any]:
 
 def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
                   target: Optional[str] = None,
-                  asset: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                  asset: Optional[Dict[str, Any]] = None,
+                  scan_id: Optional[str] = None) -> Dict[str, Any]:
     """The machine-readable result of one tool run.
 
     The status is the tool's own when it reports one: a check that could not run
@@ -428,6 +429,25 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         asset=asset,
         seen_at=_now_iso(),
     )
+    diagnosis = failures.diagnose(
+        tool=tool,
+        status=status or "ok",
+        exit_code=result.get("exit_code"),
+        stdout=result.get("stdout"),
+        stderr=result.get("stderr"),
+        parsed=parsed if isinstance(parsed, dict) else {},
+        missing_dependency=result.get("missing_dependency"),
+        timeout_seconds=runner.timeout_seconds(),
+    )
+    payload["diagnosis"] = diagnosis
+    payload["summary"] = failures.summary_line(
+        findings=payload["findings"], status=status or "ok", diagnosis=diagnosis,
+        subject=tool.get("id") or "the tool",
+    )
+    payload["stdout_lines"] = failures.line_count(result.get("stdout"))
+    payload["stderr_lines"] = failures.line_count(result.get("stderr"))
+    if scan_id:
+        payload["trace"] = {"scan_id": scan_id, "duration_ms": payload.get("duration_ms")}
     return payload
 
 
@@ -474,6 +494,42 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
         )
     except (history.HistoryError, ApiDenied):
         pass
+
+
+def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
+    """Give a run one summary line, and its raw and error output as two blocks.
+
+    The summary comes first because it is the answer; stdout and stderr are the
+    evidence behind it and stay secondary.
+    """
+    found = result.get("findings") or []
+    result["summary"] = failures.summary_line(
+        findings=found,
+        subject=subject,
+        state=result.get("state"),
+        state_message=result.get("message"),
+    )
+    blocks: List[str] = []
+    errors: List[str] = []
+    step1 = result.get("step1_subdomains")
+    items: List[Dict[str, Any]] = []
+    if isinstance(step1, dict):
+        items.append(step1)
+    items.extend(result.get("step2_scans") or [])
+    items.extend(result.get("results") or [])
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        label = "%s (%s)" % (item.get("tool_id") or "tool", item.get("status") or "")
+        if item.get("stdout"):
+            blocks.append("== %s ==\n%s" % (label, item["stdout"].rstrip()))
+        if item.get("stderr"):
+            errors.append("== %s ==\n%s" % (label, item["stderr"].rstrip()))
+    result["raw_output"] = "\n\n".join(blocks)
+    result["error_output"] = "\n\n".join(errors)
+    result["stdout_lines"] = failures.line_count(result["raw_output"])
+    result["stderr_lines"] = failures.line_count(result["error_output"])
+    return result
 
 
 def _collected_findings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -614,19 +670,25 @@ def api_run_tool(tool_id: str):
     result = _run_one(tool, argv, handle)
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
     payload = _tool_payload(
-        tool, result, target=targets[0] if targets else None, asset=_scope_asset(call)
+        tool, result, target=targets[0] if targets else None,
+        asset=_scope_asset(call), scan_id=call.scan_id,
     )
     if aliased_from:
         payload["aliased_from"] = aliased_from
         payload["deprecated"] = True
     if result.get("status") == "timeout":
+        diagnosis = payload.get("diagnosis") or {}
         return call.respond(
             status=contract.STATUS_TIMEOUT,
             result=payload,
             error=contract.error(
                 "tool_timeout",
-                result.get("message") or "Tool timed out.",
-                {"timeout_seconds": runner.timeout_seconds()},
+                diagnosis.get("message") or result.get("message") or "Tool timed out.",
+                {
+                    "timeout_seconds": runner.timeout_seconds(),
+                    "category": diagnosis.get("category") or "timeout",
+                    "hint": diagnosis.get("hint") or None,
+                },
             ),
             http_status=504,
             extra={"hackerone_handle": handle},
@@ -637,23 +699,41 @@ def api_run_tool(tool_id: str):
             result=payload,
             error=contract.error(
                 "dependency_missing",
-                result.get("message") or "A Python package is missing on the server.",
+                (payload.get("diagnosis") or {}).get("message")
+                or result.get("message")
+                or "A Python package is missing on the server.",
                 {
                     "package": result.get("missing_dependency"),
                     "tool_id": tool.get("id"),
+                    "category": "missing_dependency",
+                    "hint": (payload.get("diagnosis") or {}).get("hint") or None,
                 },
             ),
             http_status=500,
             extra={"hackerone_handle": handle},
         )
     if result.get("status") != "ok":
+        # The message is the cause, not a shrug: the diagnosis names a missing
+        # package, a timeout, a refusal or the tool's own last useful line.
+        diagnosis = payload.get("diagnosis") or {}
+        message = (
+            diagnosis.get("message")
+            or payload.get("summary")
+            or result.get("message")
+            or "The tool did not finish; open its error output for the last line it printed."
+        )
         return call.respond(
             status=contract.STATUS_ERROR,
             result=payload,
             error=contract.error(
                 result.get("error_code") or "tool_failed",
-                result.get("message") or "The tool exited with an error.",
-                {"exit_code": result.get("exit_code")},
+                message,
+                {
+                    "exit_code": result.get("exit_code"),
+                    "category": diagnosis.get("category"),
+                    "detail": diagnosis.get("detail") or None,
+                    "hint": diagnosis.get("hint") or None,
+                },
             ),
             http_status=502,
             extra={"hackerone_handle": handle},
@@ -1185,11 +1265,17 @@ def api_smart_scan():
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
           "status": item.get("status")} for item in results],
     )
+    decorated = _decorate_result({"findings": collected, "results": results}, "the scan")
     return call.respond(
         result={
             "target": target,
             "detected_type": target_type,
             "findings": collected,
+            "summary": decorated["summary"],
+            "raw_output": decorated["raw_output"],
+            "error_output": decorated["error_output"],
+            "stdout_lines": decorated["stdout_lines"],
+            "stderr_lines": decorated["stderr_lines"],
             "tools_run": len(results),
             "checks_not_run": sum(
                 1 for item in results if item.get("status") == "not_checked"
@@ -1473,6 +1559,30 @@ def api_history_export(run_id: str):
             document, mimetype="text/markdown",
             headers={"Content-Disposition": "attachment; filename=\"%s.md\"" % run_id},
         )
+    return response
+
+
+@app.after_request
+def _decorate_workflow_response(response):
+    """Give the workflow's result the same summary and two output blocks.
+
+    The workflow route belongs to another workstream, so this adds the fields
+    its response is missing rather than editing the function: the three surfaces
+    then read the same way, which is the point of the summary and the collapsed
+    output.
+    """
+    if request.path != "/api/workflow/recon" or not response.is_json:
+        return response
+    try:
+        payload = json.loads(response.get_data(as_text=True))
+    except (ValueError, UnicodeDecodeError):
+        return response
+    result = payload.get("result") if isinstance(payload, dict) else None
+    if isinstance(result, dict) and "summary" not in result:
+        _decorate_result(result, "the workflow")
+        payload["result"] = result
+        response.set_data(json.dumps(payload))
+        response.headers["Content-Length"] = str(len(response.get_data()))
     return response
 
 
