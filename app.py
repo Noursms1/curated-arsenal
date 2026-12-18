@@ -849,6 +849,20 @@ def api_workflow_recon():
     scanner = _group_canonical("web_scanning")
     parsed = _parse_stdout(first.get("stdout", "")) or {}
     discovered = parsed.get("subdomains") if isinstance(parsed, dict) else None
+    if not (isinstance(discovered, list) and discovered):
+        # Nothing to scan is a state, not a success. The workflow found no host,
+        # so no check ran, and the result says that instead of an empty array
+        # under a complete-looking envelope.
+        result["state"] = "nothing_to_scan"
+        result["message"] = (
+            "Subdomain enumeration found no subdomains for %s, so nothing was scanned. "
+            "No check ran on any host, and this is not a clean result." % target
+        )
+        result["step2_scans"] = []
+        if isinstance(parsed, dict) and parsed.get("source_status"):
+            result["step1_sources"] = parsed["source_status"]
+        _record(call, subenum, target, first.get("status", "ok"), 200, handle)
+        return call.respond(result=result, extra={"hackerone_handle": handle})
     if scanner and isinstance(discovered, list) and discovered:
         call.tool_id = scanner.get("id")
         call.tool_version = registry().version_of(scanner)

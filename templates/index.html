@@ -176,7 +176,14 @@
                     out.innerText = "Refused: " + (arsenal.errorText(res.data) || ("HTTP " + res.status));
                 } else {
                     const scope = arsenal.authorizationText(res.data);
-                    out.innerText = (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + JSON.stringify(res.data.result, null, 2);
+                    const result = res.data.result || {};
+                    /* A workflow that found nothing to scan says so in words: an
+                     * empty step2 array reads as "nothing found", which is a
+                     * different claim from "nothing was checked". */
+                    const stateLine = result.state === "nothing_to_scan"
+                        ? "⚠️ " + (result.message || "Nothing was scanned.") + "\n" + "=".repeat(60) + "\n"
+                        : "";
+                    out.innerText = stateLine + (scope ? scope + "\n" + "=".repeat(60) + "\n" : "") + JSON.stringify(result, null, 2);
                 }
             } catch (e) {
                 out.innerText = "Error: " + e.message;
