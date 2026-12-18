@@ -4617,7 +4617,7 @@
   },
   "s3_buckets_v84": {
    "adapter": {
-    "entries_lost": 1,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -4628,8 +4628,8 @@
    },
    "does": "Audits an S3 bucket's ACL, policy and public access settings.",
    "emits": {
-    "diagnostics_read": 1,
-    "entries_emitted": 1,
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -4640,7 +4640,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 7: inverted - only API errors became findings, while the public-access block and the encryption state were recorded in results and never judged, so an account with a public, unencrypted bucket reported completed with no findings. classify() turns those settings into findings now (no block or settings off high, no default encryption medium) and the API errors are diagnostics; a run that could not list buckets is not_checked. Offline self-test on fabricated bucket settings, which is the logic that decides whether anything is reported.",
    "group": "cloud_security",
    "id": "s3_buckets_v84",
    "inputs": [
@@ -4678,12 +4678,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "non_zero_exit",
-    "diagnosis_message": "the tool failed with exit code 1: \"self-test failed: Failed to connect to proxy URL: \\\"http://127.0.0.1:9\\\"\"",
-    "exit_code": 1,
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 10,
-    "summary": "Failed: the tool failed with exit code 1: \"self-test failed: Failed to connect to proxy URL: \\\"http://127.0.0.1:9\\\"\""
+    "stdout_lines": 15,
+    "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/s3_buckets_v84.py",
    "size": {

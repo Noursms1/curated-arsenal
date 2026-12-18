@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 29 findings-shaped entries were emitted across the catalogue and the adapter read 26 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 28 findings-shaped entries were emitted across the catalogue and the adapter read 26 of them.
 
 ## Counts
 
@@ -90,8 +90,8 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 | defect | tools |
 | --- | --- |
 | no findings list at all | 26 |
-| findings list the adapter cannot title | 2 |
-| findings as strings | 2 |
+| findings list the adapter cannot title | 1 |
+| findings as strings | 1 |
 | a label printed before the JSON | 4 |
 | a failure inside the payload | 10 |
 | a self-test standing in for a result | 10 |
@@ -127,6 +127,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
 | `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
 | `rest_api_fuzzer_endpoint_discovery_metho` | batch 4: findings was a dict keyed by endpoint, which the adapter read as one opaque entry; each reflected field is a finding now and the dict stays under results. safe_request returned None on every error, so an unreachable host read as no endpoints: failures are recorded and listed as diagnostics, and a run where nothing answered is not_checked. A missing wordlist is not_checked with the reason instead of a status string, and a missing argument prints a JSON report instead of a bare stderr line. |
+| `s3_buckets_v84` | batch 7: inverted - only API errors became findings, while the public-access block and the encryption state were recorded in results and never judged, so an account with a public, unencrypted bucket reported completed with no findings. classify() turns those settings into findings now (no block or settings off high, no default encryption medium) and the API errors are diagnostics; a run that could not list buckets is not_checked. Offline self-test on fabricated bucket settings, which is the logic that decides whether anything is reported. |
 | `source_tree_audit` | batch 7: findings were {file, line, rule} rows with no title and no severity, so the adapter read them as info-level noise and a committed private key looked like a Python eval(). Each rule now has a title, a severity (private key critical, credential, pickle and SQL concat high, eval/exec/shell and advisory match medium) and the file:line as evidence; the skipped files are diagnostics. A failed audit prints a JSON not_checked report instead of a stderr line and exit 2. |
 | `sql_injection_error_based_time_based_boo` | batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test. |
 | `ssrf_v7` | batch 2: every candidate is paired with a control URL of the same length and a finding needs a difference the control does not cause, which removes the four false positives on any page mentioning admin; failures are diagnostics; offline self-test pinning all five comparison cases. |
@@ -174,7 +175,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
 | `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
 | `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | runs: ssrf | fix output | fixed |
-| `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/1 | unbounded | runs: cloud_assets | fix output | open |
+| `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
 | `subdomain_takeover_dangling_cname_s3_her` | cloud_security | Finds subdomains whose CNAME points at a provider that no longer claims the name. | json-object | 0/0 | unbounded | runs: takeover | fix output | fixed |
 | `hardcoded_keys` | crypto_tls | Scans a file, directory or the environment for hardcoded credentials and base64 secrets. | json-object | 0/0 | by-input | runs: secrets | fix output | fixed |
 | `password_hash_identifier_hashcat_hash_mo` | crypto_tls | Identifies a hash's algorithm and prints the hashcat mode and a crack command. | prose | 0/0 | by-input | skipped | fix output | open |
