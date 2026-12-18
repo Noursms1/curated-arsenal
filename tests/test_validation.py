@@ -292,8 +292,59 @@ def test_a_run_without_a_policy_uses_the_requests_copy_and_says_so(client, auth,
 def test_the_policy_text_is_read_from_a_run_or_from_an_engagement():
     from app import _policy_from_engagement, _policy_from_run
 
-    assert _policy_from_run({"policy": "stored"}) == "stored"
-    assert _policy_from_run({"scope": {"policy_text": "in the scope"}}) == "in the scope"
+    assert _policy_from_run({"policy": "stored"})["text"] == "stored"
+    assert _policy_from_run({"scope": {"policy_text": "in the scope"}})["text"] == "in the scope"
     assert _policy_from_run({"scope": {"asset": {}}}) is None
     assert _policy_from_engagement(None) is None
     assert _policy_from_engagement("a-program-that-is-not-stored") is None
+
+
+def test_a_run_keeps_the_policy_it_stood_on_and_its_validation_uses_it(
+        client, auth, monkeypatch):
+    """The policy the run was authorised against is on the run, read once."""
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+    from engine import history as history_module
+
+    blocking = "No automated scanning. Do not use automated tools."
+    monkeypatch.setattr("app._scope_policy", lambda lookup, program: blocking)
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": [
+                    {"title": "Missing Content-Security-Policy header", "severity": "medium",
+                     "kind": "missing-header", "detail": "content-security-policy",
+                     "evidence": [{"kind": "request", "label": "GET /",
+                                   "excerpt": "GET / HTTP/1.1\nHost: %s" % SCOPE_HOST}]}]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth).get_json()["result"]
+    run = detail["run"]
+    assert run["policy"]["source"] == "hackerone"
+    assert run["policy"]["read_at"]
+    assert "text" not in run["policy"]
+
+    book = history_module.History()
+    kept = book.policy_for(run)
+    assert kept["text"] == blocking
+
+    # A second run on the same policy keeps one copy of the text, not two.
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert book.storage()["policies_kept"] == 1
+
+    # Validating the run now rests on the run's own policy: no body policy
+    # needed, and no request sent, because the policy forbids it.
+    _blocking_sender(monkeypatch)
+    response = client.post("/api/validate/run/%s" % run["run_id"],
+                           json={"rate_seconds": 0}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    summary = response.get_json()["result"]["validation"]
+    assert summary["policy_source"] == "run"
+    assert summary["policy_read_at"] == run["policy"]["read_at"]
+    assert summary["program_prohibits"] is True
+    assert summary["requests_used"] == 0

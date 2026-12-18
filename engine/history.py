@@ -198,6 +198,36 @@ def document_size(doc: Dict[str, Any]) -> int:
     return len(json.dumps(doc, ensure_ascii=False, sort_keys=False).encode("utf-8"))
 
 
+def policy_ref(text: Any, source: Optional[str], read_at: Optional[str]) -> Optional[Dict[str, Any]]:
+    """What a run keeps about the policy it stood on: a hash, a source, a date.
+
+    The text itself is kept once in the history document, keyed by its hash, so
+    two hundred runs against one program do not carry two hundred copies of a
+    policy that never changed. A run still says which policy it stood on, and a
+    later reader can recover the text as it was read that day.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return None
+    return {
+        "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "source": str(source or "unknown"),
+        "read_at": str(read_at or ""),
+    }
+
+
+def _prune_policies(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep only the policy texts a kept run still points at."""
+    kept = doc.get("policies")
+    if not isinstance(kept, dict):
+        return {}
+    wanted = set()
+    for run in doc.get("runs") or []:
+        ref = run.get("policy")
+        if isinstance(ref, dict) and ref.get("sha256"):
+            wanted.add(str(ref["sha256"]))
+    return {key: value for key, value in kept.items() if key in wanted}
+
+
 def _prune(doc: Dict[str, Any]) -> int:
     """Drop the oldest runs until the document fits both limits.
 
@@ -241,19 +271,53 @@ class History:
         except access.StateUnavailable as exc:
             raise HistoryError("the run history could not be written: %s" % exc)
 
-    def append(self, entry: Dict[str, Any]) -> Dict[str, Any]:
-        """Keep one run, then prune: newest MAX_RUNS, whole document under MAX_BYTES."""
+    def append(self, entry: Dict[str, Any],
+               policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Keep one run, then prune: newest MAX_RUNS, whole document under MAX_BYTES.
+
+        `policy` is the policy text the run was authorised against, with where
+        it was read and when. Its text is stored once in the document and the
+        run keeps the hash, the source and the date.
+        """
         doc = self._load()
+        ref = policy_ref((policy or {}).get("text"), (policy or {}).get("source"),
+                         (policy or {}).get("read_at") or entry.get("at"))
+        if ref:
+            entry = dict(entry, policy=ref)
+            doc.setdefault("policies", {})[ref["sha256"]] = {
+                "text": policy["text"],
+                "source": ref["source"],
+                "read_at": ref["read_at"],
+            }
         doc["runs"].append(entry)
         dropped = _prune(doc)
         if dropped:
             doc["pruned_runs"] = int(doc.get("pruned_runs") or 0) + dropped
+        doc["policies"] = _prune_policies(doc)
         self.last_pruned = dropped
         self._save(doc)
         return entry
 
-    def record(self, **kwargs: Any) -> Dict[str, Any]:
-        return self.append(make_run(**kwargs))
+    def record(self, policy: Optional[Dict[str, Any]] = None,
+               **kwargs: Any) -> Dict[str, Any]:
+        return self.append(make_run(**kwargs), policy=policy)
+
+    def policy_for(self, run: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """The policy a run stood on, as it was read that day, if still held."""
+        ref = (run or {}).get("policy")
+        if isinstance(ref, str):
+            return {"text": ref, "source": None, "read_at": None}
+        if not isinstance(ref, dict):
+            return None
+        sha = str(ref.get("sha256") or "")
+        stored = (self._load().get("policies") or {}).get(sha) if sha else None
+        if not isinstance(stored, dict):
+            return None
+        return {
+            "text": stored.get("text"),
+            "source": stored.get("source") or ref.get("source"),
+            "read_at": stored.get("read_at") or ref.get("read_at"),
+        }
 
     def replace(self, entry: Dict[str, Any]) -> Dict[str, Any]:
         """Put a run back under its own id, keeping its place in the history."""
@@ -298,6 +362,7 @@ class History:
         doc = self._load()
         return {
             "runs_kept": len(doc["runs"]),
+            "policies_kept": len(doc.get("policies") or {}),
             "max_runs": MAX_RUNS,
             "bytes": document_size(doc),
             "max_bytes": MAX_BYTES,

@@ -491,6 +491,26 @@ def history_book():
         raise ApiDenied("state_unavailable", str(exc), 503)
 
 
+def _policy_for_run(call) -> Optional[Dict[str, Any]]:
+    """The policy text this run was authorised against, where it was read, when.
+
+    Kept on the run so a later validation rests on the policy the run stood on
+    rather than on whatever a caller types at validation time, and so a reader
+    sees the policy as it stood that day rather than as it stands now.
+    """
+    program = call.authorization.program if call.authorization else None
+    if not program:
+        return None
+    text = _policy_from_engagement(program)
+    source = "engagement"
+    if not text:
+        text = _scope_policy(_hackerone_lookup(), program)
+        source = "hackerone"
+    if not text:
+        return None
+    return {"text": text, "source": source, "read_at": _now_iso()}
+
+
 def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
                     tools: List[Dict[str, Any]], status: str = "ok",
                     route_checks: Optional[Dict[str, Any]] = None) -> None:
@@ -500,7 +520,13 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
     must not lose the result the caller is waiting for.
     """
     try:
-        history_book().record(
+        book = history_book()
+        try:
+            policy = _policy_for_run(call)
+        except Exception:  # noqa: BLE001 - a policy read must not cost the run
+            policy = None
+        book.record(
+            policy=policy,
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
@@ -1572,16 +1598,32 @@ def api_analyze_chains():
     return call.respond(result={"chains": chains, "total": len(chains)})
 
 
-def _policy_from_run(run: Optional[Dict[str, Any]]) -> Optional[str]:
-    """The policy text a kept run carries, if it kept one."""
+def _policy_from_run(run: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The policy a kept run stood on, and where it was read.
+
+    A run keeps a hash and a date; the text itself is kept once in the history
+    document, so this asks the document for it.
+    """
     if not isinstance(run, dict):
         return None
-    holders = [run, run.get("scope") if isinstance(run.get("scope"), dict) else {}]
-    for holder in holders:
+    ref = run.get("policy")
+    if isinstance(ref, str) and ref.strip():
+        return {"text": ref, "source": None, "read_at": None}
+    if isinstance(ref, dict):
+        try:
+            found = history_book().policy_for(run)
+        except (history.HistoryError, ApiDenied):
+            found = None
+        text = (found or {}).get("text")
+        if isinstance(text, str) and text.strip():
+            return {"text": text, "source": (found or {}).get("source"),
+                    "read_at": (found or {}).get("read_at")}
+    scope = run.get("scope")
+    if isinstance(scope, dict):
         for key in ("policy", "policy_text"):
-            text = holder.get(key)
+            text = scope.get(key)
             if isinstance(text, str) and text.strip():
-                return text
+                return {"text": text, "source": "scope", "read_at": None}
     return None
 
 
@@ -1624,22 +1666,24 @@ def _resolve_policy(call, body: Dict[str, Any], run: Optional[Dict[str, Any]],
     body_policy = body.get("policy")
     body_policy = body_policy if isinstance(body_policy, str) and body_policy.strip() else None
 
-    stored, source = _policy_from_run(run), "run"
+    kept = _policy_from_run(run)
+    if kept:
+        stored, source, read_at = kept["text"], "run", kept.get("read_at")
+    else:
+        stored, source, read_at = _policy_from_engagement(program), "engagement", None
     if not stored:
-        stored, source = _policy_from_engagement(program), "engagement"
-    if not stored:
-        stored, source = _scope_policy(lookup, program), "program"
+        stored, source, read_at = _scope_policy(lookup, program), "program", None
     if stored:
         note = None
         if body_policy and _policy_words(body_policy) != _policy_words(stored):
             note = ("The request also carried policy text that differs from the %s "
                     "copy; the %s copy was used." % (source, source))
-        return stored, source, note
+        return stored, source, note, read_at
     if body_policy:
         return body_policy, "request", (
             "No policy text was stored for this run or its program, so the "
-            "prohibition check rested on the text in this request.")
-    return None, "none", None
+            "prohibition check rested on the text in this request."), None
+    return None, "none", None, None
 
 
 def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
@@ -1655,7 +1699,8 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     # policy text comes from the run or the engagement when either kept one,
     # because a permissive string in this request must not be what the record
     # shows the check ran against.
-    policy, policy_source, policy_note = _resolve_policy(call, body, run, lookup)
+    policy, policy_source, policy_note, policy_read_at = _resolve_policy(
+        call, body, run, lookup)
     validated, summary = validation.validate_findings(
         findings,
         policy=policy,
@@ -1665,6 +1710,8 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     )
     summary["summary"] = validation.summary_line(summary)
     summary["policy_source"] = policy_source
+    if policy_read_at:
+        summary["policy_read_at"] = policy_read_at
     if policy_note:
         summary["policy_note"] = policy_note
     return {"findings": validated, "validation": summary}
