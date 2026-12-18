@@ -8,6 +8,15 @@ import json
 import codecs
 import re
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 
 def identify_hash(s):
     """كشف نوع الـ Hash من طوله وصيغته"""
@@ -112,9 +121,36 @@ def try_decode(s):
     if not out["detected"]:
         out["note"] = "No encoding detected. May be plaintext or unsupported format."
 
+    # The decoded values are the whole point and they had no cap: a base64 blob
+    # decoded to megabytes of text and went into the report as one string.
+    findings = []
+    for name, value in out["decoded"].items():
+        if name in ("info", "url_detected"):
+            continue
+        shown, note = _contract.cap_text(value, 500)
+        findings.append(_contract.finding(
+            title="Input decodes as %s" % name,
+            severity="info",
+            kind="decoded_%s" % name.replace(" ", "_").lower(),
+            detail=shown,
+            checked="ran the %s decoder over the %d-character input" % (name, len(s)),
+            evidence_items=[_contract.evidence(
+                "decode", name, shown + ((" " + note) if note else ""))],
+            why_it_matters="The decoded form is what the next step reads, and it was only "
+                           "in results before.",
+            remediation="",
+        ))
+    out["status"] = "completed"
+    out["summary"] = ("%d encoding(s) recognised: %s." % (
+        len(findings), ", ".join(f["kind"].replace("decoded_", "") for f in findings))
+        if findings else out.get("note") or "No encoding recognised.")
+    out["findings"] = findings
+    out["diagnostics"] = []
     return out
 
 
 if __name__ == "__main__":
-    s = sys.argv[1] if len(sys.argv) > 1 else input("Text: ")
+    # input() printed a "Text: " prompt to stdout ahead of the JSON, and blocked
+    # with no stdin. Read stdin silently instead.
+    s = sys.argv[1] if len(sys.argv) > 1 else sys.stdin.read().strip()
     print(json.dumps(try_decode(s), indent=2, ensure_ascii=False))

@@ -3793,14 +3793,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 6: the decoded values lived only in results with no findings and no cap, so a base64 blob decoded to megabytes of text and the adapter read nothing; each decoded form is an info finding now with the text capped at 500 characters and a note saying what was cut. input() printed a 'Text: ' prompt ahead of the JSON and blocked when there was no stdin - it reads stdin silently now.",
    "group": "encoding_utilities",
    "id": "multi_decoder_v2",
    "inputs": [
@@ -3828,7 +3830,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 8,
+    "stdout_lines": 12,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/multi_decoder_v2.py",

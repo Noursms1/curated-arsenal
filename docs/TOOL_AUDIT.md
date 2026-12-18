@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 28 |
+| no findings list at all | 27 |
 | findings list the adapter cannot title | 4 |
 | findings as strings | 3 |
 | a label printed before the JSON | 4 |
@@ -119,6 +119,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `idor_test` | batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked. |
 | `jwt_forge` | batch 5: its findings were sentences the adapter dropped, so a token with no signature read as nothing; none-algorithm and algorithm confusion are critical findings now and a recovered secret a high one, with the secret masked. A crash is not_checked instead of a 'finding' printed to stderr, and --token is no longer required so --self-test can run at all. The self-test prints a JSON verdict rather than a bare line. |
 | `jwt_tester` | batch 5: findings were sentences, so a token with alg none read as nothing and 'brute-force did not recover a secret' read as a finding. The three weaknesses are findings now (none-alg and confusion critical, weak secret high with the secret masked) and a failed brute force is a diagnostic. The self-test's own verdicts moved out of findings into results with a passed/failed status, and a missing token is not_checked instead of an error object. |
+| `multi_decoder_v2` | batch 6: the decoded values lived only in results with no findings and no cap, so a base64 blob decoded to megabytes of text and the adapter read nothing; each decoded form is an info finding now with the text capped at 500 characters and a note saying what was cut. input() printed a 'Text: ' prompt ahead of the JSON and blocked when there was no stdin - it reads stdin silently now. |
 | `oauth_2_0_misconfig_tester_redirect_uri` | batch 5: findings was one dict of check results where 'rejected' and 'not_reflected' sat beside the real weaknesses, so nothing distinguished a broken authorisation server from a well-configured one. An unvalidated redirect_uri is high, a missing state parameter and unenforced PKCE medium, a token in the authorisation response critical; the raw observations stay in results and a check that could not complete is a diagnostic. A crash is not_checked instead of an error object carrying the partial dict. |
 | `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
 | `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
@@ -181,7 +182,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `cidr_subnet_calculator` | dns_reconnaissance | Calculates a CIDR block's network, mask, range and host count. | json-object | 0/0 | by-input | skipped | keep | open |
 | `dns_axfr_tester` | dns_reconnaissance | Asks a nameserver for a zone transfer and reports whether it was allowed. | json-object | 0/0 | unbounded | skipped | fix output | open |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_reconnaissance | Enumerates A, AAAA, CNAME, MX, TXT and NS records for a name. | json-object | 0/0 | unbounded | runs: dns | fix output | fixed |
-| `multi_decoder_v2` | encoding_utilities | Detects and decodes base64, hex, URL and other encodings in a string. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `multi_decoder_v2` | encoding_utilities | Detects and decodes base64, hex, URL and other encodings in a string. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `url_extractor` | encoding_utilities | Pulls URLs out of a text file and prints them as JSON. | json-object | 0/0 | by-input | skipped | fix output | open |
 | `file_signature_verifier` | malware_analysis | Reads a file's magic bytes and reports the type it detects. | json-array | 0/0 | by-input | skipped | fix output | open |
 | `macro_extraction_v533` | malware_analysis | Extracts VBA macros from an Office document and can submit the hash to VirusTotal. | json-object | 0/1 | by-input | skipped | fix output | open |
