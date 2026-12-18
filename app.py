@@ -1474,7 +1474,7 @@ def api_workflow_recon():
     )
     # Nothing the session carried may come back out in readable form, on any
     # surface: the result, the report inside it, or the findings.
-    result = sessions.scrub_document(result, _session_secrets(call))
+    result = sessions.scrub_document(result, _session_secrets(call), _session_keep(call))
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
 
