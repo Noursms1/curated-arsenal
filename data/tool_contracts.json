@@ -6077,14 +6077,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "nothing"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 12: the counts and the risk score were one dict in `findings`, which the adapter reads as a single opaque entry, so a wallet holding risky tokens and an empty one looked alike. Counts are results now, and a risk score of 7 or more is a medium finding naming the flagged tokens (capped); a chain that could not be read is not_checked. The self-test stubs the three fetchers instead of calling a public API, and asserts the counts reach results.",
    "group": "smart_contract_security",
    "id": "wallet_activity_tracker_transactions_tok",
    "inputs": [
@@ -6136,12 +6138,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "non_zero_exit",
-    "diagnosis_message": "the tool failed with exit code 1: ERROR: GET request failed for https://api.etherscan.io/api: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module=account",
-    "exit_code": 1,
-    "stderr_lines": 3,
-    "stdout_lines": 0,
-    "summary": "Failed: the tool failed with exit code 1: ERROR: GET request failed for https://api.etherscan.io/api: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module"
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 12,
+    "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/wallet_activity_tracker_transactions_tok.py",
    "size": {
@@ -6245,7 +6247,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -6255,16 +6257,18 @@
    "does": "Pulls archived URLs and JavaScript files for a target from the Wayback CDX API.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "prose"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 12: everything it produced - URLs, JS files, parameters - sat in `findings` as one dict, so the adapter read nothing; the facts are results now (capped) and the archived parameters that are worth a request are a low finding. A real defect fell out: identify_xss_candidates called urllib.parse.os.path.splitext, and urllib.parse has no `os`, so it raised AttributeError on every call and the tool never produced a candidate. The self-test stubs the archive call instead of querying example.com.",
    "group": "osint",
    "id": "wayback_machine_url_extractor_js_files_f",
    "inputs": [
@@ -6303,12 +6307,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "non_zero_exit",
-    "diagnosis_message": "the tool failed with exit code 1: Self‑test failed: status is error",
-    "exit_code": 1,
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "Failed: the tool failed with exit code 1: Self‑test failed: status is error"
+    "stdout_lines": 62,
+    "summary": "1 finding: 1 low."
    },
    "script": "data/scripts/wayback_machine_url_extractor_js_files_f.py",
    "size": {

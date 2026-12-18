@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 33 findings-shaped entries were emitted across the catalogue and the adapter read 32 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 34 findings-shaped entries were emitted across the catalogue and the adapter read 33 of them.
 
 ## Counts
 
@@ -29,7 +29,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 | measure | count |
 | --- | --- |
-| tools whose output the findings adapter reads as intended | 11 |
+| tools whose output the findings adapter reads as intended | 12 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 15 |
+| no findings list at all | 13 |
 | findings list the adapter cannot title | 0 |
 | findings as strings | 0 |
 | a label printed before the JSON | 4 |
@@ -151,7 +151,9 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `subenum1` | batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed. |
 | `tls_ssl_analyzer_cert_chain_cipher_suite` | batch 1: --self-test-target added. A bare --self-test now runs offline and contacts nothing; given a target it analyses that, and a certificate it cannot verify is reported as the observation rather than counted as a failed self-test. The spec points it at the loopback HTTPS target instead of www.google.com. |
 | `url_extractor` | batch 9: a bare {file, count, urls} object with no tool, target, status or findings, and input() printed a 'Path: ' prompt ahead of the JSON. It is a fact extraction, so the URLs stay in results (capped at 100 with a count of what was cut) and findings is empty; an unreadable file is not_checked. |
+| `wallet_activity_tracker_transactions_tok` | batch 12: the counts and the risk score were one dict in `findings`, which the adapter reads as a single opaque entry, so a wallet holding risky tokens and an empty one looked alike. Counts are results now, and a risk score of 7 or more is a medium finding naming the flagged tokens (capped); a chain that could not be read is not_checked. The self-test stubs the three fetchers instead of calling a public API, and asserts the counts reach results. |
 | `wallet_address_validator` | batch 9: a bare {address, valid, ...} object, where 'valid' only means 40 hex characters. A mixed-case address whose EIP-55 checksum does not match is a medium finding now, with the computed form as evidence - that is the typo that sends funds to nobody. A non-address is not_checked, and a missing keccak backend is a diagnostic rather than a silent 'checksum_verified: false'. |
+| `wayback_machine_url_extractor_js_files_f` | batch 12: everything it produced - URLs, JS files, parameters - sat in `findings` as one dict, so the adapter read nothing; the facts are results now (capped) and the archived parameters that are worth a request are a low finding. A real defect fell out: identify_xss_candidates called urllib.parse.os.path.splitext, and urllib.parse has no `os`, so it raised AttributeError on every call and the tool never produced a candidate. The self-test stubs the archive call instead of querying example.com. |
 | `weak_crypto_detector_md5_sha1_des_usage` | batch 4: findings was an integer count, so three weak-algorithm uses read as '3'. Each is a finding now (weak hash medium, weak cipher and hardcoded key high) with the line and snippet as evidence. A source that could not be read is not_checked instead of a clean run, and the self-test reads the finding list it now produces. |
 | `websecscanner` | batch 2: the grouped findings are also flattened into a titled findings list with the family as kind, and the grouped view moves to checks, so the adapter reads both issues (0 of 2 before) without losing which check said what; a failed base request is not_checked instead of a completed run with no issues; offline self-test. |
 | `xss_reflected` | batch 2: one finding per parameter with every reflected payload as evidence, so the adapter reads all of them (4 of 4 dropped before); a failed request is a diagnostic and the parameter is not tested rather than safe; per-request verdicts and a summary; the self-test is offline. |
@@ -221,7 +223,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `ip_geolocation_lookup` | osint | Looks up an address's geolocation and network owner. | json-object | 0/0 | unbounded | runs: ip_context | fix output | fixed |
 | `leak_monitor_v2` | osint | Checks a password or email against HIBP and LeakCheck for exposure. | json-object | 0/0 | unbounded | skipped | fix output | fixed |
 | `social_media_osint_username_enumeration` | osint | Checks whether a username exists on a list of social platforms. | prose | 0/0 | unbounded | skipped | fix output | open |
-| `wayback_machine_url_extractor_js_files_f` | osint | Pulls archived URLs and JavaScript files for a target from the Wayback CDX API. | prose | 0/0 | unbounded | runs: archive | fix output | open |
+| `wayback_machine_url_extractor_js_files_f` | osint | Pulls archived URLs and JavaScript files for a target from the Wayback CDX API. | json-object | 1/1 | unbounded | runs: archive | fix output | fixed |
 | `access_control` | smart_contract_security | Audits a smart contract for ownership and access-control gaps. | json-object | 0/0 | unbounded | skipped | fix output | fixed |
 | `erc20_allowance_checker` | smart_contract_security | Reads an ERC-20 allowance for an owner and spender pair. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `erc20_allowance_reader` | smart_contract_security | Reads ERC-20 allowances across several RPC endpoints. | json-object | 0/0 | by-input | skipped | fix output | fixed |
@@ -229,7 +231,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `integer_overflow_v62` | smart_contract_security | Scans Solidity source for unchecked arithmetic that can overflow. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `is_contract_checker` | smart_contract_security | Asks an RPC whether an address holds contract code. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `smart_contract_scanner_reentrancy_intege` | smart_contract_security | Scans Solidity for reentrancy, integer overflow and missing access control. | json-object | 6/6 | by-input | skipped | fix output | fixed |
-| `wallet_activity_tracker_transactions_tok` | smart_contract_security | Lists a wallet's transactions and token transfers from a block explorer. | nothing | 0/0 | unbounded | skipped | fix output | open |
+| `wallet_activity_tracker_transactions_tok` | smart_contract_security | Lists a wallet's transactions and token transfers from a block explorer. | json-object | 0/0 | unbounded | skipped | fix output | fixed |
 | `wallet_address_validator` | smart_contract_security | Validates an EVM address's checksum. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `crtsh` | subdomain_enumeration | Pulls subdomains for a domain from crt.sh certificate transparency logs. | json-object | 0/0 | unbounded | runs: certificate_transparency | fix output | fixed |
 | `subdomain_archive_fetcher` | subdomain_enumeration | Pulls archived hosts for a domain from the Wayback CDX API. | json-object | 0/0 | unbounded | runs: archive | fix output | fixed |

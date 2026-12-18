@@ -14,6 +14,15 @@ from typing import Dict, Any, List, Optional
 
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 # Configure logging
 logging.basicConfig(level=logging.ERROR, format="%(levelname)s: %(message)s")
 
@@ -201,52 +210,82 @@ def run_tracker(address: str, chain: str) -> str:
         defi_interactions = fetch_defi_interactions(address, chain)
         risk_score = compute_risk_score(transactions, token_holdings, defi_interactions)
 
-        findings = {
+        # Counts are facts, and they sat in `findings`, where the adapter read
+        # one opaque dict. They are results now; the only thing worth reporting
+        # is a risk score high enough to mean the wallet is holding things it
+        # probably should not.
+        facts = {
             "transaction_count": len(transactions),
             "token_holdings_count": len(token_holdings),
             "defi_interactions": defi_interactions,
             "risk_score": risk_score,
         }
-
+        findings = []
+        if risk_score >= 7:
+            risky, note = _contract.cap_list(
+                [t.get("symbol") or t.get("contract") for t in token_holdings
+                 if isinstance(t, dict) and (t.get("risky") or t.get("is_risky"))], 20)
+            findings.append(_contract.finding(
+                title="Wallet holds tokens that carry a high risk score",
+                severity="medium",
+                kind="wallet_risk",
+                detail="risk score %s out of 10 over %d transaction(s) and %d token(s)"
+                       % (risk_score, len(transactions), len(token_holdings)),
+                checked="read the wallet's activity on %s" % chain,
+                evidence_items=[_contract.evidence(
+                    "chain", "holdings",
+                    (", ".join(str(item) for item in risky) + ((" " + note) if note else ""))
+                    or "no token was individually flagged; the score comes from the mix")],
+                why_it_matters="A wallet that trades risky tokens is one signature away from "
+                               "losing the balance to a malicious contract.",
+                remediation="Review the approvals this wallet has granted and revoke what is "
+                            "not in use.",
+            ))
         results = {
             "transactions": transactions,
             "tokens": token_holdings,
+            "facts": facts,
         }
-
-        return build_output(
+        return json.dumps(_contract.report(
             tool="WalletActivityTracker",
-            version="1.0.0",
             target=address,
             status="completed",
-            technologies=[chain.upper()],
+            summary="%s on %s: %d transaction(s), %d token(s), risk %s/10."
+                    % (address, chain.upper(), len(transactions), len(token_holdings),
+                       risk_score),
             findings=findings,
             results=results,
-        )
+            diagnostics=[],
+            extra={"version": "1.0.0", "technologies": [chain.upper()]},
+        ), indent=2)
     except Exception as e:
-        logging.error(f"Unexpected error in run_tracker: {e}")
-        return build_output(
-            tool="WalletActivityTracker",
-            version="1.0.0",
-            target=address,
-            status="error",
-            technologies=[chain.upper()],
-            findings={"error": str(e)},
-            results={},
-        )
+        logging.error("Unexpected error in run_tracker: %s" % e)
+        return json.dumps(_contract.not_checked(
+            tool="WalletActivityTracker", target=address,
+            reason="the chain data could not be read: %s" % e, check="fetch"), indent=2)
 
 
 def self_test() -> bool:
     """Perform a lightweight self‑test using a known address."""
-    test_address = "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"  # Known large holder
-    output = run_tracker(test_address, "eth")
+    # Offline: the fetchers are stubbed, so the self-test checks the report and
+    # the risk mapping rather than whether a public API is reachable.
+    global fetch_transactions, fetch_token_holdings, fetch_defi_interactions
+    real = (fetch_transactions, fetch_token_holdings, fetch_defi_interactions)
     try:
-        data = json.loads(output)
-        return (
-            data.get("status") == "completed"
-            and data["findings"].get("transaction_count", 0) > 0
-        )
-    except Exception:
-        return False
+        fetch_transactions = lambda address, chain: [{"hash": "0x1"}, {"hash": "0x2"}]
+        fetch_token_holdings = lambda address, chain: [
+            {"symbol": "SCAM", "risky": True}, {"symbol": "USDC"}]
+        fetch_defi_interactions = lambda address, chain: {"protocols": ["uniswap"]}
+        data = json.loads(run_tracker("0x" + "1" * 40, "eth"))
+    finally:
+        fetch_transactions, fetch_token_holdings, fetch_defi_interactions = real
+    facts = (data.get("results") or {}).get("facts") or {}
+    # The risk score is a heuristic over the mix; what the self-test can assert
+    # is that the counts reach results and the run reports completed.
+    return (data.get("status") == "completed"
+            and facts.get("transaction_count") == 2
+            and facts.get("token_holdings_count") == 2
+            and isinstance(data.get("findings"), list))
 
 
 def parse_args() -> argparse.Namespace:
@@ -262,6 +301,20 @@ def main() -> None:
 
     if args.self_test:
         success = self_test()
+        print(json.dumps(_contract.report(
+            tool="WalletActivityTracker",
+            target="local fixtures",
+            status="self-test passed" if success else "self-test failed",
+            summary="Self-test %s: the report carries the counts in results and the risk "
+                    "in findings." % ("passed" if success else "failed"),
+            findings=[],
+            results={"passed": bool(success)},
+            diagnostics=[] if success else [{"check": "self_test",
+                                             "message": "the stubbed run did not report as "
+                                                        "expected"}],
+            error=None if success else "the stubbed run did not report as expected",
+            extra={"version": "1.0.0"},
+        ), indent=2))
         sys.exit(0 if success else 1)
 
     if not args.address:

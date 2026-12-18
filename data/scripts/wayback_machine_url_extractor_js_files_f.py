@@ -9,10 +9,20 @@ import argparse
 import json
 import sys
 import time
+import os
 import urllib.parse
 from typing import List, Dict, Set
 
 import requests
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 
 TIMEOUT = 10
 RATE_LIMIT = 0.5
@@ -90,7 +100,9 @@ def identify_xss_candidates(param_map: Dict[str, Set[str]]) -> List[Dict]:
     dynamic_exts = {".php", ".asp", ".aspx", ".jsp", ".cgi", ".pl"}
     candidates = []
     for base, params in param_map.items():
-        _, ext = urllib.parse.os.path.splitext(urllib.parse.urlparse(base).path)
+        # urllib.parse has no `os`: this raised AttributeError on every call, so
+        # the tool never produced an XSS candidate at all.
+        _, ext = os.path.splitext(urllib.parse.urlparse(base).path)
         if ext.lower() in dynamic_exts or not ext:
             for p in params:
                 candidates.append({"url": base, "parameter": p})
@@ -100,16 +112,48 @@ def identify_xss_candidates(param_map: Dict[str, Set[str]]) -> List[Dict]:
 def build_output(tool: str, version: str, target: str, findings: Dict) -> dict:
     """
     Assemble the standardized JSON output.
+
+    Everything the analysis produces is a fact - URLs, JS files, parameters - and
+    it all sat in `findings`, where the adapter read one opaque dict. The facts go
+    in results; the only finding is the XSS surface worth naming.
     """
-    return {
-        "tool": tool,
-        "version": version,
-        "target": target,
-        "status": "completed",
-        "technologies": list(findings.get("technologies", [])),
-        "findings": findings,
-        "results": findings.get("results", []),
-    }
+    js_files, js_note = _contract.cap_list(findings.get("js_files") or [], 100)
+    vectors, vec_note = _contract.cap_list(findings.get("potential_xss_vectors") or [], 50)
+    described = []
+    if vectors:
+        described.append(_contract.finding(
+            title="%d URL(s) from the archive carry a parameter worth testing for XSS"
+                  % len(vectors),
+            severity="low",
+            kind="archived_xss_surface",
+            detail="parameters seen in archived URLs: %s"
+                   % ", ".join(sorted({str(v.get("parameter")) for v in vectors
+                                       if isinstance(v, dict)})[:20]),
+            checked="read the Wayback Machine index for %s and grouped the parameters"
+                    % target,
+            evidence_items=[_contract.evidence(
+                "archive", "example",
+                str(vectors[0]) + ((" " + vec_note) if vec_note else ""))],
+            why_it_matters="Archived URLs are forgotten endpoints, and a parameter that "
+                           "survived there is worth one request.",
+            remediation="Test them with authorisation, and remove what is no longer served.",
+        ))
+    return _contract.report(
+        tool=tool,
+        target=target,
+        status="completed",
+        summary="%s: %d archived URL(s), %d JS file(s), %d parameterised URL(s)."
+                % (target, findings.get("total_wayback_urls", 0), len(js_files),
+                   len(vectors)),
+        findings=described,
+        results={"total_wayback_urls": findings.get("total_wayback_urls", 0),
+                 "js_files": js_files, "js_note": js_note,
+                 "parameters_by_path": findings.get("parameters_by_path") or {},
+                 "xss_vectors": vectors, "xss_note": vec_note},
+        diagnostics=[],
+        extra={"version": version,
+               "technologies": list(findings.get("technologies") or [])},
+    )
 
 
 def run_analysis(domain: str) -> dict:
@@ -142,43 +186,39 @@ def run_analysis(domain: str) -> dict:
         )
         return output
     except Exception as e:
-        return {
-            "tool": "WaybackJSXSS",
-            "version": "1.0.0",
-            "target": domain,
-            "status": "error",
-            "technologies": [],
-            "findings": {"error": str(e)},
-            "results": [],
-        }
+        return _contract.not_checked(
+            tool="WaybackJSXSS", target=domain,
+            reason="the archive index could not be read: %s" % e, check="archive")
 
 
 def self_test() -> bool:
+    """Offline: the archive call is stubbed, so the self-test checks the report.
+
+    It used to query the real Wayback Machine for example.com, which is slow and
+    fails whenever the archive does.
     """
-    Perform a lightweight self‑test against a known domain.
-    Returns True if the test passes.
-    """
-    test_domain = "example.com"
-    result = run_analysis(test_domain)
-    required_keys = {"tool", "version", "target", "status", "technologies", "findings", "results"}
-    if not isinstance(result, dict):
-        print("Self‑test failed: result is not a dict")
-        return False
-    if not required_keys.issubset(result.keys()):
-        print("Self‑test failed: missing required keys")
-        return False
-    if result.get("status") != "completed":
-        print(f"Self‑test failed: status is {result.get('status')}")
-        return False
-    # Basic sanity checks
-    if not isinstance(result["findings"].get("js_files", []), list):
-        print("Self‑test failed: js_files not a list")
-        return False
-    if not isinstance(result["findings"].get("potential_xss_vectors", []), list):
-        print("Self‑test failed: potential_xss_vectors not a list")
-        return False
-    print("Self‑test passed")
-    return True
+    global get_wayback_urls
+    real = get_wayback_urls
+    try:
+        get_wayback_urls = lambda domain: [
+            "https://example.com/app.js",
+            "https://example.com/api/v1/user?id=1",
+            "https://example.com/page?q=test&lang=en",
+        ]
+        output = run_analysis("example.com")
+    finally:
+        get_wayback_urls = real
+    results = output.get("results") or {}
+    passed = (isinstance(output, dict)
+              and output.get("status") == "completed"
+              and results.get("js_files") == ["https://example.com/app.js"]
+              and isinstance(output.get("findings"), list))
+    output["status"] = "self-test passed" if passed else "self-test failed"
+    output["summary"] = ("Self-test %s: the archived parameters arrive as a finding."
+                         % ("passed" if passed else "failed"))
+    json.dump(output, sys.stdout, indent=2)
+    sys.stdout.write("\n")
+    return passed
 
 
 def main():
@@ -192,7 +232,9 @@ def main():
         sys.exit(0 if success else 1)
 
     if not args.target:
-        parser.error("the following arguments are required: -t/--target")
+        _contract.emit(_contract.not_checked(
+            tool="WaybackJSXSS", target=None, reason="no target domain was given",
+            check="input"))
 
     output = run_analysis(args.target)
     json.dump(output, sys.stdout, indent=2)
