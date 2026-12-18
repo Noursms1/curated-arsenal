@@ -16,6 +16,15 @@ import struct
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 from pathlib import Path
 
 ENTRY_LIMIT = 50_000
@@ -267,6 +276,77 @@ def audit_manifest(path, network_config=None):
     }
 
 
+SEVERITY = {
+    'debuggable': ('high', 'A debuggable build lets anyone with the device attach a '
+                           'debugger and read the app memory, including tokens.'),
+    'allow_backup': ('medium', 'Backup exposes the app data directory to adb backup and '
+                               'to cloud restore.'),
+    'cleartext': ('medium', 'Cleartext traffic means anything on the network path can '
+                            'read and change the traffic.'),
+    'exported': ('medium', 'An exported component can be started by any app on the '
+                           'device, with whatever intent it chooses.'),
+}
+
+
+def as_findings(report, target):
+    # The path is not part of a finding: two runs over the same app in different
+    # temp directories have to produce the same report.
+    target = report.get('package') or 'the manifest'
+    """The declared flags that are actually risky, as findings.
+
+    Everything here was a fact in one dict: debuggable_declared: true sat beside
+    package: com.example, so the adapter had no findings and a debuggable release
+    build read as a clean audit.
+    """
+    out = []
+
+    def add(kind, title, detail, label, excerpt):
+        severity, why = SEVERITY[kind]
+        out.append(_contract.finding(
+            title=title,
+            severity=severity,
+            kind='android_%s' % kind,
+            detail=detail,
+            checked='read the manifest of %s' % target,
+            evidence_items=[_contract.evidence('manifest', label, excerpt)],
+            why_it_matters=why,
+            remediation='Turn it off for a release build.',
+        ))
+
+    if report.get('debuggable_declared') is True:
+        add('debuggable', 'Application is declared debuggable',
+            'android:debuggable="true" in the manifest', 'debuggable', 'true')
+    if report.get('allow_backup_declared') is True:
+        add('allow_backup', 'Application allows backup',
+            'android:allowBackup="true" in the manifest', 'allowBackup', 'true')
+    if report.get('uses_cleartext_traffic_declared') is True:
+        add('cleartext', 'Application allows cleartext traffic',
+            'android:usesCleartextTraffic="true" in the manifest',
+            'usesCleartextTraffic', 'true')
+
+    components = report.get('components') or {}
+    exported = {kind: data.get('explicitly_exported', 0)
+                for kind, data in components.items()
+                if isinstance(data, dict) and data.get('explicitly_exported')}
+    if exported:
+        add('exported', 'Exported components are reachable by other apps',
+            ', '.join('%s: %d' % (kind, count) for kind, count in sorted(exported.items())),
+            'components', ', '.join(sorted(exported)))
+
+    review = report.get('network_config_review')
+    if isinstance(review, dict):
+        if review.get('base_cleartext_traffic_declared') is True:
+            add('cleartext', 'Network security config permits cleartext traffic',
+                'base-config sets cleartextTrafficPermitted="true"',
+                'network config', 'base-config: true')
+        count = review.get('cleartext_enabled_config_count') or 0
+        if count and review.get('base_cleartext_traffic_declared') is not True:
+            add('cleartext', 'Network security config enables cleartext for %d config(s)'
+                % count, '%d domain config(s) permit cleartext' % count,
+                'network config', str(count))
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path, help='an APK, or a decoded AndroidManifest.xml')
@@ -277,9 +357,28 @@ def main():
         report = audit_manifest(args.path, args.network_config)
     except (OSError, ValueError, TypeError, ET.ParseError, zipfile.BadZipFile,
             RecursionError, RuntimeError, OverflowError) as failure:
-        print(f'android manifest audit failed: {failure}', file=sys.stderr)
+        # The catalogue's contract for a refused file is exit 2 with the reason
+        # on stderr and nothing on stdout, so a run that could not read the file
+        # is never mistaken for a report.
+        print('android manifest audit failed: %s' % failure, file=sys.stderr)
         return 2
-    print(json.dumps(report, ensure_ascii=True, indent=2, sort_keys=True))
+    findings = as_findings(report, str(args.path))
+    payload = _contract.report(
+        tool='android_manifest_audit',
+        # The package names the app; the path a run happened to use does not, and
+        # the same APK audited twice has to produce the same report.
+        target=report.get('package') or 'the manifest',
+        status='completed',
+        summary='%s: %d finding(s); debuggable=%s, allowBackup=%s, cleartext=%s.' % (
+            report.get('package') or args.path, len(findings),
+            report.get('debuggable_declared'), report.get('allow_backup_declared'),
+            report.get('uses_cleartext_traffic_declared')),
+        findings=findings,
+        results=report,
+        diagnostics=[],
+        extra=dict(report, version='1.0.0'),
+    )
+    print(json.dumps(payload, ensure_ascii=True, indent=2, sort_keys=True))
     return 0
 
 

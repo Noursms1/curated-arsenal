@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 34 findings-shaped entries were emitted across the catalogue and the adapter read 33 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 38 findings-shaped entries were emitted across the catalogue and the adapter read 37 of them.
 
 ## Counts
 
@@ -29,7 +29,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 | measure | count |
 | --- | --- |
-| tools whose output the findings adapter reads as intended | 12 |
+| tools whose output the findings adapter reads as intended | 14 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 13 |
+| no findings list at all | 11 |
 | findings list the adapter cannot title | 0 |
 | findings as strings | 0 |
 | a label printed before the JSON | 4 |
@@ -105,6 +105,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `access_control` | batch 2: the input error and the missing-key error are diagnostics, not findings; the role check is a diagnostic that says the role was not read, because it was a stub that always returned false and reported that as a finding; the placeholder API key is gone. It now reports whether the source is verified, which is what it can establish. |
 | `advanced_domain_scanner_v2` | batch 1: every list in the printed report is capped (default 500) with a summary and a truncated record, and the error path returns status not_checked with a non-zero exit instead of an error object on a success exit. |
 | `advanced_scanner` | batch 1: the verification spec points it at the loopback address instead of example.com, so the hermetic run no longer sends real traffic. Output shape still open. |
+| `android_manifest_audit` | batch 13: the audit produced one dict of facts, so debuggable_declared: true sat beside package: com.example and the adapter had no findings - a debuggable release build read as a clean audit. A debuggable application is a high finding now, allowBackup and cleartext traffic medium, exported components medium with the counts, and a network config that permits cleartext medium; every fact stays in results. A manifest that cannot be read stays exit 2 with the reason on stderr and nothing on stdout, which is the contract tests/test_build_audit_tools.py pins, so a refused file is never mistaken for a report. |
 | `api_key_leak_v5` | batch 1: the two wrong self-test fixtures fixed; all three tests pass with the patterns unchanged. Output shape still open. |
 | `asn_ip_range_mapper_given_domain_find_al` | batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name. |
 | `azure_blob_v100` | batch 7: check-public read the container's access level and then dropped it - findings was always [] - so a container open to anonymous reads read as a clean result. Blob-level access is a medium finding now and container-level high, with the level as evidence. Every error used to arrive as findings=[str(e)] with status error, so a credential that was refused looked like a finding about the account: those are diagnostics and not_checked now, and the self-test reports a verdict instead of 'Self-test executed'. |
@@ -128,6 +129,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `http_security_header_scanner` | batch 3: a missing header is a titled finding (one per header) instead of an entry in a list nothing read; a request that failed is not_checked with the error in diagnostics, not a completed scan with no missing headers. |
 | `idor_test` | batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked. |
 | `integer_overflow_v62` | batch 10: findings were {type, description, line, code} rows with no title or severity, and the bytecode check fired on any contract containing ADD, MUL, SUB or DIV - which is nearly all of them - so its noise buried the source findings. The bytecode heuristic is a note in results now, never a finding, because it cannot tell checked from unchecked arithmetic; source rows are findings, downgraded to low and saying so when the pragma is 0.8 or later, where the compiler reverts on overflow. No verified source and no bytecode is not_checked. |
+| `ios_app_plist_audit` | batch 13: one dict of facts, so NSAllowsArbitraryLoads: true - App Transport Security switched off - read the same as any other field. That is a high finding now, the weaker ATS relaxations medium, exception domains low, and file sharing medium; the plist facts stay in results. A plist that cannot be read is a JSON not_checked report. |
 | `ip_geolocation_lookup` | batch 8: it printed the lookup service's own JSON, so the report had no tool, target, status or findings at all, and a failure was {'error': ...} on stdout with exit 0. It is a fact lookup, so what it found goes in results and findings stays empty; a missing address or a refused lookup is a not_checked report with exit 1. |
 | `is_contract_checker` | batch 9: a bare {address, is_contract, code} object, and is_contract() returned False on any error - so a JSON-RPC node that was down looked like an address with no code. It returns None on error now and the run is not_checked; the bytecode in results is capped, and an invalid address is a JSON not_checked report instead of {'error': ...}. |
 | `jwt_forge` | batch 5: its findings were sentences the adapter dropped, so a token with no signature read as nothing; none-algorithm and algorithm confusion are critical findings now and a recovered secret a high one, with the secret masked. A crash is not_checked instead of a 'finding' printed to stderr, and --token is no longer required so --self-test can run at all. The self-test prints a JSON verdict rather than a bare line. |
@@ -189,8 +191,8 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `jwt_tester` | api_security | Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion. | json-object | 0/0 | by-input | runs: jwt | fix output | fixed |
 | `oauth_2_0_misconfig_tester_redirect_uri` | api_security | Tests an OAuth authorize endpoint for redirect_uri validation gaps. | json-object | 0/0 | unbounded | runs: oauth | fix output | fixed |
-| `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 0/0 | by-input | skipped | fix output | open |
-| `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 2/2 | by-input | skipped | fix output | fixed |
+| `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 2/2 | by-input | skipped | fix output | fixed |
 | `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 5/5 | by-input | skipped | fix output | fixed |
 | `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
 | `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |

@@ -266,7 +266,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -276,16 +276,18 @@
    "does": "Reads a compiled AndroidManifest.xml out of an APK and reports exported components and insecure flags.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 2,
+    "entries_read_by_adapter": 2,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 13: the audit produced one dict of facts, so debuggable_declared: true sat beside package: com.example and the adapter had no findings - a debuggable release build read as a clean audit. A debuggable application is a high finding now, allowBackup and cleartext traffic medium, exported components medium with the counts, and a network config that permits cleartext medium; every fact stays in results. A manifest that cannot be read stays exit 2 with the reason on stderr and nothing on stdout, which is the contract tests/test_build_audit_tools.py pins, so a refused file is never mistaken for a report.",
    "group": "build_audit",
    "id": "android_manifest_audit",
    "inputs": [
@@ -324,8 +326,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 42,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 126,
+    "summary": "2 findings: 1 high, 1 medium."
    },
    "script": "data/scripts/android_manifest_audit.py",
    "size": {
@@ -2754,7 +2756,7 @@
    "adapter": {
     "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -2764,16 +2766,18 @@
    "does": "Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 0,
-    "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "entries_emitted": 2,
+    "entries_read_by_adapter": 2,
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 13: one dict of facts, so NSAllowsArbitraryLoads: true - App Transport Security switched off - read the same as any other field. That is a high finding now, the weaker ATS relaxations medium, exception domains low, and file sharing medium; the plist facts stay in results. A plist that cannot be read is a JSON not_checked report.",
    "group": "build_audit",
    "id": "ios_app_plist_audit",
    "inputs": [
@@ -2803,8 +2807,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 16,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 74,
+    "summary": "2 findings: 1 high, 1 low."
    },
    "script": "data/scripts/ios_app_plist_audit.py",
    "size": {
