@@ -19,6 +19,7 @@ Configuration (environment):
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -87,6 +88,33 @@ def registry() -> Registry:
 
 app = Flask(__name__)
 app.config.setdefault("JSON_SORT_KEYS", False)
+
+
+@functools.lru_cache(maxsize=1)
+def static_version() -> str:
+    """A token that changes when the static files do, for cache busting.
+
+    The bundle URL has no hash in it, so a browser that never revalidates keeps
+    an old script until it is refreshed by hand. Keyed to the commit the deploy
+    was built from when the host provides one, otherwise to the newest mtime
+    under static/. Read once per process: a new deploy is a new process.
+    """
+    commit = (os.environ.get("VERCEL_GIT_COMMIT_SHA") or "").strip()
+    if commit:
+        return commit[:12]
+    newest = 0.0
+    for root, _dirs, names in os.walk(app.static_folder or "static"):
+        for name in names:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(root, name)))
+            except OSError:
+                continue
+    return str(int(newest))
+
+
+@app.context_processor
+def _static_version() -> Dict[str, str]:
+    return {"static_version": static_version()}
 
 
 # ---------------------------------------------------------------- helpers

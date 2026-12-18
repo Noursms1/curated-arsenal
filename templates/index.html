@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Curated Arsenal | Security Tools</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
 </head>
 <body>
     <header>
@@ -121,8 +121,8 @@
         </div>
     </main>
 
-    <script src="/static/js/arsenal-client.js"></script>
-    <script src="/static/js/suggestions.js"></script>
+    <script src="/static/js/arsenal-client.js?v={{ static_version }}"></script>
+    <script src="/static/js/suggestions.js?v={{ static_version }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             arsenal.renderSettings('h1-settings');

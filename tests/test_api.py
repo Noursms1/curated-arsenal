@@ -388,6 +388,25 @@ def test_index_does_not_link_to_source(client):
     assert "/download/" not in body
 
 
+def test_the_page_versions_its_static_files(client, monkeypatch):
+    """A bundle URL with no hash in it never busts a cache by itself: the
+    version does, so a reload after a deploy fetches the new script."""
+    import app as app_module
+
+    body = client.get("/").get_data(as_text=True)
+    for name in ("css/style.css", "js/arsenal-client.js", "js/suggestions.js"):
+        assert "/static/%s?v=" % name in body, name
+
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_SHA", "0123456789abcdef0123456789abcdef")
+    app_module.static_version.cache_clear()
+    try:
+        assert app_module.static_version() == "0123456789ab"
+        assert "arsenal-client.js?v=0123456789ab" in client.get("/").get_data(as_text=True)
+    finally:
+        monkeypatch.undo()
+        app_module.static_version.cache_clear()
+
+
 def test_tools_listing_carries_no_source_or_paths(client):
     body = str(client.get("/api/tools").get_json())
     assert "data/scripts" not in body
