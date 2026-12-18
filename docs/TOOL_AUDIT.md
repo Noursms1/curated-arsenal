@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 29 |
+| no findings list at all | 28 |
 | findings list the adapter cannot title | 4 |
 | findings as strings | 3 |
 | a label printed before the JSON | 4 |
@@ -108,6 +108,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `api_key_leak_v5` | batch 1: the two wrong self-test fixtures fixed; all three tests pass with the patterns unchanged. Output shape still open. |
 | `asn_ip_range_mapper_given_domain_find_al` | batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name. |
 | `cloud_assets_v66` | batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline. |
+| `cookie_security_analyzer` | batch 6: the tool listed the cookies it read and stopped there, so a session cookie with no Secure, HttpOnly or SameSite was a table row and nothing else - there was no findings key at all. Each missing attribute is a finding now (Secure high, HttpOnly medium, SameSite low) with the Set-Cookie header as evidence, and a page that did not answer is not_checked instead of an error field beside an empty list. |
 | `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
 | `csrf_tester_token_presence_token_validat` | batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry. |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | batch 5: findings were sentences, and 'Zone transfer failed or not allowed' - the expected answer - was one of them, so a healthy domain and an exposed one read alike. A wildcard is a low finding, an accepted AXFR a high one, and a refused transfer a diagnostic. The status string 'success' is 'completed' now and the report carries a summary. |
@@ -221,7 +222,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `advanced_domain_scanner_v2` | web_scanning | Host recon: ports, headers, TLS, WordPress paths and CORS for a domain. | json-object | 0/0 | unbounded | runs: domain_sweep | fix output | fixed |
 | `advanced_scanner` | web_scanning | Host recon: open ports with banners, security headers, TLS and WordPress detection. | json-object | 0/0 | unbounded | runs: domain_sweep | fix output | fixed |
 | `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output | open |
-| `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output | open |
+| `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output | fixed |
 | `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 1/1 | unbounded | runs: methods | fix output | fixed |
 | `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 7/7 | unbounded | runs: headers | fix output | fixed |
 | `ipv6_http_range_scanner` | web_scanning | HTTP-probes each address in an IPv6 range and reports which respond. | json-object | 0/0 | unbounded | runs: ipv6_http | fix output | open |

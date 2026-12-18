@@ -1030,14 +1030,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 6: the tool listed the cookies it read and stopped there, so a session cookie with no Secure, HttpOnly or SameSite was a table row and nothing else - there was no findings key at all. Each missing attribute is a finding now (Secure high, HttpOnly medium, SameSite low) with the Set-Cookie header as evidence, and a page that did not answer is not_checked instead of an error field beside an empty list.",
    "group": "web_scanning",
    "id": "cookie_security_analyzer",
    "inputs": [
@@ -1067,7 +1069,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 6,
+    "stdout_lines": 9,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/cookie_security_analyzer.py",
