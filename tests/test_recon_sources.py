@@ -218,6 +218,13 @@ def test_dns_states_follow_the_resolver():
     assert "Timeout" in slow_record["detail"]
 
 
+needs_dnspython = pytest.mark.skipif(
+    not dns_intel.DNS_AVAILABLE,
+    reason="dnspython is in requirements.txt, so the deployment has it; this sandbox may not",
+)
+
+
+@needs_dnspython
 def test_dns_step_never_reports_answered_when_every_host_failed(monkeypatch):
     monkeypatch.setattr(
         dns_intel,
@@ -238,6 +245,27 @@ def test_dns_step_never_reports_answered_when_every_host_failed(monkeypatch):
     result = dns_intel.resolve(["x.ai"])
     assert result["state"] == states.COULD_NOT_ASK
     assert "Nothing about the zone was checked" in result["sentence"]
+
+
+def test_a_missing_dnspython_is_reported_and_not_mistaken_for_no_records(monkeypatch):
+    """The other branch of the same rule: without dnspython nothing was asked,
+    so the step says that instead of showing every host as having no record.
+
+    This runs wherever the suite runs, because it forces the missing dependency
+    rather than depending on whether this sandbox happens to have it.
+    """
+    monkeypatch.setattr(dns_intel, "DNS_AVAILABLE", False)
+    monkeypatch.setattr(dns_intel, "DNS_IMPORT_ERROR", "ModuleNotFoundError: No module named 'dns'")
+    result = dns_intel.resolve(["x.ai"])
+    assert result["state"] == states.COULD_NOT_ASK
+    assert result["hosts"] == []
+    assert "dnspython is not installed" in result["sentence"]
+    assert "not a host with no records" in result["sentence"]
+
+    # The per-query path agrees: could_not_ask, never empty.
+    record = dns_intel.query("x.ai", "A")
+    assert record["state"] == states.COULD_NOT_ASK
+    assert "dnspython" in record["detail"]
 
 
 # ------------------------------------------------------------------- the edge
