@@ -535,7 +535,7 @@
   },
   "azure_blob_v100": {
    "adapter": {
-    "entries_lost": 1,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -547,7 +547,7 @@
    "does": "Lists and reads an Azure blob container over a connection string or SAS URL.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 1,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -558,7 +558,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 7: check-public read the container's access level and then dropped it - findings was always [] - so a container open to anonymous reads read as a clean result. Blob-level access is a medium finding now and container-level high, with the level as evidence. Every error used to arrive as findings=[str(e)] with status error, so a credential that was refused looked like a finding about the account: those are diagnostics and not_checked now, and the self-test reports a verdict instead of 'Self-test executed'.",
    "group": "cloud_security",
    "id": "azure_blob_v100",
    "inputs": [
@@ -4989,9 +4989,9 @@
   },
   "source_tree_audit": {
    "adapter": {
-    "entries_lost": 2,
+    "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -5002,7 +5002,7 @@
    "emits": {
     "diagnostics_read": 0,
     "entries_emitted": 5,
-    "entries_read_by_adapter": 3,
+    "entries_read_by_adapter": 5,
     "findings_container": {
      "findings": "list"
     },
@@ -5012,7 +5012,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 7: findings were {file, line, rule} rows with no title and no severity, so the adapter read them as info-level noise and a committed private key looked like a Python eval(). Each rule now has a title, a severity (private key critical, credential, pickle and SQL concat high, eval/exec/shell and advisory match medium) and the file:line as evidence; the skipped files are diagnostics. A failed audit prints a JSON not_checked report instead of a stderr line and exit 2.",
    "group": "build_audit",
    "id": "source_tree_audit",
    "inputs": [
@@ -5053,8 +5053,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 49,
-    "summary": "3 findings: 3 info."
+    "stdout_lines": 148,
+    "summary": "5 findings: 2 high, 3 medium."
    },
    "script": "data/scripts/source_tree_audit.py",
    "size": {

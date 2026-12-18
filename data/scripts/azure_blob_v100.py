@@ -8,21 +8,44 @@ from typing import Any, Dict, List, Optional
 from azure.core.exceptions import AzureError
 from azure.storage.blob import BlobServiceClient, ContainerClient, BlobClient, PublicAccess
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 
 TOOL_NAME = "azure_blob_tool"
 VERSION = "1.0.0"
 
 
-def json_output(status: str, target: str, findings: List[str], results: Any) -> None:
-    output = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "findings": findings,
-        "results": results,
-    }
-    print(json.dumps(output, indent=2))
+def json_output(status: str, target: str, findings: Any, results: Any,
+                diagnostics: Optional[List[Dict[str, Any]]] = None) -> None:
+    """The report. `findings` is a list of dicts; a bare string is a diagnostic.
+
+    Every error used to arrive here as findings=[str(e)] with status "error", so a
+    container that could not be read looked like a finding about the account.
+    """
+    described = [item for item in (findings or []) if isinstance(item, dict)]
+    diagnostics = list(diagnostics or [])
+    for item in findings or []:
+        if not isinstance(item, dict):
+            diagnostics.append({"check": "request", "message": str(item)})
+    done = status in ("success", "self-test passed")
+    payload = _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status="completed" if status == "success" else status,
+        findings=described,
+        results=results,
+        diagnostics=diagnostics,
+        error=(diagnostics[0]["message"] if not done and diagnostics else None),
+        extra={"version": VERSION},
+    )
+    print(json.dumps(payload, indent=2))
 
 
 def list_containers(service: BlobServiceClient) -> List[str]:
@@ -74,14 +97,16 @@ def check_public_access(container: ContainerClient) -> str:
         raise RuntimeError(f"Failed to get container properties: {e}") from e
 
 
-def run_self_test() -> None:
-    findings = ["Self-test executed"]
+def run_self_test():
+    findings = []
     results = {
         "list_containers": ["test-container-1", "test-container-2"],
         "list_blobs": ["blob1.txt", "blob2.log"],
         "public_access": "private",
     }
-    json_output(status="self-test passed", target="self-test", findings=findings, results=results)
+    json_output(status="self-test passed", target="self-test", findings=findings,
+                results=results)
+    return True
 
 
 def main() -> None:
@@ -102,8 +127,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.self_test:
-        run_self_test()
-        return
+        sys.exit(0 if run_self_test() else 1)
 
     # Build service client
     try:
@@ -117,7 +141,8 @@ def main() -> None:
         else:
             raise ValueError("Either --connection-string or --account-url must be provided")
     except (AzureError, ValueError) as e:
-        json_output(status="error", target="initialization", findings=[str(e)], results=None)
+        json_output(status="not_checked", target="initialization",
+                    findings=[str(e)], results=None)
         sys.exit(1)
 
     target_desc = args.account_url or "connection-string"
@@ -151,16 +176,34 @@ def main() -> None:
                 raise ValueError("Container name required for public access check")
             container_client = service.get_container_client(args.container)
             access = check_public_access(container_client)
+            # Anonymous access was recorded and then dropped: findings was always
+            # an empty list, so a public container read as a clean result.
+            findings = []
+            if access in ("blob", "container"):
+                findings.append(_contract.finding(
+                    title="Azure container allows anonymous %s access" % access,
+                    severity="high" if access == "container" else "medium",
+                    kind="azure_public_container",
+                    detail="the container's public access level is %s" % access,
+                    checked="read the container properties for %s" % args.container,
+                    evidence_items=[_contract.evidence(
+                        "response", "public_access", access)],
+                    why_it_matters="Anyone who knows the name can list or read the "
+                                   "objects, with no credential at all.",
+                    remediation="Set the container to private and serve through a SAS "
+                                "or the application.",
+                ))
             json_output(
                 status="success",
                 target=args.container,
-                findings=[],
+                findings=findings,
                 results={"public_access": access},
             )
         else:
             raise ValueError("No valid action specified")
     except Exception as e:
-        json_output(status="error", target=target_desc, findings=[str(e)], results=None)
+        json_output(status="not_checked", target=target_desc,
+                    findings=[str(e)], results=None)
         sys.exit(1)
 
 

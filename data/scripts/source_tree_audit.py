@@ -21,6 +21,16 @@ import re
 import sys
 from pathlib import Path, PurePosixPath
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 MAX_FILES = 10_000
 MAX_BYTES = 60 * 1024 * 1024
 PER_FILE = 1024 * 1024
@@ -243,6 +253,77 @@ def source(root, advisory_path):
     )
 
 
+RULES = {
+    # rule: (title, severity, why, fix)
+    'literal-credential-assignment': (
+        "Literal credential assigned in source", "high",
+        "A credential in the tree is a credential in every clone, fork and backup.",
+        "Move it to the environment or a secret store, and rotate it."),
+    'private-key-header': (
+        "Private key committed to the tree", "critical",
+        "A private key in the tree is the identity it belongs to, for anyone who "
+        "can read the repository.",
+        "Rotate the key, and load it from a secret store."),
+    'python-eval': (
+        "eval() on a value the file does not control", "medium",
+        "eval runs whatever the string holds, with the tool's own privileges.",
+        "Parse the data instead of evaluating it."),
+    'python-exec': (
+        "exec() on a value the file does not control", "medium",
+        "exec runs whatever the string holds, with the tool's own privileges.",
+        "Remove it, or parse the data instead."),
+    'python-pickle-loads': (
+        "pickle.loads on untrusted bytes", "high",
+        "Unpickling runs code: the payload chooses what executes.",
+        "Use JSON or another data-only format."),
+    'python-subprocess-shell': (
+        "subprocess with shell=True", "medium",
+        "A shell re-parses the string, so a value that reaches it is a command.",
+        "Pass an argument list with shell=False."),
+    'python-sql-string-concat': (
+        "SQL built by string concatenation", "high",
+        "Concatenation is how a value becomes a statement.",
+        "Use a parameterised query."),
+    'offline-advisory-exact-match': (
+        "Dependency at a version an advisory names", "medium",
+        "The version in the manifest is one an advisory lists as affected.",
+        "Upgrade past the affected version."),
+}
+
+
+def as_findings(raw, root):
+    """The audit's rows are {file, line, rule}: give them a title and a severity."""
+    out = []
+    for item in raw:
+        rule = str(item.get('rule') or 'finding')
+        title, severity, why, fix = RULES.get(
+            rule, (rule.replace('-', ' ').capitalize(), "low",
+                   "The rule names a pattern worth a look.", ""))
+        where = "%s:%s" % (item.get('file'), item.get('line') or '?')
+        context = ", ".join("%s=%s" % (key, value) for key, value in sorted(item.items())
+                            if key not in ('file', 'line', 'rule'))
+        finding = _contract.finding(
+            title="%s (%s)" % (title, where),
+            severity=severity,
+            kind=rule,
+            detail="%s%s" % (where, (": " + context) if context else ""),
+            checked="read %s under %s and matched the %s rule" % (where, root, rule),
+            evidence_items=[_contract.evidence("source", where, context or rule)],
+            why_it_matters=why,
+            remediation=fix,
+        )
+        # The row's own fields stay on the finding: they are what the audit
+        # reports, and a caller reading file/line/rule keeps working.
+        finding["file"] = item.get('file')
+        finding["line"] = item.get('line')
+        finding["rule"] = rule
+        for key, value in item.items():
+            if key not in ('file', 'line', 'rule'):
+                finding.setdefault(key, value)
+        out.append(finding)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path, help='a local source directory you maintain')
@@ -252,9 +333,39 @@ def main():
     try:
         report = source(args.path, args.advisories)
     except (OSError, ValueError, TypeError, RecursionError, RuntimeError, OverflowError) as failure:
-        print(f'source tree audit failed: {failure}', file=sys.stderr)
-        return 2
-    print(json.dumps(report, ensure_ascii=True, indent=2, sort_keys=True))
+        # The failure went to stderr with exit 2 and no JSON, so the engine had
+        # nothing to read but a message.
+        print(json.dumps(_contract.not_checked(
+            tool="source_tree_audit", target=str(args.path),
+            reason="the audit stopped: %s" % failure, check="scan"), indent=2))
+        return 1
+    findings = as_findings(report["findings"], args.path)
+    payload = _contract.report(
+        tool="source_tree_audit",
+        target=str(args.path),
+        status="completed",
+        summary=("%s: %d file(s) read, %d finding(s), %d skipped."
+                 % (args.path, report["files_considered"], len(findings),
+                    len(report["skipped"]))),
+        findings=findings,
+        results={"files_considered": report["files_considered"],
+                 "advisory_mode": report["advisory_mode"],
+                 "dependency_manifests": report["dependency_manifests"],
+                 "skipped": report["skipped"],
+                 "truncated": report["truncated"]},
+        diagnostics=[{"check": "skipped",
+                      "message": "%s: %s" % (item.get("file"), item.get("reason"))}
+                     for item in report["skipped"][:20]],
+        extra={"version": "1.0.0",
+               # The audit's own top-level fields, unchanged: advisory_mode says
+               # whether a coverage claim is even possible.
+               "advisory_mode": report["advisory_mode"],
+               "files_considered": report["files_considered"],
+               "dependency_manifests": report["dependency_manifests"],
+               "skipped": report["skipped"],
+               "truncated": report["truncated"]},
+    )
+    print(json.dumps(payload, ensure_ascii=True, indent=2, sort_keys=True))
     return 0
 
 

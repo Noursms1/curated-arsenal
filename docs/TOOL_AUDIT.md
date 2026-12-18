@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 30 findings-shaped entries were emitted across the catalogue and the adapter read 24 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 29 findings-shaped entries were emitted across the catalogue and the adapter read 26 of them.
 
 ## Counts
 
@@ -29,7 +29,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 | measure | count |
 | --- | --- |
-| tools whose output the findings adapter reads as intended | 6 |
+| tools whose output the findings adapter reads as intended | 7 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
 | tools whose recorded status was earned by `--self-test` alone | 17 |
@@ -90,8 +90,8 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 | defect | tools |
 | --- | --- |
 | no findings list at all | 26 |
-| findings list the adapter cannot title | 4 |
-| findings as strings | 3 |
+| findings list the adapter cannot title | 2 |
+| findings as strings | 2 |
 | a label printed before the JSON | 4 |
 | a failure inside the payload | 10 |
 | a self-test standing in for a result | 10 |
@@ -107,6 +107,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `advanced_scanner` | batch 1: the verification spec points it at the loopback address instead of example.com, so the hermetic run no longer sends real traffic. Output shape still open. |
 | `api_key_leak_v5` | batch 1: the two wrong self-test fixtures fixed; all three tests pass with the patterns unchanged. Output shape still open. |
 | `asn_ip_range_mapper_given_domain_find_al` | batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name. |
+| `azure_blob_v100` | batch 7: check-public read the container's access level and then dropped it - findings was always [] - so a container open to anonymous reads read as a clean result. Blob-level access is a medium finding now and container-level high, with the level as evidence. Every error used to arrive as findings=[str(e)] with status error, so a credential that was refused looked like a finding about the account: those are diagnostics and not_checked now, and the self-test reports a verdict instead of 'Self-test executed'. |
 | `bypass_403` | batch 6: the verdicts lived in successful_bypasses and soft_bypasses, which nothing read, so a header that opened an admin page was a list entry and no finding. Every path out of the scan now goes through one finisher that builds the report, so the two early stops (baseline failure, a status that is not 401/403/405) are not_checked with the reason in diagnostics instead of a bare dict. input() no longer prints a prompt ahead of the JSON. |
 | `cloud_assets_v66` | batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline. |
 | `cloud_metadata_ssrf_tester_aws_gcp_azure` | batch 6: findings were sentences ('AWS IAM credentials extracted'), so the most serious result the tool can have read as nothing, and the extracted secret_access_key and token were printed in full - they are masked now. Each sentence becomes a finding (credentials critical, a metadata answer high) or a diagnostic, an exception is not_checked instead of a status string, and a missing target prints a JSON report. No callback wire: this tool probes fixed metadata paths under the base URL it is given, so there is no parameter to carry ARSENAL_OAST_HOST - the callback belongs to ssrf_v7, which has one. |
@@ -126,6 +127,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
 | `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
 | `rest_api_fuzzer_endpoint_discovery_metho` | batch 4: findings was a dict keyed by endpoint, which the adapter read as one opaque entry; each reflected field is a finding now and the dict stays under results. safe_request returned None on every error, so an unreachable host read as no endpoints: failures are recorded and listed as diagnostics, and a run where nothing answered is not_checked. A missing wordlist is not_checked with the reason instead of a status string, and a missing argument prints a JSON report instead of a bare stderr line. |
+| `source_tree_audit` | batch 7: findings were {file, line, rule} rows with no title and no severity, so the adapter read them as info-level noise and a committed private key looked like a Python eval(). Each rule now has a title, a severity (private key critical, credential, pickle and SQL concat high, eval/exec/shell and advisory match medium) and the file:line as evidence; the skipped files are diagnostics. A failed audit prints a JSON not_checked report instead of a stderr line and exit 2. |
 | `sql_injection_error_based_time_based_boo` | batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test. |
 | `ssrf_v7` | batch 2: every candidate is paired with a control URL of the same length and a finding needs a difference the control does not cause, which removes the four false positives on any page mentioning admin; failures are diagnostics; offline self-test pinning all five comparison cases. |
 | `subdomain_archive_fetcher` | batch 1: --limit (default 2000) caps the host list, the error object no longer sits where the list belongs, and a failure returns status not_checked with a summary and a non-zero exit. |
@@ -168,8 +170,8 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `oauth_2_0_misconfig_tester_redirect_uri` | api_security | Tests an OAuth authorize endpoint for redirect_uri validation gaps. | json-object | 0/0 | unbounded | runs: oauth | fix output | fixed |
 | `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 0/0 | by-input | skipped | fix output | open |
 | `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 0/0 | by-input | skipped | fix output | open |
-| `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 3/5 | by-input | skipped | fix output | open |
-| `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/1 | unbounded | runs: cloud_assets | fix output | open |
+| `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 5/5 | by-input | skipped | fix output | fixed |
+| `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
 | `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
 | `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | runs: ssrf | fix output | fixed |
 | `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/1 | unbounded | runs: cloud_assets | fix output | open |
