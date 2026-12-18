@@ -371,6 +371,35 @@ def test_the_card_says_the_state_and_the_page_can_start_the_step():
     assert "target: data.target || target," in page
 
 
+def test_the_card_does_not_read_certainty_as_an_unvalidated_claim():
+    """Confidence is about the observation. The validation state answers a
+    different question, so it gets its own line instead of sitting next to the
+    confidence where "certain" and "not validated" read as one contradiction."""
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "static" / "js" /
+              "arsenal-client.js").read_text(encoding="utf-8")
+    assert 'finding.confidence + " observation"' in script
+    assert 'finding.confidence + " confidence"' not in script
+    # The badge is still built, and it is no longer pushed into the meta line.
+    assert 'bits.push(stateBadge(finding))' not in script
+    assert "line.appendChild(stateBadge(finding))" in script
+    assert "finding-submittable" in script
+
+
+def test_the_context_section_has_its_own_render():
+    """Context facts keep their substance and their own section, so the findings
+    count stops counting them."""
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "static" / "js" /
+              "arsenal-client.js").read_text(encoding="utf-8")
+    assert "function contextBlock(items)" in script
+    assert "data.context && data.context.length" in script
+    assert "run-context" in script
+    assert "that are not findings" in script
+
+
 def test_the_scan_hands_back_its_run_id_and_the_states_stick(client, auth, monkeypatch):
     """The page needs the id, or what it validates is lost when the page moves on."""
     import json

@@ -858,11 +858,16 @@ def check_route(
     fetcher: Any = None,
     session: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """One GET, recorded as the status, where it points and what it serves.
+    """One GET, and one follow when it redirects, recorded as facts.
 
-    Redirects are not followed: the 3xx and its Location header are the fact, and
-    following it would be a second request. The final URL and content type are
-    kept as well, because they are what a reader checks the status against.
+    A 301 is not an answer from the route: it is a pointer to somewhere else. So
+    the redirect is recorded, and then followed once - a second GET, no payload,
+    to the same host only - and what comes back from there is what the row is
+    judged on. A redirect that lands on another host is not followed: it would
+    leave the target, and the row says so instead of guessing.
+
+    One follow, never a chain: a second redirect is recorded as the answer and
+    the row stays unconfirmed, because following it would be a third request.
     """
     import time as _time
 
@@ -884,9 +889,48 @@ def check_route(
     existence = _existence_of(status, answer)
 
     landing = ""
+    follow: Optional[Dict[str, Any]] = None
     if location:
         target = urlsplit(urljoin(url, location))
         landing = "login" if any(marker in (target.path or "").lower() for marker in LOGIN_MARKERS) else "other page"
+    if status is not None and 300 <= status < 400 and location:
+        target_url = urljoin(url, location)
+        same_host = (urlsplit(target_url).hostname or "").lower() == (urlsplit(url).hostname or "").lower()
+        if same_host:
+            followed = fetch(
+                target_url,
+                timeout=timeout,
+                expect="html",
+                retries=0,
+                max_bytes=ROUTE_MAX_BYTES,
+                headers=_browser_headers(session),
+                allow_redirects=False,
+            )
+            follow_status = getattr(followed, "status", None)
+            follow_existence = _existence_of(follow_status, followed)
+            follow_headers = {
+                str(k).lower(): str(v) for k, v in (getattr(followed, "headers", None) or {}).items()
+            }
+            follow = {
+                "url": target_url,
+                "status": follow_status,
+                "existence": follow_existence,
+                "location": follow_headers.get("location") or "",
+                "content_type": (follow_headers.get("content-type") or "").split(";")[0].strip().lower(),
+                "detail": getattr(followed, "detail", "") or "",
+            }
+            # The follow is what the row is judged on, unless it redirected again.
+            if follow_existence != EXISTENCE_REDIRECTED:
+                existence = follow_existence
+        else:
+            follow = {
+                "url": target_url,
+                "status": None,
+                "existence": EXISTENCE_REDIRECTED,
+                "location": location,
+                "content_type": "",
+                "detail": "not followed: %s is another host" % (urlsplit(target_url).hostname or ""),
+            }
     return {
         "requested_url": url,
         "state": existence,
@@ -896,19 +940,19 @@ def check_route(
         "final_url": getattr(answer, "final_url", "") or url,
         "content_type": content_type,
         "detail": getattr(answer, "detail", "") or "",
+        "followed": follow,
         "duration_ms": int((_time.monotonic() - began) * 1000),
     }
 
 
-def _route_sentence(checks: Dict[str, int], attempted: int, over_cap: int) -> str:
+def _route_sentence(checks: Dict[str, int], attempted: int, over_cap: int,
+                    followed: int = 0, redirected: int = 0) -> str:
     """What the checks established, in one sentence, with every count in it."""
     if not attempted:
         return "No candidate path was asked for, so none of them is confirmed."
     parts = []
     if checks.get(EXISTENCE_ANSWERED):
         parts.append("%d answered" % checks[EXISTENCE_ANSWERED])
-    if checks.get(EXISTENCE_REDIRECTED):
-        parts.append("%d redirected" % checks[EXISTENCE_REDIRECTED])
     if checks.get(EXISTENCE_REFUSED):
         parts.append("%d refused the request" % checks[EXISTENCE_REFUSED])
     if checks.get(EXISTENCE_REJECTED):
@@ -917,10 +961,22 @@ def _route_sentence(checks: Dict[str, int], attempted: int, over_cap: int) -> st
         parts.append("%d came back 404" % checks[EXISTENCE_NOT_FOUND])
     if checks.get(EXISTENCE_UNREACHABLE):
         parts.append("%d never answered" % checks[EXISTENCE_UNREACHABLE])
+    if redirected:
+        parts.append("%d still redirected after one follow" % redirected)
     sentence = "%d candidate path(s) were asked for once each, with no payload: %s." % (
         attempted,
         ", ".join(parts) if parts else "and none of them said anything",
     )
+    if followed:
+        sentence += (
+            " %d of them redirected first; each redirect was followed once, and the row rests "
+            "on what came back from there." % followed
+        )
+    if redirected:
+        sentence += (
+            " A redirect is not an answer from the route: the %d above were followed once and "
+            "redirected again, so they are not confirmed." % redirected
+        )
     if over_cap:
         sentence += " %d more were left unasked, over this run's cap." % over_cap
     return sentence
@@ -951,6 +1007,7 @@ def confirm_paths(
     candidates, over_cap = route_candidates(step, host, limit=limit, priority=priority)
     counts: Dict[str, int] = {}
     checked: List[Dict[str, Any]] = []
+    followed_count = 0
     for index, entry in enumerate(candidates):
         if index and delay > 0:
             wait(delay)
@@ -959,20 +1016,32 @@ def confirm_paths(
             value if value.startswith("/") else "/" + value
         )
         result = check_route(url, timeout=timeout, fetcher=fetcher, session=session)
+        follow = result.get("followed") or {}
+        if follow.get("status") is not None:
+            followed_count += 1
         entry["existence"] = result["state"]
         entry["route"] = result
-        # "Confirmed" means this run saw the route answer, and a redirect or a
-        # refusal is an answer: the path is there and it did something. A 404 is
-        # not, and it keeps the entry referenced rather than promoting it.
-        if result["state"] in EXISTS:
+        # "Confirmed" means this run saw the route answer, and a refusal or a
+        # rejection is an answer: the path is there and it did something. A 404
+        # is not, and neither is a redirect: the redirect was followed once, and
+        # only what came back from the follow can confirm the row.
+        if result["state"] in EXISTS and result["state"] != EXISTENCE_REDIRECTED:
             entry["state"] = "confirmed"
         counts[result["state"]] = counts.get(result["state"], 0) + 1
         checked.append({"endpoint": value, **result})
     return {
         "state": "checked" if candidates else "not_checked",
         "reason": None if candidates else "no_candidate_path",
-        "sentence": _route_sentence(counts, len(candidates), over_cap),
+        "sentence": _route_sentence(
+            counts,
+            len(candidates),
+            over_cap,
+            followed=followed_count,
+            redirected=counts.get(EXISTENCE_REDIRECTED, 0),
+        ),
         "attempted": len(candidates),
+        "requests": len(candidates) + followed_count,
+        "followed": followed_count,
         "cap": max(0, min(int(limit), MAX_ROUTE_CHECKS)),
         "over_cap": over_cap,
         "delay_seconds": delay,
@@ -994,6 +1063,8 @@ def no_route_checks(reason: str, sentence: str = "") -> Dict[str, Any]:
         "reason": reason,
         "sentence": sentence or "No candidate path was asked for.",
         "attempted": 0,
+        "requests": 0,
+        "followed": 0,
         "cap": 0,
         "over_cap": 0,
         "delay_seconds": 0,

@@ -299,6 +299,37 @@ def test_a_run_keeps_the_route_counts_but_not_every_path():
     assert "results" not in kept
 
 
+def test_context_is_kept_beside_the_findings_and_exported():
+    """Context facts are not findings: the counts stay about findings, and the
+    report still shows the substance in its own section."""
+    context = [{
+        "title": "2 host(s) discovered under slack.com",
+        "summary": "2 hosts under slack.com",
+        "severity": None,
+        "context": True,
+        "evidence": [{"kind": "output", "label": "hosts", "excerpt": "a.slack.com, b.slack.com"}],
+    }]
+    run = history.make_run(
+        program="slack", target="slack.com", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z", context=context,
+    )
+    assert run["context"][0]["title"] == context[0]["title"]
+    assert run["counts"]["total"] == 0, "context must not be counted as a finding"
+    document = history.export_markdown(run)
+    assert "## Context" in document
+    assert "2 host(s) discovered under slack.com" in document
+    assert "a.slack.com, b.slack.com" in document
+    assert "not findings" in document
+
+
+def test_a_run_without_context_carries_no_block():
+    run = history.make_run(
+        program="slack", target="slack.com", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z",
+    )
+    assert "context" not in run
+
+
 def test_a_run_without_a_route_check_carries_no_block():
     run = history.make_run(
         program="slack", target="slack.com", route="workflow",

@@ -1492,9 +1492,11 @@
         const meta = el("p", "finding-meta");
         const bits = [];
         if (finding.confidence) {
-            bits.push(document.createTextNode(finding.confidence + " confidence"));
+            /* Confidence is about the observation: how firmly this run saw the
+             * thing it recorded. It says nothing about whether the finding is
+             * submittable, which is the validation state below it. */
+            bits.push(document.createTextNode(finding.confidence + " observation"));
         }
-        bits.push(stateBadge(finding));
         if (finding.target) { bits.push(document.createTextNode(finding.target)); }
         const asset = finding.asset || {};
         if (asset.value) {
@@ -1514,10 +1516,18 @@
         card.appendChild(meta);
 
         const validation = finding.validation || {};
-        if (validation.state && validation.state !== "validated") {
-            card.appendChild(el("p", "finding-not-submittable",
-                "Not submittable: this finding was not validated." +
-                (validation.detail ? " " + validation.detail : "")));
+        if (validation.state) {
+            /* The validation state gets its own line. It answers a different
+             * question from the observation confidence, so it does not sit next
+             * to it where the two read as one contradictory claim. */
+            const line = el("p", validation.state === "validated"
+                ? "finding-submittable" : "finding-not-submittable");
+            line.appendChild(stateBadge(finding));
+            line.appendChild(document.createTextNode(validation.state === "validated"
+                ? " This finding was confirmed by re-issuing its own recorded request."
+                : " Not submittable: this finding was not validated." +
+                  (validation.detail ? " " + validation.detail : "")));
+            card.appendChild(line);
         }
 
         if (finding.checked) { card.appendChild(el("p", "finding-checked", "Checked: " + finding.checked)); }
@@ -1557,6 +1567,27 @@
         card.appendChild(actions);
         card.appendChild(reportBlock);
         return card;
+    }
+
+    /* Facts about the target that are context rather than findings: the host
+     * list, the CDN in front of it, the networks behind it. Same title, detail
+     * and evidence, no severity, and their own section so the findings count
+     * means what it says. */
+    function contextBlock(items) {
+        const wrap = el("div", "run-context");
+        wrap.appendChild(el("p", "context-head",
+            "Context: " + items.length + " fact(s) about the target that are not findings"));
+        items.forEach(function (item) {
+            const block = el("div", "context-item");
+            block.appendChild(el("h5", "context-title", item.title || ""));
+            if (item.summary) { block.appendChild(el("p", "context-detail", item.summary)); }
+            (item.evidence || []).forEach(function (piece) {
+                block.appendChild(el("span", "finding-evidence-label", piece.label || "evidence"));
+                block.appendChild(el("pre", "context-excerpt", piece.excerpt || ""));
+            });
+            wrap.appendChild(block);
+        });
+        return wrap;
     }
 
     function findingsList(findings, emptyText) {
@@ -1623,14 +1654,20 @@
         const state = String(entry.existence || "unchecked");
         const status = (entry.route_status === null || entry.route_status === undefined)
             ? "" : " " + entry.route_status;
-        if (state === "answered") { return "answered" + status; }
+        const followed = (entry.route_followed === null || entry.route_followed === undefined)
+            ? "" : " then " + entry.route_followed;
+        if (state === "answered") { return "answered" + status + followed; }
         if (state === "redirected") {
+            /* A redirect is a pointer, not an answer: the row says where it went
+             * and whether the follow came back with anything. */
             return "redirected" + status +
-                (entry.route_lands_on === "login" ? " to sign-in" : "");
+                (entry.route_lands_on === "login" ? " to sign-in" : "") +
+                (entry.route_follow_state === "redirected" ? ", still redirected after one follow" :
+                    (entry.route_follow_detail ? ", not followed" : ""));
         }
-        if (state === "refused") { return "refused" + status; }
-        if (state === "rejected") { return "rejected" + status; }
-        if (state === "not_found") { return "404"; }
+        if (state === "refused") { return "refused" + status + followed; }
+        if (state === "rejected") { return "rejected" + status + followed; }
+        if (state === "not_found") { return "404" + followed; }
         if (state === "could_not_ask") { return "no answer"; }
         return "not asked";
     }
@@ -1645,8 +1682,9 @@
         if (asked.state === "checked") {
             const bits = ["Asked " + (asked.attempted || 0) +
                 ((asked.attempted === 1) ? " path" : " paths") + ", once each"];
+            if (asked.followed) { bits.push(asked.followed + " redirect(s) followed once"); }
             if (asked.answered) { bits.push(asked.answered + " answered"); }
-            if (asked.redirected) { bits.push(asked.redirected + " redirected"); }
+            if (asked.redirected) { bits.push(asked.redirected + " redirected again, not confirmed"); }
             if (asked.refused) { bits.push(asked.refused + " refused"); }
             if (asked.not_found) { bits.push(asked.not_found + " came back 404"); }
             if (asked.over_cap) { bits.push(asked.over_cap + " left over the cap"); }
@@ -1805,6 +1843,11 @@
             container.appendChild(block);
         } else if (data.no_findings_line) {
             container.appendChild(findingsList([], data.no_findings_line));
+        }
+
+        /* 2a. the context: facts the run established that nobody submits */
+        if (data.context && data.context.length) {
+            container.appendChild(contextBlock(data.context));
         }
 
         /* 2b. the plan, when the caller sent one: what to run, and what the run

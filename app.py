@@ -736,6 +736,7 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
 def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
                     tools: List[Dict[str, Any]], status: str = "ok",
                     route_checks: Optional[Dict[str, Any]] = None,
+                    context: Optional[List[Dict[str, Any]]] = None,
                     skip_if_empty: bool = False) -> Optional[str]:
     """Keep this run so the target can be compared with it later.
 
@@ -757,7 +758,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
-            route_checks=route_checks,
+            route_checks=route_checks, context=context,
         )
         return (entry or {}).get("run_id")
     except (history.HistoryError, ApiDenied):
@@ -1556,6 +1557,9 @@ def api_workflow_recon():
             )
 
     result["findings"] = _workflow_findings(report, scans)
+    # Context, not findings: the host list, the edge in front of it and the
+    # networks behind it stay visible without inflating what there is to fix.
+    result["context"] = list(report.get("context") or [])
     # Kept for the target's history, so this run can be compared with the next
     # one on the same target. The helper swallows a storage failure: losing the
     # history must not lose the result the caller is waiting for.
@@ -1570,6 +1574,7 @@ def api_workflow_recon():
         _history_tools(report, scans),
         status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
         route_checks=report.get("route_checks"),
+        context=report.get("context"),
     )
     # Nothing the session carried may come back out in readable form, on any
     # surface: the result, the report inside it, or the findings.

@@ -553,6 +553,28 @@ def test_a_blocked_page_is_reported_as_blocked_in_both_steps(monkeypatch):
     assert report["steps"]["fingerprint"]["technologies"] == []
 
 
+def test_the_host_list_and_the_edge_are_context_not_findings(monkeypatch):
+    """Three facts a reader cannot act on made the findings count say six when
+    three of them were background. They stay in the report, without a severity."""
+    _stub_chain(monkeypatch)
+    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    context = report["context"]
+    titles = [item["title"] for item in context]
+    assert any("host(s) discovered" in title for title in titles), titles
+    assert any("network(s) behind" in title for title in titles), titles
+    for item in context:
+        assert item["severity"] is None, item["title"]
+        assert item["context"] is True, item["title"]
+        assert item["title"] and item["evidence"], item["title"]
+    finding_titles = [item["title"] for item in report["findings"]]
+    for title in titles:
+        assert title not in finding_titles, title
+    # The two findings a reader can act on are still findings.
+    assert report["findings"], "the split took the real findings with it"
+    for item in report["findings"]:
+        assert item["severity"] in ("info", "low", "medium", "high", "critical"), item["title"]
+
+
 def test_findings_match_the_shared_shape(monkeypatch):
     _stub_chain(monkeypatch)
     report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
@@ -1124,7 +1146,8 @@ def test_one_request_per_path_and_the_status_is_recorded():
     assert by_value["/api/v1/users"]["route"]["status"] == 404
 
 
-def test_a_redirect_is_its_own_fact_with_its_location():
+def test_a_redirect_is_followed_once_and_the_row_rests_on_what_came_back():
+    """A 301 is a pointer, not an answer: the follow is what the row is judged on."""
     step = _step([_entry("/mweb-signin-start")])
     fetcher = _Recorder(
         {
@@ -1132,15 +1155,70 @@ def test_a_redirect_is_its_own_fact_with_its_location():
                 "https://h.example/mweb-signin-start",
                 status=302,
                 location="https://h.example/login?next=%2Fmweb-signin-start",
-            )
+            ),
+            "https://h.example/login?next=%2Fmweb-signin-start": _answer(
+                "https://h.example/login?next=%2Fmweb-signin-start", status=200
+            ),
         }
     )
-    endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    summary = endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
     entry = step["endpoints"][0]
-    assert entry["existence"] == "redirected"
     assert entry["route"]["status"] == 302
     assert entry["route"]["location"].endswith("%2Fmweb-signin-start")
     assert entry["route"]["lands_on"] == "login"
+    assert entry["route"]["followed"]["status"] == 200
+    assert entry["existence"] == "answered"
+    assert entry["state"] == "confirmed"
+    assert [call["url"] for call in fetcher.calls] == [
+        "https://h.example/mweb-signin-start",
+        "https://h.example/login?next=%2Fmweb-signin-start",
+    ]
+    assert summary["followed"] == 1
+    assert summary["requests"] == 2
+
+
+def test_a_redirect_that_redirects_again_is_not_confirmed():
+    step = _step([_entry("/graphql")])
+    fetcher = _Recorder(
+        {
+            "https://h.example/graphql": _answer(
+                "https://h.example/graphql", status=301, location="/v2/graphql"
+            ),
+            "https://h.example/v2/graphql": _answer(
+                "https://h.example/v2/graphql", status=301, location="/v3/graphql"
+            ),
+        }
+    )
+    summary = endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    entry = step["endpoints"][0]
+    assert entry["existence"] == "redirected"
+    assert entry["route"]["followed"]["status"] == 301
+    # One follow, never a chain: the third hop is not requested.
+    assert [call["url"] for call in fetcher.calls] == [
+        "https://h.example/graphql",
+        "https://h.example/v2/graphql",
+    ]
+    assert entry["state"] == "referenced"
+    assert summary["redirected"] == 1
+    assert "still redirected after one follow" in summary["sentence"]
+
+
+def test_a_redirect_to_another_host_is_not_followed_and_not_confirmed():
+    step = _step([_entry("/v2/")])
+    fetcher = _Recorder(
+        {
+            "https://h.example/v2/": _answer(
+                "https://h.example/v2/", status=301, location="https://elsewhere.example/v2/"
+            )
+        }
+    )
+    summary = endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
+    entry = step["endpoints"][0]
+    assert [call["url"] for call in fetcher.calls] == ["https://h.example/v2/"]
+    assert entry["route"]["followed"]["status"] is None
+    assert "another host" in entry["route"]["followed"]["detail"]
+    assert entry["state"] == "referenced"
+    assert summary["followed"] == 0
 
 
 def test_a_challenge_page_served_with_a_200_is_a_refusal_not_an_answer():
@@ -1347,13 +1425,16 @@ def test_an_answer_promotes_the_entry_and_a_404_does_not():
     fetcher = _Recorder(
         {
             "https://h.example/here": _answer("https://h.example/here", status=302, location="/login"),
+            "https://h.example/login": _answer("https://h.example/login", status=200),
             "https://h.example/gone": _answer("https://h.example/gone", status=404),
         }
     )
     endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher)
     by_value = {entry["value"]: entry for entry in step["endpoints"]}
     assert by_value["/here"]["state"] == "confirmed"
-    assert by_value["/here"]["existence"] == "redirected"
+    assert by_value["/here"]["existence"] == "answered"
+    assert by_value["/here"]["route"]["status"] == 302
+    assert by_value["/here"]["route"]["followed"]["status"] == 200
     assert by_value["/gone"]["state"] == "referenced"
     assert by_value["/gone"]["existence"] == "not_found"
 

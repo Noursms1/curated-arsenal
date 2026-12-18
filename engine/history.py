@@ -92,6 +92,7 @@ def make_run(*, program: Optional[str], target: str, route: str,
              at: str, scope: Optional[Dict[str, Any]] = None,
              status: str = "ok",
              route_checks: Optional[Dict[str, Any]] = None,
+             context: Optional[Iterable[Dict[str, Any]]] = None,
              session: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append."""
     found = sort_findings(findings or [])
@@ -107,6 +108,12 @@ def make_run(*, program: Optional[str], target: str, route: str,
         "findings": found,
         "counts": counts(found),
     }
+    kept_context = [dict(item) for item in context or []]
+    if kept_context:
+        # Facts about the target that are not findings: same title, detail and
+        # evidence, no severity. Kept beside the findings so the count means what
+        # it says and the substance stays in the report.
+        entry["context"] = kept_context
     summary = route_summary(route_checks)
     if summary is not None:
         entry["route_checks"] = summary
@@ -196,6 +203,23 @@ def export_markdown(run: Dict[str, Any]) -> str:
     elif routes.get("state") == "not_checked" and routes.get("reason"):
         lines.append("- Routes: none asked (%s)" % routes.get("reason"))
     lines.append("")
+    kept_context = run.get("context") or []
+    if kept_context:
+        lines += ["## Context", "",
+                  "Facts the run established about the target. They are not findings: "
+                  "there is nothing to fix and nothing to submit.", ""]
+        for item in kept_context:
+            lines.append("### %s" % (item.get("title") or "Context"))
+            if item.get("summary"):
+                lines.append("")
+                lines.append(str(item["summary"]).strip())
+            for piece in item.get("evidence") or []:
+                lines.append("")
+                lines.append("- %s" % (piece.get("label") or "evidence"))
+                excerpt = str(piece.get("excerpt") or "").strip()
+                if excerpt:
+                    lines += ["", "```", excerpt, "```"]
+            lines.append("")
     if not findings:
         lines += ["No findings: the tools ran and reported nothing to submit.", ""]
         return "\n".join(lines).rstrip() + "\n"

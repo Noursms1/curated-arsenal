@@ -493,7 +493,9 @@ def run(
     )
     report["sources"] = _ledger(report)
     report["summary"] = _summary(report)
-    report["findings"] = to_findings(report)
+    context: List[Dict[str, Any]] = []
+    report["findings"] = to_findings(report, context=context)
+    report["context"] = context
 
     report["finished_at"] = contract.isoformat(contract.utc_now())
     report["duration_ms"] = int((time.monotonic() - started) * 1000)
@@ -813,13 +815,39 @@ def _finding(
     }
 
 
-def to_findings(report: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The report's facts, in the shared finding shape.
+def _context(
+    report: Dict[str, Any],
+    **kwargs: Any,
+) -> Dict[str, Any]:
+    """A fact about the target that is context, not a finding.
 
-    One finding per step that found something, carrying the count and the top
-    of the list in its evidence, plus one finding for each host that is more
-    than a name: it resolves somewhere the edge does not, or it discloses
-    something. At 3900 subdomains anything else floods a report.
+    Same title, detail and evidence as a finding, and no severity: nobody
+    submits "12 hosts were discovered". Keeping them in the findings list made
+    the count lie about how much there was to fix.
+    """
+    kwargs.pop("severity", None)
+    item = _finding(report, severity="info", **kwargs)
+    item["severity"] = None
+    item["context"] = True
+    return item
+
+
+def to_findings(
+    report: Dict[str, Any],
+    *,
+    context: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """The report's findings, in the shared finding shape.
+
+    One finding per step that found something worth acting on, carrying the
+    count and the top of the list in its evidence, plus one finding for each host
+    that is more than a name: it resolves somewhere the edge does not, or it
+    discloses something. At 3900 subdomains anything else floods a report.
+
+    A fact that is context rather than a finding - the host list itself, the CDN
+    in front of it, the networks behind it - goes to `context` when the caller
+    passes a list, and carries no severity. Three info findings nobody can act
+    on made the findings count say six when three of them were background.
 
     Recon establishes facts, not vulnerabilities, so every finding here is
     severity "info". Confidence is "certain" for something read from a record
@@ -829,6 +857,7 @@ def to_findings(report: Dict[str, Any]) -> List[Dict[str, Any]]:
     steps = report.get("steps") or {}
     edge = report.get("edge") or {}
     findings: List[Dict[str, Any]] = []
+    context = context if context is not None else []
     host = report.get("host") or report.get("target")
 
     subdomains = steps.get("subdomains") or {}
@@ -838,8 +867,8 @@ def to_findings(report: Dict[str, Any]) -> List[Dict[str, Any]]:
         ]
         answered = [item.get("label") for item in answered_outcomes]
         answered_ids = [item.get("id") for item in answered_outcomes if item.get("id")]
-        findings.append(
-            _finding(
+        context.append(
+            _context(
                 report,
                 kind="subdomain",
                 detail="%d hosts under %s" % (subdomains["count"], report.get("apex")),
@@ -874,8 +903,8 @@ def to_findings(report: Dict[str, Any]) -> List[Dict[str, Any]]:
         )
 
     if edge.get("cdns"):
-        findings.append(
-            _finding(
+        context.append(
+            _context(
                 report,
                 kind="edge_cdn",
                 detail=", ".join(edge["cdns"]),
@@ -1058,8 +1087,8 @@ def to_findings(report: Dict[str, Any]) -> List[Dict[str, Any]]:
     asn_step = steps.get("asn") or {}
     records = asn_step.get("records") or []
     if records:
-        findings.append(
-            _finding(
+        context.append(
+            _context(
                 report,
                 kind="network",
                 detail=", ".join(sorted({str(r.get("asn")) for r in records})),

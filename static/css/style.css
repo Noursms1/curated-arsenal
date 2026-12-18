@@ -344,6 +344,16 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .finding-state.is-could-not-validate { background: #30363d; color: #c9d1d9; }
 .finding-state.is-unchecked { background: #21262d; color: #8b949e; border: 1px dashed #484f58; }
 .finding-not-submittable { margin: 6px 0 0; font-size: 11px; color: #ff7b72; }
+.finding-submittable { margin: 6px 0 0; font-size: 11px; color: #3fb950; }
+
+/* Context: facts the run established that are not findings. Same shape,
+ * no severity, its own section so the findings count stays honest. */
+.run-context { margin: 14px 0 4px; }
+.context-head { margin: 0 0 6px; font-size: 12px; color: #8b949e; }
+.context-item { border-left: 2px solid #30363d; padding: 2px 0 2px 10px; margin: 0 0 10px; }
+.context-title { margin: 0; font-size: 13px; color: #c9d1d9; }
+.context-detail { margin: 4px 0; font-size: 12px; color: #8b949e; }
+.context-excerpt { margin: 4px 0; font-size: 11px; color: #8b949e; white-space: pre-wrap; }
 .finding-evidence.is-validation { border-left: 2px solid #238636; padding-left: 8px; }
 .finding-evidence.is-validation .finding-evidence-label { color: #3fb950; }
 .validation-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
