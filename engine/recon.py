@@ -145,7 +145,13 @@ def _edge_for(
 
     if target_record:
         for item in target_record.get("edge") or []:
-            if item.get("kind") == "nameserver":
+            # dns_intel hands back merged entries, so the kinds are a list. An
+            # entry named only by the zone's nameservers says who runs the DNS,
+            # not who proxies the traffic: Cloudflare nameservers with no cf-ray
+            # mean the address is the origin, and naming it as a CDN would be
+            # exactly the claim this report refuses to make.
+            kinds = item.get("kinds") or ([item["kind"]] if item.get("kind") else [])
+            if kinds and all(kind == "nameserver" for kind in kinds):
                 nameserver_edge.append(item)
             else:
                 cname_edge.append(item)
@@ -166,9 +172,12 @@ def _edge_for(
     pure = [item for item in asn_edge if int(item.get("asn") or 0) in PURE_EDGE_ASNS]
     edge_only = bool(strong or pure)
 
+    # Only a claim the report stands behind goes in "cdns". An address in a
+    # network that is also where ordinary servers live is named in the note and
+    # in the evidence, not presented as an edge.
     providers = [item.get("name") for item in cdn.merge(header_edge, cname_edge, pure)]
-    if not providers:
-        providers = [item.get("name") for item in cdn.merge(header_edge, cname_edge, asn_edge)]
+    if not edge_only:
+        providers = []
 
     ambiguous = [item for item in asn_edge if item.get("name") in AMBIGUOUS_CLOUD]
     note = ""

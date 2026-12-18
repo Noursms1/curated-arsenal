@@ -691,3 +691,22 @@ def test_every_tool_named_by_the_map_is_a_real_tool(registry):
     for item in plan["run"] + plan["skip"]:
         assert item["tool_id"] in by_id
         assert not by_id[item["tool_id"]].get("deprecated")
+
+
+def test_nameservers_alone_do_not_make_a_cdn_claim():
+    """A zone served by Cloudflare's or Amazon's nameservers says who runs the
+    DNS. Naming that as the CDN in front of the host would be the claim this
+    report refuses to make without a header, a CNAME or a pure-edge network."""
+    dns_hosts = [
+        {
+            "host": "a.example",
+            "state": states.ANSWERED,
+            "addresses": ["192.0.2.5"],
+            "edge": cdn.merge(cdn.from_nameservers(["ns1.awsdns-01.com"])),
+        }
+    ]
+    records = {"192.0.2.5": {"ip": "192.0.2.5", "asn": 64500}}
+    edge = recon._edge_for(dns_hosts, records, None, "a.example")
+    assert edge["edge_only"] is False
+    assert edge["cdns"] == []
+    assert edge["dns_provider"] == ["Amazon Route 53"]

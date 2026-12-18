@@ -186,3 +186,67 @@ def test_the_terminal_shows_the_nothing_to_scan_state():
     page = open(os.path.join("templates", "index.html"), encoding="utf-8").read()
     assert "nothing_to_scan" in page
     assert "result.message" in page
+
+
+def test_the_chain_findings_survive_the_merge(client, auth, monkeypatch):
+    """The route runs the chain's findings through the findings model's dedupe
+    and sort. A finding built by the chain must come out the other side."""
+    from app import runner
+
+    monkeypatch.setattr(
+        runner,
+        "run_tool",
+        lambda *a, **k: {
+            "status": "ok",
+            "exit_code": 0,
+            "stdout": "{}",
+            "stderr": "",
+            "duration_ms": 1,
+        },
+    )
+    chain_finding = {
+        "id": "f_0123456789ab",
+        "fingerprint": "subdomain:a.wild.test:one host",
+        "title": "One host discovered",
+        "severity": "info",
+        "confidence": "certain",
+        "target": "a.wild.test",
+        "asset": {"program": PROGRAM, "type": "exact", "value": "a.wild.test"},
+        "tool": {"id": "recon", "version": "1.0.0"},
+        "sources": [{"tool_id": "certspotter", "tool_version": "1", "reported_at": ""}],
+        "checked": "certificate transparency was queried",
+        "why_it_matters": "a host is surface",
+        "remediation": "",
+        "evidence": [{"kind": "output", "label": "hosts", "excerpt": "a.wild.test"}],
+        "report": {
+            "title": "One host discovered",
+            "summary": "one host",
+            "steps_to_reproduce": "certificate transparency was queried",
+            "impact": "more surface",
+            "remediation": "",
+        },
+        "first_seen": "",
+        "last_seen": "",
+    }
+    patch_recon_run(
+        monkeypatch,
+        recon_report(
+            target=SCOPE_HOST,
+            apex="wild.test",
+            hosts=["a.wild.test"],
+            resolved=["a.wild.test"],
+            live=["a.wild.test"],
+            sentence="one host",
+            findings=[chain_finding],
+        ),
+    )
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    found = response.get_json()["result"]["findings"]
+    assert [item["id"] for item in found] == ["f_0123456789ab"]
+    assert found[0]["fingerprint"] == chain_finding["fingerprint"]
