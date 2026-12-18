@@ -196,12 +196,23 @@ engine/sources/        the recon sources: ct, dns_intel, endpoints, fingerprint,
 engine/keys.py         per-caller key hashes (config/api_keys.json)
 engine/access.py       callers, plans, suspensions and access requests
 engine/plans.py        the plans a caller may be on (config/plans.json)
-data/scripts/          the tools
+data/scripts/          the tools (_contract.py is a shared module, not a tool)
 data/reviews/          their reviews
 data/engagements/      one committed scope file per program (empty by default)
 tests/                 contract, scope, security, registry, smoke tests
 docs/                  API.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.md
 ```
+
+### Shared modules in `data/scripts`
+
+A file in `data/scripts` whose name starts with an underscore is a module the
+tools import, not a tool: it has no entry point, the registry does not expect an
+entry for it, and the catalogue, registry and smoke tests skip it. `_contract.py`
+is the only one today. It holds the report shape every tool builds - a title, a
+severity, what was checked, the evidence, capped excerpts, `diagnostics` for the
+checks that did not run, and `not_checked` for a run that could not happen - so
+seventy-odd tools cannot drift into seventy shapes. Add a helper there rather
+than a new module, and keep the underscore convention if you ever need another.
 
 ## License
 

@@ -30,6 +30,15 @@ import time
 from urllib.parse import urljoin
 
 import requests
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 import os
 
 
@@ -86,6 +95,7 @@ query IntrospectionQuery {
 """
 
 IDOR_TEST_IDS = [1, 2, 9999]  # simple set of IDs to test
+REQUEST_ERRORS = []
 
 
 def _request(url, payload):
@@ -98,6 +108,9 @@ def _request(url, payload):
         resp.raise_for_status()
         return resp.json()
     except Exception as e:
+        # A request that did not complete is recorded, not returned as an empty
+        # answer: "no endpoints" and "the host did not answer" are different.
+        REQUEST_ERRORS.append({"check": "request", "message": "%s: %s" % (url, e)})
         return {"error": str(e)}
 
 
@@ -186,58 +199,164 @@ def test_idor(endpoint, mutations):
 
 
 def generate_report(target, endpoints, introspection, idor_findings):
-    status = "success"
     findings = []
+    diagnostics = []
 
     if not endpoints:
-        status = "failed"
-        findings.append("No GraphQL endpoints discovered.")
-    else:
-        findings.append(f"Discovered endpoints: {endpoints}")
+        diagnostics.append({
+            "check": "endpoint discovery",
+            "message": "none of %d common GraphQL paths answered a __typename query"
+                       % len(COMMON_PATHS),
+        })
+    if endpoints and not introspection:
+        diagnostics.append({
+            "check": "introspection",
+            "message": "the endpoint answered but introspection returned no schema",
+        })
 
     if introspection:
-        findings.append("Introspection succeeded.")
-    else:
-        status = "partial"
-        findings.append("Introspection failed or returned no schema.")
+        types = introspection.get("__schema", {}).get("types") or []
+        names, note = _contract.cap_list(
+            [t.get("name") for t in types if t.get("name")], 40)
+        findings.append(_contract.finding(
+            title="GraphQL introspection is enabled",
+            severity="medium",
+            kind="graphql_introspection",
+            detail="the full schema was returned to an unauthenticated introspection query",
+            checked="posted the standard introspection query to %s" % endpoints[0],
+            evidence_items=[
+                _contract.evidence("response", "schema types",
+                                   "%d type(s): %s %s"
+                                   % (len(types), ", ".join(names), note)),
+            ],
+            why_it_matters="The schema is the map of every query and mutation, so an "
+                           "attacker skips the guessing that would otherwise show up "
+                           "in your logs.",
+            remediation="Turn introspection off in production and keep it behind "
+                        "authentication.",
+        ))
 
-    if idor_findings:
-        findings.append("IDOR testing completed.")
-    else:
-        findings.append("No mutations with `id` argument found; IDOR test skipped.")
+    for item in idor_findings or []:
+        if item.get("difference") != "Responses differ between IDs":
+            continue
+        # Only the differing responses are a finding. "No variation detected" used
+        # to be a finding too, which is how a clean check read as an issue.
+        findings.append(_contract.finding(
+            title="GraphQL mutation %s answers differently per id" % item.get("mutation"),
+            severity="high",
+            kind="graphql_idor",
+            detail="the same mutation returned different data for ids the caller does not own",
+            checked="invoked %s with ids %s and compared the responses"
+                    % (item.get("mutation"),
+                       ", ".join(str(i) for i in item.get("ids_tested") or [])),
+            evidence_items=[_contract.evidence(
+                "response", "differing responses",
+                "responses differed between the tested ids")],
+            why_it_matters="Object-level authorisation is missing, so an id is enough to "
+                           "reach another user's record.",
+            remediation="Check ownership inside the resolver, not in the client.",
+        ))
 
-    report = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "technologies": ["GraphQL"],
-        "findings": findings,
-        "results": {
+    if endpoints and not idor_findings:
+        diagnostics.append({
+            "check": "idor",
+            "message": "no mutation taking an id argument was found, so IDOR was not tested",
+        })
+
+    tested = bool(endpoints)
+    # The schema is the biggest thing this tool prints. It goes in trimmed, with
+    # a count, so the report stays readable.
+    schema_text, schema_note = _contract.cap_text(json.dumps(introspection), 3000)
+    return _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status="completed" if tested else "not_checked",
+        summary=("%s: %d endpoint(s) answered, introspection %s, %d finding(s)."
+                 % (target, len(endpoints),
+                    "was open" if introspection else "did not return a schema",
+                    len(findings))
+                 if tested else
+                 "Not checked: no GraphQL endpoint answered on %s." % target),
+        findings=findings,
+        results={
             "endpoints": endpoints,
-            "introspection_schema": introspection,
+            "introspection_schema": schema_text,
+            "introspection_note": schema_note,
+            "type_count": len((introspection or {}).get("__schema", {}).get("types") or []),
             "idor_findings": idor_findings,
         },
-    }
-    return report
+        diagnostics=diagnostics,
+        error=None if tested else "no GraphQL endpoint answered",
+        extra={"version": VERSION, "technologies": ["GraphQL"]},
+    )
 
 
 def self_test():
-    """Run a minimal self‑test against a public GraphQL endpoint."""
-    test_target = "https://countries.trevorblades.com"
-    endpoints = discover_endpoints(test_target)
-    if not endpoints:
-        print(json.dumps({"self_test": "failed", "reason": "No endpoint found"}))
-        sys.exit(1)
+    """Offline: a local server that answers like a GraphQL endpoint with an open
+    schema and a mutation that leaks across ids. The old test reached a public
+    service."""
+    import http.server
+    import threading
 
-    introspection = run_introspection(endpoints[0])
-    mutations = extract_mutations(introspection) if introspection else []
-    idor_findings = test_idor(endpoints[0], mutations) if mutations else []
+    schema = {"__schema": {
+        "queryType": {"name": "Query"},
+        "mutationType": {"name": "Mutation"},
+        "subscriptionType": None,
+        "types": [
+            {"kind": "OBJECT", "name": "Query", "fields": []},
+            {"kind": "OBJECT", "name": "Mutation", "fields": [
+                {"name": "updateUser", "args": [{"name": "id"}], "type": {"kind": "OBJECT",
+                                                                          "name": "User"}}]},
+        ],
+    }}
 
-    report = generate_report(test_target, endpoints, introspection, idor_findings)
-    report["self_test"] = "passed"
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8", "replace"))
+            except ValueError:
+                body = {}
+            query = str(body.get("query") or "")
+            if "__schema" in query:
+                payload = {"data": schema}
+            elif "mutation" in query:
+                # Different data for different ids: that is the IDOR.
+                user_id = (body.get("variables") or {}).get("id")
+                payload = {"data": {"updateUser": {"__typename": "User", "id": user_id,
+                                                   "email": "user%s@example.test" % user_id}}}
+            else:
+                payload = {"data": {"__typename": "Query"}}
+            raw = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        target = "http://127.0.0.1:%d" % server.server_port
+        del REQUEST_ERRORS[:]
+        endpoints = discover_endpoints(target)
+        introspection = run_introspection(endpoints[0]) if endpoints else None
+        mutations = extract_mutations(introspection) if introspection else []
+        idor_findings = test_idor(endpoints[0], mutations) if mutations else []
+        report = generate_report(target, endpoints, introspection, idor_findings)
+    finally:
+        server.shutdown()
+        server.server_close()
+    passed = bool(report["findings"])
+    report["status"] = "self-test passed" if passed else "self-test failed"
+    report["summary"] = ("Self-test %s: %d finding(s) against a local GraphQL fixture."
+                         % ("passed" if passed else "failed", len(report["findings"])))
     print(json.dumps(report, indent=2))
-    sys.exit(0)
+    return passed
 
 
 def main():
@@ -251,10 +370,11 @@ def main():
     args = parser.parse_args()
 
     if args.self_test:
-        self_test()
+        sys.exit(0 if self_test() else 1)
 
     if not args.target:
-        parser.error("the following arguments are required: target")
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=None, reason="no target URL was given", check="input"))
 
     target = args.target.rstrip("/")
     endpoints = discover_endpoints(target)
@@ -269,7 +389,7 @@ def main():
                 idor_findings = test_idor(endpoints[0], mutations)
 
     report = generate_report(target, endpoints, introspection, idor_findings)
-    print(json.dumps(report, indent=2))
+    _contract.emit(report)
 
 
 if __name__ == "__main__":

@@ -2101,7 +2101,7 @@
   },
   "gql_assessor": {
    "adapter": {
-    "entries_lost": 3,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -2113,7 +2113,7 @@
    "does": "Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR.",
    "emits": {
     "diagnostics_read": 1,
-    "entries_emitted": 3,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -2124,7 +2124,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 4: findings were status sentences ('Introspection succeeded', 'Discovered endpoints: [...]', 'No mutations with id argument found') - so a clean check and an open schema read the same, and 'Introspection failed' was a finding rather than a failed check. An open schema is now a medium finding and a mutation that answers differently per id a high one; the missing endpoint and the skipped IDOR are diagnostics, and a run with no endpoint is not_checked. The introspection schema is trimmed in results with a type count. Offline self-test against a local GraphQL fixture.",
    "group": "api_security",
    "id": "gql_assessor",
    "inputs": [
@@ -2159,12 +2159,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: no GraphQL endpoint answered.",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 19,
-    "summary": "The check did not complete: Introspection failed or returned no schema. That is not a finding, and it is not a clean result."
+    "stdout_lines": 25,
+    "summary": "Not checked: Not checked: no GraphQL endpoint answered."
    },
    "script": "data/scripts/gql_assessor.py",
    "size": {
@@ -4507,7 +4507,7 @@
   },
   "rest_api_fuzzer_endpoint_discovery_metho": {
    "adapter": {
-    "entries_lost": 1,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -4519,10 +4519,10 @@
    "does": "Fuzzes candidate paths for API endpoints and reports the methods each answers.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 1,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
-     "findings": "dict"
+     "findings": "list"
     },
     "non_result_evidence": "findings is an empty object",
     "own_failure_evidence": "",
@@ -4530,7 +4530,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 4: findings was a dict keyed by endpoint, which the adapter read as one opaque entry; each reflected field is a finding now and the dict stays under results. safe_request returned None on every error, so an unreachable host read as no endpoints: failures are recorded and listed as diagnostics, and a run where nothing answered is not_checked. A missing wordlist is not_checked with the reason instead of a status string, and a missing argument prints a JSON report instead of a bare stderr line.",
    "group": "web_injection_testing",
    "id": "rest_api_fuzzer_endpoint_discovery_metho",
    "inputs": [
@@ -4579,7 +4579,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 18,
+    "stdout_lines": 21,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",

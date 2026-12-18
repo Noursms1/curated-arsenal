@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 36 findings-shaped entries were emitted across the catalogue and the adapter read 24 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 32 findings-shaped entries were emitted across the catalogue and the adapter read 24 of them.
 
 ## Counts
 
@@ -90,8 +90,8 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 | defect | tools |
 | --- | --- |
 | no findings list at all | 32 |
-| findings list the adapter cannot title | 7 |
-| findings as strings | 5 |
+| findings list the adapter cannot title | 5 |
+| findings as strings | 4 |
 | a label printed before the JSON | 4 |
 | a failure inside the payload | 10 |
 | a self-test standing in for a result | 10 |
@@ -110,11 +110,13 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `cloud_assets_v66` | batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline. |
 | `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
 | `csrf_tester_token_presence_token_validat` | batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry. |
+| `gql_assessor` | batch 4: findings were status sentences ('Introspection succeeded', 'Discovered endpoints: [...]', 'No mutations with id argument found') - so a clean check and an open schema read the same, and 'Introspection failed' was a finding rather than a failed check. An open schema is now a medium finding and a mutation that answers differently per id a high one; the missing endpoint and the skipped IDOR are diagnostics, and a run with no endpoint is not_checked. The introspection schema is trimmed in results with a type count. Offline self-test against a local GraphQL fixture. |
 | `http_methods_tester` | batch 3: the verdict was a vulnerabilities list nested inside each method, where nothing read it; each becomes a titled finding and the per-method detail stays. The 'URL: ' label input() printed ahead of the JSON is gone (it reads stdin instead), a method that errored is a diagnostic, and a run where nothing answered is not_checked rather than a clean report. |
 | `http_security_header_scanner` | batch 3: a missing header is a titled finding (one per header) instead of an entry in a list nothing read; a request that failed is not_checked with the error in diagnostics, not a completed scan with no missing headers. |
 | `idor_test` | batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked. |
 | `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
 | `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
+| `rest_api_fuzzer_endpoint_discovery_metho` | batch 4: findings was a dict keyed by endpoint, which the adapter read as one opaque entry; each reflected field is a finding now and the dict stays under results. safe_request returned None on every error, so an unreachable host read as no endpoints: failures are recorded and listed as diagnostics, and a run where nothing answered is not_checked. A missing wordlist is not_checked with the reason instead of a status string, and a missing argument prints a JSON report instead of a bare stderr line. |
 | `sql_injection_error_based_time_based_boo` | batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test. |
 | `ssrf_v7` | batch 2: every candidate is paired with a control URL of the same length and a finding needs a difference the control does not cause, which removes the four false positives on any page mentioning admin; failures are diagnostics; offline self-test pinning all five comparison cases. |
 | `subdomain_archive_fetcher` | batch 1: --limit (default 2000) caps the host list, the error object no longer sits where the list belongs, and a failure returns status not_checked with a summary and a non-zero exit. |
@@ -147,7 +149,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | tool | group | what it does | emits | read | size | map | verdict | state |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `api_key_leak_v5` | api_security | Scans a directory, a URL or a GitHub repository for hardcoded API key patterns. | json-object | 0/0 | by-input | skipped | fix output | fixed |
-| `gql_assessor` | api_security | Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR. | json-object | 0/3 | unbounded | runs: graphql | fix output | open |
+| `gql_assessor` | api_security | Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR. | json-object | 0/0 | unbounded | runs: graphql | fix output | fixed |
 | `graphql_security_scanner_introspection_f` | api_security | Runs an introspection query against a GraphQL endpoint and reports the schema it gets bac… | json-object | 0/0 | unbounded | runs: graphql | fix output | open |
 | `jwt_decoder` | api_security | Decodes a JWT's header and claims without verifying the signature. | json-object | 0/0 | by-input | skipped | keep | open |
 | `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | prose | 0/0 | by-input | skipped | fix output | open |
@@ -204,7 +206,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 4/4 | unbounded | runs: csrf | fix output | fixed |
 | `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | runs: idor | fix output | fixed |
 | `open_redirect_advanced_30_bypass_payload` | web_injection_testing | Tests a URL's parameters for open redirect with bypass payloads. | json-object | 0/0 | unbounded | runs: redirect | fix output | fixed |
-| `rest_api_fuzzer_endpoint_discovery_metho` | web_injection_testing | Fuzzes candidate paths for API endpoints and reports the methods each answers. | json-object | 0/1 | unbounded | runs: rest_api | fix output | open |
+| `rest_api_fuzzer_endpoint_discovery_metho` | web_injection_testing | Fuzzes candidate paths for API endpoints and reports the methods each answers. | json-object | 0/0 | unbounded | runs: rest_api | fix output | fixed |
 | `sql_injection_error_based_time_based_boo` | web_injection_testing | Tests a URL's parameters for error-based, boolean-based and time-based SQL injection. | json-object | 0/0 | unbounded | runs: sqli | fix output | fixed |
 | `ssrf_v7` | web_injection_testing | Injects URL payloads into a parameter and looks for evidence the server fetched them. | json-object | 0/0 | unbounded | runs: ssrf | fix output | fixed |
 | `xss_reflected` | web_injection_testing | Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the re… | json-object | 1/1 | unbounded | runs: xss | fix output | fixed |

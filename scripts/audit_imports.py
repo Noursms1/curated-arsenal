@@ -145,6 +145,8 @@ def audit():
             problems.append({"file": os.path.relpath(path, BASE_DIR), "problem": error})
             continue
         for module in modules:
+            # A leading underscore marks a shared module in data/scripts, not a
+            # third-party package (_contract.py is the report shape).
             if module in stdlib or module in local or module.startswith("_"):
                 continue
             third_party.setdefault(module, set()).add(os.path.relpath(path, BASE_DIR))

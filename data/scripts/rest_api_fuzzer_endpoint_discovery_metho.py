@@ -16,6 +16,15 @@ import socket
 import requests
 import os
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -40,6 +49,7 @@ def _session_headers():
 DEFAULT_TIMEOUT = 10
 RATE_DELAY = 0.5
 USER_AGENT = "AutonomousForge-API-Fuzzer/1.0"
+REQUEST_FAILURES = []
 
 def safe_request(method, url, **kwargs):
     """Wrap requests to enforce timeout, headers, and error handling."""
@@ -50,6 +60,8 @@ def safe_request(method, url, **kwargs):
         time.sleep(RATE_DELAY)
         return resp
     except requests.RequestException as e:
+        # Recorded, so an unreachable host is not reported as "no endpoints".
+        REQUEST_FAILURES.append({"check": method, "message": "%s: %s" % (url, e)})
         return None
 
 def discover_endpoints(base_url, wordlist):
@@ -105,13 +117,18 @@ def run_fuzzer(target, wordlist_path):
         "results": {}
     }
 
+    del REQUEST_FAILURES[:]
+
     # Load wordlist
     try:
         with open(wordlist_path, 'r') as f:
             words = [line.strip() for line in f if line.strip()]
     except Exception as e:
-        result["status"] = f"error loading wordlist: {e}"
-        return result
+        # Nothing was tested. That is not a clean report.
+        return _contract.not_checked(
+            tool="ForgeAPI-Fuzzer", target=target,
+            reason="the wordlist %s could not be read (%s)" % (wordlist_path, e),
+            check="input")
 
     # 1. Endpoint discovery
     endpoints = discover_endpoints(target, words)
@@ -132,7 +149,37 @@ def run_fuzzer(target, wordlist_path):
                 findings = mass_assignment(ep, m)
                 if findings:
                     mass_findings.setdefault(ep, []).extend(findings)
-    result["findings"] = mass_findings
+    # The verdict was a dict keyed by endpoint, which the adapter read as one
+    # opaque entry. Each reflected field becomes a finding; the dict stays.
+    findings = []
+    for endpoint, messages in mass_findings.items():
+        for message in messages:
+            findings.append(_contract.finding(
+                title="Mass assignment on %s" % endpoint,
+                severity="high",
+                kind="mass_assignment",
+                detail=message,
+                checked="posted extra fields (admin, isAdmin, role) to %s" % endpoint,
+                evidence_items=[_contract.evidence("response", endpoint, message)],
+                why_it_matters="A field the API echoes back is a field the client can set, "
+                               "so a user can grant themselves the role they just sent.",
+                remediation="Bind only the fields the caller is allowed to set.",
+            ))
+
+    result["findings"] = findings
+    result["results"]["mass_assignment"] = mass_findings
+    result["diagnostics"] = list(REQUEST_FAILURES)[:20]
+    if REQUEST_FAILURES:
+        result["results"]["request_failures"] = len(REQUEST_FAILURES)
+    if not endpoints and REQUEST_FAILURES:
+        result["status"] = "not_checked"
+        result["error"] = "no endpoint answered: %s" % REQUEST_FAILURES[0]["message"]
+    result["summary"] = (
+        "Not checked: no endpoint on %s answered (%d request(s) failed)."
+        % (target, len(REQUEST_FAILURES))
+        if result["status"] == "not_checked" else
+        "%s: %d endpoint(s) discovered, %d finding(s), %d request(s) failed."
+        % (target, len(endpoints), len(findings), len(REQUEST_FAILURES)))
 
     return result
 
@@ -217,11 +264,13 @@ def main():
         return
 
     if not args.target or not args.wordlist:
-        sys.stderr.write("error: target and wordlist are required unless --self-test is used\n")
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="ForgeAPI-Fuzzer", target=args.target,
+            reason="a target URL and a -w/--wordlist are both required",
+            check="input"))
 
     result = run_fuzzer(args.target, args.wordlist)
-    print(json.dumps(result, indent=2))
+    _contract.emit(result)
 
 if __name__ == "__main__":
     main()
