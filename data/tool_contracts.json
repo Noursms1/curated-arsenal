@@ -700,14 +700,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 6: the verdicts lived in successful_bypasses and soft_bypasses, which nothing read, so a header that opened an admin page was a list entry and no finding. Every path out of the scan now goes through one finisher that builds the report, so the two early stops (baseline failure, a status that is not 401/403/405) are not_checked with the reason in diagnostics instead of a bare dict. input() no longer prints a prompt ahead of the JSON.",
    "group": "web_scanning",
    "id": "bypass_403",
    "inputs": [
@@ -737,7 +739,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 19,
+    "stdout_lines": 27,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/bypass_403.py",
@@ -951,7 +953,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 6: findings were sentences ('AWS IAM credentials extracted'), so the most serious result the tool can have read as nothing, and the extracted secret_access_key and token were printed in full - they are masked now. Each sentence becomes a finding (credentials critical, a metadata answer high) or a diagnostic, an exception is not_checked instead of a status string, and a missing target prints a JSON report. No callback wire: this tool probes fixed metadata paths under the base URL it is given, so there is no parameter to carry ARSENAL_OAST_HOST - the callback belongs to ssrf_v7, which has one.",
    "group": "cloud_security",
    "id": "cloud_metadata_ssrf_tester_aws_gcp_azure",
    "inputs": [
@@ -990,7 +992,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 9,
+    "stdout_lines": 11,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/cloud_metadata_ssrf_tester_aws_gcp_azure.py",
@@ -5240,7 +5242,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 54,
+    "stdout_lines": 55,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/ssrf_v7.py",

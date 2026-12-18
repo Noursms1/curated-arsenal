@@ -89,7 +89,7 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 27 |
+| no findings list at all | 26 |
 | findings list the adapter cannot title | 4 |
 | findings as strings | 3 |
 | a label printed before the JSON | 4 |
@@ -107,7 +107,9 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `advanced_scanner` | batch 1: the verification spec points it at the loopback address instead of example.com, so the hermetic run no longer sends real traffic. Output shape still open. |
 | `api_key_leak_v5` | batch 1: the two wrong self-test fixtures fixed; all three tests pass with the patterns unchanged. Output shape still open. |
 | `asn_ip_range_mapper_given_domain_find_al` | batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name. |
+| `bypass_403` | batch 6: the verdicts lived in successful_bypasses and soft_bypasses, which nothing read, so a header that opened an admin page was a list entry and no finding. Every path out of the scan now goes through one finisher that builds the report, so the two early stops (baseline failure, a status that is not 401/403/405) are not_checked with the reason in diagnostics instead of a bare dict. input() no longer prints a prompt ahead of the JSON. |
 | `cloud_assets_v66` | batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline. |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | batch 6: findings were sentences ('AWS IAM credentials extracted'), so the most serious result the tool can have read as nothing, and the extracted secret_access_key and token were printed in full - they are masked now. Each sentence becomes a finding (credentials critical, a metadata answer high) or a diagnostic, an exception is not_checked instead of a status string, and a missing target prints a JSON report. No callback wire: this tool probes fixed metadata paths under the base URL it is given, so there is no parameter to carry ARSENAL_OAST_HOST - the callback belongs to ssrf_v7, which has one. |
 | `cookie_security_analyzer` | batch 6: the tool listed the cookies it read and stopped there, so a session cookie with no Secure, HttpOnly or SameSite was a table row and nothing else - there was no findings key at all. Each missing attribute is a finding now (Secure high, HttpOnly medium, SameSite low) with the Set-Cookie header as evidence, and a page that did not answer is not_checked instead of an error field beside an empty list. |
 | `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
 | `csrf_tester_token_presence_token_validat` | batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry. |
@@ -169,7 +171,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 3/5 | by-input | skipped | fix output | open |
 | `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/1 | unbounded | runs: cloud_assets | fix output | open |
 | `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/0 | unbounded | runs: cloud_assets | fix output | fixed |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | runs: ssrf | fix output | open |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | runs: ssrf | fix output | fixed |
 | `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/1 | unbounded | runs: cloud_assets | fix output | open |
 | `subdomain_takeover_dangling_cname_s3_her` | cloud_security | Finds subdomains whose CNAME points at a provider that no longer claims the name. | json-object | 0/0 | unbounded | runs: takeover | fix output | fixed |
 | `hardcoded_keys` | crypto_tls | Scans a file, directory or the environment for hardcoded credentials and base64 secrets. | json-object | 0/0 | by-input | runs: secrets | fix output | fixed |
@@ -222,7 +224,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `xss_stored` | web_injection_testing | Finds forms and submits XSS payloads to test for stored cross-site scripting. | json-object | 0/0 | unbounded | runs: xss | fix output | fixed |
 | `advanced_domain_scanner_v2` | web_scanning | Host recon: ports, headers, TLS, WordPress paths and CORS for a domain. | json-object | 0/0 | unbounded | runs: domain_sweep | fix output | fixed |
 | `advanced_scanner` | web_scanning | Host recon: open ports with banners, security headers, TLS and WordPress detection. | json-object | 0/0 | unbounded | runs: domain_sweep | fix output | fixed |
-| `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output | open |
+| `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output | fixed |
 | `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output | fixed |
 | `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 1/1 | unbounded | runs: methods | fix output | fixed |
 | `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 7/7 | unbounded | runs: headers | fix output | fixed |

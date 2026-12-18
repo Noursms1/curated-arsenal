@@ -16,6 +16,16 @@ from urllib.parse import urljoin
 import requests
 import os
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -150,6 +160,51 @@ def test_azure(target):
     return data, findings
 
 
+def mask(value):
+    """An extracted cloud credential is a secret, even in a report."""
+    text = str(value or "")
+    if len(text) <= 8:
+        return text[:2] + "..." if text else ""
+    return "%s...%s" % (text[:4], text[-4:])
+
+
+def as_finding(message, target):
+    """Turn one of the tool's sentences into a finding, or into a diagnostic.
+
+    The sentences went into findings as bare strings, which the adapter drops, so
+    an extracted IAM credential read as nothing at all.
+    """
+    text = str(message)
+    lowered = text.lower()
+    if "credentials extracted" in lowered:
+        return _contract.finding(
+            title="Cloud metadata credentials reachable",
+            severity="critical",
+            kind="cloud_credentials",
+            detail=text,
+            checked="read the credential path under the metadata service at %s" % target,
+            evidence_items=[_contract.evidence("response", "credential document",
+                                               "keys present (values masked)")],
+            why_it_matters="The key pair is the instance's identity; anyone holding it is "
+                           "the instance until it expires.",
+            remediation="Require IMDSv2 with a hop limit of 1, and stop the SSRF that "
+                        "reached it.",
+        ), None
+    if "discovered" in lowered:
+        return _contract.finding(
+            title="Cloud metadata service answers: %s" % text.rstrip("."),
+            severity="high",
+            kind="cloud_metadata",
+            detail=text,
+            checked="requested the metadata paths under %s" % target,
+            evidence_items=[_contract.evidence("response", "metadata", text)],
+            why_it_matters="A metadata endpoint reachable from the application hands out "
+                           "instance identity to whoever can make it fetch a URL.",
+            remediation="Block link-local addresses at the egress, and require IMDSv2.",
+        ), None
+    return None, {"check": "metadata", "message": text}
+
+
 def aggregate_results(target):
     overall = {
         "tool": TOOL_NAME,
@@ -180,15 +235,45 @@ def aggregate_results(target):
             overall["results"].update(azure_data)
             overall["findings"].extend(azure_findings)
 
-        if overall["technologies"]:
-            overall["status"] = "success"
-        else:
-            overall["status"] = "no_metadata_exposed"
     except Exception as e:
-        overall["status"] = "exception"
-        overall["findings"].append(f"Exception occurred: {str(e)}")
+        return _contract.not_checked(
+            tool=TOOL_NAME, target=target,
+            reason="the probes stopped: %s" % e, check="probe", results=overall.get("results"))
 
-    return overall
+    # The credential values came out in full. They are masked here, before
+    # anything is printed or stored.
+    for provider, block in list((overall.get("results") or {}).items()):
+        if not isinstance(block, dict):
+            continue
+        for key in ("secret_access_key", "token", "access_key_id", "private_key",
+                    "client_secret"):
+            if block.get(key):
+                block[key] = mask(block[key])
+
+    described = []
+    diagnostics = []
+    for message in overall["findings"]:
+        found, note = as_finding(message, target)
+        if found:
+            described.append(found)
+        elif note:
+            diagnostics.append(note)
+
+    return _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status="completed",
+        summary=("%s: %d finding(s) across %s."
+                 % (target, len(described),
+                    ", ".join(overall["technologies"]) or "no provider")
+                 if described else
+                 "%s answered none of the metadata paths, so no provider was exposed."
+                 % target),
+        findings=described,
+        results=overall.get("results") or {},
+        diagnostics=diagnostics,
+        extra={"version": VERSION, "technologies": overall["technologies"]},
+    )
 
 
 def run_self_test():
@@ -295,7 +380,8 @@ def main():
         sys.exit(run_self_test())
 
     if not args.target:
-        parser.error("target URL is required unless --self-test is used")
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=None, reason="no target URL was given", check="input"))
 
     result = aggregate_results(args.target.rstrip("/"))
     print(json.dumps(result, indent=2))

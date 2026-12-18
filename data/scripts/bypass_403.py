@@ -5,6 +5,16 @@
 Authorized testing only on in-scope targets."""
 import sys, json, time, re, difflib
 from urllib.parse import urlparse, urlunparse
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 try:
     import requests
     import urllib3
@@ -251,7 +261,7 @@ def bypass_403(url):
     baseline = _send("GET", url, {"User-Agent": UA}, timeout=10)
     if "error" in baseline:
         result["errors"].append(f"Baseline failed: {baseline['error']}")
-        return result
+        return _finish(result, url)
 
     result["original_status"] = baseline["status"]
     result["original_length"] = baseline["length"]
@@ -262,7 +272,7 @@ def bypass_403(url):
             f"Bypass techniques apply only to 401/403/405."
         )
         result["bypass_achieved"] = False
-        return result
+        return _finish(result, url)
 
     # === 2. Try each technique ===
     techniques = _build_techniques(url)
@@ -323,9 +333,67 @@ def bypass_403(url):
             else "🟢 No bypass"
         ),
     }
-    return result
+    return _finish(result, url)
+
+def _finish(result, url):
+    """Turn the raw technique list into the report the engine reads.
+
+    The verdicts lived in successful_bypasses and soft_bypasses, which nothing
+    read, so a header that opened an admin page was a list entry and no finding.
+    Every path out of the scan goes through here, including the two that stop
+    early, so a baseline failure is a not_checked report and not a bare dict.
+    """
+    findings = []
+    for entry, severity in [(item, "high") for item in result["successful_bypasses"]] + \
+                           [(item, "low") for item in result["soft_bypasses"]]:
+        findings.append(_contract.finding(
+            title="403 bypass: %s reaches the page" % entry["technique"],
+            severity=severity,
+            kind="bypass_403",
+            detail="the request came back %s instead of %s"
+                   % (entry["status"], result["original_status"]),
+            checked="sent %d bypass technique(s) to %s" % (result["techniques_tried"], url),
+            evidence_items=[
+                _contract.evidence("request", "%s %s" % (entry["method"], entry["url_used"]),
+                                   ", ".join("%s: %s" % (k, v)
+                                             for k, v in (entry["headers_used"] or {}).items())
+                                   or "no extra headers"),
+                _contract.evidence("response", "HTTP %s" % entry["status"],
+                                   entry["content_preview"]),
+            ],
+            why_it_matters="The access rule is enforced on the path or the method, not on the "
+                           "resource, so a different spelling of the same request gets in.",
+            remediation="Authorise the resource itself, and normalise the path and method "
+                        "before deciding.",
+        ))
+
+    diagnostics = list(result.get("diagnostics") or [])
+    for message in result["errors"][:20]:
+        diagnostics.append({"check": "request", "message": message})
+    if result.get("error"):
+        diagnostics.append({"check": "baseline", "message": result["error"]})
+
+    tested = bool(result["techniques_tried"])
+    return _contract.report(
+        tool="bypass_403",
+        target=url,
+        status="completed" if tested else "not_checked",
+        summary=("%s answered %s: %d technique(s) tried, %d bypass(es), %d check(s) failed."
+                 % (url, result["original_status"], result["techniques_tried"],
+                    len(findings), len(diagnostics))
+                 if tested else
+                 "Not checked: %s." % (result.get("error") or "no technique could be sent")),
+        findings=findings,
+        results=result,
+        diagnostics=diagnostics,
+        error=None if tested else (result.get("error") or "no technique could be sent"),
+    )
 
 
 if __name__ == "__main__":
-    url = sys.argv[1] if len(sys.argv) > 1 else input("URL (e.g., https://target.com/admin): ")
-    print(json.dumps(bypass_403(url), indent=2, ensure_ascii=False))
+    # input() printed a prompt ahead of the JSON and blocked with no stdin.
+    url = sys.argv[1] if len(sys.argv) > 1 else sys.stdin.read().strip()
+    if not url:
+        _contract.emit(_contract.not_checked(
+            tool="bypass_403", target=None, reason="no URL was given", check="input"))
+    _contract.emit(bypass_403(url))

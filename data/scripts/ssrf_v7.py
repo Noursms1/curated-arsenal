@@ -52,6 +52,7 @@ def _session_headers():
 TOOL_NAME = "SSRFScanner"
 VERSION = "1.1.0"
 
+OAST_HOST_ENV = "ARSENAL_OAST_HOST"
 DEFAULT_TIMEOUT = 5
 SLEEP_BETWEEN_REQUESTS = 0.5
 LENGTH_TOLERANCE = 32
@@ -157,12 +158,38 @@ def judge(candidate: Dict[str, Any], control: Dict[str, Any]) -> Dict[str, Any]:
     return {"signal": False, "why": "the response matches the control"}
 
 
+def callback_payloads() -> List[str]:
+    """The callback addresses this run can use, if the deployment has one.
+
+    A blind SSRF gives nothing back in the response: the only proof is a request
+    arriving at a host we control. The engine hands every tool one host in
+    ARSENAL_OAST_HOST; this tool puts it in the parameter and says it sent it.
+    Whether it came back is the engine's call, not this tool's, because the key
+    that decrypts the interactions never leaves the engine.
+    """
+    host = os.environ.get(OAST_HOST_ENV, "").strip()
+    if not host:
+        return []
+    return ["http://%s/" % host, "https://%s/" % host]
+
+
+def callback_block(payloads: List[str], sent: List[str]) -> Dict[str, Any]:
+    """What the engine needs to match an interaction, and nothing about arrival."""
+    if not payloads:
+        return {}
+    host = os.environ.get(OAST_HOST_ENV, "").strip()
+    return {"host": host, "payloads": list(payloads), "sent": bool(sent)}
+
+
 def scan(target: str, payloads: List[str]) -> Dict[str, Any]:
     findings: List[Dict[str, Any]] = []
     diagnostics: List[Dict[str, Any]] = []
     records: List[Dict[str, Any]] = []
 
-    for payload in payloads:
+    oast = callback_payloads()
+    oast_sent: List[str] = []
+
+    for payload in payloads + oast:
         candidate = probe(target, payload)
         time.sleep(SLEEP_BETWEEN_REQUESTS)
         control = probe(target, control_for(payload))
@@ -178,6 +205,19 @@ def scan(target: str, payloads: List[str]) -> Dict[str, Any]:
                 "not_checked" if candidate["error"] else "no_signal"),
             "why": verdict["why"],
         })
+        if payload in oast:
+            if not candidate["error"]:
+                oast_sent.append(payload)
+            records[-1]["result"] = "callback_sent" if not candidate["error"] else "not_checked"
+            # The reflected comparison says nothing about a callback address, so
+            # it is recorded and never turned into a finding here.
+            if candidate["error"]:
+                diagnostics.append({
+                    "check": "callback:%s" % payload,
+                    "message": "the request carrying the callback address failed: %s"
+                               % candidate["error"],
+                })
+            continue
         if candidate["error"]:
             diagnostics.append({
                 "check": "ssrf:%s" % payload,
@@ -210,8 +250,11 @@ def scan(target: str, payloads: List[str]) -> Dict[str, Any]:
                                 "request is made."),
             })
 
-    completed = sum(1 for record in records if record["result"] != "not_checked")
-    status = "completed" if completed else "not_checked"
+    completed = sum(1 for record in records
+                    if record["result"] not in ("not_checked", "callback_sent"))
+    # A run whose only success was sending a callback still did something: it must
+    # not be not_checked, and it must not read as a clean reflected result either.
+    status = "completed" if (completed or oast_sent) else "not_checked"
     report = {
         "tool": TOOL_NAME,
         "version": VERSION,
@@ -221,9 +264,13 @@ def scan(target: str, payloads: List[str]) -> Dict[str, Any]:
         "findings": findings,
         "diagnostics": diagnostics,
         "results": {"requests": records,
-                    "counts": {"payloads": len(payloads), "completed": completed,
-                               "findings": len(findings)}},
+                    "counts": {"payloads": len(payloads) + len(oast), "completed": completed,
+                               "findings": len(findings),
+                               "callbacks_sent": len(oast_sent)}},
     }
+    block = callback_block(oast, oast_sent)
+    if block:
+        report["callback"] = block
     if status == "not_checked":
         report["error"] = (diagnostics[0]["message"] if diagnostics
                            else "no request completed")
@@ -231,15 +278,23 @@ def scan(target: str, payloads: List[str]) -> Dict[str, Any]:
 
 
 def _summary(target, records, completed, findings, diagnostics):
-    if not completed:
+    callbacks = sum(1 for record in records if record["result"] == "callback_sent")
+    tail = ""
+    if callbacks:
+        # A callback was sent and the proof arrives elsewhere. Saying "no findings"
+        # here would claim the check came back empty when it has not come back yet.
+        tail = (" %d callback request(s) were sent to %s; whether they arrived is decided by "
+                "the engine's poll, not by this tool."
+                % (callbacks, os.environ.get(OAST_HOST_ENV, "").strip()))
+    if not completed and not callbacks:
         return ("Not checked: none of the %d payload(s) against %s completed (%d failed), so "
                 "nothing was established." % (len(records), target, len(diagnostics)))
     if findings:
         return ("%d payload(s) against %s produced a difference the control did not; %d of "
-                "%d completed." % (len(findings), target, completed, len(records)))
+                "%d completed.%s" % (len(findings), target, completed, len(records), tail))
     return ("%d of %d payload(s) against %s completed and every response matched its "
-            "control; %d failed and are named below."
-            % (completed, len(records), target, len(diagnostics)))
+            "control; %d failed and are named below.%s"
+            % (completed, len(records), target, len(diagnostics), tail))
 
 
 def self_test() -> int:
