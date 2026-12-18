@@ -828,11 +828,12 @@
   },
   "tls_ssl_analyzer_cert_chain_cipher_suite": {
    "argv": [
-    "--self-test"
+    "--self-test",
+    "--self-test-target",
+    "{host}:{https_port}"
    ],
-   "expect": "needs_network",
-   "reason": "its self-test opens a TLS session to a public host",
-   "stdin": ""
+   "stdin": "",
+   "reason": "its self-test analyses the loopback HTTPS target, whose throwaway self-signed certificate is the observation; it used to reach www.google.com"
   },
   "token_allowance_checker": {
    "argv": [

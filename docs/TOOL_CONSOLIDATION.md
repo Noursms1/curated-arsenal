@@ -100,7 +100,7 @@ retire a capability rather than a duplicate.
 
 | tool | why it stays |
 | --- | --- |
-| `crtsh` | The dedicated crt.sh CLI: its own output formats (`--format`, `--pretty`, `--include-wildcards`) and the tool `tests/test_registry.py` pins as canonical. The subdomain keeper aggregates crt.sh with OTX and URLScan and validates live; this one is the single-source reader. |
+| `crtsh` | The dedicated crt.sh CLI: its own output formats (`--format`, `--pretty`, `--include-wildcards`) and the tool `tests/test_registry.py` pins as canonical. This one is the single-source reader; the subdomain keeper aggregates five sources and does not probe. (An earlier version of this row said the keeper "validates live". It does not: `subenum1` reads crt.sh, Wayback, HackerTarget, OTX and URLScan and stops there. The live probe belongs to `subdomain_finder_via_certificate_transpa`, which is a merge candidate into `subenum1` precisely so the keeper can gain it.) |
 | `subdomain_archive_fetcher` | The only Wayback CDX source in the catalogue. The subdomain keeper reads crt.sh, OTX and URLScan, not the archive. |
 | `gql_assessor` | Finds GraphQL endpoints under a base URL before testing introspection. The keeper tests an endpoint you already have, and does not discover one. |
 | `jwt_forge` | Re-signs and forges tokens against a wordlist, which is an attack the tester does not perform. `jwt_tester` checks a token's signing; this one makes them. |

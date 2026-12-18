@@ -16,10 +16,10 @@ Three passes, all reproducible:
 
 | verdict | tools |
 | --- | --- |
-| fix output | 61 |
+| fix output | 62 |
 | needs a wrapper | 2 |
 | merge | 2 |
-| drop | 1 |
+| drop | 0 |
 | keep | 7 |
 | **total** | **73** |
 
@@ -37,9 +37,9 @@ The headline is the shape of that table: the catalogue's problem is not that its
 
 ## The ten worst offenders
 
-Ordered by what a reader would get wrong if they trusted the run.
+Ordered by what a reader would get wrong if they trusted the run. The ones closed in batch 1 are marked; the rest are the next batches.
 
-1. `crtsh` — No cap on the hostnames it prints, its own `--timeout` default of 60s equals the runner's 60s limit so it cannot finish, and when a result passes the runner's 128 KB cut the JSON is severed mid-object and then parses to nothing: a large dump is reported as "No findings: the tool ran and reported nothing to submit".
+1. `crtsh` *(closed in batch 1)* — No cap on the hostnames it prints, its own `--timeout` default of 60s equals the runner's 60s limit so it cannot finish, and when a result passes the runner's 128 KB cut the JSON is severed mid-object and then parses to nothing: a large dump is reported as "No findings: the tool ran and reported nothing to submit".
 2. `access_control` — Given no target it writes `{"type": "input", "status": "missing", "detail": "No target address provided"}` into `findings`, and the adapter turns that into a finding titled "input" on a run that never ran.
 3. `cloud_assets_v66` — Nine network failures written into `findings` as strings, exit 0, status `completed`. Only the engine's failure-marker filter kept them out.
 4. `xss_reflected` — Four real reflected-XSS findings, none read: the entries hold parameter, payload, vulnerable and evidence, and the adapter needs a title key it does not have.
@@ -47,16 +47,16 @@ Ordered by what a reader would get wrong if they trusted the run.
 6. `ssrf_v7` — Flags `potential_ssrf` when the response body contains any of aws, metadata, internal, root or admin, so any page linking to `/admin` is reported as four SSRF findings, which then collapse to one because they share a fingerprint.
 7. `asn_ip_range_mapper_given_domain_find_al` — Its only statement, "Resolved 2 address(es) but no ASN source answered for them", lands nowhere: not a finding, because it is a bare string, and not a diagnostic, because it matches no failure marker. The run reads as a clean empty result.
 8. `websecscanner` — `findings` is an object keyed by cors, http_methods and security_headers, which the adapter cannot read, and the run is then diagnosed as "credentials are missing or were rejected" because its own output says "Missing security headers".
-9. `advanced_scanner` — Its four findings are dropped, and the run is diagnosed as "the source refused the request (cloudflare)" because a banner it printed says `Server: cloudflare`. It also reaches targets with raw sockets, so the verifier's dead proxy did not contain it: the verification run scanned example.com.
-10. `api_key_leak_v5` — Recorded as `works` while two of its own three unit tests fail: `mask_key` and `regex_detection`, the second because its patterns do not match a standard AKIA access key id. A secret scanner that cannot detect a secret.
+9. `advanced_scanner` *(closed in batch 1)* — Its four findings are dropped, and the run is diagnosed as "the source refused the request (cloudflare)" because a banner it printed says `Server: cloudflare`. It also reaches targets with raw sockets, so the verifier's dead proxy did not contain it: the verification run scanned example.com.
+10. `api_key_leak_v5` *(closed in batch 1)* — Recorded as `works` while two of its own three unit tests fail: `mask_key` and `regex_detection`, the second because its patterns do not match a standard AKIA access key id. A secret scanner that cannot detect a secret.
 
 Close behind: `oauth_2_0_misconfig_tester_redirect_uri` prints nothing on stdout and exits 0; `port_scanner_v41_final` prints an `input()` prompt to stdout and is diagnosed as "HTTP 429" from a port number; `github_secret_scanner_search_org_repos_f` and `wallet_activity_tracker_transactions_tok` print nothing on stdout and exit 1.
 
 ## Proposals
 
-### Drop (1)
+### Drop (0)
 
-- **`api_key_leak_v5`** — Its own unit tests fail: mask_key and regex_detection both fail, and the regex set does not match a standard AKIA access key id, so the scanner cannot detect the thing it exists to detect while its record says works. What it does that the survivors do not is fetch a remote URL; hardcoded_keys already scans files, directories and the environment, github_secret_scanner already scans repositories, and the URL mode is one fetch feeding hardcoded_keys' patterns.
+None. The first version of this audit proposed dropping `api_key_leak_v5` because two of its self-tests failed, and that was wrong: both failures were wrong fixtures rather than broken detection. The mask sample was 22 characters where the expectation was written for 20, and the AKIA sample carried 14 where a real access key id carries 16, so a correct pattern could not match it. The fixtures are fixed, the patterns are unchanged, and all three tests pass. Its verdict is now `fix output`, and its output is what was wrong all along.
 
 ### Merge (2)
 
@@ -82,7 +82,7 @@ These two are the only tools whose payload is complete and deliberately shaped. 
 - **`snmp_community_tester`** — Minimal, bounded JSON: what it tested and what answered. The what-to-test map already explains why an edge-fronted target makes it useless, which is the honest answer rather than a defect.
 - **`tcp_connect_scanner`** — The disciplined port scanner: it reports the ports it scanned, the ones that answered and the state, with progress on stderr and a bounded JSON object on stdout. It is the shape port_scanner_v41_final should copy.
 
-### Fix output (61)
+### Fix output (62)
 
 The rest. They work; they report in shapes nothing downstream reads. The defects sort into six kinds, and each kind is one mechanical change:
 
@@ -95,85 +95,107 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 | a failure inside the payload | 10 |
 | a self-test standing in for a result | 10 |
 
+## What batch 1 changed
+
+The audit is the record of what was wrong; this is what is now different. Every entry below is on origin/main.
+
+| tool | what changed |
+| --- | --- |
+| `advanced_domain_scanner_v2` | batch 1: every list in the printed report is capped (default 500) with a summary and a truncated record, and the error path returns status not_checked with a non-zero exit instead of an error object on a success exit. |
+| `advanced_scanner` | batch 1: the verification spec points it at the loopback address instead of example.com, so the hermetic run no longer sends real traffic. Output shape still open. |
+| `api_key_leak_v5` | batch 1: the two wrong self-test fixtures fixed; all three tests pass with the patterns unchanged. Output shape still open. |
+| `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
+| `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
+| `subdomain_archive_fetcher` | batch 1: --limit (default 2000) caps the host list, the error object no longer sits where the list belongs, and a failure returns status not_checked with a summary and a non-zero exit. |
+| `subenum1` | batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed. |
+| `tls_ssl_analyzer_cert_chain_cipher_suite` | batch 1: --self-test-target added. A bare --self-test now runs offline and contacts nothing; given a target it analyses that, and a certificate it cannot verify is reported as the observation rather than counted as a failed self-test. The spec points it at the loopback HTTPS target instead of www.google.com. |
+
+Two changes are not per-tool and are worth naming here:
+
+- **`engine/runner.py` no longer hands back a payload that parses to nothing.** A JSON result that has to be cut is replaced whole by an object that says it was cut, how many bytes there were, how many were kept and how many lines were printed; the run is marked partial. A 278 KB payload used to read as "No findings"; it now reads as "Not checked" with the reason.
+- **The verification run no longer reaches a third party.** `advanced_scanner` and `port_scanner_v41_final` open raw sockets, which no proxy setting contains, and `data/tool_tests.json` pointed both at `example.com`. Both now target the loopback address. `docs/VERIFICATION.md` states the boundary: the dead proxy covers `requests`, and does not cover a raw socket, a TLS session a tool opens itself, or a name the system resolver answers.
+
+Still open among the ten worst offenders: `access_control`, `cloud_assets_v66`, `xss_reflected`, `sql_injection_error_based_time_based_boo`, `ssrf_v7`, `asn_ip_range_mapper_given_domain_find_al` and `websecscanner`.
+
 ## The whole catalogue
 
 One row per canonical tool. `emits` is what the captured run printed; `read` is how many of its findings-shaped entries the adapter kept; `size` is whether the tool caps what it prints; `map` is whether the what-to-test map names it, skips it with a reason, or neither.
 
-| tool | group | what it does | emits | read | size | map | verdict |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `api_key_leak_v5` | api_security | Scans a directory, a URL or a GitHub repository for hardcoded API key patterns. | json-object | 0/0 | by-input | **neither** | drop |
-| `gql_assessor` | api_security | Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR. | json-object | 0/3 | unbounded | runs: graphql | fix output |
-| `graphql_security_scanner_introspection_f` | api_security | Runs an introspection query against a GraphQL endpoint and reports the schema it gets bac… | json-object | 0/0 | unbounded | **neither** | fix output |
-| `jwt_decoder` | api_security | Decodes a JWT's header and claims without verifying the signature. | json-object | 0/0 | by-input | **neither** | keep |
-| `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | prose | 0/0 | by-input | **neither** | fix output |
-| `jwt_tester` | api_security | Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion. | json-object | 0/2 | by-input | **neither** | fix output |
-| `oauth_2_0_misconfig_tester_redirect_uri` | api_security | Tests an OAuth authorize endpoint for redirect_uri validation gaps. | nothing | 0/0 | unbounded | **neither** | fix output |
-| `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 0/0 | by-input | skipped | fix output |
-| `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 0/0 | by-input | skipped | fix output |
-| `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 3/5 | by-input | skipped | fix output |
-| `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/1 | unbounded | **neither** | fix output |
-| `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/9 | unbounded | runs: cloud_assets | fix output |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | skipped | fix output |
-| `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/1 | unbounded | **neither** | fix output |
-| `subdomain_takeover_dangling_cname_s3_her` | cloud_security | Finds subdomains whose CNAME points at a provider that no longer claims the name. | json-object | 0/0 | unbounded | runs: takeover | fix output |
-| `hardcoded_keys` | crypto_tls | Scans a file, directory or the environment for hardcoded credentials and base64 secrets. | json-object | 0/0 | by-input | **neither** | fix output |
-| `password_hash_identifier_hashcat_hash_mo` | crypto_tls | Identifies a hash's algorithm and prints the hashcat mode and a crack command. | prose | 0/0 | by-input | **neither** | fix output |
-| `password_strength_analyzer` | crypto_tls | Scores a password's guessability with zxcvbn. | json-object | 0/0 | by-input | **neither** | keep |
-| `pwd_strength_analyzer1` | crypto_tls | Scores a password by entropy and character classes and can generate candidates. | json-object | 0/0 | by-input | **neither** | keep |
-| `tls_ssl_analyzer_cert_chain_cipher_suite` | crypto_tls | Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher. | json-object | 0/1 | unbounded | runs: tls | needs a wrapper |
-| `weak_crypto_detector_md5_sha1_des_usage` | crypto_tls | Finds MD5, SHA-1 and DES use in a source file. | json-object | 0/0 | by-input | **neither** | fix output |
-| `asn_ip_range_mapper_given_domain_find_al` | dns_reconnaissance | Resolves a domain and reports the ASN, prefix and holder behind each address. | json-object | 0/1 | unbounded | runs: asn | fix output |
-| `cidr_subnet_calculator` | dns_reconnaissance | Calculates a CIDR block's network, mask, range and host count. | json-object | 0/0 | by-input | skipped | keep |
-| `dns_axfr_tester` | dns_reconnaissance | Asks a nameserver for a zone transfer and reports whether it was allowed. | json-object | 0/0 | unbounded | skipped | fix output |
-| `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_reconnaissance | Enumerates A, AAAA, CNAME, MX, TXT and NS records for a name. | json-object | 0/0 | unbounded | runs: dns | fix output |
-| `multi_decoder_v2` | encoding_utilities | Detects and decodes base64, hex, URL and other encodings in a string. | json-object | 0/0 | by-input | **neither** | fix output |
-| `url_extractor` | encoding_utilities | Pulls URLs out of a text file and prints them as JSON. | json-object | 0/0 | by-input | **neither** | fix output |
-| `file_signature_verifier` | malware_analysis | Reads a file's magic bytes and reports the type it detects. | json-array | 0/0 | by-input | skipped | fix output |
-| `macro_extraction_v533` | malware_analysis | Extracts VBA macros from an Office document and can submit the hash to VirusTotal. | json-object | 0/1 | by-input | skipped | fix output |
-| `malware_analyzer` | malware_analysis | Reports hashes, PE structure, imports and a risk score for a file. | json-object | 0/0 | by-input | skipped | fix output |
-| `pe_file_analyzer_imports_exports_section` | malware_analysis | Parses a PE file's imports, exports, sections and entropy. | json-object | 1/1 | by-input | skipped | keep |
-| `yara_rule_tester_validate_rules_against` | malware_analysis | Validates YARA rules and matches them against a sample or a URL. | prose | 0/0 | by-input | skipped | fix output |
-| `ipv6_range_port_scanner` | network_discovery | TCP-connects a port across an IPv6 range and reports which addresses answer. | json-object | 0/0 | unbounded | skipped | fix output |
-| `port_scanner_v41_final` | network_discovery | TCP port scan with banner grab, risk scoring and CVE mapping, optionally across subdomain… | json-object | 0/0 | unbounded | skipped | fix output |
-| `snmp_community_tester` | network_discovery | Tries SNMP community strings against a host. | json-object | 0/0 | by-input | skipped | keep |
-| `tcp_connect_scanner` | network_discovery | TCP connect scan over a port list. | json-object | 0/0 | by-input | skipped | keep |
-| `email_breach` | osint | Checks an email address against breach and reputation sources. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `github_secret_scanner_search_org_repos_f` | osint | Searches an organisation's GitHub repositories for committed secrets. | nothing | 0/0 | unbounded | **neither** | fix output |
-| `ip_geolocation_lookup` | osint | Looks up an address's geolocation and network owner. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `leak_monitor_v2` | osint | Checks a password or email against HIBP and LeakCheck for exposure. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `social_media_osint_username_enumeration` | osint | Checks whether a username exists on a list of social platforms. | prose | 0/0 | unbounded | **neither** | fix output |
-| `wayback_machine_url_extractor_js_files_f` | osint | Pulls archived URLs and JavaScript files for a target from the Wayback CDX API. | prose | 0/0 | unbounded | **neither** | fix output |
-| `access_control` | smart_contract_security | Audits a smart contract for ownership and access-control gaps. | json-object | 1/1 | unbounded | skipped | fix output |
-| `erc20_allowance_checker` | smart_contract_security | Reads an ERC-20 allowance for an owner and spender pair. | json-object | 0/0 | by-input | skipped | fix output |
-| `erc20_allowance_reader` | smart_contract_security | Reads ERC-20 allowances across several RPC endpoints. | json-object | 0/0 | by-input | skipped | fix output |
-| `gas_price_analyzer` | smart_contract_security | Reads current gas prices from a public API. | json-object | 0/0 | unbounded | skipped | fix output |
-| `integer_overflow_v62` | smart_contract_security | Scans Solidity source for unchecked arithmetic that can overflow. | json-object | 0/0 | by-input | skipped | fix output |
-| `is_contract_checker` | smart_contract_security | Asks an RPC whether an address holds contract code. | json-object | 0/0 | by-input | skipped | fix output |
-| `smart_contract_scanner_reentrancy_intege` | smart_contract_security | Scans Solidity for reentrancy, integer overflow and missing access control. | json-object | 5/5 | by-input | skipped | fix output |
-| `wallet_activity_tracker_transactions_tok` | smart_contract_security | Lists a wallet's transactions and token transfers from a block explorer. | nothing | 0/0 | unbounded | skipped | fix output |
-| `wallet_address_validator` | smart_contract_security | Validates an EVM address's checksum. | json-object | 0/0 | by-input | skipped | fix output |
-| `crtsh` | subdomain_enumeration | Pulls subdomains for a domain from crt.sh certificate transparency logs. | nothing | 0/0 | unbounded | runs: certificate_transparency | fix output |
-| `subdomain_archive_fetcher` | subdomain_enumeration | Pulls archived hosts for a domain from the Wayback CDX API. | json-object | 0/0 | unbounded | runs: archive | fix output |
-| `subdomain_finder_via_certificate_transpa` | subdomain_enumeration | Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live. | json-object | 0/1 | unbounded | **neither** | merge |
-| `subenum1` | subdomain_enumeration | Enumerates subdomains from crt.sh, Wayback, HackerTarget, OTX and URLScan. | nothing | 0/0 | unbounded | runs: subdomains | fix output |
-| `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 0/4 | unbounded | **neither** | fix output |
-| `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `open_redirect_advanced_30_bypass_payload` | web_injection_testing | Tests a URL's parameters for open redirect with bypass payloads. | json-object | 0/0 | unbounded | runs: redirect | fix output |
-| `rest_api_fuzzer_endpoint_discovery_metho` | web_injection_testing | Fuzzes candidate paths for API endpoints and reports the methods each answers. | json-object | 0/1 | unbounded | runs: rest_api | fix output |
-| `sql_injection_error_based_time_based_boo` | web_injection_testing | Tests a URL's parameters for error-based, boolean-based and time-based SQL injection. | json-object | 0/2 | unbounded | runs: sqli | fix output |
-| `ssrf_v7` | web_injection_testing | Injects URL payloads into a parameter and looks for evidence the server fetched them. | json-object | 1/4 | unbounded | runs: ssrf | fix output |
-| `xss_reflected` | web_injection_testing | Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the re… | json-object | 0/4 | unbounded | runs: xss | fix output |
-| `xss_stored` | web_injection_testing | Finds forms and submits XSS payloads to test for stored cross-site scripting. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `advanced_domain_scanner_v2` | web_scanning | Host recon: ports, headers, TLS, WordPress paths and CORS for a domain. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `advanced_scanner` | web_scanning | Host recon: open ports with banners, security headers, TLS and WordPress detection. | json-object | 0/4 | unbounded | **neither** | fix output |
-| `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output |
-| `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output |
-| `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 0/0 | unbounded | runs: methods | fix output |
-| `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 0/0 | unbounded | runs: headers | fix output |
-| `ipv6_http_range_scanner` | web_scanning | HTTP-probes each address in an IPv6 range and reports which respond. | json-object | 0/0 | unbounded | **neither** | fix output |
-| `ipv6_http_scanner` | web_scanning | HTTP-probes a single IPv6 address. | json-object | 0/0 | unbounded | **neither** | merge |
-| `websecscanner` | web_scanning | URL-level checks: CORS, allowed methods and security headers. | json-object | 0/1 | unbounded | **neither** | needs a wrapper |
-| `wprecon` | web_scanning | Detects WordPress, its version, users and XML-RPC exposure. | json-object | 0/0 | unbounded | **neither** | fix output |
+| tool | group | what it does | emits | read | size | map | verdict | state |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `api_key_leak_v5` | api_security | Scans a directory, a URL or a GitHub repository for hardcoded API key patterns. | json-object | 0/0 | by-input | **neither** | fix output | fixed |
+| `gql_assessor` | api_security | Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR. | json-object | 0/3 | unbounded | runs: graphql | fix output | open |
+| `graphql_security_scanner_introspection_f` | api_security | Runs an introspection query against a GraphQL endpoint and reports the schema it gets bac… | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `jwt_decoder` | api_security | Decodes a JWT's header and claims without verifying the signature. | json-object | 0/0 | by-input | **neither** | keep | open |
+| `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | prose | 0/0 | by-input | **neither** | fix output | open |
+| `jwt_tester` | api_security | Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion. | json-object | 0/2 | by-input | **neither** | fix output | open |
+| `oauth_2_0_misconfig_tester_redirect_uri` | api_security | Tests an OAuth authorize endpoint for redirect_uri validation gaps. | nothing | 0/0 | unbounded | **neither** | fix output | open |
+| `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 0/0 | by-input | skipped | fix output | open |
+| `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `source_tree_audit` | build_audit | Scans a source tree for literal credentials, dangerous calls and advisory-matched depende… | json-object | 3/5 | by-input | skipped | fix output | open |
+| `azure_blob_v100` | cloud_security | Lists and reads an Azure blob container over a connection string or SAS URL. | json-object | 0/1 | unbounded | **neither** | fix output | open |
+| `cloud_assets_v66` | cloud_security | Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they ar… | json-object | 0/9 | unbounded | runs: cloud_assets | fix output | open |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | cloud_security | Points a suspected SSRF parameter at cloud metadata endpoints and reports what comes back. | json-object | 0/0 | unbounded | skipped | fix output | open |
+| `s3_buckets_v84` | cloud_security | Audits an S3 bucket's ACL, policy and public access settings. | json-object | 0/1 | unbounded | **neither** | fix output | open |
+| `subdomain_takeover_dangling_cname_s3_her` | cloud_security | Finds subdomains whose CNAME points at a provider that no longer claims the name. | json-object | 0/0 | unbounded | runs: takeover | fix output | open |
+| `hardcoded_keys` | crypto_tls | Scans a file, directory or the environment for hardcoded credentials and base64 secrets. | json-object | 0/0 | by-input | **neither** | fix output | open |
+| `password_hash_identifier_hashcat_hash_mo` | crypto_tls | Identifies a hash's algorithm and prints the hashcat mode and a crack command. | prose | 0/0 | by-input | **neither** | fix output | open |
+| `password_strength_analyzer` | crypto_tls | Scores a password's guessability with zxcvbn. | json-object | 0/0 | by-input | **neither** | keep | open |
+| `pwd_strength_analyzer1` | crypto_tls | Scores a password by entropy and character classes and can generate candidates. | json-object | 0/0 | by-input | **neither** | keep | open |
+| `tls_ssl_analyzer_cert_chain_cipher_suite` | crypto_tls | Reports a TLS endpoint's certificate chain, protocol versions and negotiated cipher. | json-object | 0/1 | unbounded | runs: tls | needs a wrapper | fixed |
+| `weak_crypto_detector_md5_sha1_des_usage` | crypto_tls | Finds MD5, SHA-1 and DES use in a source file. | json-object | 0/0 | by-input | **neither** | fix output | open |
+| `asn_ip_range_mapper_given_domain_find_al` | dns_reconnaissance | Resolves a domain and reports the ASN, prefix and holder behind each address. | json-object | 0/1 | unbounded | runs: asn | fix output | open |
+| `cidr_subnet_calculator` | dns_reconnaissance | Calculates a CIDR block's network, mask, range and host count. | json-object | 0/0 | by-input | skipped | keep | open |
+| `dns_axfr_tester` | dns_reconnaissance | Asks a nameserver for a zone transfer and reports whether it was allowed. | json-object | 0/0 | unbounded | skipped | fix output | open |
+| `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_reconnaissance | Enumerates A, AAAA, CNAME, MX, TXT and NS records for a name. | json-object | 0/0 | unbounded | runs: dns | fix output | open |
+| `multi_decoder_v2` | encoding_utilities | Detects and decodes base64, hex, URL and other encodings in a string. | json-object | 0/0 | by-input | **neither** | fix output | open |
+| `url_extractor` | encoding_utilities | Pulls URLs out of a text file and prints them as JSON. | json-object | 0/0 | by-input | **neither** | fix output | open |
+| `file_signature_verifier` | malware_analysis | Reads a file's magic bytes and reports the type it detects. | json-array | 0/0 | by-input | skipped | fix output | open |
+| `macro_extraction_v533` | malware_analysis | Extracts VBA macros from an Office document and can submit the hash to VirusTotal. | json-object | 0/1 | by-input | skipped | fix output | open |
+| `malware_analyzer` | malware_analysis | Reports hashes, PE structure, imports and a risk score for a file. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `pe_file_analyzer_imports_exports_section` | malware_analysis | Parses a PE file's imports, exports, sections and entropy. | json-object | 1/1 | by-input | skipped | keep | open |
+| `yara_rule_tester_validate_rules_against` | malware_analysis | Validates YARA rules and matches them against a sample or a URL. | prose | 0/0 | by-input | skipped | fix output | open |
+| `ipv6_range_port_scanner` | network_discovery | TCP-connects a port across an IPv6 range and reports which addresses answer. | json-object | 0/0 | unbounded | skipped | fix output | open |
+| `port_scanner_v41_final` | network_discovery | TCP port scan with banner grab, risk scoring and CVE mapping, optionally across subdomain… | json-object | 0/0 | unbounded | skipped | fix output | fixed |
+| `snmp_community_tester` | network_discovery | Tries SNMP community strings against a host. | json-object | 0/0 | by-input | skipped | keep | open |
+| `tcp_connect_scanner` | network_discovery | TCP connect scan over a port list. | json-object | 0/0 | by-input | skipped | keep | open |
+| `email_breach` | osint | Checks an email address against breach and reputation sources. | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `github_secret_scanner_search_org_repos_f` | osint | Searches an organisation's GitHub repositories for committed secrets. | nothing | 0/0 | unbounded | **neither** | fix output | open |
+| `ip_geolocation_lookup` | osint | Looks up an address's geolocation and network owner. | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `leak_monitor_v2` | osint | Checks a password or email against HIBP and LeakCheck for exposure. | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `social_media_osint_username_enumeration` | osint | Checks whether a username exists on a list of social platforms. | prose | 0/0 | unbounded | **neither** | fix output | open |
+| `wayback_machine_url_extractor_js_files_f` | osint | Pulls archived URLs and JavaScript files for a target from the Wayback CDX API. | prose | 0/0 | unbounded | **neither** | fix output | open |
+| `access_control` | smart_contract_security | Audits a smart contract for ownership and access-control gaps. | json-object | 1/1 | unbounded | skipped | fix output | open |
+| `erc20_allowance_checker` | smart_contract_security | Reads an ERC-20 allowance for an owner and spender pair. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `erc20_allowance_reader` | smart_contract_security | Reads ERC-20 allowances across several RPC endpoints. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `gas_price_analyzer` | smart_contract_security | Reads current gas prices from a public API. | json-object | 0/0 | unbounded | skipped | fix output | open |
+| `integer_overflow_v62` | smart_contract_security | Scans Solidity source for unchecked arithmetic that can overflow. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `is_contract_checker` | smart_contract_security | Asks an RPC whether an address holds contract code. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `smart_contract_scanner_reentrancy_intege` | smart_contract_security | Scans Solidity for reentrancy, integer overflow and missing access control. | json-object | 5/5 | by-input | skipped | fix output | open |
+| `wallet_activity_tracker_transactions_tok` | smart_contract_security | Lists a wallet's transactions and token transfers from a block explorer. | nothing | 0/0 | unbounded | skipped | fix output | open |
+| `wallet_address_validator` | smart_contract_security | Validates an EVM address's checksum. | json-object | 0/0 | by-input | skipped | fix output | open |
+| `crtsh` | subdomain_enumeration | Pulls subdomains for a domain from crt.sh certificate transparency logs. | json-object | 0/0 | unbounded | runs: certificate_transparency | fix output | fixed |
+| `subdomain_archive_fetcher` | subdomain_enumeration | Pulls archived hosts for a domain from the Wayback CDX API. | json-object | 0/0 | unbounded | runs: archive | fix output | fixed |
+| `subdomain_finder_via_certificate_transpa` | subdomain_enumeration | Enumerates subdomains from crt.sh, OTX and URLScan, then probes which are live. | json-object | 0/1 | unbounded | **neither** | merge | open |
+| `subenum1` | subdomain_enumeration | Enumerates subdomains from crt.sh, Wayback, HackerTarget, OTX and URLScan. | json-object | 0/0 | unbounded | runs: subdomains | fix output | fixed |
+| `csrf_tester_token_presence_token_validat` | web_injection_testing | Checks a page for CSRF tokens, token validation and SameSite cookies. | json-object | 0/4 | unbounded | **neither** | fix output | open |
+| `idor_test` | web_injection_testing | Probes sequential object ids for an IDOR. | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `open_redirect_advanced_30_bypass_payload` | web_injection_testing | Tests a URL's parameters for open redirect with bypass payloads. | json-object | 0/0 | unbounded | runs: redirect | fix output | open |
+| `rest_api_fuzzer_endpoint_discovery_metho` | web_injection_testing | Fuzzes candidate paths for API endpoints and reports the methods each answers. | json-object | 0/1 | unbounded | runs: rest_api | fix output | open |
+| `sql_injection_error_based_time_based_boo` | web_injection_testing | Tests a URL's parameters for error-based, boolean-based and time-based SQL injection. | json-object | 0/2 | unbounded | runs: sqli | fix output | open |
+| `ssrf_v7` | web_injection_testing | Injects URL payloads into a parameter and looks for evidence the server fetched them. | json-object | 1/4 | unbounded | runs: ssrf | fix output | open |
+| `xss_reflected` | web_injection_testing | Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the re… | json-object | 0/4 | unbounded | runs: xss | fix output | open |
+| `xss_stored` | web_injection_testing | Finds forms and submits XSS payloads to test for stored cross-site scripting. | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `advanced_domain_scanner_v2` | web_scanning | Host recon: ports, headers, TLS, WordPress paths and CORS for a domain. | json-object | 0/0 | unbounded | **neither** | fix output | fixed |
+| `advanced_scanner` | web_scanning | Host recon: open ports with banners, security headers, TLS and WordPress detection. | json-object | 0/4 | unbounded | **neither** | fix output | fixed |
+| `bypass_403` | web_scanning | Tries 44 path and header tricks to get past a 403. | json-object | 0/0 | unbounded | runs: bypass_403 | fix output | open |
+| `cookie_security_analyzer` | web_scanning | Reports Secure, HttpOnly and SameSite on the cookies a response sets. | json-object | 0/0 | unbounded | runs: cookies | fix output | open |
+| `http_methods_tester` | web_scanning | Reports which HTTP methods an endpoint answers and whether unsafe verbs reach the app. | json-object | 0/0 | unbounded | runs: methods | fix output | open |
+| `http_security_header_scanner` | web_scanning | Reports which security response headers are missing. | json-object | 0/0 | unbounded | runs: headers | fix output | open |
+| `ipv6_http_range_scanner` | web_scanning | HTTP-probes each address in an IPv6 range and reports which respond. | json-object | 0/0 | unbounded | **neither** | fix output | open |
+| `ipv6_http_scanner` | web_scanning | HTTP-probes a single IPv6 address. | json-object | 0/0 | unbounded | **neither** | merge | open |
+| `websecscanner` | web_scanning | URL-level checks: CORS, allowed methods and security headers. | json-object | 0/1 | unbounded | **neither** | needs a wrapper | open |
+| `wprecon` | web_scanning | Detects WordPress, its version, users and XML-RPC exposure. | json-object | 0/0 | unbounded | **neither** | fix output | open |
 
 ## Four things that are not any one tool's fault
 

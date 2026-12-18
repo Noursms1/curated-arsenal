@@ -121,6 +121,11 @@ def fetch_http_security_headers(host: str, port: int) -> Dict[str, str]:
 
 def analyze_target(target: str) -> Dict[str, Any]:
     """Run full TLS/SSL analysis on the given target."""
+    # host:port is the documented form, but a URL is what a person pastes.
+    for prefix in ("https://", "http://"):
+        if target.startswith(prefix):
+            target = target[len(prefix):]
+    target = target.rstrip("/")
     if ":" in target:
         host, port_str = target.split(":", 1)
         port = int(port_str)
@@ -160,36 +165,106 @@ def analyze_target(target: str) -> Dict[str, Any]:
     return result
 
 
-def self_test() -> int:
-    """Simple self‑test using a well‑known host."""
-    test_target = "www.google.com:443"
-    print(f"Running self‑test against {test_target} ...", file=sys.stderr)
+REPORT_SECTIONS = ("certificate_chain", "supported_protocols",
+                   "negotiated_cipher", "http_security_headers")
+
+_VERIFY_WORDS = ("certificate verify failed", "self signed", "self-signed",
+                 "unable to get local issuer", "hostname mismatch",
+                 "certificate has expired")
+
+
+def _verification_failure(chain: Any) -> str:
+    """The verification error in a chain entry, if that is what it holds.
+
+    A certificate this machine cannot verify is an observation about the
+    endpoint, not a failure of the run: it is the whole point of pointing the
+    tool at an endpoint whose certificate is self-signed.
+    """
+    if not isinstance(chain, list) or len(chain) != 1:
+        return ""
+    entry = chain[0]
+    if not isinstance(entry, dict) or "error" not in entry:
+        return ""
+    message = str(entry.get("error") or "")
+    lowered = message.lower()
+    if any(word in lowered for word in _VERIFY_WORDS):
+        return message
+    return ""
+
+
+def _offline_self_test() -> int:
+    """Check the tool's own machinery without opening a connection to anything.
+
+    The error path is the part worth pinning: a closed loopback port must come
+    back as a report with an error entry in it, never as an exception and never
+    as an empty chain that reads like a server with no certificate.
+    """
+    chain = fetch_cert_chain("127.0.0.1", 9)
+    if not (isinstance(chain, list) and len(chain) == 1
+            and isinstance(chain[0], dict) and "error" in chain[0]):
+        print("Self-test failed: a closed port did not come back as an error entry.",
+              file=sys.stderr)
+        return 1
+    report = {
+        "tool": "TLSAnalyzer",
+        "version": VERSION,
+        "target": "offline",
+        "status": "self-test",
+        "findings": {name: [] for name in REPORT_SECTIONS},
+        "results": {"checked": "report shape and the error path, no network"},
+    }
+    report["findings"]["certificate_chain"] = chain
+    print(json.dumps(report, indent=2))
+    print("Self-test passed: offline, no target was contacted.", file=sys.stderr)
+    return 0
+
+
+def self_test(target: str = "") -> int:
+    """Exercise the tool, and say what it was pointed at.
+
+    With no target nothing leaves the machine. With a target, the analysis runs
+    against it, and a certificate that cannot be verified is reported as the
+    observation it is rather than counted as a failed self-test.
+    """
+    if not target:
+        return _offline_self_test()
+    print("Running self-test against %s ..." % target, file=sys.stderr)
     try:
-        output = analyze_target(test_target)
-        # Basic sanity checks
-        assert "certificate_chain" in output["findings"]
-        assert "supported_protocols" in output["findings"]
-        assert "negotiated_cipher" in output["findings"]
-        assert "http_security_headers" in output["findings"]
-        print(json.dumps(output, indent=2))
-        print("Self‑test passed.", file=sys.stderr)
-        return 0
-    except AssertionError as e:
-        print("Self‑test failed: missing expected fields.", file=sys.stderr)
+        output = analyze_target(target)
+    except Exception as exc:
+        print("Self-test encountered an error: %s" % exc, file=sys.stderr)
         return 1
-    except Exception as e:
-        print(f"Self‑test encountered an error: {e}", file=sys.stderr)
+    findings = output.get("findings") or {}
+    missing = [name for name in REPORT_SECTIONS if name not in findings]
+    if missing:
+        print("Self-test failed: %s missing from the report." % ", ".join(missing),
+              file=sys.stderr)
         return 1
+    print(json.dumps(output, indent=2))
+    unverified = _verification_failure(findings.get("certificate_chain"))
+    if unverified:
+        print("Self-test passed: the certificate could not be verified (%s), which is "
+              "the observation this run exists to make." % unverified, file=sys.stderr)
+    else:
+        print("Self-test passed.", file=sys.stderr)
+    return 0
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="TLS/SSL Analyzer – certificate chain, cipher suites, protocols, HSTS, HPKP")
     parser.add_argument("target", nargs="?", help="Target host (optionally with port, e.g., example.com:443)")
     parser.add_argument("--self-test", action="store_true", help="Run built‑in self‑test and exit")
+    parser.add_argument(
+        "--self-test-target",
+        default="",
+        help="Host:port the self-test should analyse. Without it the self-test runs "
+             "offline and contacts nothing, so a verification run never reaches a "
+             "third party by accident.",
+    )
     args = parser.parse_args()
 
     if args.self_test:
-        sys.exit(self_test())
+        sys.exit(self_test(args.self_test_target))
 
     if not args.target:
         parser.error("target is required unless --self-test is used")

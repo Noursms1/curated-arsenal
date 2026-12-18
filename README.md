@@ -39,7 +39,10 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   `needs_network`, `broken` or `untested` - earned by running it against a local
   target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). 100 run
   cleanly, 46 need a network, 3 need a credential, 0 are broken, 1 cannot be
-  tested offline
+  tested offline. 18 of the 73 canonical tools earn their status from a
+  `--self-test` rather than by doing the job they exist for, and
+  `docs/VERIFICATION.md` names them: the status is honest about what was
+  measured, and the document says which measurement it was
 - A pre-scan compliance brief: selecting a program shows a short card of what
   its policy states about automated scanning, request rate, testing window,
   required identification (a User-Agent, a researcher alias), the classes of
@@ -165,7 +168,17 @@ python scripts/audit_imports.py --check   # every third-party import is declared
 ```
 
 The smoke tests are hermetic: a dead proxy is forced into each tool's
-environment, so nothing reaches a third party, and no test scans anything.
+environment, so nothing reaches a third party, and no test scans anything. That
+holds because a smoke run only asks each tool for `--help`.
+
+The status refresh in `scripts/verify_tools.py` is a different run and has a
+different boundary. It starts each tool for real against a loopback target, and
+it points every target in `data/tool_tests.json` at this machine. A dead proxy
+contains any tool that reaches the network through `requests`, which is most of
+them; it does not contain a tool that opens a raw socket or a TLS session of its
+own, and it does not stop the system resolver answering a name. Those tools are
+therefore given the loopback address in their test spec rather than a public
+name. `docs/VERIFICATION.md` states the boundary in full.
 
 ## Layout
 

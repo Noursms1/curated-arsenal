@@ -24,9 +24,35 @@ real-world sample is in the repository.
 
 Each tool is then started the way `data/tool_tests.json` says, through
 `engine.runner` (the same sandbox the app uses), with `http_proxy` pointed at a
-closed port and `no_proxy` covering loopback. A tool that tries to reach a third
-party fails at connect time. No credential, no real host, no program asset is
-involved anywhere.
+closed port and `no_proxy` covering loopback. No credential, no real host, no
+program asset is involved anywhere.
+
+## What hermetic covers, and what it does not
+
+The dead proxy contains any tool that reaches the network through `requests` or
+`urllib`: the request goes to a closed port on this machine and dies there. It
+does not contain three other ways out, and the test specs are written around
+them:
+
+- **A raw socket.** `socket.connect` never reads `http_proxy`. `port_scanner`
+  and `advanced_scanner` open their own connections, so their spec points them
+  at the loopback address and they scan this machine. Until 2026-12-18 both were
+  pointed at `example.com` and both connected: the verification run was sending
+  real traffic to a third party while this document said it sent none.
+- **A TLS session the tool opens itself.** `ssl` and `http.client` do not read
+  `http_proxy` either. `tls_ssl_analyzer` used to run its `--self-test` against
+  `www.google.com`; it now takes `--self-test-target` and is given the loopback
+  HTTPS target, whose throwaway self-signed certificate is the thing it
+  observes.
+- **A name the tool resolves.** A DNS lookup happens through the system
+  resolver, not the proxy. A spec that names a public domain still causes one
+  query even when the connection afterwards fails. Host-based tools are given
+  the loopback address for that reason.
+
+A tool that reads a public source on purpose, such as a certificate-transparency
+reader, cannot be exercised at all without leaving the machine; those are the
+`needs_network` entries, and the status says so rather than pretending the run
+was contained.
 
 ## The statuses
 
@@ -41,6 +67,36 @@ involved anywhere.
 
 `untested` is a result, not a gap: those tools are recorded with the reason they
 could not be run.
+
+### What each status was measured on
+
+A status says what one run did, and for 18 of the 73 canonical tools that run is
+a `--self-test` rather than the job the tool exists for. The status is not wrong
+about what it measured; it is measuring something narrower than the word `works`
+suggests. The two are separated here rather than relabelled, because a status
+that changes meaning is worse than one with a stated scope.
+
+| earned by | canonical tools | of which `works` | of which `needs_network` |
+| --- | --- | --- | --- |
+| a run that does the tool's job | 55 | 39 | 16 |
+| a `--self-test` | 18 | 14 | 4 |
+
+The 18, so a reader can judge them: `api_key_leak_v5`, `azure_blob_v100`,
+`cloud_assets_v66`, `dns_records_enumerator_a_aaaa_mx_txt_ns`, `email_breach`,
+`github_secret_scanner_search_org_repos_f`, `idor_test`, `integer_overflow_v62`,
+`jwt_forge`, `jwt_tester`, `oauth_2_0_misconfig_tester_redirect_uri`,
+`rest_api_fuzzer_endpoint_discovery_metho`, `s3_buckets_v84`,
+`smart_contract_scanner_reentrancy_intege`,
+`subdomain_takeover_dangling_cname_s3_her`,
+`tls_ssl_analyzer_cert_chain_cipher_suite`,
+`wallet_activity_tracker_transactions_tok`,
+`wayback_machine_url_extractor_js_files_f`.
+
+A `--self-test` that fails is not a pass, and reading a green status off one
+without reading the self-test is how that gets missed: `api_key_leak_v5` was
+recorded `works` while two of its three tests failed. The cause there was two
+wrong fixtures rather than broken detection, which is the other reason a
+self-test is a weaker measurement than the job.
 
 ## Current result
 

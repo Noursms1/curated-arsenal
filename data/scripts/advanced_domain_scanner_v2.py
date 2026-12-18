@@ -481,6 +481,41 @@ def scan_domain(domain, scan_ports_flag=True, check_ssl_flag=True):
 # ============================================================================
 # CLI Entry Point
 # ============================================================================
+# Every list in the printed report is capped here. A scan of a busy domain can
+# find thousands of paths and technologies, and a dump that large is what the
+# report is least able to use.
+DEFAULT_MAX_ITEMS = 500
+
+
+def _summary(report: dict, cut: dict, limit: int) -> str:
+    """One line above the result: what it found, and what was left out."""
+    target = report.get("target") or report.get("domain") or "the target"
+    bits = []
+    if report.get("status"):
+        bits.append("status %s" % report["status"])
+    if cut:
+        for key in sorted(cut):
+            info = cut[key]
+            bits.append("%s: %d found, first %d listed (cap %d)"
+                        % (key, info["found"], info["kept"], limit))
+    else:
+        bits.append("nothing was cut")
+    return "%s: %s." % (target, "; ".join(bits))
+
+
+def _cap(report: dict, limit: int = DEFAULT_MAX_ITEMS) -> dict:
+    """Cap every list in the report and record what was cut."""
+    cut = {}
+    for key, value in list(report.items()):
+        if isinstance(value, list) and len(value) > limit:
+            cut[key] = {"found": len(value), "kept": limit}
+            report[key] = value[:limit]
+    report["max_items"] = limit
+    report["truncated"] = cut if cut else False
+    report["summary"] = _summary(report, cut, limit)
+    return report
+
+
 def main():
     """CLI Entry Point with redirect control."""
     import argparse
@@ -508,8 +543,15 @@ def main():
         result = fetch_url(url, timeout=10, follow_redirects=False)
         
         if "error" in result:
-            print(json.dumps({"error": result["error"], "target": target}, ensure_ascii=False))
-            return
+            # The check did not run: say so, and do not exit 0 as if it had.
+            print(json.dumps({
+                "target": target,
+                "status": "not_checked",
+                "error": result["error"],
+                "summary": "Not checked: %s. Nothing was scanned."
+                           % result["error"],
+            }, ensure_ascii=False))
+            sys.exit(1)
         
         domain = url.replace("http://", "").replace("https://", "").split("/")[0]
         
@@ -538,7 +580,7 @@ def main():
         except Exception:
             output["ssl"] = {"info": "SSL check skipped"}
         
-        print(json.dumps(output, indent=2, ensure_ascii=False))
+        print(json.dumps(_cap(output), indent=2, ensure_ascii=False))
         return
     
     # Standard domain scan (with redirects)
@@ -546,7 +588,7 @@ def main():
     print("[*] هذا قد يستغرق 10-30 ثانية...", file=sys.stderr)
     
     scan_result = scan_domain(target)
-    print(json.dumps(scan_result, indent=2, ensure_ascii=False))
+    print(json.dumps(_cap(scan_result), indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

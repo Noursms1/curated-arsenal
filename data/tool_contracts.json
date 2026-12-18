@@ -34,6 +34,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "access_control",
    "inputs": [
@@ -117,6 +118,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "batch 1: every list in the printed report is capped (default 500) with a summary and a truncated record, and the error path returns status not_checked with a non-zero exit instead of an error object on a success exit.",
    "group": "web_scanning",
    "id": "advanced_domain_scanner_v2",
    "inputs": [
@@ -155,7 +157,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 1,
-    "stdout_lines": 21,
+    "stdout_lines": 24,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/advanced_domain_scanner_v2.py",
@@ -204,6 +206,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "batch 1: the verification spec points it at the loopback address instead of example.com, so the hermetic run no longer sends real traffic. Output shape still open.",
    "group": "web_scanning",
    "id": "advanced_scanner",
    "inputs": [
@@ -216,7 +219,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "example.com"
+     "{host}"
     ],
     "stdin": ""
    },
@@ -280,6 +283,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "build_audit",
    "id": "android_manifest_audit",
    "inputs": [
@@ -367,6 +371,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "batch 1: the two wrong self-test fixtures fixed; all three tests pass with the patterns unchanged. Output shape still open.",
    "group": "api_security",
    "id": "api_key_leak_v5",
    "inputs": [
@@ -422,8 +427,8 @@
     "bounded": "by-input",
     "cap": "the caller's own input"
    },
-   "verdict": "drop",
-   "verdict_reason": "Its own unit tests fail: mask_key and regex_detection both fail, and the regex set does not match a standard AKIA access key id, so the scanner cannot detect the thing it exists to detect while its record says works. What it does that the survivors do not is fetch a remote URL; hardcoded_keys already scans files, directories and the environment, github_secret_scanner already scans repositories, and the URL mode is one fetch feeding hardcoded_keys' patterns.",
+   "verdict": "fix output",
+   "verdict_reason": "CORRECTED. The first version of this audit said drop, on the strength of two failing self-tests. The detection was never broken: both failures were wrong fixtures. The mask sample was 22 characters where the expectation was written for 20, and the AKIA sample carried 14 characters where a real access key id carries 16, so a correct pattern could not match it. The fixtures are fixed and all three tests pass with the patterns unchanged. What remains is output: findings is always empty, a self-test verdict is printed as if it were a result, and the URL mode has no findings shape at all.",
    "verification": {
     "earned_by": "self-test only",
     "note": "ran and printed a JSON report",
@@ -463,6 +468,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "dns_reconnaissance",
    "id": "asn_ip_range_mapper_given_domain_find_al",
    "inputs": [
@@ -550,6 +556,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "cloud_security",
    "id": "azure_blob_v100",
    "inputs": [
@@ -698,6 +705,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "bypass_403",
    "inputs": [
@@ -774,6 +782,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "dns_reconnaissance",
    "id": "cidr_subnet_calculator",
    "inputs": [
@@ -852,6 +861,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "cloud_security",
    "id": "cloud_assets_v66",
    "inputs": [
@@ -939,6 +949,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "cloud_security",
    "id": "cloud_metadata_ssrf_tester_aws_gcp_azure",
    "inputs": [
@@ -1024,6 +1035,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "cookie_security_analyzer",
    "inputs": [
@@ -1098,8 +1110,9 @@
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "nothing"
+    "shape": "json-object"
    },
+   "fix_state": "batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed.",
    "group": "subdomain_enumeration",
    "id": "crtsh",
    "inputs": [
@@ -1120,7 +1133,7 @@
      "type": "string"
     },
     {
-     "default": 60,
+     "default": 25,
      "flags": [
       "--timeout"
      ],
@@ -1146,6 +1159,16 @@
      "name": "include-wildcards",
      "required": false,
      "type": "boolean"
+    },
+    {
+     "default": "DEFAULT_LIMIT",
+     "flags": [
+      "--limit"
+     ],
+     "kind": "flag",
+     "name": "limit",
+     "required": false,
+     "type": "int"
     },
     {
      "choices": [
@@ -1195,12 +1218,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": null,
-    "stderr_lines": 0,
-    "stdout_lines": 0,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: network: ProxyError: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=%25.example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewCo",
+    "exit_code": 1,
+    "stderr_lines": 3,
+    "stdout_lines": 1,
+    "summary": "Not checked: Not checked: network: ProxyError: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=%25.example.com&output=json (Caused by ProxyError('Unable to connect to "
    },
    "script": "data/scripts/crtsh.py",
    "size": {
@@ -1248,6 +1271,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "csrf_tester_token_presence_token_validat",
    "inputs": [
@@ -1333,6 +1357,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "dns_reconnaissance",
    "id": "dns_axfr_tester",
    "inputs": [
@@ -1416,6 +1441,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "dns_reconnaissance",
    "id": "dns_records_enumerator_a_aaaa_mx_txt_ns",
    "inputs": [
@@ -1503,6 +1529,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "osint",
    "id": "email_breach",
    "inputs": [
@@ -1588,6 +1615,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "erc20_allowance_checker",
    "inputs": [
@@ -1685,6 +1713,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "erc20_allowance_reader",
    "inputs": [
@@ -1832,6 +1861,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-array"
    },
+   "fix_state": "open",
    "group": "malware_analysis",
    "id": "file_signature_verifier",
    "inputs": [
@@ -1908,6 +1938,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "gas_price_analyzer",
    "inputs": [
@@ -1982,6 +2013,7 @@
     "puts_own_failure_in_output": false,
     "shape": "nothing"
    },
+   "fix_state": "open",
    "group": "osint",
    "id": "github_secret_scanner_search_org_repos_f",
    "inputs": [
@@ -2090,6 +2122,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "api_security",
    "id": "gql_assessor",
    "inputs": [
@@ -2177,6 +2210,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "api_security",
    "id": "graphql_security_scanner_introspection_f",
    "inputs": [
@@ -2264,6 +2298,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "crypto_tls",
    "id": "hardcoded_keys",
    "inputs": [
@@ -2349,6 +2384,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "http_methods_tester",
    "inputs": [
@@ -2423,6 +2459,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "http_security_header_scanner",
    "inputs": [
@@ -2501,6 +2538,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "idor_test",
    "inputs": [
@@ -2628,6 +2666,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "integer_overflow_v62",
    "inputs": [
@@ -2714,6 +2753,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "build_audit",
    "id": "ios_app_plist_audit",
    "inputs": [
@@ -2790,6 +2830,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "osint",
    "id": "ip_geolocation_lookup",
    "inputs": [
@@ -2866,6 +2907,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "ipv6_http_range_scanner",
    "inputs": [
@@ -2942,6 +2984,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "ipv6_http_scanner",
    "inputs": [
@@ -3018,6 +3061,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "network_discovery",
    "id": "ipv6_range_port_scanner",
    "inputs": [
@@ -3101,6 +3145,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "is_contract_checker",
    "inputs": [
@@ -3177,6 +3222,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "api_security",
    "id": "jwt_decoder",
    "inputs": [
@@ -3251,6 +3297,7 @@
     "puts_own_failure_in_output": false,
     "shape": "prose"
    },
+   "fix_state": "open",
    "group": "api_security",
    "id": "jwt_forge",
    "inputs": [
@@ -3370,6 +3417,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "api_security",
    "id": "jwt_tester",
    "inputs": [
@@ -3486,6 +3534,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "osint",
    "id": "leak_monitor_v2",
    "inputs": [
@@ -3576,6 +3625,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "malware_analysis",
    "id": "macro_extraction_v533",
    "inputs": [
@@ -3661,6 +3711,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "malware_analysis",
    "id": "malware_analyzer",
    "inputs": [
@@ -3737,6 +3788,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "encoding_utilities",
    "id": "multi_decoder_v2",
    "inputs": [
@@ -3811,6 +3863,7 @@
     "puts_own_failure_in_output": false,
     "shape": "nothing"
    },
+   "fix_state": "open",
    "group": "api_security",
    "id": "oauth_2_0_misconfig_tester_redirect_uri",
    "inputs": [
@@ -3922,6 +3975,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "open_redirect_advanced_30_bypass_payload",
    "inputs": [
@@ -4007,6 +4061,7 @@
     "puts_own_failure_in_output": false,
     "shape": "prose"
    },
+   "fix_state": "open",
    "group": "crypto_tls",
    "id": "password_hash_identifier_hashcat_hash_mo",
    "inputs": [
@@ -4112,6 +4167,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "crypto_tls",
    "id": "password_strength_analyzer",
    "inputs": [
@@ -4188,6 +4244,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "malware_analysis",
    "id": "pe_file_analyzer_imports_exports_section",
    "inputs": [
@@ -4282,6 +4339,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open.",
    "group": "network_discovery",
    "id": "port_scanner_v41_final",
    "inputs": [
@@ -4294,7 +4352,7 @@
    ],
    "invocation_recorded": {
     "argv": [],
-    "stdin": "example.com\n"
+    "stdin": "127.0.0.1\n"
    },
    "name": "Port Scanner V41 Final",
    "network": true,
@@ -4356,6 +4414,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "crypto_tls",
    "id": "pwd_strength_analyzer1",
    "inputs": [
@@ -4465,6 +4524,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "rest_api_fuzzer_endpoint_discovery_metho",
    "inputs": [
@@ -4562,6 +4622,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "cloud_security",
    "id": "s3_buckets_v84",
    "inputs": [
@@ -4652,6 +4713,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "smart_contract_scanner_reentrancy_intege",
    "inputs": [
@@ -4751,6 +4813,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "network_discovery",
    "id": "snmp_community_tester",
    "inputs": [
@@ -4834,6 +4897,7 @@
     "puts_own_failure_in_output": false,
     "shape": "prose"
    },
+   "fix_state": "open",
    "group": "osint",
    "id": "social_media_osint_username_enumeration",
    "inputs": [
@@ -4930,6 +4994,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "build_audit",
    "id": "source_tree_audit",
    "inputs": [
@@ -5019,6 +5084,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "sql_injection_error_based_time_based_boo",
    "inputs": [
@@ -5106,6 +5172,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "ssrf_v7",
    "inputs": [
@@ -5204,6 +5271,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "batch 1: --limit (default 2000) caps the host list, the error object no longer sits where the list belongs, and a failure returns status not_checked with a summary and a non-zero exit.",
    "group": "subdomain_enumeration",
    "id": "subdomain_archive_fetcher",
    "inputs": [
@@ -5229,12 +5297,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: ProxyError: HTTPSConnectionPool(host='web.archive.org', port=443): Max retries exceeded with url: /cdx/search/cdx?url=*.example.com/*&output=json&fl=original&collapse=urlkey (Caused by Pr",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 6,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 12,
+    "summary": "Not checked: Not checked: ProxyError: HTTPSConnectionPool(host='web.archive.org', port=443): Max retries exceeded with url: /cdx/search/cdx?url=*.example.com/*&output=json&fl=original&collapse=urlkey "
    },
    "script": "data/scripts/subdomain_archive_fetcher.py",
    "size": {
@@ -5282,6 +5350,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "subdomain_enumeration",
    "id": "subdomain_finder_via_certificate_transpa",
    "inputs": [
@@ -5387,6 +5456,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "cloud_security",
    "id": "subdomain_takeover_dangling_cname_s3_her",
    "inputs": [
@@ -5479,8 +5549,9 @@
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "nothing"
+    "shape": "json-object"
    },
+   "fix_state": "batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed.",
    "group": "subdomain_enumeration",
    "id": "subenum1",
    "inputs": [
@@ -5530,12 +5601,22 @@
      "type": "string"
     },
     {
-     "default": 120,
+     "default": 20,
      "flags": [
       "--timeout"
      ],
      "kind": "flag",
      "name": "timeout",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "default": "DEFAULT_MAX_HOSTS",
+     "flags": [
+      "--max-hosts"
+     ],
+     "kind": "flag",
+     "name": "max-hosts",
      "required": false,
      "type": "int"
     },
@@ -5633,12 +5714,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": null,
-    "stderr_lines": 0,
-    "stdout_lines": 0,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: crt: ProxyError: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=%25.example.com&output=json; hackertarget: ProxyError: HTTPSConnectionPool(host='api.hack",
+    "exit_code": 1,
+    "stderr_lines": 11,
+    "stdout_lines": 1,
+    "summary": "Not checked: Not checked: crt: ProxyError: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=%25.example.com&output=json; hackertarget: ProxyError: HTTPSConnectionPool(h"
    },
    "script": "data/scripts/subenum1.py",
    "size": {
@@ -5684,6 +5765,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "network_discovery",
    "id": "tcp_connect_scanner",
    "inputs": [
@@ -5793,6 +5875,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
+   "fix_state": "batch 1: --self-test-target added. A bare --self-test now runs offline and contacts nothing; given a target it analyses that, and a certificate it cannot verify is reported as the observation rather than counted as a failed self-test. The spec points it at the loopback HTTPS target instead of www.google.com.",
    "group": "crypto_tls",
    "id": "tls_ssl_analyzer_cert_chain_cipher_suite",
    "inputs": [
@@ -5810,11 +5893,23 @@
      "name": "self-test",
      "required": false,
      "type": "boolean"
+    },
+    {
+     "default": "",
+     "flags": [
+      "--self-test-target"
+     ],
+     "kind": "flag",
+     "name": "self-test-target",
+     "required": false,
+     "type": "string"
     }
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "--self-test",
+     "--self-test-target",
+     "{host}:{https_port}"
     ],
     "stdin": ""
    },
@@ -5831,7 +5926,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 10,
-    "stdout_lines": 24,
+    "stdout_lines": 23,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
@@ -5878,6 +5973,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "encoding_utilities",
    "id": "url_extractor",
    "inputs": [
@@ -5952,6 +6048,7 @@
     "puts_own_failure_in_output": false,
     "shape": "nothing"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "wallet_activity_tracker_transactions_tok",
    "inputs": [
@@ -6054,6 +6151,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "smart_contract_security",
    "id": "wallet_address_validator",
    "inputs": [
@@ -6128,6 +6226,7 @@
     "puts_own_failure_in_output": false,
     "shape": "prose"
    },
+   "fix_state": "open",
    "group": "osint",
    "id": "wayback_machine_url_extractor_js_files_f",
    "inputs": [
@@ -6219,6 +6318,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "crypto_tls",
    "id": "weak_crypto_detector_md5_sha1_des_usage",
    "inputs": [
@@ -6306,6 +6406,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "websecscanner",
    "inputs": [
@@ -6393,6 +6494,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_scanning",
    "id": "wprecon",
    "inputs": [
@@ -6480,6 +6582,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "xss_reflected",
    "inputs": [
@@ -6567,6 +6670,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
+   "fix_state": "open",
    "group": "web_injection_testing",
    "id": "xss_stored",
    "inputs": [
@@ -6652,6 +6756,7 @@
     "puts_own_failure_in_output": false,
     "shape": "prose"
    },
+   "fix_state": "open",
    "group": "malware_analysis",
    "id": "yara_rule_tester_validate_rules_against",
    "inputs": [
@@ -6750,8 +6855,7 @@
   }
  },
  "verdict_counts": {
-  "drop": 1,
-  "fix output": 61,
+  "fix output": 62,
   "keep": 7,
   "merge": 2,
   "needs a wrapper": 2

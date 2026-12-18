@@ -39,6 +39,11 @@ from urllib3.util.retry import Retry
 
 CRTSH_API = "https://crt.sh/"
 
+# A cap on what one run will print, so a busy domain cannot produce a dump that
+# drowns the report it is supposed to feed. The count of what was found is kept
+# beside the count of what is listed, and the summary line says both.
+DEFAULT_LIMIT = 2000
+
 USER_AGENT = "crtsh-cli/2.0 (+https://example.local; security research)"
 
 DOMAIN_RE = re.compile(
@@ -68,15 +73,20 @@ def validate_domain(domain: str) -> str:
     return domain
 
 
-def build_session() -> requests.Session:
+def build_session(retries_total: int = 2) -> requests.Session:
     """
     Session مع retry على 503/429/5xx.
     crt.sh يرفض كثيرًا تحت الضغط، فاحتياطي على 429/503 ضروري.
+
+    The urllib3 total is small on purpose. It used to be 5 with a backoff factor
+    of 2, which is 2+4+8+16+32 seconds inside one request, multiplied by the
+    attempts below: a dead proxy could keep the tool busy for minutes, so it was
+    killed before it printed anything and the run read as "no findings".
     """
     session = requests.Session()
     retries = Retry(
-        total=5,
-        backoff_factor=2,                 # 2, 4, 8, 16, 32 ثانية
+        total=retries_total,
+        backoff_factor=0.5,               # 0.5, 1 seconds
         status_forcelist=[429, 500, 502, 503, 504],
         allowed_methods=["GET"],
         respect_retry_after_header=True,
@@ -124,7 +134,8 @@ def query_crtsh(
     domain: str,
     timeout: int,
     quiet: bool,
-    attempts: int = 3,
+    attempts: int = 2,
+    deadline: Optional[float] = None,
 ) -> List[dict]:
     """crt.sh, retried with backoff on the failures another try can fix.
 
@@ -133,8 +144,13 @@ def query_crtsh(
     """
     last: Optional[Exception] = None
     for attempt in range(attempts):
+        if deadline is not None and time.monotonic() >= deadline:
+            raise RuntimeError(
+                "gave up after %ds of retries: %s"
+                % (timeout, str(last) if last else "no attempt left")
+            )
         if attempt:
-            time.sleep(2 ** attempt)
+            time.sleep(min(2 ** attempt, 2))
         try:
             return _query_crtsh_once(session, domain, timeout, quiet)
         except RuntimeError as exc:
@@ -252,31 +268,50 @@ def extract_hosts(
 
 def fetch_subdomains(
     domain: str,
-    timeout: int = 60,
+    timeout: int = 25,
     include_apex: bool = False,
     include_wildcards: bool = False,
     quiet: bool = False,
+    limit: int = DEFAULT_LIMIT,
 ) -> dict:
     """يعيد dict كامل النتيجة."""
     session = build_session()
+    # One overall budget, so the retries inside the client and the attempts out
+    # here cannot add up to a run that never prints. The runner kills a tool at
+    # 60s; this leaves room to report what happened before that.
+    deadline = time.monotonic() + max(timeout, 5) + 15
     result = {
         "domain": domain,
         "source": "crt.sh",
         "count": 0,
+        "returned": 0,
+        "limit": limit,
+        "truncated": False,
+        "summary": "",
         "subdomains": [],
     }
 
     try:
-        entries = query_crtsh(session, domain, timeout=timeout, quiet=quiet)
+        entries = query_crtsh(session, domain, timeout=timeout, quiet=quiet,
+                              deadline=deadline)
         hosts = extract_hosts(entries, domain,
                               include_apex=include_apex,
                               include_wildcards=include_wildcards)
-        result["subdomains"] = sorted(hosts)
-        result["count"] = len(hosts)
-        log(f"[crt.sh] {len(hosts)} unique hosts after filtering", quiet)
+        ordered = sorted(hosts)
+        result["count"] = len(ordered)
+        kept = ordered[:limit] if limit and limit > 0 else ordered
+        result["subdomains"] = kept
+        result["returned"] = len(kept)
+        result["truncated"] = len(kept) < len(ordered)
+        result["summary"] = _summary(domain, len(ordered), len(kept), limit)
+        log("[crt.sh] " + result["summary"], quiet)
     except RuntimeError as e:
+        # The check did not run. An empty list must not stand in for an answer
+        # nobody gave, so the state and a sentence say so.
+        result["status"] = "not_checked"
         result["error"] = str(e)
-        log(f"[crt.sh] FAILED: {e}", quiet)
+        result["summary"] = "Not checked: %s. No host was read from crt.sh." % e
+        log("[crt.sh] FAILED: %s" % e, quiet)
 
     return result
 
@@ -297,6 +332,16 @@ def _gather_domains(args) -> List[str]:
     return [ln.strip() for ln in sys.stdin.read().splitlines() if ln.strip()]
 
 
+def _summary(domain: str, found: int, kept: int, limit: int) -> str:
+    """One line above the result: how many there were, and how many are here."""
+    if found == 0:
+        return "crt.sh answered for %s with no host under it." % domain
+    if kept < found:
+        return ("%d host(s) under %s; the first %d are listed, capped by --limit %d."
+                % (found, domain, kept, limit))
+    return "%d host(s) under %s; all of them are listed." % (found, domain)
+
+
 def _clean_target(t):
     return t.replace("http://", "").replace("https://", "").split("/")[0].split("?")[0]
 
@@ -307,12 +352,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     p.add_argument("domain", nargs="?", help="النطاق (أو من stdin)")
     p.add_argument("-f", "--file", help="ملف بنطاق في كل سطر")
-    p.add_argument("--timeout", type=int, default=60,
-                   help="مهلة الطلب (ثانية، افتراضي 60)")
+    # 25s, not 60: the runner kills a tool at 60s, and a default equal to that
+    # limit means a slow crt.sh makes the tool unable to finish at all.
+    p.add_argument("--timeout", type=int, default=25,
+                   help="مهلة الطلب (ثانية، افتراضي 25)")
     p.add_argument("--include-apex", action="store_true",
                    help="تضمين النطاق الأساسي في النتيجة")
     p.add_argument("--include-wildcards", action="store_true",
                    help="إبقاء السجلات wildcard كما هي (*.example.com)")
+    p.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
+                   help="أقصى عدد نطاقات فرعية تُطبع (افتراضي %d، 0 = بلا حد)"
+                        % DEFAULT_LIMIT)
     p.add_argument("--format", choices=["json", "text"], default="json")
     p.add_argument("--pretty", action="store_true", help="JSON منسّق")
     p.add_argument("--quiet", action="store_true", help="بلا رسائل تقدّم")
@@ -341,6 +391,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             include_apex=args.include_apex,
             include_wildcards=args.include_wildcards,
             quiet=args.quiet,
+            limit=args.limit,
         )
         for d in domains
     ]
@@ -349,6 +400,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.format == "text":
         for r in results:
+            # A comment line, so a pipe into httpx or dnsx still receives only
+            # hostnames while a person can see the list was capped.
+            print("# %s" % (r.get("summary") or "no summary"))
             for h in r["subdomains"]:
                 print(h)
     else:

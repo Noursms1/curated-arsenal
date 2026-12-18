@@ -33,7 +33,7 @@ import random
 import re
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
 from typing import Callable, Dict, Iterable, List, Optional, Set
 from urllib.parse import urlparse
 
@@ -89,11 +89,17 @@ def validate_domain(domain: str) -> str:
 
 
 def build_session() -> requests.Session:
-    """Session مع retry/backoff يحترم Retry-After (جلسة مستقلة لكل خيط)."""
+    """Session مع retry/backoff يحترم Retry-After (جلسة مستقلة لكل خيط).
+
+    The urllib3 total is 1 with a short backoff. It was 4 with a factor of 2,
+    which is 2+4+8+16 seconds inside a single request: with five sources in
+    parallel and a 60s runner limit, one dead endpoint was enough to make the
+    tool unable to report anything at all.
+    """
     session = requests.Session()
     retries = Retry(
-        total=4,
-        backoff_factor=2,           # 2, 4, 8, 16 ثانية
+        total=1,
+        backoff_factor=0.5,         # 0.5 ثانية
         status_forcelist=[429, 500, 502, 503, 504],
         allowed_methods=["GET"],
         respect_retry_after_header=True,
@@ -319,6 +325,26 @@ SOURCES: Dict[str, Callable[..., Set[str]]] = {
 }
 
 
+DEFAULT_MAX_HOSTS = 2000
+
+
+def _summary(res: dict, found: int, kept: int, cap: int) -> str:
+    """One line above the result: which sources answered, and what was printed."""
+    ok = res.get("sources_ok") or []
+    domain = res.get("domain") or ""
+    if not ok:
+        return ("Not checked: no source answered for %s. No host was read."
+                % domain)
+    from_sources = "from %s" % ", ".join(ok)
+    if found == 0:
+        return "%s answered %s with no host under it." % (", ".join(ok), domain)
+    if kept < found:
+        return ("%d host(s) under %s %s; the first %d are listed, capped by "
+                "--max-hosts %d." % (found, domain, from_sources, kept, cap))
+    return "%d host(s) under %s %s; all of them are listed." % (
+        found, domain, from_sources)
+
+
 def fetch_subdomains(domain: str, sources: List[str], *,
                      limit: int, wayback_filter: str, timeout: int,
                      include_apex: bool, quiet: bool, workers: int) -> dict:
@@ -342,9 +368,11 @@ def fetch_subdomains(domain: str, sources: List[str], *,
         log(f"[{name}] done in {time.monotonic() - ts:.1f}s", quiet)
         return raw
 
+    budget = max(1, timeout) + 8
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(sources)))) as ex:
         fut_map = {ex.submit(run, name): name for name in sources}
-        for fut in as_completed(fut_map):
+        done, not_done = wait(list(fut_map), timeout=budget)
+        for fut in done:
             name = fut_map[fut]
             try:
                 raw = fut.result()
@@ -353,6 +381,12 @@ def fetch_subdomains(domain: str, sources: List[str], *,
                 continue
             all_hosts |= filter_subdomains(raw, domain, include_apex)
             succeeded.append(name)
+        for fut in not_done:
+            # A source that did not answer in time is named as such. It is not
+            # an empty result and it must not read as one.
+            name = fut_map[fut]
+            errors[name] = "no answer within %ss" % budget
+            fut.cancel()
 
     succeeded.sort(key=sources.index)
     elapsed = round(time.monotonic() - t0, 1)
@@ -375,7 +409,13 @@ def fetch_subdomains(domain: str, sources: List[str], *,
 
 def emit(results: List[dict], args: argparse.Namespace) -> None:
     if args.format == "text":
-        out_text = "".join(f"{h}\n" for res in results for h in res["subdomains"])
+        # A comment line per domain, so a pipe into httpx or dnsx still gets only
+        # hostnames while a person can see that the list was capped.
+        out_text = "".join(
+            "# %s\n" % (res.get("summary") or "no summary")
+            + "".join(f"{h}\n" for h in res["subdomains"])
+            for res in results
+        )
     else:
         payload = results[0] if len(results) == 1 else results
         out_text = json.dumps(payload, ensure_ascii=False,
@@ -414,7 +454,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                    help="حد URLs لـ Wayback فقط (افتراضي 10000)")
     p.add_argument("--wayback-filter", default="statuscode:200",
                    help='فلتر CDX لحقل statuscode (افتراضي "statuscode:200"؛ "none" للتعطيل)')
-    p.add_argument("--timeout", type=int, default=120, help="مهلة الشبكة (ثانية)")
+    # 20s, not 120: the runner kills a tool at 60s, so a per-source timeout above
+    # that guarantees a run that never reports.
+    p.add_argument("--timeout", type=int, default=20, help="مهلة الشبكة لكل مصدر (ثانية، افتراضي 20)")
+    p.add_argument("--max-hosts", type=int, default=DEFAULT_MAX_HOSTS,
+                   help="أقصى عدد مضيفين يُطبع (افتراضي %d، 0 = بلا حد)" % DEFAULT_MAX_HOSTS)
     p.add_argument("--workers", type=int, default=4,
                    help="أقصى عدد مصادر متوازية (افتراضي 4)")
     p.add_argument("--include-apex", action="store_true",
@@ -488,7 +532,24 @@ def main(argv: Optional[List[str]] = None) -> int:
             if exclude_re:
                 res["subdomains"] = [h for h in res["subdomains"]
                                      if not exclude_re.search(h)]
-                res["count"] = len(res["subdomains"])
+            found = len(res["subdomains"])
+            kept = res["subdomains"][:args.max_hosts] if args.max_hosts > 0 \
+                else res["subdomains"]
+            res["count"] = found
+            res["returned"] = len(kept)
+            res["max_hosts"] = args.max_hosts
+            res["truncated"] = len(kept) < found
+            res["subdomains"] = kept
+            res["summary"] = _summary(res, found, len(kept), args.max_hosts)
+            if not res["sources_ok"]:
+                # No source answered. An empty list must not read as "this domain
+                # has no subdomains", and the engine needs one sentence it can
+                # lead with, so the per-source failures are folded into `error`.
+                res["status"] = "not_checked"
+                res["error"] = "; ".join(
+                    "%s: %s" % (name, str(reason)[:120])
+                    for name, reason in sorted((res.get("errors") or {}).items())
+                ) or "no source answered"
             results.append(res)
             any_success = any_success or bool(res["sources_ok"])
     except KeyboardInterrupt:
