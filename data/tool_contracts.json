@@ -23,8 +23,8 @@
    "does": "Audits a smart contract for ownership and access-control gaps.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 1,
-    "entries_read_by_adapter": 1,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
     },
@@ -34,7 +34,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: the input error and the missing-key error are diagnostics, not findings; the role check is a diagnostic that says the role was not read, because it was a stub that always returned false and reported that as a finding; the placeholder API key is gone. It now reports whether the source is verified, which is what it can establish.",
    "group": "smart_contract_security",
    "id": "access_control",
    "inputs": [
@@ -55,7 +55,9 @@
     }
    ],
    "invocation_recorded": {
-    "argv": [],
+    "argv": [
+     "0x0000000000000000000000000000000000000000"
+    ],
     "stdin": ""
    },
    "name": "Access Control",
@@ -67,12 +69,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "non_zero_exit",
-    "diagnosis_message": "the tool failed with exit code 1: \"status\": \"missing\",",
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: ProxyError: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module=contract&action=getabi&address=0x0000000000000000000000000000000000000000 (C",
     "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 14,
-    "summary": "Failed: the tool failed with exit code 1: \"status\": \"missing\","
+    "stdout_lines": 27,
+    "summary": "Not checked: Not checked: ProxyError: HTTPSConnectionPool(host='api.etherscan.io', port=443): Max retries exceeded with url: /api?module=contract&action=getabi&address=0x000000000000000000000000000000"
    },
    "script": "data/scripts/access_control.py",
    "size": {
@@ -183,7 +185,7 @@
   },
   "advanced_scanner": {
    "adapter": {
-    "entries_lost": 4,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -195,7 +197,7 @@
    "does": "Host recon: open ports with banners, security headers, TLS and WordPress detection.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 4,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -232,12 +234,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "source_blocked",
-    "diagnosis_message": "The source refused the request (cloudflare): the tool could not read it, which is not the same as finding nothing.",
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
     "exit_code": 0,
-    "stderr_lines": 5,
-    "stdout_lines": 55,
-    "summary": "Failed: The source refused the request (cloudflare): the tool could not read it, which is not the same as finding nothing."
+    "stderr_lines": 0,
+    "stdout_lines": 13,
+    "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/advanced_scanner.py",
    "size": {
@@ -445,7 +447,7 @@
   },
   "asn_ip_range_mapper_given_domain_find_al": {
    "adapter": {
-    "entries_lost": 1,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -457,7 +459,7 @@
    "does": "Resolves a domain and reports the ASN, prefix and holder behind each address.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 1,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -468,7 +470,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: the one sentence it could produce is status not_checked with an error and a diagnostic instead of a bare string in findings that landed nowhere; the ASN records carry a title and info severity so the adapter reads them; the self-test no longer resolves a public name.",
    "group": "dns_reconnaissance",
    "id": "asn_ip_range_mapper_given_domain_find_al",
    "inputs": [
@@ -490,7 +492,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "example.com"
+     "{host}"
     ],
     "stdin": ""
    },
@@ -503,12 +505,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: 127.0.0.1 did not resolve to an A record.",
     "exit_code": 0,
-    "stderr_lines": 8,
-    "stdout_lines": 20,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stderr_lines": 1,
+    "stdout_lines": 19,
+    "summary": "Not checked: Not checked: 127.0.0.1 did not resolve to an A record."
    },
    "script": "data/scripts/asn_ip_range_mapper_given_domain_find_al.py",
    "size": {
@@ -838,7 +840,7 @@
   },
   "cloud_assets_v66": {
    "adapter": {
-    "entries_lost": 9,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -849,8 +851,8 @@
    },
    "does": "Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they are public.",
    "emits": {
-    "diagnostics_read": 9,
-    "entries_emitted": 9,
+    "diagnostics_read": 0,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -861,7 +863,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: failures are diagnostics; a 200 is a finding with evidence, a 403 or 404 is recorded as not public, anything else is a diagnostic rather than folded into not public; summary and counts added; the self-test is offline.",
    "group": "cloud_security",
    "id": "cloud_assets_v66",
    "inputs": [
@@ -883,7 +885,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "{host}"
     ],
     "stdin": ""
    },
@@ -896,12 +898,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: https://127.0.0.1.s3.amazonaws.com could not be asked: ProxyError: HTTPSConnectionPool(host='127.0.0.1.s3.amazonaws.com', port=443): Max retries exceeded with url: / (Caused by ProxyError",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 61,
-    "summary": "The check did not complete: Network error for https://example.com.s3.amazonaws.com: HTTPSConnectionPool(host='example.com.s3.amazonaws.com', port=443): Max retries exceeded with url: / (Caused by Prox"
+    "stdout_lines": 106,
+    "summary": "Not checked: Not checked: https://127.0.0.1.s3.amazonaws.com could not be asked: ProxyError: HTTPSConnectionPool(host='127.0.0.1.s3.amazonaws.com', port=443): Max retries exceeded with url: / (Caused "
    },
    "script": "data/scripts/cloud_assets_v66.py",
    "size": {
@@ -911,7 +913,7 @@
    "verdict": "fix output",
    "verdict_reason": "The worst self-reporting in the catalogue: nine network failures were written into the findings list as strings, the tool exited 0 with status completed, and only the engine's failure-marker filter kept them out of the findings. The tool itself must route its own failures to diagnostics.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "could not reach example.com.s3.amazonaws.com",
     "status": "needs_network"
    },
@@ -4363,12 +4365,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "source_blocked",
-    "diagnosis_message": "The source refused the request (HTTP 429): the tool could not read it, which is not the same as finding nothing.",
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 47,
-    "summary": "Failed: The source refused the request (HTTP 429): the tool could not read it, which is not the same as finding nothing."
+    "stdout_lines": 22,
+    "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/port_scanner_v41_final.py",
    "size": {
@@ -5061,7 +5063,7 @@
   },
   "sql_injection_error_based_time_based_boo": {
    "adapter": {
-    "entries_lost": 2,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -5073,7 +5075,7 @@
    "does": "Tests a URL's parameters for error-based, boolean-based and time-based SQL injection.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 2,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -5084,7 +5086,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test.",
    "group": "web_injection_testing",
    "id": "sql_injection_error_based_time_based_boo",
    "inputs": [
@@ -5123,7 +5125,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 28,
+    "stdout_lines": 63,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/sql_injection_error_based_time_based_boo.py",
@@ -5149,7 +5151,7 @@
   },
   "ssrf_v7": {
    "adapter": {
-    "entries_lost": 3,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -5161,8 +5163,8 @@
    "does": "Injects URL payloads into a parameter and looks for evidence the server fetched them.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 4,
-    "entries_read_by_adapter": 1,
+    "entries_emitted": 0,
+    "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
     },
@@ -5172,7 +5174,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: every candidate is paired with a control URL of the same length and a finding needs a difference the control does not cause, which removes the four false positives on any page mentioning admin; failures are diagnostics; offline self-test pinning all five comparison cases.",
    "group": "web_injection_testing",
    "id": "ssrf_v7",
    "inputs": [
@@ -5224,8 +5226,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 58,
-    "summary": "1 finding: 1 info."
+    "stdout_lines": 54,
+    "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/ssrf_v7.py",
    "size": {
@@ -6383,9 +6385,9 @@
   },
   "websecscanner": {
    "adapter": {
-    "entries_lost": 1,
-    "needs_wrapper": true,
-    "readable_as_it_stands": false
+    "entries_lost": 0,
+    "needs_wrapper": false,
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -6395,10 +6397,10 @@
    "does": "URL-level checks: CORS, allowed methods and security headers.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 1,
-    "entries_read_by_adapter": 0,
+    "entries_emitted": 2,
+    "entries_read_by_adapter": 2,
     "findings_container": {
-     "findings": "dict"
+     "findings": "list"
     },
     "non_result_evidence": "",
     "own_failure_evidence": "",
@@ -6406,7 +6408,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: the grouped findings are also flattened into a titled findings list with the family as kind, and the grouped view moves to checks, so the adapter reads both issues (0 of 2 before) without losing which check said what; a failed base request is not_checked instead of a completed run with no issues; offline self-test.",
    "group": "web_scanning",
    "id": "websecscanner",
    "inputs": [
@@ -6442,18 +6444,18 @@
    },
    "observed": {
     "diagnosis_category": "credentials",
-    "diagnosis_message": "Credentials are missing or were rejected: \"Missing security headers: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy\".",
+    "diagnosis_message": "Credentials are missing or were rejected: \"why_it_matters\": \"A missing header removes a defence the browser would otherwise apply to every response.\",.",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 44,
-    "summary": "Failed: Credentials are missing or were rejected: \"Missing security headers: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-P"
+    "stdout_lines": 81,
+    "summary": "Failed: Credentials are missing or were rejected: \"why_it_matters\": \"A missing header removes a defence the browser would otherwise apply to every response.\",."
    },
    "script": "data/scripts/websecscanner.py",
    "size": {
     "bounded": false,
     "cap": "no cap"
    },
-   "verdict": "needs a wrapper",
+   "verdict": "fix output",
    "verdict_reason": "Its payload is complete and deliberately grouped: findings is an object keyed by cors, http_methods and security_headers, each with its own issues list. That shape is worth keeping and rewriting it would lose which check said what, so a wrapper maps each family's issues into findings. As it stands the run is also diagnosed as \"credentials are missing or were rejected\", which is false: the trigger is the phrase \"Missing security headers\" in its own findings.",
    "verification": {
     "earned_by": "a run against the local target",
@@ -6559,9 +6561,9 @@
   },
   "xss_reflected": {
    "adapter": {
-    "entries_lost": 4,
+    "entries_lost": 0,
     "needs_wrapper": false,
-    "readable_as_it_stands": false
+    "readable_as_it_stands": true
    },
    "credential": {
     "name": null,
@@ -6571,8 +6573,8 @@
    "does": "Sends reflected XSS payloads to a URL's parameters and looks for them unescaped in the response.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 4,
-    "entries_read_by_adapter": 0,
+    "entries_emitted": 1,
+    "entries_read_by_adapter": 1,
     "findings_container": {
      "findings": "list"
     },
@@ -6582,7 +6584,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 2: one finding per parameter with every reflected payload as evidence, so the adapter reads all of them (4 of 4 dropped before); a failed request is a diagnostic and the parameter is not tested rather than safe; per-request verdicts and a summary; the self-test is offline.",
    "group": "web_injection_testing",
    "id": "xss_reflected",
    "inputs": [
@@ -6621,8 +6623,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 33,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 92,
+    "summary": "1 finding: 1 high."
    },
    "script": "data/scripts/xss_reflected.py",
    "size": {
@@ -6855,9 +6857,9 @@
   }
  },
  "verdict_counts": {
-  "fix output": 62,
+  "fix output": 63,
   "keep": 7,
   "merge": 2,
-  "needs a wrapper": 2
+  "needs a wrapper": 1
  }
 }
