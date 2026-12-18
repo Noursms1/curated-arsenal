@@ -19,6 +19,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -49,6 +52,43 @@ def test_every_script_is_registered():
         tool = next(t for t in TOOLS if t["id"] == tool_id)
         assert tool.get("merge_status") == "deprecated", tool_id
         assert tool.get("replaced_by") in on_disk, "%s points at a missing tool" % tool_id
+
+
+def test_apply_registry_runs_and_rewrites_nothing(tmp_path):
+    """`scripts/apply_registry.py` must run on this tree and change nothing.
+
+    The `registry is consistent` job in CI does exactly this: copy tools.json,
+    run the script, diff. Nothing under `tests/` ran the script, so a script
+    that refused to start (a shared helper module in `data/scripts/` with no
+    function group) kept CI red while the suite stayed green. The tree is
+    copied to a temporary directory first, so a failing run cannot leave
+    `data/tools.json` rewritten in the working copy.
+    """
+    root = tmp_path / "tree"
+    for part in ("scripts/apply_registry.py", "data/tools.json"):
+        target = root / part
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(os.path.join(BASE_DIR, part), str(target))
+    for folder in ("data/scripts", "data/reviews"):
+        (root / folder).mkdir(parents=True, exist_ok=True)
+        source = os.path.join(BASE_DIR, folder)
+        for name in os.listdir(source):
+            if name.endswith((".py", ".md")):
+                shutil.copyfile(os.path.join(source, name), str(root / folder / name))
+
+    before = (root / "data" / "tools.json").read_bytes()
+    result = subprocess.run(
+        [sys.executable, str(root / "scripts" / "apply_registry.py")],
+        cwd=str(root), capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0, (
+        "scripts/apply_registry.py failed with exit code %d:\n%s\n%s"
+        % (result.returncode, result.stdout, result.stderr)
+    )
+    assert (root / "data" / "tools.json").read_bytes() == before, (
+        "data/tools.json is not what scripts/apply_registry.py writes; "
+        "run `python scripts/apply_registry.py` and commit the result"
+    )
 
 
 def test_no_tool_has_an_empty_description():

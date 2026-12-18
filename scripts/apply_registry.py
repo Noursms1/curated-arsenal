@@ -255,7 +255,9 @@ def build():
 
     added = []
     for script in sorted(os.listdir(SCRIPTS_DIR)):
-        if not script.endswith(".py"):
+        # A leading underscore marks a shared module the tools import
+        # (_contract.py is the report shape), not a tool.
+        if not script.endswith(".py") or script.startswith("_"):
             continue
         tool_id = os.path.splitext(script)[0]
         if tool_id not in known:
