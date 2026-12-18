@@ -217,3 +217,47 @@ def test_a_run_can_be_fetched_and_exported(client, auth, monkeypatch):
 def test_history_needs_the_same_key_as_everything_else(client):
     assert client.get("/api/history").status_code in (401, 403)
     assert client.get("/api/history/run/r_missing").status_code in (401, 403)
+
+
+def test_the_run_cap_keeps_the_newest(monkeypatch):
+    monkeypatch.setattr(history, "MAX_RUNS", 3)
+    book = history.History(_Store())
+    for hour in range(5):
+        book.append(_run("2026-12-18T1%d:00:00Z" % hour, [_finding("A")]))
+    assert [row["at"] for row in book.runs(limit=10)] == [
+        "2026-12-18T14:00:00Z", "2026-12-18T13:00:00Z", "2026-12-18T12:00:00Z"]
+    assert book.storage()["pruned_runs"] == 2
+
+
+def test_the_byte_budget_prunes_oldest_first(monkeypatch):
+    monkeypatch.setattr(history, "MAX_RUNS", 200)
+    monkeypatch.setattr(history, "MAX_BYTES", 6000)
+    book = history.History(_Store())
+    for hour in range(6):
+        book.append(_run("2026-12-18T1%d:00:00Z" % hour,
+                         [_finding("Finding %d" % index) for index in range(4)]))
+    storage = book.storage()
+    assert storage["bytes"] <= 6000
+    assert storage["runs_kept"] < 6
+    assert storage["pruned_runs"] >= 1
+    kept = book.runs(limit=10)
+    assert kept[0]["at"] == "2026-12-18T15:00:00Z"
+
+
+def test_one_oversized_run_is_still_kept(monkeypatch):
+    monkeypatch.setattr(history, "MAX_BYTES", 500)
+    book = history.History(_Store())
+    book.append(_run("2026-12-18T10:00:00Z", [_finding("Big one")]))
+    assert len(book.runs()) == 1
+    assert book.storage()["bytes"] > 500
+
+
+def test_the_listing_reports_the_budget_and_what_was_dropped(client, auth, monkeypatch):
+    _scan(client, auth, monkeypatch, ["One"])
+    body = client.get("/api/history", headers=auth).get_json()["result"]
+    storage = body["storage"]
+    assert storage["max_runs"] == history.MAX_RUNS == 200
+    assert storage["max_bytes"] == history.MAX_BYTES == 4 * 1024 * 1024
+    assert storage["runs_kept"] == 1
+    assert storage["bytes"] > 0
+    assert storage["pruned_runs"] == 0

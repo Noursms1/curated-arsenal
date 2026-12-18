@@ -21,7 +21,10 @@ from engine import access
 from engine.findings import SEVERITIES, SEVERITY_RANK, report_block, sort_findings
 
 DOC_VERSION = 1
-MAX_RUNS = 500
+# Two limits, both enforced on every write. Runs are dropped oldest-first, so a
+# burst of large runs can never evict the run someone is looking at now.
+MAX_RUNS = 200
+MAX_BYTES = 4 * 1024 * 1024
 
 
 class HistoryError(RuntimeError):
@@ -142,11 +145,35 @@ def export_markdown(run: Dict[str, Any]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def document_size(doc: Dict[str, Any]) -> int:
+    """The serialized size of the whole history document, in bytes."""
+    return len(json.dumps(doc, ensure_ascii=False, sort_keys=False).encode("utf-8"))
+
+
+def _prune(doc: Dict[str, Any]) -> int:
+    """Drop the oldest runs until the document fits both limits.
+
+    The newest run is always kept: a history that cannot hold the run that was
+    just made is not a history. Returns how many runs were dropped.
+    """
+    runs = doc.get("runs") or []
+    dropped = 0
+    while len(runs) > MAX_RUNS:
+        runs.pop(0)
+        dropped += 1
+    while len(runs) > 1 and document_size(dict(doc, runs=runs)) > MAX_BYTES:
+        runs.pop(0)
+        dropped += 1
+    doc["runs"] = runs
+    return dropped
+
+
 class History:
     """The run history document, read and written through a state store."""
 
     def __init__(self, store=None):
         self.store = store if store is not None else store_from_env()
+        self.last_pruned = 0
 
     def _load(self) -> Dict[str, Any]:
         try:
@@ -167,10 +194,13 @@ class History:
             raise HistoryError("the run history could not be written: %s" % exc)
 
     def append(self, entry: Dict[str, Any]) -> Dict[str, Any]:
-        """Keep one run. The newest MAX_RUNS are kept; older ones fall off."""
+        """Keep one run, then prune: newest MAX_RUNS, whole document under MAX_BYTES."""
         doc = self._load()
         doc["runs"].append(entry)
-        doc["runs"] = doc["runs"][-MAX_RUNS:]
+        dropped = _prune(doc)
+        if dropped:
+            doc["pruned_runs"] = int(doc.get("pruned_runs") or 0) + dropped
+        self.last_pruned = dropped
         self._save(doc)
         return entry
 
@@ -204,6 +234,17 @@ class History:
         previous = rows[1] if len(rows) > 1 else None
         return {"target": target, "program": program, "run": current,
                 "previous": previous, "diff": diff(previous, current)}
+
+    def storage(self) -> Dict[str, Any]:
+        """What the history is using, and what has been dropped to stay inside."""
+        doc = self._load()
+        return {
+            "runs_kept": len(doc["runs"]),
+            "max_runs": MAX_RUNS,
+            "bytes": document_size(doc),
+            "max_bytes": MAX_BYTES,
+            "pruned_runs": int(doc.get("pruned_runs") or 0),
+        }
 
     def targets(self, program: Optional[str] = None) -> List[Dict[str, Any]]:
         """Every target with history, newest activity first."""

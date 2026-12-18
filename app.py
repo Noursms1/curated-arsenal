@@ -1376,7 +1376,7 @@ def api_history():
         result={
             "program": program,
             "targets": book.targets(program),
-            "runs_kept": len(book.runs(limit=history.MAX_RUNS)),
+            "storage": book.storage(),
         }
     )
 
