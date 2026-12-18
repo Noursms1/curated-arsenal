@@ -1559,6 +1559,78 @@
         return details;
     }
 
+    /* What a route did when the run asked it, in a few words. A 200 and a 302
+     * into a sign-in page are different facts about the same path, and a reader
+     * deciding what to run needs the difference on the row. */
+    function existenceLabel(entry) {
+        const state = String(entry.existence || "unchecked");
+        const status = (entry.route_status === null || entry.route_status === undefined)
+            ? "" : " " + entry.route_status;
+        if (state === "answered") { return "answered" + status; }
+        if (state === "redirected") {
+            return "redirected" + status +
+                (entry.route_lands_on === "login" ? " to sign-in" : "");
+        }
+        if (state === "refused") { return "refused" + status; }
+        if (state === "rejected") { return "rejected" + status; }
+        if (state === "not_found") { return "404"; }
+        if (state === "could_not_ask") { return "no answer"; }
+        return "not asked";
+    }
+
+    /* The test plan: one row per endpoint and parameter, in the order the run
+     * thinks it should be worked. The notes under it are the run's own caveats,
+     * so they sit with the plan rather than in a log nobody opens. */
+    function planBlock(plan, checks) {
+        const data = plan || {};
+        const asked = checks || {};
+        const wrap = el("div", "plan");
+        if (asked.state === "checked") {
+            const bits = ["Asked " + (asked.attempted || 0) +
+                ((asked.attempted === 1) ? " path" : " paths") + ", once each"];
+            if (asked.answered) { bits.push(asked.answered + " answered"); }
+            if (asked.redirected) { bits.push(asked.redirected + " redirected"); }
+            if (asked.refused) { bits.push(asked.refused + " refused"); }
+            if (asked.not_found) { bits.push(asked.not_found + " came back 404"); }
+            if (asked.over_cap) { bits.push(asked.over_cap + " left over the cap"); }
+            wrap.appendChild(el("p", "plan-head", bits.join(" · ")));
+        } else if (asked.reason === "program_forbidden" || asked.reason === "rules_unread") {
+            wrap.appendChild(el("p", "plan-head is-caution",
+                asked.sentence || "No path was asked for."));
+        }
+        const entries = data.entries || [];
+        if (entries.length) {
+            const table = el("table", "plan-table");
+            const head = el("tr", null);
+            ["#", "endpoint", "parameter", "route", "tool", "check"].forEach(function (label) {
+                head.appendChild(el("th", null, label));
+            });
+            table.appendChild(head);
+            entries.forEach(function (entry) {
+                const row = el("tr", "plan-row-" + String(entry.existence || "unchecked"));
+                row.appendChild(el("td", "plan-rank", entry.rank));
+                row.appendChild(el("td", "plan-endpoint",
+                    (entry.method || "GET") + " " + (entry.endpoint || "")));
+                row.appendChild(el("td", "plan-parameter",
+                    (entry.parameter || "(no parameter)") + " (" +
+                    (entry.parameter_in || "none") + ", " +
+                    (entry.parameter_confidence || "inferred") + ")"));
+                row.appendChild(el("td", "plan-route", existenceLabel(entry)));
+                row.appendChild(el("td", "plan-tool", entry.tool_id || ""));
+                row.appendChild(el("td", "plan-check", entry.check || ""));
+                table.appendChild(row);
+            });
+            wrap.appendChild(table);
+        } else {
+            wrap.appendChild(el("p", "plan-empty",
+                "No endpoint was found that a tool in the catalogue can test."));
+        }
+        (data.notes || []).forEach(function (note) {
+            wrap.appendChild(el("p", "plan-note", note));
+        });
+        return wrap;
+    }
+
     function renderRun(container, run) {
         if (!container) { return; }
         const data = run || {};
@@ -1606,6 +1678,12 @@
             container.appendChild(findingsList(data.findings, null));
         } else if (data.no_findings_line) {
             container.appendChild(findingsList([], data.no_findings_line));
+        }
+
+        /* 2b. the plan, when the caller sent one: what to run, and what the run
+         * already learned about each route */
+        if (data.plan) {
+            container.appendChild(planBlock(data.plan, data.route_checks));
         }
 
         /* 3. the raw output, collapsed and secondary */

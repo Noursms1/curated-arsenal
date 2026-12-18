@@ -191,6 +191,7 @@
                 } else {
                     const scope = arsenal.authorizationText(res.data);
                     const result = res.data.result || {};
+                    const report = result.report || {};
                     out.style.display = "none";
                     arsenal.renderRun(document.getElementById('wfFindings'), {
                         summary: result.summary,
@@ -199,6 +200,8 @@
                         diagnostics: result.diagnostics || [],
                         raw_output: result.raw_output,
                         error_output: result.error_output,
+                        plan: report.test_plan,
+                        route_checks: report.route_checks,
                         trace: {scan_id: res.data.scan_id || "", scope: scope},
                         failed: /^(Failed|Not checked)/.test(result.summary || "")
                     });

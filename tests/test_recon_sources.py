@@ -1428,3 +1428,83 @@ def test_a_cap_of_zero_turns_the_check_off():
     )
     assert summary["state"] == "not_checked"
     assert summary["attempted"] == 0
+
+
+def test_a_program_whose_rules_were_not_read_gets_no_request_without_the_attested_flag():
+    step = _step([_entry("/pricing")])
+    called = []
+
+    def fetcher(url, **kwargs):  # pragma: no cover - it must never run
+        called.append(url)
+        return _answer(url)
+
+    summary = recon._confirm_routes(
+        step,
+        "h.example",
+        program="unread-program",
+        profile=None,
+        policy=None,
+        verify=True,
+        limit=10,
+        delay=0,
+        timeout=5,
+        fetcher=fetcher,
+    )
+    assert called == []
+    assert summary["state"] == "not_checked"
+    assert summary["reason"] == "rules_unread"
+    assert summary["attested"] is False
+    assert "rules were not read" in summary["sentence"]
+    assert step["endpoints"][0].get("existence") is None
+
+
+def test_an_unread_program_is_asked_only_as_an_attested_run_and_says_so():
+    step = _step([_entry("/pricing")])
+    fetcher = _Recorder({"https://h.example/pricing": _answer("https://h.example/pricing")})
+    summary = recon._confirm_routes(
+        step,
+        "h.example",
+        program="unread-program",
+        profile=None,
+        policy=None,
+        verify=True,
+        limit=10,
+        delay=0,
+        timeout=5,
+        allow_attested=True,
+        fetcher=fetcher,
+    )
+    assert [call["url"] for call in fetcher.calls] == ["https://h.example/pricing"]
+    assert summary["attested"] is True
+    assert "attested run" in summary["sentence"]
+    plan = whattotest.test_plan(
+        step,
+        [{"id": "xss_reflected", "name": "XSS", "status": "live"}],
+        {},
+        host="h.example",
+        apex="h.example",
+        routes=summary,
+    )
+    assert any("attested run" in note for note in plan["notes"])
+    assert any("rules were not read" in note for note in plan["notes"])
+
+
+def test_a_plan_larger_than_the_cap_spends_every_slot_on_plan_paths():
+    step = _step(
+        [_entry("/plan-a"), _entry("/plan-b"), _entry("/plan-c"), _entry("/junk-1"), _entry("/junk-2")]
+    )
+    fetcher = _Recorder()
+    endpoints.confirm_paths(
+        step,
+        host="h.example",
+        limit=3,
+        delay=0,
+        fetcher=fetcher,
+        priority=["/plan-a", "/plan-b", "/plan-c"],
+    )
+    asked = [call["url"] for call in fetcher.calls]
+    assert asked == [
+        "https://h.example/plan-a",
+        "https://h.example/plan-b",
+        "https://h.example/plan-c",
+    ]

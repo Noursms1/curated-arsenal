@@ -261,3 +261,76 @@ def test_the_listing_reports_the_budget_and_what_was_dropped(client, auth, monke
     assert storage["runs_kept"] == 1
     assert storage["bytes"] > 0
     assert storage["pruned_runs"] == 0
+
+
+# ------------------------------------------------- the route check, kept
+def _checks(**overrides):
+    summary = {
+        "state": "checked",
+        "reason": None,
+        "attempted": 10,
+        "cap": 10,
+        "over_cap": 45,
+        "delay_seconds": 1.0,
+        "attested": False,
+        "answered": 7,
+        "redirected": 1,
+        "refused": 1,
+        "rejected": 0,
+        "not_found": 1,
+        "could_not_ask": 0,
+        "results": [{"endpoint": "/pricing", "status": 200}],
+        "posture": {"status": "allowed"},
+    }
+    summary.update(overrides)
+    return summary
+
+
+def test_a_run_keeps_the_route_counts_but_not_every_path():
+    run = history.make_run(
+        program="slack", target="slack.com", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z", route_checks=_checks(),
+    )
+    kept = run["route_checks"]
+    assert kept["attempted"] == 10
+    assert kept["confirmed"] == 9
+    assert kept["not_found"] == 1
+    assert kept["posture"] == "allowed"
+    assert "results" not in kept
+
+
+def test_a_run_without_a_route_check_carries_no_block():
+    run = history.make_run(
+        program="slack", target="slack.com", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z",
+    )
+    assert "route_checks" not in run
+
+
+def test_the_exported_report_says_what_the_routes_did():
+    run = history.make_run(
+        program="slack", target="slack.com", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z", route_checks=_checks(),
+    )
+    text = history.export_markdown(run)
+    assert "- Routes: 10 asked, 9 confirmed (7 answered, 1 redirected, 1 refused), 1 came back 404, 45 over the cap" in text
+
+
+def test_the_exported_report_says_when_no_route_was_asked():
+    run = history.make_run(
+        program="strictco", target="strictco.test", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z",
+        route_checks={"state": "not_checked", "reason": "program_forbidden", "attempted": 0},
+    )
+    text = history.export_markdown(run)
+    assert "- Routes: none asked (program_forbidden)" in text
+
+
+def test_an_attested_run_says_so_in_its_record():
+    run = history.make_run(
+        program="unread", target="unread.test", route="workflow",
+        findings=[], at="2026-12-18T10:00:00Z",
+        route_checks=_checks(attested=True, posture="unknown"),
+    )
+    assert run["route_checks"]["attested"] is True
+    assert run["route_checks"]["posture"] == "unknown"

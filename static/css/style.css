@@ -305,3 +305,33 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .raw-output-body { margin: 0; padding: 10px; border-top: 1px solid var(--border); font-size: 11px; color: #c9d1d9; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .raw-output-empty { margin: 0; padding: 8px 10px; font-size: 11px; color: #6e7681; border-top: 1px solid var(--border); }
 .result-diagnostic { font-size: 12px; color: #e3b341; margin: 6px 0 0; border-left: 3px solid #d29922; padding-left: 8px; }
+
+/* The test plan: one row per endpoint and parameter. The route column says what
+   the run saw when it asked, so a row that answers reads differently from one
+   nobody has asked and from one that came back 404. */
+.plan { margin-top: 12px; }
+.plan-head { font-size: 12px; color: #8b949e; margin: 0 0 8px; }
+.plan-head.is-caution { color: #e3b341; border-left: 3px solid #d29922; padding-left: 8px; }
+.plan-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+.plan-table th { text-align: left; color: #6e7681; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+.plan-table td { padding: 5px 8px; border-bottom: 1px solid #161b22; color: #c9d1d9; vertical-align: top; overflow-wrap: anywhere; }
+/* The endpoint gets the room, the check gets the rest, and the route column is
+   wide enough for "redirected 302 to sign-in" on one line. */
+.plan-table th:nth-child(1), .plan-table td:nth-child(1) { width: 30px; }
+.plan-table th:nth-child(2), .plan-table td:nth-child(2) { width: 26%; }
+.plan-table th:nth-child(3), .plan-table td:nth-child(3) { width: 15%; }
+.plan-table th:nth-child(4), .plan-table td:nth-child(4) { width: 13%; }
+.plan-table th:nth-child(5), .plan-table td:nth-child(5) { width: 18%; }
+.plan-table th:nth-child(6), .plan-table td:nth-child(6) { width: 28%; }
+.plan-rank { color: #6e7681; }
+.plan-endpoint { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.plan-parameter { color: #8b949e; }
+.plan-route { }
+.plan-row-answered .plan-route { color: #3fb950; }
+.plan-row-redirected .plan-route, .plan-row-refused .plan-route, .plan-row-rejected .plan-route { color: #e3b341; }
+.plan-row-not_found .plan-route { color: #ff7b72; }
+.plan-row-unchecked .plan-route { color: #6e7681; }
+.plan-tool { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #58a6ff; }
+.plan-check { color: #8b949e; }
+.plan-empty { font-size: 12px; color: #8b949e; margin: 0; }
+.plan-note { font-size: 11px; color: #8b949e; margin: 6px 0 0; }

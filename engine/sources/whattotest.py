@@ -952,7 +952,17 @@ def test_plan(
             "Everything below is a lead to confirm by hand, not a result to report as it stands."
             % (": \"%s\"" % posture["sentence"] if posture.get("sentence") else "")
         )
-    elif routes.get("reason") == "disabled":
+    elif routes.get("reason") == "rules_unread":
+        notes.append(
+            "No path was asked for: the program's rules were not read, so whether automated "
+            "requests are allowed is unknown. Every path below is a string the site served."
+        )
+    if routes.get("attested"):
+        notes.append(
+            "The routes below were asked as an attested run: the program's rules were not "
+            "read, so the answers are evidence about the site, not permission to test it."
+        )
+    if routes.get("reason") == "disabled":
         notes.append(
             "The route check was turned off for this run, so every path below is still only a "
             "string in a file."

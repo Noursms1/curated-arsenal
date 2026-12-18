@@ -60,11 +60,38 @@ def _run_id(program: str, target: str, at: str, findings: List[Dict[str, Any]]) 
     return "r_" + hashlib.sha1(seed.encode("utf-8")).hexdigest()[:14]
 
 
+ROUTE_FIELDS = (
+    "state", "reason", "attempted", "cap", "over_cap", "delay_seconds", "attested",
+    "answered", "redirected", "refused", "rejected", "not_found", "could_not_ask",
+)
+
+
+def route_summary(checks: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The route check as it belongs in a run record: counts, not per-path rows.
+
+    Two runs on one target can be compared on how many routes answered, and the
+    per-path detail stays in the report the run produced. The whole history is
+    capped in bytes, so what is kept here is what a comparison needs.
+    """
+    if not checks:
+        return None
+    out: Dict[str, Any] = {}
+    for key in ROUTE_FIELDS:
+        if key in checks:
+            out[key] = checks[key]
+    posture = checks.get("posture")
+    out["posture"] = posture.get("status") if isinstance(posture, dict) else posture
+    out["confirmed"] = sum(int(checks.get(key) or 0) for key in
+                           ("answered", "redirected", "refused", "rejected"))
+    return out
+
+
 def make_run(*, program: Optional[str], target: str, route: str,
              findings: Optional[Iterable[Dict[str, Any]]] = None,
              tools: Optional[Iterable[Dict[str, Any]]] = None,
              at: str, scope: Optional[Dict[str, Any]] = None,
-             status: str = "ok") -> Dict[str, Any]:
+             status: str = "ok",
+             route_checks: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append."""
     found = sort_findings(findings or [])
     entry = {
@@ -79,6 +106,9 @@ def make_run(*, program: Optional[str], target: str, route: str,
         "findings": found,
         "counts": counts(found),
     }
+    summary = route_summary(route_checks)
+    if summary is not None:
+        entry["route_checks"] = summary
     return entry
 
 
@@ -135,7 +165,25 @@ def export_markdown(run: Dict[str, Any]) -> str:
         lines.append("- Tools: %s" % ", ".join(
             "%s %s" % (tool.get("id"), tool.get("version") or "") for tool in tools).strip())
     summary = run.get("counts") or counts(findings)
-    lines += ["- Findings: %d" % summary.get("total", len(findings)), ""]
+    lines += ["- Findings: %d" % summary.get("total", len(findings))]
+    routes = run.get("route_checks") or {}
+    if routes.get("state") == "checked":
+        lines.append(
+            "- Routes: %d asked, %d confirmed (%d answered, %d redirected, %d refused), "
+            "%d came back 404, %d over the cap"
+            % (
+                int(routes.get("attempted") or 0),
+                int(routes.get("confirmed") or 0),
+                int(routes.get("answered") or 0),
+                int(routes.get("redirected") or 0),
+                int(routes.get("refused") or 0),
+                int(routes.get("not_found") or 0),
+                int(routes.get("over_cap") or 0),
+            )
+        )
+    elif routes.get("state") == "not_checked" and routes.get("reason"):
+        lines.append("- Routes: none asked (%s)" % routes.get("reason"))
+    lines.append("")
     if not findings:
         lines += ["No findings: the tools ran and reported nothing to submit.", ""]
         return "\n".join(lines).rstrip() + "\n"

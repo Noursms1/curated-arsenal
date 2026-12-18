@@ -489,7 +489,8 @@ def history_book():
 
 
 def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
-                    tools: List[Dict[str, Any]], status: str = "ok") -> None:
+                    tools: List[Dict[str, Any]], status: str = "ok",
+                    route_checks: Optional[Dict[str, Any]] = None) -> None:
     """Keep this run so the target can be compared with it later.
 
     Recording never fails a run: the history is a convenience, and losing it
@@ -500,6 +501,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
+            route_checks=route_checks,
         )
     except (history.HistoryError, ApiDenied):
         pass
@@ -1163,6 +1165,7 @@ def api_workflow_recon():
         include_endpoints=bool(body.get("include_endpoints", True)),
         max_route_checks=_route_check_cap(body),
         policy=_scope_policy(lookup, program),
+        allow_attested=allow_attested,
     )
     step = report["steps"]["subdomains"]
     result: Dict[str, Any] = {
@@ -1234,6 +1237,7 @@ def api_workflow_recon():
         result["findings"],
         _history_tools(report, scans),
         status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
+        route_checks=report.get("route_checks"),
     )
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
@@ -1284,6 +1288,7 @@ def api_recon():
         include_endpoints=bool(body.get("include_endpoints", True)),
         max_route_checks=_route_check_cap(body),
         policy=getattr(scope, "policy", None) if scope is not None else None,
+        allow_attested=allow_attested,
     )
     return call.respond(result=report, extra={"hackerone_handle": _hackerone_handle(body)})
 

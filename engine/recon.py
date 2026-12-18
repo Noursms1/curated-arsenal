@@ -256,6 +256,7 @@ def run(
     route_delay: Optional[float] = None,
     policy: Optional[str] = None,
     profile: Optional[Dict[str, Any]] = None,
+    allow_attested: bool = False,
 ) -> Dict[str, Any]:
     """Run the chain and return the report. Never raises for a source failure.
 
@@ -266,6 +267,11 @@ def run(
     and the report says which rule stopped it. `policy` is the program's live
     policy text when the caller has it, which is what lets a profile that has
     gone stale be noticed instead of quietly obeyed.
+
+    A program whose rules could not be read at all is its own case: nobody has
+    read the rules, so the chain does not ask anything on its own account unless
+    the caller attests to the run. When it does, the report says the routes were
+    asked as an attested run, so a later reader knows the rules were never read.
     """
     started = time.monotonic()
     began_at = contract.utc_now()
@@ -458,6 +464,7 @@ def run(
         delay=route_delay,
         timeout=timeout,
         priority=[item.get("endpoint") for item in preview.get("entries") or []],
+        allow_attested=bool(allow_attested),
     )
     if route_checks.get("state") == "checked":
         endpoints_step["sentence"] = (endpoints_step.get("sentence") or "").strip() + " " + (
@@ -553,6 +560,8 @@ def _confirm_routes(
     delay: Optional[float],
     timeout: float,
     priority: Optional[Sequence[str]] = None,
+    allow_attested: bool = False,
+    fetcher: Any = None,
 ) -> Dict[str, Any]:
     """Ask the candidate paths whether they answer, if the program allows it.
 
@@ -587,6 +596,24 @@ def _confirm_routes(
             ),
             posture=posture,
         )
+    # Nobody has read this program's rules: there is no profile and no policy
+    # text the check could read. One GET per discovered path is exactly what a
+    # program that has not been read should not get for free, so it waits for the
+    # caller to attest the run, and the run says it was attested.
+    if posture.get("status") != "allowed" and not allow_attested:
+        return dict(
+            endpoints.no_route_checks(
+                "rules_unread",
+                "No path was asked for, because the program's rules were not read: there is "
+                "no profile for this program and no policy text this check could read, so "
+                "whether automated requests are allowed is unknown. The endpoints below are "
+                "strings the site served, not routes that were called. An attested run asks "
+                "them anyway and says so.",
+            ),
+            posture=posture,
+            attested=False,
+        )
+    attested = posture.get("status") != "allowed" and bool(allow_attested)
     wait = _route_delay(known) if delay is None else max(0.0, float(delay))
     summary = endpoints.confirm_paths(
         endpoints_step,
@@ -595,8 +622,16 @@ def _confirm_routes(
         delay=wait,
         timeout=timeout,
         priority=priority,
+        fetcher=fetcher,
     )
     summary["posture"] = posture
+    summary["attested"] = attested
+    if attested:
+        summary["sentence"] = (
+            summary.get("sentence", "").strip()
+            + " These were asked as an attested run: the program's rules were not read, so "
+            "nothing in this run rests on the program allowing it."
+        ).strip()
     return summary
 
 
