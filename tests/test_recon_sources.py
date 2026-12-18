@@ -710,3 +710,112 @@ def test_nameservers_alone_do_not_make_a_cdn_claim():
     assert edge["edge_only"] is False
     assert edge["cdns"] == []
     assert edge["dns_provider"] == ["Amazon Route 53"]
+
+
+# ------------------------------------- every tool is named, in one bucket or the other
+def _plans(registry):
+    tools = registry.public_tools()
+    by_id = {tool["id"]: tool for tool in tools}
+    edge = whattotest.plan(
+        {"edge": {"edge_only": True, "cdns": ["Cloudflare"], "waf": []}, "steps": {}}, tools
+    )
+    plain = whattotest.plan(
+        {"edge": {"edge_only": False, "cdns": [], "waf": []}, "steps": {}}, tools
+    )
+    return by_id, edge, plain
+
+
+def test_no_canonical_tool_is_left_in_neither_bucket(registry):
+    """A map that names 18 of 73 tools and skips 24 silently drops 31. Every
+    canonical tool is offered with a reason or refused with one."""
+    by_id, edge, plain = _plans(registry)
+    for label, plan in (("edge-only", edge), ("not edge-only", plain)):
+        named = [item["tool_id"] for item in plan["run"] + plan["skip"]]
+        assert sorted(named) == sorted(by_id), "%s left out: %s" % (
+            label,
+            sorted(set(by_id) - set(named)),
+        )
+        assert len(named) == len(set(named)), "%s names a tool twice" % label
+
+
+def test_the_unmapped_reason_is_never_needed(registry):
+    """The fallback exists so a new tool is not dropped. A test that needs it
+    means the map has a gap, which is a decision to make, not a default."""
+    _, edge, plain = _plans(registry)
+    for plan in (edge, plain):
+        assert [
+            item["tool_id"]
+            for item in plan["skip"]
+            if item["why_not"] == whattotest.UNMAPPED_REASON
+        ] == []
+
+
+def test_every_entry_carries_a_reason_a_person_can_read(registry):
+    _, edge, plain = _plans(registry)
+    for plan in (edge, plain):
+        for item in plan["run"]:
+            assert item["why"].strip(), item["tool_id"]
+            assert item["what_it_can_say"].strip(), item["tool_id"]
+            assert item["limitation"].strip(), item["tool_id"]
+        for item in plan["skip"]:
+            assert item["why_not"].strip(), item["tool_id"]
+            assert len(item["why_not"]) > 25, item["tool_id"]
+
+
+def test_a_second_tool_for_the_same_job_says_what_it_adds(registry):
+    """Where a capability has several tools, the second is not dropped because
+    the first won: it is named with what it adds."""
+    by_id, edge, _ = _plans(registry)
+    run = {item["tool_id"]: item for item in edge["run"]}
+    for tool_id in (
+        "xss_stored",
+        "s3_buckets_v84",
+        "azure_blob_v100",
+        "graphql_security_scanner_introspection_f",
+        "wayback_machine_url_extractor_js_files_f",
+        "subdomain_finder_via_certificate_transpa",
+        "advanced_scanner",
+        "cloud_metadata_ssrf_tester_aws_gcp_azure",
+        "ipv6_http_range_scanner",
+    ):
+        assert tool_id in run, tool_id
+        assert run[tool_id]["adds"].strip(), tool_id
+        assert "same job as" in run[tool_id]["why"], tool_id
+
+
+def test_the_capabilities_the_catalogue_can_serve_all_appear(registry):
+    """CSRF, IDOR, OAuth, JWT, secrets, IPv6 and CORS were missing outright."""
+    _, edge, plain = _plans(registry)
+    served = {item["capability"] for item in edge["run"] + edge["skip"]}
+    served |= {item["capability"] for item in plain["run"] + plain["skip"]}
+    for capability in (
+        "csrf",
+        "idor",
+        "oauth",
+        "jwt",
+        "secrets",
+        "bundle_hygiene",
+        "ipv6_http",
+        "cors",
+        "wordpress",
+        "cloud_assets",
+        "ports",
+    ):
+        assert capability in served, capability
+
+
+def test_a_port_scanner_is_offered_only_where_it_can_speak(registry):
+    _, edge, plain = _plans(registry)
+    assert "port_scanner_v41_final" in {item["tool_id"] for item in edge["skip"]}
+    assert "port_scanner_v41_final" in {item["tool_id"] for item in plain["run"]}
+    refused = next(i for i in edge["skip"] if i["tool_id"] == "port_scanner_v41_final")
+    assert "edge" in refused["why_not"]
+
+
+def test_a_tool_that_needs_an_artefact_says_which_one(registry):
+    _, edge, _ = _plans(registry)
+    skipped = {item["tool_id"]: item["why_not"] for item in edge["skip"]}
+    assert "APK" in skipped["android_manifest_audit"]
+    assert "IPA" in skipped["ios_app_plist_audit"]
+    assert "contract" in skipped["smart_contract_scanner_reentrancy_intege"]
+    assert "token" in skipped["jwt_forge"]
