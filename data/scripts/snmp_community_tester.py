@@ -1,5 +1,14 @@
 import sys, json, socket, argparse, random, struct
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 def encode_length(length):
     if length < 0x80:
         return bytes([length])
@@ -69,7 +78,13 @@ def build_snmp_get(community: str, request_id: int) -> bytes:
     message = b"\x30" + encode_length(len(message_body)) + message_body
     return message
 
-def test_community(target_ip: str, community: str, timeout: float = 2.0) -> bool:
+def test_community(target_ip: str, community: str, timeout: float = 2.0):
+    """Returns (answered, accepted).
+
+    The two are not the same: an agent that never answers and an agent that
+    refuses the community string both used to come back as False, so a silent
+    target read as "no working community".
+    """
     request_id = random.randint(0, 0x7fffffff)
     packet = build_snmp_get(community, request_id)
     try:
@@ -78,30 +93,77 @@ def test_community(target_ip: str, community: str, timeout: float = 2.0) -> bool
             sock.sendto(packet, (target_ip, 161))
             data, _ = sock.recvfrom(4096)
     except socket.timeout:
-        return False
-    except Exception:
-        return False
+        return False, False
+    except OSError:
+        return False, False
     # Very basic validation: response must start with 0x30 (SEQUENCE)
-    return data.startswith(b"\x30")
+    return True, data.startswith(b"\x30")
+
+
+DEFAULT_COMMUNITIES = {"public", "private", "cable-docsis", "internal"}
+
+
+def as_findings(accepted):
+    findings = []
+    for community in accepted:
+        default = community.lower() in DEFAULT_COMMUNITIES
+        findings.append(_contract.finding(
+            title='SNMP accepts the community string %r' % community,
+            severity='high' if default else 'medium',
+            kind='snmp_default_community' if default else 'snmp_community_accepted',
+            detail='the agent answered a sysDescr.0 GET with community %r' % community,
+            checked='sent one SNMPv1 GET for sysDescr.0 with community %r' % community,
+            evidence_items=[_contract.evidence(
+                'snmp', 'community', '%r answered with a SEQUENCE' % community)],
+            why_it_matters='Anyone who can read SNMP sees the device configuration, '
+                           'interfaces and neighbours, and a default string is the first '
+                           'thing anyone tries.',
+            remediation='Remove the default community, set a long unique string, and '
+                        'restrict UDP/161 to the monitoring host.',
+        ))
+    return findings
 
 def main():
     parser = argparse.ArgumentParser(description='SNMP community string tester')
     parser.add_argument('target', help='IP address of the SNMP agent')
-    parser.add_argument('communities', help='Comma‑separated list of community strings to test')
+    parser.add_argument('communities', help='Comma-separated list of community strings to test')
     args = parser.parse_args()
 
     target = args.target
     community_list = [c.strip() for c in args.communities.split(',') if c.strip()]
-    valid = []
-    for comm in community_list:
-        if test_community(target, comm):
-            valid.append(comm)
-    result = {
-        'target': target,
-        'valid_communities': valid,
-        'tested': len(community_list)
+    if not community_list:
+        _contract.emit(_contract.not_checked(
+            tool='snmp_community_tester', target=target,
+            reason='no community string was given', check='request'))
+
+    accepted, answered = [], 0
+    for community in community_list:
+        got_answer, works = test_community(target, community)
+        if got_answer:
+            answered += 1
+        if works:
+            accepted.append(community)
+
+    results = {
+        'communities_tried': _contract.cap_list(community_list)[0],
+        'accepted': _contract.cap_list(accepted)[0],
+        'answered': answered,
+        'tested': len(community_list),
     }
-    print(json.dumps(result, ensure_ascii=False))
+    if not answered:
+        _contract.emit(_contract.not_checked(
+            tool='snmp_community_tester', target=target,
+            reason='no SNMP agent answered on UDP/161 (%d community string(s) tried)'
+                   % len(community_list),
+            check='request', results=results))
+    findings = as_findings(accepted)
+    note = '%d of %d community string(s) answered, %d accepted' % (
+        answered, len(community_list), len(accepted))
+    _contract.emit(_contract.report(
+        tool='snmp_community_tester', target=target, status='completed',
+        summary=_contract.summary_line(target, findings, note),
+        findings=findings, results=results))
+
 
 if __name__ == '__main__':
     main()

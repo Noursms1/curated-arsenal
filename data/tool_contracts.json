@@ -196,7 +196,7 @@
    },
    "does": "Host recon: open ports with banners, security headers, TLS and WordPress detection.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
@@ -234,12 +234,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: the scan did not get past resolution: DNS Resolution Failed: Target 127.0.0.1 is private/internal (SSRF blocked).",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 13,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 19,
+    "summary": "Not checked: Not checked: the scan did not get past resolution: DNS Resolution Failed: Target 127.0.0.1 is private/internal (SSRF blocked)."
    },
    "script": "data/scripts/advanced_scanner.py",
    "size": {
@@ -1355,17 +1355,19 @@
    },
    "does": "Asks a nameserver for a zone transfer and reports whether it was allowed.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "the failure is nested in result.status while the envelope reads successful",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 15: a refused connection was reported as result.status 'error' inside an envelope the adapter read as a successful run, and a transfer that worked was a base64 blob nobody could read. The zone is parsed now: a transfer with records is a high finding naming how many records and which names, with the first twenty records as evidence; a server that answers REFUSED is a completed run with no findings and the RCODE recorded; a nameserver that never answered is not_checked. Banners and names are capped.",
    "group": "dns_reconnaissance",
    "id": "dns_axfr_tester",
    "inputs": [
@@ -1398,12 +1400,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: the nameserver did not answer on port 53: [Errno 111] Connection refused.",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 15,
+    "summary": "Not checked: Not checked: the nameserver did not answer on port 53: [Errno 111] Connection refused."
    },
    "script": "data/scripts/dns_axfr_tester.py",
    "size": {
@@ -4845,17 +4847,19 @@
    },
    "does": "Tries SNMP community strings against a host.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 15: an accepted community string was a name in a list the adapter reads as no findings, and a silent agent was indistinguishable from one that refused every string. An accepted string is a high finding for a default (public, private, cable-docsis, internal) and medium otherwise; the agent answering at all is counted separately, and a run where nothing answered is not_checked instead of an empty valid_communities list.",
    "group": "network_discovery",
    "id": "snmp_community_tester",
    "inputs": [
@@ -4888,20 +4892,20 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: no SNMP agent answered on UDP/161 (1 community string(s) tried).",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 22,
+    "summary": "Not checked: Not checked: no SNMP agent answered on UDP/161 (1 community string(s) tried)."
    },
    "script": "data/scripts/snmp_community_tester.py",
    "size": {
     "bounded": "by-input",
     "cap": "the communities it was given"
    },
-   "verdict": "keep",
-   "verdict_reason": "Minimal, bounded JSON: what it tested and what answered. The what-to-test map already explains why an edge-fronted target makes it useless, which is the honest answer rather than a defect.",
+   "verdict": "fix output",
+   "verdict_reason": "Judged a keep on the first pass because the JSON is small and bounded. It is not: a community string that works - the whole point of the tool - lands in valid_communities, which no adapter turns into a finding, and an agent that never answered is reported the same way as one that refused every string, so a silent target read as a clean one.",
    "verification": {
     "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
@@ -6909,8 +6913,8 @@
   }
  },
  "verdict_counts": {
-  "fix output": 63,
-  "keep": 7,
+  "fix output": 64,
+  "keep": 6,
   "merge": 2,
   "needs a wrapper": 1
  }

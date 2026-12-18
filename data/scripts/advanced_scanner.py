@@ -6,6 +6,15 @@ Advanced Network Scanner v3 - WordPress & CORS Edition
 import socket
 import ssl
 import json
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 import concurrent.futures
 import ipaddress
 import sys
@@ -287,7 +296,10 @@ class AdvancedScanner:
             self.check_wordpress()
 
         # حساب درجة المخاطرة
-        score = len(self.results["findings"]) * 10 + len(self.results["errors"]) * 5
+        # Only what was found counts. A scan whose requests failed has no
+        # findings because nothing was read, and scoring the failures as risk
+        # turned a broken run into a scarier report than a clean one.
+        score = len(self.results["findings"]) * 10
         if score >= 70: level = "🔴 Critical"
         elif score >= 40: level = "🟠 High"
         elif score >= 15: level = "🟡 Medium"
@@ -302,14 +314,120 @@ class AdvancedScanner:
         return self.results
 
 
-if __name__ == "__main__":
+SEVERITY_BY_PREFIX = (
+    ("Missing Security Header", "low", "security_header_missing"),
+    ("CORS Misconfiguration", "medium", "cors_misconfiguration"),
+    ("SSL Certificate is Expired", "high", "expired_certificate"),
+    ("WordPress User Enumeration", "low", "wordpress_user_enumeration"),
+    ("WordPress Drafts Disclosure", "low", "wordpress_drafts_disclosed"),
+    ("WordPress Plugins Disclosure", "info", "wordpress_plugins_disclosed"),
+)
+
+
+def as_findings(results):
+    """The issues the scanner recorded, as findings the engine can read.
+
+    They were strings ("Missing Security Header: X") in one list with no
+    severity, so the adapter could not tell an expired certificate from a
+    missing header.
+    """
+    out = []
+    for issue in results.get("findings") or []:
+        if not isinstance(issue, str):
+            continue
+        severity, kind = "low", "scanner_issue"
+        for prefix, level, name in SEVERITY_BY_PREFIX:
+            if issue.startswith(prefix):
+                severity, kind = level, name
+                break
+        out.append(_contract.finding(
+            title=issue,
+            severity=severity,
+            kind=kind,
+            detail=issue,
+            checked="scanned %s" % (results.get("target") or "the target"),
+            evidence_items=[_contract.evidence("scan", "issue", issue)],
+            why_it_matters="The scanner reported this against the target; it is one of the "
+                           "things this scan looks for.",
+            remediation="Review the target and fix the condition named above.",
+        ))
+    for row in results.get("open_ports") or []:
+        out.append(_contract.finding(
+            title="Open port %s/%s" % (row.get("port"), row.get("service") or "unknown"),
+            severity="info",
+            kind="open_port",
+            detail="TCP %s is open%s" % (
+                row.get("port"),
+                "; banner: %s" % row.get("banner") if row.get("banner") else ""),
+            checked="TCP-connected to %s:%s" % (results.get("ip") or results.get("target"),
+                                                row.get("port")),
+            evidence_items=[_contract.evidence(
+                "tcp", "port %s" % row.get("port"),
+                _contract.cap_text(row.get("banner") or "(no banner)")[0])],
+            why_it_matters="An open port is reachable surface; the service behind it decides "
+                           "how much that matters.",
+            remediation="Confirm the service belongs there and that it is patched.",
+        ))
+    return out
+
+
+def main():
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "Usage: advanced_scanner.py <domain>"}))
-        sys.exit(1)
-    
+        _contract.emit(_contract.not_checked(
+            tool="advanced_scanner", target=None,
+            reason="no target was given", check="request"))
+    target = sys.argv[1]
     try:
-        result = AdvancedScanner(sys.argv[1]).run()
-        print(json.dumps(result, indent=2, ensure_ascii=False))
-    except Exception as e:
-        print(json.dumps({"error": str(e)}))
-        sys.exit(1)
+        results = AdvancedScanner(target).run()
+    except Exception as failure:
+        _contract.emit(_contract.not_checked(
+            tool="advanced_scanner", target=target,
+            reason="the scan stopped on an error: %s" % failure, check="scan"))
+
+    errors = [str(item) for item in (results.get("errors") or [])]
+    if not results.get("ip"):
+        _contract.emit(_contract.not_checked(
+            tool="advanced_scanner", target=target,
+            reason="the target did not resolve: %s" % ("; ".join(errors) or "no address"),
+            check="resolve", results={"errors": _contract.cap_list(errors)[0]}))
+    if results.get("risk") is None:
+        # No risk block means run() stopped before it scanned anything: the
+        # address was refused, so nothing was read and this is not a clean run.
+        _contract.emit(_contract.not_checked(
+            tool="advanced_scanner", target=target,
+            reason="the scan did not get past resolution: %s"
+                   % ("; ".join(errors) or "no address"),
+            check="resolve", results={"errors": _contract.cap_list(errors)[0]}))
+    findings = as_findings(results)
+    diagnostics = [{"check": "scan", "message": message}
+                   for message in _contract.cap_list(errors)[0]]
+    open_ports = []
+    for row in results.get("open_ports") or []:
+        entry = dict(row)
+        entry["banner"] = _contract.cap_text(entry.get("banner") or "")[0]
+        open_ports.append(entry)
+    note = "%d open port(s), %d header/SSL/WordPress issue(s)" % (
+        len(open_ports), len(results.get("findings") or []))
+    payload = _contract.report(
+        tool="advanced_scanner",
+        target=target,
+        status="completed",
+        summary=_contract.summary_line(target, findings, note, diagnostics),
+        findings=findings,
+        results={
+            "ip": results.get("ip"),
+            "open_ports": _contract.cap_list(open_ports)[0],
+            "security_headers": results.get("security_headers"),
+            "ssl_info": results.get("ssl_info"),
+            "wordpress": results.get("wordpress"),
+            "cors_misconfig": results.get("cors_misconfig"),
+            "risk": results.get("risk"),
+            "errors": _contract.cap_list(errors)[0],
+        },
+        diagnostics=diagnostics,
+    )
+    _contract.emit(payload)
+
+
+if __name__ == "__main__":
+    main()

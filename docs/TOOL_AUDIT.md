@@ -18,11 +18,11 @@ A status in this audit is a measurement under a budget: 40 seconds per tool, fou
 
 | verdict | tools |
 | --- | --- |
-| fix output | 63 |
+| fix output | 64 |
 | needs a wrapper | 1 |
 | merge | 2 |
 | drop | 0 |
-| keep | 7 |
+| keep | 6 |
 | **total** | **73** |
 
 The headline is the shape of that table: the catalogue's problem is not that its tools do not run. 100 of 150 ids are recorded as working and none are broken. The problem is that almost none of them speak the findings contract, so a run that found something reports it in a shape nothing downstream can read.
@@ -73,23 +73,22 @@ Neither merge needs a tool deleted: a retired id keeps its record and its page, 
 
 These two are the only tools whose payload is complete and deliberately shaped. Rewriting the shape would lose which check said what, so the adapter gets a wrapper instead of the tool getting a new output format.
 
-### Keep (7)
+### Keep (6)
 
 - **`cidr_subnet_calculator`** — A calculator, not a check, and the what-to-test map already says so. Output is a bounded JSON object with no findings to make.
 - **`jwt_decoder`** — A 62-line decoder that prints a JSON object bounded by its own input. It is not a check and says so: signature_valid is null, so it never claims the token was verified. Nothing here to normalize.
 - **`password_strength_analyzer`** — A 72-line utility that prints score and feedback for a password the caller supplied. It has no target and no findings to make; its output is already a bounded JSON object.
 - **`pe_file_analyzer_imports_exports_section`** — The one tool in the catalogue whose findings list the adapter reads as intended: one entry in, one finding out, with a type and a description. Severity is absent, which is honest here, since a PE signature is not a severity.
 - **`pwd_strength_analyzer1`** — The second scoring method, kept on purpose: zxcvbn models guessability, this one models entropy and can generate candidates. Bounded JSON, no target.
-- **`snmp_community_tester`** — Minimal, bounded JSON: what it tested and what answered. The what-to-test map already explains why an edge-fronted target makes it useless, which is the honest answer rather than a defect.
 - **`tcp_connect_scanner`** — The disciplined port scanner: it reports the ports it scanned, the ones that answered and the state, with progress on stderr and a bounded JSON object on stdout. It is the shape port_scanner_v41_final should copy.
 
-### Fix output (63)
+### Fix output (64)
 
 The rest. They work; they report in shapes nothing downstream reads. The defects sort into six kinds, and each kind is one mechanical change:
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 8 |
+| no findings list at all | 7 |
 | findings list the adapter cannot title | 0 |
 | findings as strings | 0 |
 | a label printed before the JSON | 4 |
@@ -115,6 +114,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `cookie_security_analyzer` | batch 6: the tool listed the cookies it read and stopped there, so a session cookie with no Secure, HttpOnly or SameSite was a table row and nothing else - there was no findings key at all. Each missing attribute is a finding now (Secure high, HttpOnly medium, SameSite low) with the Set-Cookie header as evidence, and a page that did not answer is not_checked instead of an error field beside an empty list. |
 | `crtsh` | batch 1: --limit (default 2000) caps the hostnames, the result carries count/returned/truncated/summary, --format text prints a # summary line, a failure returns status not_checked with a sentence, and the retry policy can no longer outlast the runner (urllib3 total 2, two attempts, one deadline). Finishes in 7s where it used to be killed at 25s with nothing printed. |
 | `csrf_tester_token_presence_token_validat` | batch 3: the four checks returned sentences that went into findings as bare strings, which the adapter drops, so a run with four issues read as none; each is now a titled finding with the check as kind and the per-check lists stay in results; a failed run is not_checked with the reason in diagnostics instead of a findings entry. |
+| `dns_axfr_tester` | batch 15: a refused connection was reported as result.status 'error' inside an envelope the adapter read as a successful run, and a transfer that worked was a base64 blob nobody could read. The zone is parsed now: a transfer with records is a high finding naming how many records and which names, with the first twenty records as evidence; a server that answers REFUSED is a completed run with no findings and the RCODE recorded; a nameserver that never answered is not_checked. Banners and names are capped. |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | batch 5: findings were sentences, and 'Zone transfer failed or not allowed' - the expected answer - was one of them, so a healthy domain and an exposed one read alike. A wildcard is a low finding, an accepted AXFR a high one, and a refused transfer a diagnostic. The status string 'success' is 'completed' now and the report carries a summary. |
 | `email_breach` | batch 8: findings were the words 'breach', 'gravatar' and 'emailrep', which say nothing and read as three info-level rows - and a Gravatar page existing is not a vulnerability. A breach is a medium finding now with the breach names (capped) as evidence, Gravatar and emailrep are recorded in results and named in diagnostics as facts, and the status is completed instead of 'success'/'no_findings'. Offline self-test with the three services stubbed. |
 | `erc20_allowance_checker` | batch 9: a bare {token, owner, spender, allowance} object, and a failed RPC call printed allowance -1 as if the chain had returned it. The one thing worth reporting here is now a finding: an allowance at the uint256 maximum is a medium 'unlimited approval' with the spender named. A failed call is not_checked and a missing argument prints a JSON report instead of a usage line on stderr. |
@@ -147,6 +147,7 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `rest_api_fuzzer_endpoint_discovery_metho` | batch 4: findings was a dict keyed by endpoint, which the adapter read as one opaque entry; each reflected field is a finding now and the dict stays under results. safe_request returned None on every error, so an unreachable host read as no endpoints: failures are recorded and listed as diagnostics, and a run where nothing answered is not_checked. A missing wordlist is not_checked with the reason instead of a status string, and a missing argument prints a JSON report instead of a bare stderr line. |
 | `s3_buckets_v84` | batch 7: inverted - only API errors became findings, while the public-access block and the encryption state were recorded in results and never judged, so an account with a public, unencrypted bucket reported completed with no findings. classify() turns those settings into findings now (no block or settings off high, no default encryption medium) and the API errors are diagnostics; a run that could not list buckets is not_checked. Offline self-test on fabricated bucket settings, which is the logic that decides whether anything is reported. |
 | `smart_contract_scanner_reentrancy_intege` | batch 11: findings were {type, line, description} with no title or severity, and the access-control regex reported every public function - views, the constructor, internal helpers - so its noise buried the reentrancy finding next to it. State-changing functions without a modifier are low findings now, reentrancy high, unchecked calls and unchecked blocks medium, with the line as evidence. Two detection gaps fell out of writing the self-test honestly: the reentrancy check sliced the source one line late and looked for the word 'balance' where contracts write 'balances', so the canonical withdraw example was never reported; and the unchecked-call check only matched address(x).call(), not msg.sender.call(). A missing Etherscan key or unreadable source is not_checked instead of a finding of type 'config'. |
+| `snmp_community_tester` | batch 15: an accepted community string was a name in a list the adapter reads as no findings, and a silent agent was indistinguishable from one that refused every string. An accepted string is a high finding for a default (public, private, cable-docsis, internal) and medium otherwise; the agent answering at all is counted separately, and a run where nothing answered is not_checked instead of an empty valid_communities list. |
 | `social_media_osint_username_enumeration` | batch 14: the output was prose, so the adapter read nothing; a request that failed was turned into a fake response with status 0 and recorded as `exists: false`, which made a network failure look like a username that is not on the platform; and status carried the exception text. The report is JSON now: each platform that answers positively is an info finding with its URL and profile picture, the per-platform detail (capped) is in results, a platform that did not answer is a diagnostic and never 'absent', a run where nothing answered is not_checked, and --json is accepted but no longer needed. The self-test hit github.com; it runs against a stub session now. |
 | `source_tree_audit` | batch 7: findings were {file, line, rule} rows with no title and no severity, so the adapter read them as info-level noise and a committed private key looked like a Python eval(). Each rule now has a title, a severity (private key critical, credential, pickle and SQL concat high, eval/exec/shell and advisory match medium) and the file:line as evidence; the skipped files are diagnostics. A failed audit prints a JSON not_checked report instead of a stderr line and exit 2. |
 | `sql_injection_error_based_time_based_boo` | batch 2: the boolean technique sends a control value of the same length and only reports a difference the control does not also cause, which removes the two false positives on a reflective page; the error technique needs a database error signature the baseline lacked; a failed request is a diagnostic instead of being skipped; payloads no longer carry tabs inside keywords; offline self-test. |
@@ -211,7 +212,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `weak_crypto_detector_md5_sha1_des_usage` | crypto_tls | Finds MD5, SHA-1 and DES use in a source file. | json-object | 0/0 | by-input | runs: bundle_hygiene | fix output | fixed |
 | `asn_ip_range_mapper_given_domain_find_al` | dns_reconnaissance | Resolves a domain and reports the ASN, prefix and holder behind each address. | json-object | 0/0 | unbounded | runs: asn | fix output | fixed |
 | `cidr_subnet_calculator` | dns_reconnaissance | Calculates a CIDR block's network, mask, range and host count. | json-object | 0/0 | by-input | skipped | keep | open |
-| `dns_axfr_tester` | dns_reconnaissance | Asks a nameserver for a zone transfer and reports whether it was allowed. | json-object | 0/0 | unbounded | skipped | fix output | open |
+| `dns_axfr_tester` | dns_reconnaissance | Asks a nameserver for a zone transfer and reports whether it was allowed. | json-object | 0/0 | unbounded | skipped | fix output | fixed |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_reconnaissance | Enumerates A, AAAA, CNAME, MX, TXT and NS records for a name. | json-object | 0/0 | unbounded | runs: dns | fix output | fixed |
 | `multi_decoder_v2` | encoding_utilities | Detects and decodes base64, hex, URL and other encodings in a string. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `url_extractor` | encoding_utilities | Pulls URLs out of a text file and prints them as JSON. | json-object | 0/0 | by-input | skipped | fix output | fixed |
@@ -222,7 +223,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `yara_rule_tester_validate_rules_against` | malware_analysis | Validates YARA rules and matches them against a sample or a URL. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `ipv6_range_port_scanner` | network_discovery | TCP-connects a port across an IPv6 range and reports which addresses answer. | json-object | 0/0 | unbounded | skipped | fix output | fixed |
 | `port_scanner_v41_final` | network_discovery | TCP port scan with banner grab, risk scoring and CVE mapping, optionally across subdomain… | json-object | 0/0 | unbounded | skipped | fix output | fixed |
-| `snmp_community_tester` | network_discovery | Tries SNMP community strings against a host. | json-object | 0/0 | by-input | skipped | keep | open |
+| `snmp_community_tester` | network_discovery | Tries SNMP community strings against a host. | json-object | 0/0 | by-input | skipped | fix output | fixed |
 | `tcp_connect_scanner` | network_discovery | TCP connect scan over a port list. | json-object | 0/0 | by-input | skipped | keep | open |
 | `email_breach` | osint | Checks an email address against breach and reputation sources. | json-object | 1/1 | unbounded | skipped | fix output | fixed |
 | `github_secret_scanner_search_org_repos_f` | osint | Searches an organisation's GitHub repositories for committed secrets. | json-object | 2/2 | unbounded | skipped | fix output | fixed |
