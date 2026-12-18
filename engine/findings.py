@@ -58,8 +58,10 @@ _CONFIDENCE_WORDS = {
 _TITLE_KEYS = ("title", "name", "issue", "finding", "type", "check", "rule")
 _SEVERITY_KEYS = ("severity", "risk", "level", "criticality", "rating")
 _CONFIDENCE_KEYS = ("confidence", "certainty", "verified")
-_DETAIL_KEYS = ("detail", "details", "description", "message", "evidence",
-                "output", "value", "path", "url", "host", "line")
+# The human sentence first: a bare "detail" is often the machine key the finding
+# deduped on, which reads as noise in the evidence block.
+_DETAIL_KEYS = ("description", "details", "message", "evidence", "output",
+                "value", "path", "url", "host", "line", "detail")
 _WHY_KEYS = ("why_it_matters", "why", "impact", "risk_detail")
 _FIX_KEYS = ("remediation", "fix", "recommendation", "solution", "advice")
 
@@ -143,6 +145,7 @@ def make_finding(*, title: str, target: str, asset: Optional[Dict[str, Any]] = N
         "last_seen": last_seen or first_seen or "",
     }
     finding["report"] = report_fields(finding)
+    finding["report_block"] = report_block(finding)
     return finding
 
 
@@ -169,6 +172,7 @@ def _merge_into(base: Dict[str, Any], other: Dict[str, Any]) -> Dict[str, Any]:
         if values:
             base[field] = pick(values)
     base["report"] = report_fields(base)
+    base["report_block"] = report_block(base)
     return base
 
 
@@ -320,6 +324,7 @@ def adopt(entry: Dict[str, Any], tool: Dict[str, Any], target: str,
     finding["first_seen"] = finding.get("first_seen") or seen_at
     finding["last_seen"] = finding.get("last_seen") or seen_at
     finding["report"] = finding.get("report") or report_fields(finding)
+    finding["report_block"] = report_block(finding)
     return finding
 
 

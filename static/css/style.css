@@ -243,3 +243,33 @@ pre { margin: 0; border-radius: 8px; }
    cross-asset rules, each with its own quote and section. */
 .h1-profile-row { margin: 0 0 10px; }
 .h1-profile-row .h1-brief-none { font-weight: 600; }
+
+/* Findings: the result of a run. Severity sets the edge colour, evidence is
+   always visible, the report block is behind a toggle and copied whole. */
+.findings { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.findings-summary { font-size: 12px; color: #8b949e; margin: 0; letter-spacing: .02em; }
+.findings-none { font-size: 13px; color: #8b949e; margin: 0; padding: 10px; border: 1px dashed var(--border); border-radius: 6px; }
+.finding { background: var(--card-bg); border: 1px solid var(--border); border-left: 4px solid #8b949e; border-radius: 6px; padding: 12px 14px; }
+.finding.sev-critical { border-left-color: #f85149; }
+.finding.sev-high { border-left-color: #ff7b72; }
+.finding.sev-medium { border-left-color: #d29922; }
+.finding.sev-low { border-left-color: #58a6ff; }
+.finding.sev-info { border-left-color: #8b949e; }
+.finding-head { display: flex; align-items: baseline; gap: 10px; }
+.finding-sev { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: #30363d; color: var(--text); }
+.finding.sev-critical .finding-sev { background: #f85149; color: #000; }
+.finding.sev-high .finding-sev { background: #ff7b72; color: #000; }
+.finding.sev-medium .finding-sev { background: #d29922; color: #000; }
+.finding.sev-low .finding-sev { background: #58a6ff; color: #000; }
+.finding-title { margin: 0; font-size: 14px; color: var(--text); }
+.finding-meta { margin: 4px 0 0; font-size: 11px; color: #8b949e; }
+.finding-checked, .finding-why, .finding-fix { margin: 6px 0 0; font-size: 12px; color: #c9d1d9; }
+.finding-why { color: #e3b341; }
+.finding-fix { color: #7ee787; }
+.finding-evidence { margin-top: 8px; }
+.finding-evidence-label { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .04em; }
+.finding-evidence pre, .finding-report { background: #000; border: 1px solid var(--border); border-radius: 4px; padding: 8px; font-size: 11px; color: #c9d1d9; overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; }
+.finding-actions { display: flex; gap: 8px; margin-top: 10px; }
+.copy-btn { background: var(--accent); color: #000; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; }
+.copy-btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.copy-btn:hover { opacity: .85; }
