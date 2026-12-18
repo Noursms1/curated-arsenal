@@ -2726,7 +2726,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 10,
+    "stdout_lines": 11,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/integer_overflow_v62.py",
@@ -4732,8 +4732,8 @@
    "does": "Scans Solidity for reentrancy, integer overflow and missing access control.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 5,
-    "entries_read_by_adapter": 5,
+    "entries_emitted": 6,
+    "entries_read_by_adapter": 6,
     "findings_container": {
      "findings": "list"
     },
@@ -4743,7 +4743,7 @@
     "puts_own_failure_in_output": true,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 11: findings were {type, line, description} with no title or severity, and the access-control regex reported every public function - views, the constructor, internal helpers - so its noise buried the reentrancy finding next to it. State-changing functions without a modifier are low findings now, reentrancy high, unchecked calls and unchecked blocks medium, with the line as evidence. Two detection gaps fell out of writing the self-test honestly: the reentrancy check sliced the source one line late and looked for the word 'balance' where contracts write 'balances', so the canonical withdraw example was never reported; and the unchecked-call check only matched address(x).call(), not msg.sender.call(). A missing Etherscan key or unreadable source is not_checked instead of a finding of type 'config'.",
    "group": "smart_contract_security",
    "id": "smart_contract_scanner_reentrancy_intege",
    "inputs": [
@@ -4792,12 +4792,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "non_zero_exit",
-    "diagnosis_message": "the tool failed with exit code 1: \"description\": \"Function 'open' may be missing access restriction\"",
-    "exit_code": 1,
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
+    "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 37,
-    "summary": "Failed: the tool failed with exit code 1: \"description\": \"Function 'open' may be missing access restriction\""
+    "stdout_lines": 121,
+    "summary": "6 findings: 1 high, 3 medium, 2 low."
    },
    "script": "data/scripts/smart_contract_scanner_reentrancy_intege.py",
    "size": {
