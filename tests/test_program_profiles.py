@@ -1,0 +1,299 @@
+# -*- coding: utf-8 -*-
+"""A program profile: one program read properly, with a quote for every field.
+
+The tests here hold the three promises the profile makes. It does not invent a
+field (every quote is checked against the policy text saved beside it), it wins
+over the generic keyword rules where it speaks, and it gets out of the way when
+the live policy no longer matches the one it was built from.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from engine import program_brief, program_profiles, program_rules
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILES = program_profiles.load_profiles()
+
+# The programs the app had already seen when the profiles were seeded.
+SEEDED = ["spacexsi", "slack", "coinbase", "cloudflare", "amazonvrp", "vimeo", "basecamp"]
+
+
+def _policy(handle: str) -> str:
+    profile = program_profiles.get_profile(handle)
+    assert profile is not None
+    text = program_profiles.read_snapshot(profile)
+    assert text
+    return text
+
+
+def _item(brief, section_id):
+    for item in brief["items"]:
+        if item["id"] == section_id:
+            return item
+    raise AssertionError("no item %s in %s" % (section_id, [i["id"] for i in brief["items"]]))
+
+
+# ------------------------------------------------------------------- the loader
+def test_every_seeded_program_has_a_profile():
+    for handle in SEEDED:
+        assert program_profiles.get_profile(handle) is not None, handle
+
+
+def test_a_profile_is_found_by_its_handle_and_by_its_aliases():
+    by_handle = program_profiles.get_profile("amazonvrp")
+    assert by_handle is not None
+    # People say "amazon", and the HackerOne handle is amazonvrp.
+    assert program_profiles.get_profile("amazon") is by_handle
+    assert program_profiles.get_profile("  Amazon  ") is by_handle
+    assert program_profiles.get_profile("spacexsi") is program_profiles.get_profile("SpaceXSI")
+
+
+def test_a_program_nobody_profiled_returns_none():
+    assert program_profiles.get_profile("no-such-program") is None
+    assert program_profiles.get_profile("") is None
+    assert program_profiles.get_profile(None) is None
+
+
+def test_every_profile_carries_the_fields_the_card_renders():
+    for handle, profile in PROFILES["programs"].items():
+        assert profile["handle"] == handle
+        assert profile["name"]
+        assert profile["source"]["url"].endswith(handle)
+        assert profile["source"]["fetched_at"]
+        assert program_profiles.field_of(profile, "automation") is not None
+        assert "request_rate" in profile
+        assert "testing_window" in profile
+        assert isinstance(profile.get("ineligible"), list)
+        assert isinstance(profile.get("fixed_payouts"), list)
+        assert isinstance(profile.get("eligibility_exceptions"), list)
+        assert isinstance(profile.get("asset_families"), list)
+        assert isinstance(profile.get("cross_asset_rules"), list)
+
+
+def test_a_field_the_policy_does_not_state_says_so_and_never_guesses():
+    coinbase = program_profiles.get_profile("coinbase")
+    rate = program_profiles.field_of(coinbase, "request_rate")
+    assert rate["state"] == "not_stated"
+    assert rate["quote"] is None
+    assert rate["note"], "a not-stated field has to say what the policy does say instead"
+    assert not program_profiles.is_stated(rate)
+
+
+# ------------------------------------------------- quotes are in the policy text
+@pytest.mark.parametrize("handle", SEEDED)
+def test_every_quote_is_in_the_policy_text_it_names(handle):
+    profile = program_profiles.get_profile(handle)
+    problems = program_profiles.quote_problems(profile)
+    assert problems == [], problems
+
+
+def test_a_quote_that_is_not_in_the_policy_is_reported_not_shown():
+    profile = json.loads(json.dumps(program_profiles.get_profile("vimeo")))
+    profile["automation"]["quote"] = "Automated tools are welcome here."
+    problems = program_profiles.quote_problems(profile)
+    assert problems and "automation" in problems[0]
+
+
+def test_the_spacexsi_policy_carries_the_four_fixed_payouts_at_five_hundred():
+    profile = program_profiles.get_profile("spacexsi")
+    payouts = profile["fixed_payouts"]
+    assert len(payouts) == 4
+    assert {entry["amount_usd"] for entry in payouts} == {500}
+    categories = " ".join(entry["category"].lower() for entry in payouts)
+    for expected in ("billing", "paywall", "trial reset", "subscription", "dangling dns",
+                     "subdomain takeover"):
+        assert expected in categories, expected
+    for entry in payouts:
+        assert "fixed payout" in entry["quote"].lower()
+        assert entry["section"]
+
+
+def test_the_spacexsi_asset_family_and_the_grey_areas_it_allows():
+    profile = program_profiles.get_profile("spacexsi")
+    family = profile["asset_families"][0]
+    assert family["name"] == "Cursor Family"
+    assert "cursor.com and subdomains" in family["assets"]
+    assert "Grok Build (formerly Cursor)" in family["assets"]
+    assert "Cursor Family of assets" in family["quote"]
+
+    exceptions = " ".join(entry["case"].lower() for entry in profile["eligibility_exceptions"])
+    assert "subdomain takeover" in exceptions
+    assert "denial of service" in exceptions
+    assert "employee credentials" in exceptions
+
+
+def test_the_spacexsi_ineligible_list_is_read_as_a_list():
+    profile = program_profiles.get_profile("spacexsi")
+    quotes = [entry["quote"].lower() for entry in profile["ineligible"]]
+    assert len(quotes) >= 30, len(quotes)
+    for expected in ("system prompt extraction", "malicious mcp servers", "logout csrf",
+                     "ssl/tls scan reports", "banner grabbing"):
+        assert any(expected in quote for quote in quotes), expected
+
+
+# ------------------------------------------- the profile wins over the rules
+def test_the_profile_clears_a_generic_match_that_is_not_a_prohibition():
+    """Cloudflare allows scanners. The keyword rules read one of its sentences as
+    a report-only restriction; the profile has the sentence in context."""
+    policy = _policy("cloudflare")
+    generic = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+    assert generic["status"] == "blocked", generic
+
+    decided = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle="cloudflare")
+    assert decided["status"] == "allowed"
+    assert decided["decided_by"] == "profile"
+    assert decided["overridden"], "the generic match is kept so the override is visible"
+
+
+def test_the_profile_blocks_where_the_generic_rules_found_nothing():
+    """Basecamp's disqualifier list names automated scanning. No keyword rule
+    covers that wording, and the profile does."""
+    policy = _policy("basecamp")
+    generic = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+    assert generic["status"] == "allowed", generic
+
+    decided = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle="basecamp")
+    assert decided["status"] == "blocked"
+    assert decided["decided_by"] == "profile"
+    assert "Burp Intruder" in decided["message"]
+
+
+def test_allowed_but_must_validate_is_not_a_bare_permission():
+    policy = _policy("spacexsi")
+    decided = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle="spacexsi")
+    assert decided["status"] == "allowed"
+    assert decided["needs_validation"] is True
+    assert "without verifying" in decided["requirement"]
+
+    card = program_brief.build(policy, handle="spacexsi")
+    item = _item(card, "automated_scanning")
+    assert item["state"] == "needs_validation"
+    assert "unvalidated automated findings are ineligible" in item["headline"]
+    assert "without verifying" in item["quote"]
+
+
+def test_the_gate_and_the_card_reach_the_same_verdict_for_every_profile():
+    for handle in SEEDED:
+        policy = _policy(handle)
+        card = program_brief.build(policy, handle=handle)
+        gate = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle=handle)
+        assert card["gate"]["status"] == gate["status"], handle
+        assert card["gate"]["decided_by"] == gate["decided_by"], handle
+
+
+def test_a_profile_silent_about_automation_leaves_the_rules_deciding():
+    """Coinbase says nothing about tools, so the generic reading stands and the
+    card says the profile was silent rather than claiming a permission."""
+    policy = _policy("coinbase")
+    decided = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle="coinbase")
+    assert decided["decided_by"] == "rules"
+    assert decided.get("profile_silent") is True
+    card = program_brief.build(policy, handle="coinbase")
+    assert _item(card, "automated_scanning")["state"] == "not_stated"
+
+
+# ------------------------------------------------------------------ the card
+def test_the_card_renders_each_field_with_its_quote_and_its_section():
+    card = program_brief.build(_policy("spacexsi"), handle="spacexsi")
+    assert card["profile"]["handle"] == "spacexsi"
+    for item in card["items"]:
+        if item["quotes"]:
+            for quote in item["quotes"]:
+                assert quote["quote"]
+                assert quote["section"], item["id"]
+    assert _item(card, "required_identification")["state"] == "stated"
+    assert "hacker email alias" in _item(card, "required_identification")["quote"]
+    assert _item(card, "request_rate")["state"] == "not_stated"
+    assert _item(card, "request_rate")["note"]
+
+
+def test_the_card_carries_the_fixed_payouts_the_exceptions_and_the_family():
+    card = program_brief.build(_policy("spacexsi"), handle="spacexsi")
+    assert len(card["fixed_payouts"]) == 4
+    assert card["fixed_payouts"][0]["amount_usd"] == 500
+    assert card["fixed_payouts"][0]["quote"]
+    assert card["fixed_payouts"][0]["section"]
+    assert len(card["eligibility_exceptions"]) == 6
+    assert card["asset_families"][0]["name"] == "Cursor Family"
+    assert card["cross_asset_rules"]
+
+
+def test_an_amazon_profile_is_reached_through_the_name_people_use():
+    card = program_brief.build(_policy("amazonvrp"), handle="amazon")
+    assert card["profile"]["handle"] == "amazonvrp"
+    assert _item(card, "automated_scanning")["state"] == "allowed"
+    rate = _item(card, "request_rate")
+    assert rate["state"] == "stated"
+    assert "5 requests per second" in rate["quote"]
+    identification = _item(card, "required_identification")
+    assert any("amazonvrpresearcher" in quote["quote"] for quote in identification["quotes"])
+
+
+def test_the_card_does_not_apply_a_profile_the_live_policy_has_moved_past():
+    card = program_brief.build("Automated scanning is welcome. Stay under 5 per second.",
+                               handle="vimeo")
+    assert card["profile"]["handle"] == "vimeo"
+    assert card["profile_stale"]
+    assert card["gate"]["decided_by"] == "rules"
+    assert card["fixed_payouts"] == []
+
+
+def test_a_profile_still_speaks_when_the_live_policy_cannot_be_read():
+    card = program_brief.build(None, handle="vimeo")
+    assert card["status"] == "profile_only"
+    assert "could not be read" in card["message"]
+    assert _item(card, "automated_scanning")["state"] == "forbidden"
+
+
+def test_a_profile_that_could_not_be_fetched_says_so_and_carries_nothing():
+    broken = {
+        "handle": "unreadable",
+        "name": "Unreadable Program",
+        "unreadable": {
+            "message": "The program's policy could not be fetched on 2026-12-18.",
+            "reason": "fetch_failed",
+        },
+        "automation": {"state": "not_stated", "quote": None, "section": None},
+        "identification": {"state": "not_stated", "quote": None, "section": None},
+        "request_rate": {"state": "not_stated", "quote": None, "section": None},
+        "testing_window": {"state": "not_stated", "quote": None, "section": None},
+        "fixed_payouts": [],
+        "eligibility_exceptions": [],
+        "asset_families": [],
+        "cross_asset_rules": [],
+        "ineligible": [],
+    }
+    card = program_brief.build(
+        "some policy text", handle="unreadable",
+        profiles={"programs": {"unreadable": broken}},
+    )
+    assert card["status"] == "unavailable"
+    assert card["reason"] == "profile_unreadable"
+    assert "could not be fetched" in card["message"]
+    assert card["items"] == []
+
+
+def test_a_handle_with_no_profile_behaves_exactly_as_before():
+    policy = _policy("basecamp")
+    with_profile = program_brief.build(policy, handle="basecamp")
+    without = program_brief.build(policy)
+    assert without["profile"] is None
+    assert without["gate"]["decided_by"] == "rules"
+    assert with_profile["gate"]["status"] == "blocked"
+    assert without["gate"]["status"] == "allowed"
+
+
+def test_the_panel_says_when_a_verdict_came_from_the_profile():
+    js = (ROOT / "static" / "js" / "arsenal-client.js").read_text(encoding="utf-8")
+    assert "Program profile: " in js
+    assert "This verdict comes from the program profile" in js
+    assert "Fixed payouts this program names" in js
+    assert "Grey areas this program explicitly allows" in js
+    assert "Asset families" in js
+    assert "Rules that cross assets" in js
+    css = (ROOT / "static" / "css" / "style.css").read_text(encoding="utf-8")
+    assert ".h1-profile-row" in css

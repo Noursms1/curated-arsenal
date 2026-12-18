@@ -134,13 +134,19 @@ def test_a_scan_runs_when_the_program_permits_it(client, auth, monkeypatch):
 
 
 def test_a_scan_is_refused_when_the_policy_could_not_be_read(client, auth, monkeypatch):
+    """No policy text and no profile: nothing can be checked, so nothing runs.
+
+    The handle here is one nobody has profiled. A program with a profile is a
+    different case: the profile carries the policy as published, so the check can
+    still be made, and tests/test_program_profiles.py covers it.
+    """
     from app import runner
 
-    _patch(monkeypatch, _scope(None))
+    _patch(monkeypatch, _scope(None, handle="unprofiled"))
     monkeypatch.setattr(runner, "run_tool", _ok_run)
     response = client.post(
         "/api/run_tool/crtsh",
-        json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
+        json={"program": "unprofiled", "scope_mode": "program", "args": ["www.vimeo.com"]},
         headers=dict(auth, **H1),
     )
     assert response.status_code == 403
@@ -181,7 +187,11 @@ def test_the_scope_lookup_carries_the_policy_text(monkeypatch):
 
 # ------------------------------------------------- the panel shows the verdict
 def test_the_panel_verdict_and_the_run_gate_agree(client, auth, monkeypatch):
-    """One decision, shown before the run and enforced during it."""
+    """One decision, shown before the run and enforced during it.
+
+    On a handle with no profile, so this is the keyword reading in both places.
+    The profile case is tested on its own in tests/test_program_profiles.py.
+    """
     from app import runner
 
     for policy, expected_status, expected_http in (
@@ -192,25 +202,25 @@ def test_the_panel_verdict_and_the_run_gate_agree(client, auth, monkeypatch):
         hackerone_api.CACHE.clear()
         monkeypatch.setattr(
             hackerone_api, "fetch_program_detail", lambda h, u, t, **k: {
-                "handle": "vimeo", "assets": [], "exclusions": [],
+                "handle": "unprofiled", "assets": [], "exclusions": [],
                 "policy": policy, "policy_truncated": False,
                 "details_available": True, "details_error": None, "details_status": 200,
                 "details_source": "program", "details_response_keys": [],
                 "rules": program_rules.check(
-                    policy, [], program_rules.CLASS_AUTOMATED
+                    policy, [], program_rules.CLASS_AUTOMATED, handle="unprofiled"
                 ),
             }
         )
-        shown = client.get("/api/hackerone/programs/vimeo/scope", headers=dict(auth, **H1))
+        shown = client.get("/api/hackerone/programs/unprofiled/scope", headers=dict(auth, **H1))
         assert shown.status_code == 200
         verdict = shown.get_json()["result"]["rules"]["status"]
         assert verdict == expected_status
 
-        _patch(monkeypatch, _scope(policy))
+        _patch(monkeypatch, _scope(policy, handle="unprofiled"))
         monkeypatch.setattr(runner, "run_tool", _ok_run)
         run = client.post(
             "/api/run_tool/crtsh",
-            json={"program": "vimeo", "scope_mode": "program", "args": ["www.vimeo.com"]},
+            json={"program": "unprofiled", "scope_mode": "program", "args": ["www.vimeo.com"]},
             headers=dict(auth, **H1),
         )
         assert run.status_code == expected_http, (policy, run.get_data(as_text=True))
@@ -229,7 +239,7 @@ def test_the_scope_view_reports_the_verdict_from_the_same_check():
     assert "Automated scanning is allowed by this" in js
     assert "Could not check this program" in js
     page = Path("engine/hackerone_api.py").read_text(encoding="utf-8")
-    assert "_rules_verdict(policy_text, assets)" in page
+    assert "_rules_verdict(policy_text, assets, handle)" in page
 
 
 # ------------------------------------- a scope sentence is not report-only

@@ -524,6 +524,7 @@ class EngagementStore:
             getattr(scope, "policy", None),
             getattr(scope, "instructions", None),
             tool_class,
+            handle=getattr(scope, "program", None),
         )
         if rules["status"] == "blocked":
             raise ScopeDenied("program_rule_forbidden", rules["message"])

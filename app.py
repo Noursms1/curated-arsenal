@@ -740,10 +740,12 @@ def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
 
     if scope is None:
         return None
+    handle = getattr(scope, "program", None)
     verdict = program_rules.check(
         getattr(scope, "policy", None),
         getattr(scope, "instructions", None),
         program_rules.CLASS_AUTOMATED,
+        handle=handle,
     )
     sentence = None
     if verdict.get("matches"):
@@ -755,7 +757,7 @@ def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
         from engine import program_brief
 
         try:
-            card = program_brief.build(getattr(scope, "policy", None))
+            card = program_brief.build(getattr(scope, "policy", None), handle=handle)
         except Exception:  # noqa: BLE001 - the panel must not fail on a card
             card = {}
         for item in card.get("items") or []:
@@ -767,6 +769,9 @@ def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
         "message": verdict.get("message"),
         "sentence": sentence,
         "requirement": requirement,
+        "decided_by": verdict.get("decided_by") or "rules",
+        "profile": verdict.get("profile"),
+        "profile_state": verdict.get("profile_state"),
     }
 
 

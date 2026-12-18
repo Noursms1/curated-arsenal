@@ -44,6 +44,15 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   not address reads "not stated", and a policy that could not be read says so
   instead of showing a clean card. Patterns live in `config/program_brief.json`.
   The card reports; it never grants permission
+- A program profile for the programs whose policy one set of patterns misreads:
+  `config/program_profiles.json` holds a reading of each one with the quote for
+  every field - automation posture, required identification, request rate,
+  testing window, fixed-payout categories and amounts, the grey areas the
+  program explicitly allows, asset families and the rules that cross them, and
+  the ineligible classes. The card shows each field with its quote and the
+  section it came from, the run gate consults the profile before the generic
+  rules, and a profile quote that no longer appears in the live policy marks the
+  profile stale instead of quietly standing in for a policy that changed
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 - A public request-access form and an admin view for the owner: a request is
   recorded and issues nothing, an approval creates a caller and shows its key

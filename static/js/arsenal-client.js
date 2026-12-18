@@ -818,22 +818,31 @@
             const phrase = entry.phrase
                 ? '<p class="h1-hint">Matched: "' + esc(entry.phrase) + '"</p>'
                 : "";
+            // Every line says which part of the policy it came from. A profile
+            // field carries its own section, so the reader can go and check it.
+            const where = entry.section
+                ? 'In "' + esc(entry.section) + '".'
+                : "In the " + esc(entry.source || "policy") + ".";
             return (
                 phrase +
                 '<p class="h1-quote">"' + esc(entry.quote) + '"</p>' +
-                '<p class="h1-hint">In the ' + esc(entry.source || "policy") + ".</p>"
+                '<p class="h1-hint">' + where + "</p>"
             );
         };
 
         const briefLine = function (item) {
             const label = esc(item.label || "");
+            // A field the policy does not state keeps the note that says what the
+            // policy does say instead, so "not stated" is never a bare blank.
+            const note = item.note ? '<p class="h1-hint">' + esc(item.note) + "</p>" : "";
             if (!item.quotes || !item.quotes.length) {
                 return (
                     '<p class="h1-brief-line h1-brief-none">' +
                     label +
                     ": " +
                     esc(item.headline || "not stated") +
-                    "</p>"
+                    "</p>" +
+                    note
                 );
             }
             return (
@@ -848,6 +857,35 @@
                 esc(item.headline || "") +
                 "</summary>" +
                 item.quotes.map(briefQuote).join("") +
+                note +
+                "</details>"
+            );
+        };
+
+        /* A profile field the generic card had no place for: a fixed payout, an
+         * eligibility exception, an asset family or a rule that crosses assets.
+         * Each one carries its own quote and section. */
+        const profileQuote = function (quote, section) {
+            if (!quote) {
+                return "";
+            }
+            return (
+                '<p class="h1-quote">"' + esc(quote) + '"</p>' +
+                '<p class="h1-hint">' +
+                (section ? 'In "' + esc(section) + '".' : "In the policy.") +
+                "</p>"
+            );
+        };
+
+        const profileBlock = function (title, rows) {
+            if (!rows || !rows.length) {
+                return "";
+            }
+            return (
+                '<details class="h1-brief-line h1-profile"><summary>' +
+                esc(title) +
+                " (" + rows.length + ")</summary>" +
+                rows.join("") +
                 "</details>"
             );
         };
@@ -890,6 +928,25 @@
                 parts.push(briefLine(item));
             });
 
+            const profile = brief.profile || null;
+            if (profile && profile.name) {
+                const read = profile.fetched_at
+                    ? "read " + esc(String(profile.fetched_at).slice(0, 10))
+                    : "read earlier";
+                parts.push(
+                    '<p class="h1-brief-sub">Program profile: ' +
+                        esc(profile.name) +
+                        (profile.handle ? " (" + esc(profile.handle) + ")" : "") +
+                        ", " + read + "</p>"
+                );
+                (profile.notes || []).forEach(function (note) {
+                    parts.push('<p class="h1-hint">' + esc(note) + "</p>");
+                });
+            }
+            if (brief.profile_stale) {
+                parts.push('<p class="h1-brief-out">! ' + esc(brief.profile_stale) + "</p>");
+            }
+
             const gate = brief.gate || null;
             const automated =
                 items.filter(function (item) {
@@ -910,13 +967,119 @@
                             '"</p>'
                     );
                 }
+                if (gate.decided_by === "profile") {
+                    parts.push(
+                        '<p class="h1-hint">This verdict comes from the program profile, not the ' +
+                            "generic keyword rules" +
+                            (gate.overridden && gate.overridden.length
+                                ? " (which would have said otherwise: " +
+                                  esc(gate.overridden.map(function (m) {
+                                      return m.category || m.id || "a match";
+                                  }).join(", ")) +
+                                  ")"
+                                : "") +
+                            ".</p>"
+                    );
+                }
             } else if (gate && gate.status === "allowed") {
-                parts.push(
-                    '<p class="h1-hint">This app\'s own rule check found nothing in this ' +
-                        "policy that refuses a run. That is the app's check, not the " +
-                        "program's permission.</p>"
-                );
+                if (gate.decided_by === "profile") {
+                    parts.push(
+                        '<p class="h1-hint">This verdict comes from the program profile' +
+                            (gate.needs_validation
+                                ? ", and the profile says automated findings have to be validated before they are reported"
+                                : "") +
+                            ".</p>"
+                    );
+                } else {
+                    parts.push(
+                        '<p class="h1-hint">This app\'s own rule check found nothing in this ' +
+                            "policy that refuses a run. That is the app's check, not the " +
+                            "program's permission.</p>"
+                    );
+                }
             }
+
+            // A profile resolves the differences one generic reading cannot see:
+            // flat payouts, the grey areas the program explicitly allows, the
+            // asset family, and the rules that cross assets.
+            const payouts = brief.fixed_payouts || [];
+            parts.push(
+                profileBlock(
+                    "Fixed payouts this program names",
+                    payouts.map(function (entry) {
+                        const amount =
+                            entry.amount_usd != null
+                                ? "$" + esc(String(entry.amount_usd)) + (entry.cap ? " cap" : " fixed")
+                                : "";
+                        return (
+                            '<div class="h1-profile-row"><p class="h1-brief-line h1-brief-none">' +
+                            esc(entry.category || "") +
+                            (amount ? " — " + amount : "") +
+                            "</p>" +
+                            (entry.conditions || [])
+                                .map(function (condition) {
+                                    return '<p class="h1-hint">' + esc(condition) + "</p>";
+                                })
+                                .join("") +
+                            profileQuote(entry.quote, entry.section) +
+                            "</div>"
+                        );
+                    })
+                )
+            );
+
+            const exceptions = brief.eligibility_exceptions || [];
+            parts.push(
+                profileBlock(
+                    "Grey areas this program explicitly allows",
+                    exceptions.map(function (entry) {
+                        return (
+                            '<div class="h1-profile-row"><p class="h1-brief-line h1-brief-none">' +
+                            esc(entry.case || "") +
+                            "</p>" +
+                            profileQuote(entry.quote, entry.section) +
+                            "</div>"
+                        );
+                    })
+                )
+            );
+
+            const families = brief.asset_families || [];
+            parts.push(
+                profileBlock(
+                    "Asset families",
+                    families.map(function (entry) {
+                        return (
+                            '<div class="h1-profile-row"><p class="h1-brief-line h1-brief-none">' +
+                            esc(entry.name || "") +
+                            "</p>" +
+                            (entry.assets || [])
+                                .map(function (asset) {
+                                    return '<p class="h1-hint"><code>' + esc(asset) + "</code></p>";
+                                })
+                                .join("") +
+                            profileQuote(entry.quote, entry.section) +
+                            "</div>"
+                        );
+                    })
+                )
+            );
+
+            const crossRules = brief.cross_asset_rules || [];
+            parts.push(
+                profileBlock(
+                    "Rules that cross assets",
+                    crossRules.map(function (entry) {
+                        return (
+                            '<div class="h1-profile-row"><p class="h1-brief-line h1-brief-none">' +
+                            esc(entry.rule || "") +
+                            "</p>" +
+                            profileQuote(entry.quote, entry.section) +
+                            "</div>"
+                        );
+                    })
+                )
+            );
 
             const classes = brief.finding_classes || [];
             if (classes.length) {

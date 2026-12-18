@@ -89,14 +89,100 @@ def check(
     instructions: Optional[List[str]] = None,
     tool: str = CLASS_AUTOMATED,
     rules: Optional[Dict[str, Any]] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    handle: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Whether this class of tool may run under these rules.
 
     Returns status "allowed", "blocked" or "unknown". "unknown" means there was
     no rule text to check at all, which is not the same as a program with no
     restrictions and must never be reported as one.
+
+    A program profile is consulted first and wins: it is one program read
+    properly, with a quote per field, so it beats a keyword rule written for
+    every program at once. When the profile is silent about automation, or there
+    is none, the patterns in config/program_rules.json decide exactly as before.
+    The generic matches are still returned beside a profile decision, so an
+    override can be seen rather than guessed at.
     """
     rules = rules or load_rules()
+    from . import program_profiles
+
+    if profile is None and handle:
+        profile = program_profiles.get_profile(handle)
+
+    # A profile decides only while the live policy still carries the sentence it
+    # was built from. When the program has rewritten its policy, the profile is a
+    # stale reading and the keyword rules take over again rather than an old
+    # decision quietly standing in for a new policy.
+    stale = program_profiles.drift(profile, policy)
+    generic = _generic_check(policy, instructions, tool, rules)
+    if stale:
+        generic.update(
+            decided_by="rules",
+            profile=(profile or {}).get("handle"),
+            profile_stale=stale,
+        )
+        return generic
+    if profile is None or tool != CLASS_AUTOMATED:
+        generic["decided_by"] = "rules"
+        return generic
+
+    verdict = program_profiles.automation_verdict(profile)
+    if verdict is None:
+        # The profile has no automation posture (or says the policy is silent),
+        # so the patterns are the only reading there is. Say so rather than
+        # presenting a keyword hit as the program's own settled rule.
+        generic["decided_by"] = "rules"
+        generic["profile_silent"] = True
+        generic["profile"] = profile.get("handle")
+        return generic
+
+    decided: Dict[str, Any] = {
+        "status": verdict["status"],
+        "reason": verdict["reason"],
+        "message": verdict.get("message"),
+        "matches": [
+            {
+                "id": verdict.get("rule_id"),
+                "category": verdict.get("reason"),
+                "phrase": None,
+                "sentence": verdict.get("quote"),
+                "section": verdict.get("section"),
+                "source": "profile",
+            }
+        ]
+        if verdict.get("quote")
+        else [],
+        "tool_class": tool,
+        "decided_by": "profile",
+        "profile": profile.get("handle"),
+        "profile_state": verdict.get("state"),
+        "needs_validation": bool(verdict.get("needs_validation")),
+        "requirement": verdict.get("quote") if verdict.get("needs_validation") else None,
+        "generic_status": generic["status"],
+        "generic_matches": generic["matches"],
+        # What the generic rules would have done, kept so an override is visible.
+        "overridden": [
+            {
+                "id": match.get("id"),
+                "category": match.get("category"),
+                "phrase": match.get("phrase"),
+                "sentence": match.get("sentence"),
+            }
+            for match in generic["matches"]
+        ],
+    }
+    return decided
+
+
+def _generic_check(
+    policy: Optional[str],
+    instructions: Optional[List[str]],
+    tool: str,
+    rules: Dict[str, Any],
+) -> Dict[str, Any]:
+    """The keyword reading of the policy, on its own."""
     texts: List[tuple] = []
     if policy and policy.strip():
         texts.append(("policy", policy))

@@ -26,6 +26,13 @@ Three rules hold everywhere in this module:
 * If the policy could not be read, the card says that and carries no lines at
   all. An unread policy is never rendered as a clean one.
 
+A program that has a profile (config/program_profiles.json, engine/program_profiles)
+is read from that profile field by field, because one set of keyword patterns
+cannot know that SpaceXSI pays a flat $500 for four named categories, that its
+"Eligible Issues" section resolves three grey areas in the researcher's favour,
+or that the Cursor Family of assets has its own rules. The profile wins wherever
+it speaks; the patterns still answer for every field it does not cover.
+
 Patterns live in config/program_brief.json, next to config/program_rules.json,
 so a wrong match is a one-line edit. A phrase is literal words (any run of
 spaces matches any run of whitespace) unless it starts with "re:", in which case
@@ -42,7 +49,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import program_rules
+from . import program_profiles, program_rules
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATTERNS_FILE = os.path.join(BASE_DIR, "config", "program_brief.json")
@@ -327,6 +334,157 @@ def _gate(verdict: Dict[str, Any]) -> Dict[str, Any]:
         "phrase": first.get("phrase"),
         "quote": first.get("sentence"),
         "source": first.get("source"),
+        "section": first.get("section"),
+        # Which reading decided it: this program's profile, or the generic
+        # keyword rules. The card says so, because they are different claims.
+        "decided_by": verdict.get("decided_by") or "rules",
+        "profile": verdict.get("profile"),
+        "profile_state": verdict.get("profile_state"),
+        "needs_validation": bool(verdict.get("needs_validation")),
+        "overridden": list(verdict.get("overridden") or []),
+    }
+
+
+PROFILE_SOURCE = "the program profile"
+
+
+def _plain(text: Optional[str]) -> Optional[str]:
+    """A profile quote as the card shows it: markdown emphasis removed.
+
+    The quote is still the policy's own words; only the asterisks that mark
+    emphasis in the published text go, because the card prints it as plain text.
+    """
+    if text is None:
+        return None
+    return text.replace("**", "")
+
+
+def _profile_item(
+    section_id: str,
+    entry: Optional[Dict[str, Any]],
+    *,
+    prominent: bool = False,
+    label: Optional[str] = None,
+    quotes: Optional[List[Dict[str, Any]]] = None,
+) -> Optional[Dict[str, Any]]:
+    """One card line built from a profile field instead of a keyword match.
+
+    The quote and the section travel with the field, so the card shows the
+    program's own words and where in the policy they are. A field the policy does
+    not state keeps its note, which says what the policy does say instead.
+    """
+    if entry is None and not quotes:
+        return None
+    item: Dict[str, Any] = {
+        "id": section_id,
+        "label": label or LABELS.get(section_id, section_id),
+        "prominent": prominent,
+        "state": "not_stated",
+        "headline": HEADLINES["not_stated"],
+        "phrase": None,
+        "quote": None,
+        "source": PROFILE_SOURCE,
+        "section": None,
+        "quotes": [],
+        "open": False,
+        "from_profile": True,
+    }
+    if quotes:
+        item.update(
+            state="stated",
+            headline=HEADLINES["stated"],
+            quote=_plain(quotes[0].get("quote")),
+            section=quotes[0].get("section"),
+            quotes=[
+                {
+                    "phrase": None,
+                    "quote": _plain(quote.get("quote")),
+                    "source": PROFILE_SOURCE,
+                    "section": quote.get("section"),
+                }
+                for quote in quotes
+            ],
+            open=True,
+        )
+        return item
+    entry = entry or {}
+    state = str(entry.get("state") or "").strip().lower()
+    if state == "not_stated" or not entry.get("quote"):
+        item["note"] = entry.get("note")
+        return item
+    quote = _plain(entry.get("quote"))
+    item.update(
+        state=state if state in ("allowed", "forbidden", "needs_validation") else "stated",
+        headline=HEADLINES.get(state if state in HEADLINES else "stated"),
+        quote=quote,
+        section=entry.get("section"),
+        quotes=[
+            {
+                "phrase": None,
+                "quote": quote,
+                "source": PROFILE_SOURCE,
+                "section": entry.get("section"),
+            }
+        ],
+        open=prominent or state in ("allowed", "forbidden", "needs_validation")
+        or len(quote) <= 180,
+    )
+    if entry.get("note"):
+        item["note"] = entry.get("note")
+    if entry.get("value"):
+        item["value"] = entry.get("value")
+    for extra in entry.get("extra_quotes") or []:
+        item["quotes"].append(
+            {
+                "phrase": None,
+                "quote": _plain(extra.get("quote")),
+                "source": PROFILE_SOURCE,
+                "section": extra.get("section"),
+            }
+        )
+    return item
+
+
+def _profile_sections(profile: Dict[str, Any]) -> Dict[str, Any]:
+    """The parts of a profile the generic rules have no place for."""
+    return {
+        "fixed_payouts": [
+            {
+                "category": entry.get("category"),
+                "amount_usd": entry.get("amount_usd"),
+                "cap": bool(entry.get("cap")),
+                "conditions": list(entry.get("conditions") or []),
+                "quote": _plain(entry.get("quote")),
+                "section": entry.get("section"),
+            }
+            for entry in profile.get("fixed_payouts") or []
+        ],
+        "eligibility_exceptions": [
+            {
+                "case": entry.get("case"),
+                "quote": _plain(entry.get("quote")),
+                "section": entry.get("section"),
+            }
+            for entry in profile.get("eligibility_exceptions") or []
+        ],
+        "asset_families": [
+            {
+                "name": entry.get("name"),
+                "assets": list(entry.get("assets") or []),
+                "quote": _plain(entry.get("quote")),
+                "section": entry.get("section"),
+            }
+            for entry in profile.get("asset_families") or []
+        ],
+        "cross_asset_rules": [
+            {
+                "rule": entry.get("rule"),
+                "quote": _plain(entry.get("quote")),
+                "section": entry.get("section"),
+            }
+            for entry in profile.get("cross_asset_rules") or []
+        ],
+        "payout_model": dict(profile.get("payout_model") or {}),
     }
 
 
@@ -338,6 +496,9 @@ def build(
     truncated: bool = False,
     patterns: Optional[Dict[str, Any]] = None,
     rules: Optional[Dict[str, Any]] = None,
+    handle: Optional[str] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    profiles: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """The pre-scan brief for one program, from that program's own policy text.
 
@@ -345,9 +506,26 @@ def build(
     text the card is unavailable either way; the reason differs between "the
     call failed" and "the program published none", and both say nothing about
     what is allowed.
+
+    When a program profile exists, it decides each field it covers: the profile
+    is one program read properly, with a quote per field, and the keyword
+    patterns are the reading for every program at once. The generic reading is
+    still computed and returned under `generic`, so a field the profile does not
+    cover keeps its keyword line and an override can be seen. A profile whose
+    automation line says "allowed but validate first" reaches the card as
+    exactly that, not as a bare permission.
     """
     patterns = patterns if patterns is not None else load_patterns()
+    if profile is None and handle:
+        profile = program_profiles.get_profile(handle, profiles)
     text = (policy or "").strip()
+    # A profile read on an earlier date stops applying when the live policy no
+    # longer carries the sentence it was built from. The card keeps saying the
+    # profile exists, and says it is out of date.
+    stale = program_profiles.drift(profile, text)
+    profile_header = program_profiles.describe(profile)
+    if stale:
+        profile = None
     instruction_count = len([entry for entry in (instructions or []) if str(entry or "").strip()])
 
     brief: Dict[str, Any] = {
@@ -362,66 +540,162 @@ def build(
         "asset_instruction_count": instruction_count,
         "gate": None,
         "disclaimer": DISCLAIMER,
+        "profile": profile_header,
+        "profile_stale": stale,
+        "fixed_payouts": [],
+        "eligibility_exceptions": [],
+        "asset_families": [],
+        "cross_asset_rules": [],
+        "payout_model": {},
+        "generic": None,
     }
-    if not text:
+
+    unreadable = program_profiles.unreadable_reason(profile)
+    if unreadable:
+        # The policy could not be fetched when the profile was made. Saying so is
+        # the whole answer: nothing here knows what the program allows.
+        brief.update(status="unavailable", reason="profile_unreadable", message=unreadable)
+        return brief
+
+    if not text and profile is None:
         reason = "no_policy_text" if read_ok else "policy_unavailable"
         brief.update(status="unavailable", reason=reason, message=UNAVAILABLE_MESSAGES[reason])
         return brief
 
-    verdict = program_rules.check(text, instructions, program_rules.CLASS_AUTOMATED, rules=rules)
+    verdict = program_rules.check(
+        text or None,
+        instructions,
+        program_rules.CLASS_AUTOMATED,
+        rules=rules,
+        profile=profile,
+    )
     used = _Used()
+    items: Dict[str, Dict[str, Any]] = {}
 
-    # The automation line reads the policy for both directions: a stated
-    # prohibition first, then a stated permission. A policy that states neither
-    # is "not stated", which is not the same as allowed.
-    forbidden, _ = _collect(_section(patterns, "automated_scanning_forbidden"), text, used, 1)
-    allowed: List[Dict[str, Any]] = []
-    requirement, _ = _collect(
-        _section(patterns, "automated_reporting_requirement"), text, used, 1
-    )
-    if not forbidden and not requirement:
-        allowed, _ = _collect(_section(patterns, "automated_scanning_allowed"), text, used, 1)
-    automated = _automated_item(forbidden, allowed, requirement)
+    if text:
+        # The automation line reads the policy for both directions: a stated
+        # prohibition first, then a stated permission. A policy that states
+        # neither is "not stated", which is not the same as allowed.
+        forbidden, _ = _collect(_section(patterns, "automated_scanning_forbidden"), text, used, 1)
+        allowed: List[Dict[str, Any]] = []
+        requirement, _ = _collect(
+            _section(patterns, "automated_reporting_requirement"), text, used, 1
+        )
+        if not forbidden and not requirement:
+            allowed, _ = _collect(_section(patterns, "automated_scanning_allowed"), text, used, 1)
+        items["automated_scanning"] = _automated_item(forbidden, allowed, requirement)
 
-    identification_section = _section(patterns, "required_identification")
-    identification, _ = _collect(identification_section, text, used, _limit(identification_section, 4))
-    rate_section = _section(patterns, "request_rate")
-    rate, _ = _collect(rate_section, text, used, 1)
-    window_section = _section(patterns, "testing_window")
-    window, _ = _collect(window_section, text, used, 1)
-    # The policy's own ineligible list first: it is the complete list, and
-    # keyword matching over the same text only ever finds fragments of it.
-    classes = ineligible_classes(text, used)
-    classes_section = _section(patterns, "finding_classes")
-    keyword_classes, _ = _collect(classes_section, text, used, _limit(classes_section, 6))
-    for entry in keyword_classes:
-        quote = " ".join(entry["quote"].lower().split())
-        if any(
-            quote in " ".join(existing["quote"].lower().split())
-            or " ".join(existing["quote"].lower().split()) in quote
-            for existing in classes
+        identification_section = _section(patterns, "required_identification")
+        identification, _ = _collect(
+            identification_section, text, used, _limit(identification_section, 4)
+        )
+        rate_section = _section(patterns, "request_rate")
+        rate, _ = _collect(rate_section, text, used, 1)
+        window_section = _section(patterns, "testing_window")
+        window, _ = _collect(window_section, text, used, 1)
+        items["request_rate"] = _item("request_rate", rate)
+        items["testing_window"] = _item("testing_window", window)
+        items["required_identification"] = _item(
+            "required_identification", identification, prominent=True
+        )
+
+        # The policy's own ineligible list first: it is the complete list, and
+        # keyword matching over the same text only ever finds fragments of it.
+        classes = ineligible_classes(text, used)
+        classes_section = _section(patterns, "finding_classes")
+        keyword_classes, _ = _collect(classes_section, text, used, _limit(classes_section, 6))
+        for entry in keyword_classes:
+            quote = " ".join(entry["quote"].lower().split())
+            if any(
+                quote in " ".join(existing["quote"].lower().split())
+                or " ".join(existing["quote"].lower().split()) in quote
+                for existing in classes
+            ):
+                continue
+            classes.append(entry)
+        brief["finding_classes"] = classes
+
+        others_section = _section(patterns, "other_requirements")
+        legal_section = _section(patterns, "legal")
+        others, overflow = _collect(
+            others_section,
+            text,
+            used,
+            _limit(others_section, 6),
+            avoid=legal_spans(patterns, text),
+            avoid_phrases=[str(p).lower() for p in (legal_section.get("phrases") or [])],
+        )
+        brief["other_requirements"] = others
+        brief["requirement_overflow"] = overflow
+    else:
+        # No live text this time, but a profile exists: the fields below are the
+        # policy as it was published when the profile was made.
+        for section_id in ("automated_scanning", "request_rate", "testing_window"):
+            items[section_id] = _item(section_id, [])
+        items["required_identification"] = _item("required_identification", [], prominent=True)
+        source = (profile.get("source") or {}) if profile else {}
+        brief.update(
+            status="profile_only",
+            reason="policy_unavailable",
+            message=(
+                "This program's live policy could not be read. The fields below come from the "
+                "profile of the policy as published on %s, not from a fresh read."
+                % (source.get("fetched_at") or "an earlier date")
+            ),
+        )
+
+    if profile is not None:
+        automation = program_profiles.field_of(profile, "automation")
+        automation_item = _profile_item("automated_scanning", automation)
+        if automation_item is not None:
+            items["automated_scanning"] = automation_item
+
+        for section_id, field_name in (
+            ("request_rate", "request_rate"),
+            ("testing_window", "testing_window"),
         ):
-            continue
-        classes.append(entry)
-    others_section = _section(patterns, "other_requirements")
-    legal_section = _section(patterns, "legal")
-    others, overflow = _collect(
-        others_section,
-        text,
-        used,
-        _limit(others_section, 6),
-        avoid=legal_spans(patterns, text),
-        avoid_phrases=[str(p).lower() for p in (legal_section.get("phrases") or [])],
-    )
+            entry = program_profiles.field_of(profile, field_name)
+            item = _profile_item(section_id, entry)
+            if item is not None:
+                items[section_id] = item
+
+        identification_entries = program_profiles.identification_entries(profile)
+        stated = [entry for entry in identification_entries if program_profiles.is_stated(entry)]
+        if stated:
+            items["required_identification"] = _profile_item(
+                "required_identification", None, prominent=True, quotes=stated
+            )
+        elif identification_entries:
+            items["required_identification"] = _profile_item(
+                "required_identification", identification_entries[0], prominent=True
+            )
+
+        ineligible = [
+            {
+                "phrase": None,
+                "quote": _plain(entry.get("quote")),
+                "source": PROFILE_SOURCE,
+                "section": entry.get("section"),
+            }
+            for entry in profile.get("ineligible") or []
+            if entry.get("quote")
+        ]
+        if ineligible:
+            brief["finding_classes"] = ineligible
+
+        brief.update(_profile_sections(profile))
 
     brief["items"] = [
-        automated,
-        _item("request_rate", rate),
-        _item("testing_window", window),
-        _item("required_identification", identification, prominent=True),
+        items["automated_scanning"],
+        items["request_rate"],
+        items["testing_window"],
+        items["required_identification"],
     ]
-    brief["finding_classes"] = classes
-    brief["other_requirements"] = others
-    brief["requirement_overflow"] = overflow
     brief["gate"] = _gate(verdict)
+    if text:
+        brief["generic"] = {
+            "decided_by": verdict.get("decided_by"),
+            "status": verdict.get("generic_status"),
+            "matches": verdict.get("generic_matches") or [],
+        }
     return brief

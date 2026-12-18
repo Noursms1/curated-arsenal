@@ -580,13 +580,21 @@ def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
     return result
 
 
-def _rules_verdict(policy_text: Optional[str], assets: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _rules_verdict(
+    policy_text: Optional[str],
+    assets: List[Dict[str, Any]],
+    handle: Optional[str] = None,
+) -> Dict[str, Any]:
     from . import program_rules
 
     instructions = [
         str(asset.get("instruction")) for asset in assets if asset.get("instruction")
     ]
-    return program_rules.check(policy_text, instructions, program_rules.CLASS_AUTOMATED)
+    # The handle lets a program profile decide, which is the same reading the run
+    # gate uses, so the card and a refusal cannot disagree about this program.
+    return program_rules.check(
+        policy_text, instructions, program_rules.CLASS_AUTOMATED, handle=handle
+    )
 
 
 def _brief(
@@ -595,6 +603,7 @@ def _brief(
     *,
     read_ok: bool,
     truncated: bool,
+    handle: Optional[str] = None,
 ) -> Dict[str, Any]:
     """The pre-scan card: what the policy says, quoted, plus this app's own verdict.
 
@@ -607,7 +616,11 @@ def _brief(
         str(asset.get("instruction")) for asset in assets if asset.get("instruction")
     ]
     return program_brief.build(
-        policy_text, instructions, read_ok=read_ok, truncated=truncated
+        policy_text,
+        instructions,
+        read_ok=read_ok,
+        truncated=truncated,
+        handle=handle or None,
     )
 
 
@@ -751,7 +764,7 @@ def fetch_program_detail(
         "policy_truncated": policy_truncated,
         # The same check the run-time gate performs, so the panel can never say
         # allowed and the run then refuse.
-        "rules": _rules_verdict(policy_text, assets),
+        "rules": _rules_verdict(policy_text, assets, handle),
         # The reading aid shown before anything runs: every line quoted from this
         # same policy, with "not stated" wherever the policy is silent.
         "brief": _brief(
@@ -759,6 +772,7 @@ def fetch_program_detail(
             assets,
             read_ok=details_available is not False,
             truncated=policy_truncated,
+            handle=program.get("handle") or handle,
         ),
         "details_available": details_available,
         "details_error": details_error,
