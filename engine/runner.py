@@ -20,6 +20,7 @@ decides which targets are worth reaching. See docs/SECURITY.md.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -280,11 +281,34 @@ def prepare_header_bootstrap(
 
 
 def _truncate(text: str) -> tuple:
+    """Cap a tool's output without turning it into a payload that reads as clean.
+
+    A byte cut in the middle of a JSON object leaves text that parses to
+    nothing, and a payload that parses to nothing reaches the findings adapter
+    as no findings: a tool that dumped everything it saw then reads as a tool
+    that found nothing. So a JSON payload is replaced, whole, by an object that
+    says it was cut, how much there was and how much was kept. Prose keeps its
+    cut and gains a marker that states both numbers.
+    """
     encoded = text.encode("utf-8", errors="replace")
     if len(encoded) <= MAX_OUTPUT_BYTES:
         return text, False
     clipped = encoded[:MAX_OUTPUT_BYTES].decode("utf-8", errors="ignore")
-    return clipped + "\n[output truncated]", True
+    if text.lstrip()[:1] in ("{", "["):
+        payload = {
+            "status": "not_checked",
+            "truncated": True,
+            "error": ("The tool printed %d bytes and the runner keeps %d, so the output was "
+                      "cut. Nothing it printed is a complete result."
+                      % (len(encoded), MAX_OUTPUT_BYTES)),
+            "bytes_printed": len(encoded),
+            "bytes_kept": len(clipped.encode("utf-8")),
+            "lines_printed": text.count("\n") + 1,
+            "partial_output": clipped,
+        }
+        return json.dumps(payload, ensure_ascii=False), True
+    return (clipped + "\n[output truncated: %d of %d bytes kept]"
+            % (MAX_OUTPUT_BYTES, len(encoded))), True
 
 
 def _redact(text: str, script_path: str) -> str:
@@ -393,4 +417,8 @@ def run_tool(
         )
     elif completed.returncode != 0:
         result.update(status="error", error_code="tool_failed")
+    if (out_cut or err_cut) and result["status"] == "ok":
+        # Some of what the tool said was dropped, so the run is not whole.
+        result["status"] = "partial"
+        result["truncated"] = True
     return result

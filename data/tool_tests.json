@@ -18,9 +18,10 @@
   },
   "advanced_scanner": {
    "argv": [
-    "example.com"
+    "{host}"
    ],
-   "stdin": ""
+   "stdin": "",
+   "reason": "host recon against the loopback target; it opens raw sockets, so the dead proxy does not contain it and the target must be this machine"
   },
   "android_manifest_audit": {
    "argv": [
@@ -583,7 +584,8 @@
   },
   "port_scanner_v41_final": {
    "argv": [],
-   "stdin": "example.com\n"
+   "stdin": "127.0.0.1\n",
+   "reason": "raw-socket port scan of the loopback target; the proxy does not contain raw sockets, so the target must be this machine"
   },
   "pwd_strength_analyzer": {
    "argv": [

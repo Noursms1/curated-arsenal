@@ -128,17 +128,23 @@ def perform_self_test():
     test_results = {"tests_passed": 0, "tests_failed": 0, "details": []}
     # Test 1: mask_key
     try:
-        assert mask_key("ABCDEFGHIJKL1234567890") == "ABCD************7890"
+        # A 20-character key: 4 shown, 12 masked, 4 shown. The sample used to be
+        # 22 characters, so the expected string was two stars short and the test
+        # failed against a mask_key that was right.
+        assert mask_key("ABCDEFGHIJKL12345678") == "ABCD************5678"
         test_results["tests_passed"] += 1
         test_results["details"].append({"test": "mask_key", "status": "pass"})
     except AssertionError:
         test_results["tests_failed"] += 1
         test_results["details"].append({"test": "mask_key", "status": "fail"})
     # Test 2: regex detection
-    sample = "My AWS key is AKIA1234567890ABCD"
+    # AKIA followed by the 16 characters a real access key id carries. The old
+    # sample had 14, so the pattern could not match it and the test reported the
+    # detector broken.
+    sample = "My AWS key is AKIA1234567890ABCDEF"
     matches = [m.group(0) for p in KEY_PATTERNS for m in p.finditer(sample)]
     try:
-        assert "AKIA1234567890ABCD" in matches
+        assert "AKIA1234567890ABCDEF" in matches
         test_results["tests_passed"] += 1
         test_results["details"].append({"test": "regex_detection", "status": "pass"})
     except AssertionError:
