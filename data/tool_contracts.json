@@ -3620,7 +3620,7 @@
   },
   "macro_extraction_v533": {
    "adapter": {
-    "entries_lost": 1,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -3631,8 +3631,8 @@
    },
    "does": "Extracts VBA macros from an Office document and can submit the hash to VirusTotal.",
    "emits": {
-    "diagnostics_read": 0,
-    "entries_emitted": 1,
+    "diagnostics_read": 2,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -3643,7 +3643,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 8: every finding was a sentence ('No VBA macros detected', 'Extracted 2 macro(s)', 'Target path is not a file'), so a document with an auto-running macro and a clean one produced the same report. A macro that uses AutoOpen with a shell or download call is a high finding now with the indicators as evidence; the extraction states and the VirusTotal refusal are diagnostics; a missing file is not_checked. The extracted macro source is capped with a count, since it is untrusted code and can be large. The self-test exercises the indicator list - the old one wrote an OLE header, admitted extraction would fail, and proved nothing.",
    "group": "malware_analysis",
    "id": "macro_extraction_v533",
    "inputs": [
@@ -3682,8 +3682,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 16,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 26,
+    "summary": "The check did not complete: No VBA macros detected (+1 more). That is not a finding, and it is not a clean result."
    },
    "script": "data/scripts/macro_extraction_v533.py",
    "size": {

@@ -7,6 +7,16 @@ import time
 import tempfile
 from pathlib import Path
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 try:
     import requests
 except ImportError:
@@ -114,16 +124,29 @@ def query_virustotal(file_hash: str):
         return {"error": f"Exception during VT query: {e}"}
 
 
-def build_output(target: str, status: str, findings, results):
-    output = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "findings": findings,
-        "results": results
-    }
-    print(json.dumps(output, indent=2))
+def build_output(target: str, status: str, findings, results, diagnostics=None):
+    """The report. Findings are dicts; a bare sentence is a diagnostic.
+
+    Everything this tool knew arrived as sentences - "No VBA macros detected",
+    "Extracted 2 macro(s)", "Target path is not a file" - so a document with an
+    auto-running macro and a clean one produced the same shape of report.
+    """
+    described = [item for item in (findings or []) if isinstance(item, dict)]
+    diagnostics = list(diagnostics or [])
+    for item in findings or []:
+        if not isinstance(item, dict):
+            diagnostics.append({"check": "macro", "message": str(item)})
+    payload = _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status=status,
+        findings=described,
+        results=results,
+        diagnostics=diagnostics,
+        error=(diagnostics[0]["message"] if status == "not_checked" and diagnostics else None),
+        extra={"version": VERSION},
+    )
+    print(json.dumps(payload, indent=2))
 
 
 def process_file(file_path: Path):
@@ -131,20 +154,33 @@ def process_file(file_path: Path):
     results = {}
 
     if not file_path.is_file():
-        findings.append("Target path is not a file.")
-        build_output(str(file_path), "error", findings, results)
+        build_output(str(file_path), "not_checked", [], results,
+                     [{"check": "input", "message": "target path is not a file"}])
         return
 
     sha256 = compute_sha256(file_path)
     if not sha256:
-        findings.append("Failed to compute SHA256.")
-        build_output(str(file_path), "error", findings, results)
+        build_output(str(file_path), "not_checked", [], results,
+                     [{"check": "hash", "message": "the file could not be read for hashing"}])
         return
     results["sha256"] = sha256
 
     macro_findings, macros = extract_macros(file_path)
-    findings.extend(macro_findings)
-    results["macros"] = macros
+    diagnostics = []
+    for message in macro_findings:
+        # "No VBA macros detected" and "Extracted 2 macro(s)" are states, not issues.
+        diagnostics.append({"check": "extraction", "message": message})
+    # The macro source itself is the biggest thing this tool prints, and it is
+    # code from an untrusted document. It goes in capped, with a count.
+    trimmed = []
+    for macro in macros:
+        code, note = _contract.cap_text(macro.get("code") or "", 2000)
+        trimmed.append({"filename": macro.get("filename"),
+                        "vba_filename": macro.get("vba_filename"),
+                        "stream_path": macro.get("stream_path"),
+                        "code": code, "code_note": note})
+    results["macros"] = trimmed
+    results["macro_count"] = len(macros)
 
     suspicious_indicators = []
     for macro in macros:
@@ -155,17 +191,39 @@ def process_file(file_path: Path):
                 "indicators": suspicious
             })
     if suspicious_indicators:
-        findings.append(f"Suspicious indicators found in {len(suspicious_indicators)} macro(s).")
+        for item in suspicious_indicators:
+            findings.append(_contract.finding(
+                title="Macro in %s uses %s" % (item["vba_filename"],
+                                               ", ".join(item["indicators"])),
+                severity="high",
+                kind="suspicious_macro",
+                detail="the VBA code references %s" % ", ".join(item["indicators"]),
+                checked="extracted the macro from %s and matched the indicator list"
+                        % file_path,
+                evidence_items=[_contract.evidence(
+                    "source", item["vba_filename"], ", ".join(item["indicators"]))],
+                why_it_matters="AutoOpen plus a shell or download call is how a document "
+                               "runs code the moment it is opened.",
+                remediation="Do not open it; if it is yours, remove the macro and re-issue "
+                            "the document.",
+            ))
         results["suspicious"] = suspicious_indicators
 
     vt_result = query_virustotal(sha256)
     results["virustotal"] = vt_result
+    if isinstance(vt_result, dict) and vt_result.get("error"):
+        diagnostics.append({"check": "virustotal", "message": vt_result["error"]})
 
-    build_output(str(file_path), "success", findings, results)
+    build_output(str(file_path), "completed", findings, results, diagnostics)
 
 
 def self_test():
-    """Run a simple self‑test using a temporary Office‑like file with a macro."""
+    """Offline: the detection logic, on VBA that does what a dropper does.
+
+    The old self-test wrote an OLE magic header and a comment saying extraction
+    "will likely fail", then printed whatever came out - so it could not fail and
+    proved nothing.
+    """
     sample_vba = """
     Sub AutoOpen()
         Dim x As Object
@@ -173,19 +231,28 @@ def self_test():
         x.Run "calc.exe"
     End Sub
     """
-    # Create a minimal OLE file using oletools helper (not a real Office file but sufficient for parser)
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".doc") as tmp:
-        tmp_path = Path(tmp.name)
-        # Write a dummy OLE header + macro stream (very simplified)
-        tmp.write(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")  # OLE magic
-        # The macro extraction will likely fail, but we can still test hash and flow
-    try:
-        process_file(tmp_path)
-    finally:
-        try:
-            tmp_path.unlink()
-        except Exception:
-            pass
+    indicators = analyze_macro_code(sample_vba)
+    clean = analyze_macro_code("Sub Hello()\n  MsgBox \"hi\"\nEnd Sub\n")
+    passed = ("AutoOpen" in indicators and "CreateObject" in indicators
+              and "WScript.Shell" in indicators and not clean)
+    findings = []
+    if indicators:
+        findings.append(_contract.finding(
+            title="Macro in fixture.bas uses %s" % ", ".join(indicators),
+            severity="high",
+            kind="suspicious_macro",
+            detail="the VBA code references %s" % ", ".join(indicators),
+            checked="ran the indicator list over the fixture macro",
+            evidence_items=[_contract.evidence("source", "fixture.bas",
+                                               ", ".join(indicators))],
+            why_it_matters="AutoOpen plus a shell call is how a document runs code the "
+                           "moment it is opened.",
+            remediation="Do not open it.",
+        ))
+    build_output("local fixtures",
+                 "self-test passed" if passed else "self-test failed",
+                 findings, {"indicators": indicators, "clean_indicators": clean})
+    return 0 if passed else 1
 
 
 def main():
@@ -195,11 +262,11 @@ def main():
     args = parser.parse_args()
 
     if args.self_test:
-        self_test()
-        return
+        sys.exit(self_test())
 
     if not args.target:
-        build_output("", "error", ["No target file specified."], {})
+        build_output("", "not_checked", [], {},
+                     [{"check": "input", "message": "no target file was given"}])
         return
 
     process_file(Path(args.target))
