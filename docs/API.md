@@ -364,6 +364,16 @@ speaks, and every quote in it is checked against the policy text saved in
 `data/policies/<handle>.md`, so a profile cannot drift into a claim the program
 never published.
 
+Two things a profile may not do with a sentence, because both turn a policy into
+its opposite. It may not record a permission for a sentence under a heading that
+means prohibited, disqualified, forbidden or out of scope, or under a section
+whose opening sentence declares its list prohibited. And it may not record a
+permission for automated testing from a sentence that permits something else: a
+permission is read for what it permits, so "non-automated testing is allowed",
+"not automated", "manual testing only" and a negated permission do not permit
+automated testing, and a profile that records one as a permission is read as a
+prohibition. `section_problems` reports both mistakes.
+
 Both routes answer `502` `upstream_unavailable` with reason
 `hackerone_credentials_rejected` for a refused token and `hackerone_unavailable`
 for a program the account cannot see. Neither echoes the token.

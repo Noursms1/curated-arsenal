@@ -307,8 +307,10 @@ def test_the_panel_says_when_a_verdict_came_from_the_profile():
     assert "Grey areas this program explicitly allows" in js
     assert "Asset families" in js
     assert "Rules that cross assets" in js
-    # A posture that is the last one read is labelled as such on the card.
+    # A posture that is the last one read is labelled as such on the card, and an
+    # attested posture says it once: the attestation line already dates the change.
     assert "brief.posture_note" in js
+    assert "const attestedPosture = brief.gate && brief.gate.attestation_note;" in js
     css = (ROOT / "static" / "css" / "style.css").read_text(encoding="utf-8")
     assert ".h1-profile-row" in css
 

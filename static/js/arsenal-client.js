@@ -948,10 +948,14 @@
                     parts.push('<p class="h1-hint">' + esc(note) + "</p>");
                 });
             }
+            // One line says the posture is not current. The attestation note below
+            // already says the policy changed, dates it and says the run is
+            // recorded as attested, so the stale warning would repeat it.
+            const attestedPosture = brief.gate && brief.gate.attestation_note;
             if (brief.profile_stale) {
-                // The stale line already says the posture below is the last one
-                // read, with the date, so the posture note would repeat it.
-                parts.push('<p class="h1-brief-out">! ' + esc(brief.profile_stale) + "</p>");
+                if (!attestedPosture) {
+                    parts.push('<p class="h1-brief-out">! ' + esc(brief.profile_stale) + "</p>");
+                }
             } else if (brief.posture_note) {
                 // The other way a posture is not current: the policy could not be
                 // read at all.
