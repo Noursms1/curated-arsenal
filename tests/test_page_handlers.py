@@ -54,3 +54,17 @@ def test_the_history_button_is_wired_to_something():
     page = open("templates/index.html", encoding="utf-8").read()
     assert 'onclick="loadHistory()"' in page
     assert _defined("loadHistory", _sources()), "the history button has no handler"
+
+
+def test_every_arsenal_function_a_page_calls_is_exported():
+    """The same class as the dead button: a name the page calls that nothing defines."""
+    texts = _sources()
+    client = open("static/js/arsenal-client.js", encoding="utf-8").read()
+    exported = set(re.findall(r"window\.arsenal\.([A-Za-z_$][\w$]*)\s*=", client))
+    exported |= set(re.findall(r"^\s{8}([A-Za-z_$][\w$]*):", client, re.M))
+    called = set()
+    for path in TEMPLATES:
+        text = texts.get(path, "")
+        called |= set(re.findall(r"arsenal\.([A-Za-z_$][\w$]*)\s*\(", text))
+    missing = sorted(name for name in called if name not in exported)
+    assert not missing, "a page calls arsenal.%s, which the client does not export" % missing
