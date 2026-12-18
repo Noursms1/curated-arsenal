@@ -125,12 +125,14 @@ Two changes are not per-tool and are worth naming here:
 
 All ten worst offenders are closed. One note on how to read the `read` column: it counts what the adapter kept from the run against the local inert target, and for most of the tools fixed in the second batch that target legitimately produces no finding (there is no SQL injection and no SSRF on a static page), so a `0/0` there means the tool reported nothing rather than that it lost something. What those tools now do is shown by their offline self-tests, which pin the case that used to be wrong: the reflective page that must not read as SQL injection, the identical control that must not be a signal, the input error that must not be a finding.
 
-## Open in the engine, not in a tool
+## Two engine defects this audit found, both since fixed
 
-Two things surfaced while fixing the tools belong to `engine/failures.py`, which is not this task's file:
+Both were in `engine/failures.py` and `engine/findings.py`, which are not this task's files. They were reported rather than worked around, and another agent fixed them in `404eb1b`:
 
-- **`_AUTH_MARKERS` matches the word credentials anywhere in the output.** `websecscanner` now reports two real findings and its summary still reads "Credentials are missing or were rejected", because a CORS result carries an allow_credentials field. Any tool whose findings mention credentials will be diagnosed the same way. The marker list needs to match a credential failure, not the word.
-- **`diagnostics_from_tool_output` cannot see a top-level diagnostics key.** It reads only the findings-family keys, so the only way a tool can reach the diagnostics path is to put its failures inside findings and rely on the failure-marker filter to lift them out, which is the anti-pattern these batches are removing. The tools now emit diagnostics as a list of {check, message} beside findings; nothing downstream reads it yet, and status not_checked is what carries the sentence to the summary in the meantime.
+- **`_AUTH_MARKERS` matched the word "credentials" anywhere in a tool's output.** `websecscanner` reported two real findings and its summary said "Credentials are missing or were rejected", because a CORS result carries a field named `allow_credentials`. The markers are credential failures now (401, unauthorized, an invalid or missing key), and a run that finished cleanly with findings is diagnosed from its error stream rather than from its own result body. Verified: the same run no longer carries a diagnosis at all.
+- **`diagnostics_from_tool_output` read only the findings-family keys.** A tool had to put its failures inside `findings` and rely on the failure-marker filter to lift them out, which is the anti-pattern these batches exist to remove. A top-level `diagnostics` list is read now: `access_control` shows 3 diagnostics where it showed 0, and `cloud_assets_v66` shows 9.
+
+With that in place, the shape every tool fixed in these batches emits is the whole contract: `findings` for what was observed, `diagnostics` for what could not be checked and why, `status` for whether the check ran, and a `summary` line above both.
 
 ## The whole catalogue
 

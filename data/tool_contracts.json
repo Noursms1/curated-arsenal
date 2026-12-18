@@ -22,7 +22,7 @@
    },
    "does": "Audits a smart contract for ownership and access-control gaps.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 3,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
@@ -458,7 +458,7 @@
    },
    "does": "Resolves a domain and reports the ASN, prefix and holder behind each address.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
@@ -851,7 +851,7 @@
    },
    "does": "Derives candidate S3, GCS and Azure bucket names from a domain and checks whether they are public.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 9,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
@@ -6443,12 +6443,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "credentials",
-    "diagnosis_message": "Credentials are missing or were rejected: \"why_it_matters\": \"A missing header removes a defence the browser would otherwise apply to every response.\",.",
+    "diagnosis_category": "none",
+    "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
     "stdout_lines": 81,
-    "summary": "Failed: Credentials are missing or were rejected: \"why_it_matters\": \"A missing header removes a defence the browser would otherwise apply to every response.\",."
+    "summary": "2 findings: 1 medium, 1 low."
    },
    "script": "data/scripts/websecscanner.py",
    "size": {
