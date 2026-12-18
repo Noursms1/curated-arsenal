@@ -16,6 +16,15 @@ from typing import List, Dict, Any, Optional
 import jwt  # PyJWT
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 # Global constants
 TIMEOUT = 10
 RATE_LIMIT = 0.5  # seconds between external requests
@@ -139,19 +148,78 @@ def algorithm_confusion_test(token: str, jwks_url: str) -> bool:
         return False
 
 
+def mask(secret: str) -> str:
+    """A recovered secret is still a secret when it is reported."""
+    text = str(secret or "")
+    if len(text) <= 6:
+        return text[:1] + "..."
+    return "%s...%s" % (text[:2], text[-2:])
+
+
 def build_output(target: str,
                  status: str,
                  technologies: List[str],
                  findings: List[str],
                  results: Dict[str, Any]) -> str:
-    """Construct standardized JSON output."""
+    """Construct standardized JSON output.
+
+    `findings` here is the list of verdicts the analysis produced as sentences;
+    they are turned into findings with a title, a severity and evidence, because
+    the adapter dropped the strings and a token with no signature read as nothing.
+    """
+    described = []
+    for line in findings or []:
+        text = str(line)
+        if text.startswith("Token uses 'none'"):
+            described.append(_contract.finding(
+                title="Token has no signature (alg none)",
+                severity="critical",
+                kind="jwt_none_alg",
+                detail=text,
+                checked="decoded the header of the supplied token",
+                evidence_items=[_contract.evidence("token", "header", text)],
+                why_it_matters="Anyone can edit the claims and the token still verifies, "
+                               "because there is nothing to verify.",
+                remediation="Reject alg none at the verifier and pin the expected algorithm.",
+            ))
+        elif text.startswith("Weak secret discovered"):
+            described.append(_contract.finding(
+                title="JWT signed with a guessable secret",
+                severity="high",
+                kind="jwt_weak_secret",
+                detail="the signing secret was recovered from a wordlist",
+                checked="signed guesses against the token until one verified",
+                evidence_items=[_contract.evidence("token", "secret",
+                                                   mask(results.get("brute_force_secret")))],
+                why_it_matters="With the secret anyone can mint a token for any user.",
+                remediation="Rotate the secret and use a long random one.",
+            ))
+        elif text.startswith("Algorithm confusion"):
+            described.append(_contract.finding(
+                title="Algorithm confusion accepted (RS256 token verified as HS256)",
+                severity="critical",
+                kind="jwt_alg_confusion",
+                detail=text,
+                checked="re-signed the token with HS256 using the public key as the secret",
+                evidence_items=[_contract.evidence("token", "jwks", str(target))],
+                why_it_matters="The public key is public, so it cannot also be the secret.",
+                remediation="Pin the algorithm per key and refuse a key used as an HMAC secret.",
+            ))
+        else:
+            described.append(_contract.finding(
+                title=text, severity="medium", kind="jwt", detail=text))
     output = {
         "tool": TOOL_NAME,
         "version": VERSION,
         "target": target,
         "status": status,
+        "summary": ("%s: %d finding(s) in the supplied token." % (target, len(described))
+                    if described else
+                    "%s: the token showed none of the three weaknesses this checks."
+                    % target),
         "technologies": technologies,
-        "findings": findings,
+        "findings": described,
+        "diagnostics": [],
         "results": results
     }
     return json.dumps(output, indent=2)
@@ -222,13 +290,23 @@ def self_test() -> int:
         pass
 
     # Algorithm confusion test requires external JWKS; skip in self‑test
-    print("All self‑tests passed.")
+    print(json.dumps(_contract.report(
+        tool=TOOL_NAME,
+        target="local fixtures",
+        status="self-test passed",
+        summary="Self-test passed: none-algorithm detection, HS256 verification and "
+                "brute-force each behaved.",
+        findings=[],
+        results={"none_alg": True, "hs256_verify": True, "brute_force": True},
+        diagnostics=[],
+    ), indent=2))
     return 0
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog=TOOL_NAME, description="Advanced JWT security tester.")
-    parser.add_argument("--token", required=True, help="JWT token to analyze.")
+    # Not required: --self-test has to be runnable on its own.
+    parser.add_argument("--token", help="JWT token to analyze.")
     parser.add_argument("--url", help="Target URL (for reporting purposes).")
     parser.add_argument("--wordlist", help="Path to secret wordlist for brute‑force.")
     parser.add_argument("--jwks", help="URL to JWKS endpoint for algorithm confusion test.")
@@ -238,21 +316,22 @@ def main() -> None:
     if args.self_test:
         sys.exit(self_test())
 
+    if not args.token:
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=args.url, reason="no token was supplied",
+            check="input"))
+
     try:
         output = run_analysis(args)
         print(output)
     except KeyboardInterrupt:
         sys.exit(1)
     except Exception as e:
-        err_output = build_output(
-            target=args.url or "unknown",
-            status="error",
-            technologies=[],
-            findings=[f"Unexpected error: {str(e)}"],
-            results={}
-        )
-        print(err_output, file=sys.stderr)
-        sys.exit(1)
+        # The failure used to go to stderr as a "finding", so the run looked like
+        # it had something to report.
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=args.url or "local-token",
+            reason="the analysis stopped: %s" % e, check="analysis"))
 
 
 if __name__ == "__main__":

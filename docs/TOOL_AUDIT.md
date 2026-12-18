@@ -12,7 +12,7 @@ Three passes, all reproducible:
 2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
-3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 32 findings-shaped entries were emitted across the catalogue and the adapter read 24 of them.
+3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 30 findings-shaped entries were emitted across the catalogue and the adapter read 24 of them.
 
 ## Counts
 
@@ -89,9 +89,9 @@ The rest. They work; they report in shapes nothing downstream reads. The defects
 
 | defect | tools |
 | --- | --- |
-| no findings list at all | 32 |
-| findings list the adapter cannot title | 5 |
-| findings as strings | 4 |
+| no findings list at all | 31 |
+| findings list the adapter cannot title | 4 |
+| findings as strings | 3 |
 | a label printed before the JSON | 4 |
 | a failure inside the payload | 10 |
 | a self-test standing in for a result | 10 |
@@ -115,6 +115,8 @@ The audit is the record of what was wrong; this is what is now different. Every 
 | `http_methods_tester` | batch 3: the verdict was a vulnerabilities list nested inside each method, where nothing read it; each becomes a titled finding and the per-method detail stays. The 'URL: ' label input() printed ahead of the JSON is gone (it reads stdin instead), a method that errored is a diagnostic, and a run where nothing answered is not_checked rather than a clean report. |
 | `http_security_header_scanner` | batch 3: a missing header is a titled finding (one per header) instead of an entry in a list nothing read; a request that failed is not_checked with the error in diagnostics, not a completed scan with no missing headers. |
 | `idor_test` | batch 3: the enumerated and brute-force verdicts carried only a type key, so a reachable object read as info-level noise; each is a high-severity finding with the ids it hit (capped, with a count). A failed self-test is a diagnostic, not a finding, and a run that enumerated nothing is not_checked. |
+| `jwt_forge` | batch 5: its findings were sentences the adapter dropped, so a token with no signature read as nothing; none-algorithm and algorithm confusion are critical findings now and a recovered secret a high one, with the secret masked. A crash is not_checked instead of a 'finding' printed to stderr, and --token is no longer required so --self-test can run at all. The self-test prints a JSON verdict rather than a bare line. |
+| `jwt_tester` | batch 5: findings were sentences, so a token with alg none read as nothing and 'brute-force did not recover a secret' read as a finding. The three weaknesses are findings now (none-alg and confusion critical, weak secret high with the secret masked) and a failed brute force is a diagnostic. The self-test's own verdicts moved out of findings into results with a passed/failed status, and a missing token is not_checked instead of an error object. |
 | `open_redirect_advanced_30_bypass_payload` | batch 3: findings carried parameter/payload with no title or severity; each is now a titled medium finding with the request, the Location header and the OAuth chain as evidence. Redirects are read from the Location header instead of being followed (it used to actually request the attacker host, and a malformed payload raised LocationParseError and killed the run). A payload that could not be delivered is a diagnostic, and a run where none was delivered is not_checked. Offline self-test. |
 | `port_scanner_v41_final` | batch 1: the verification spec feeds it the loopback address instead of example.com. Output shape still open. |
 | `rest_api_fuzzer_endpoint_discovery_metho` | batch 4: findings was a dict keyed by endpoint, which the adapter read as one opaque entry; each reflected field is a finding now and the dict stays under results. safe_request returned None on every error, so an unreachable host read as no endpoints: failures are recorded and listed as diagnostics, and a run where nothing answered is not_checked. A missing wordlist is not_checked with the reason instead of a status string, and a missing argument prints a JSON report instead of a bare stderr line. |
@@ -155,8 +157,8 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 | `gql_assessor` | api_security | Finds GraphQL endpoints under a base URL, then tests introspection and id-argument IDOR. | json-object | 0/0 | unbounded | runs: graphql | fix output | fixed |
 | `graphql_security_scanner_introspection_f` | api_security | Runs an introspection query against a GraphQL endpoint and reports the schema it gets bac… | json-object | 0/0 | unbounded | runs: graphql | fix output | open |
 | `jwt_decoder` | api_security | Decodes a JWT's header and claims without verifying the signature. | json-object | 0/0 | by-input | skipped | keep | open |
-| `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | prose | 0/0 | by-input | skipped | fix output | open |
-| `jwt_tester` | api_security | Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion. | json-object | 0/2 | by-input | runs: jwt | fix output | open |
+| `jwt_forge` | api_security | Re-signs and forges JWTs against a wordlist or a JWKS to test key confusion. | json-object | 0/0 | by-input | skipped | fix output | fixed |
+| `jwt_tester` | api_security | Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion. | json-object | 0/0 | by-input | runs: jwt | fix output | fixed |
 | `oauth_2_0_misconfig_tester_redirect_uri` | api_security | Tests an OAuth authorize endpoint for redirect_uri validation gaps. | nothing | 0/0 | unbounded | runs: oauth | fix output | open |
 | `android_manifest_audit` | build_audit | Reads a compiled AndroidManifest.xml out of an APK and reports exported components and in… | json-object | 0/0 | by-input | skipped | fix output | open |
 | `ios_app_plist_audit` | build_audit | Reads an IPA's Info.plist and reports ATS exceptions, URL schemes and file-sharing flags. | json-object | 0/0 | by-input | skipped | fix output | open |

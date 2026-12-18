@@ -20,6 +20,15 @@ from typing import Any, Dict, List, Optional
 
 import jwt
 import requests
+
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
 from jwt import PyJWKClient, InvalidTokenError, DecodeError, InvalidSignatureError
 
 TOOL_NAME = "jwt_tester"
@@ -233,35 +242,48 @@ def main() -> None:
 
     if args.self_test:
         output = run_self_test()
-        print(json.dumps(output, ensure_ascii=False, indent=2))
-        sys.exit(0)
+        # The self-test verdicts used to sit in findings as sentences, so a passing
+        # and a failing self-test both read as findings about a target.
+        passed = all("correctly" in f or "successfully" in f
+                     for f in output["findings"] if "Self-test" in f) and not any(
+            "failed" in f for f in output["findings"])
+        payload = _contract.report(
+            tool=TOOL_NAME,
+            target="self-test",
+            status="self-test passed" if passed else "self-test failed",
+            summary="Self-test %s: %d check(s)." % ("passed" if passed else "failed",
+                                                    len(output["findings"])),
+            findings=[],
+            results={"details": output["findings"], **output.get("results", {})},
+            diagnostics=[] if passed else [{"check": "self_test",
+                                            "message": "; ".join(output["findings"])}],
+            error=None if passed else "the self-test reported a failure",
+        )
+        _contract.emit(payload, 0 if passed else 1)
 
     # Basic validation
     if not args.token:
-        print(
-            json.dumps(
-                {
-                    "tool": TOOL_NAME,
-                    "version": VERSION,
-                    "target": args.url,
-                    "status": "error",
-                    "technologies": ["JWT"],
-                    "findings": ["No token supplied."],
-                    "results": {},
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
-        )
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool=TOOL_NAME, target=args.url, reason="no token was supplied",
+            check="input"))
 
-    findings: List[str] = []
+    findings: List[Dict[str, Any]] = []
+    diagnostics: List[Dict[str, Any]] = []
     results: Dict[str, Any] = {}
     technologies = set()
 
     # Capability 1 – None algorithm detection
     if detect_none_algorithm(args.token):
-        findings.append("Token uses insecure 'none' algorithm.")
+        findings.append(_contract.finding(
+            title="Token uses the 'none' algorithm",
+            severity="critical",
+            kind="jwt_none_alg",
+            detail="the header says alg none, so the token carries no signature",
+            checked="decoded the header of the supplied token",
+            evidence_items=[_contract.evidence("token", "header", "alg: none")],
+            why_it_matters="Anyone can edit the claims and the token still verifies.",
+            remediation="Reject alg none at the verifier.",
+        ))
         technologies.add("none")
     else:
         technologies.add("alg")
@@ -270,7 +292,16 @@ def main() -> None:
     confusion = algorithm_confusion_check(args.token, args.jwks_url)
     results["algorithm_confusion"] = confusion
     if confusion.get("success"):
-        findings.append(confusion.get("details", "Algorithm confusion detected."))
+        findings.append(_contract.finding(
+            title="Algorithm confusion accepted (RS256 token verified as HS256)",
+            severity="critical",
+            kind="jwt_alg_confusion",
+            detail=confusion.get("details", "Algorithm confusion detected."),
+            checked="re-signed the token with HS256 using the JWKS public key as the secret",
+            evidence_items=[_contract.evidence("token", "jwks", args.jwks_url or "discovered")],
+            why_it_matters="The public key is public, so it cannot also be the secret.",
+            remediation="Pin the algorithm per key.",
+        ))
         technologies.update(["HS256", "RS256"])
 
     # Capability 3 – Secret brute‑force (if dictionary supplied)
@@ -278,25 +309,42 @@ def main() -> None:
         brute = brute_force_secret(args.token, args.dict)
         results["brute_force"] = brute
         if brute.get("found"):
-            findings.append(f"Weak secret discovered: '{brute.get('secret')}'.")
+            secret = str(brute.get("secret") or "")
+            findings.append(_contract.finding(
+                title="JWT signed with a guessable secret",
+                severity="high",
+                kind="jwt_weak_secret",
+                detail="the signing secret was recovered from the supplied wordlist",
+                checked="signed each wordlist entry against the token until one verified",
+                evidence_items=[_contract.evidence(
+                    "token", "secret",
+                    "%s...%s" % (secret[:2], secret[-2:]) if len(secret) > 6 else "...")],
+                why_it_matters="With the secret anyone can mint a token for any user.",
+                remediation="Rotate the secret and use a long random one.",
+            ))
             technologies.add("HS256")
         else:
-            findings.append("Brute‑force did not recover a secret.")
+            # Not finding a secret is not a finding. It goes in diagnostics so the
+            # report does not claim a weak secret either way.
+            diagnostics.append({
+                "check": "brute force",
+                "message": "no wordlist entry verified as the secret (%s)"
+                           % brute.get("details", "no match"),
+            })
             technologies.add("HS256")
     else:
         results["brute_force"] = {"found": False, "details": "No dictionary provided."}
 
-    output = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": args.url or "unspecified",
-        "status": "completed",
-        "technologies": sorted(list(technologies)),
-        "findings": findings,
-        "results": results,
-    }
-
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    output = _contract.report(
+        tool=TOOL_NAME,
+        target=args.url or "unspecified",
+        status="completed",
+        findings=findings,
+        results=results,
+        diagnostics=diagnostics,
+        extra={"version": VERSION, "technologies": sorted(list(technologies))},
+    )
+    _contract.emit(output)
 
 
 if __name__ == "__main__":

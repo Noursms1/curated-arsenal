@@ -3296,14 +3296,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "prose"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 5: its findings were sentences the adapter dropped, so a token with no signature read as nothing; none-algorithm and algorithm confusion are critical findings now and a recovered secret a high one, with the secret masked. A crash is not_checked instead of a 'finding' printed to stderr, and --token is no longer required so --self-test can run at all. The self-test prints a JSON verdict rather than a bare line.",
    "group": "api_security",
    "id": "jwt_forge",
    "inputs": [
@@ -3374,7 +3376,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 6,
-    "stdout_lines": 1,
+    "stdout_lines": 13,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/jwt_forge.py",
@@ -3400,7 +3402,7 @@
   },
   "jwt_tester": {
    "adapter": {
-    "entries_lost": 2,
+    "entries_lost": 0,
     "needs_wrapper": false,
     "readable_as_it_stands": false
    },
@@ -3412,7 +3414,7 @@
    "does": "Checks a JWT's signing: none-algorithm acceptance, brute force, algorithm confusion.",
    "emits": {
     "diagnostics_read": 0,
-    "entries_emitted": 2,
+    "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
      "findings": "list"
@@ -3423,7 +3425,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 5: findings were sentences, so a token with alg none read as nothing and 'brute-force did not recover a secret' read as a finding. The three weaknesses are findings now (none-alg and confusion critical, weak secret high with the secret masked) and a failed brute force is a diagnostic. The self-test's own verdicts moved out of findings into results with a passed/failed status, and a missing token is not_checked instead of an error object.",
    "group": "api_security",
    "id": "jwt_tester",
    "inputs": [
@@ -3493,7 +3495,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 8,
-    "stdout_lines": 21,
+    "stdout_lines": 18,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/jwt_tester.py",
