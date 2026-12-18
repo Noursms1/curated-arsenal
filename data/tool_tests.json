@@ -22,8 +22,8 @@
    "argv": [
     "{host}"
    ],
-   "stdin": "",
-   "reason": "host recon against the loopback target; it opens raw sockets, so the dead proxy does not contain it and the target must be this machine"
+   "reason": "host recon against the loopback target; it opens raw sockets, so the dead proxy does not contain it and the target must be this machine",
+   "stdin": ""
   },
   "android_manifest_audit": {
    "argv": [
@@ -42,8 +42,9 @@
   },
   "api_key_leak_v5": {
    "argv": [
-    "--self-test"
+    "{sample}"
    ],
+   "reason": "runs on a local sample file instead of the internal self-test",
    "stdin": ""
   },
   "asn_ip_range_mapper_given_domain_find_al": {
@@ -187,8 +188,9 @@
   },
   "dns_records_enumerator_a_aaaa_mx_txt_ns": {
    "argv": [
-    "--self-test"
+    "{host}"
    ],
+   "reason": "the job against the loopback host instead of the internal self-test",
    "stdin": ""
   },
   "dns_records_v3": {
@@ -221,8 +223,9 @@
   },
   "email_breach": {
    "argv": [
-    "--self-test"
+    "test@example.com"
    ],
+   "reason": "the job, not the internal self-test; the dead proxy makes every source a diagnostic",
    "stdin": ""
   },
   "email_breach_aggregator_hibp_leakcheck_d": {
@@ -353,9 +356,9 @@
   },
   "idor_test": {
    "argv": [
-    "{target}",
-    "--self-test"
+    "{target}"
    ],
+   "reason": "the job against the inert local target instead of the internal self-test",
    "stdin": ""
   },
   "idor_test_v82": {
@@ -377,9 +380,9 @@
   },
   "integer_overflow_v62": {
    "argv": [
-    "{sol}",
-    "--self-test"
+    "{sol}"
    ],
+   "reason": "the job on a Solidity sample instead of the internal self-test",
    "stdin": ""
   },
   "ios_app_plist_audit": {
@@ -457,15 +460,17 @@
   "jwt_forge": {
    "argv": [
     "--token",
-    "{jwt}",
-    "--self-test"
+    "{jwt}"
    ],
+   "reason": "analyses a local token instead of the internal self-test",
    "stdin": ""
   },
   "jwt_tester": {
    "argv": [
-    "--self-test"
+    "--token",
+    "{jwt}"
    ],
+   "reason": "analyses a local token instead of the internal self-test",
    "stdin": ""
   },
   "leak_monitor": {
@@ -504,8 +509,14 @@
   },
   "oauth_2_0_misconfig_tester_redirect_uri": {
    "argv": [
-    "--self-test"
+    "-e",
+    "{target}",
+    "-c",
+    "client",
+    "-r",
+    "http://127.0.0.1:9/cb"
    ],
+   "reason": "the job against the inert local target instead of the internal self-test",
    "stdin": ""
   },
   "oauth_misconfig": {
@@ -590,8 +601,8 @@
   },
   "port_scanner_v41_final": {
    "argv": [],
-   "stdin": "127.0.0.1\n",
-   "reason": "raw-socket port scan of the loopback target; the proxy does not contain raw sockets, so the target must be this machine"
+   "reason": "raw-socket port scan of the loopback target; the proxy does not contain raw sockets, so the target must be this machine",
+   "stdin": "127.0.0.1\n"
   },
   "pwd_strength_analyzer": {
    "argv": [
@@ -628,8 +639,9 @@
   },
   "rest_api_fuzzer_endpoint_discovery_metho": {
    "argv": [
-    "--self-test"
+    "{target}"
    ],
+   "reason": "the job against the inert local target instead of the internal self-test",
    "stdin": ""
   },
   "s3_buckets": {
@@ -659,9 +671,9 @@
   "smart_contract_scanner_reentrancy_intege": {
    "argv": [
     "--source",
-    "{sol}",
-    "--self-test"
+    "{sol}"
    ],
+   "reason": "the job on a Solidity sample instead of the internal self-test",
    "stdin": ""
   },
   "snmp_community_tester": {
@@ -779,8 +791,9 @@
   },
   "subdomain_takeover_dangling_cname_s3_her": {
    "argv": [
-    "--self-test"
+    "{host}"
    ],
+   "reason": "the job against the loopback host instead of the internal self-test",
    "stdin": ""
   },
   "subdomain_takeover_v0": {
@@ -834,12 +847,10 @@
   },
   "tls_ssl_analyzer_cert_chain_cipher_suite": {
    "argv": [
-    "--self-test",
-    "--self-test-target",
     "{host}:{https_port}"
    ],
    "expect": "needs_network",
-   "reason": "its self-test analyses the loopback HTTPS target, whose throwaway self-signed certificate it refuses to read: verification is not weakened, so the report is three diagnostics and not_checked. It used to reach www.google.com",
+   "reason": "the job against the local port instead of the internal self-test",
    "stdin": ""
   },
   "token_allowance_checker": {
@@ -938,8 +949,12 @@
   },
   "yara_matching": {
    "argv": [
-    "--self-test"
+    "--file",
+    "{sample}",
+    "--rules-dir",
+    "."
    ],
+   "reason": "scans a local sample with the rules in the sandbox instead of the internal self-test",
    "stdin": ""
   },
   "yara_matching_v108": {

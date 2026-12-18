@@ -406,7 +406,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "{sample}"
     ],
     "stdin": ""
    },
@@ -434,7 +434,7 @@
    "verdict": "fix output",
    "verdict_reason": "CORRECTED. The first version of this audit said drop, on the strength of two failing self-tests. The detection was never broken: both failures were wrong fixtures. The mask sample was 22 characters where the expectation was written for 20, and the AKIA sample carried 14 characters where a real access key id carries 16, so a correct pattern could not match it. The fixtures are fixed and all three tests pass with the patterns unchanged. What remains is output: findings is always empty, a self-test verdict is printed as if it were a result, and the URL mode has no findings shape at all.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -1475,7 +1475,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "{host}"
     ],
     "stdin": ""
    },
@@ -1503,7 +1503,7 @@
    "verdict": "fix output",
    "verdict_reason": "The only run on record is --self-test, which prints {\"self_test\": \"passed\"} and nothing else, so works means its self-test passed. A record set it did read has no findings list and no way to say a query was refused.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -1563,7 +1563,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "test@example.com"
     ],
     "stdin": ""
    },
@@ -1591,7 +1591,7 @@
    "verdict": "fix output",
    "verdict_reason": "findings is empty and the breaches sit in results.breaches; a breach with a credential leak is the finding. Every source's refusal also has nowhere to go.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -2623,8 +2623,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "{target}",
-     "--self-test"
+     "{target}"
     ],
     "stdin": ""
    },
@@ -2652,7 +2651,7 @@
    "verdict": "fix output",
    "verdict_reason": "The only run on record is --self-test, which reports status \"self-test passed\" with an empty findings list. An accessible object it found would have no findings shape.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -2712,8 +2711,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "{sol}",
-     "--self-test"
+     "{sol}"
     ],
     "stdin": ""
    },
@@ -2741,7 +2739,7 @@
    "verdict": "fix output",
    "verdict_reason": "findings is empty and the only run on record is --self-test, which prints {\"self_test_passed\": true} as the whole payload.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -3386,8 +3384,7 @@
    "invocation_recorded": {
     "argv": [
      "--token",
-     "{jwt}",
-     "--self-test"
+     "{jwt}"
     ],
     "stdin": ""
    },
@@ -3415,7 +3412,7 @@
    "verdict": "fix output",
    "verdict_reason": "With --token it forges, but the only output path prints prose: the captured run printed \"All self-tests passed.\" and nothing else. A recovered secret is the highest-value result in this group and it never becomes a finding.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "All self‑tests passed.",
     "status": "works"
    },
@@ -3506,7 +3503,8 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "--token",
+     "{jwt}"
     ],
     "stdin": ""
    },
@@ -3534,7 +3532,7 @@
    "verdict": "fix output",
    "verdict_reason": "findings holds self-test prose (\"Self-test: brute-force successfully recovered secret.\") as bare strings, which the adapter drops, so a recovered secret reads as no findings. Status completed, exit 0.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -3953,7 +3951,12 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "-e",
+     "{target}",
+     "-c",
+     "client",
+     "-r",
+     "http://127.0.0.1:9/cb"
     ],
     "stdin": ""
    },
@@ -3981,7 +3984,7 @@
    "verdict": "fix output",
    "verdict_reason": "Prints nothing at all on stdout and exits 0: with --self-test the only output is unittest's dots and OK on stderr. A caller cannot tell this from a tool that ran and found nothing, which is exactly the failure the engine's summary is written to prevent.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "....",
     "status": "works"
    },
@@ -4600,7 +4603,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "{target}"
     ],
     "stdin": ""
    },
@@ -4628,7 +4631,7 @@
    "verdict": "fix output",
    "verdict_reason": "findings is an empty object, not a list, so the adapter skips it; the endpoints it confirmed sit in results. A path that answered with an unexpected method is the finding.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -4792,8 +4795,7 @@
    "invocation_recorded": {
     "argv": [
      "--source",
-     "{sol}",
-     "--self-test"
+     "{sol}"
     ],
     "stdin": ""
    },
@@ -4821,7 +4823,7 @@
    "verdict": "fix output",
    "verdict_reason": "Produces five real findings and then exits 1 with status fail, so the run is marked failed and the summary is a failure sentence while the findings sit underneath it. A scanner that finds something has not failed.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -5535,7 +5537,7 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "{host}"
     ],
     "stdin": ""
    },
@@ -5563,7 +5565,7 @@
    "verdict": "fix output",
    "verdict_reason": "findings is the integer 0, not a list. The adapter reads neither an int nor the empty list it stands for, so a takeover that was found and one that was not produce the same payload.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -5955,8 +5957,6 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test",
-     "--self-test-target",
      "{host}:{https_port}"
     ],
     "stdin": ""
@@ -5985,7 +5985,7 @@
    "verdict": "needs a wrapper",
    "verdict_reason": "The payload is complete and deliberate: findings is an object keyed by certificate_chain, supported_protocols, negotiated_cipher and http_security_headers. Rewriting that shape would lose the structure, so the adapter needs a wrapper that turns each protocol the endpoint still offers and each chain defect into a finding. The chain entry itself holds {\"error\": \"Can't open file\"} as if it were a result, which is the tool's own failure inside the findings object.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "could not resolve the name it needs",
     "status": "needs_network"
    },

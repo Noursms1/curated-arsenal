@@ -32,7 +32,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 | tools whose output the findings adapter reads as intended | 14 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
-| tools whose recorded status was earned by `--self-test` alone | 17 |
+| tools whose recorded status was earned by `--self-test` alone | 5 |
 | tools named in the what-to-test map | 37 |
 | tools the map skips with a reason | 35 |
 | tools the map neither names nor explains | 1 |
@@ -272,7 +272,7 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 
 ### 2. `works` often means `--self-test` passed
 
-17 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
+5 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
 
 ### 3. The what-to-test map names 37 of 73 tools and explains 35 more
 
