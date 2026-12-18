@@ -57,6 +57,17 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   section it came from, the run gate consults the profile before the generic
   rules, and a profile quote that no longer appears in the live policy marks the
   profile stale instead of quietly standing in for a policy that changed
+- A recon chain that works on an edge-fronted target: subdomains from several
+  certificate-transparency and host-index sources, A/AAAA/CNAME/MX/TXT/NS with
+  the CDN or WAF named, candidate endpoints pulled from the HTML and the
+  JavaScript bundles with the file each came from, technology with the version
+  when it is disclosed, and the ASN behind each address. Every source reports
+  one of four states - answered, empty, blocked, could not ask - so a step
+  never shows a clean zero for a question no provider answered (see
+  `docs/RECON.md`)
+- A "what to test" map that names, from the program's asset types and what the
+  recon found, which registered tools can say anything about this target and
+  why the rest cannot: a port scan of a Cloudflare address reports on Cloudflare
 - A smoke test per tool plus the contract, scope and security tests, run in CI
 - A public request-access form and an admin view for the owner: a request is
   recorded and issues nothing, an approval creates a caller and shows its key
@@ -167,6 +178,8 @@ engine/hackerone_api.py program scope from the HackerOne API, with a short cache
 engine/scope.py        target parsing and scope matching
 engine/security.py     API key, rate limits, route decorators
 engine/runner.py       the only place a tool subprocess starts
+engine/recon.py        the recon chain, one report per target
+engine/sources/        the recon sources: ct, dns_intel, endpoints, fingerprint, asn
 engine/keys.py         per-caller key hashes (config/api_keys.json)
 engine/access.py       callers, plans, suspensions and access requests
 engine/plans.py        the plans a caller may be on (config/plans.json)

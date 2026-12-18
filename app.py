@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
-from engine import audit, contract, findings as findings_model, runner, scan_planner
+from engine import audit, contract, findings as findings_model, recon, runner, scan_planner
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -947,6 +947,53 @@ def api_workflow_recon():
     result["findings"] = _collected_findings(result)
     _record(call, subenum, target, first.get("status", "ok"), 200, handle)
     return call.respond(result=result, extra={"hackerone_handle": handle})
+
+
+@app.route("/api/recon", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_recon():
+    """The recon chain: subdomains, DNS, endpoints, technology, and the network.
+
+    Read-only. It asks public sources and reads the target's own public pages;
+    no registered tool starts and no run record is written for a tool. Every
+    source reports whether it answered, answered and had nothing, refused, or
+    was never reached, and the step sentences say the same in words.
+    """
+    call = current_call()
+    body = _json_body()
+    target = str(body.get("target") or "").strip()
+    if not target:
+        raise ApiDenied("invalid_request", "target is required.", 400)
+    program = _require_program(body, [target])
+    lookup = _hackerone_lookup()
+    allow_attested = _allow_attested(body)
+    strict = _scope_mode(body) == "program"
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
+
+    asset_types: List[str] = []
+    if lookup is not None:
+        try:
+            scope = lookup(program)
+        except Exception:  # noqa: BLE001 - the recon itself does not depend on it
+            scope = None
+        if scope is not None:
+            asset_types = list(getattr(scope, "other_assets", {}) or {})
+
+    try:
+        max_hosts = int(body.get("max_hosts") or recon.DEFAULT_MAX_HOSTS)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "max_hosts must be a whole number.", 400)
+    max_hosts = max(1, min(max_hosts, 50))
+
+    report = recon.run(
+        target,
+        program=program,
+        asset_types=asset_types,
+        tools=registry().public_tools(),
+        max_hosts=max_hosts,
+        include_endpoints=bool(body.get("include_endpoints", True)),
+    )
+    return call.respond(result=report, extra={"hackerone_handle": _hackerone_handle(body)})
 
 
 @app.route("/api/smart_scan", methods=["POST"])
