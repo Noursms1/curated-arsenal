@@ -1862,14 +1862,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "json-array"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 8: it printed a bare array of {file, type} - no tool, target, status or findings - so the one thing about a file that matters to the person opening it was missing: whether the extension and the bytes agree. A document extension over an executable or archive header is a high finding now (invoice.pdf that is really MZ), with the magic bytes as evidence; unreadable files are diagnostics and no input is not_checked.",
    "group": "malware_analysis",
    "id": "file_signature_verifier",
    "inputs": [
@@ -1899,7 +1901,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 7,
+    "stdout_lines": 16,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/file_signature_verifier.py",
@@ -6778,7 +6780,7 @@
     "puts_own_failure_in_output": false,
     "shape": "prose"
    },
-   "fix_state": "open",
+   "fix_state": "batch 8: findings was the list of sample paths that matched, so a Ransomware rule and a Suspicious_String rule both arrived as a file path. Every match is a finding now with the rule, the tags and the matching offsets as evidence, and the per-sample detail stays in results. Two real defects fell out: it caught yara.YaraError, which does not exist in yara-python 4.x, so every compile and scan failure raised AttributeError instead; and it subscripted StringMatch objects, which are not subscriptable, so no match could ever be reported. The self-test now asserts a fixture rule arrives as a finding.",
    "group": "malware_analysis",
    "id": "yara_rule_tester_validate_rules_against",
    "inputs": [
