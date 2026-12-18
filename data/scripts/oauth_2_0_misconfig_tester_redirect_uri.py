@@ -19,6 +19,16 @@ import requests
 from requests.exceptions import RequestException, Timeout
 import os
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -218,25 +228,90 @@ def test_token_leakage(auth_endpoint, client_id, redirect_uri):
     return {"token_leakage": "safe"}
 
 def run_all_tests(args):
-    findings = {}
+    observed = {}
+    diagnostics = []
     try:
-        findings.update(test_open_redirect(args.endpoint, args.client_id, args.redirect_uri))
-        findings.update(test_state_parameter(args.endpoint, args.client_id, args.redirect_uri))
-        findings.update(test_pkce_enforcement(args.endpoint, args.client_id, args.redirect_uri))
-        findings.update(test_token_leakage(args.endpoint, args.client_id, args.redirect_uri))
+        observed.update(test_open_redirect(args.endpoint, args.client_id, args.redirect_uri))
+        observed.update(test_state_parameter(args.endpoint, args.client_id, args.redirect_uri))
+        observed.update(test_pkce_enforcement(args.endpoint, args.client_id, args.redirect_uri))
+        observed.update(test_token_leakage(args.endpoint, args.client_id, args.redirect_uri))
     except Exception as e:
         logging.exception(f"Unexpected error during testing: {e}")
-        return {"status": "error", "error": str(e), "findings": findings}
+        return _contract.not_checked(
+            tool="OAuth2MisconfigTester", target=args.endpoint,
+            reason="the checks stopped: %s" % e, check="checks", results=observed)
 
-    return {
-        "tool": "OAuth2MisconfigTester",
-        "version": "1.0",
-        "target": args.endpoint,
-        "status": "completed",
-        "technologies": ["OAuth2", "OpenID Connect"],
-        "findings": findings,
-        "results": "see findings"
-    }
+    # findings was one dict of check results, and "rejected" and "not_reflected"
+    # sat in it beside the real weaknesses, so a broken authorisation server and a
+    # well-configured one produced the same shape of report.
+    findings = []
+    state = observed.get("state_parameter") or {}
+    redirect = observed.get("open_redirect") or {}
+    pkce = observed.get("pkce") or {}
+    token = observed.get("token_leakage")
+
+    if str(redirect.get("open_redirect") or "").lower() in ("vulnerable", "accepted") \
+            or redirect.get("accepted"):
+        findings.append(_contract.finding(
+            title="Redirect URI is not validated",
+            severity="high",
+            kind="oauth_redirect_uri",
+            detail="the authorisation endpoint accepted a redirect_uri it was not registered with",
+            checked="sent an unregistered redirect_uri to %s" % args.endpoint,
+            evidence_items=[_contract.evidence(
+                "response", "redirect_uri", str(args.redirect_uri))],
+            why_it_matters="An attacker receives the code, and the code is the account.",
+            remediation="Match the redirect_uri against an exact allow-list.",
+        ))
+    if state.get("state_missing") == "reflected_without_request":
+        findings.append(_contract.finding(
+            title="Authorization request has no state parameter",
+            severity="medium",
+            kind="oauth_state",
+            detail="the server accepted a request without state",
+            checked="sent an authorisation request with no state to %s" % args.endpoint,
+            evidence_items=[_contract.evidence("response", "state", "absent")],
+            why_it_matters="Without state a callback can be replayed into another session.",
+            remediation="Require state and bind it to the session.",
+        ))
+    elif state.get("state_static") == "reflected":
+        diagnostics.append({"check": "state", "message": "state was reflected unchanged"})
+    if str(pkce.get("plain") or "").lower() == "accepted" \
+            or str(pkce.get("S256") or "").lower() == "rejected":
+        findings.append(_contract.finding(
+            title="PKCE is not enforced",
+            severity="medium",
+            kind="oauth_pkce",
+            detail="a public client can complete the flow without a PKCE challenge",
+            checked="ran the flow without a challenge and with plain and S256 challenges",
+            evidence_items=[_contract.evidence("response", "pkce", str(pkce))],
+            why_it_matters="An intercepted code can be redeemed by whoever intercepted it.",
+            remediation="Require S256 PKCE for public clients.",
+        ))
+    if token == "vulnerable":
+        findings.append(_contract.finding(
+            title="Access token returned outside the token endpoint",
+            severity="critical",
+            kind="oauth_token_leak",
+            detail="the authorisation response carried an access_token",
+            checked="followed the authorisation response from %s" % args.endpoint,
+            evidence_items=[_contract.evidence("response", "body", "access_token present")],
+            why_it_matters="A token in a URL lands in logs, history and referrers.",
+            remediation="Return tokens from the token endpoint only, in the response body.",
+        ))
+    elif token == "error":
+        diagnostics.append({"check": "token leakage",
+                            "message": "the token check could not complete"})
+
+    return _contract.report(
+        tool="OAuth2MisconfigTester",
+        target=args.endpoint,
+        status="completed",
+        findings=findings,
+        results=observed,
+        diagnostics=diagnostics,
+        extra={"version": "1.0", "technologies": ["OAuth2", "OpenID Connect"]},
+    )
 
 def self_test():
     """
@@ -296,8 +371,27 @@ def self_test():
             self.assertTrue(result["token_in_fragment"])
 
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(OAuthTesterTest)
-    runner = unittest.TextTestRunner()
-    result = runner.run(suite)
+    # The runner's own output goes to stderr and nothing reached stdout, so the
+    # self-test produced no report at all. The verdict is a JSON report now.
+    import io
+    stream = io.StringIO()
+    result = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+    passed = result.wasSuccessful()
+    print(json.dumps(_contract.report(
+        tool="OAuth2MisconfigTester",
+        target="local fixtures",
+        status="self-test passed" if passed else "self-test failed",
+        summary="Self-test %s: %d check(s) against mocked authorisation responses."
+                % ("passed" if passed else "failed", result.testsRun),
+        findings=[],
+        results={"tests_run": result.testsRun,
+                 "failures": [str(item[0]) for item in result.failures],
+                 "errors": [str(item[0]) for item in result.errors]},
+        diagnostics=[] if passed else [{"check": "self_test",
+                                        "message": stream.getvalue()[-600:]}],
+        error=None if passed else "the mocked responses did not produce the expected verdicts",
+    ), indent=2))
+    return passed
     sys.exit(0 if result.wasSuccessful() else 1)
 
 def parse_args():
@@ -311,7 +405,9 @@ def parse_args():
 def main():
     args = parse_args()
     if args.self_test:
-        self_test()
+        # It used to run the self-test and then carry on into the argument checks,
+        # so a passing self-test exited 1 with a missing-arguments error.
+        sys.exit(0 if self_test() else 1)
     # Ensure required arguments are present for normal run
     missing = [name for name in ("endpoint", "client_id", "redirect_uri") if getattr(args, name) is None]
     if missing:

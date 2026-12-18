@@ -1436,14 +1436,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "the whole payload is {'self_test': 'passed'}",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": true,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 5: findings were sentences, and 'Zone transfer failed or not allowed' - the expected answer - was one of them, so a healthy domain and an exposed one read alike. A wildcard is a low finding, an accepted AXFR a high one, and a refused transfer a diagnostic. The status string 'success' is 'completed' now and the report carries a summary.",
    "group": "dns_reconnaissance",
    "id": "dns_records_enumerator_a_aaaa_mx_txt_ns",
    "inputs": [
@@ -1482,7 +1484,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 1,
+    "stdout_lines": 11,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/dns_records_enumerator_a_aaaa_mx_txt_ns.py",
@@ -3864,14 +3866,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "nothing"
+    "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 5: findings was one dict of check results where 'rejected' and 'not_reflected' sat beside the real weaknesses, so nothing distinguished a broken authorisation server from a well-configured one. An unvalidated redirect_uri is high, a missing state parameter and unenforced PKCE medium, a token in the authorisation response critical; the raw observations stay in results and a check that could not complete is a diagnostic. A crash is not_checked instead of an error object carrying the partial dict.",
    "group": "api_security",
    "id": "oauth_2_0_misconfig_tester_redirect_uri",
    "inputs": [
@@ -3933,8 +3937,8 @@
     "diagnosis_category": "none",
     "diagnosis_message": "",
     "exit_code": 0,
-    "stderr_lines": 4,
-    "stdout_lines": 0,
+    "stderr_lines": 0,
+    "stdout_lines": 13,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py",

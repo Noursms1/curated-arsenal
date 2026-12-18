@@ -19,6 +19,16 @@ import dns.resolver
 import dns.query
 import dns.zone
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 # Global configuration
 TIMEOUT = 10
 RATE_LIMIT = 0.5  # seconds
@@ -117,20 +127,49 @@ def build_output(tool: str, version: str, target: str,
                  zone_data: Dict[str, List[str]]) -> Dict:
     """Construct the standardized JSON output."""
     findings = []
+    diagnostics = []
     if wildcard:
-        findings.append("Wildcard DNS detected")
+        # A wildcard makes every guessed name resolve, which changes what the rest
+        # of the enumeration means, so it belongs in the report.
+        findings.append(_contract.finding(
+            title="Wildcard DNS record",
+            severity="low",
+            kind="wildcard_dns",
+            detail="a name that does not exist still resolves",
+            checked="queried a random name under %s" % target,
+            evidence_items=[_contract.evidence(
+                "dns", "random name", ", ".join(wildcard_records[:5]) or "resolved")],
+            why_it_matters="Subdomain enumeration will report names that do not exist, "
+                           "and a takeover check will test the wildcard's answer.",
+            remediation="Remove the wildcard, or confirm it is intended.",
+        ))
     if zone_success:
-        findings.append("Zone transfer succeeded")
+        findings.append(_contract.finding(
+            title="DNS zone transfer is allowed",
+            severity="high",
+            kind="dns_axfr",
+            detail="an authoritative server answered an AXFR request",
+            checked="asked each name server for the zone over AXFR",
+            evidence_items=[_contract.evidence(
+                "dns", "zone", ", ".join(sorted(zone_data)[:10]) or "returned")],
+            why_it_matters="The whole zone, including internal names, is readable by anyone.",
+            remediation="Restrict AXFR to the secondary name servers.",
+        ))
     else:
-        findings.append("Zone transfer failed or not allowed")
+        # A refused transfer is the expected state, not a finding.
+        diagnostics.append({"check": "zone transfer",
+                            "message": "AXFR was refused, which is the expected answer"})
 
     return {
         "tool": tool,
         "version": version,
         "target": target,
-        "status": "success",
+        "status": "completed",
+        "summary": "%s: %d record type(s), %d finding(s)." % (
+            target, len([k for k, v in records.items() if v]), len(findings)),
         "technologies": ["DNS"],
         "findings": findings,
+        "diagnostics": diagnostics,
         "results": {
             "records": records,
             "wildcard": {
@@ -193,12 +232,24 @@ def main():
 
     if args.self_test:
         passed = self_test()
-        sys.stdout.write(json.dumps({"self_test": "passed" if passed else "failed"}) + "\n")
+        print(json.dumps(_contract.report(
+            tool="dns_records_enumerator",
+            target="example.com",
+            status="self-test passed" if passed else "self-test failed",
+            summary="Self-test %s: a well-known domain enumerated without a wildcard or "
+                    "an open transfer." % ("passed" if passed else "failed"),
+            findings=[],
+            results={"self_test": passed},
+            diagnostics=[] if passed else [{"check": "self_test",
+                                            "message": "the fixtures did not look as expected"}],
+            error=None if passed else "the fixtures did not look as expected",
+        ), indent=2))
         sys.exit(0 if passed else 1)
 
     if not args.target:
-        sys.stderr.write("Error: target domain required\n")
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="dns_records_enumerator", target=None,
+            reason="no domain was given", check="input"))
 
     output = run(args.target)
     sys.stdout.write(json.dumps(output, indent=2) + "\n")
