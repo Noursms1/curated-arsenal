@@ -3600,13 +3600,13 @@
      "findings": "list"
     },
     "non_result_evidence": "",
-    "own_failure_evidence": "results.sources.hibp_pwned_passwords.error carries a request failure while the report reads 'Clean' with 0 findings",
+    "own_failure_evidence": "",
     "own_failure_was": "each source's failure is nested in sources.<name>.error",
     "puts_non_result_in_findings": false,
-    "puts_own_failure_in_output": true,
+    "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "batch 11: the result was counts - total_findings was an integer and the per-source dicts held the rest - so a breached address and a clean one produced the same shape of report and the engine read nothing. Each hit is a finding now (a pwned password high, breach and leakcheck hits medium, a local-dump match high) with the source as evidence; the per-source detail stays in results and the unconfigured sources are diagnostics. A run where no source is configured is not_checked rather than 'clean'. A password passed as the query is masked everywhere it appears, including the log line and the report's target.",
+   "fix_state": "batch 11: the result was counts - total_findings was an integer and the per-source dicts held the rest - so a breached address and a clean one produced the same shape of report and the engine read nothing. Each hit is a finding now (a pwned password high, breach and leakcheck hits medium, a local-dump match high) with the source as evidence; the per-source detail stays in results and the unconfigured sources are diagnostics. A run where no source is configured is not_checked rather than 'clean'. A password passed as the query is masked everywhere it appears, including the log line and the report's target. batch 15: a source that was tried and did not answer was still listed as available, so a refused request read as a source with nothing to report and the run called itself Clean. A failed source leaves the available list, its own entry carries source_status: not_checked, the failure is a diagnostic, the summary counts it, and the risk level is Unknown rather than Clean unless every source answered.",
    "group": "osint",
    "id": "leak_monitor_v2",
    "inputs": [

@@ -420,6 +420,21 @@ def check_leaks(query, query_type="email", local_file=None):
             if local_result.get("matches_found"):
                 result["total_findings"] += local_result.get("matches_found", 0)
 
+    # ===== Sources that failed =====
+    # A source that was tried and did not answer is not a source that found
+    # nothing. It leaves the available list, its own entry says not_checked, and
+    # the run cannot call itself clean while one of them is missing.
+    failed = sorted(name for name, entry in result["sources"].items()
+                    if isinstance(entry, dict) and entry.get("error")
+                    and name not in result["missing_sources"])
+    result["failed_sources"] = failed
+    for name in failed:
+        if name in result["available_sources"]:
+            result["available_sources"].remove(name)
+        entry = result["sources"].get(name)
+        if isinstance(entry, dict):
+            entry["source_status"] = "not_checked"
+
     # ===== Findings =====
     # The whole result was counts: total_findings was an integer, so a breached
     # address and a clean one produced the same shape of report and the engine
@@ -473,14 +488,19 @@ def check_leaks(query, query_type="email", local_file=None):
 
     result["findings"] = findings
     result["summary"] = ("%s (%s): %d finding(s) from %d available source(s); %d source(s) "
-                         "were not configured." % (
+                         "were not configured%s." % (
                              _mask_query(query, query_type), query_type, len(findings),
                              len(result["available_sources"]),
-                             len(result["missing_sources"])))
+                             len(result["missing_sources"]),
+                             "; %d did not answer" % len(failed) if failed else ""))
     result["status"] = ("completed" if result["available_sources"] else "not_checked")
     if result["status"] == "not_checked":
-        result["error"] = ("none of the sources is configured (%s)"
-                           % ", ".join(result["missing_sources"]))
+        reasons = []
+        if result["missing_sources"]:
+            reasons.append("not configured: %s" % ", ".join(result["missing_sources"]))
+        if failed:
+            reasons.append("did not answer: %s" % ", ".join(failed))
+        result["error"] = "no source answered (%s)" % ("; ".join(reasons) or "no source tried")
     # A password typed as the query is a secret; it does not go into the report.
     result["query"] = _mask_query(query, query_type)
 
@@ -489,6 +509,10 @@ def check_leaks(query, query_type="email", local_file=None):
     if tf >= 20: result["risk_level"] = "🔴 Critical"
     elif tf >= 5: result["risk_level"] = "🟠 High"
     elif tf > 0: result["risk_level"] = "🟡 Medium"
+    elif failed:
+        # "Clean" is a claim about every source, and one of them was never heard
+        # from.
+        result["risk_level"] = "⚪ Unknown (%d source(s) did not answer)" % len(failed)
     else: result["risk_level"] = "🟢 Clean"
 
     # ===== Scan ID =====
@@ -534,7 +558,12 @@ if __name__ == "__main__":
         findings=result.get("findings") or [],
         results=result,
         diagnostics=[{"check": "source", "message": "%s is not configured" % name}
-                     for name in result.get("missing_sources") or []],
+                     for name in result.get("missing_sources") or []]
+                    + [{"check": "source",
+                        "message": "%s did not answer: %s" % (
+                            name,
+                            str((result.get("sources", {}).get(name) or {}).get("error"))[:200])}
+                       for name in result.get("failed_sources") or []],
         error=result.get("error"),
         extra={"version": "1.0.0"},
     )
