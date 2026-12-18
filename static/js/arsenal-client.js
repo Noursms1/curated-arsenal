@@ -1453,6 +1453,33 @@
         }
     }
 
+    /* A finding is a candidate until its own recorded request has confirmed it,
+     * so every card says which state it is in, next to the confidence. A
+     * finding that was never through validation says so instead of looking
+     * confirmed. */
+    const STATE_LABELS = {
+        validated: "Validated",
+        not_validated: "Not validated",
+        could_not_validate: "Could not be validated"
+    };
+    const STATE_CLASSES = {
+        validated: "is-validated",
+        not_validated: "is-not-validated",
+        could_not_validate: "is-could-not-validate"
+    };
+
+    function stateBadge(finding) {
+        const validation = finding.validation || {};
+        const state = String(validation.state || "");
+        const badge = el("span", "finding-state " + (STATE_CLASSES[state] || "is-unchecked"),
+            STATE_LABELS[state] || "Not validated yet");
+        const why = [];
+        if (validation.reason) { why.push(String(validation.reason).replace(/_/g, " ")); }
+        if (validation.detail) { why.push(String(validation.detail)); }
+        if (why.length) { badge.title = why.join(" - "); }
+        return badge;
+    }
+
     function findingCard(finding) {
         const severity = String(finding.severity || "info").toLowerCase();
         const card = el("article", "finding sev-" + severity);
@@ -1462,17 +1489,36 @@
         head.appendChild(el("h4", "finding-title", finding.title || "Finding"));
         card.appendChild(head);
 
+        const meta = el("p", "finding-meta");
         const bits = [];
-        if (finding.confidence) { bits.push(finding.confidence + " confidence"); }
-        if (finding.target) { bits.push(finding.target); }
+        if (finding.confidence) {
+            bits.push(document.createTextNode(finding.confidence + " confidence"));
+        }
+        bits.push(stateBadge(finding));
+        if (finding.target) { bits.push(document.createTextNode(finding.target)); }
         const asset = finding.asset || {};
         if (asset.value) {
-            bits.push("scope: " + asset.value + (asset.type ? " (" + asset.type + ")" : ""));
+            bits.push(document.createTextNode(
+                "scope: " + asset.value + (asset.type ? " (" + asset.type + ")" : "")));
         }
         const sources = (finding.sources || []).map(function (item) { return item.tool_id; })
             .filter(Boolean);
-        if (sources.length) { bits.push("found by " + Array.from(new Set(sources)).join(", ")); }
-        card.appendChild(el("p", "finding-meta", bits.join(" · ")));
+        if (sources.length) {
+            bits.push(document.createTextNode(
+                "found by " + Array.from(new Set(sources)).join(", ")));
+        }
+        bits.forEach(function (node, index) {
+            if (index) { meta.appendChild(document.createTextNode(" · ")); }
+            meta.appendChild(node);
+        });
+        card.appendChild(meta);
+
+        const validation = finding.validation || {};
+        if (validation.state && validation.state !== "validated") {
+            card.appendChild(el("p", "finding-not-submittable",
+                "Not submittable: this finding was not validated." +
+                (validation.detail ? " " + validation.detail : "")));
+        }
 
         if (finding.checked) { card.appendChild(el("p", "finding-checked", "Checked: " + finding.checked)); }
         if (finding.why_it_matters) {
@@ -1483,7 +1529,8 @@
         }
 
         (finding.evidence || []).forEach(function (item) {
-            const block = el("div", "finding-evidence");
+            const confirming = /^validation /i.test(String(item.label || ""));
+            const block = el("div", "finding-evidence" + (confirming ? " is-validation" : ""));
             block.appendChild(el("span", "finding-evidence-label",
                 (item.label || "evidence") + (item.kind ? " (" + item.kind + ")" : "")));
             block.appendChild(el("pre", "", item.excerpt || ""));
@@ -1641,6 +1688,59 @@
         return wrap;
     }
 
+    /* Re-issuing each finding's own recorded request is the only thing that
+     * turns a candidate into a finding, so it is a step the reader starts
+     * here and the server does under the program's rules. */
+    function validationBar(findings, target, program, mount) {
+        const wrap = el("div", "validation-bar");
+        const button = el("button", "copy-btn", "Validate findings");
+        button.type = "button";
+        const note = el("p", "validation-note", "");
+        button.addEventListener("click", function () {
+            const original = button.innerText;
+            button.disabled = true;
+            button.innerText = "Validating...";
+            note.className = "validation-note";
+            note.innerText = "";
+            const fetchJson = (window.arsenal && window.arsenal.fetch) || null;
+            if (!fetchJson) {
+                button.disabled = false;
+                button.innerText = original;
+                note.className = "validation-note is-failed";
+                note.innerText = "Could not validate: the page could not reach the API.";
+                return;
+            }
+            fetchJson("/api/validate/findings", {
+                method: "POST",
+                body: JSON.stringify({target: target, program: program, findings: findings})
+            }).then(function (res) {
+                button.disabled = false;
+                button.innerText = original;
+                if (!res.ok) {
+                    note.className = "validation-note is-failed";
+                    note.innerText = "Could not validate: " +
+                        ((window.arsenal.errorText && window.arsenal.errorText(res.data)) ||
+                         ("HTTP " + res.status));
+                    return;
+                }
+                const result = res.data.result || {};
+                const summary = result.validation || {};
+                mount.innerText = "";
+                mount.appendChild(findingsList(result.findings || [], null));
+                note.className = "validation-note is-done";
+                note.innerText = summary.summary || "";
+            }).catch(function (error) {
+                button.disabled = false;
+                button.innerText = original;
+                note.className = "validation-note is-failed";
+                note.innerText = "Could not validate: " + error.message;
+            });
+        });
+        wrap.appendChild(button);
+        wrap.appendChild(note);
+        return wrap;
+    }
+
     function renderRun(container, run) {
         if (!container) { return; }
         const data = run || {};
@@ -1685,7 +1785,15 @@
          * decision (failures.no_findings_line), so a run that could not
          * complete never carries the clean one. No sentence, no line. */
         if (data.findings && data.findings.length) {
-            container.appendChild(findingsList(data.findings, null));
+            const block = el("div", "run-findings");
+            const mount = el("div", "findings-mount");
+            mount.appendChild(findingsList(data.findings, null));
+            if (data.target) {
+                block.appendChild(validationBar(data.findings, data.target,
+                    data.program || "", mount));
+            }
+            block.appendChild(mount);
+            container.appendChild(block);
         } else if (data.no_findings_line) {
             container.appendChild(findingsList([], data.no_findings_line));
         }

@@ -299,8 +299,20 @@ class History:
         return entry
 
     def record(self, policy: Optional[Dict[str, Any]] = None,
-               **kwargs: Any) -> Dict[str, Any]:
-        return self.append(make_run(**kwargs), policy=policy)
+               skip_if_empty: bool = False, **kwargs: Any) -> Optional[Dict[str, Any]]:
+        """Keep a run, unless it holds nothing a later reader could compare.
+
+        A run with no findings and no target has nothing to say about any
+        target, so it is not kept; it is counted instead, so the storage report
+        shows what was left out rather than dropping it silently.
+        """
+        entry = make_run(**kwargs)
+        if skip_if_empty and not entry["findings"] and not entry["target"]:
+            doc = self._load()
+            doc["skipped_runs"] = int(doc.get("skipped_runs") or 0) + 1
+            self._save(doc)
+            return None
+        return self.append(entry, policy=policy)
 
     def policy_for(self, run: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         """The policy a run stood on, as it was read that day, if still held."""
@@ -363,6 +375,7 @@ class History:
         return {
             "runs_kept": len(doc["runs"]),
             "policies_kept": len(doc.get("policies") or {}),
+            "skipped_runs": int(doc.get("skipped_runs") or 0),
             "max_runs": MAX_RUNS,
             "bytes": document_size(doc),
             "max_bytes": MAX_BYTES,

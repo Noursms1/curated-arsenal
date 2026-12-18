@@ -360,6 +360,8 @@
                     out.style.display = "none";
                     arsenal.renderRun(document.getElementById('wfFindings'), {
                         summary: result.summary,
+                        target: target,
+                        program: program,
                         findings: result.findings || [],
                         no_findings_line: result.no_findings_line,
                         diagnostics: result.diagnostics || [],
@@ -405,6 +407,8 @@
                 if (historyField && data.target) { historyField.value = data.target; }
                 arsenal.renderRun(document.getElementById('smartFindings'), {
                     summary: data.summary,
+                    target: data.target || target,
+                    program: program,
                     findings: data.findings || [],
                     no_findings_line: data.no_findings_line,
                     diagnostics: data.diagnostics || [],

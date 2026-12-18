@@ -334,3 +334,47 @@ def test_an_attested_run_says_so_in_its_record():
     )
     assert run["route_checks"]["attested"] is True
     assert run["route_checks"]["posture"] == "unknown"
+
+
+# ------------------------------------------------------- single tool runs
+def test_a_single_tool_run_is_kept_for_its_target(client, auth, monkeypatch):
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": [
+                    {"title": "Missing Content-Security-Policy header",
+                     "severity": "medium", "kind": "missing-header",
+                     "detail": "content-security-policy"}]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/run_tool/http_security_header_scanner",
+                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth).get_json()["result"]
+    run = detail["run"]
+    assert run["route"] == "run_tool"
+    assert run["target"] == SCOPE_HOST
+    assert run["tools"][0]["id"] == "http_security_header_scanner"
+    assert run["tools"][0]["version"]
+    assert run["counts"]["total"] == 1
+
+
+def test_a_run_with_no_target_and_no_findings_is_counted_not_kept(client, auth, monkeypatch):
+    from app import runner
+    from engine import history as history_module
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": []})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    client.post("/api/run_tool/cidr_subnet_calculator",
+                json={"args": ["10.0.0.0/8"]}, headers=auth)
+    storage = history_module.History().storage()
+    assert storage["skipped_runs"] >= 1
+    assert storage["runs_kept"] == 0

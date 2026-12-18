@@ -335,3 +335,18 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .plan-check { color: #8b949e; }
 .plan-empty { font-size: 12px; color: #8b949e; margin: 0; }
 .plan-note { font-size: 11px; color: #8b949e; margin: 6px 0 0; }
+
+/* The validation state, next to the confidence: a finding is a candidate
+ * until its own recorded request confirmed it, and the badge says which. */
+.finding-state { display: inline-block; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: #30363d; color: #8b949e; }
+.finding-state.is-validated { background: #238636; color: #fff; }
+.finding-state.is-not-validated { background: #9e6a03; color: #fff; }
+.finding-state.is-could-not-validate { background: #30363d; color: #c9d1d9; }
+.finding-state.is-unchecked { background: #21262d; color: #8b949e; border: 1px dashed #484f58; }
+.finding-not-submittable { margin: 6px 0 0; font-size: 11px; color: #ff7b72; }
+.finding-evidence.is-validation { border-left: 2px solid #238636; padding-left: 8px; }
+.finding-evidence.is-validation .finding-evidence-label { color: #3fb950; }
+.validation-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+.validation-note { margin: 0; font-size: 12px; color: #8b949e; }
+.validation-note.is-done { color: #3fb950; }
+.validation-note.is-failed { color: #ff7b72; }

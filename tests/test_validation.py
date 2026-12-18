@@ -348,3 +348,24 @@ def test_a_run_keeps_the_policy_it_stood_on_and_its_validation_uses_it(
     assert summary["policy_read_at"] == run["policy"]["read_at"]
     assert summary["program_prohibits"] is True
     assert summary["requests_used"] == 0
+
+
+# ------------------------------------------------------------------- the UI
+def test_the_card_says_the_state_and_the_page_can_start_the_step():
+    """A guard: the badge, the evidence marking and the button stay wired."""
+    from pathlib import Path
+
+    client = Path(__file__).resolve().parents[1] / "static" / "js" / "arsenal-client.js"
+    script = client.read_text(encoding="utf-8")
+    assert 'finding-state " + (STATE_CLASSES[state] || "is-unchecked")' in script
+    assert '"Validated"' in script and '"Not validated"' in script
+    assert '"Could not be validated"' in script
+    assert '"/api/validate/findings"' in script
+    assert "Not submittable: this finding was not validated." in script
+    assert "validationBar(data.findings, data.target" in script
+    assert "is-validation" in script
+
+    page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
+        encoding="utf-8")
+    # The button needs a target to validate against, so the page passes one.
+    assert "target: data.target || target," in page

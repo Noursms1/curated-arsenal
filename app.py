@@ -491,6 +491,25 @@ def history_book():
         raise ApiDenied("state_unavailable", str(exc), 503)
 
 
+def _memo_lookup(lookup: Any) -> Any:
+    """A scope lookup that asks about a program once per request.
+
+    The policy a run keeps is the same read the run gate made, so it must not
+    cost a second HackerOne call for the same program.
+    """
+    if lookup is None:
+        return None
+    cache: Dict[str, Any] = {}
+
+    def memo(program: str):
+        key = str(program or "")
+        if key not in cache:
+            cache[key] = lookup(program)
+        return cache[key]
+
+    return memo
+
+
 def _policy_for_run(call) -> Optional[Dict[str, Any]]:
     """The policy text this run was authorised against, where it was read, when.
 
@@ -504,7 +523,8 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
     text = _policy_from_engagement(program)
     source = "engagement"
     if not text:
-        text = _scope_policy(_hackerone_lookup(), program)
+        lookup = (call.fields or {}).get("scope_lookup") or _hackerone_lookup()
+        text = _scope_policy(lookup, program)
         source = "hackerone"
     if not text:
         return None
@@ -513,7 +533,8 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
 
 def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
                     tools: List[Dict[str, Any]], status: str = "ok",
-                    route_checks: Optional[Dict[str, Any]] = None) -> None:
+                    route_checks: Optional[Dict[str, Any]] = None,
+                    skip_if_empty: bool = False) -> None:
     """Keep this run so the target can be compared with it later.
 
     Recording never fails a run: the history is a convenience, and losing it
@@ -527,6 +548,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             policy = None
         book.record(
             policy=policy,
+            skip_if_empty=skip_if_empty,
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
@@ -723,7 +745,8 @@ def api_run_tool(tool_id: str):
         _refuse_unverifiable_arguments(argv, targets)
     if targets:
         program = _require_program(body, targets)
-        lookup = _hackerone_lookup()
+        lookup = _memo_lookup(_hackerone_lookup())
+        call.fields["scope_lookup"] = lookup
         allow_attested = _allow_attested(body)
         for target in targets:
             call.authorize(
@@ -736,6 +759,18 @@ def api_run_tool(tool_id: str):
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else None,
         asset=_scope_asset(call), scan_id=call.scan_id,
+    )
+    # A single tool run produces findings that have to be validated and has to
+    # be visible in the target's history, so it keeps a run record like a smart
+    # scan does. A run with no target and no findings says nothing about any
+    # target: it is counted in the storage report rather than kept.
+    _record_history(
+        call, targets[0] if targets else None, "run_tool",
+        payload.get("findings") or [],
+        [{"id": tool.get("id"), "version": call.tool_version,
+          "status": payload.get("status")}],
+        status=str(payload.get("status") or "ok"),
+        skip_if_empty=True,
     )
     if aliased_from:
         payload["aliased_from"] = aliased_from
@@ -1356,7 +1391,8 @@ def api_smart_scan():
     if target_type == "unknown":
         raise ApiDenied("invalid_target", "target is not a domain, IP address or URL.", 400)
     program = _require_program(body, [target])
-    lookup = _hackerone_lookup()
+    lookup = _memo_lookup(_hackerone_lookup())
+    call.fields["scope_lookup"] = lookup
     allow_attested = _allow_attested(body)
     strict = _scope_mode(body) == "program"
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
