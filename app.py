@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
-from engine import audit, contract, runner, scan_planner
+from engine import audit, contract, findings as findings_model, runner, scan_planner
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -361,12 +361,36 @@ def _parse_stdout(stdout: str) -> Optional[Any]:
     return None
 
 
-def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _scope_asset(call) -> Dict[str, Any]:
+    """The scope entry a run was authorised against, for the finding's asset block."""
+    authorization = getattr(call, "authorization", None)
+    if authorization is None:
+        return {}
+    return {
+        "program": authorization.program,
+        "type": authorization.scope_entry_type,
+        "value": authorization.scope_entry,
+        "verification": authorization.verification,
+    }
+
+
+def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
+                  target: Optional[str] = None,
+                  asset: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The machine-readable result of one tool run.
 
     The status is the tool's own when it reports one: a check that could not run
     is "not_checked", never a clean result, and the terminal line and the summary
     both read this field.
+
+    The findings are the result; stdout is kept beside them as evidence. A tool
+    that found nothing contributes an empty list, not a log line.
     """
     parsed = _parse_stdout(result.get("stdout", ""))
     status = result.get("status")
@@ -396,6 +420,13 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any
         payload["stderr_truncated"] = True
     if result.get("message"):
         payload["message"] = result["message"]
+    payload["findings"] = findings_model.from_tool_output(
+        {"id": tool.get("id"), "version": payload.get("tool_version")},
+        target or "",
+        parsed,
+        asset=asset,
+        seen_at=_now_iso(),
+    )
     return payload
 
 
@@ -413,6 +444,16 @@ def _run_one(
             "stderr": "",
         }
     return runner.run_tool(script, argv, hackerone_handle=hackerone_handle)
+
+
+def _collected_findings(result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Every finding a run produced, deduplicated and worst first."""
+    found: List[Dict[str, Any]] = []
+    step1 = (result.get("step1_subdomains") or {}).get("findings") or []
+    found.extend(step1)
+    for scan in result.get("step2_scans") or []:
+        found.extend(scan.get("findings") or [])
+    return findings_model.sort_findings(findings_model.dedupe(found))
 
 
 def _group_canonical(group: str) -> Optional[Dict[str, Any]]:
@@ -542,7 +583,9 @@ def api_run_tool(tool_id: str):
     handle = _hackerone_handle(body)
     result = _run_one(tool, argv, handle)
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
-    payload = _tool_payload(tool, result)
+    payload = _tool_payload(
+        tool, result, target=targets[0] if targets else None, asset=_scope_asset(call)
+    )
     if aliased_from:
         payload["aliased_from"] = aliased_from
         payload["deprecated"] = True
@@ -844,7 +887,12 @@ def api_workflow_recon():
 
     handle = _hackerone_handle(body)
     first = _run_one(subenum, [scan_planner.host_of(target)], handle)
-    result: Dict[str, Any] = {"step1_subdomains": _tool_payload(subenum, first)}
+    asset = _scope_asset(call)
+    result: Dict[str, Any] = {
+        "step1_subdomains": _tool_payload(
+            subenum, first, target=scan_planner.host_of(target), asset=asset
+        )
+    }
 
     scanner = _group_canonical("web_scanning")
     parsed = _parse_stdout(first.get("stdout", "")) or {}
@@ -859,6 +907,7 @@ def api_workflow_recon():
             "No check ran on any host, and this is not a clean result." % target
         )
         result["step2_scans"] = []
+        result["findings"] = []
         if isinstance(parsed, dict) and parsed.get("source_status"):
             result["step1_sources"] = parsed["source_status"]
         _record(call, subenum, target, first.get("status", "ok"), 200, handle)
@@ -883,12 +932,14 @@ def api_workflow_recon():
                 continue
             run = _run_one(scanner, [subdomain], handle)
             _record(call, scanner, subdomain, run.get("status", "ok"), 200, handle)
-            scans.append(_tool_payload(scanner, run))
+            scans.append(_tool_payload(scanner, run, target=subdomain, asset=asset))
         result["step2_scans"] = scans
         if skipped:
             result["step2_skipped_out_of_scope"] = skipped
+        result["findings"] = _collected_findings(result)
     elif scanner:
         result["step2_scans"] = []
+    result["findings"] = _collected_findings(result)
     _record(call, subenum, target, first.get("status", "ok"), 200, handle)
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
@@ -926,11 +977,17 @@ def api_smart_scan():
         call.tool_version = registry().version_of(tool)
         run = _run_one(tool, plan["argv"], handle)
         _record(call, tool, target, run.get("status", "ok"), 200, handle)
-        results.append(_tool_payload(tool, run))
+        results.append(_tool_payload(tool, run, target=target, asset=_scope_asset(call)))
+    collected = findings_model.sort_findings(
+        findings_model.dedupe(
+            finding for item in results for finding in item.get("findings") or []
+        )
+    )
     return call.respond(
         result={
             "target": target,
             "detected_type": target_type,
+            "findings": collected,
             "tools_run": len(results),
             "checks_not_run": sum(
                 1 for item in results if item.get("status") == "not_checked"
