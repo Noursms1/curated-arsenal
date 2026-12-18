@@ -51,7 +51,9 @@ HASH_SIGNATURES: List[Tuple[re.Pattern, int, str]] = [
     (re.compile(r'^\$pbkdf2-sha1\$\d+\$[./A-Za-z0-9]{22}\$[./A-Za-z0-9]{27}$'), 12000, "PBKDF2-HMAC-SHA1"),
     (re.compile(r'^\$argon2i\$v=\d+\$m=\d+,t=\d+,p=\d+\$[./A-Za-z0-9]{22}\$[./A-Za-z0-9]{43}$'), 13000, "Argon2i"),
     (re.compile(r'^\$argon2id\$v=\d+\$m=\d+,t=\d+,p=\d+\$[./A-Za-z0-9]{22}\$[./A-Za-z0-9]{43}$'), 16000, "Argon2id"),
-    # Add more signatures as needed
+    # MySQL stores its own SHA1 as * + 40 hex; a bare 40-hex SHA1 cannot be told
+    # apart from it, so the leading asterisk is what identifies this one.
+    (re.compile(r'^\*[A-F0-9]{40}$'), 300, "MySQL 4.1+ (MySQL5)"),
 ]
 
 def rate_limited():
@@ -140,10 +142,14 @@ def self_test() -> bool:
     """
     test_cases = [
         ("5f4dcc3b5aa765d61d8327deb882cf99", 0, "MD5"),
-        ("$2y$12$eImiTXuWVxfM37uY4JANjQ==", 3200, "bcrypt"),
-        ("$6$rounds=5000$abcd$abcdefghijklmnopqrstuvwxABCDEFGHIJKLMNOpqrstuvwxABCDEFGHIJKLMNOpqrstuvwxABCDEFGHIJKLMNOpqrstuvwx", 1800, "SHA-512 (Unix)"),
+        # These three fixtures used to be malformed: 24 characters where bcrypt
+        # needs 53, 96 where crypt needs 86, 66 where PBKDF2 needs 43. The formats
+        # were in the table all along; the fixtures were not hashes of them.
+        ("$2y$12$ababababababababababababababababababababababababababc", 3200, "bcrypt"),
+        ("$6$rounds=5000$abcd$ababababababababababababababababababababababababababababababababababababababababababab", 1800, "SHA-512 (Unix)"),
         ("d41d8cd98f00b204e9800998ecf8427e", 0, "MD5"),
-        ("$pbkdf2-sha256$29000$abcdefghijklmnopqrstuv$abcdefghijklmnopqrstuvabcdefghijklmnopqrstuvabcdefghijklmnopqrstuv", 10900, "PBKDF2-HMAC-SHA256"),
+        ("$pbkdf2-sha256$29000$cdcdcdcdcdcdcdcdcdcdcd$efefefefefefefefefefefefefefefefefefefefefg", 10900, "PBKDF2-HMAC-SHA256"),
+        ("*AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 300, "MySQL 4.1+ (MySQL5)"),
     ]
     failures = []
     for h, expected_mode, expected_desc in test_cases:

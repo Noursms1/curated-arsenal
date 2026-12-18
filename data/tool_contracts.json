@@ -4091,7 +4091,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-array"
    },
-   "fix_state": "batch 9: the identification sat in a findings dict (hashcat mode, entropy, command), which the adapter reads as one opaque entry, and the human summary went to stdout while the JSON only came out with -j - so the engine saw prose. Identification is a fact: it is in results now, findings is empty, and the report is always on stdout with the human lines on stderr. Its self-test is a JSON verdict and it now says out loud that it does not recognise three of its own five fixtures (bcrypt, SHA-512 crypt, PBKDF2) - a gap in its format table that was previously loose lines on stdout.",
+   "fix_state": "batch 9: the identification sat in a findings dict (hashcat mode, entropy, command), which the adapter reads as one opaque entry, and the human summary went to stdout while the JSON only came out with -j - so the engine saw prose. Identification is a fact: it is in results now, findings is empty, and the report is always on stdout with the human lines on stderr. Its self-test is a JSON verdict. batch 11: the three formats it failed were in the table all along - the fixtures were not valid hashes of them (24 characters where bcrypt needs 53, 96 where crypt needs 86, 66 where PBKDF2 needs 43) - so the fixtures are real hashes now and the self-test is 6 of 6. One format was genuinely missing and is added: MySQL 4.1+ (* plus 40 hex, hashcat 300).",
    "group": "crypto_tls",
    "id": "password_hash_identifier_hashcat_hash_mo",
    "inputs": [
