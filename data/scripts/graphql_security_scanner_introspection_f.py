@@ -15,6 +15,16 @@ from typing import Any, Dict, List, Optional
 import requests
 import os
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -208,67 +218,148 @@ def run_scan(target: str) -> Dict[str, Any]:
     """
     Executes the full GraphQL security scan and returns a structured result.
     """
-    result = {
-        "tool": "GraphQLForge",
-        "version": "1.0.0",
-        "target": target,
-        "status": "completed",
-        "technologies": ["GraphQL"],
-        "findings": [],
-        "results": {}
-    }
-
     schema = introspect_schema(target)
     if not schema:
-        result["status"] = "failed"
-        result["findings"].append({"error": "Unable to retrieve schema via introspection."})
-        return result
+        # No schema, no scan. This used to arrive as a finding with an "error" key
+        # and a status of "failed", which reads as a result about the target.
+        return _contract.not_checked(
+            tool="GraphQLForge", target=target,
+            reason="the introspection query returned no schema, so none of the checks "
+                   "could run", check="introspection")
 
-    # 1. Field suggestion
+    findings = []
+
+    # An open schema is the first thing to report: it maps every query and
+    # mutation, and it was recorded only as a list of field names in results.
     fields = extract_fields(schema)
-    result["results"]["field_suggestions"] = fields[:20]  # limit for brevity
+    types = (schema.get("__schema", {}) or {}).get("types") or []
+    shown, note = _contract.cap_list([t.get("name") for t in types if t.get("name")], 40)
+    findings.append(_contract.finding(
+        title="GraphQL introspection is enabled",
+        severity="medium",
+        kind="graphql_introspection",
+        detail="the full schema was returned to an unauthenticated introspection query",
+        checked="posted the standard introspection query to %s" % target,
+        evidence_items=[_contract.evidence(
+            "response", "schema",
+            "%d type(s): %s %s" % (len(types), ", ".join(shown), note))],
+        why_it_matters="The schema is the map of every query and mutation, so an attacker "
+                       "skips the guessing that would otherwise show up in your logs.",
+        remediation="Turn introspection off in production, or keep it behind "
+                    "authentication.",
+    ))
 
     # 2. Batch query DoS detection
     dos_vulnerable = batch_query_dos_test(target)
     if dos_vulnerable:
-        result["findings"].append({
-            "type": "BatchQueryDoS",
-            "description": "Server response time exceeds threshold, indicating potential DoS vulnerability."
-        })
+        findings.append(_contract.finding(
+            title="Batched queries are answered without a limit",
+            severity="medium",
+            kind="graphql_batch_dos",
+            detail="the response time crossed the threshold when queries were batched",
+            checked="sent a batched query to %s and timed the answer" % target,
+            evidence_items=[_contract.evidence(
+                "response", "timing",
+                "the batched request took longer than the single-query baseline")],
+            why_it_matters="One request can carry hundreds of queries, so the cost of a "
+                           "cheap attack is one connection.",
+            remediation="Limit query depth and batch size, and cost the query before "
+                        "running it.",
+        ))
 
     # 3. IDOR in mutations
     idor_findings = detect_idor_in_mutations(target, schema)
-    if idor_findings:
-        for f in idor_findings:
-            result["findings"].append({
-                "type": "MutationIDOR",
-                "mutation": f["mutation"],
-                "details": f"Different responses observed for IDs {f['ids_tested']}."
-            })
+    for item in idor_findings or []:
+        findings.append(_contract.finding(
+            title="GraphQL mutation %s answers differently per id" % item.get("mutation"),
+            severity="high",
+            kind="graphql_idor",
+            detail="different responses for ids %s" % item.get("ids_tested"),
+            checked="invoked %s with several ids and compared the responses"
+                    % item.get("mutation"),
+            evidence_items=[_contract.evidence(
+                "response", "differing responses",
+                "ids tested: %s" % item.get("ids_tested"))],
+            why_it_matters="Object-level authorisation is missing, so an id is enough to "
+                           "reach another user's record.",
+            remediation="Check ownership inside the resolver.",
+        ))
 
-    return result
+    diagnostics = []
+    if not idor_findings:
+        diagnostics.append({"check": "idor",
+                            "message": "no mutation taking an id argument was found, so "
+                                       "IDOR was not tested"})
+
+    return _contract.report(
+        tool="GraphQLForge",
+        target=target,
+        status="completed",
+        summary="%s: %d type(s) in the schema, %d finding(s)." % (target, len(types),
+                                                                  len(findings)),
+        findings=findings,
+        results={"field_suggestions": fields[:20],
+                 "type_count": len(types),
+                 "introspection": True},
+        diagnostics=diagnostics,
+        extra={"version": "1.0.0", "technologies": ["GraphQL"]},
+    )
 
 
 def self_test() -> int:
-    """
-    Performs a lightweight self‑test against a public GraphQL endpoint.
-    Returns exit code 0 on success, 1 otherwise.
-    """
-    test_url = "https://countries.trevorblades.com/"
+    """Offline: a local endpoint that answers introspection, a typename query and a
+    batch. The old test reached countries.trevorblades.com."""
+    import http.server
+    import threading
+
+    schema = {"__schema": {
+        "queryType": {"name": "Query"},
+        "mutationType": None,
+        "subscriptionType": None,
+        "types": [{"kind": "OBJECT", "name": "Country", "fields": [
+            {"name": "code", "args": [], "type": {"kind": "SCALAR", "name": "ID"}}]},
+            {"kind": "OBJECT", "name": "Query", "fields": [
+                {"name": "country", "args": [{"name": "code"}],
+                 "type": {"kind": "OBJECT", "name": "Country"}}]}],
+    }}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8", "replace"))
+            except ValueError:
+                body = {}
+            query = str(body.get("query") or "")
+            if "__schema" in query:
+                payload = {"data": schema}
+            else:
+                payload = {"data": {"__typename": "Query"}}
+            raw = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        scan_result = run_scan(test_url)
-        if scan_result["status"] != "completed":
-            print("Self‑test failed: scan did not complete.", file=sys.stderr)
-            return 1
-        # Basic sanity checks
-        if "field_suggestions" not in scan_result["results"]:
-            print("Self‑test failed: missing field suggestions.", file=sys.stderr)
-            return 1
-        print(json.dumps(scan_result, indent=2))
-        return 0
-    except Exception as e:
-        print(f"Self‑test exception: {e}", file=sys.stderr)
-        return 1
+        scan_result = run_scan("http://127.0.0.1:%d/graphql" % server.server_port)
+    finally:
+        server.shutdown()
+        server.server_close()
+    passed = (scan_result["status"] == "completed"
+              and any(f.get("kind") == "graphql_introspection"
+                      for f in scan_result["findings"]))
+    scan_result["status"] = "self-test passed" if passed else "self-test failed"
+    scan_result["summary"] = ("Self-test %s: the local fixture's open schema was reported."
+                              % ("passed" if passed else "failed"))
+    print(json.dumps(scan_result, indent=2))
+    return 0 if passed else 1
 
 
 def main():
@@ -281,10 +372,13 @@ def main():
         sys.exit(self_test())
 
     if not args.target:
-        parser.error("the following arguments are required: target")
+        _contract.emit(_contract.not_checked(
+            tool="GraphQLForge", target=None, reason="no target URL was given",
+            check="input"))
 
     scan_output = run_scan(args.target)
     print(json.dumps(scan_output, ensure_ascii=False))
+    sys.exit(0 if scan_output["status"] == "completed" else 1)
 
 
 if __name__ == "__main__":
