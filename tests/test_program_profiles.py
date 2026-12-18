@@ -297,3 +297,170 @@ def test_the_panel_says_when_a_verdict_came_from_the_profile():
     assert "Rules that cross assets" in js
     css = (ROOT / "static" / "css" / "style.css").read_text(encoding="utf-8")
     assert ".h1-profile-row" in css
+
+
+# ------------------------------------- the posture, pinned to the policy text
+# What each program says about automated testing, as read from the committed
+# policy in data/policies/. The state, the sentence and the section are pinned
+# together, because reading a sentence out of the section it sits in is how
+# Slack's profile came to record a prohibition as "not forbidden to run".
+POSTURES = {
+    "spacexsi": (
+        "needs_validation",
+        "without verifying them will immediately disqualify the report",
+        "Rules of Engagement",
+    ),
+    "slack": (
+        "forbidden",
+        "Scripting or other automation and brute-forcing of intended functionality",
+        "Non-Qualifying Vulnerabilities (Out of Scope)",
+    ),
+    "coinbase": ("not_stated", None, None),
+    "cloudflare": (
+        "allowed",
+        "Make sure that scanners have a narrow scope set",
+        "Program Rules",
+    ),
+    "amazonvrp": (
+        "allowed",
+        "Limited usage of automated scanners/tools is allowed",
+        "How to Conduct Testing",
+    ),
+    "vimeo": ("forbidden", "DO NOT use automated tools or scanners", "Dont's"),
+    "basecamp": (
+        "forbidden",
+        "Automated scanning, mail bombing, spam, brute-forcing",
+        "Disqualifiers",
+    ),
+}
+
+
+@pytest.mark.parametrize("handle", SEEDED)
+def test_the_automation_posture_is_the_one_the_policy_text_supports(handle):
+    expected_state, sentence, expected_section = POSTURES[handle]
+    profile = program_profiles.get_profile(handle)
+    policy = _policy(handle)
+    assert program_profiles.automation_state(profile) == expected_state
+    entry = program_profiles.field_of(profile, "automation")
+    if sentence is None:
+        assert not entry.get("quote")
+        assert expected_section is None
+        return
+    assert sentence in entry["quote"], handle
+    assert sentence in policy, handle
+    # The section is the heading the sentence is really under, read from the
+    # committed policy and not from the profile's own label.
+    assert program_profiles.section_containing(policy, entry["quote"]) == expected_section, handle
+    assert program_profiles.section_problems(profile) == [], handle
+
+
+@pytest.mark.parametrize("handle", SEEDED)
+def test_every_profile_survives_the_section_rule(handle):
+    """No profile may record a permission for a sentence in a prohibiting section.
+
+    The loader downgrades one that does, so this is the check that the committed
+    profiles do not rely on that net: they say the same thing either way.
+    """
+    profile = program_profiles.get_profile(handle)
+    recorded = program_profiles.field_of(profile, "automation")["state"]
+    assert program_profiles.automation_state(profile) == recorded, handle
+    problems = program_profiles.section_problems(profile)
+    assert problems == [], problems
+
+
+def test_the_three_forbidden_programs_rest_on_a_prohibiting_section():
+    for handle in ("slack", "vimeo", "basecamp"):
+        profile = program_profiles.get_profile(handle)
+        policy = _policy(handle)
+        entry = program_profiles.field_of(profile, "automation")
+        section = program_profiles.section_containing(policy, entry["quote"])
+        assert section == entry["section"], handle
+        assert program_profiles.section_is_prohibitive(policy, section), handle
+
+
+def test_slack_is_forbidden_and_its_card_says_why():
+    profile = program_profiles.get_profile("slack")
+    policy = _policy("slack")
+    entry = program_profiles.field_of(profile, "automation")
+    assert entry["state"] == "forbidden"
+    assert program_profiles.automation_state(profile) == "forbidden"
+
+    # Both halves travel with the card: the prohibition and where it comes from.
+    sections = [quote["section"] for quote in entry["extra_quotes"]]
+    assert "Conduct Guidelines" in sections
+    assert "Eligibility for the Bug Bounty Program" in sections
+    note = entry["note"].lower()
+    assert "prohibited" in note
+    assert "disqualification" in note
+
+    decided = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle="slack")
+    assert decided["status"] == "blocked"
+    assert decided["decided_by"] == "profile"
+
+    card = program_brief.build(policy, handle="slack")
+    item = _item(card, "automated_scanning")
+    assert item["state"] == "forbidden"
+    assert "prohibited" in item["note"].lower()
+    assert card["gate"]["status"] == "blocked"
+
+
+# ---------------------------------------- the section decides, not the wording
+def _slack_profile(state, quote, section):
+    return {
+        "handle": "slack",
+        "name": "Slack",
+        "source": {"snapshot": "data/policies/slack.md"},
+        "automation": {"state": state, "quote": quote, "section": section},
+    }
+
+
+def test_a_sentence_under_a_prohibiting_heading_is_never_a_permission():
+    """Slack's own two sentences, filed the way a keyword reader files them.
+
+    The failure was not a missing keyword. "Scripting or other automation" names
+    automation, "Non-automated testing is allowed" names an allowance, and which
+    of them decides depends on the section each one sits in.
+    """
+    policy = _policy("slack")
+    allowed_sentence = (
+        "Non-automated testing is allowed on production Slack infrastructure, "
+        "preferably using dedicated test teams."
+    )
+    automation_sentence = (
+        "Scripting or other automation and brute-forcing of intended functionality"
+    )
+    conduct_sentence = (
+        "Performing actions that may negatively affect Salesforce system performance "
+        "or its users (e.g. Spam, Phishing, Brute force, Distributed Denial of Service (DDoS))"
+    )
+
+    # The allowance, filed under a section that prohibits: not a permission.
+    assert program_profiles.automation_state(
+        _slack_profile("allowed", allowed_sentence, "Conduct Guidelines")
+    ) == "forbidden"
+
+    # A section label that looks harmless does not help either: the section the
+    # sentence is really in is read from the policy.
+    assert program_profiles.section_containing(policy, automation_sentence) == (
+        "Non-Qualifying Vulnerabilities (Out of Scope)"
+    )
+    assert program_profiles.automation_state(
+        _slack_profile("allowed", automation_sentence, "Eligibility for the Bug Bounty Program")
+    ) == "forbidden"
+
+    # A conduct guideline cannot be read as "allowed but validate first", and the
+    # profile that tried says so rather than applying it.
+    conduct = _slack_profile("needs_validation", conduct_sentence, "Conduct Guidelines")
+    assert program_profiles.automation_state(conduct) == "forbidden"
+    problems = program_profiles.section_problems(conduct)
+    assert any("prohibits" in problem for problem in problems), problems
+
+
+def test_the_section_rule_does_not_fire_on_a_section_that_allows_testing():
+    """The rule is about the section, not about the word "scanner"."""
+    policy = _policy("cloudflare")
+    entry = program_profiles.field_of(program_profiles.get_profile("cloudflare"), "automation")
+    assert program_profiles.section_is_prohibitive(policy, entry["section"]) is False
+    assert program_profiles.automation_state(
+        _slack_profile("allowed", entry["quote"], entry["section"])
+    ) == "allowed"

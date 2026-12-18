@@ -50,6 +50,40 @@ AUTOMATION_STATES = (
 
 FIELD_NOT_STATED = "not_stated"
 
+# A heading that says the conduct under it is forbidden is not a place a
+# permission can be read from, whatever the sentence underneath it says. The
+# words are matched inside the heading text, lowercased, so "Prohibited",
+# "Disqualifiers" and "Non-Qualifying Vulnerabilities (Out of Scope)" all count.
+PROHIBITIVE_HEADING_PHRASES = (
+    "prohibit",
+    "forbid",
+    "disqualif",
+    "out of scope",
+    "out-of-scope",
+    "not allowed",
+    "not permitted",
+    "ineligible",
+    "do not",
+    "dont",
+    "don't",
+    "banned",
+)
+
+# A section can also declare its own list prohibited in its opening sentence
+# rather than in its heading: Slack's Conduct Guidelines does exactly that.
+SECTION_FRAMING_PHRASES = (
+    "expressly prohibited",
+    "is prohibited",
+    "are prohibited",
+    "result in disqualification",
+    "results in disqualification",
+    "will be disqualified",
+    "not permitted",
+    "not allowed",
+)
+
+_HEADING = re.compile(r"^#{1,6}\s*(.+?)\s*#*$")
+
 _FIELDS = ("automation", "identification", "request_rate", "testing_window")
 
 
@@ -150,11 +184,31 @@ def unreadable_reason(profile: Optional[Dict[str, Any]]) -> Optional[str]:
 
 
 def automation_state(profile: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The recorded automation state, with the section rule applied.
+
+    A state of "allowed" or "needs_validation" is a permission, and a permission
+    cannot be read out of a sentence that sits under a heading meaning
+    prohibited, disqualified, forbidden or out of scope. Slack's policy is the
+    case that matters: "Scripting or other automation and brute-forcing of
+    intended functionality" reads like a description of tooling and is a line in
+    the non-qualifying list. The section the sentence sits in decides, so a
+    profile that recorded a permission there is read as a prohibition.
+    """
     entry = field_of(profile, "automation")
     if not entry:
         return None
     state = str(entry.get("state") or "").strip().lower()
-    return state if state in AUTOMATION_STATES else None
+    if state not in AUTOMATION_STATES:
+        return None
+    if state in (AUTOMATION_ALLOWED, AUTOMATION_NEEDS_VALIDATION):
+        # Both the section the profile recorded and the section the sentence is
+        # really in: a mislabelled section is a reading error, and neither one
+        # may turn a prohibition into a permission.
+        body = read_snapshot(profile)
+        for section in (entry.get("section"), automation_section(profile)):
+            if section_is_prohibitive(body, section):
+                return AUTOMATION_FORBIDDEN
+    return state
 
 
 def automation_verdict(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -171,12 +225,13 @@ def automation_verdict(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, 
         return None
     entry = field_of(profile, "automation") or {}
     quote = entry.get("quote")
+    section = automation_section(profile)
     verdict: Dict[str, Any] = {
         "state": state,
         "status": "blocked" if state == AUTOMATION_FORBIDDEN else "allowed",
         "needs_validation": state == AUTOMATION_NEEDS_VALIDATION,
         "quote": quote,
-        "section": entry.get("section"),
+        "section": section,
         "note": entry.get("note"),
         "source": "profile",
         "handle": profile.get("handle"),
@@ -185,14 +240,18 @@ def automation_verdict(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, 
         "reason": "profile:automation_%s" % state,
     }
     if state == AUTOMATION_FORBIDDEN:
-        verdict["message"] = (
-            "Program rules forbid this: \"%s\" (%s, %s)."
-            % (quote, profile.get("name") or profile.get("handle"), entry.get("section") or "policy")
-        )
+        name = profile.get("name") or profile.get("handle")
+        sentence = '"%s" (%s, %s).' % (quote, name, section or "policy")
+        note = str(entry.get("note") or "").strip()
+        verdict["message"] = (note + " " + sentence) if note else ("Program rules forbid this: " + sentence)
+        recorded = str(entry.get("state") or "").strip().lower()
+        if recorded in (AUTOMATION_ALLOWED, AUTOMATION_NEEDS_VALIDATION):
+            verdict["section_rule"] = True
+            verdict["recorded_state"] = recorded
     elif state == AUTOMATION_NEEDS_VALIDATION:
         verdict["message"] = (
             "Running is not forbidden, but this program closes automated findings that were "
-            "not validated: \"%s\" (%s)." % (quote, entry.get("section") or "policy")
+            "not validated: \"%s\" (%s)." % (quote, section or "policy")
         )
     else:
         verdict["message"] = None
@@ -221,6 +280,163 @@ def read_snapshot(profile: Optional[Dict[str, Any]]) -> Optional[str]:
 def _flat(text: str) -> str:
     """Whitespace and markdown emphasis normalised, for a quote comparison."""
     return re.sub(r"\s+", " ", text.replace("**", "")).strip().lower()
+
+
+def heading_means_prohibition(section: Optional[str]) -> bool:
+    """True when a section heading says the conduct under it is not allowed.
+
+    The heading decides before the sentence does. "Scripting or other automation"
+    reads like a description of tooling and is a line under "Non-Qualifying
+    Vulnerabilities (Out of Scope)"; the same words under "Test Plan" would be a
+    different claim. A profile may not record a permission for a sentence that
+    sits under a heading like this.
+    """
+    if not section:
+        return False
+    text = re.sub(r"\s+", " ", str(section)).strip().lower()
+    return any(phrase in text for phrase in PROHIBITIVE_HEADING_PHRASES)
+
+
+def section_containing(text: Optional[str], quote: Optional[str]) -> Optional[str]:
+    """The heading a sentence sits under in the policy text, or None.
+
+    Read from the saved policy rather than from the profile: the section a
+    sentence is really in is what gives it its meaning, so a profile cannot
+    decide that for itself. A quote that spans lines is found across them.
+    """
+    if not text or not quote:
+        return None
+    target = _flat(quote)
+    if not target:
+        return None
+    headings: List[Optional[str]] = []
+    pieces: List[str] = []
+    heading: Optional[str] = None
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        match = _HEADING.match(stripped)
+        if match:
+            heading = match.group(1).strip()
+            continue
+        headings.append(heading)
+        pieces.append(_flat(stripped))
+    starts: List[int] = []
+    joined = ""
+    for piece in pieces:
+        starts.append(len(joined))
+        joined += piece + " "
+    index = joined.find(target)
+    if index < 0:
+        return None
+    for position, start in enumerate(starts):
+        if start <= index < start + len(pieces[position]) + 1:
+            return headings[position]
+    return None
+
+
+def automation_section(profile: Optional[Dict[str, Any]], text: Optional[str] = None) -> Optional[str]:
+    """The section the automation sentence is really in.
+
+    The saved policy decides when it can be read; the profile's own label is the
+    fallback, for a profile whose policy text is not available.
+    """
+    entry = field_of(profile, "automation") or {}
+    body = text if text is not None else read_snapshot(profile)
+    actual = section_containing(body, entry.get("quote")) if body else None
+    return actual or entry.get("section")
+
+
+def _section_body(text: str, section: str) -> str:
+    """The text under one heading, up to the next heading."""
+    wanted = _flat(section)
+    body: List[str] = []
+    inside = False
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        match = _HEADING.match(stripped)
+        if match:
+            if inside:
+                break
+            inside = _flat(match.group(1)) == wanted
+            continue
+        if inside:
+            body.append(stripped)
+    return "\n".join(body)
+
+
+def section_is_prohibitive(text: Optional[str], section: Optional[str]) -> bool:
+    """True when a section forbids the conduct listed under it.
+
+    Two ways a section says so, and both count. The heading itself can mean it
+    ("Disqualifiers", "Non-Qualifying Vulnerabilities (Out of Scope)"), or the
+    section can open by declaring its list prohibited (Slack's Conduct
+    Guidelines: "the following conduct is expressly prohibited and will result in
+    disqualification from the Bug Bounty Program"). A sentence under either kind
+    of section is not a permission, whatever words it contains.
+    """
+    if heading_means_prohibition(section):
+        return True
+    if not text or not section:
+        return False
+    body = _section_body(text, str(section))
+    if not body:
+        return False
+    intro: List[str] = []
+    for line in body.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            if intro:
+                break
+            continue
+        if re.match(r"^([*\u2022-]|\d+[.)])\s", stripped):
+            break
+        intro.append(stripped)
+    opening = _flat(" ".join(intro) if intro else body[:400])
+    return any(phrase in opening for phrase in SECTION_FRAMING_PHRASES)
+
+
+def section_problems(
+    profile: Optional[Dict[str, Any]], text: Optional[str] = None
+) -> List[str]:
+    """Sentences filed under a section that does not mean what the profile says.
+
+    Two mistakes with one cause, the section a sentence sits in being ignored: a
+    quote recorded under the wrong heading, and a permission recorded for a
+    sentence under a heading that prohibits. The second is never applied, and
+    both are reported here so the profile can be corrected.
+    """
+    if not profile:
+        return ["no profile"]
+    body = text if text is not None else read_snapshot(profile)
+    if body is None:
+        return []
+    problems: List[str] = []
+
+    def check(label: str, entry: Dict[str, Any], permission: bool = False) -> None:
+        quote = entry.get("quote")
+        if not quote:
+            return
+        actual = section_containing(body, quote)
+        recorded = entry.get("section")
+        if actual and recorded and _flat(actual) != _flat(recorded):
+            problems.append(
+                "%s: recorded section %r, but the sentence is under %r" % (label, recorded, actual)
+            )
+        if permission and section_is_prohibitive(body, actual or recorded):
+            problems.append(
+                "%s: %r is read as a permission, but it sits under %r, which prohibits"
+                % (label, str(quote)[:80], actual or recorded)
+            )
+
+    for name in ("automation", "request_rate", "testing_window"):
+        entry = field_of(profile, name)
+        if not entry:
+            continue
+        state = str(entry.get("state") or "").strip().lower()
+        check(name, entry, permission=state in (AUTOMATION_ALLOWED, AUTOMATION_NEEDS_VALIDATION))
+        for extra in entry.get("extra_quotes") or []:
+            check(name + " (extra)", extra)
+    return problems
 
 
 def quote_problems(profile: Optional[Dict[str, Any]], text: Optional[str] = None) -> List[str]:

@@ -12,7 +12,7 @@
     "state": "needs_validation",
     "quote": "When researching security issues, especially those which may compromise the privacy of others, you must use test accounts in order to respect our users’ privacy. Accessing private information of other users, performing actions that may negatively affect SpaceXSI users (e.g., spam, denial of service), or sending reports from automated tools without verifying them will immediately disqualify the report and may result in additional steps being taken.",
     "section": "Rules of Engagement",
-    "note": "Running a scanner is not forbidden. A report built on unvalidated automated output is disqualified, so findings have to be verified before they are reported."
+    "note": "No sentence in this policy forbids scanners; what it disqualifies is a report sent from automated tools without verifying it, and conduct that may negatively affect SpaceXSI users. Automated findings have to be verified before they are reported."
    },
    "identification": [
     {
@@ -321,14 +321,22 @@
    ],
    "name": "Slack",
    "automation": {
-    "state": "needs_validation",
-    "quote": "Sending vulnerability reports using automated tools without validation",
+    "state": "forbidden",
+    "quote": "Scripting or other automation and brute-forcing of intended functionality",
     "section": "Non-Qualifying Vulnerabilities (Out of Scope)",
-    "note": "The policy allows non-automated testing on production and closes unvalidated automated reports. It never states that automated tooling is banned outright.",
+    "note": "Automated testing is prohibited: the policy allows only non-automated testing on production infrastructure, and the Conduct Guidelines, which state that prohibited conduct results in disqualification from the program, prohibit actions that may negatively affect Salesforce systems or its users, naming brute force. A report produced by automation is non-qualifying, and a report from automated tools without validation is separately non-qualifying.",
     "extra_quotes": [
      {
       "quote": "Non-automated testing is allowed on production Slack infrastructure, preferably using dedicated test teams. Any testing for cross-team vulnerabilities should be conducted using dedicated teams created and owned by the researcher.",
       "section": "Eligibility for the Bug Bounty Program"
+     },
+     {
+      "quote": "Performing actions that may negatively affect Salesforce system performance or its users (e.g. Spam, Phishing, Brute force, Distributed Denial of Service (DDoS))",
+      "section": "Conduct Guidelines"
+     },
+     {
+      "quote": "Sending vulnerability reports using automated tools without validation",
+      "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
      }
     ]
    },
