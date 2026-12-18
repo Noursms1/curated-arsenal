@@ -838,8 +838,9 @@
     "--self-test-target",
     "{host}:{https_port}"
    ],
-   "stdin": "",
-   "reason": "its self-test analyses the loopback HTTPS target, whose throwaway self-signed certificate is the observation; it used to reach www.google.com"
+   "expect": "needs_network",
+   "reason": "its self-test analyses the loopback HTTPS target, whose throwaway self-signed certificate it refuses to read: verification is not weakened, so the report is three diagnostics and not_checked. It used to reach www.google.com",
+   "stdin": ""
   },
   "token_allowance_checker": {
    "argv": [

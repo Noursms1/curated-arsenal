@@ -143,26 +143,111 @@ def analyze_target(target: str) -> Dict[str, Any]:
         "results": {}
     }
 
+    checks: Dict[str, Any] = {}
+
     # Certificate chain
-    cert_chain = fetch_cert_chain(host, port)
-    result["findings"]["certificate_chain"] = cert_chain
+    checks["certificate_chain"] = fetch_cert_chain(host, port)
     rate_limited()
 
     # Supported protocols
-    protocols = detect_supported_protocols(host, port)
-    result["findings"]["supported_protocols"] = protocols
+    checks["supported_protocols"] = detect_supported_protocols(host, port)
     rate_limited()
 
     # Negotiated cipher suite
-    cipher = get_negotiated_cipher(host, port)
-    result["findings"]["negotiated_cipher"] = cipher
+    checks["negotiated_cipher"] = get_negotiated_cipher(host, port)
     rate_limited()
 
     # HTTP security headers
-    headers = fetch_http_security_headers(host, port)
-    result["findings"]["http_security_headers"] = headers
+    checks["http_security_headers"] = fetch_http_security_headers(host, port)
 
+    # The grouped view is what a reader wants: it says which check said what. It
+    # is also a shape the findings adapter cannot read, because it looks for a
+    # list of entries and this is an object. So each observed problem is also
+    # flattened into `findings`, and the grouped view stays in `checks`.
+    result["checks"] = checks
+    result["findings"] = _flatten(result["target"], checks)
+    result["diagnostics"] = _diagnostics(checks)
+    result["summary"] = _summary(result["target"], result["findings"],
+                                 result["diagnostics"])
+    if result["diagnostics"] and not result["findings"]:
+        result["status"] = "not_checked"
+        result["error"] = result["diagnostics"][0]["message"]
     return result
+
+
+DEPRECATED_PROTOCOLS = ("TLSv1", "TLSv1.1", "SSLv3", "SSLv2")
+
+
+def _flatten(target: str, checks: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Every observed problem as one finding, with the check it came from."""
+    findings: List[Dict[str, Any]] = []
+
+    for protocol in checks.get("supported_protocols") or []:
+        if protocol in DEPRECATED_PROTOCOLS:
+            findings.append({
+                "title": "%s is offered" % protocol,
+                "severity": "medium",
+                "confidence": "firm",
+                "kind": "deprecated_tls_protocol",
+                "detail": "%s completed a handshake against %s" % (protocol, target),
+                "checked": "offered each protocol version in turn and read the handshake",
+                "evidence": [{"kind": "response", "label": "protocols offered",
+                              "excerpt": ", ".join(checks.get("supported_protocols") or [])}],
+                "why_it_matters": ("A deprecated protocol version has known weaknesses that "
+                                   "no cipher choice repairs."),
+                "remediation": "Disable %s at the endpoint." % protocol,
+            })
+
+    headers = checks.get("http_security_headers") or {}
+    if isinstance(headers, dict) and "error" not in headers:
+        if "strict-transport-security" not in headers:
+            findings.append({
+                "title": "Strict-Transport-Security is not set",
+                "severity": "low",
+                "confidence": "firm",
+                "kind": "missing_hsts",
+                "detail": "the HTTPS response carried no HSTS header",
+                "checked": "read the response headers over HTTPS",
+                "evidence": [{"kind": "response", "label": "headers present",
+                              "excerpt": ", ".join(sorted(headers)) or "neither of the two read"}],
+                "why_it_matters": ("Without HSTS the browser will accept a plain HTTP "
+                                   "request for this host on the next visit."),
+                "remediation": "Send Strict-Transport-Security with a max-age you can keep.",
+            })
+    return findings
+
+
+def _diagnostics(checks: Dict[str, Any]) -> List[Dict[str, str]]:
+    """The checks that could not be made, and why. Never a finding."""
+    out: List[Dict[str, str]] = []
+    chain = checks.get("certificate_chain")
+    unverified = _verification_failure(chain)
+    if unverified:
+        out.append({"check": "certificate_chain",
+                    "message": "the certificate could not be verified: %s" % unverified})
+    elif isinstance(chain, list) and chain and isinstance(chain[0], dict) \
+            and "error" in chain[0]:
+        out.append({"check": "certificate_chain",
+                    "message": str(chain[0]["error"])})
+    cipher = checks.get("negotiated_cipher")
+    if isinstance(cipher, str) and cipher.startswith("error"):
+        out.append({"check": "negotiated_cipher", "message": cipher})
+    headers = checks.get("http_security_headers") or {}
+    if isinstance(headers, dict) and headers.get("error"):
+        out.append({"check": "http_security_headers", "message": str(headers["error"])})
+    return out
+
+
+def _summary(target: str, findings: List[Dict[str, Any]],
+             diagnostics: List[Dict[str, str]]) -> str:
+    if not findings and diagnostics:
+        return ("Not checked: nothing could be read from %s (%s)."
+                % (target, diagnostics[0]["message"]))
+    if findings:
+        return ("%s: %d finding(s), %d check(s) that could not complete."
+                % (target, len(findings), len(diagnostics)))
+    return ("%s answered: no deprecated protocol and no missing HSTS; %d check(s) could not "
+            "complete." % (target, len(diagnostics)))
 
 
 REPORT_SECTIONS = ("certificate_chain", "supported_protocols",
@@ -210,10 +295,13 @@ def _offline_self_test() -> int:
         "version": VERSION,
         "target": "offline",
         "status": "self-test",
-        "findings": {name: [] for name in REPORT_SECTIONS},
+        "summary": "Self-test passed: offline, no target was contacted.",
+        "findings": [],
+        "diagnostics": [{"check": "certificate_chain", "message": str(chain[0]["error"])}],
+        "checks": {name: [] for name in REPORT_SECTIONS},
         "results": {"checked": "report shape and the error path, no network"},
     }
-    report["findings"]["certificate_chain"] = chain
+    report["checks"]["certificate_chain"] = chain
     print(json.dumps(report, indent=2))
     print("Self-test passed: offline, no target was contacted.", file=sys.stderr)
     return 0
@@ -234,14 +322,14 @@ def self_test(target: str = "") -> int:
     except Exception as exc:
         print("Self-test encountered an error: %s" % exc, file=sys.stderr)
         return 1
-    findings = output.get("findings") or {}
-    missing = [name for name in REPORT_SECTIONS if name not in findings]
+    checks = output.get("checks") or {}
+    missing = [name for name in REPORT_SECTIONS if name not in checks]
     if missing:
         print("Self-test failed: %s missing from the report." % ", ".join(missing),
               file=sys.stderr)
         return 1
     print(json.dumps(output, indent=2))
-    unverified = _verification_failure(findings.get("certificate_chain"))
+    unverified = _verification_failure(checks.get("certificate_chain"))
     if unverified:
         print("Self-test passed: the certificate could not be verified (%s), which is "
               "the observation this run exists to make." % unverified, file=sys.stderr)
@@ -272,6 +360,7 @@ def main() -> None:
     try:
         result = analyze_target(args.target)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        sys.exit(0 if result.get("status") == "completed" else 1)
     except KeyboardInterrupt:
         sys.exit("\nInterrupted by user.")
     except Exception as exc:
@@ -279,10 +368,14 @@ def main() -> None:
             "tool": "TLSAnalyzer",
             "version": VERSION,
             "target": args.target,
-            "status": "error",
+            "status": "not_checked",
+            "summary": "Not checked: %s could not be analysed (%s)." % (args.target, exc),
             "technologies": [],
-            "findings": {},
-            "results": {"error": str(exc)}
+            "error": str(exc),
+            "findings": [],
+            "diagnostics": [{"check": "analysis", "message": str(exc)}],
+            "checks": {},
+            "results": {}
         }
         print(json.dumps(error_output, ensure_ascii=False, indent=2), file=sys.stderr)
         sys.exit(1)
