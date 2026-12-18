@@ -534,11 +534,13 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
 def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]],
                     tools: List[Dict[str, Any]], status: str = "ok",
                     route_checks: Optional[Dict[str, Any]] = None,
-                    skip_if_empty: bool = False) -> None:
+                    skip_if_empty: bool = False) -> Optional[str]:
     """Keep this run so the target can be compared with it later.
 
-    Recording never fails a run: the history is a convenience, and losing it
-    must not lose the result the caller is waiting for.
+    Returns the run's id when it was kept, so a caller can point at it later -
+    a validation that writes its states back needs one. Recording never fails a
+    run: the history is a convenience, and losing it must not lose the result
+    the caller is waiting for.
     """
     try:
         book = history_book()
@@ -546,7 +548,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             policy = _policy_for_run(call)
         except Exception:  # noqa: BLE001 - a policy read must not cost the run
             policy = None
-        book.record(
+        entry = book.record(
             policy=policy,
             skip_if_empty=skip_if_empty,
             program=(call.authorization.program if call.authorization else None),
@@ -554,8 +556,9 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             at=_now_iso(), scope=_scope_asset(call), status=status,
             route_checks=route_checks,
         )
+        return (entry or {}).get("run_id")
     except (history.HistoryError, ApiDenied):
-        pass
+        return None
 
 
 def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
@@ -764,7 +767,7 @@ def api_run_tool(tool_id: str):
     # be visible in the target's history, so it keeps a run record like a smart
     # scan does. A run with no target and no findings says nothing about any
     # target: it is counted in the storage report rather than kept.
-    _record_history(
+    payload["run_id"] = _record_history(
         call, targets[0] if targets else None, "run_tool",
         payload.get("findings") or [],
         [{"id": tool.get("id"), "version": call.tool_version,
@@ -1419,7 +1422,7 @@ def api_smart_scan():
             finding for item in results for finding in item.get("findings") or []
         )
     )
-    _record_history(
+    run_id = _record_history(
         call, target, "smart_scan", collected,
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
           "status": item.get("status")} for item in results],
@@ -1437,6 +1440,7 @@ def api_smart_scan():
             "error_output": decorated["error_output"],
             "stdout_lines": decorated["stdout_lines"],
             "stderr_lines": decorated["stderr_lines"],
+            "run_id": run_id,
             "tools_run": len(results),
             "checks_not_run": sum(
                 1 for item in results if item.get("status") == "not_checked"

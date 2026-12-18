@@ -1691,7 +1691,7 @@
     /* Re-issuing each finding's own recorded request is the only thing that
      * turns a candidate into a finding, so it is a step the reader starts
      * here and the server does under the program's rules. */
-    function validationBar(findings, target, program, mount) {
+    function validationBar(findings, target, program, mount, runId) {
         const wrap = el("div", "validation-bar");
         const button = el("button", "copy-btn", "Validate findings");
         button.type = "button";
@@ -1710,9 +1710,18 @@
                 note.innerText = "Could not validate: the page could not reach the API.";
                 return;
             }
-            fetchJson("/api/validate/findings", {
+            /* A run that was kept takes the states back, so what the reader
+             * sees now is what the run says later. Only a caller holding
+             * findings with no run falls back to the list route. */
+            const toRun = Boolean(runId);
+            const url = toRun ? "/api/validate/run/" + encodeURIComponent(runId)
+                : "/api/validate/findings";
+            const body = toRun
+                ? {target: target, program: program}
+                : {target: target, program: program, findings: findings};
+            fetchJson(url, {
                 method: "POST",
-                body: JSON.stringify({target: target, program: program, findings: findings})
+                body: JSON.stringify(body)
             }).then(function (res) {
                 button.disabled = false;
                 button.innerText = original;
@@ -1790,7 +1799,7 @@
             mount.appendChild(findingsList(data.findings, null));
             if (data.target) {
                 block.appendChild(validationBar(data.findings, data.target,
-                    data.program || "", mount));
+                    data.program || "", mount, data.run_id || ""));
             }
             block.appendChild(mount);
             container.appendChild(block);

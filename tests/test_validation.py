@@ -369,3 +369,51 @@ def test_the_card_says_the_state_and_the_page_can_start_the_step():
         encoding="utf-8")
     # The button needs a target to validate against, so the page passes one.
     assert "target: data.target || target," in page
+
+
+def test_the_scan_hands_back_its_run_id_and_the_states_stick(client, auth, monkeypatch):
+    """The page needs the id, or what it validates is lost when the page moves on."""
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": [
+                    {"title": "Missing Content-Security-Policy header", "severity": "medium",
+                     "kind": "missing-header", "detail": "content-security-policy",
+                     "evidence": [{"kind": "request", "label": "GET /",
+                                   "excerpt": "GET / HTTP/1.1\\nHost: %s" % SCOPE_HOST}]}]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    scan = client.post("/api/smart_scan",
+                       json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert scan.status_code == 200, scan.get_data(as_text=True)
+    run_id = scan.get_json()["result"]["run_id"]
+    assert run_id and run_id.startswith("r_")
+
+    _blocking_sender(monkeypatch)
+    response = client.post("/api/validate/run/%s" % run_id,
+                           json={"rate_seconds": 0}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.get_json()["result"]["run_id"] == run_id
+
+    kept = client.get("/api/history/run/%s" % run_id,
+                      headers=auth).get_json()["result"]["run"]
+    assert kept["findings"][0]["validation"]["state"] == "validated"
+    assert kept["validation"]["validated"] == 1
+
+
+def test_the_button_posts_to_the_run_when_it_has_one():
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "static" / "js"
+              / "arsenal-client.js").read_text(encoding="utf-8")
+    assert '"/api/validate/run/" + encodeURIComponent(runId)' in script
+    assert ': "/api/validate/findings";' in script
+    assert "data.run_id || \"\"" in script
+
+    page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
+        encoding="utf-8")
+    assert "run_id: data.run_id || \"\"," in page
