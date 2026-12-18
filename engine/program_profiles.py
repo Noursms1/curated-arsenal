@@ -546,6 +546,27 @@ def anchor_quote(profile: Optional[Dict[str, Any]]) -> Optional[str]:
     return quotes[0] if quotes else None
 
 
+def stale_permission_note(profile: Optional[Dict[str, Any]], reason: str) -> str:
+    """The sentence for a permission that may no longer hold.
+
+    Used when the profile recorded "allowed" and the policy has changed or could
+    not be read since. Refusing is the safe direction, so a run needs the caller
+    to accept the last reading, and the record says the run stood on that.
+    """
+    source = (profile or {}).get("source") or {}
+    fetched = str(source.get("fetched_at") or "").strip()
+    when = " on %s" % fetched if fetched else ""
+    opening = (
+        "The policy has changed since this profile was read"
+        if reason == "changed"
+        else "The live policy could not be read"
+    )
+    return (
+        "%s, and the last reading permitted automated testing%s. A run under it "
+        "is recorded as attested." % (opening, when)
+    )
+
+
 def drift(profile: Optional[Dict[str, Any]], live_text: Optional[str]) -> Optional[str]:
     """Why this profile no longer matches the live policy, or None.
 

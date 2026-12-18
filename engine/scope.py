@@ -84,6 +84,11 @@ class Authorization:
     scope_stored_at: str
     attested_by: Optional[str] = None
     verified_against: Optional[str] = None
+    # Set when the run stood on a last-known permission rather than a current
+    # reading of the policy: the sentence the caller accepted, in the policy's own
+    # terms. Scope verification and this are separate facts and are recorded
+    # separately.
+    rule_attestation: Optional[str] = None
     rate_limit_per_minute: int = DEFAULT_RATE_LIMIT
     # Which asset the target matched and what the program said about it, so a
     # result is always attributable to a program and its rules.
@@ -103,6 +108,7 @@ class Authorization:
             "source": self.source,
             "scope_stored_at": self.scope_stored_at,
             "attested_by": self.attested_by,
+            "rule_attestation": self.rule_attestation,
             "scope_mode": self.scope_mode,
             "asset": self.asset,
         }

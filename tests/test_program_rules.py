@@ -404,3 +404,70 @@ def test_a_stated_permission_is_still_not_refused():
         program_rules.CLASS_AUTOMATED,
     )
     assert result["status"] == "allowed"
+
+
+# ------------------------- a last-known permission runs only when the caller attests
+def _slack_that_last_allowed(tmp_path):
+    """A slack profile whose last reading permitted automated testing."""
+    from engine import program_profiles
+
+    policy = program_profiles.read_snapshot(program_profiles.get_profile("slack"))
+    path = tmp_path / "slack-allow.md"
+    path.write_text(policy, encoding="utf-8")
+    return {
+        "handle": "slack",
+        "name": "Slack",
+        "source": {
+            "url": "https://hackerone.com/slack",
+            "fetched_at": "2026-12-18T13:50:00Z",
+            "snapshot": str(path),
+        },
+        "automation": {
+            "state": "allowed",
+            "quote": (
+                "Non-automated testing is allowed on production Slack infrastructure, "
+                "preferably using dedicated test teams."
+            ),
+            "section": "Eligibility for the Bug Bounty Program",
+        },
+    }
+
+
+def test_a_last_known_permission_is_refused_until_the_caller_attests(
+    client, auth, monkeypatch, tmp_path
+):
+    """The policy changed under a profile that permitted scanning.
+
+    Refusing is the safe direction, so the run needs the caller to accept the last
+    reading, and the run record says it stood on that.
+    """
+    from app import audit, runner
+    from engine import program_profiles
+
+    profile = _slack_that_last_allowed(tmp_path)
+    monkeypatch.setattr(program_profiles, "get_profile", lambda *a, **k: profile)
+    _patch(monkeypatch, _scope(FRIENDLY_POLICY, handle="slack"))
+    monkeypatch.setattr(runner, "run_tool", _ok_run)
+    records = []
+    monkeypatch.setattr(audit, "record_run", lambda **kw: records.append(kw) or kw)
+
+    body = {"program": "slack", "scope_mode": "program", "args": ["www.vimeo.com"]}
+    refused = client.post("/api/run_tool/crtsh", json=body, headers=dict(auth, **H1))
+    assert refused.status_code == 403, refused.get_data(as_text=True)
+    message = refused.get_json()["error"]["message"]
+    assert "The policy has changed since this profile was read" in message
+    assert "the last reading permitted automated testing" in message
+    assert "recorded as attested" in message
+    assert records == [], "a refused run writes no run record"
+
+    attested = client.post(
+        "/api/run_tool/crtsh", json=dict(body, allow_attested=True), headers=dict(auth, **H1)
+    )
+    assert attested.status_code == 200, attested.get_data(as_text=True)
+    authorization = attested.get_json()["authorization"]
+    assert authorization["verification"] == "verified_hackerone"
+    assert authorization["rule_attestation"]
+    assert "recorded as attested" in authorization["rule_attestation"]
+    assert records, "the attested run is recorded"
+    assert records[-1]["extra"]["rule_attestation"]
+    assert records[-1]["attested_by"] == "test-caller"

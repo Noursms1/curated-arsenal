@@ -423,11 +423,24 @@ class EngagementStore:
                     "program selection to use another path.",
                 )
             return self._authorize_hackerone(
-                handle, host, hackerone, strict=True, tool_class=tool_class
+                handle,
+                host,
+                hackerone,
+                strict=True,
+                tool_class=tool_class,
+                allow_attested=allow_attested,
+                attested_by=attested_by,
             )
 
         if hackerone is not None:
-            return self._authorize_hackerone(handle, host, hackerone, tool_class=tool_class)
+            return self._authorize_hackerone(
+                handle,
+                host,
+                hackerone,
+                tool_class=tool_class,
+                allow_attested=allow_attested,
+                attested_by=attested_by,
+            )
 
         engagement = self.get(handle)
         if engagement is None:
@@ -481,6 +494,8 @@ class EngagementStore:
         hackerone: Any,
         strict: bool = False,
         tool_class: str = "automated",
+        allow_attested: bool = False,
+        attested_by: Optional[str] = None,
     ) -> Authorization:
         """Match the target against the scope HackerOne returns for this program."""
         try:
@@ -525,6 +540,7 @@ class EngagementStore:
             getattr(scope, "instructions", None),
             tool_class,
             handle=getattr(scope, "program", None),
+            allow_attested=allow_attested,
         )
         if rules["status"] == "blocked":
             raise ScopeDenied("program_rule_forbidden", rules["message"])
@@ -545,6 +561,10 @@ class EngagementStore:
             scope_stored_at=scope.fetched_at,
             verified_against="api.hackerone.com",
             scope_mode="program" if strict else None,
+            # The scope is verified against HackerOne; the program's rule posture
+            # may still be a last-known one, and a run under it is attested.
+            rule_attestation=rules.get("attestation_note") if rules.get("attested") else None,
+            attested_by=attested_by if rules.get("attested") else None,
             asset={
                 "identifier": detail.get("identifier") or asset.label,
                 "type": detail.get("type") or asset.kind,

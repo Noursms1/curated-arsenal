@@ -74,6 +74,7 @@ def test_authorize_records_the_program_and_matched_entry(store):
         "source": "manual",
         "scope_stored_at": "2026-12-15T12:00:00.000Z",
         "attested_by": None,
+        "rule_attestation": None,
         "scope_mode": None,
         "asset": None,
     }

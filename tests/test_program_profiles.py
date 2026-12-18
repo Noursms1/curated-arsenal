@@ -544,3 +544,108 @@ def test_an_unreadable_policy_marks_the_posture_as_last_known():
     assert "could not be read" in card["posture_note"]
     assert "2026-12-18" in card["posture_note"]
     assert card["gate"]["status"] == "blocked"
+
+
+# ------------------------------- a last-known permission needs the caller's consent
+REWRITTEN_POLICY = "Automated scanning is welcome. Stay under 5 requests per second."
+
+
+def _slack_that_last_allowed(tmp_path):
+    """A slack profile whose last reading permitted automated testing.
+
+    Not the committed profile, which forbids it. This is the fixture the
+    attestation rule is about: a permission that may no longer hold, because the
+    policy it was read from has changed since.
+    """
+    policy = _policy("slack")
+    path = tmp_path / "slack-allow.md"
+    path.write_text(policy, encoding="utf-8")
+    return {
+        "handle": "slack",
+        "name": "Slack",
+        "source": {
+            "url": "https://hackerone.com/slack",
+            "fetched_at": "2026-12-18T13:50:00Z",
+            "snapshot": str(path),
+        },
+        "automation": {
+            "state": "allowed",
+            "quote": (
+                "Non-automated testing is allowed on production Slack infrastructure, "
+                "preferably using dedicated test teams."
+            ),
+            "section": "Eligibility for the Bug Bounty Program",
+        },
+    }
+
+
+def test_a_last_known_permission_needs_the_caller_to_attest(tmp_path):
+    profile = _slack_that_last_allowed(tmp_path)
+    assert program_profiles.automation_state(profile) == "allowed"
+
+    refused = program_rules.check(
+        REWRITTEN_POLICY, None, program_rules.CLASS_AUTOMATED, profile=profile
+    )
+    assert refused["status"] == "blocked"
+    assert refused["reason"] == "profile_stale_attested_required"
+    assert refused["posture_current"] is False
+    assert refused["attested"] is False
+    message = refused["message"]
+    assert "The policy has changed since this profile was read" in message
+    assert "the last reading permitted automated testing" in message
+    assert "recorded as attested" in message
+    assert "2026-12-18" in message
+
+    allowed = program_rules.check(
+        REWRITTEN_POLICY,
+        None,
+        program_rules.CLASS_AUTOMATED,
+        profile=profile,
+        allow_attested=True,
+    )
+    assert allowed["status"] == "allowed"
+    assert allowed["attested"] is True
+    assert allowed["posture_current"] is False
+    assert "recorded as attested" in allowed["attestation_note"]
+
+    card = program_brief.build(REWRITTEN_POLICY, profile=profile)
+    assert card["gate"]["status"] == "blocked"
+    assert card["gate"]["reason"] == "profile_stale_attested_required"
+    assert card["gate"]["attested"] is False
+    assert "recorded as attested" in card["gate"]["attestation_note"]
+
+
+def test_a_last_known_permission_needs_consent_when_the_policy_cannot_be_read(tmp_path):
+    profile = _slack_that_last_allowed(tmp_path)
+    refused = program_rules.check(None, None, program_rules.CLASS_AUTOMATED, profile=profile)
+    assert refused["status"] == "blocked"
+    assert refused["reason"] == "profile_stale_attested_required"
+    assert "The live policy could not be read" in refused["message"]
+    allowed = program_rules.check(
+        None, None, program_rules.CLASS_AUTOMATED, profile=profile, allow_attested=True
+    )
+    assert allowed["status"] == "allowed"
+    assert allowed["attested"] is True
+
+
+def test_a_last_known_prohibition_needs_no_consent_and_cannot_be_attested_away(tmp_path):
+    profile, rewritten = _slack_without_its_anchor(tmp_path)
+    refused = program_rules.check(rewritten, None, program_rules.CLASS_AUTOMATED, profile=profile)
+    assert refused["status"] == "blocked"
+    assert refused["attestation_note"] is None
+    attested = program_rules.check(
+        rewritten, None, program_rules.CLASS_AUTOMATED, profile=profile, allow_attested=True
+    )
+    assert attested["status"] == "blocked", "consent cannot unlock a prohibition"
+    assert attested["attested"] is False
+
+
+def test_a_last_known_validation_requirement_needs_no_consent():
+    spacexsi = program_profiles.get_profile("spacexsi")
+    decided = program_rules.check(
+        REWRITTEN_POLICY, None, program_rules.CLASS_AUTOMATED, profile=spacexsi
+    )
+    assert decided["status"] == "allowed"
+    assert decided["needs_validation"] is True
+    assert decided["attestation_note"] is None
+    assert decided["posture_current"] is False

@@ -317,6 +317,9 @@ def _record(
             "hackerone_handle": hackerone_handle,
             "scope_mode": authorization.scope_mode if authorization else None,
             "asset": authorization.asset if authorization else None,
+            # A run that stood on a last-known permission says so here, with the
+            # sentence the caller accepted. Scope verification is separate.
+            "rule_attestation": authorization.rule_attestation if authorization else None,
         },
     )
 
@@ -879,7 +882,7 @@ def _suggestion_verdict(
     return verdict
 
 
-def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
+def _program_policy(scope: Any, allow_attested: bool = False) -> Optional[Dict[str, Any]]:
     """The program's own verdict on automated tools, in its own words."""
     from engine import program_rules
 
@@ -891,6 +894,7 @@ def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
         getattr(scope, "instructions", None),
         program_rules.CLASS_AUTOMATED,
         handle=handle,
+        allow_attested=allow_attested,
     )
     sentence = None
     if verdict.get("matches"):
@@ -917,6 +921,11 @@ def _program_policy(scope: Any) -> Optional[Dict[str, Any]]:
         "decided_by": verdict.get("decided_by") or "rules",
         "profile": verdict.get("profile"),
         "profile_state": verdict.get("profile_state"),
+        # A posture that is the last one read, and whether this request stands on
+        # it by attesting rather than by a current reading of the policy.
+        "posture_current": verdict.get("posture_current", True),
+        "attestation_note": verdict.get("attestation_note"),
+        "attested": bool(verdict.get("attested")),
     }
 
 
@@ -1007,7 +1016,7 @@ def api_tool_suggestions():
             "detected_type": plan["detected_type"],
             "program": program or None,
             "scope_source": scope_note,
-            "policy": _program_policy(scope),
+            "policy": _program_policy(scope, allow_attested),
             "notes": plan["notes"],
             "candidates": candidates,
             "runnable_count": sum(1 for item in candidates if item["runnable"]),

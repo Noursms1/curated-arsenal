@@ -22,7 +22,8 @@ success, a refusal and a crash.
     "verified_against": "api.hackerone.com",
     "source": "hackerone_api",
     "scope_stored_at": "2026-12-15T12:00:00.000Z",
-    "attested_by": null
+    "attested_by": null,
+    "rule_attestation": null
   },
   "error": null,
   "result": { "stdout": "{\"subdomains\": [...]}", "exit_code": 0, "parsed": {...} },
@@ -38,7 +39,10 @@ success, a refusal and a crash.
   how that entry was checked: `verified_hackerone` against the scope HackerOne
   returned for this request, `verified` against a committed scope file, or
   `attested` for the caller's own declaration. It is `null` when the request
-  named no target.
+  named no target. `rule_attestation` is separate: it is set when the program's
+  rule posture was a last-known permission the caller opted into, and carries the
+  sentence the caller accepted. Scope verification and rule attestation are
+  different facts and are recorded separately.
 - Timestamps are UTC, millisecond precision, trailing `Z`.
 
 ## One language for machine fields
@@ -224,6 +228,15 @@ a check against the program's published policy. Without credentials, without a
 committed file and without that flag the request is refused with `403`
 `hackerone_credentials_required`.
 
+The same flag covers one more case. When a program profile recorded a permission
+and the live policy has changed or could not be read, the last reading may no
+longer hold, so the run needs the same opt-in. Without it the request is refused
+with `403` `program_rule_forbidden` and the sentence saying why; with it the run
+proceeds, `rule_attestation` carries that sentence, and the run record says the
+run stood on a last-known permission. A last-known prohibition or validation
+requirement needs no opt-in: refusing, or requiring validation, is the safe
+direction.
+
 Commit a scope file like this (the sync script reads a HackerOne token from your
 shell, or write the JSON by hand):
 
@@ -322,6 +335,9 @@ shows above the run controls. It never decides anything and never fills a gap:
   `overridden` lists the keyword matches a profile set aside. A profile decision
   carries `posture_current` and `posture_note` too, so a refusal that quotes a
   policy as it no longer stands says so in the refusal itself
+- `gate.attestation_note`, `gate.attested`: a last-known permission the caller
+  has to opt into. The note is the sentence shown on the card and used as the
+  refusal, and `attested` says whether this verdict is standing on it
 - `profile`: the program profile behind the card, when there is one: `handle`,
   `name`, `url`, `fetched_at`, `notes`. `profile_stale` is set when the live
   policy no longer contains the sentence the profile was built from

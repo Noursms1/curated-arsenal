@@ -91,6 +91,7 @@ def check(
     rules: Optional[Dict[str, Any]] = None,
     profile: Optional[Dict[str, Any]] = None,
     handle: Optional[str] = None,
+    allow_attested: bool = False,
 ) -> Dict[str, Any]:
     """Whether this class of tool may run under these rules.
 
@@ -110,6 +111,12 @@ def check(
     decision is then marked as the last posture read, with its date. The
     alternative, handing the decision back to the keyword rules, lets a program
     rewrite one paragraph and silently re-permit the runs it prohibits.
+
+    One case needs the caller's consent rather than a decision: a last posture of
+    "allowed" that may no longer hold. Refusing is the safe direction, so it runs
+    only when allow_attested is set, the same opt-in an unverified scope uses,
+    and the run is then recorded as attested. A last posture of forbidden or
+    needs_validation needs no consent.
     """
     rules = rules or load_rules()
     from . import program_profiles
@@ -153,6 +160,10 @@ def check(
         "profile": profile.get("handle"),
         "profile_state": verdict.get("state"),
         "needs_validation": bool(verdict.get("needs_validation")),
+        # Always present, so a caller reads the same shape whether or not this run
+        # stands on a last-known permission.
+        "attested": False,
+        "attestation_note": None,
         "requirement": verdict.get("quote") if verdict.get("needs_validation") else None,
         "generic_status": generic["status"],
         "generic_matches": generic["matches"],
@@ -168,7 +179,41 @@ def check(
         ],
     }
     _mark_posture(decided, profile, policy)
+    _stale_permission(decided, verdict, profile, allow_attested)
     return _floor(decided, verdict)
+
+
+def _stale_permission(
+    decided: Dict[str, Any],
+    verdict: Dict[str, Any],
+    profile: Dict[str, Any],
+    allow_attested: bool,
+) -> None:
+    """A permission that may no longer hold runs only on the caller's say-so.
+
+    The posture was "allowed" when the profile was read, and the policy has
+    changed or could not be read since. Nothing here can say it still holds, so
+    the run needs the caller to accept the last reading, and the record says the
+    run stood on it. Without that, the refusal carries the same sentence.
+    """
+    from . import program_profiles
+
+    if decided.get("posture_current"):
+        return
+    if verdict.get("state") != program_profiles.AUTOMATION_ALLOWED:
+        return
+    reason = decided.get("posture_reason") or "changed"
+    sentence = program_profiles.stale_permission_note(profile, reason)
+    decided["attestation_note"] = sentence
+    decided["attested"] = bool(allow_attested)
+    if allow_attested:
+        decided["message"] = "%s %s" % (decided["message"], sentence) if decided.get("message") else sentence
+        return
+    decided["status"] = "blocked"
+    decided["reason"] = "profile_stale_attested_required"
+    decided["message"] = sentence
+    if decided.get("matches"):
+        decided["matches"][0]["category"] = "profile_stale_attested_required"
 
 
 def _mark_posture(
@@ -188,12 +233,15 @@ def _mark_posture(
     decided["posture_current"] = not stale and live
     decided["profile_stale"] = stale
     if stale:
+        decided["posture_reason"] = "changed"
         note = program_profiles.last_known_note(
             profile, "The live policy has changed since this profile was read."
         )
     elif not live:
+        decided["posture_reason"] = "unreadable"
         note = program_profiles.last_known_note(profile, "The live policy could not be read.")
     else:
+        decided["posture_reason"] = None
         note = None
     decided["posture_note"] = note
     if note and decided.get("message"):

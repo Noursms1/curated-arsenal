@@ -964,20 +964,20 @@
                     return item.id === "automated_scanning";
                 })[0] || {};
             if (gate && gate.status === "blocked") {
-                // Only when the policy line above did not already quote the same
-                // sentence: one rule is shown once.
-                if (!(automated.quote && gate.quote && automated.quote === gate.quote)) {
-                    parts.push(
-                        '<p class="h1-brief-out">! This app will refuse a run under this program' +
-                            (gate.reason ? " [" + esc(gate.reason) + "]" : "") +
-                            ': its rule check matched "' +
-                            esc(gate.phrase || "") +
-                            '".</p>' +
-                            '<p class="h1-quote">"' +
-                            esc(gate.quote || "") +
-                            '"</p>'
-                    );
-                }
+                // The refusal is always said. The sentence behind it is shown once:
+                // when the policy line above already quotes it, it is not repeated.
+                const sameQuote =
+                    automated.quote && gate.quote && automated.quote === gate.quote;
+                parts.push(
+                    '<p class="h1-brief-out">! This app will refuse a run under this program' +
+                        (gate.reason ? " [" + esc(gate.reason) + "]" : "") +
+                        (gate.phrase && !sameQuote
+                            ? ': its rule check matched "' + esc(gate.phrase) + '".</p>'
+                            : ".</p>") +
+                        (gate.quote && !sameQuote
+                            ? '<p class="h1-quote">"' + esc(gate.quote) + '"</p>'
+                            : "")
+                );
                 if (gate.decided_by === "profile") {
                     parts.push(
                         '<p class="h1-hint">This verdict comes from the program profile, not the ' +
@@ -1008,6 +1008,12 @@
                             "program's permission.</p>"
                     );
                 }
+            }
+
+            // A permission that may no longer hold: the run needs the caller to
+            // accept the last reading, and the card says so in one line.
+            if (gate && gate.attestation_note) {
+                parts.push('<p class="h1-brief-out">! ' + esc(gate.attestation_note) + "</p>");
             }
 
             // A profile resolves the differences one generic reading cannot see:

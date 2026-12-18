@@ -347,6 +347,10 @@ def _gate(verdict: Dict[str, Any]) -> Dict[str, Any]:
         "posture_current": verdict.get("posture_current", True),
         "posture_note": verdict.get("posture_note"),
         "profile_stale": verdict.get("profile_stale"),
+        # A last-known permission: the sentence the caller has to accept, and
+        # whether this verdict is standing on it.
+        "attestation_note": verdict.get("attestation_note"),
+        "attested": bool(verdict.get("attested")),
     }
 
 
