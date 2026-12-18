@@ -8,6 +8,16 @@ from typing import List, Dict, Any
 
 import requests
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+
 TOOL_NAME = "IntOverflowScanner"
 VERSION = "1.0.0"
 SLEEP_INTERVAL = 0.5
@@ -142,49 +152,111 @@ def simulate_overflow(address: str) -> List[Dict[str, Any]]:
     return findings
 
 
-def run_analysis(target: str, is_address: bool) -> Dict[str, Any]:
-    findings = []
-    results = {}
+def checked_arithmetic(source: str) -> bool:
+    """Solidity 0.8 and later revert on overflow, so `a + b` is not a finding there."""
+    for match in re.finditer(r"pragma\s+solidity\s+([^;]+);", source or ""):
+        spec = match.group(1)
+        version = re.search(r"0\.(\d+)", spec)
+        if version and int(version.group(1)) >= 8:
+            return True
+        if "^0.8" in spec or ">=0.8" in spec:
+            return True
+    return False
 
+
+def describe(raw, source, target):
+    """Turn the regex rows into findings, and be honest about the bytecode guess."""
+    checked = checked_arithmetic(source)
+    out = []
+    for item in raw:
+        op = str(item.get("type") or "").replace("unsafe_", "").replace("bytecode_", "")
+        where = item.get("line")
+        code = str(item.get("code") or "")
+        if item.get("type", "").startswith("bytecode_"):
+            # The bytecode check fires on any contract that adds or multiplies,
+            # which is nearly all of them: it cannot see the checks around the
+            # opcode. It is recorded as a note, never as a finding.
+            continue
+        out.append(_contract.finding(
+            title="Unchecked %s in %s%s" % (op or "arithmetic", target,
+                                            (" line %s" % where) if where else ""),
+            severity="low" if checked else "medium",
+            kind="integer_overflow",
+            detail=("%s, and the pragma says 0.8 or later, where the compiler reverts on "
+                    "overflow - worth confirming the value cannot be user-controlled and "
+                    "unbounded" % code) if checked else code,
+            checked="matched the arithmetic patterns in the source of %s" % target,
+            evidence_items=[_contract.evidence(
+                "source", ("line %s" % where) if where else "source", code)],
+            why_it_matters="An overflow wraps the value, so a balance becomes a number the "
+                           "attacker chose.",
+            remediation=("Use Solidity 0.8 or later, or SafeMath, and check the value's "
+                         "bounds."),
+        ))
+    return out
+
+
+def run_analysis(target: str, is_address: bool) -> Dict[str, Any]:
+    raw = []
+    results = {}
+    diagnostics = []
+
+    source = ""
     if is_address:
-        source = fetch_contract_source(target)
+        source = fetch_contract_source(target) or ""
         if source:
             src_findings = analyze_source_code(source)
-            findings.extend(src_findings)
+            raw.extend(src_findings)
             results["source_analysis"] = {"found": len(src_findings)}
         else:
             results["source_analysis"] = {"found": 0, "note": "Source not verified or unavailable"}
+            diagnostics.append({"check": "source",
+                                "message": "no verified source for %s, so the source check "
+                                           "did not run" % target})
 
         bytecode = fetch_contract_bytecode(target)
         if bytecode:
             byte_findings = analyze_bytecode(bytecode)
-            findings.extend(byte_findings)
-            results["bytecode_analysis"] = {"found": len(byte_findings)}
+            results["bytecode_analysis"] = {
+                "found": len(byte_findings),
+                "note": "opcode presence only: this cannot tell checked from unchecked "
+                        "arithmetic, so it is not reported as a finding",
+            }
         else:
             results["bytecode_analysis"] = {"found": 0, "note": "Bytecode fetch failed"}
+            diagnostics.append({"check": "bytecode",
+                                "message": "the bytecode of %s could not be read" % target})
 
         sim_findings = simulate_overflow(target)
-        findings.extend(sim_findings)
+        raw.extend(sim_findings)
         results["simulation"] = {"found": len(sim_findings)}
     else:
         try:
             with open(target, "r", encoding="utf-8") as f:
                 source = f.read()
             src_findings = analyze_source_code(source)
-            findings.extend(src_findings)
+            raw.extend(src_findings)
             results["source_file_analysis"] = {"found": len(src_findings)}
         except Exception as e:
             results["source_file_analysis"] = {"found": 0, "error": str(e)}
+            diagnostics.append({"check": "source", "message": "%s: %s" % (target, e)})
 
-    status = "completed"
-    return {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": target,
-        "status": status,
-        "findings": findings,
-        "results": results,
-    }
+    findings = describe(raw, source, target)
+    return _contract.report(
+        tool=TOOL_NAME,
+        target=target,
+        status="completed" if (source or results.get("simulation")) else "not_checked",
+        summary=("%s: %d finding(s) from the %s analysis%s."
+                 % (target, len(findings),
+                    "source" if source else "simulation",
+                    "; checked arithmetic (0.8+) lowers the severity"
+                    if checked_arithmetic(source) else "")),
+        findings=findings,
+        results=results,
+        diagnostics=diagnostics,
+        error=None if (source or results.get("simulation")) else "nothing could be read",
+        extra={"version": VERSION},
+    )
 
 
 def self_test() -> bool:
@@ -204,7 +276,8 @@ def self_test() -> bool:
 
 def main():
     parser = argparse.ArgumentParser(description="Integer overflow detection tool for blockchain contracts.")
-    parser.add_argument("target", help="Contract address (0x...) or path to Solidity source file.")
+    # Optional: --self-test has to be runnable on its own.
+    parser.add_argument("target", nargs="?", help="Contract address (0x...) or path to Solidity source file.")
     parser.add_argument("--self-test", action="store_true", help="Run internal self‑tests and exit.")
     args = parser.parse_args()
 
@@ -214,13 +287,20 @@ def main():
             "tool": TOOL_NAME,
             "version": VERSION,
             "target": "self-test",
-            "status": "self-test",
+            "status": "self-test passed" if passed else "self-test failed",
             "findings": [],
+            "diagnostics": [] if passed else [{"check": "self_test",
+                                              "message": "a fixture did not match"}],
             "results": {"self_test_passed": passed},
         }
         print(json.dumps(output, indent=2))
         sys.exit(0 if passed else 1)
 
+    if not args.target:
+        print(json.dumps(_contract.not_checked(
+            tool=TOOL_NAME, target=None,
+            reason="no contract address or Solidity file was given", check="input"), indent=2))
+        sys.exit(1)
     is_address = bool(re.fullmatch(r"0x[a-fA-F0-9]{40}", args.target.strip()))
     report = run_analysis(args.target, is_address)
     print(json.dumps(report, indent=2))

@@ -2686,7 +2686,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 10: findings were {type, description, line, code} rows with no title or severity, and the bytecode check fired on any contract containing ADD, MUL, SUB or DIV - which is nearly all of them - so its noise buried the source findings. The bytecode heuristic is a note in results now, never a finding, because it cannot tell checked from unchecked arithmetic; source rows are findings, downgraded to low and saying so when the pragma is 0.8 or later, where the compiler reverts on overflow. No verified source and no bytecode is not_checked.",
    "group": "smart_contract_security",
    "id": "integer_overflow_v62",
    "inputs": [
