@@ -18,6 +18,15 @@ import hashlib
 import math
 from typing import Dict, Any, List, Tuple
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 # Global constants
 TIMEOUT = 10  # seconds for any future network ops (not used currently)
 RATE_LIMIT = 0.5  # seconds between processing steps
@@ -98,32 +107,31 @@ def process_input(target: str) -> Dict[str, Any]:
         entropy = estimate_entropy(target) if mode != -1 else None
         command = generate_hashcat_command(target, mode) if mode != -1 else None
 
-        result = {
-            "tool": "HashIDMatcher",
-            "version": "1.0.0",
-            "target": target,
-            "status": "identified" if mode != -1 else "unknown",
-            "technologies": [description] if description != "Unknown" else [],
-            "findings": {
+        # Identifying a hash is a fact, not a vulnerability, and the result used
+        # to sit in a findings dict where the adapter saw one opaque entry. The
+        # identification goes in results; findings stays empty.
+        return _contract.report(
+            tool="HashIDMatcher",
+            target=target,
+            status="completed",
+            summary=("%s: %s (hashcat mode %s)." % (target, description, mode)
+                     if mode != -1 else
+                     "%s: none of the known hash formats matched." % target),
+            findings=[],
+            results={
                 "hashcat_mode": mode if mode != -1 else None,
                 "entropy_bits": entropy,
-                "suggested_command": command
+                "suggested_command": command,
+                "description": description,
             },
-            "results": {
-                "description": description
-            }
-        }
-        return result
+            diagnostics=[],
+            extra={"version": "1.0.0",
+                   "technologies": [description] if description != "Unknown" else []},
+        )
     except Exception as e:
-        return {
-            "tool": "HashIDMatcher",
-            "version": "1.0.0",
-            "target": target,
-            "status": "error",
-            "technologies": [],
-            "findings": {"error": str(e)},
-            "results": {}
-        }
+        return _contract.not_checked(
+            tool="HashIDMatcher", target=target,
+            reason="identification stopped: %s" % e, check="identify")
 
 def self_test() -> bool:
     """
@@ -137,17 +145,40 @@ def self_test() -> bool:
         ("d41d8cd98f00b204e9800998ecf8427e", 0, "MD5"),
         ("$pbkdf2-sha256$29000$abcdefghijklmnopqrstuv$abcdefghijklmnopqrstuvabcdefghijklmnopqrstuvabcdefghijklmnopqrstuv", 10900, "PBKDF2-HMAC-SHA256"),
     ]
-    all_passed = True
+    failures = []
     for h, expected_mode, expected_desc in test_cases:
         result = process_input(h)
-        mode_match = result["findings"]["hashcat_mode"] == expected_mode
+        mode_match = result["results"]["hashcat_mode"] == expected_mode
         desc_match = result["results"]["description"] == expected_desc
         if not (mode_match and desc_match):
-            all_passed = False
-            print(f"Self-test failure for hash: {h}")
-            print(f"  Expected mode {expected_mode}, got {result['findings']['hashcat_mode']}")
-            print(f"  Expected desc '{expected_desc}', got '{result['results']['description']}'")
-    return all_passed
+            failures.append({
+                "hash": h[:24],
+                "expected_mode": expected_mode,
+                "got_mode": result["results"]["hashcat_mode"],
+                "expected_description": expected_desc,
+                "got_description": result["results"]["description"],
+            })
+    passed = not failures
+    # The verdict is a report, and the formats this tool cannot identify are
+    # named in it rather than printed as loose lines.
+    print(json.dumps(_contract.report(
+        tool="HashIDMatcher",
+        target="local fixtures",
+        status="self-test passed" if passed else "self-test failed",
+        summary="Self-test %s: %d of %d known hashes identified as expected."
+                % ("passed" if passed else "failed",
+                   len(test_cases) - len(failures), len(test_cases)),
+        findings=[],
+        results={"cases": len(test_cases), "failures": failures},
+        diagnostics=[] if passed else [{"check": "identify",
+                                        "message": "%d format(s) not recognised: %s"
+                                                   % (len(failures),
+                                                      ", ".join(f["expected_description"]
+                                                                for f in failures))}],
+        error=None if passed else "the tool does not recognise some of its own fixtures",
+        extra={"version": "1.0.0"},
+    ), indent=2))
+    return passed
 
 def main():
     parser = argparse.ArgumentParser(description="Password hash identifier + Hashcat mode matcher")
@@ -179,18 +210,19 @@ def main():
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    if args.json:
-        print(json.dumps(outputs, indent=2))
-    else:
-        for out in outputs:
-            print(f"Target: {out['target']}")
-            print(f"Status: {out['status']}")
-            print(f"Description: {out['results']['description']}")
-            if out['findings']['hashcat_mode'] != -1:
-                print(f"Hashcat Mode: {out['findings']['hashcat_mode']}")
-                print(f"Entropy (bits): {out['findings']['entropy_bits']}")
-                print(f"Suggested Command: {out['findings']['suggested_command']}")
-            print("-" * 40)
+    # The human summary went to stdout and the JSON only came out with -j, so the
+    # engine - which reads stdout - saw prose. The report is always on stdout;
+    # the human lines are on stderr.
+    print(json.dumps(outputs, indent=2))
+    for out in outputs:
+        print("Target: %s" % out['target'], file=sys.stderr)
+        print("Description: %s" % out['results']['description'], file=sys.stderr)
+        if out['results']['hashcat_mode'] != -1:
+            print("Hashcat Mode: %s" % out['results']['hashcat_mode'], file=sys.stderr)
+            print("Entropy (bits): %s" % out['results']['entropy_bits'], file=sys.stderr)
+            print("Suggested Command: %s" % out['results']['suggested_command'],
+                  file=sys.stderr)
+
 
 if __name__ == "__main__":
     main()

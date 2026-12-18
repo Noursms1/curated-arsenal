@@ -3153,17 +3153,19 @@
    },
    "does": "Asks an RPC whether an address holds contract code.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 9: a bare {address, is_contract, code} object, and is_contract() returned False on any error - so a JSON-RPC node that was down looked like an address with no code. It returns None on error now and the run is not_checked; the bytecode in results is capped, and an invalid address is a JSON not_checked report instead of {'error': ...}.",
    "group": "smart_contract_security",
    "id": "is_contract_checker",
    "inputs": [
@@ -3189,12 +3191,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: the JSON-RPC endpoint did not answer.",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 15,
+    "summary": "Not checked: Not checked: the JSON-RPC endpoint did not answer."
    },
    "script": "data/scripts/is_contract_checker.py",
    "size": {
@@ -4083,9 +4085,9 @@
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "prose"
+    "shape": "json-array"
    },
-   "fix_state": "open",
+   "fix_state": "batch 9: the identification sat in a findings dict (hashcat mode, entropy, command), which the adapter reads as one opaque entry, and the human summary went to stdout while the JSON only came out with -j - so the engine saw prose. Identification is a fact: it is in results now, findings is empty, and the report is always on stdout with the human lines on stderr. Its self-test is a JSON verdict and it now says out loud that it does not recognise three of its own five fixtures (bcrypt, SHA-512 crypt, PBKDF2) - a gap in its format table that was previously loose lines on stdout.",
    "group": "crypto_tls",
    "id": "password_hash_identifier_hashcat_hash_mo",
    "inputs": [
@@ -4143,8 +4145,8 @@
     "diagnosis_category": "none",
     "diagnosis_message": "",
     "exit_code": 0,
-    "stderr_lines": 0,
-    "stdout_lines": 7,
+    "stderr_lines": 5,
+    "stdout_lines": 20,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/password_hash_identifier_hashcat_hash_mo.py",
@@ -5990,14 +5992,16 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 9: a bare {file, count, urls} object with no tool, target, status or findings, and input() printed a 'Path: ' prompt ahead of the JSON. It is a fact extraction, so the URLs stay in results (capped at 100 with a count of what was cut) and findings is empty; an unreadable file is not_checked.",
    "group": "encoding_utilities",
    "id": "url_extractor",
    "inputs": [
@@ -6025,7 +6029,7 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 0,
-    "stdout_lines": 5,
+    "stdout_lines": 15,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/url_extractor.py",
@@ -6773,12 +6777,14 @@
     "diagnostics_read": 0,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
-    "shape": "prose"
+    "shape": "json-object"
    },
    "fix_state": "batch 8: findings was the list of sample paths that matched, so a Ransomware rule and a Suspicious_String rule both arrived as a file path. Every match is a finding now with the rule, the tags and the matching offsets as evidence, and the per-sample detail stays in results. Two real defects fell out: it caught yara.YaraError, which does not exist in yara-python 4.x, so every compile and scan failure raised AttributeError instead; and it subscripted StringMatch objects, which are not subscriptable, so no match could ever be reported. The self-test now asserts a fixture rule arrives as a finding.",
    "group": "malware_analysis",
@@ -6852,8 +6858,8 @@
     "diagnosis_category": "none",
     "diagnosis_message": "",
     "exit_code": 0,
-    "stderr_lines": 0,
-    "stdout_lines": 1,
+    "stderr_lines": 1,
+    "stdout_lines": 17,
     "summary": "No findings: the tool ran and reported nothing to submit."
    },
    "script": "data/scripts/yara_rule_tester_validate_rules_against.py",
