@@ -405,3 +405,64 @@ def test_the_workflow_hands_back_the_run_id_it_kept(client, auth, monkeypatch):
         "/api/history/target?target=%s&program=%s" % (SCOPE_HOST, PROGRAM), headers=auth
     ).get_json()["result"]
     assert listed["run"]["run_id"] == result["run_id"]
+
+
+# ------------------------------------------------- the test-account session
+SESSION_KEY = __import__("base64").urlsafe_b64encode(b"k" * 32).decode("ascii")
+
+
+def _save_session(monkeypatch, **over):
+    from engine import sessions
+
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", SESSION_KEY)
+    payload = {
+        "label": "test account one",
+        "program": PROGRAM,
+        "host": SCOPE_HOST,
+        "cookies": {"session": "ZZTOPSECRET-cookie"},
+        "headers": {"X-Test-Account": "zz-header-secret"},
+        "account_owned": True,
+    }
+    payload.update(over)
+    sessions.SessionStore().save(payload)
+
+
+def test_the_workflow_refuses_a_session_for_another_program(client, auth, monkeypatch):
+    _save_session(monkeypatch, program="another-program")
+    _nothing_found(monkeypatch, sentence="crt.sh refused to answer.")
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM, "session": "test account one"},
+        headers=auth,
+    )
+    assert response.status_code == 403, response.get_data(as_text=True)
+    assert response.get_json()["error"]["code"] == "session_refused"
+
+
+def test_the_workflow_uses_the_session_and_keeps_only_its_label(client, auth, monkeypatch):
+    _save_session(monkeypatch)
+    built = recon_report(target=SCOPE_HOST, apex=SCOPE_HOST)
+    recon_calls = patch_recon_run(monkeypatch, built)
+
+    response = client.post(
+        "/api/workflow/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM, "session": "test account one"},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert "ZZTOPSECRET" not in response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["session"]["label"] == "test account one"
+    assert result["session"]["used"] is True
+    assert "ZZTOPSECRET" not in json.dumps(result)
+    assert "zz-header-secret" not in json.dumps(result)
+    assert recon_calls["count"] == 1
+
+    detail = client.get(
+        "/api/history/target?target=%s&program=%s" % (SCOPE_HOST, PROGRAM), headers=auth
+    )
+    assert "ZZTOPSECRET" not in detail.get_data(as_text=True)
+    run = detail.get_json()["result"]["run"]
+    assert run["session"]["label"] == "test account one"
+    assert run["session"]["account_owned"] is True

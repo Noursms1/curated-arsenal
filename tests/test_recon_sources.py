@@ -1508,3 +1508,96 @@ def test_a_plan_larger_than_the_cap_spends_every_slot_on_plan_paths():
         "https://h.example/plan-b",
         "https://h.example/plan-c",
     ]
+
+
+# ------------------------------------------------------ the test-account session
+SESSION = {
+    "label": "acme test account",
+    "program": "test-program",
+    "host": "h.example",
+    "account_owned": True,
+    "cookies": {"session": "ZZTOPSECRET-cookie"},
+    "headers": {"X-Test-Account": "acme"},
+}
+
+
+def test_the_page_and_its_bundles_are_fetched_with_the_session():
+    page = http.Answer(
+        url="https://h.example/",
+        state=states.ANSWERED,
+        status=200,
+        body='<html><script src="/static/app.js"></script><a href="/pricing">p</a></html>',
+        headers={"content-type": "text/html"},
+        final_url="https://h.example/",
+    )
+    bundle = http.Answer(
+        url="https://h.example/static/app.js",
+        state=states.ANSWERED,
+        status=200,
+        body='fetch("/api/v3/orders")',
+        headers={"content-type": "application/javascript"},
+        final_url="https://h.example/static/app.js",
+    )
+    seen = []
+
+    def fake_fetch(url, **kwargs):
+        seen.append((url, dict(kwargs.get("headers") or {})))
+        return bundle if url.endswith(".js") else page
+
+    import engine.sources.endpoints as endpoints_module
+
+    original = endpoints_module.http.fetch
+    endpoints_module.http.fetch = fake_fetch
+    try:
+        result = endpoints.extract("h.example", session=SESSION)
+    finally:
+        endpoints_module.http.fetch = original
+
+    assert len(seen) >= 2
+    for url, headers in seen:
+        assert headers.get("X-Test-Account") == "acme", url
+        assert "ZZTOPSECRET-cookie" in headers.get("Cookie", ""), url
+    assert "with the session acme test account" in result["outcomes"][0].detail
+
+
+def test_a_route_check_carries_the_session():
+    step = _step([_entry("/pricing")])
+    fetcher = _Recorder({"https://h.example/pricing": _answer("https://h.example/pricing")})
+    endpoints.confirm_paths(step, host="h.example", delay=0, fetcher=fetcher, session=SESSION)
+    headers = fetcher.calls[0]["kwargs"]["headers"]
+    assert headers.get("X-Test-Account") == "acme"
+    assert "ZZTOPSECRET-cookie" in headers.get("Cookie", "")
+
+
+def test_the_report_describes_the_session_by_label_and_never_by_material():
+    step = _step([_entry("/pricing")])
+    fetcher = _Recorder({"https://h.example/pricing": _answer("https://h.example/pricing")})
+    summary = recon._confirm_routes(
+        step,
+        "h.example",
+        program=None,
+        profile={"handle": "acme", "name": "Acme",
+                 "automation": {"state": "allowed", "quote": "Testing is welcome."}},
+        policy="Testing is welcome. Report anything you find.",
+        verify=True,
+        limit=10,
+        delay=0,
+        timeout=5,
+        fetcher=fetcher,
+        session=SESSION,
+    )
+    note = summary["session"]
+    assert note["label"] == "acme test account"
+    assert note["used"] is True
+    assert set(note) == {"label", "program", "host", "account_owned", "used"}
+    blob = repr(summary)
+    assert "ZZTOPSECRET" not in blob
+    plan = whattotest.test_plan(
+        step,
+        [{"id": "xss_reflected", "name": "XSS", "status": "live"}],
+        {},
+        host="h.example",
+        apex="h.example",
+        routes=summary,
+    )
+    assert any("session acme test account" in note for note in plan["notes"])

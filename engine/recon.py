@@ -257,6 +257,7 @@ def run(
     policy: Optional[str] = None,
     profile: Optional[Dict[str, Any]] = None,
     allow_attested: bool = False,
+    session: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run the chain and return the report. Never raises for a source failure.
 
@@ -272,6 +273,12 @@ def run(
     read the rules, so the chain does not ask anything on its own account unless
     the caller attests to the run. When it does, the report says the routes were
     asked as an attested run, so a later reader knows the rules were never read.
+
+    `session` is the researcher's own test-account session, already opened and
+    checked against this program and this host by the caller. It travels to the
+    page fetch, the bundles and every route check, and the report says it was
+    used by label only. Whether it may be used is not decided here: a run that
+    names a session it cannot use is refused before the chain starts.
     """
     started = time.monotonic()
     began_at = contract.utc_now()
@@ -378,7 +385,9 @@ def run(
         )
 
     if include_endpoints:
-        endpoints_step = endpoints.extract(target_host, timeout=timeout, page=page)
+        endpoints_step = endpoints.extract(
+            target_host, timeout=timeout, page=page, session=session
+        )
     else:
         endpoints_step = {
             "endpoints": [],
@@ -465,6 +474,7 @@ def run(
         timeout=timeout,
         priority=[item.get("endpoint") for item in preview.get("entries") or []],
         allow_attested=bool(allow_attested),
+        session=session,
     )
     if route_checks.get("state") == "checked":
         endpoints_step["sentence"] = (endpoints_step.get("sentence") or "").strip() + " " + (
@@ -562,6 +572,7 @@ def _confirm_routes(
     priority: Optional[Sequence[str]] = None,
     allow_attested: bool = False,
     fetcher: Any = None,
+    session: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Ask the candidate paths whether they answer, if the program allows it.
 
@@ -623,8 +634,10 @@ def _confirm_routes(
         timeout=timeout,
         priority=priority,
         fetcher=fetcher,
+        session=session,
     )
     summary["posture"] = posture
+    summary["session"] = _session_note(session)
     summary["attested"] = attested
     if attested:
         summary["sentence"] = (
@@ -633,6 +646,23 @@ def _confirm_routes(
             "nothing in this run rests on the program allowing it."
         ).strip()
     return summary
+
+
+def _session_note(session: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What the report may say about the session: its labels, never its material.
+
+    The same shape the run record keeps, so a reader comparing the report with
+    the history sees one description of one session rather than two.
+    """
+    if not session:
+        return None
+    return {
+        "label": session.get("label"),
+        "program": session.get("program"),
+        "host": session.get("host"),
+        "account_owned": bool(session.get("account_owned")),
+        "used": True,
+    }
 
 
 def _ledger(report: Dict[str, Any]) -> List[Dict[str, Any]]:

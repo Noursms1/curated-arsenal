@@ -957,6 +957,13 @@ def test_plan(
             "No path was asked for: the program's rules were not read, so whether automated "
             "requests are allowed is unknown. Every path below is a string the site served."
         )
+    session = routes.get("session") or {}
+    if session.get("used"):
+        notes.append(
+            "These requests were made with the session %s, so an answer may be a page a "
+            "signed-in user sees rather than the public one. The session's material is not "
+            "in this report." % (session.get("label") or "(no label)")
+        )
     if routes.get("attested"):
         notes.append(
             "The routes below were asked as an attested run: the program's rules were not "

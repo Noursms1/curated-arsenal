@@ -506,8 +506,26 @@ def _home_url(host: str) -> str:
     return "https://%s/" % host
 
 
-def _browser_headers() -> Dict[str, str]:
-    return dict(http.BROWSER_HEADERS, **{"User-Agent": http.BROWSER_USER_AGENT})
+def _browser_headers(session: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    """The headers a browser sends, plus the session's own when there is one.
+
+    A target that hides its application behind a login answers a visitor with a
+    sign-in page, and every endpoint read from that page is the login's. The
+    session is the cookies and headers of the researcher's own test account, and
+    it goes out exactly as a browser would send it: its headers in place, its
+    cookies as one Cookie header. Nothing here decides whether it may be used;
+    that happened before the run started.
+    """
+    headers = dict(http.BROWSER_HEADERS, **{"User-Agent": http.BROWSER_USER_AGENT})
+    if not session:
+        return headers
+    for name, value in (session.get("headers") or {}).items():
+        if name and value:
+            headers[str(name)] = str(value)
+    cookies = session.get("cookies") or {}
+    if cookies:
+        headers["Cookie"] = "; ".join("%s=%s" % (name, value) for name, value in cookies.items())
+    return headers
 
 
 def extract(
@@ -517,6 +535,7 @@ def extract(
     max_scripts: int = MAX_SCRIPTS,
     max_script_bytes: int = MAX_SCRIPT_BYTES,
     page: Any = None,
+    session: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Fetch the site and its bundles, and pull candidate endpoints out.
 
@@ -553,7 +572,11 @@ def extract(
 
     if page is None:
         page = http.fetch(
-            _home_url(host), timeout=timeout, expect="html", retries=0, headers=_browser_headers()
+            _home_url(host),
+            timeout=timeout,
+            expect="html",
+            retries=0,
+            headers=_browser_headers(session),
         )
         if not page.ok:
             over_http = http.fetch(
@@ -561,7 +584,7 @@ def extract(
                 timeout=timeout,
                 expect="html",
                 retries=0,
-                headers=_browser_headers(),
+                headers=_browser_headers(session),
             )
             if over_http.ok:
                 page = over_http
@@ -629,7 +652,13 @@ def extract(
             label="the site's HTML",
             step=STEP,
             state=states.ANSWERED,
-            detail="%d bytes, HTTP %s" % (len(page.body), page.status),
+            detail="%d bytes, HTTP %s%s"
+            % (
+                len(page.body),
+                page.status,
+                ", with the session %s" % session.get("label")
+                if session and session.get("label") else "",
+            ),
             count=len(entries),
             url=page_url,
             duration_ms=page.duration_ms,
@@ -658,7 +687,7 @@ def extract(
             futures = {
                 pool.submit(
                     http.fetch, url, timeout=timeout, expect="text", retries=0,
-                    max_bytes=max_script_bytes,
+                    max_bytes=max_script_bytes, headers=_browser_headers(session),
                 ): url
                 for url in bundles
             }
@@ -827,6 +856,7 @@ def check_route(
     *,
     timeout: float = 12,
     fetcher: Any = None,
+    session: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """One GET, recorded as the status, where it points and what it serves.
 
@@ -844,7 +874,7 @@ def check_route(
         expect="html",
         retries=0,
         max_bytes=ROUTE_MAX_BYTES,
-        headers=_browser_headers(),
+        headers=_browser_headers(session),
         allow_redirects=False,
     )
     status = getattr(answer, "status", None)
@@ -906,6 +936,7 @@ def confirm_paths(
     fetcher: Any = None,
     sleeper: Any = None,
     priority: Optional[Sequence[str]] = None,
+    session: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Ask each candidate path once and write what came back onto the entry.
 
@@ -927,7 +958,7 @@ def confirm_paths(
         url = value if is_absolute_url(value) else _home_url(host).rstrip("/") + (
             value if value.startswith("/") else "/" + value
         )
-        result = check_route(url, timeout=timeout, fetcher=fetcher)
+        result = check_route(url, timeout=timeout, fetcher=fetcher, session=session)
         entry["existence"] = result["state"]
         entry["route"] = result
         # "Confirmed" means this run saw the route answer, and a redirect or a

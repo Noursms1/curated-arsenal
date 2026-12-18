@@ -138,6 +138,29 @@ has looked".
 None of this is a finding. It is plan evidence, and `report["findings"]` is
 unchanged by it.
 
+## Running under a test account
+
+A target that hides its application behind a login answers a visitor with a sign
+in page, and every endpoint read from that page is the login's. A run may name a
+session: the cookies and headers of the researcher's own test account.
+
+The chain does not decide whether it may use one. That happens before it starts,
+in `engine.sessions`: the session must belong to this program and this host, and
+the program's own rules must allow both automated and authenticated testing. A
+session that fails any of those is a refusal, not a run that quietly continues as
+an anonymous visitor.
+
+When it is allowed, the material goes to the page fetch, to the bundles and to
+every route check, sent as a browser would send it: its headers in place, its
+cookies as one `Cookie` header. The report says the session was used by label,
+and the run record keeps the label, the program, the host, that the account is
+the researcher's own, and whether it was used. The material is never written to
+the report, the record, the export or the response.
+
+A scanner that does not declare it can take session headers runs without the
+session, and the result says so rather than looking authenticated when half of it
+was not.
+
 ## The edge
 
 `edge.edge_only` is true only when something says so: a header the edge sets

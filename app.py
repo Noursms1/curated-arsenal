@@ -1342,6 +1342,11 @@ def api_workflow_recon():
     strict = _scope_mode(body) == "program"
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
 
+    # A session named by the run is opened and checked here, before anything is
+    # fetched: its program, its host, and the program's own rules. A session
+    # that does not belong to this run is a refusal, not a run that quietly
+    # continues as an anonymous visitor.
+    session_note = _attach_session(call, body, target)
     handle = _hackerone_handle(body)
     asset = _scope_asset(call)
     try:
@@ -1361,6 +1366,7 @@ def api_workflow_recon():
         max_route_checks=_route_check_cap(body),
         policy=getattr(scope, "policy", None) if scope is not None else None,
         allow_attested=allow_attested,
+        session=(call.fields or {}).get("session_material"),
     )
     step = report["steps"]["subdomains"]
     result: Dict[str, Any] = {
@@ -1378,6 +1384,8 @@ def api_workflow_recon():
         "report": report,
         "findings": [],
     }
+    if session_note:
+        result["session"] = session_note
 
     live = _live_hosts(report)
     scanner = _group_canonical("web_scanning")
@@ -1408,7 +1416,7 @@ def api_workflow_recon():
             except ApiDenied as denied:
                 skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
                 continue
-            run = _run_one(scanner, [host], handle)
+            run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner))
             _record(call, scanner, host, run.get("status", "ok"), 200, handle)
             scans.append(_tool_payload(scanner, run, target=host, asset=asset))
         result["step2_scans"] = scans
@@ -1420,6 +1428,15 @@ def api_workflow_recon():
                 "The chain found %d host(s) and every one of them is outside %s's scope, "
                 "so nothing was scanned. This is not a clean result." % (len(live), program)
             )
+
+    if session_note and scanner is not None and not sessions.tool_accepts(scanner):
+        # The chain used the session; this scanner cannot. Saying so keeps the
+        # run from reading as authenticated where only half of it was.
+        result["session_note"] = (
+            "%s does not declare that it can take session headers, so the scans ran "
+            "without the session while the chain's own requests used it."
+            % (scanner.get("name") or scanner.get("id") or "the web scanner")
+        )
 
     result["findings"] = _workflow_findings(report, scans)
     # Kept for the target's history, so this run can be compared with the next
@@ -1437,6 +1454,9 @@ def api_workflow_recon():
         status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
         route_checks=report.get("route_checks"),
     )
+    # Nothing the session carried may come back out in readable form, on any
+    # surface: the result, the report inside it, or the findings.
+    result = sessions.scrub_document(result, _session_secrets(call))
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
 
