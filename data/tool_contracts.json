@@ -5599,7 +5599,7 @@
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed.",
+   "fix_state": "batch 1: --max-hosts (default 2000) caps what is printed, the result carries count/returned/truncated/summary, text mode prints a # summary line, a source that does not answer inside the budget is named as such, an all-sources failure returns status not_checked with one error sentence, and the per-source timeout default is 20s instead of 120s. Finishes in 4s where it used to be killed at 25s with nothing printed.batch 15: the live probe from subdomain_finder_via_certificate_transpa moved in ahead of retiring that tool: each run resolves and HTTP-probes the first 10 kept hosts inside a 20s budget and adds live, live_count and technologies to the result, so enumeration says which names exist and the probe says which ones answer (--no-probe and --probe-limit). The registry merge waits on the recon engine's what-to-test map, which still names the finder as its candidate.",
    "group": "subdomain_enumeration",
    "id": "subenum1",
    "inputs": [

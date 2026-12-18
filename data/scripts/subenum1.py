@@ -31,6 +31,7 @@ import json
 import os
 import random
 import re
+import socket
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait
@@ -327,6 +328,14 @@ SOURCES: Dict[str, Callable[..., Set[str]]] = {
 
 DEFAULT_MAX_HOSTS = 2000
 
+# The live probe came from subdomain_finder_via_certificate_transpa when the two
+# tools were merged: enumeration alone says a name exists in a certificate log,
+# the probe says whether anything is there. It is bounded by a host count and a
+# wall-clock budget, because the runner kills a tool that outlives its timeout.
+PROBE_LIMIT = 10
+PROBE_TIMEOUT = 3.0
+PROBE_BUDGET = 20.0
+
 
 def _summary(res: dict, found: int, kept: int, cap: int) -> str:
     """One line above the result: which sources answered, and what was printed."""
@@ -343,6 +352,46 @@ def _summary(res: dict, found: int, kept: int, cap: int) -> str:
                 "--max-hosts %d." % (found, domain, from_sources, kept, cap))
     return "%d host(s) under %s %s; all of them are listed." % (
         found, domain, from_sources)
+
+
+def probe_hosts(hosts: Iterable[str], *, limit: int = PROBE_LIMIT,
+                timeout: float = PROBE_TIMEOUT,
+                budget: float = PROBE_BUDGET) -> Dict[str, dict]:
+    """Resolve each host and try HTTP then HTTPS. Returns host -> entry.
+
+    Stops at `limit` hosts or `budget` seconds, whichever comes first, so a run
+    still reports inside the runner's timeout.
+    """
+    live: Dict[str, dict] = {}
+    started = time.monotonic()
+    for host in list(hosts)[:max(0, limit)]:
+        if time.monotonic() - started > budget:
+            break
+        entry = {"resolved": False, "http": False, "https": False, "technologies": []}
+        try:
+            socket.gethostbyname(host)
+            entry["resolved"] = True
+        except (socket.gaierror, UnicodeError, OSError):
+            live[host] = entry
+            continue
+        found = set()
+        for scheme in ("http", "https"):
+            if time.monotonic() - started > budget:
+                break
+            try:
+                resp = requests.get("%s://%s" % (scheme, host), timeout=timeout,
+                                    allow_redirects=False, verify=False,
+                                    headers={"User-Agent": "subenum/1.0"})
+            except requests.RequestException:
+                continue
+            entry[scheme] = True
+            for header in ("Server", "X-Powered-By"):
+                value = resp.headers.get(header)
+                if value:
+                    found.add(value.strip())
+        entry["technologies"] = sorted(found)
+        live[host] = entry
+    return live
 
 
 def fetch_subdomains(domain: str, sources: List[str], *,
@@ -457,6 +506,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     # 20s, not 120: the runner kills a tool at 60s, so a per-source timeout above
     # that guarantees a run that never reports.
     p.add_argument("--timeout", type=int, default=20, help="مهلة الشبكة لكل مصدر (ثانية، افتراضي 20)")
+    p.add_argument("--no-probe", action="store_true",
+                   help="تخطي فحص المضيفين الحيّ (DNS + HTTP)، الافتراضي أن يُفحص أول %d مضيف"
+                        % PROBE_LIMIT)
+    p.add_argument("--probe-limit", type=int, default=PROBE_LIMIT,
+                   help="أقصى عدد مضيفين يُفحص (افتراضي %d)" % PROBE_LIMIT)
     p.add_argument("--max-hosts", type=int, default=DEFAULT_MAX_HOSTS,
                    help="أقصى عدد مضيفين يُطبع (افتراضي %d، 0 = بلا حد)" % DEFAULT_MAX_HOSTS)
     p.add_argument("--workers", type=int, default=4,
@@ -540,6 +594,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             res["max_hosts"] = args.max_hosts
             res["truncated"] = len(kept) < found
             res["subdomains"] = kept
+            if not args.no_probe and kept:
+                live = probe_hosts(kept, limit=args.probe_limit)
+                res["probed"] = len(live)
+                res["live"] = {host: entry for host, entry in live.items()
+                               if entry["resolved"]}
+                res["live_count"] = len(res["live"])
+                res["technologies"] = sorted({tech for entry in live.values()
+                                              for tech in entry["technologies"]})
             res["summary"] = _summary(res, found, len(kept), args.max_hosts)
             if not res["sources_ok"]:
                 # No source answered. An empty list must not read as "this domain
