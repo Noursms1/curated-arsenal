@@ -167,3 +167,125 @@ def test_the_runner_hands_the_host_to_the_tool_it_starts(monkeypatch):
     env = runner.build_env(runner.work_dir(), oast.tool_env())
     assert env[oast.TOOL_HOST_ENV].endswith(".oast.example.test")
     assert env[oast.TOOL_URL_ENV].startswith("http://")
+
+
+# ------------------------------------------------- the engine proves it
+def _script(tmp_path, body):
+    path = tmp_path / "tool.py"
+    path.write_text("import json, os, sys\n" + body, encoding="utf-8")
+    return str(path)
+
+
+def test_a_tool_that_reports_a_callback_is_asked_about_it(monkeypatch, tmp_path):
+    from engine import oast as oast_module
+    from engine import runner
+
+    script = _script(
+        tmp_path,
+        'print(json.dumps({"status": "ok", "callback": {"host": "abcdefghijklmnopqrstuvwxyz0123456.oast.pro",'
+        ' "payloads": ["http://abcdefghijklmnopqrstuvwxyz0123456.oast.pro/x"], "sent": True}}))\n',
+    )
+    seen = {}
+
+    def fake_poll(session=None, *, attempts=1, delay=0.0):
+        seen["attempts"] = attempts
+        return [{"protocol": "http", "unique_id": "abcdefghijklmnopqrstuvwxyz0123456",
+                 "full_id": "abcdefghijklmnopqrstuvwxyz0123456",
+                 "remote_address": "203.0.113.9", "request_line": "GET /x HTTP/1.1", "host": ""}]
+
+    monkeypatch.setattr(oast_module, "poll", fake_poll)
+    result = runner.run_tool(script, [])
+    block = result["callback"]
+    assert block["proven"] is True
+    assert block["host"] == "abcdefghijklmnopqrstuvwxyz0123456.oast.pro"
+    assert block["interaction"]["remote_address"] == "203.0.113.9"
+    assert seen["attempts"] == runner.CALLBACK_POLL_ATTEMPTS
+
+
+def test_a_tool_that_reports_no_callback_is_never_polled(monkeypatch, tmp_path):
+    from engine import oast as oast_module
+    from engine import runner
+
+    script = _script(tmp_path, 'print(json.dumps({"status": "ok", "findings": []}))\n')
+    called = []
+    monkeypatch.setattr(oast_module, "poll", lambda *a, **k: called.append(1) or [])
+    result = runner.run_tool(script, [])
+    assert "callback" not in result
+    assert called == []
+
+
+def test_a_callback_that_never_came_back_is_unproven_with_a_reason(monkeypatch, tmp_path):
+    from engine import oast as oast_module
+    from engine import runner
+
+    script = _script(
+        tmp_path,
+        'print(json.dumps({"callback": {"host": "abcdefghijklmnopqrstuvwxyz0123456.oast.pro",'
+        ' "payloads": [], "sent": True}}))\n',
+    )
+    monkeypatch.setattr(oast_module, "poll", lambda *a, **k: [])
+    block = runner.run_tool(script, [])["callback"]
+    assert block["proven"] is False
+    assert block["reason"] == "nothing_came_back"
+    assert block["interactions"] == []
+
+
+def test_a_callback_service_that_cannot_be_asked_is_not_a_clean_negative(monkeypatch, tmp_path):
+    from engine import oast as oast_module
+    from engine import runner
+
+    script = _script(
+        tmp_path,
+        'print(json.dumps({"callback": {"host": "abcdefghijklmnopqrstuvwxyz0123456.oast.pro",'
+        ' "payloads": [], "sent": True}}))\n',
+    )
+
+    def boom(*args, **kwargs):
+        raise oast_module.OastError("the callback service could not be reached")
+
+    monkeypatch.setattr(oast_module, "poll", boom)
+    block = runner.run_tool(script, [])["callback"]
+    assert block["proven"] is False
+    assert block["reason"] == "callback_service_unavailable"
+    assert "could not be reached" in block["message"]
+
+
+def test_an_interaction_for_another_host_does_not_prove_this_one(monkeypatch, tmp_path):
+    from engine import oast as oast_module
+    from engine import runner
+
+    script = _script(
+        tmp_path,
+        'print(json.dumps({"callback": {"host": "abcdefghijklmnopqrstuvwxyz0123456.oast.pro",'
+        ' "payloads": [], "sent": True}}))\n',
+    )
+    monkeypatch.setattr(
+        oast_module,
+        "poll",
+        lambda *a, **k: [{"protocol": "http", "unique_id": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                          "full_id": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "host": ""}],
+    )
+    block = runner.run_tool(script, [])["callback"]
+    assert block["proven"] is False
+    assert block["reason"] == "no_interaction"
+
+
+def test_a_proven_callback_is_evidence_on_the_finding_that_used_the_host():
+    import app as app_module
+
+    host = "abcdefghijklmnopqrstuvwxyz0123456.oast.pro"
+    findings = [
+        {"title": "Blind SSRF", "evidence": [{"kind": "request", "label": "GET /fetch?url=", "excerpt": host}]},
+        {"title": "Missing CSP", "evidence": []},
+    ]
+    upgraded = app_module._with_callback_evidence(
+        findings,
+        {"host": host, "payloads": [], "proven": True,
+         "interaction": {"protocol": "http", "remote_address": "203.0.113.9",
+                         "request_line": "GET /x HTTP/1.1"}},
+    )
+    assert upgraded[0]["confidence"] == "certain"
+    assert upgraded[0]["evidence"][-1]["kind"] == "callback"
+    assert host in upgraded[0]["evidence"][-1]["excerpt"]
+    assert upgraded[1]["evidence"] == []
+    assert upgraded[1].get("confidence") != "certain"

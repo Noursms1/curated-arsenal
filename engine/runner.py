@@ -37,6 +37,13 @@ MAX_OUTPUT_BYTES = 128 * 1024
 TIMEOUT_ENV = "ARSENAL_TOOL_TIMEOUT"
 WORK_DIR_ENV = "ARSENAL_WORK_DIR"
 
+# A tool that sends a callback reports what it sent and stops there: it holds
+# the host and nothing else, no store and no key, so it cannot say whether
+# anything came back. The engine asks, once, and only for a run that said it
+# sent something.
+CALLBACK_POLL_ATTEMPTS = 2
+CALLBACK_POLL_DELAY = 1.5
+
 _MISSING_MODULE_RE = re.compile(
     r"ModuleNotFoundError: No module named '([^']+)'|ImportError: No module named '?([\w.]+)'?"
 )
@@ -330,6 +337,100 @@ def missing_dependency(stderr: str) -> Optional[str]:
     return (match.group(1) or match.group(2) or "").strip() or None
 
 
+def _json_document(text: str) -> Optional[Any]:
+    """The JSON document a tool printed, if it printed one."""
+    body = (text or "").strip()
+    if not body:
+        return None
+    try:
+        return json.loads(body)
+    except ValueError:
+        pass
+    start, end = body.find("{"), body.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return json.loads(body[start : end + 1])
+        except ValueError:
+            return None
+    return None
+
+
+def callback_block(stdout: str) -> Optional[Dict[str, Any]]:
+    """The callback the tool said it sent, in the contract's own words.
+
+    A tool that reports ``callback: {host, payloads, sent}`` is saying what it
+    did, not what happened. Anything else in the output is left alone.
+    """
+    document = _json_document(stdout)
+    if not isinstance(document, dict):
+        return None
+    block = document.get("callback")
+    if not isinstance(block, dict):
+        return None
+    host = str(block.get("host") or "").strip()
+    if not host:
+        return None
+    payloads = [str(item)[:500] for item in (block.get("payloads") or [])][:20]
+    return {
+        "host": host,
+        "payloads": payloads,
+        "sent": bool(block.get("sent", True)),
+    }
+
+
+def prove_callback(
+    block: Dict[str, Any],
+    *,
+    attempts: Optional[int] = None,
+    delay: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Ask the callback service whether that host was reached.
+
+    Three outcomes, kept apart: the interaction came back, the service answered
+    and nothing came back, and the service could not be asked. The last one is
+    not a clean negative and does not read like one.
+    """
+    from engine import oast
+
+    proven = dict(block)
+    label = str(block.get("host") or "").split(".", 1)[0].lower()
+    try:
+        found = oast.poll(
+            attempts=attempts if attempts is not None else CALLBACK_POLL_ATTEMPTS,
+            delay=delay if delay is not None else CALLBACK_POLL_DELAY,
+        )
+    except oast.OastError as exc:
+        proven.update(
+            proven=False,
+            reason="callback_service_unavailable",
+            message=str(exc)[:300],
+            interactions=[],
+        )
+        return proven
+    matched = [
+        item
+        for item in found
+        if label
+        and label
+        in " ".join(
+            str(item.get(key) or "").lower() for key in ("unique_id", "full_id", "host")
+        )
+    ]
+    if matched:
+        # An HTTP interaction names the path we sent; a DNS one only names the
+        # host. When both arrived, the HTTP record is the one that reads as
+        # evidence, so it goes first.
+        matched.sort(key=lambda item: 0 if str(item.get("protocol")) == "http" else 1)
+        proven.update(proven=True, interactions=matched[:5], interaction=matched[0])
+        return proven
+    proven.update(
+        proven=False,
+        reason="no_interaction" if found else "nothing_came_back",
+        interactions=[],
+    )
+    return proven
+
+
 def run_tool(
     script_path: str,
     args: Optional[Sequence[str]] = None,
@@ -428,4 +529,11 @@ def run_tool(
         # Some of what the tool said was dropped, so the run is not whole.
         result["status"] = "partial"
         result["truncated"] = True
+    # Only a run that says it sent a callback is asked about one. A run that
+    # never asked for a callback pays nothing for this.
+    block = callback_block(stdout)
+    if block and block.get("sent"):
+        result["callback"] = prove_callback(block)
+    elif block:
+        result["callback"] = dict(block, proven=False, reason="not_sent", interactions=[])
     return result

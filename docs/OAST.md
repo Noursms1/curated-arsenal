@@ -40,6 +40,42 @@ if not host:
     ...  # no callback host on this deployment: say so, do not invent one
 ```
 
+## The contract between a tool and the engine
+
+A tool subprocess holds the host and nothing else: no store, no key, no way to
+read the callback service. So the tool says what it sent and stops there, and
+the engine asks what came back.
+
+The tool prints, in its JSON output:
+
+```json
+{"callback": {"host": "<the exact host used>",
+              "payloads": ["<the exact payload strings>"],
+              "sent": true}}
+```
+
+`engine/runner.py` reads that block after the subprocess exits, and only when
+the block is there. It polls once, matches interactions by the host's
+33-character label, and writes into the same block:
+
+- `proven: true` with `interaction` (and up to five `interactions`), when a
+  matching interaction came back;
+- `proven: false, reason: "nothing_came_back"`, when the service answered and
+  nothing arrived;
+- `proven: false, reason: "no_interaction"`, when interactions came back for a
+  different host;
+- `proven: false, reason: "callback_service_unavailable"` with a `message`,
+  when the service could not be asked. That is not a clean negative and it does
+  not read like one.
+
+A run that sent no callback block is never polled, so nothing pays for this
+except the runs that asked for it.
+
+When a callback is proven, the finding that carries the host or one of the
+payloads gets the interaction as evidence and its confidence becomes `certain`.
+A finding that carries neither is left alone: a callback proves the payload it
+carried, not every finding in the same run.
+
 ## The proof
 
 ```bash

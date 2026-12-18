@@ -433,6 +433,14 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         asset=asset,
         seen_at=_now_iso(),
     )
+    callback = result.get("callback")
+    if isinstance(callback, dict):
+        # The tool said what it sent; the engine asked whether it came back.
+        # Both halves travel with the payload, and a proven callback is
+        # evidence on the findings that used that host.
+        payload["callback"] = callback
+        if callback.get("proven"):
+            payload["findings"] = _with_callback_evidence(payload["findings"], callback)
     diagnosis = failures.diagnose(
         tool=tool,
         status=status or "ok",
@@ -462,6 +470,47 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
     if scan_id:
         payload["trace"] = {"scan_id": scan_id, "duration_ms": payload.get("duration_ms")}
     return payload
+
+
+def _with_callback_evidence(findings: List[Dict[str, Any]],
+                            callback: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Attach the interaction to the findings that used that host.
+
+    A finding that names the callback host, or carries one of the payloads that
+    did, is the finding the interaction proves. One that names neither is left
+    as it was: a callback proves the payload it carried, not every finding in
+    the same run.
+    """
+    host = str(callback.get("host") or "")
+    payloads = [str(item) for item in (callback.get("payloads") or []) if item]
+    interaction = callback.get("interaction") or {}
+    if not host:
+        return findings
+    evidence = {
+        "kind": "callback",
+        "label": "out-of-band callback from %s" % (interaction.get("remote_address") or "the target"),
+        "excerpt": (
+            "%s %s reached %s"
+            % (
+                (interaction.get("protocol") or "request").upper(),
+                (interaction.get("request_line") or "").strip()[:200],
+                host,
+            )
+        ).strip(),
+    }
+    upgraded: List[Dict[str, Any]] = []
+    for finding in findings:
+        blob = json.dumps(finding)
+        if host in blob or any(payload and payload in blob for payload in payloads):
+            item = dict(finding)
+            items = list(item.get("evidence") or [])
+            items.append(evidence)
+            item["evidence"] = items[-5:]
+            item["confidence"] = "certain"
+            upgraded.append(item)
+        else:
+            upgraded.append(finding)
+    return upgraded
 
 
 def _run_one(
