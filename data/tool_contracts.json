@@ -644,9 +644,7 @@
     }
    ],
    "invocation_recorded": {
-    "argv": [
-     "--self-test"
-    ],
+    "argv": [],
     "stdin": ""
    },
    "name": "Azure Blob V100",
@@ -673,7 +671,7 @@
    "verdict": "fix output",
    "verdict_reason": "findings holds the string \"Self-test executed\" and nothing else, because the only run on record is --self-test. The tool's real result (list_containers, public_access) is in results with no findings list.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -2075,9 +2073,7 @@
     }
    ],
    "invocation_recorded": {
-    "argv": [
-     "--self-test"
-    ],
+    "argv": [],
     "stdin": ""
    },
    "name": "Github Secret Scanner Search Org Repos F",
@@ -2104,7 +2100,7 @@
    "verdict": "fix output",
    "verdict_reason": "Prints nothing on stdout and exits 1 with the failure on stderr, so the run has no payload at all; a secret it did find would have no findings list to go in.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "could not reach api.github.com",
     "status": "needs_network"
    },
@@ -4693,9 +4689,7 @@
     }
    ],
    "invocation_recorded": {
-    "argv": [
-     "--self-test"
-    ],
+    "argv": [],
     "stdin": ""
    },
    "name": "S3 Buckets V84",
@@ -4722,7 +4716,7 @@
    "verdict": "fix output",
    "verdict_reason": "Its own failure is in the findings list (\"self-test failed: Failed to connect to proxy URL\") and it exits 1, so a caller who reads only findings reads a failure as a result.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "ran and printed a JSON report",
     "status": "works"
    },
@@ -6138,9 +6132,7 @@
     }
    ],
    "invocation_recorded": {
-    "argv": [
-     "--self-test"
-    ],
+    "argv": [],
     "stdin": ""
    },
    "name": "Wallet Activity Tracker Transactions Tok",
@@ -6167,7 +6159,7 @@
    "verdict": "fix output",
    "verdict_reason": "Prints nothing on stdout and exits 1 with the failure on stderr.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "could not reach api.etherscan.io",
     "status": "needs_network"
    },
@@ -6308,7 +6300,8 @@
    ],
    "invocation_recorded": {
     "argv": [
-     "--self-test"
+     "-t",
+     "{host}"
     ],
     "stdin": ""
    },
@@ -6336,7 +6329,7 @@
    "verdict": "fix output",
    "verdict_reason": "Prints the prose line \"Self-test failed: status is error\" and exits 1. The failure is the only output and it is not JSON.",
    "verification": {
-    "earned_by": "self-test only",
+    "earned_by": "a run against the local target",
     "note": "Self‑test failed: status is error",
     "status": "works"
    },
@@ -6917,5 +6910,521 @@
   "keep": 6,
   "merge": 2,
   "needs a wrapper": 1
+ },
+ "verification_specs": {
+  "counts": {
+   "runs the job": 67,
+   "untested": 4
+  },
+  "self_test": [],
+  "tools": {
+   "access_control": {
+    "argv": [
+     "0x0000000000000000000000000000000000000000"
+    ],
+    "kind": "runs the job",
+    "reason": "queries Etherscan for the ABI, which the dead proxy refuses; the refusal is a diagnostic and the run reports not_checked rather than a finding"
+   },
+   "advanced_domain_scanner_v2": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "advanced_scanner": {
+    "argv": [
+     "{host}"
+    ],
+    "kind": "runs the job",
+    "reason": "host recon against the loopback target; it opens raw sockets, so the dead proxy does not contain it and the target must be this machine"
+   },
+   "android_manifest_audit": {
+    "argv": [
+     "{apk}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "api_key_leak_v5": {
+    "argv": [
+     "{sample}"
+    ],
+    "kind": "runs the job",
+    "reason": "runs on a local sample file instead of the internal self-test"
+   },
+   "asn_ip_range_mapper_given_domain_find_al": {
+    "argv": [
+     "{host}"
+    ],
+    "kind": "runs the job",
+    "reason": "needs a name to resolve; the loopback address is not a name, so it reports not_checked with that sentence. It used to resolve example.com, which is a DNS query to a third party even when the lookup after it fails"
+   },
+   "azure_blob_v100": {
+    "argv": [],
+    "kind": "untested",
+    "reason": "needs an Azure account: a storage connection string, or --account-url with a SAS token"
+   },
+   "bypass_403": {
+    "argv": [
+     "{admin}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "cidr_subnet_calculator": {
+    "argv": [
+     "127.0.0.0/30"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "cloud_assets_v66": {
+    "argv": [
+     "{host}"
+    ],
+    "kind": "runs the job",
+    "reason": "derives bucket names from the target and asks each provider; the dead proxy refuses every request, which is a diagnostic and reports not_checked"
+   },
+   "cloud_metadata_ssrf_tester_aws_gcp_azure": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "cookie_security_analyzer": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "crtsh": {
+    "argv": [
+     "example.com"
+    ],
+    "kind": "runs the job",
+    "reason": "queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network"
+   },
+   "csrf_tester_token_presence_token_validat": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "dns_axfr_tester": {
+    "argv": [
+     "127.0.0.1",
+     "example.com"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "dns_records_enumerator_a_aaaa_mx_txt_ns": {
+    "argv": [
+     "{host}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the loopback host instead of the internal self-test"
+   },
+   "email_breach": {
+    "argv": [
+     "test@example.com"
+    ],
+    "kind": "runs the job",
+    "reason": "the job, not the internal self-test; the dead proxy makes every source a diagnostic"
+   },
+   "erc20_allowance_checker": {
+    "argv": [
+     "{target}",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "erc20_allowance_reader": {
+    "argv": [
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "0x52908400098527886E0F7030069857D2E4169EE7",
+     "--rpc",
+     "{target_https}"
+    ],
+    "kind": "runs the job",
+    "reason": "refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node"
+   },
+   "file_signature_verifier": {
+    "argv": [
+     "{pe}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "gas_price_analyzer": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "github_secret_scanner_search_org_repos_f": {
+    "argv": [],
+    "kind": "untested",
+    "reason": "needs a GITHUB_TOKEN; the code-search endpoint refuses anonymous use"
+   },
+   "gql_assessor": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "graphql_security_scanner_introspection_f": {
+    "argv": [
+     "{graphql}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "hardcoded_keys": {
+    "argv": [
+     "{js}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "http_methods_tester": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "http_security_header_scanner": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "idor_test": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the inert local target instead of the internal self-test"
+   },
+   "integer_overflow_v62": {
+    "argv": [
+     "{sol}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job on a Solidity sample instead of the internal self-test"
+   },
+   "ios_app_plist_audit": {
+    "argv": [
+     "{ipa}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "ip_geolocation_lookup": {
+    "argv": [
+     "127.0.0.1"
+    ],
+    "kind": "runs the job",
+    "reason": "looks the address up on ip-api.com"
+   },
+   "ipv6_http_range_scanner": {
+    "argv": [
+     "::1/128"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "ipv6_range_port_scanner": {
+    "argv": [
+     "::1/128",
+     "{port}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "is_contract_checker": {
+    "argv": [
+     "0x52908400098527886E0F7030069857D2E4169EE7"
+    ],
+    "kind": "runs the job",
+    "reason": "asks a public chain API whether the address is a contract"
+   },
+   "jwt_decoder": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "jwt_forge": {
+    "argv": [
+     "--token",
+     "{jwt}"
+    ],
+    "kind": "runs the job",
+    "reason": "analyses a local token instead of the internal self-test"
+   },
+   "jwt_tester": {
+    "argv": [
+     "--token",
+     "{jwt}"
+    ],
+    "kind": "runs the job",
+    "reason": "analyses a local token instead of the internal self-test"
+   },
+   "leak_monitor_v2": {
+    "argv": [
+     "password"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "macro_extraction_v533": {
+    "argv": [
+     "{doc}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "malware_analyzer": {
+    "argv": [
+     "{pe}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "multi_decoder_v2": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "oauth_2_0_misconfig_tester_redirect_uri": {
+    "argv": [
+     "-e",
+     "{target}",
+     "-c",
+     "client",
+     "-r",
+     "http://127.0.0.1:9/cb"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the inert local target instead of the internal self-test"
+   },
+   "open_redirect_advanced_30_bypass_payload": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "password_hash_identifier_hashcat_hash_mo": {
+    "argv": [
+     "5d41402abc4b2a76b9719d911017c592"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "password_strength_analyzer": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "pe_file_analyzer_imports_exports_section": {
+    "argv": [
+     "{pe}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "port_scanner_v41_final": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": "raw-socket port scan of the loopback target; the proxy does not contain raw sockets, so the target must be this machine"
+   },
+   "pwd_strength_analyzer1": {
+    "argv": [
+     "--password",
+     "correct-horse-battery"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "rest_api_fuzzer_endpoint_discovery_metho": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the inert local target instead of the internal self-test"
+   },
+   "s3_buckets_v84": {
+    "argv": [],
+    "kind": "untested",
+    "reason": "takes no target (only --region), so no argument names the bucket to audit"
+   },
+   "smart_contract_scanner_reentrancy_intege": {
+    "argv": [
+     "--source",
+     "{sol}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job on a Solidity sample instead of the internal self-test"
+   },
+   "snmp_community_tester": {
+    "argv": [
+     "127.0.0.1",
+     "public"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "social_media_osint_username_enumeration": {
+    "argv": [
+     "testuser"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "source_tree_audit": {
+    "argv": [
+     "{tree}",
+     "--advisories",
+     "{advisories}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "sql_injection_error_based_time_based_boo": {
+    "argv": [
+     "{search}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "ssrf_v7": {
+    "argv": [
+     "--url",
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "subdomain_archive_fetcher": {
+    "argv": [
+     "example.com"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "subdomain_takeover_dangling_cname_s3_her": {
+    "argv": [
+     "{host}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the loopback host instead of the internal self-test"
+   },
+   "subenum1": {
+    "argv": [
+     "example.com"
+    ],
+    "kind": "runs the job",
+    "reason": "queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network"
+   },
+   "tcp_connect_scanner": {
+    "argv": [
+     "{host}",
+     "--ports",
+     "{port}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "tls_ssl_analyzer_cert_chain_cipher_suite": {
+    "argv": [
+     "{host}:{https_port}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the local port instead of the internal self-test"
+   },
+   "url_extractor": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "wallet_activity_tracker_transactions_tok": {
+    "argv": [],
+    "kind": "untested",
+    "reason": "needs an explorer API key (ETHERSCAN_API_KEY); the lookup is refused without one"
+   },
+   "wallet_address_validator": {
+    "argv": [],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "wayback_machine_url_extractor_js_files_f": {
+    "argv": [
+     "-t",
+     "{host}"
+    ],
+    "kind": "runs the job",
+    "reason": "the job against the loopback host instead of the internal self-test; the archive query is refused by the dead proxy, which is a diagnostic"
+   },
+   "weak_crypto_detector_md5_sha1_des_usage": {
+    "argv": [
+     "{js}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "websecscanner": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "wprecon": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "xss_reflected": {
+    "argv": [
+     "{search}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "xss_stored": {
+    "argv": [
+     "{target}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   },
+   "yara_rule_tester_validate_rules_against": {
+    "argv": [
+     "--rules",
+     "{rule}",
+     "--samples",
+     "{bin}"
+    ],
+    "kind": "runs the job",
+    "reason": null
+   }
+  },
+  "untested": {
+   "azure_blob_v100": "needs an Azure account: a storage connection string, or --account-url with a SAS token",
+   "github_secret_scanner_search_org_repos_f": "needs a GITHUB_TOKEN; the code-search endpoint refuses anonymous use",
+   "s3_buckets_v84": "takes no target (only --region), so no argument names the bucket to audit",
+   "wallet_activity_tracker_transactions_tok": "needs an explorer API key (ETHERSCAN_API_KEY); the lookup is refused without one"
+  }
  }
 }

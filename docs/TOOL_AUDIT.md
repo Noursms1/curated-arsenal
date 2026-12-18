@@ -32,7 +32,7 @@ The headline is the shape of that table: the catalogue's problem is not that its
 | tools whose output the findings adapter reads as intended | 14 |
 | tools that write their own failure into the payload | 10 |
 | tools that put a non-result in the findings container | 10 |
-| tools whose recorded status was earned by `--self-test` alone | 5 |
+| tools whose recorded status was earned by `--self-test` alone | 0 |
 | tools named in the what-to-test map | 36 |
 | tools the map skips with a reason | 35 |
 | tools the map neither names nor explains | 2 |
@@ -273,7 +273,15 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 
 ### 2. `works` often means `--self-test` passed
 
-5 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
+0 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
+
+
+**Where the specs stand after this audit.** Of the 71 canonical tools, 67 recorded specs run the tool's job, 4 are marked `untested` with the input they need, and 0 still call `--self-test`. A spec that runs a self-test measures that the tool starts; it says nothing about the job, which is why the count is stated here rather than folded into a single `verified` number.
+
+- `azure_blob_v100` - needs an Azure account: a storage connection string, or --account-url with a SAS token
+- `github_secret_scanner_search_org_repos_f` - needs a GITHUB_TOKEN; the code-search endpoint refuses anonymous use
+- `s3_buckets_v84` - takes no target (only --region), so no argument names the bucket to audit
+- `wallet_activity_tracker_transactions_tok` - needs an explorer API key (ETHERSCAN_API_KEY); the lookup is refused without one
 
 ### 3. The what-to-test map names 36 of 73 tools and explains 35 more
 

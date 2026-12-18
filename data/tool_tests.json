@@ -62,9 +62,9 @@
    "stdin": ""
   },
   "azure_blob_v100": {
-   "argv": [
-    "--self-test"
-   ],
+   "argv": [],
+   "reason": "needs an Azure account: a storage connection string, or --account-url with a SAS token",
+   "status": "untested",
    "stdin": ""
   },
   "base64_payload_extractor": {
@@ -297,9 +297,9 @@
    "stdin": ""
   },
   "github_secret_scanner_search_org_repos_f": {
-   "argv": [
-    "--self-test"
-   ],
+   "argv": [],
+   "reason": "needs a GITHUB_TOKEN; the code-search endpoint refuses anonymous use",
+   "status": "untested",
    "stdin": ""
   },
   "github_secrets": {
@@ -663,9 +663,9 @@
    "stdin": ""
   },
   "s3_buckets_v84": {
-   "argv": [
-    "--self-test"
-   ],
+   "argv": [],
+   "reason": "takes no target (only --region), so no argument names the bucket to audit",
+   "status": "untested",
    "stdin": ""
   },
   "smart_contract_scanner_reentrancy_intege": {
@@ -874,9 +874,9 @@
    "stdin": "{sample}\n"
   },
   "wallet_activity_tracker_transactions_tok": {
-   "argv": [
-    "--self-test"
-   ],
+   "argv": [],
+   "reason": "needs an explorer API key (ETHERSCAN_API_KEY); the lookup is refused without one",
+   "status": "untested",
    "stdin": ""
   },
   "wallet_address_validator": {
@@ -901,8 +901,10 @@
   },
   "wayback_machine_url_extractor_js_files_f": {
    "argv": [
-    "--self-test"
+    "-t",
+    "{host}"
    ],
+   "reason": "the job against the loopback host instead of the internal self-test; the archive query is refused by the dead proxy, which is a diagnostic",
    "stdin": ""
   },
   "wayback_urls": {
