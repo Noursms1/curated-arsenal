@@ -3,6 +3,15 @@ import json
 import requests
 from urllib.parse import urljoin
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
 def build_allowance_data(owner: str, spender: str) -> str:
     """تُعيد بيانات الـ calldata لتابع allowance(address,address) في ERC20.
     يتم ترميز العناوين إلى 32 بايت كلًّا مع بادئة 0x.
@@ -40,18 +49,50 @@ def main():
     الاستخدام: python erc20_allowance_checker.py <rpc_url> <token_address> <owner_address> <spender_address>
     """
     if len(sys.argv) != 5:
-        sys.stderr.write('Usage: python erc20_allowance_checker.py <rpc_url> <token_address> <owner_address> <spender_address>\n')
-        sys.exit(1)
+        _contract.emit(_contract.not_checked(
+            tool="erc20_allowance_checker", target=None,
+            reason="usage: <rpc_url> <token_address> <owner_address> <spender_address>",
+            check="input"))
 
     rpc_url, token, owner, spender = sys.argv[1:5]
     allowance = query_allowance(rpc_url, token, owner, spender)
-    output = {
-        "token": token,
-        "owner": owner,
-        "spender": spender,
-        "allowance": allowance
-    }
-    print(json.dumps(output, ensure_ascii=False))
+    if allowance < 0:
+        # The query failed. The old output printed allowance -1 as if it were a
+        # number the chain returned.
+        _contract.emit(_contract.not_checked(
+            tool="erc20_allowance_checker", target=token,
+            reason="the RPC endpoint did not answer the allowance call", check="rpc"))
+
+    findings = []
+    unlimited = allowance >= 2 ** 255
+    if unlimited:
+        # An unlimited approval is the thing worth reporting: whoever holds the
+        # spender key can move the whole balance, forever.
+        findings.append(_contract.finding(
+            title="Unlimited token approval to %s" % spender,
+            severity="medium",
+            kind="erc20_unlimited_approval",
+            detail="the allowance is the maximum uint256, so the spender can move the "
+                   "whole balance",
+            checked="read allowance(owner, spender) on %s through %s" % (token, rpc_url),
+            evidence_items=[_contract.evidence(
+                "chain", "allowance", "2**256-1 (unlimited) for spender %s" % spender)],
+            why_it_matters="An unlimited approval survives until it is revoked, so a "
+                           "compromised spender drains the wallet whenever it likes.",
+            remediation="Approve the amount you need, or revoke the approval after use.",
+        ))
+    _contract.emit(_contract.report(
+        tool="erc20_allowance_checker",
+        target=token,
+        status="completed",
+        summary=("%s: allowance to %s is %s." % (token, spender,
+                                                 "unlimited" if unlimited else allowance)),
+        findings=findings,
+        results={"token": token, "owner": owner, "spender": spender,
+                 "allowance": allowance, "unlimited": unlimited},
+        diagnostics=[],
+        extra={"version": "1.0.0"},
+    ))
 
 if __name__ == "__main__":
     main()

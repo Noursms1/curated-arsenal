@@ -1613,17 +1613,19 @@
    },
    "does": "Reads an ERC-20 allowance for an owner and spender pair.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 9: a bare {token, owner, spender, allowance} object, and a failed RPC call printed allowance -1 as if the chain had returned it. The one thing worth reporting here is now a finding: an allowance at the uint256 maximum is a medium 'unlimited approval' with the spender named. A failed call is not_checked and a missing argument prints a JSON report instead of a usage line on stderr.",
    "group": "smart_contract_security",
    "id": "erc20_allowance_checker",
    "inputs": [
@@ -1670,12 +1672,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: the RPC endpoint did not answer the allowance call.",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 15,
+    "summary": "Not checked: Not checked: the RPC endpoint did not answer the allowance call."
    },
    "script": "data/scripts/erc20_allowance_checker.py",
    "size": {
@@ -1938,17 +1940,19 @@
    },
    "does": "Reads current gas prices from a public API.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 9: it printed the oracle's object, or {'error': ...} with exit 0 when the oracle was down. Prices are a fact, so they are in results with findings empty; a refused oracle or an unsupported chain is not_checked with exit 1.",
    "group": "smart_contract_security",
    "id": "gas_price_analyzer",
    "inputs": [
@@ -1973,11 +1977,11 @@
    },
    "observed": {
     "diagnosis_category": "not_checked",
-    "diagnosis_message": "Not checked: HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSC",
-    "exit_code": 0,
+    "diagnosis_message": "Not checked: the gas oracle did not answer: HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to connect to pro",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "Not checked: Not checked: HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to connect to proxy', NewConnection"
+    "stdout_lines": 15,
+    "summary": "Not checked: Not checked: the gas oracle did not answer: HTTPSConnectionPool(host='ethgasstation.info', port=443): Max retries exceeded with url: /api/ethgasAPI.json (Caused by ProxyError('Unable to c"
    },
    "script": "data/scripts/gas_price_analyzer.py",
    "size": {
@@ -6169,17 +6173,19 @@
    },
    "does": "Validates an EVM address's checksum.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
-    "findings_container": {},
+    "findings_container": {
+     "findings": "list"
+    },
     "non_result_evidence": "",
     "own_failure_evidence": "",
     "puts_non_result_in_findings": false,
     "puts_own_failure_in_output": false,
     "shape": "json-object"
    },
-   "fix_state": "open",
+   "fix_state": "batch 9: a bare {address, valid, ...} object, where 'valid' only means 40 hex characters. A mixed-case address whose EIP-55 checksum does not match is a medium finding now, with the computed form as evidence - that is the typo that sends funds to nobody. A non-address is not_checked, and a missing keccak backend is a diagnostic rather than a silent 'checksum_verified: false'.",
    "group": "smart_contract_security",
    "id": "wallet_address_validator",
    "inputs": [
@@ -6203,12 +6209,12 @@
     "progress_tagged_lines": 0
    },
    "observed": {
-    "diagnosis_category": "none",
-    "diagnosis_message": "",
-    "exit_code": 0,
+    "diagnosis_category": "not_checked",
+    "diagnosis_message": "Not checked: not an Ethereum address (expected 0x and 40 hex characters).",
+    "exit_code": 1,
     "stderr_lines": 0,
-    "stdout_lines": 1,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 21,
+    "summary": "Not checked: Not checked: not an Ethereum address (expected 0x and 40 hex characters)."
    },
    "script": "data/scripts/wallet_address_validator.py",
    "size": {
