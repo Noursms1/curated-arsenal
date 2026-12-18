@@ -1,19 +1,33 @@
 # CATEGORY: Web
+"""Reflected XSS: send a payload in a parameter, look for it unencoded in the response.
+
+The first version appended one entry per payload whether or not anything was
+reflected, so the findings list was mostly non-findings, and a request that never
+completed came back as an empty string, which read as "the payload was not
+reflected". This version separates the three:
+
+    findings     the payload came back unencoded in the body
+    results      every parameter and payload, with what happened to it
+    diagnostics  a request that could not be made, so the parameter was not tested
+
+A parameter whose request failed is reported as not tested, never as safe.
+"""
 import argparse
 import json
 import sys
 import time
-import traceback
 import urllib.parse
-from typing import List, Dict, Any
+from typing import Any, Dict, List
 
 import requests
 
-
 TOOL_NAME = "ReflectedXSSScanner"
-VERSION = "1.0"
+VERSION = "1.1"
+
 SLEEP_INTERVAL = 0.5
 DEFAULT_TIMEOUT = 10
+MAX_EVIDENCE = 400
+
 PAYLOADS = [
     "<script>alert(1)</script>",
     "\"'><script>alert(1)</script>",
@@ -25,11 +39,8 @@ PAYLOADS = [
 def extract_params(url: str) -> List[Dict[str, Any]]:
     """Return a list of query parameters with their positions."""
     parsed = urllib.parse.urlparse(url)
-    query = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
-    params = []
-    for name, value in query:
-        params.append({"name": name, "value": value})
-    return params
+    return [{"name": name, "value": value}
+            for name, value in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)]
 
 
 def build_url(base_url: str, param_name: str, payload: str) -> str:
@@ -37,130 +48,189 @@ def build_url(base_url: str, param_name: str, payload: str) -> str:
     parsed = urllib.parse.urlparse(base_url)
     query = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
     new_query = [(name, payload if name == param_name else value) for name, value in query]
-    new_query_str = urllib.parse.urlencode(new_query, doseq=True)
-    rebuilt = parsed._replace(query=new_query_str)
+    rebuilt = parsed._replace(query=urllib.parse.urlencode(new_query, doseq=True))
     return urllib.parse.urlunparse(rebuilt)
 
 
-def fetch(url: str) -> str:
-    """Perform a GET request and return response text (empty on error)."""
+def fetch(url: str):
+    """GET a URL. Returns (body, error) so a failure cannot look like a body."""
     try:
         resp = requests.get(url, timeout=DEFAULT_TIMEOUT)
-        return resp.text
-    except Exception:
-        # Suppress detailed error; could be logged in a real tool
-        return ""
+        return resp.text or "", None
+    except requests.RequestException as exc:
+        return "", "%s: %s" % (type(exc).__name__, exc)
 
 
-def analyze_response(response: str, payload: str) -> bool:
-    """Check if the payload (or its decoded form) appears in the response."""
+def reflected_in(response: str, payload: str) -> bool:
+    """Whether the payload came back unencoded.
+
+    Only the raw payload counts. A decoded match means the server received the
+    payload and the body shows its decoded form, which is the same reflection;
+    an encoded form (`&lt;script&gt;`) does not count, which is the point of the
+    check.
+    """
     if not response:
         return False
-    # Direct match
     if payload in response:
         return True
-    # URL-decoded match
     try:
         decoded = urllib.parse.unquote(payload)
-        if decoded in response:
-            return True
+        return decoded != payload and decoded in response
     except Exception:
-        pass
-    return False
+        return False
 
 
 def scan_url(target: str) -> Dict[str, Any]:
-    findings = []
+    findings: List[Dict[str, Any]] = []
+    diagnostics: List[Dict[str, Any]] = []
+    tried: List[Dict[str, Any]] = []
+    hits: Dict[str, List[Dict[str, str]]] = {}
     params = extract_params(target)
     if not params:
-        # No query parameters; nothing to test
         return {
+            "tool": TOOL_NAME,
+            "version": VERSION,
+            "target": target,
+            "status": "not_checked",
+            "summary": "Not checked: the URL has no query parameters to test.",
             "findings": [],
-            "status": "no_params",
-            "results": "Target URL has no query parameters to test."
+            "diagnostics": [{"check": "input",
+                             "message": "Target URL has no query parameters to test."}],
+            "results": {"parameters": []},
         }
 
     for param in params:
         for payload in PAYLOADS:
             test_url = build_url(target, param["name"], payload)
             time.sleep(SLEEP_INTERVAL)
-            response = fetch(test_url)
-            vulnerable = analyze_response(response, payload)
-            finding = {
-                "parameter": param["name"],
-                "payload": payload,
-                "vulnerable": vulnerable,
-                "evidence": response[:200] if vulnerable else ""
-            }
-            findings.append(finding)
+            body, error = fetch(test_url)
+            if error:
+                diagnostics.append({
+                    "check": "reflect:%s" % param["name"],
+                    "message": "the request for parameter %s failed: %s"
+                               % (param["name"], error),
+                })
+                tried.append({"parameter": param["name"], "payload": payload,
+                              "result": "not_checked"})
+                continue
+            vulnerable = reflected_in(body, payload)
+            tried.append({"parameter": param["name"], "payload": payload,
+                          "result": "reflected" if vulnerable else "not_reflected"})
+            if vulnerable:
+                # One finding per parameter, not per payload: the parameter is the
+                # vulnerability and the payloads are the proof of it. Four entries
+                # for one parameter is four copies of the same report.
+                hits.setdefault(param["name"], []).append(
+                    {"payload": payload, "url": test_url, "body": body})
 
-    status = "completed"
-    return {
-        "findings": findings,
+    for name, payload_hits in hits.items():
+        evidence = []
+        for hit in payload_hits:
+            evidence.append({"kind": "request", "label": "GET %s" % hit["url"],
+                             "excerpt": "parameter %s = %s" % (name, hit["payload"])})
+            evidence.append({"kind": "response", "label": "body",
+                             "excerpt": _snippet(hit["body"], hit["payload"])})
+        findings.append({
+            "title": "Reflected XSS in parameter '%s'" % name,
+            "severity": "high",
+            "confidence": "firm",
+            "kind": "reflected_xss",
+            "detail": "parameter %s" % name,
+            "checked": ("sent %d payload(s) in parameter %s and looked for each unencoded in "
+                        "the response" % (len(payload_hits), name)),
+            "evidence": evidence,
+            "why_it_matters": ("The application writes the value back without encoding it, so "
+                               "script in that parameter runs in a visitor's browser under "
+                               "this origin."),
+            "remediation": ("Encode the parameter on output, or reject the characters that "
+                            "carry markup."),
+        })
+
+    checked = sum(1 for item in tried if item["result"] != "not_checked")
+    status = "completed" if checked else "not_checked"
+    report = {
+        "tool": TOOL_NAME,
+        "version": VERSION,
+        "target": target,
         "status": status,
-        "results": f"Scanned {len(params)} parameter(s) with {len(PAYLOADS)} payload(s) each."
+        "summary": _summary(target, len(params), len(tried), checked, findings, diagnostics),
+        "findings": findings,
+        "diagnostics": diagnostics,
+        "results": {"parameters": tried,
+                    "counts": {"parameters": len(params), "requests": len(tried),
+                               "completed": checked, "reflected": len(findings)}},
     }
+    if status == "not_checked":
+        report["error"] = (diagnostics[0]["message"] if diagnostics
+                           else "no request completed")
+    return report
 
 
-def self_test() -> Dict[str, Any]:
-    """Run a minimal self‑test against httpbin.org which reflects query values."""
-    test_url = "https://httpbin.org/get?selftest=PLACEHOLDER"
-    # Replace placeholder with a known payload
-    payload = "<script>alert(1)</script>"
-    test_url = test_url.replace("PLACEHOLDER", urllib.parse.quote(payload))
-    time.sleep(SLEEP_INTERVAL)
-    response = fetch(test_url)
-    vulnerable = analyze_response(response, payload)
-    finding = {
-        "parameter": "selftest",
-        "payload": payload,
-        "vulnerable": vulnerable,
-        "evidence": response[:200] if vulnerable else ""
+def _snippet(body: str, payload: str) -> str:
+    index = body.find(payload)
+    if index < 0:
+        return body[:MAX_EVIDENCE]
+    start = max(0, index - 120)
+    return body[start:start + MAX_EVIDENCE]
+
+
+def _summary(target, params, requests_made, checked, findings, diagnostics):
+    if not checked:
+        return ("Not checked: none of the %d request(s) to %s completed (%d failed), so no "
+                "parameter was tested." % (requests_made, target, len(diagnostics)))
+    if findings:
+        return ("%d of %d parameter(s) on %s reflected a payload unencoded; %d request(s) "
+                "completed, %d failed."
+                % (len(findings), params, target, checked, len(diagnostics)))
+    return ("%d parameter(s) on %s tested with %d payload(s) each and none came back "
+            "unencoded; %d request(s) failed and are named below."
+            % (params, target, len(PAYLOADS), len(diagnostics)))
+
+
+def self_test() -> int:
+    """Exercise the reflection check with no network at all."""
+    body = "<html><body><p>results for <script>alert(1)</script></p></body></html>"
+    assert reflected_in(body, "<script>alert(1)</script>") is True
+    encoded = "<html><body><p>&lt;script&gt;alert(1)&lt;/script&gt;</p></body></html>"
+    assert reflected_in(encoded, "<script>alert(1)</script>") is False
+    assert reflected_in("", "<script>alert(1)</script>") is False
+    report = {
+        "tool": TOOL_NAME,
+        "version": VERSION,
+        "target": None,
+        "status": "self-test",
+        "summary": "Self-test passed: reflection is detected unencoded and not encoded.",
+        "findings": [],
+        "diagnostics": [],
+        "results": {"checks": ["raw reflection", "encoded body", "empty body"]},
     }
-    return {
-        "findings": [finding],
-        "status": "self_test_completed",
-        "results": "Self‑test executed against httpbin.org."
-    }
+    print(json.dumps(report, indent=2))
+    print("Self-test passed: offline, no request was made.", file=sys.stderr)
+    return 0
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Reflected XSS detection tool")
     parser.add_argument("target", nargs="?", help="Target URL to scan")
-    parser.add_argument("--self-test", action="store_true", help="Run built‑in self test")
+    parser.add_argument("--self-test", action="store_true", help="Run an offline self-test")
     args = parser.parse_args()
 
-    output: Dict[str, Any] = {
-        "tool": TOOL_NAME,
-        "version": VERSION,
-        "target": args.target if args.target else "",
-        "status": "",
-        "findings": [],
-        "results": ""
-    }
+    if args.self_test:
+        sys.exit(self_test())
+    if not args.target:
+        print(json.dumps({
+            "tool": TOOL_NAME, "version": VERSION, "target": None,
+            "status": "not_checked",
+            "summary": "Not checked: no target URL was given.",
+            "findings": [],
+            "diagnostics": [{"check": "input", "message": "No target URL provided"}],
+            "results": {},
+        }, indent=2))
+        sys.exit(1)
 
-    try:
-        if args.self_test:
-            result = self_test()
-            output["target"] = "https://httpbin.org/get"
-        elif args.target:
-            result = scan_url(args.target)
-        else:
-            raise ValueError("Either a target URL or --self-test must be provided.")
-
-        output.update({
-            "status": result.get("status", ""),
-            "findings": result.get("findings", []),
-            "results": result.get("results", "")
-        })
-    except Exception as e:
-        output["status"] = "error"
-        output["results"] = f"Exception: {str(e)}"
-        output["findings"] = []
-        # In a production setting, log traceback somewhere secure
-        traceback.print_exc(file=sys.stderr)
-
-    print(json.dumps(output, indent=2))
+    report = scan_url(args.target)
+    print(json.dumps(report, indent=2))
+    sys.exit(0 if report["status"] == "completed" else 1)
 
 
 if __name__ == "__main__":
