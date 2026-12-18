@@ -255,6 +255,16 @@ class History:
     def record(self, **kwargs: Any) -> Dict[str, Any]:
         return self.append(make_run(**kwargs))
 
+    def replace(self, entry: Dict[str, Any]) -> Dict[str, Any]:
+        """Put a run back under its own id, keeping its place in the history."""
+        doc = self._load()
+        for index, row in enumerate(doc["runs"]):
+            if row.get("run_id") == entry.get("run_id"):
+                doc["runs"][index] = entry
+                self._save(doc)
+                return entry
+        return self.append(entry)
+
     def runs(self, program: Optional[str] = None, target: Optional[str] = None,
              limit: int = 20) -> List[Dict[str, Any]]:
         """Newest first, optionally narrowed to one program and target."""

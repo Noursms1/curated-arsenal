@@ -212,6 +212,7 @@ def make_finding(*, title: str, target: str, asset: Optional[Dict[str, Any]] = N
     finding = {
         "id": finding_id(fp),
         "fingerprint": fp,
+        "kind": str(kind or title).strip().lower().replace(" ", "_"),
         "title": str(title).strip(),
         "severity": normalise_severity(severity),
         "confidence": normalise_confidence(confidence),
@@ -318,6 +319,20 @@ def report_fields(finding: Dict[str, Any]) -> Dict[str, str]:
     }
 
 
+def _validation_phrase(validation: Dict[str, Any]) -> str:
+    state = validation.get("state")
+    detail = str(validation.get("detail") or "").strip()
+    reason = validation.get("reason")
+    if state == "validated":
+        return "validated%s" % (" - " + detail.rstrip(".") if detail else "")
+    if state == "not_validated":
+        return "not validated%s" % (" - " + detail.rstrip(".") if detail else "")
+    label = "could not be validated"
+    if reason:
+        label += " (%s)" % reason
+    return label + (" - " + detail.rstrip(".") if detail else "")
+
+
 def report_block(finding: Dict[str, Any]) -> str:
     """Markdown for a submission: copy-paste, no editing."""
     fields = finding.get("report") or report_fields(finding)
@@ -336,6 +351,13 @@ def report_block(finding: Dict[str, Any]) -> str:
     tools = [source.get("tool_id") for source in finding.get("sources", []) if source.get("tool_id")]
     if tools:
         lines.append("- Found by: %s" % ", ".join(dict.fromkeys(tools)))
+    validation = finding.get("validation") or {}
+    state = validation.get("state")
+    if state:
+        lines.append("- Validation: %s" % _validation_phrase(validation))
+    if state and state != "validated":
+        # A reader must not mistake a candidate for something to send.
+        lines += ["", "**Not submittable: this finding was not validated.**"]
     lines += [
         "",
         "### Summary",

@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
 from engine import (audit, contract, failures, findings as findings_model, history,
-                    recon, runner, scan_planner)
+                    program_rules, recon, runner, scan_planner, validation)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -1570,6 +1570,70 @@ def api_analyze_chains():
     except Exception as exc:  # noqa: BLE001 - reported as a clean API error
         raise ApiDenied("internal_error", "Chain analysis failed: %s" % exc, 500)
     return call.respond(result={"chains": chains, "total": len(chains)})
+
+
+def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
+              target: str) -> Dict[str, Any]:
+    """Re-issue what each finding recorded, under the program's rules.
+
+    The gate has already authorised the target before this is reached: nothing
+    here sends a request the caller was not allowed to make.
+    """
+    program = call.authorization.program if call.authorization else None
+    # The program profile decides whether re-issuing is allowed at all; the
+    # caller may pass the policy text it read, for a program with no profile.
+    policy = body.get("policy") or None
+    validated, summary = validation.validate_findings(
+        findings,
+        policy=policy,
+        handle=program,
+        rate_seconds=float(body.get("rate_seconds") or validation.DEFAULT_RATE_SECONDS),
+        max_requests=int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS),
+    )
+    summary["summary"] = validation.summary_line(summary)
+    return {"findings": validated, "validation": summary}
+
+
+@app.route("/api/validate/findings", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_validate_findings():
+    call = current_call()
+    body = _json_body()
+    target = str(body.get("target") or "").strip()
+    findings = body.get("findings")
+    if not isinstance(findings, list) or not findings:
+        raise ApiDenied("invalid_request", "findings must be a non-empty list.", 400)
+    if target:
+        program = _require_program(body, [target])
+        strict = _scope_mode(body) == "program"
+        call.authorize(program, target, _declared_entry(body), _hackerone_lookup(),
+                       _allow_attested(body), strict)
+    result = _validate(call, body, [item for item in findings if isinstance(item, dict)], target)
+    return call.respond(result=result)
+
+
+@app.route("/api/validate/run/<run_id>", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_validate_run(run_id: str):
+    call = current_call()
+    body = _json_body()
+    book = history_book()
+    run = book.run(run_id)
+    if run is None:
+        raise ApiDenied("not_found", "No run with that id is kept.", 404, {"run_id": run_id})
+    target = str(run.get("target") or "").strip()
+    program = run.get("program")
+    if target:
+        strict = _scope_mode(body) == "program"
+        call.authorize(program, target, _declared_entry(body), _hackerone_lookup(),
+                       _allow_attested(body), strict)
+    result = _validate(call, body, run.get("findings") or [], target)
+    # The kept run carries the states, so the next export and the diff agree.
+    updated = dict(run, findings=result["findings"],
+                   counts=history.counts(result["findings"]),
+                   validation=result["validation"])
+    book.replace(updated)
+    return call.respond(result={"run_id": run_id, **result})
 
 
 @app.route("/api/history", methods=["GET"])

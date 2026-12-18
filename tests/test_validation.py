@@ -1,0 +1,214 @@
+# -*- coding: utf-8 -*-
+"""A finding is a candidate until its own request has confirmed it."""
+from __future__ import annotations
+
+import pytest
+
+from engine import findings, validation
+
+
+def _finding(title="Missing Content-Security-Policy header", severity="medium",
+             kind="missing-header", detail="content-security-policy",
+             request="GET / HTTP/1.1\nHost: in-scope.test", target="https://in-scope.test/",
+             evidence=None):
+    items = list(evidence or [])
+    if request:
+        items.append(findings.evidence("request", "GET /", request))
+    return findings.make_finding(
+        title=title, target=target, severity=severity, kind=kind, detail=detail,
+        tool={"id": "http_security_header_scanner", "version": "1"},
+        evidence_items=items,
+    )
+
+
+def _sender(reply):
+    calls = []
+
+    def send(request):
+        calls.append(request)
+        return reply(request) if callable(reply) else reply
+
+    send.calls = calls
+    return send
+
+
+ABSENT = {"status_code": 200, "text": "HTTP/1.1 200 OK\nserver: nginx\n\nhello",
+          "excerpt": "HTTP/1.1 200 OK\nserver: nginx"}
+PRESENT = {"status_code": 200, "text": "content-security-policy: default-src 'self'",
+           "excerpt": "HTTP/1.1 200 OK\ncontent-security-policy: default-src 'self'"}
+
+
+def test_a_still_missing_header_is_validated_and_keeps_the_pair():
+    send = _sender(ABSENT)
+    result, summary = validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    only = result[0]
+    assert only["validation"]["state"] == "validated"
+    assert only["submittable"] is True
+    assert [item["label"] for item in only["evidence"]][-2:] == [
+        "validation request", "validation response"]
+    assert summary["validated"] == 1
+    assert summary["requests_used"] == 1
+
+
+def test_a_condition_that_is_gone_is_not_validated():
+    send = _sender(PRESENT)
+    result, _ = validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    only = result[0]
+    assert only["validation"]["state"] == "not_validated"
+    assert only["submittable"] is False
+    assert "**Not submittable" in only["report_block"]
+
+
+def test_a_finding_with_no_recorded_request_cannot_be_validated():
+    send = _sender(ABSENT)
+    result, summary = validation.validate_findings(
+        [_finding(request=None)], send=send, rate_seconds=0)
+    assert result[0]["validation"]["state"] == "could_not_validate"
+    assert result[0]["validation"]["reason"] == validation.NO_REQUEST
+    assert send.calls == []
+    assert summary["could_not_validate"] == 1
+
+
+def test_a_forbidden_program_means_no_requests_at_all():
+    send = _sender(ABSENT)
+    forbidden = "Do not use automated tools or scanners. Reports produced that way will be closed."
+    result, summary = validation.validate_findings(
+        [_finding(), _finding(title="Missing HSTS", kind="missing-hsts", detail="hsts")],
+        policy=forbidden, send=send, rate_seconds=0)
+    assert send.calls == []
+    assert all(item["validation"]["reason"] == validation.PROGRAM_PROHIBITS for item in result)
+    assert all(item["submittable"] is False for item in result)
+    assert summary["program_prohibits"] is True
+    assert "forbids automated requests" in validation.summary_line(summary)
+
+
+def test_a_refused_target_is_could_not_validate_with_the_reason():
+    send = _sender({"refused": True, "reason": "ConnectionError: name resolution failed"})
+    result, _ = validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    assert result[0]["validation"]["reason"] == validation.TARGET_REFUSED
+    assert "name resolution" in result[0]["validation"]["detail"]
+
+
+def test_a_blind_class_is_never_re_issued():
+    send = _sender(ABSENT)
+    result, _ = validation.validate_findings(
+        [_finding(title="Blind SSRF in the importer", kind="blind_ssrf", detail="importer")],
+        send=send, rate_seconds=0)
+    assert result[0]["validation"]["reason"] == validation.CLASS_NOT_CONFIRMABLE
+    assert send.calls == []
+
+
+def test_a_recorded_fact_is_not_re_issued():
+    send = _sender(ABSENT)
+    result, _ = validation.validate_findings(
+        [_finding(title="120 hosts under example.test", kind="subdomain", detail="120 hosts")],
+        send=send, rate_seconds=0)
+    assert result[0]["validation"]["reason"] == validation.CLASS_NOT_CONFIRMABLE
+    assert send.calls == []
+
+
+def test_the_cap_stops_the_requests():
+    send = _sender(ABSENT)
+    items = [_finding(detail="csp-%d" % index, kind="missing-header") for index in range(4)]
+    result, summary = validation.validate_findings(
+        items, send=send, rate_seconds=0, max_requests=2)
+    assert summary["requests_used"] == 2
+    assert len(send.calls) == 2
+    reasons = [item["validation"].get("reason") for item in result]
+    assert reasons.count(validation.CAP_REACHED) == 2
+
+
+def test_the_rate_is_waited_between_requests():
+    waited = []
+    send = _sender(ABSENT)
+    items = [_finding(detail="csp-%d" % index) for index in range(3)]
+    validation.validate_findings(items, send=send, rate_seconds=1.0, sleep=waited.append)
+    assert waited == [1.0, 1.0]
+
+
+def test_only_the_recorded_request_is_ever_sent():
+    send = _sender(ABSENT)
+    validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    sent = send.calls[0]
+    assert sent["method"] == "GET"
+    assert sent["url"] == "https://in-scope.test/"
+    assert sent["recorded"] == "GET / HTTP/1.1\nHost: in-scope.test"
+    assert len(send.calls) == 1
+
+
+def test_the_report_block_says_the_state():
+    result, _ = validation.validate_findings([_finding()], send=_sender(ABSENT), rate_seconds=0)
+    block = result[0]["report_block"]
+    assert "- Validation: validated" in block
+    assert "**Not submittable" not in block
+
+
+def test_the_summary_line_counts_the_states():
+    line = validation.summary_line({"total": 3, "validated": 1, "not_validated": 1,
+                                    "could_not_validate": 1})
+    assert line == "3 findings, 1 validated, 1 not validated, 1 could not be validated."
+
+
+def test_a_present_marker_that_is_still_present_is_validated():
+    finding = _finding(title="Server version disclosed", kind="technology_version_finding",
+                       detail="nginx/1.18.0",
+                       evidence=[findings.evidence("output", "header", "server: nginx/1.18.0")])
+    send = _sender({"status_code": 200, "text": "server: nginx/1.18.0",
+                    "excerpt": "server: nginx/1.18.0"})
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    assert result[0]["validation"]["state"] == "validated"
+
+
+# ------------------------------------------------------------------- routes
+def test_the_route_validates_a_list_and_needs_the_key(client, auth, monkeypatch):
+    assert client.post("/api/validate/findings", json={"findings": []}).status_code in (401, 403)
+
+    from engine import validation as module
+
+    monkeypatch.setattr(module, "_default_send", lambda request: ABSENT)
+    body = {"findings": [_finding()], "rate_seconds": 0}
+    response = client.post("/api/validate/findings", json=body, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["findings"][0]["validation"]["state"] == "validated"
+    assert result["validation"]["summary"].startswith("1 finding, 1 validated")
+
+
+def test_the_route_validates_a_kept_run(client, auth, monkeypatch):
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": json.dumps({"findings": [
+                    {"title": "Missing Content-Security-Policy header", "severity": "medium",
+                     "kind": "missing-header", "detail": "content-security-policy",
+                     "evidence": [{"kind": "request", "label": "GET /",
+                                   "excerpt": "GET / HTTP/1.1\\nHost: %s" % SCOPE_HOST}]}]})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    detail = client.get("/api/history/target",
+                        query_string={"program": PROGRAM, "target": SCOPE_HOST},
+                        headers=auth).get_json()["result"]
+    run_id = detail["run"]["run_id"]
+
+    from engine import validation as module
+
+    monkeypatch.setattr(module, "_default_send", lambda request: ABSENT)
+    response = client.post("/api/validate/run/%s" % run_id,
+                           json={"rate_seconds": 0}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["findings"][0]["validation"]["state"] == "validated"
+
+    kept = client.get("/api/history/run/%s" % run_id, headers=auth).get_json()["result"]["run"]
+    assert kept["findings"][0]["validation"]["state"] == "validated"
+    assert kept["validation"]["validated"] == 1
+
+
+def test_validating_an_unknown_run_is_404(client, auth):
+    response = client.post("/api/validate/run/r_missing", json={}, headers=auth)
+    assert response.status_code == 404

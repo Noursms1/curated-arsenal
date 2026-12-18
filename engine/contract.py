@@ -47,6 +47,7 @@ SEVERITIES = ("unknown", "info", "low", "medium", "high", "critical")
 ERROR_CODES = (
     "invalid_request",
     "invalid_target",
+    "not_found",
     "unauthorized",
     "not_configured",
     "scope_denied",
