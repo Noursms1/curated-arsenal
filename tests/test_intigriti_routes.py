@@ -78,6 +78,7 @@ def test_one_program_shows_scope_rules_and_what_they_enforce(client, auth, monke
         "per_second": 5,
         "per_host_per_minute": 300,
         "source": "profile",
+        "quote": "Automated tooling: a maximum of 5 requests per second.",
         "default_per_host_per_minute": 4,
     }
     assert enforcement["headers"]["set"] == {"X-Bug-Bounty": "Intigriti-nour"}

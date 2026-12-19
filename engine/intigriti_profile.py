@@ -36,7 +36,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import intigriti_api
+from . import intigriti_api, program_profiles
 from .intigriti_api import Program, RulesOfEngagement, TestingRequirements
 
 USERNAME_PLACEHOLDER = "<username>"
@@ -362,34 +362,17 @@ def profile_from_scope(
 def rate_per_second(profile: Optional[Dict[str, Any]]) -> Optional[int]:
     """The requests-per-second rate the program states, or None.
 
-    Only a number the program published as a number is returned. A rate written
-    in prose is not parsed here: engine.recon reads prose for its own spacing,
-    and the pipeline's rate comes from this field so a misreading of a sentence
-    cannot raise a program's limit.
+    A profile is a profile whichever source built it, so the reading lives in
+    engine.program_profiles and this is the Intigriti-facing name for it. Two
+    readers of one field drift the moment one of them learns a new state.
     """
-    if not profile:
-        return None
-    entry = profile.get("request_rate")
-    if not isinstance(entry, dict):
-        return None
-    if str(entry.get("state") or "").strip().lower() != "stated":
-        return None
-    value = entry.get("per_second")
-    if isinstance(value, int) and value > 0:
-        return value
-    return None
+    return program_profiles.stated_rate_per_second(profile)
 
 
 def headers_of(profile: Optional[Dict[str, Any]]) -> Tuple[Dict[str, str], List[str]]:
     """The headers a run against this program must send, and the ones it cannot."""
-    if not profile:
-        return {}, []
-    block = profile.get("required_headers")
-    if not isinstance(block, dict):
-        return {}, []
-    headers = {str(k): str(v) for k, v in (block.get("headers") or {}).items()}
-    problems = [str(item) for item in block.get("problems") or []]
-    return headers, problems
+    block = program_profiles.required_headers(profile)
+    return block["headers"], block["problems"]
 
 
 def describe(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:

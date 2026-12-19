@@ -111,7 +111,7 @@ def test_safe_harbour_false_is_recorded_and_not_treated_as_a_refusal():
     built = profile("program_no_rate.json")
     assert built["safe_harbour"]["value"] is False
     assert program_profiles.automation_verdict(built) is None
-    gate = pipeline._gate(built)
+    gate = pipeline.gate_for(built)
     assert gate["status"] == "unstated"
     assert gate["safe_harbour"] is False
     assert gate["safe_harbour_note"]

@@ -2143,8 +2143,11 @@ def api_intigriti_program(program_id: str):
     scope = intigriti_api.scope_from(record)
     profile = intigriti_profile.build_profile(record, username=username)
     headers, problems = intigriti_profile.headers_of(profile)
-    rate = intigriti_profile.rate_per_second(profile)
-    gate = pipeline._gate(profile)
+    # The gate and the rate are the pipeline's own readings, not a second
+    # calculation of the same fields: what this route shows is what a scan
+    # against this program would run under.
+    gate = pipeline.gate_for(profile)
+    rate = pipeline.rate_for(profile, None)
     result = {
         "source": "intigriti",
         "program": {
@@ -2192,9 +2195,12 @@ def api_intigriti_program(program_id: str):
         "enforcement": {
             "gate": gate,
             "rate": {
-                "per_second": rate,
-                "per_host_per_minute": rate * 60 if rate else None,
-                "source": "profile" if rate else "default",
+                "per_second": rate.get("per_second"),
+                "per_host_per_minute": (
+                    rate.get("per_minute") if rate.get("source") == "profile" else None
+                ),
+                "source": rate.get("source"),
+                "quote": rate.get("quote"),
                 "default_per_host_per_minute": pipeline.DEFAULT_PER_HOST_PER_MINUTE,
             },
             "headers": {"set": headers, "problems": problems},

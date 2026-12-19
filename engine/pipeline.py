@@ -167,7 +167,7 @@ def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
     return "https://%s%s" % (host or apex, endpoint)
 
 
-def _gate(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def gate_for(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """What the program's own profile says about automated testing.
 
     Three things can come out of a profile, and each is the program's own
@@ -216,7 +216,7 @@ def _gate(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     return gate
 
 
-def _rate(
+def rate_for(
     profile: Optional[Dict[str, Any]], per_host_per_minute: Optional[int]
 ) -> Dict[str, Any]:
     """Requests per minute per host, and where that number came from.
@@ -294,11 +294,11 @@ def plan(
     three applied is in `rate`, so a plan never presents a default as if the
     program had asked for it.
     """
-    gate = _gate(profile)
+    gate = gate_for(profile)
     cap = max(0, min(int(max_checks), MAX_CHECKS))
     workers = max(1, min(int(workers), MAX_WORKERS))
     request_cap = max(0, min(int(max_requests), MAX_REQUESTS))
-    rate = _rate(profile, per_host_per_minute)
+    rate = rate_for(profile, per_host_per_minute)
     limits = {
         "max_checks": cap,
         "workers": workers,
