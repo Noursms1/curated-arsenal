@@ -117,6 +117,26 @@ def _walk_ids(base_url, resource_path, ids, auth_header=None):
     return vulnerable, details
 
 
+def request_evidence(url):
+    """The request this tool sent, in the form the validation layer re-issues.
+
+    engine/validation.py reads a "request" evidence item whose first line is
+    ``METHOD path HTTP/1.1`` and takes the host from a Host header, so a finding
+    can be re-requested and confirmed. Session and token headers are left out on
+    purpose: a finding is a report, and a credential does not belong in one.
+    """
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    if parts.query:
+        path += "?" + parts.query
+    lines = ["GET %s HTTP/1.1" % path]
+    if parts.netloc:
+        lines.append("Host: %s" % parts.netloc)
+    return "\n".join(lines)
+
+
 def test_idor(base_url, resource_path, ids, auth_header=None):
     return _walk_ids(base_url, resource_path, ids, auth_header)
 
@@ -251,6 +271,16 @@ def main():
         ids = item.get("vulnerable_ids") or []
         shown, note = _contract.cap_list(ids, 25)
         route = "enumerated ids" if item["type"] == "enumerated_idor" else "brute-forced ids"
+        # The request that proved it: the first id that came back, as it was sent.
+        rows = results["idor_tests"] if item["type"] == "enumerated_idor" \
+            else results["brute_force"]
+        first_url = ""
+        for row in rows or []:
+            if ids and str(row.get("id")) == str(ids[0]):
+                first_url = row.get("url") or ""
+                break
+        if not first_url and ids:
+            first_url = "%s/%s" % (urljoin(args.target, args.resource).rstrip("/"), ids[0])
         described.append(_contract.finding(
             title="Object-level authorisation missing on %s (%s)"
                   % (item.get("resource"), item["type"].replace("_", " ")),
@@ -260,11 +290,15 @@ def main():
                    % len(ids),
             checked="requested %s%s and compared each answer with the unauthenticated one"
                     % (args.target, args.resource),
-            evidence_items=[_contract.evidence(
-                "response",
-                route,
-                ", ".join(str(i) for i in shown) + ((" " + note) if note else ""),
-            )],
+            evidence_items=[
+                _contract.evidence("request", "GET %s" % first_url,
+                                   request_evidence(first_url)),
+                _contract.evidence(
+                    "response",
+                    route,
+                    ", ".join(str(i) for i in shown) + ((" " + note) if note else ""),
+                ),
+            ],
             why_it_matters="Anyone who can guess an id can read or change another "
                            "tenant's record.",
             remediation="Check object ownership on every request, not just the "
