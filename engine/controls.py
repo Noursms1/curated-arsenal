@@ -73,6 +73,12 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "the authorization endpoint reflects a state it was never given and accepts a "
                "redirect_uri that is not the registered one",
     },
+    "http_methods_tester": {
+        "path": "/methods",
+        "expect": "found",
+        "why": "the server advertises and accepts PUT, DELETE, TRACE and PATCH on a page that "
+               "should only be read",
+    },
     "ssrf_v7": {
         "path": "/fetch?url=http://127.0.0.1/",
         "expect": "found",
@@ -143,6 +149,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             body = "<html><body>state=control-state</body></html>"
+        elif parts.path == "/methods":
+            body = "<html><body>a page that answers every method</body></html>"
         elif parts.path == "/cors-echo":
             body = "<html><body>api</body></html>"
         elif parts.path == "/cors-safe":
@@ -240,6 +248,32 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", "session=abc123; Path=/; Secure; HttpOnly; SameSite=Strict")
         self.end_headers()
         self.wfile.write(payload)
+
+    ALLOWED = "GET, HEAD, POST, PUT, DELETE, PATCH, TRACE, OPTIONS"
+
+    def _method_answer(self):
+        body = "<html><body>accepted</body></html>".encode()
+        self.send_response(200)
+        self.send_header("Allow", self.ALLOWED)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):  # noqa: N802
+        self._method_answer()
+
+    def do_PUT(self):  # noqa: N802
+        self._method_answer()
+
+    def do_DELETE(self):  # noqa: N802
+        self._method_answer()
+
+    def do_PATCH(self):  # noqa: N802
+        self._method_answer()
+
+    def do_TRACE(self):  # noqa: N802
+        self._method_answer()
 
     def do_POST(self):  # noqa: N802 - the base class names it
         """A GraphQL endpoint answers introspection, which is a POST."""

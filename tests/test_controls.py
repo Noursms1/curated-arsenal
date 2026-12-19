@@ -36,7 +36,8 @@ def test_the_control_fires_for_the_checks_we_run(monkeypatch):
                     # Proved after the tool itself was fixed: it crashed on a check
                     # that answered with a string instead of a dict, so a working
                     # control produced no result at all.
-                    "oauth_2_0_misconfig_tester_redirect_uri"):
+                    "oauth_2_0_misconfig_tester_redirect_uri",
+                    "http_methods_tester"):
         result = controls.verify(tool_id, timeout=60)
         assert result["state"] == controls.PROVEN, (tool_id, result)
         assert result["fired"] is True
