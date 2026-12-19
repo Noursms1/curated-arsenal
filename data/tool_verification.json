@@ -1496,6 +1496,20 @@
   {
    "argv": [
     "--url",
+    "http://127.0.0.1:43257/search?q=test"
+   ],
+   "duration_ms": 128,
+   "evidence": "could not reach 169.254.169.254",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "tus\": 200}, {\"candidate\": \"http://127.0.0.1/\", \"control\": \"http://c.invalid/\", \"verdict\": \"the response matches its control\", \"candidate_status\": 200, \"control_status\": 200}, {\"candidate\": \"http://[0:0:0:0:0:0:0:1]/\", \"control\": \"http://c.invalid/cccccccc\", \"verdict\": \"the response matches its control\", \"candidate_status\": 200, \"control_status\": 200}, {\"candidate\": \"http://10.0.0.1/\", \"control\": \"http://c.invalid\", \"verdict\": \"the response matches its control\", \"candidate_status\": 200, \"control_status\": 200}], \"tool_said\": {\"pairs_judged\": 4, \"signals\": 1, \"requests\": 8}}, \"requests_sent\": 8}\n",
+   "tool_id": "ssrf_fetch_probe"
+  },
+  {
+   "argv": [
+    "--url",
     "http://127.0.0.1:41983/"
    ],
    "duration_ms": 2146,
