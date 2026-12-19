@@ -26,6 +26,14 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The host walk is the shared loop in engine/replay.py: one prepared GET per
+# address, sent by the layer's runner inside the same cap.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 TIMEOUT = 10
 MAX_HOSTS = 4096
 
@@ -39,24 +47,55 @@ def page_title(text):
     return ' '.join(match.group(1).split())
 
 
+def _fetch(req):
+    """This tool's transport, in the shape the replay layer returns.
+
+    A GET per address that ignores certificate warnings, as this scanner has
+    always sent, so the layer is given this instead of its own plain send.
+    """
+    try:
+        resp = requests.get(req.get('url') or '', timeout=TIMEOUT, verify=False)
+    except requests.RequestException as exc:
+        return {'status': None, 'length': 0, 'body': '', 'headers': {},
+                'content_type': '', 'location': '', 'elapsed_ms': 0,
+                'error': '%s: %s' % (type(exc).__name__, exc)}
+    headers = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+    return {
+        'status': resp.status_code,
+        'length': len(resp.content or b''),
+        'body': resp.text or '',
+        'headers': headers,
+        'content_type': (headers.get('content-type') or '').split(';')[0].strip().lower(),
+        'location': headers.get('location') or '',
+        'elapsed_ms': 0,
+        'error': '',
+    }
+
+
 def scan(net, limit=MAX_HOSTS):
     """Send one GET to each host, up to the cap. Returns (responsive, silent, seen)."""
-    responsive, silent, seen = [], 0, 0
+    prepared = []
     for ip in net.hosts():
-        if seen >= limit:
+        if len(prepared) >= limit:
             break
+        prepared.append(dict(replay.request('GET', 'http://[%s]/' % ip), label=str(ip)))
+    run = replay.run_requests(prepared, max_requests=limit, delay=0,
+                              timeout=TIMEOUT, fetcher=_fetch)
+    responsive, silent, seen = [], 0, 0
+    for attempt in run['attempts']:
         seen += 1
-        try:
-            resp = requests.get('http://[%s]/' % ip, timeout=TIMEOUT, verify=False)
-        except requests.RequestException:
+        answer = attempt['response']
+        if answer.get('error'):
             silent += 1
             continue
-        if resp.status_code < 400:
+        status = answer.get('status')
+        if status is not None and status < 400:
+            headers = answer.get('headers') or {}
             responsive.append({
-                'host': str(ip),
-                'status': resp.status_code,
-                'server': resp.headers.get('Server', ''),
-                'title': page_title(resp.text),
+                'host': attempt.get('label') or '',
+                'status': status,
+                'server': headers.get('server', ''),
+                'title': page_title(answer.get('body') or ''),
             })
         else:
             silent += 1
