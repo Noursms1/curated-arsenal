@@ -340,6 +340,36 @@ class SessionStore:
         return True
 
 
+def require_sealed(store: "SessionStore", label: str, *,
+                   program: Optional[str] = None, host: Optional[str] = None) -> Dict[str, Any]:
+    """The session must exist, sealed, before the browser lease is released.
+
+    Losing an account's session is the expensive mistake this guards: the browser
+    was signed in, the lease was released, and the sealed material never existed,
+    so the account had to be signed in again from nothing. A caller that is about
+    to release a lease calls this first; if it raises, the lease stays open and
+    the sign-in is still there to capture.
+    """
+    row = store.get(label)
+    if not row:
+        raise SessionRefused(
+            "not_sealed",
+            "No sealed session called %r exists yet. Capture the session before "
+            "releasing the browser lease; a released lease takes the sign-in with it." % label,
+        )
+    if program and row.get("program") not in (None, program):
+        raise SessionRefused(
+            "wrong_program",
+            "The sealed session %r belongs to %s, not %s." % (label, row.get("program"), program),
+        )
+    if host and row.get("host") not in (None, host):
+        raise SessionRefused(
+            "wrong_host",
+            "The sealed session %r belongs to %s, not %s." % (label, row.get("host"), host),
+        )
+    return row
+
+
 # --------------------------------------------------------------- redaction
 def secrets_of(session: Dict[str, Any]) -> List[str]:
     """Every string that must never be read back, longest first.

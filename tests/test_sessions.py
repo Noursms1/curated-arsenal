@@ -623,3 +623,45 @@ def test_deleting_a_label_that_is_not_there_quotes_it(client, auth, monkeypatch)
     body = response.get_json()["error"]
     assert "ghost session" in body["message"]
     assert body["detail"]["label"] == "ghost session"
+
+
+def test_releasing_a_lease_without_a_sealed_session_is_refused(tmp_path, monkeypatch):
+    """The expensive mistake: signed in, lease released, nothing sealed."""
+    from engine import sessions
+
+    store = sessions.SessionStore(store=_MemoryStore(), key=b"0" * 32)
+    with pytest.raises(sessions.SessionRefused) as refused:
+        sessions.require_sealed(store, "agoda-test", program="agoda", host="agoda.com")
+    assert "before releasing the browser lease" in str(refused.value)
+
+
+def test_a_sealed_session_satisfies_the_guard():
+    from engine import sessions
+
+    store = sessions.SessionStore(store=_MemoryStore(), key=b"0" * 32)
+    store.save({"label": "agoda-test", "program": "agoda", "host": "agoda.com",
+                "cookies": {"agoda.user.03": "UserId=1"}, "headers": {},
+                "account_owned": True})
+    row = sessions.require_sealed(store, "agoda-test", program="agoda", host="agoda.com")
+    assert row["label"] == "agoda-test"
+
+
+def test_the_guard_refuses_a_session_for_another_program():
+    from engine import sessions
+
+    store = sessions.SessionStore(store=_MemoryStore(), key=b"0" * 32)
+    store.save({"label": "agoda-test", "program": "agoda", "host": "agoda.com",
+                "cookies": {"a": "b"}, "headers": {}, "account_owned": True})
+    with pytest.raises(sessions.SessionRefused):
+        sessions.require_sealed(store, "agoda-test", program="robinhood")
+
+
+class _MemoryStore:
+    def __init__(self):
+        self.doc = {}
+
+    def load_doc(self):
+        return self.doc
+
+    def save_doc(self, doc):
+        self.doc = doc
