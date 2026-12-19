@@ -358,3 +358,33 @@ def test_the_merged_step_says_the_routes_came_from_the_description():
     assert merged["count"] == 3
     assert merged["spec_url"].endswith("/openapi.json")
     assert merged["sources"][0]["id"] == "openapi"
+
+
+# ------------------------------------------- turning a lead into an answer
+def test_a_discovered_path_with_no_host_field_is_a_route_candidate():
+    """An archived or spec-derived path is still a path on this host."""
+    from engine.sources import endpoints as endpoints_source
+
+    step = {"endpoints": [
+        {"value": "https://api.example.com/v1/users", "method": "GET"},
+        {"value": "/v2/items", "method": "GET"},
+        {"value": "https://other.example.org/v1/users", "method": "GET"},
+    ]}
+    candidates, over = endpoints_source.route_candidates(step, "api.example.com", limit=10)
+    values = [item["value"] for item in candidates]
+    assert "https://api.example.com/v1/users" in values
+    assert "/v2/items" in values
+    assert "https://other.example.org/v1/users" not in values
+    assert over == 0
+
+
+def test_a_path_the_plan_wants_is_asked_about_first():
+    from engine.sources import endpoints as endpoints_source
+
+    step = {"endpoints": [
+        {"value": "https://api.example.com/zzz-last", "method": "GET"},
+        {"value": "https://api.example.com/aaa-first", "method": "GET"},
+    ]}
+    candidates, _ = endpoints_source.route_candidates(
+        step, "api.example.com", limit=1, priority=["https://api.example.com/aaa-first"])
+    assert [item["value"] for item in candidates] == ["https://api.example.com/aaa-first"]

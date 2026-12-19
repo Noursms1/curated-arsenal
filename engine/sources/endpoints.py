@@ -961,7 +961,18 @@ def route_candidates(
             continue
         if entry.get("existence") not in (None, EXISTENCE_UNCHECKED):
             continue
-        if (entry.get("host") or "").strip().lower().rstrip(".") != target:
+        # A path that came from an archive or from the host's own API description
+        # carries no host field, and it is still a path on this host: the archive
+        # was asked for this host and the document was read from it. Reading the
+        # host out of the value is what turns those into the one plain GET that
+        # confirms or drops them, instead of leaving them referenced forever.
+        entry_host = (entry.get("host") or "").strip().lower().rstrip(".")
+        if not entry_host:
+            if is_absolute_url(value):
+                entry_host = (urlsplit(value).hostname or "").strip().lower().rstrip(".")
+            elif value.startswith("/"):
+                entry_host = target
+        if entry_host != target:
             continue
         if _is_noise(value):
             continue
