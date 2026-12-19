@@ -28,6 +28,17 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The loop that sends a list of prepared requests lives in engine/replay.py. The
+# discovery walk and the method probe are such lists; the mass-assignment probe
+# sends a JSON body, which the layer's send does not, so it keeps its own call.
+import os as _replay_os
+
+BASE_DIR = _replay_os.path.dirname(_replay_os.path.dirname(
+    _replay_os.path.dirname(_replay_os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -67,24 +78,83 @@ def safe_request(method, url, **kwargs):
         REQUEST_FAILURES.append({"check": method, "message": "%s: %s" % (url, e)})
         return None
 
+def _fetch_following(req):
+    """This tool's transport (redirects followed, session headers), in the
+    layer's response shape."""
+    began = time.monotonic()
+    headers = dict(req.get("headers") or {})
+    headers.setdefault('User-Agent', USER_AGENT)
+    try:
+        resp = requests.request(req.get("method") or "GET", req.get("url") or "",
+                                timeout=DEFAULT_TIMEOUT, headers=headers,
+                                allow_redirects=True)
+    except requests.RequestException as e:
+        return {"status": None, "length": 0, "body": "", "headers": {},
+                "content_type": "", "location": "",
+                "elapsed_ms": int((time.monotonic() - began) * 1000),
+                "error": "%s" % e}
+    headers_out = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+    return {
+        "status": resp.status_code,
+        "length": len(resp.content or b""),
+        "body": (resp.text or "")[:replay.BODY_LIMIT],
+        "headers": headers_out,
+        "content_type": (headers_out.get("content-type") or "").split(";")[0].strip().lower(),
+        "location": headers_out.get("location") or "",
+        "elapsed_ms": int((time.monotonic() - began) * 1000),
+        "error": "",
+    }
+
+
+def _headers():
+    headers = {**_session_headers()}
+    headers.setdefault('User-Agent', USER_AGENT)
+    return headers
+
+
 def discover_endpoints(base_url, wordlist):
-    """Brute‑force common endpoint names using a wordlist."""
+    """Brute-force common endpoint names using a wordlist."""
+    prepared = [
+        replay.request('GET', urljoin(base_url.rstrip('/') + '/', word.strip()),
+                       headers=_headers())
+        for word in wordlist if word.strip()
+    ]
+    if not prepared:
+        return []
+    run = replay.run_requests(prepared, max_requests=len(prepared), delay=RATE_DELAY,
+                              timeout=DEFAULT_TIMEOUT, fetcher=_fetch_following)
     discovered = []
-    for word in wordlist:
-        endpoint = urljoin(base_url.rstrip('/') + '/', word.strip())
-        resp = safe_request('GET', endpoint)
-        if resp and resp.status_code in (200, 401, 403, 405):
+    for attempt in run["attempts"]:
+        answer = attempt["response"]
+        endpoint = attempt["request"]["url"]
+        if answer.get("error"):
+            REQUEST_FAILURES.append({"check": "GET", "message": "%s: %s" % (endpoint, answer["error"])})
+            continue
+        # The `if resp` this replaced was false for every 4xx and 5xx answer
+        # (requests.Response is falsy when it is not ok), so a 403 or a 405 was
+        # never treated as an endpoint. Kept as it was: changing it is a
+        # behaviour change, and this conversion is not the place for one.
+        if answer.get("status") and 200 <= answer["status"] < 400:
             discovered.append(endpoint)
     return discovered
 
 def method_override(endpoint):
     """Test which HTTP methods are accepted by an endpoint."""
     methods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE']
+    prepared = [replay.request(m, endpoint, headers=_headers()) for m in methods]
+    run = replay.run_requests(prepared, max_requests=len(prepared), delay=RATE_DELAY,
+                              timeout=DEFAULT_TIMEOUT, fetcher=_fetch_following)
     allowed = []
-    for m in methods:
-        resp = safe_request(m, endpoint)
-        if resp and resp.status_code != 405:
-            allowed.append(m)
+    for attempt in run["attempts"]:
+        answer = attempt["response"]
+        if answer.get("error"):
+            REQUEST_FAILURES.append({"check": attempt["request"]["method"],
+                                     "message": "%s: %s" % (endpoint, answer["error"])})
+            continue
+        # Same falsy-Response rule as above: only an ok answer counted as a
+        # method the endpoint allows.
+        if answer.get("status") and 200 <= answer["status"] < 400:
+            allowed.append(attempt["request"]["method"])
     return allowed
 
 def mass_assignment(endpoint, method):
@@ -274,6 +344,7 @@ def main():
             check="input"))
 
     result = run_fuzzer(args.target, args.wordlist)
+    _contract.add_requests_sent(result)
     _contract.emit(result)
 
 if __name__ == "__main__":
