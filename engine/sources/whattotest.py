@@ -128,7 +128,7 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "limit": "blocked payloads prove nothing; the recon says when a WAF is in front",
     },
     "ssrf": {
-        "ids": (("ssrf_v7", None), ("cloud_metadata_ssrf_tester_aws_gcp_azure", "it aims the payloads at the AWS, GCP and Azure metadata endpoints specifically, rather than at internal addresses in general"), ("ssrf", None)),
+        "ids": (("ssrf_fetch_probe", None), ("cloud_metadata_ssrf_tester_aws_gcp_azure", "it aims the payloads at the AWS, GCP and Azure metadata endpoints specifically, rather than at internal addresses in general"), ("ssrf", None)),
         "why": "a URL parameter the app fetches is app logic",
         "can_say": "whether a parameter causes the server to make a request you can observe",
         "limit": "an edge that blocks the payload gives no signal either way",
