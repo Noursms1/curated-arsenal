@@ -42,6 +42,14 @@ import _contract  # noqa: E402
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
+
+# The path walk is the shared loop in engine/replay.py: one prepared POST per
+# candidate endpoint, sent by the layer's runner.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
 import os
 
 
@@ -101,6 +109,51 @@ IDOR_TEST_IDS = [1, 2, 9999]  # simple set of IDs to test
 REQUEST_ERRORS = []
 
 
+def _graphql_headers():
+    return {**_session_headers(), "Content-Type": "application/json",
+            "Accept": "application/json"}
+
+
+def _fetch(req):
+    """This tool's transport, in the shape the replay layer returns.
+
+    A JSON POST whose HTTP error is kept as the error, which is what _request has
+    always reported, so the layer is given this instead of its own plain send.
+    """
+    try:
+        resp = requests.post(req.get("url") or "", data=req.get("body"),
+                             headers=dict(req.get("headers") or {}), timeout=10)
+        resp.raise_for_status()
+    except Exception as exc:  # noqa: BLE001 - the tool records any failure
+        return {"status": None, "length": 0, "body": "", "headers": {},
+                "content_type": "", "location": "", "elapsed_ms": 0,
+                "error": str(exc)}
+    headers = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+    return {
+        "status": resp.status_code,
+        "length": len(resp.content or b""),
+        "body": resp.text or "",
+        "headers": headers,
+        "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+        "location": headers.get("location") or "",
+        "elapsed_ms": 0,
+        "error": "",
+    }
+
+
+def _result(answer, url):
+    """The answer as _request returns it, with a failure recorded the same way."""
+    if answer.get("error"):
+        REQUEST_ERRORS.append({"check": "request",
+                               "message": "%s: %s" % (url, answer["error"])})
+        return {"error": answer["error"]}
+    try:
+        return json.loads(answer.get("body") or "")
+    except ValueError as exc:
+        REQUEST_ERRORS.append({"check": "request", "message": "%s: %s" % (url, exc)})
+        return {"error": str(exc)}
+
+
 def _request(url, payload):
     """Send a POST request to a GraphQL endpoint with basic error handling."""
     headers = {**_session_headers(), "Content-Type": "application/json",
@@ -120,10 +173,16 @@ def _request(url, payload):
 def discover_endpoints(base_url):
     """Probe common GraphQL paths and return a list of responsive endpoints."""
     found = []
-    for path in COMMON_PATHS:
-        full_url = urljoin(base_url, path)
-        payload = {"query": "{ __typename }"}
-        result = _request(full_url, payload)
+    prepared = [dict(replay.request("POST", urljoin(base_url, path),
+                                    headers=_graphql_headers(),
+                                    body=json.dumps({"query": "{ __typename }"})),
+                     label=urljoin(base_url, path))
+                for path in COMMON_PATHS]
+    walked = replay.run_requests(prepared, max_requests=len(prepared), delay=0.5,
+                                 timeout=10, fetcher=_fetch)
+    for attempt in walked["attempts"]:
+        full_url = attempt.get("label") or ""
+        result = _result(attempt["response"], full_url)
         if "data" in result and result["data"].get("__typename"):
             found.append(full_url)
     return found
@@ -167,6 +226,9 @@ def test_idor(endpoint, mutations):
         previous_response = None
         vulnerable = False
 
+        # Not the replay loop: this walk stops at the first id whose answer
+        # differs from the one before it, so which requests are sent depends on
+        # the answers. Batching them would send the ids the tool never sent.
         for test_id in IDOR_TEST_IDS:
             variables = {"id": str(test_id)}
             payload = {"query": mutation_str, "variables": variables}

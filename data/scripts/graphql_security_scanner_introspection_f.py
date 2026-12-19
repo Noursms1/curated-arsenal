@@ -27,6 +27,14 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The mutation id walk is the shared loop in engine/replay.py: one prepared POST
+# per (mutation, id), sent by the layer's runner in that order.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 
 def _session_headers():
@@ -57,19 +65,60 @@ def rate_limit():
     time.sleep(RATE_DELAY)
 
 
+def _payload(query: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    payload = {"query": query}
+    if variables:
+        payload["variables"] = variables
+    return payload
+
+
+def _fetch(req: Dict[str, Any]) -> Dict[str, Any]:
+    """This tool's transport, in the shape the replay layer returns.
+
+    A JSON POST whose HTTP error is kept as the error, which is what
+    send_graphql has always reported, so the layer is given this instead of its
+    own plain send.
+    """
+    try:
+        resp = requests.post(req.get("url") or "", data=req.get("body"),
+                             headers=dict(req.get("headers") or {}),
+                             timeout=DEFAULT_TIMEOUT)
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        return {"status": None, "length": 0, "body": "", "headers": {},
+                "content_type": "", "location": "", "elapsed_ms": 0,
+                "error": str(exc)}
+    headers = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+    return {
+        "status": resp.status_code,
+        "length": len(resp.content or b""),
+        "body": resp.text or "",
+        "headers": headers,
+        "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+        "location": headers.get("location") or "",
+        "elapsed_ms": 0,
+        "error": "",
+    }
+
+
+def _answer_json(answer: Dict[str, Any]) -> Dict[str, Any]:
+    """The answer as send_graphql returns it: the JSON document, or the error."""
+    if answer.get("error"):
+        return {"error": answer["error"]}
+    return json.loads(answer.get("body") or "")
+
+
 def send_graphql(url: str, query: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Sends a GraphQL POST request with proper error handling and rate limiting.
     """
     headers = {**_session_headers(), "Content-Type": "application/json"}
-    payload = {"query": query}
-    if variables:
-        payload["variables"] = variables
     try:
         rate_limit()
-        resp = requests.post(url, json=payload, headers=headers, timeout=DEFAULT_TIMEOUT)
-        resp.raise_for_status()
-        return resp.json()
+        answer = replay.send(replay.request("POST", url, headers=headers,
+                                            body=json.dumps(_payload(query, variables))),
+                             timeout=DEFAULT_TIMEOUT, fetcher=_fetch)
+        return _answer_json(answer)
     except requests.RequestException as e:
         return {"error": str(e)}
 
@@ -187,21 +236,39 @@ def detect_idor_in_mutations(url: str, schema: Dict[str, Any]) -> List[Dict[str,
 
     # For each mutation that takes an 'id' argument, test a few values
     test_ids = [1, 2, 3]
+    headers = {**_session_headers(), "Content-Type": "application/json"}
+    var_name = "idVar"
+    prepared = []
+    for field in mutation_fields:
+        args = field.get("args", [])
+        id_arg = next((a for a in args if a.get("name") == "id"), None)
+        if not id_arg:
+            continue
+        mutation_name = field["name"]
+        mutation_query = f"mutation {mutation_name}(${var_name}: ID!) {{ {mutation_name}({var_name}: ${var_name}) {{ __typename }} }}"
+        for test_id in test_ids:
+            prepared.append(dict(
+                replay.request("POST", url, headers=headers,
+                               body=json.dumps(_payload(mutation_query,
+                                                        {var_name: str(test_id)}))),
+                label="%s|%s" % (mutation_name, test_id)))
+    walked = replay.run_requests(prepared, max_requests=len(prepared), delay=RATE_DELAY,
+                                 timeout=DEFAULT_TIMEOUT, fetcher=_fetch)
+    answers = {attempt.get("label"): attempt["response"] for attempt in walked["attempts"]}
+
     for field in mutation_fields:
         args = field.get("args", [])
         id_arg = next((a for a in args if a.get("name") == "id"), None)
         if not id_arg:
             continue
 
-        # Build a simple mutation query template
         mutation_name = field["name"]
-        var_name = "idVar"
-        mutation_query = f"mutation {mutation_name}(${var_name}: ID!) {{ {mutation_name}({var_name}: ${var_name}) {{ __typename }} }}"
-
         responses = {}
         for test_id in test_ids:
-            variables = {var_name: str(test_id)}
-            resp = send_graphql(url, mutation_query, variables)
+            answer = answers.get("%s|%s" % (mutation_name, test_id))
+            if answer is None:
+                continue
+            resp = _answer_json(answer)
             if "error" in resp:
                 continue
             key = json.dumps(resp, sort_keys=True)
