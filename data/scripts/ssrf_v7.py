@@ -23,7 +23,6 @@ import argparse
 import json
 import logging
 import sys
-import time
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -40,6 +39,14 @@ import _contract  # noqa: E402
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
+
+# The payload walk is the shared loop in engine/replay.py: one prepared request
+# per candidate and per control, sent by the layer's runner.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
 
 
 def _session_headers():
@@ -116,20 +123,47 @@ def control_for(payload: str) -> str:
     return CONTROL_HOST + ("x" * pad)
 
 
-def probe(target: str, payload: str) -> Dict[str, Any]:
-    """One request, with the failure kept rather than swallowed."""
-    url = build_url(target, payload)
-    record = {"payload": payload, "url": url, "http_status": None,
-              "response_length": None, "error": None, "body": ""}
+def _fetch(req: Dict[str, Any]) -> Dict[str, Any]:
+    """This tool's transport, in the shape the replay layer returns.
+
+    The probe follows redirects and carries the run's session headers, which is
+    what it has always sent, so the layer is given this instead of its own
+    plain send.
+    """
     try:
-        response = requests.get(url, timeout=DEFAULT_TIMEOUT,
+        response = requests.get(req.get("url") or "", timeout=DEFAULT_TIMEOUT,
                                 headers=_session_headers())
-        record["http_status"] = response.status_code
-        record["body"] = response.text or ""
-        record["response_length"] = len(response.content)
     except requests.RequestException as exc:
-        record["error"] = "%s: %s" % (type(exc).__name__, exc)
-    return record
+        return {"status": None, "length": 0, "body": "", "headers": {},
+                "content_type": "", "location": "", "elapsed_ms": 0,
+                "error": "%s: %s" % (type(exc).__name__, exc)}
+    headers = {str(k).lower(): str(v) for k, v in (response.headers or {}).items()}
+    return {
+        "status": response.status_code,
+        "length": len(response.content or b""),
+        "body": response.text or "",
+        "headers": headers,
+        "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+        "location": headers.get("location") or "",
+        "elapsed_ms": 0,
+        "error": "",
+    }
+
+
+def record(payload: str, url: str, answer: Dict[str, Any]) -> Dict[str, Any]:
+    """The comparison's view of one answer: the same fields it always read."""
+    return {"payload": payload, "url": url,
+            "http_status": answer.get("status"),
+            "response_length": answer.get("length"),
+            "error": answer.get("error") or None,
+            "body": answer.get("body") or ""}
+
+
+def probe(target: str, payload: str) -> Dict[str, Any]:
+    """One request on its own, with the failure kept rather than swallowed."""
+    url = build_url(target, payload)
+    return record(payload, url, replay.send(replay.request("GET", url),
+                                            timeout=DEFAULT_TIMEOUT, fetcher=_fetch))
 
 
 def _markers(body: str) -> List[str]:
@@ -204,11 +238,22 @@ def scan(target: str, payloads: List[str]) -> Dict[str, Any]:
     oast = callback_payloads()
     oast_sent: List[str] = []
 
-    for payload in payloads + oast:
-        candidate = probe(target, payload)
-        time.sleep(SLEEP_BETWEEN_REQUESTS)
-        control = probe(target, control_for(payload))
-        time.sleep(SLEEP_BETWEEN_REQUESTS)
+    values = list(payloads) + list(oast)
+    prepared: List[Dict[str, Any]] = []
+    for payload in values:
+        # Each candidate is paired with its control, in the order they are sent.
+        prepared.append(replay.request("GET", build_url(target, payload)))
+        prepared.append(replay.request("GET", build_url(target, control_for(payload))))
+    run = replay.run_requests(prepared, max_requests=len(prepared),
+                              delay=SLEEP_BETWEEN_REQUESTS, timeout=DEFAULT_TIMEOUT,
+                              fetcher=_fetch)
+    answers = [attempt["response"] for attempt in run["attempts"]]
+
+    for position, payload in enumerate(values):
+        candidate = record(payload, build_url(target, payload), answers[position * 2])
+        control = record(control_for(payload),
+                         build_url(target, control_for(payload)),
+                         answers[position * 2 + 1])
         verdict = judge(candidate, control)
         records.append({
             "payload": payload,
