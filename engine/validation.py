@@ -155,21 +155,38 @@ def extract_request(finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _scheme_and_authority(value: Any) -> Tuple[Optional[str], str]:
+    """A recorded host or target split into the scheme it was written with, if any."""
+    text = str(value or "").strip().rstrip("/")
+    if text.startswith("http://"):
+        return "http", text[len("http://"):]
+    if text.startswith("https://"):
+        return "https", text[len("https://"):]
+    return None, text
+
+
 def _absolute(where: str, host: str, finding: Dict[str, Any]) -> Optional[str]:
-    """A URL for a recorded path, from the path itself, its Host, or the target."""
+    """A URL for a recorded path, from the path itself, its Host, or the target.
+
+    The path keeps its leading slash and the URL keeps the scheme the finding
+    recorded: dropping either turns "/object/1" into "hostobject/1" and a plain
+    HTTP target into an HTTPS request that never reaches it.
+    """
     where = str(where or "").strip()
     if not where:
         return None
     if where.startswith("http://") or where.startswith("https://"):
         return where
     target = str(finding.get("target") or "").strip()
-    if target.startswith("http://") or target.startswith("https://"):
+    scheme, authority = _scheme_and_authority(host)
+    if not authority:
+        scheme, authority = _scheme_and_authority(target)
+    if not authority and target:
+        # A target with a path of its own: the recorded path hangs off its root.
         return target.rstrip("/") + "/" + where.lstrip("/")
-    if host:
-        return "https://" + host + ("" if where.startswith("/") else "/") + where.lstrip("/")
-    if target:
-        return "https://" + target + ("" if where.startswith("/") else "/") + where.lstrip("/")
-    return None
+    if not authority:
+        return None
+    return "%s://%s/%s" % (scheme or "https", authority, where.lstrip("/"))
 
 
 def _request_from_label(label: str, finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
