@@ -381,7 +381,7 @@
       "usage": "python jwt_forge.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "All self\u2011tests passed.",
+        "evidence": "All self‑tests passed.",
         "method": "scripts/verify_tools.py against a local target",
         "status": "works"
       },
@@ -3268,7 +3268,7 @@
       "usage": "python wayback_machine_url_extractor_js_files_f.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "Self\u2011test failed: status is error",
+        "evidence": "Self‑test failed: status is error",
         "method": "scripts/verify_tools.py against a local target",
         "status": "works"
       },
@@ -3460,7 +3460,7 @@
       "usage": "python wallte.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "error: \u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+        "evidence": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
         "method": "scripts/verify_tools.py against a local target",
         "status": "needs_network"
       },
@@ -3881,7 +3881,7 @@
       "usage": "python reentrancy_scanner.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "\u0627\u0633\u062a\u062e\u062f\u0627\u0645: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
+        "evidence": "استخدام: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
         "method": "scripts/verify_tools.py against a local target",
         "status": "needs_credential"
       },
@@ -4185,7 +4185,7 @@
       "usage": "python wallte.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "error: \u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+        "evidence": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
         "method": "scripts/verify_tools.py against a local target",
         "status": "needs_network"
       },
@@ -5139,7 +5139,7 @@
         "Stealth": 8
       },
       "name": "Ssrf",
-      "replaced_by": "ssrf_v7",
+      "replaced_by": "ssrf_fetch_probe",
       "review_path": "data/reviews/ssrf.md",
       "tags": [
         "Web",
@@ -5157,11 +5157,51 @@
       "version": "1.0.0"
     },
     {
+      "author": "NSMSO",
+      "category": "Web",
+      "confidence_score": 85,
+      "created_at": "2026-12-19T16:50:00.000000",
+      "deprecated": false,
+      "description": "Asks whether a URL parameter makes the server fetch an address it was not given. One GET per candidate and one for a same-length control that cannot resolve; a finding needs a difference the control did not produce, and carries both exchanges as its proof pair. Declares its request budget before the first request.",
+      "file_path": "data/scripts/ssrf_fetch_probe.py",
+      "function_group": "web_injection_testing",
+      "id": "ssrf_fetch_probe",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 6,
+        "Ease of Use": 8,
+        "Speed": 8,
+        "Stealth": 9
+      },
+      "name": "SSRF Fetch Probe",
+      "replaced_by": null,
+      "review_path": "data/reviews/ssrf_fetch_probe.md",
+      "session_headers": false,
+      "tags": [
+        "Web",
+        "Python",
+        "SSRF",
+        "L1"
+      ],
+      "usage": "python ssrf_fetch_probe.py <url> [--param name] [--max-requests n]",
+      "verification": {
+        "checked": "2026-12-19",
+        "evidence": "could not reach 169.254.169.254",
+        "method": "scripts/verify_tools.py against a local target",
+        "status": "needs_network"
+      },
+      "version": "1.0.0"
+    },
+    {
       "author": "Autonomous Forge v3",
       "category": "Web",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:30:24.300633",
-      "deprecated": false,
+      "deprecated": true,
       "description": "Sends SSRF payloads to a URL and reports internal-address responses. It needs network access. Verified: stops when it cannot reach its data source.",
       "file_path": "data/scripts/ssrf_v7.py",
       "function_group": "web_injection_testing",
@@ -5169,7 +5209,7 @@
       "is_manual": false,
       "language": "Python",
       "level": 1,
-      "merge_status": "canonical",
+      "merge_status": "deprecated",
       "metrics": {
         "Accuracy": 7,
         "Coverage": 7,
@@ -5178,7 +5218,7 @@
         "Stealth": 8
       },
       "name": "Ssrf V7",
-      "replaced_by": null,
+      "replaced_by": "ssrf_fetch_probe",
       "review_path": "data/reviews/ssrf_v7.md",
       "session_headers": true,
       "tags": [
@@ -5462,7 +5502,7 @@
       "usage": "python domain_scanner.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
+        "evidence": "[*] جارٍ فحص النطاق: example.com",
         "method": "scripts/verify_tools.py against a local target",
         "status": "works"
       },
@@ -5500,7 +5540,7 @@
       "usage": "python domain_scanner_v2.py [args]",
       "verification": {
         "checked": "2026-12-16",
-        "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
+        "evidence": "[*] جارٍ فحص النطاق: example.com",
         "method": "scripts/verify_tools.py against a local target",
         "status": "works"
       },
@@ -5739,46 +5779,6 @@
       },
       "version": "1.0.0",
       "version_order": 0
-    },
-    {
-      "author": "NSMSO",
-      "category": "Web",
-      "confidence_score": 85,
-      "created_at": "2026-12-19T16:50:00.000000",
-      "deprecated": false,
-      "description": "Asks whether a URL parameter makes the server fetch an address it was not given. One GET per candidate and one for a same-length control that cannot resolve; a finding needs a difference the control did not produce, and carries both exchanges as its proof pair. Declares its request budget before the first request.",
-      "file_path": "data/scripts/ssrf_fetch_probe.py",
-      "function_group": "web_injection_testing",
-      "id": "ssrf_fetch_probe",
-      "is_manual": false,
-      "language": "Python",
-      "level": 1,
-      "merge_status": "canonical",
-      "metrics": {
-        "Accuracy": 8,
-        "Coverage": 6,
-        "Ease of Use": 8,
-        "Speed": 8,
-        "Stealth": 9
-      },
-      "name": "SSRF Fetch Probe",
-      "replaced_by": null,
-      "review_path": "data/reviews/ssrf_fetch_probe.md",
-      "session_headers": true,
-      "tags": [
-        "Web",
-        "Python",
-        "SSRF",
-        "L1"
-      ],
-      "usage": "python ssrf_fetch_probe.py <url> [--param name] [--max-requests n]",
-      "verification": {
-        "checked": "2026-12-19",
-        "evidence": "fired on the local control that fetches and stayed silent against a control that cannot resolve",
-        "method": "engine/controls.py",
-        "status": "control_proven"
-      },
-      "version": "1.0.0"
     }
   ]
 }

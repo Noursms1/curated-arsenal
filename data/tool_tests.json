@@ -1,12 +1,4 @@
 {
-  "ssrf_fetch_probe": {
-    "argv": [
-      "http://127.0.0.1:9/fetch?url=http://127.0.0.1/"
-    ],
-    "expect": "not_checked",
-    "reason": "the dead proxy refuses every connection, so the tool reports that neither the candidate nor its control answered",
-    "stdin": ""
-  },
   "tools": {
     "access_control": {
       "argv": [
@@ -745,6 +737,13 @@
     "ssrf": {
       "argv": [
         "{target}"
+      ],
+      "stdin": ""
+    },
+    "ssrf_fetch_probe": {
+      "argv": [
+        "--url",
+        "{search}"
       ],
       "stdin": ""
     },

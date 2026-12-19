@@ -59,7 +59,8 @@ GROUP_MAP = {
     ],
     "web_injection_testing": [
         "sqli", "sqli_v343", "sql_injection_error_based_time_based_boo",
-        "xss_reflected", "xss_stored", "ssrf", "ssrf_v7", "open_redirect",
+        "xss_reflected", "xss_stored", "ssrf", "ssrf_v7", "ssrf_fetch_probe",
+        "open_redirect",
         "open_redirect_v1", "open_redirect_checker",
         "open_redirect_advanced_30_bypass_payload", "csrf",
         "csrf_tester_token_presence_token_validat", "idor_test", "idor_test_v82",
@@ -129,6 +130,12 @@ GROUP_MAP = {
 # automatically; every other duplicate is listed in
 # docs/TOOL_CONSOLIDATION.md as a merge candidate for review.
 DEPRECATIONS = {
+    # ssrf_fetch_probe replaces ssrf_v7: v7's control is a host that never
+    # resolves, so a candidate that answers against a control that does not is
+    # read as a difference, and its silence on a real target proves nothing.
+    # The probe keeps both exchanges and needs a difference the control did not
+    # produce (data/reviews/ssrf_fetch_probe.md).
+    "ssrf_fetch_probe": ["ssrf_v7"],
     "port_scanner_v41_final": ["port_scanner", "port_scanner_v4"],
     "leak_monitor_v2": ["leak_monitor"],
     "advanced_domain_scanner_v2": ["domain_scanner", "domain_scanner_v2"],
