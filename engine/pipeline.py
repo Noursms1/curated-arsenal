@@ -33,6 +33,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 from engine import callbacks as callbacks_model
 from engine import findings as findings_model
 from engine import controls as controls_model
+from engine import authorization as authorization_class
+from engine import marked_data as marked_data_class
 from engine import program_profiles
 from engine import surface, runner
 
@@ -339,6 +341,121 @@ def _rate_sentence(rate: Dict[str, Any]) -> str:
     )
 
 
+# The check classes that are not tools: a class is a small, named procedure with
+# its own contract, its own refusals, and its own tests. It runs through the same
+# plan and the same cap as a tool, so a run calls it rather than a person.
+CLASS_MODULES = {
+    authorization_class.CLASS_ID: authorization_class,
+    marked_data_class.CLASS_ID: marked_data_class,
+}
+
+
+def _class_requests(planned: Dict[str, Any]) -> int:
+    """What one class costs, counted from what it says it will ask."""
+    probes = planned.get("probes")
+    if isinstance(probes, list) and probes:
+        return len(probes)
+    sweeps = planned.get("sweeps")
+    if isinstance(sweeps, list):
+        return len(sweeps)
+    return 0
+
+
+def _plan_classes(classes: Optional[Sequence[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """Which classes would run, and why one would not.
+
+    A class is planned by its own module (that is where its refusals live); this
+    only checks that the class exists on this deployment and counts what it will
+    cost, so the run's cap covers it like any other check.
+    """
+    planned: List[Dict[str, Any]] = []
+    for entry in classes or []:
+        name = str((entry or {}).get("class") or "")
+        module = CLASS_MODULES.get(name)
+        if module is None:
+            planned.append({
+                "class": name,
+                "state": "refused",
+                "reason": "no such class on this deployment",
+                "requests": 0,
+            })
+            continue
+        body = dict(entry.get("planned") or {})
+        body.setdefault("class", name)
+        planned.append({
+            "class": name,
+            "state": body.get("state"),
+            "reason": body.get("reason"),
+            "requests": _class_requests(body),
+        })
+    return planned
+
+
+def _default_fetch(url: str, headers: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """One GET, nothing else. A class never sends a method it did not name."""
+    import urllib.error
+    import urllib.request
+
+    request = urllib.request.Request(url, headers=dict(headers or {}), method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            body = response.read().decode("utf-8", "replace")
+            return {"status": response.status, "body": body, "bytes": len(body)}
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", "replace")
+        return {"status": error.code, "body": body, "bytes": len(body)}
+    except Exception as error:  # noqa: BLE001 - an unreachable target is an answer
+        return {"status": 0, "body": "", "bytes": 0, "error": type(error).__name__}
+
+
+def _run_classes(
+    entries: Optional[Sequence[Dict[str, Any]]],
+    fetch_fn: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Run each class through its own module and collect what it produced."""
+    out: Dict[str, Any] = {"classes": [], "findings": [], "diagnostics": [], "requests_sent": 0}
+    for entry in entries or []:
+        name = str((entry or {}).get("class") or "")
+        module = CLASS_MODULES.get(name)
+        if module is None:
+            out["diagnostics"].append({"class": name, "reason": "no such class on this deployment"})
+            continue
+        planned = dict(entry.get("planned") or {})
+        if planned.get("state") == "ready" and planned.get("sessions") and not entry.get("sessions"):
+            # The plan verified the sessions; the run was given none. Asking with
+            # empty headers would read the anonymous answer as the owner's.
+            out["classes"].append({
+                "class": name,
+                "state": "refused",
+                "reason": "the sessions this class was planned with were not supplied at run time",
+                "requests_sent": 0,
+                "findings": 0,
+            })
+            continue
+        if planned.get("state") != "ready":
+            out["classes"].append({
+                "class": name,
+                "state": planned.get("state") or "refused",
+                "reason": planned.get("reason"),
+                "requests_sent": 0,
+                "findings": 0,
+            })
+            continue
+        result = module.run(planned, fetch_fn or _default_fetch, entry.get("sessions") or {})
+        out["classes"].append({
+            "class": name,
+            "state": result.get("state"),
+            "reason": result.get("reason"),
+            "requests_sent": int(result.get("requests_sent") or 0),
+            "findings": len(result.get("findings") or []),
+            "result": result,
+        })
+        out["requests_sent"] += int(result.get("requests_sent") or 0)
+        out["findings"].extend(result.get("findings") or [])
+        out["diagnostics"].extend(result.get("diagnostics") or [])
+    return out
+
+
 def plan(
     report: Dict[str, Any],
     tools: Sequence[Dict[str, Any]],
@@ -352,6 +469,7 @@ def plan(
     contracts: Optional[Dict[str, Any]] = None,
     detection_only: bool = True,
     script_for: Optional[Any] = None,
+    classes: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """What the pipeline would run, and why, before it runs anything.
 
@@ -589,6 +707,18 @@ def plan(
         "sockets or does not count yet counts as one"
     )
     result["sentence"] = "; ".join(sentences) + "."
+    result["classes"] = _plan_classes(classes)
+    if result["classes"]:
+        result["sentence"] += (
+            " %d named class(es) run beside the tools: %s."
+            % (
+                len(result["classes"]),
+                ", ".join(
+                    "%s (%s)" % (item["class"], item.get("state") or "planned")
+                    for item in result["classes"]
+                ),
+            )
+        )
     return result
 
 
@@ -643,6 +773,8 @@ def run(
     script_for: Any = None,
     sleeper: Any = None,
     now: Any = None,
+    class_runs: Optional[Sequence[Dict[str, Any]]] = None,
+    fetch_fn: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run a plan and merge every result into findings, diagnostics and context.
 
@@ -668,6 +800,7 @@ def run(
             "attempted": 0,
             "ran": 0,
             "could_not_run": 0,
+            "classes": _run_classes(class_runs, fetch_fn)["classes"],
         }
 
     limits = planned.get("limits") or {}
@@ -863,6 +996,11 @@ def run(
     callback_items = callbacks_model.from_tool_results(
         [outcome["result"] for outcome in outcomes]
     )
+    class_outcome = _run_classes(class_runs, fetch_fn)
+    if class_outcome["findings"]:
+        findings = list(findings) + class_outcome["findings"]
+    if class_outcome["diagnostics"]:
+        diagnostics = list(diagnostics) + class_outcome["diagnostics"]
     ran = sum(1 for item in results if item.get("status") in ("ok", "partial"))
     return {
         "step": STEP,
@@ -905,6 +1043,8 @@ def run(
         "context": context,
         "callbacks": callbacks_model.summarise(callback_items),
         "results": results,
+        "classes": class_outcome["classes"],
+        "class_requests_sent": class_outcome["requests_sent"],
         "duration_ms": int((time.monotonic() - started) * 1000),
     }
 

@@ -471,3 +471,76 @@ def test_a_tool_that_names_write_methods_in_a_list_is_not_detection_only(monkeyp
     with open(reader, "w", encoding="utf-8") as handle:
         handle.write("import requests\nrequests.get('http://x/')\n")
     assert pipeline.tool_shape("reader", lambda tool_id: reader)["writes"] is False
+
+
+def test_a_named_class_runs_through_the_plan_and_the_run():
+    """A class is planned like a check and runs inside the same call.
+
+    The authorization class is the case: three probes, and its verdict lands in
+    the run's findings with the other checks' rather than beside the run.
+    """
+    from engine import authorization
+
+    planned_class = authorization.plan(
+        "https://app.example/objects/1",
+        {"label": "owner", "headers": {"Cookie": "owner=1"},
+         "verified": {"authenticated": True, "url": "https://app.example/me", "status": 200}},
+        {"label": "other", "headers": {"Cookie": "other=1"},
+         "verified": {"authenticated": True, "url": "https://app.example/me", "status": 200}},
+        marker="arsenal-marker",
+    )
+    planned = pipeline.plan(
+        _report([_entry()]),
+        TOOLS,
+        contracts=CONTRACTS,
+        detection_only=False,
+        classes=[{"class": authorization.CLASS_ID, "planned": planned_class}],
+    )
+    assert planned["classes"][0]["state"] == "ready"
+    assert planned["classes"][0]["requests"] == 3
+
+    def fetch(url, headers):
+        cookie = (headers or {}).get("Cookie") or ""
+        table = {
+            "owner=1": (200, "object 1 arsenal-marker"),
+            "other=1": (404, "not found"),
+            "": (401, "sign in"),
+        }
+        status, body = table[cookie]
+        return {"status": status, "body": body, "bytes": len(body)}
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
+                "stdout": json.dumps({"status": "completed", "summary": "0", "requests_sent": 1,
+                                      "results": {}, "findings": []}), "stderr": ""}
+
+    outcome = pipeline.run(
+        planned,
+        target="app.example",
+        runner_fn=fake_runner,
+        script_for=lambda tool_id: "/fake/x.py",
+        sleeper=lambda seconds: None,
+        class_runs=[{
+            "class": authorization.CLASS_ID,
+            "planned": planned_class,
+            "sessions": {
+                "owner": {"label": "owner", "headers": {"Cookie": "owner=1"}},
+                "other": {"label": "other", "headers": {"Cookie": "other=1"}},
+            },
+        }],
+        fetch_fn=fetch,
+    )
+    assert outcome["classes"][0]["state"] == "clean"
+    assert outcome["class_requests_sent"] == 3
+
+
+def test_an_unknown_class_is_refused_in_the_plan():
+    planned = pipeline.plan(
+        _report([_entry()]),
+        TOOLS,
+        contracts=CONTRACTS,
+        detection_only=False,
+        classes=[{"class": "no_such_class", "planned": {}}],
+    )
+    assert planned["classes"][0]["state"] == "refused"
+    assert "no such class" in planned["classes"][0]["reason"]
