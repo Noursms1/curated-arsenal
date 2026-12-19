@@ -76,3 +76,71 @@ A mail or calendar call that omits the account aims at the revoked grant. The
 failure looks like missing mail rather than a dead grant, which is why this is
 written down in the run record and in `engine/sessions.py` rather than left to
 whoever notices. Name the connection id explicitly until the default changes.
+
+## Operational note: the agoda test-account pair, and what a cross-account 404 does and does not prove
+
+Recorded 2026-12-19. Two self-provisioned agoda accounts exist under the program's
+own policy line ("Hackers should self-provision test account(s) on our
+applications for security testing"): the working mailbox `nsmsos123@gmail.com`
+and a plus-addressed variant of the same mailbox. Both sign in by emailed OTP
+only, so neither has a password, neither has a vault entry, and neither session is
+sealable from `document.cookie` because the auth cookie is httpOnly.
+
+The check was an IDOR read on the trips BFF, issued from the second account's
+session against a trip id owned by the first:
+
+| caller | `GET /bff/trips/<id>/detail` |
+| --- | --- |
+| anonymous | 401 `AUTHENTICATION_FAILURE` |
+| second account, signed in | 404 `DOWNSTREAM_NOT_FOUND` |
+| owning account | 200, trip name and item counts |
+
+The second account's own `/trips` page rendered normally in the same session
+("No bookings, no trips!"), so the 404 is object scope rather than a broken
+surface. Three answers to one object is the proof pair this check needed, and the
+answer is the clean one: trip reads are scoped to the owning account.
+
+What it does not say: one id, one endpoint. It is not evidence that every trips
+route is scoped, and the anonymous 401 alone never was evidence of anything except
+that authentication is required - never that ownership is checked. The trip id is
+withheld here because this file is published; the record that carries it lives with
+the run report.
+
+Two operational details worth keeping: the trips BFF requires an
+`AG-LANGUAGE-LOCALE` header or answers 400 `MISSING_REQUIRED_HEADERS`, and every
+request to their applications carries the program's identifier header. The policy
+asks for `hackerone-<your-hackerone-username>` in a request header, recommended in
+`User-Agent`; a browser cannot override `User-Agent` on a page fetch, so the header
+sent is `X-HackerOne-Research: hackerone-nsmso`, which the policy allows ("may also
+put your identifier on other applicable and appropriate parameters, or in multiple
+places"). Both sides of the check were re-issued with it and answered the same:
+200 for the owner, 404 for the second account.
+
+## Method: two accounts from one mailbox, by plus-addressing
+
+This is the shape for the whole authorization class, not an agoda detail. An
+authorization check needs two identities, and it does not need a second mailbox.
+
+1. Read the program's policy for the account line before creating anything. Some
+   programs forbid multiple accounts outright; that ends the check. Agoda's says
+   "self-provision test account(s)", plural, and never forbids duplicates, so a
+   second account is inside the program's own rules. Record the sentence relied on.
+2. Create the second account on the same mailbox as the first, plus-addressed
+   (`name+tag@domain`). Deliverability is not a question: the provider routes it to
+   the same inbox, so one mail connection serves every account on the list.
+3. Sign the second account in from a browser configuration that saves nothing. A
+   saving browser would overwrite the first account's saved login, and the pair is
+   the whole point.
+4. If the program's sign-in is OTP-only, there is no password and therefore no vault
+   entry. Do not invent one: a stored credential the account does not have is worse
+   than an empty slot.
+5. Prove each identity before comparing them. Fetch a page only that account can see
+   and record what it shows: the second account's profile must show its own address
+   and not the first's.
+6. Ask for the object as the other account. Three answers to one object are the
+   proof: anonymous, other-account, owner. A 401 for anonymous proves only that
+   authentication is required; the 404 or 403 from a valid other account is the
+   result, and the owner's 200 with content is the control that the object exists.
+7. Two objects with two ids. One id is one exercised path: a 404 on a single id
+   cannot separate "scoped correctly" from "this route never ran". Carry two ids per
+   object class into every program on the list.
