@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from engine.sources import archive, states
+
+
+@pytest.fixture(autouse=True)
+def _isolated_cache(tmp_path, monkeypatch):
+    """Each test keeps its own answers: a cache shared between tests is a lie."""
+    monkeypatch.setenv("ARSENAL_CACHE_DIR", str(tmp_path))
 
 
 def _cdx(*urls):
@@ -231,3 +239,54 @@ def test_urlscan_falls_back_to_the_scans_own_requests():
     result = archive._urlscan("api.example.com", 5, 200, fetch)
     assert result["state"] == states.ANSWERED
     assert result["urls"] == ["https://api.example.com/v2/items?id=7"]
+
+
+def test_a_provider_that_is_down_is_filled_from_the_answer_kept_earlier(tmp_path, monkeypatch):
+    """A surface found this morning is still a lead this afternoon."""
+    monkeypatch.setenv("ARSENAL_CACHE_DIR", str(tmp_path))
+
+    def good(url, timeout):
+        if "web.archive.org" in url:
+            return _cdx("https://api.example.com/v1/users?id=1"), None
+        return "{}", None
+
+    first = archive.discover("api.example.com", fetch=good)
+    assert first["state"] == states.ANSWERED
+
+    down = archive.discover("api.example.com", fetch=lambda url, timeout: ("", "the archive answered 503"))
+    assert down["state"] == states.ANSWERED
+    assert down["count"] == 1
+    wayback = next(item for item in down["providers"] if item["id"] == "wayback_cdx")
+    assert wayback["cached"] is True
+    assert wayback["as_of"]
+    assert "503" in wayback["detail"] and "kept on" in wayback["detail"]
+    assert "kept from" in down["sentence"]
+
+
+def test_a_kept_answer_older_than_the_limit_is_not_used(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARSENAL_CACHE_DIR", str(tmp_path))
+    assert archive.cache.remember("archive:wayback_cdx:old.example.com",
+                                  {"urls": ["https://old.example.com/a"], "count": 1},
+                                  at="2020-01-01T00:00:00+00:00")
+    assert archive.cache.recall("archive:wayback_cdx:old.example.com",
+                                now="2026-12-19T00:00:00+00:00") is None
+    fresh = archive.cache.recall("archive:wayback_cdx:old.example.com",
+                                 now="2020-01-05T00:00:00+00:00")
+    assert fresh and fresh["payload"]["urls"] == ["https://old.example.com/a"]
+
+
+def test_the_merged_step_names_each_source_and_its_date():
+    providers = [
+        {"id": "wayback_cdx", "name": "Wayback Machine", "state": states.ANSWERED,
+         "count": 2, "urls": ["https://api.example.com/a"], "as_of": "2026-12-19T10:00:00+00:00",
+         "cached": True},
+        {"id": "otx", "name": "AlienVault OTX", "state": states.COULD_NOT_ASK,
+         "count": 0, "urls": [], "detail": "403"},
+    ]
+    merged = archive.merge({"endpoints": [], "count": 0, "state": states.BLOCKED,
+                            "sentence": "No page."},
+                           {"urls": ["https://api.example.com/a"], "providers": providers},
+                           "api.example.com")
+    assert merged["sources"] == [{"name": "Wayback Machine", "id": "wayback_cdx",
+                                  "state": states.ANSWERED, "count": 2,
+                                  "as_of": "2026-12-19T10:00:00+00:00", "cached": True}]

@@ -23,7 +23,7 @@ import json
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, urlsplit
 
-from . import states
+from . import cache, states
 
 STEP = "endpoints"
 SOURCE_ID = "wayback_cdx"
@@ -322,6 +322,49 @@ def _ask_all(host: str, timeout: float, limit: int, fetch: Any) -> List[Dict[str
         return list(pool.map(one, PROVIDERS))
 
 
+def _now() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _keep_and_fill(host: str, providers: List[Dict[str, Any]], now: str) -> List[Dict[str, Any]]:
+    """Keep every live answer with its date, and fill a provider that is down.
+
+    A provider that could not be asked is filled in from the last answer this
+    deployment kept for it, marked cached and carrying the day it arrived: a
+    surface found this morning is still a lead this afternoon, and a run has to
+    be able to say which of the two it is reading.
+    """
+    filled: List[Dict[str, Any]] = []
+    for item in providers:
+        key = "archive:%s:%s" % (item.get("id"), host)
+        if item.get("urls"):
+            cache.remember(key, {"urls": item["urls"], "count": item["count"]}, at=now)
+            filled.append(dict(item, as_of=now, cached=False))
+            continue
+        if item.get("state") == states.COULD_NOT_ASK:
+            kept = cache.recall(key, now=now)
+            if kept:
+                payload = kept["payload"]
+                urls = [str(value) for value in payload.get("urls") or []]
+                if urls:
+                    filled.append(dict(
+                        item,
+                        state=states.ANSWERED,
+                        count=len(urls),
+                        urls=urls,
+                        cached=True,
+                        as_of=kept["at"],
+                        detail="%s; filled in from the answer kept on %s (%d day(s) old)"
+                               % (item.get("detail") or "could not be asked",
+                                  str(kept["at"])[:10], int(kept["age_days"])),
+                    ))
+                    continue
+        filled.append(dict(item, cached=False, as_of=None))
+    return filled
+
+
 def _union(results: Sequence[Dict[str, Any]]) -> List[str]:
     """Every URL the answering providers recorded, once, in provider order."""
     seen = set()
@@ -367,12 +410,16 @@ def discover(
             "sentence": "No host was named, so no archive was asked.",
         }
 
+    now = _now()
     providers = _ask_all(host, timeout, limit, fetcher)
+    providers = _keep_and_fill(host, providers, now)
     answering = [item for item in providers if item.get("urls")]
     urls = _union(answering)
     if urls:
         names = ", ".join(
-            "%s (%d)" % (item["name"], item["count"]) for item in answering
+            ("%s (%d, kept from %s)" % (item["name"], item["count"], str(item.get("as_of"))[:10])
+             if item.get("cached") else "%s (%d)" % (item["name"], item["count"]))
+            for item in answering
         )
         return {
             "state": states.ANSWERED,
@@ -505,6 +552,20 @@ def merge(step: Dict[str, Any], result: Dict[str, Any], host: str) -> Dict[str, 
     merged["with_parameters"] = sum(1 for item in existing if item.get("parameters"))
     merged["state"] = states.ANSWERED
     merged["source"] = SOURCE_ID
+    # Where each path came from and when that source said it: a cached answer is
+    # a lead from the day it was kept, and the report must not read as today's.
+    merged["sources"] = [
+        {
+            "name": item.get("name"),
+            "id": item.get("id"),
+            "state": item.get("state"),
+            "count": item.get("count"),
+            "as_of": item.get("as_of"),
+            "cached": bool(item.get("cached")),
+        }
+        for item in (result.get("providers") or [])
+        if item.get("urls")
+    ]
     sentence = (merged.get("sentence") or "").strip()
     merged["sentence"] = (sentence + " " + (result.get("sentence") or "")).strip()
     return merged
