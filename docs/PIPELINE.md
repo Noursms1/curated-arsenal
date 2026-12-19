@@ -27,6 +27,9 @@ Detail: `docs/RECON.md`, `docs/ACCESS.md`, `docs/SECURITY.md`.
 | `engine/controls.py` | **The file that decides whether any silence means anything.** A check runs against a local target built to contain the flaw before its silence on a real target is read as clean. Unproven is a state, not a pass. |
 | `engine/findings.py` | What counts as a finding at all: a tool saying it could not assess its target is a diagnostic, never a finding. |
 | `engine/history.py`, `compare.py`, `failures.py` | What changed since the last run, and why a check failed. |
+| `engine/authorization.py` | The two-account class: one object asked as its owner, as a second account and anonymously, with a divergence defined and an unverified session refused. Planned and run through `pipeline.plan(classes=...)` and `pipeline.run(class_runs=...)`. |
+| `engine/marked_data.py` | The marked-data class: our own `arsenal-<hex>` marker placed in an account we control, then swept for where it should not appear. Refuses when the placement was not proven. |
+| `engine/verification.py` | The record a report carries: the claim word (`observed`, `inferred`, `unproven`), evidence with locations and sha256, the proven/unproven split, and the acceptance test. Raw captures stay private and hashed; the redacted copy is the one that can leave. |
 
 Detail: `docs/VERIFICATION.md`, `docs/TOOL_AUDIT.md`.
 

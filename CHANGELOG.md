@@ -1,0 +1,112 @@
+# Changelog
+
+One entry per change a user of this repository can see, in plain language, with
+the commit that carries it. Internal refactors that change nothing observable are
+not listed; a change to behaviour, a check, a contract or a document a reader
+relies on is.
+
+Dates are the day the work landed on `main`. Entries are newest first.
+
+## 2026-12-20
+
+### A finding now carries the word its evidence earns
+`a49f705` - every finding gets a verification record: a claim stated as
+`observed`, `inferred` or `unproven`, evidence items that each carry a location
+and a sha256, an explicit proven/unproven split, and the acceptance test that
+would settle what is still open. An `observed` claim with no evidence is refused.
+Captures are kept twice: the raw copy stays private and is hashed, the redacted
+copy is the one that can leave, and the record cites the raw hash so a masked
+artefact stays verifiable. No divergence means no video, and a policy that says
+nothing about recordings gets the steps and an offer, not an attachment.
+
+### The two-account authorization check and the marked-data check are classes the pipeline runs
+`adc91ef` - `engine/authorization.py` asks one object three times (owner, second
+account, anonymous) and calls a divergence only when a 200 carries the owner's
+bytes or the marker; an unverified session is refused before anything is sent,
+and an owner request that does not show the object leaves the other two answers
+`unproven`. `engine/marked_data.py` places a recognisable `arsenal-<hex>` marker
+in an account we control and sweeps for it where it should not appear, refusing
+when the placement was not proven and refusing a credential-shaped marker. Both
+are planned and run through `pipeline.plan(classes=...)` and
+`pipeline.run(class_runs=...)`, counted against the same request cap as a tool.
+
+### A tool that names POST in a method list is no longer read as detection-only
+`62495fd` - the fuzzer's shape (`methods = ['GET', 'POST', ...]`, then
+`requests.request(method, ...)`) never matched the write-call pattern, so a
+detection-only run could have sent POST, PUT and DELETE to a production host. A
+quoted write-method literal anywhere in a tool's source now marks it as writing,
+and the plan refuses it and says which signal it saw. Twenty-five catalogue tools
+are refused on that basis; the read-only checks are unaffected.
+
+### Rabbit's policy is a profile, and its constraints are read by the code
+`0fdf6ee` - `data/engagements/rabbit.json` with the policy snapshot in
+`data/policies/rabbit.md`, verified from rabbitmart.com/security. The identifier
+header `X-Bug-Bounty: nsmso` and the 5-requests-per-second cap are enforced by
+the gate and the rate the runner pays; the other seven constraints (no heavy
+scanners, stop at proof, personal data, marked-data scope, no real orders, no
+gained value, one issue per report) are recorded as hard limits with the sentence
+each rests on.
+
+## 2026-12-19
+
+### A session is stored only once a request proved it is authenticated
+`9f039e3`, `a30b7cc` - a stored session now carries a verification record
+(`authenticated`, `url`, `status`, optional marker). A session without one is
+refused at use, and the browser lease cannot be released before the session is
+sealed (`885fe20`), because a released lease takes the sign-in with it.
+
+### Two accounts from one mailbox, by plus-addressing
+`75d82de` - the method the authorization class runs on, written down as a method
+rather than a trick: read the program's account line first, plus-address the
+second account, sign it in from a browser that saves nothing, and prove each
+identity from a page only that account can see. The agoda check that produced it
+is recorded with its three answers (200 owner, 404 second account, 401
+anonymous) and its identifier header.
+
+### Programs where the run stopped are recorded, not hidden
+`ed8a18a`, `22b778f` - twilio is recorded as created, email-verified and unusable
+without phone verification; hubspot as a policy reading with nothing created;
+doordash as phone-walled. The phone-walled list carries its rule: a program goes
+on it when signup cannot complete with email alone, and none starts until the
+user decides once.
+
+### CORS is asked with a proof pair and a control that echoes
+`e70b3d0`, `3e2fcce`, `159477d` - the CORS probe fires on a control that reflects
+the origin, and the job names the tool that runs it.
+
+### SSRF and the pipeline index
+`73d1a98`, `d394bbf`, `d7d8318`, `7d23d12` - the SSRF probe with a proof pair,
+registered in the catalogue, and `docs/PIPELINE.md` as the index of the three
+stages.
+
+### The surface decides which host a run starts on
+`50af853`, `1dc5845`, `596d231`, `07d8318` - in-scope hosts are ranked by their
+job, archives are asked before homepages, a multi-host surface becomes one run
+per host, and host roles match on whole labels so `capital.com` is not read as an
+API host.
+
+### Every tool that sends HTTP says how many requests it sent
+`387001c`, `44a9917`, `8c0b260` - fifteen tools got request counts, the pipeline
+caps a run and says what it counted, and a tool that cannot say what it cost does
+not run in a capped plan.
+
+### The plan is visible before anything runs
+`9dd4443` - limits, gate and checks are on the page while nothing has been sent.
+
+### A HackerOne report is composed, shown, then sent only when told
+`3ff79e7`, `360b182`, `1b8cab1` - compose and dry-run, one send with the exact
+title as confirmation, no retry; a refusal says what HackerOne said, and a
+researcher token has no separate identifier.
+
+### Validation is the spine
+`4b4a3ac`, `20aaf43`, `e6ae417`, `5529dd0`, `d45010e` - proof pairs, controls for
+open redirect, SQL error, GraphQL and IDOR, a methods control that advertises and
+accepts every method, and the OAuth check firing after the crash that hid it.
+
+### Program profiles carry quotes, not summaries
+`76370a3`, `157b9ad` - robinhood, wolt and twilio profiles with the sentence each
+claim rests on, and Intigriti as a second program source.
+
+### The default Google account is a revoked grant
+`d165f53` - recorded in the run history so a mail or calendar call that omits the
+account id does not read as missing mail.
