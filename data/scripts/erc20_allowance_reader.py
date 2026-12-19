@@ -35,6 +35,13 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The eth_call goes out through the shared transport in engine/replay.py.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 # ============================================================
 # ثوابت
@@ -112,6 +119,39 @@ def _ensure_safe_url(url: str) -> None:
 # RPC
 # ============================================================
 
+def _fetch(req):
+    """النقل الذي تستخدمه هذه الأداة، بشكل استجابة replay.
+
+    POST بلا متابعة redirects ومع تحقق الشهادة، كما كان يُرسل دائمًا، لذلك
+    يُمرَّر إلى الطبقة بدل إرسالها الافتراضي.
+    """
+    try:
+        resp = requests.post(
+            req.get("url") or "",
+            data=req.get("body"),
+            headers=dict(req.get("headers") or {}),
+            timeout=15,
+            verify=True,
+            allow_redirects=False,  # منع bypass عبر redirect
+        )
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        return {"status": None, "length": 0, "body": "", "headers": {},
+                "content_type": "", "location": "", "elapsed_ms": 0,
+                "error": str(exc)}
+    headers = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+    return {
+        "status": resp.status_code,
+        "length": len(resp.content or b""),
+        "body": resp.text or "",
+        "headers": headers,
+        "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+        "location": headers.get("location") or "",
+        "elapsed_ms": 0,
+        "error": "",
+    }
+
+
 def _eth_call(rpc_url: str, to: str, data: str, block: str = "latest") -> str:
     """استدعاء eth_call واحد. يرفع RpcFailure عند أي خطأ."""
     _ensure_safe_url(rpc_url)
@@ -122,20 +162,15 @@ def _eth_call(rpc_url: str, to: str, data: str, block: str = "latest") -> str:
         "method": "eth_call",
         "params": [{"to": to, "data": data}, block],
     }
-    try:
-        resp = requests.post(
-            rpc_url,
-            json=payload,
-            timeout=15,
-            verify=True,
-            allow_redirects=False,  # منع bypass عبر redirect
-        )
-        resp.raise_for_status()
-    except requests.RequestException as e:
-        raise RpcFailure(f"فشل الاتصال بـ {rpc_url}: {e}") from e
+    answer = replay.send(
+        replay.request("POST", rpc_url, headers={"Content-Type": "application/json"},
+                       body=json.dumps(payload)),
+        timeout=15, fetcher=_fetch)
+    if answer.get("error"):
+        raise RpcFailure(f"فشل الاتصال بـ {rpc_url}: {answer['error']}")
 
     try:
-        body = resp.json()
+        body = json.loads(answer.get("body") or "")
     except ValueError as e:
         raise RpcFailure(f"استجابة غير JSON من {rpc_url}") from e
 
@@ -154,6 +189,8 @@ def call_with_fallback(
 ) -> Tuple[str, str]:
     """يحاول كل RPC بالترتيب. يعيد (result, rpc_used)."""
     last_error: Optional[AllowanceError] = None
+    # Not the replay walk: this loop stops at the first node that answers, so
+    # batching the nodes would query the ones this tool never reaches.
     for rpc in rpcs:
         try:
             return _eth_call(rpc, to, data, block), rpc
