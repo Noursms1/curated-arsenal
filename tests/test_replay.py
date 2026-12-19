@@ -126,3 +126,72 @@ def test_every_named_payload_set_is_available_and_non_empty():
     for name in replay.PAYLOAD_NAMES:
         assert replay.payloads(name), name
     assert replay.payloads("no-such-set") == replay.PAYLOADS["marker"]
+
+
+def test_append_mode_keeps_the_value_the_parameter_already_had():
+    """sql_injection_error_based_time_based_boo sends original_value + payload;
+    replacing the value would change what that tool sends."""
+    req = replay.request("GET", "https://h.example/search?q=widget&page=2",
+                         place={"in": "query", "name": "q", "mode": "append"})
+    placed = replay.with_payload(req, "' AND 1=1")
+    assert placed["url"].startswith("https://h.example/search?q=widget%27%20AND%201%3D1")
+    assert "page=2" in placed["url"]
+
+
+def test_append_mode_works_in_a_body_and_in_a_header():
+    form = replay.request("POST", "https://h.example/login", body="user=a&pass=b",
+                          place={"in": "body", "name": "pass", "mode": "append"})
+    assert "pass=bzqxjkv9137" in replay.with_payload(form, "zqxjkv9137")["body"]
+
+    header = replay.request("GET", "https://h.example/", headers={"X-Trace": "abc"},
+                            place={"in": "header", "name": "X-Trace", "mode": "append"})
+    assert replay.with_payload(header, "-zqx")["headers"]["X-Trace"] == "abc-zqx"
+
+
+def test_a_path_segment_can_be_named_by_index_or_by_value():
+    """idor_test walks ids in a real path: /api/objects/17 has no placeholder."""
+    by_index = replay.request("GET", "https://h.example/api/objects/17/items",
+                              place={"in": "path", "index": 2})
+    assert replay.with_payload(by_index, "18")["url"] == "https://h.example/api/objects/18/items"
+
+    by_match = replay.request("GET", "https://h.example/api/objects/17",
+                              place={"in": "path", "match": "17"})
+    assert replay.with_payload(by_match, "99")["url"] == "https://h.example/api/objects/99"
+
+
+def test_a_path_index_that_does_not_exist_says_so_instead_of_guessing():
+    req = replay.request("GET", "https://h.example/api/objects", place={"in": "path", "index": 9})
+    with pytest.raises(ValueError):
+        replay.with_payload(req, "1")
+
+
+def test_run_requests_sends_prepared_requests_under_the_same_cap():
+    """bypass_403 varies the whole request, not one insertion point."""
+    fetcher = _fetch()
+    prepared = [
+        {"method": "GET", "url": "https://h.example/admin", "label": "plain"},
+        {"method": "POST", "url": "https://h.example/admin", "label": "post"},
+        {"method": "GET", "url": "https://h.example//admin", "label": "double slash"},
+    ]
+    out = replay.run_requests(prepared, delay=0, fetcher=fetcher)
+    assert out["requests"] == 3
+    assert [item["label"] for item in out["attempts"]] == ["plain", "post", "double slash"]
+    assert out["attempts"][1]["request"]["method"] == "POST"
+    assert out["attempts"][0]["response"]["status"] == 200
+
+
+def test_run_requests_stops_at_the_cap_and_names_what_it_did_not_send():
+    fetcher = _fetch()
+    prepared = [{"method": "GET", "url": "https://h.example/p%d" % i} for i in range(5)]
+    out = replay.run_requests(prepared, max_requests=2, delay=0, fetcher=fetcher)
+    assert out["requests"] == 2
+    assert out["skipped_requests"] == 3
+    assert "over the cap of 2" in out["sentence"]
+
+
+def test_a_path_index_one_past_the_end_appends_the_segment():
+    """idor_test builds /api/objects/<id> from a resource path that carries no
+    id of its own."""
+    req = replay.request("GET", "https://h.example/api/objects",
+                         place={"in": "path", "index": 2})
+    assert replay.with_payload(req, "17")["url"] == "https://h.example/api/objects/17"
