@@ -6,7 +6,7 @@ Run this on your machine, not on the server. The deployment never talks to
 HackerOne and needs no token: program scopes are public information, so the
 file it produces is committed and read from there.
 
-    export HACKERONE_API_USERNAME=<token identifier>
+    export HACKERONE_API_USERNAME=<HackerOne username, or organization token identifier>
     export HACKERONE_API_TOKEN=<token value>
     python scripts/sync_scope.py example-program
     git add data/engagements/example-program.json && git commit

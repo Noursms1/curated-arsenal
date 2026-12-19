@@ -145,9 +145,18 @@ def test_identity_repeats_hackerone_own_reason_on_401(monkeypatch):
 
 
 def test_identity_says_what_to_check_when_hackerone_gave_no_reason(monkeypatch):
+    """Both token kinds are named, because they take different Basic usernames.
+
+    A researcher token authenticates with the HackerOne username and has no
+    separate identifier (docs.hackerone.com, API Tokens for Researchers, revised
+    2026-11-04). An organization token authenticates with the identifier chosen
+    in Organization Settings, API Tokens. Telling him the identifier is the only
+    right answer would break a working researcher setup.
+    """
     exc = _identity_error(monkeypatch, 401, {"errors": [{"status": 401}]})
     text = str(exc)
-    assert "token identifier" in text
+    assert "HackerOne username" in text
+    assert "Organization Settings" in text
     assert "token-value" not in text
 
 

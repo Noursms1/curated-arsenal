@@ -207,9 +207,12 @@ def test_cache_expires():
 def test_rejected_credentials_raise_and_leak_nothing(monkeypatch):
     _install(monkeypatch, _FakeRequests([_Response(status=401)]))
     with pytest.raises(HackerOneCredentialsRejected) as error:
-        fetch_program_scope("example-program", "user", "super-secret-token")
+        fetch_program_scope("example-program", "nour-h1-account", "super-secret-token")
     assert "super-secret-token" not in str(error.value)
-    assert "user" not in str(error.value)
+    # The username is a credential too. A one-word username like "user" made this
+    # assertion pass on any sentence containing "username", so it names a value
+    # that cannot occur by accident.
+    assert "nour-h1-account" not in str(error.value)
 
 
 def test_unknown_program_is_unavailable(monkeypatch):

@@ -17,7 +17,7 @@ or changing a scope is a commit.
 Write one with the sync script, which reads a HackerOne token from your shell:
 
 ```bash
-export HACKERONE_API_USERNAME=<token identifier>
+export HACKERONE_API_USERNAME=<HackerOne username, or organization token identifier>
 export HACKERONE_API_TOKEN=<token value>
 python scripts/sync_scope.py example-program
 git add data/engagements/example-program.json && git commit

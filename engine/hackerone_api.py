@@ -81,9 +81,10 @@ class HackerOneNotFound(HackerOneUnavailable):
 # as one sentence hides the answer HackerOne took the trouble to send.
 REJECTED_BASE = "HackerOne rejected the API credentials."
 REJECTED_NO_REASON = (
-    "HackerOne did not say why; the Basic auth name must be the API token "
-    "identifier from Settings, API Tokens, not the account handle, and the token "
-    "must not be revoked."
+    "HackerOne did not say why; a researcher token authenticates with your "
+    "HackerOne username and the token value, an organization token with the "
+    "identifier from Organization Settings, API Tokens, and the token must not "
+    "be revoked."
 )
 FORBIDDEN_BASE = "HackerOne accepted the token but does not allow this action."
 RATE_LIMITED_BASE = (

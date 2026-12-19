@@ -437,11 +437,11 @@
             "program's real structured scope before any tool runs, and the response says " +
             "<code>verified_hackerone</code>. They stay in this browser tab, are used once " +
             "per lookup, and are never stored on the server.</p>" +
-            '<input type="text" id="h1-user" placeholder="API token identifier (not your handle)" autocomplete="off" />' +
+            '<input type="text" id="h1-user" placeholder="HackerOne username (or org token identifier)" autocomplete="off" />' +
             '<input type="password" id="h1-token" placeholder="HackerOne API token" autocomplete="off" />' +
-            '<p class="h1-hint">The username is the token identifier from Settings, ' +
-            "API Tokens, not your HackerOne handle. The token value is shown once, " +
-            "when it is created.</p>" +
+            '<p class="h1-hint">A researcher token uses your HackerOne username; an ' +
+            "organization token uses the identifier from Organization Settings, " +
+            "API Tokens. The token value is shown once, when it is created.</p>" +
             '<button type="button" id="h1-save">Save and check</button>' +
             '<button type="button" id="h1-clear">Clear</button>' +
             '<span id="h1-status" class="h1-status"></span>' +

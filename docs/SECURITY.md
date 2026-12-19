@@ -285,7 +285,7 @@ browser UI is a convenience over the same API, so it carries the same limit.
 `scripts/sync_scope.py` writes the committed-file alternative on your machine:
 
 ```bash
-export HACKERONE_API_USERNAME=<token identifier>
+export HACKERONE_API_USERNAME=<HackerOne username, or organization token identifier>
 export HACKERONE_API_TOKEN=<token value>
 python scripts/sync_scope.py example-program
 git add data/engagements/example-program.json && git commit
