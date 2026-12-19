@@ -15,6 +15,16 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The loop that sends one request per method lives in engine/replay.py. The
+# verdict per answer is still this tool's.
+import os as _replay_os
+
+BASE_DIR = _replay_os.path.dirname(_replay_os.path.dirname(
+    _replay_os.path.dirname(_replay_os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -122,6 +132,77 @@ def test_single_method(url, method, marker):
     except Exception as e:
         return {"error": str(e)[:150]}
 
+def _fetch_for_replay(req):
+    """This tool's transport (no certificate check, no redirects), with the same
+    error wording it has always used."""
+    try:
+        r = requests.request(req.get("method") or "GET", req.get("url") or "", timeout=8,
+                             headers=dict(req.get("headers") or {}),
+                             allow_redirects=False, verify=False)
+    except requests.exceptions.Timeout:
+        return {"status": None, "length": 0, "body": "", "headers": {}, "content_type": "",
+                "location": "", "elapsed_ms": 0, "error": "timeout (8s)"}
+    except requests.exceptions.ConnectionError as e:
+        return {"status": None, "length": 0, "body": "", "headers": {}, "content_type": "",
+                "location": "", "elapsed_ms": 0, "error": "connection: %s" % str(e)[:100]}
+    except requests.exceptions.SSLError:
+        return {"status": None, "length": 0, "body": "", "headers": {}, "content_type": "",
+                "location": "", "elapsed_ms": 0, "error": "SSL error (cert invalid)"}
+    except Exception as e:                             # noqa: BLE001 - reported
+        return {"status": None, "length": 0, "body": "", "headers": {}, "content_type": "",
+                "location": "", "elapsed_ms": 0, "error": str(e)[:150]}
+    headers = {str(k).lower(): str(v) for k, v in (r.headers or {}).items()}
+    return {
+        "status": r.status_code,
+        "length": len(r.content),
+        "body": (r.text or "")[:2000],
+        "headers": headers,
+        "content_type": headers.get("content-type") or "",
+        "location": headers.get("location") or "",
+        "elapsed_ms": 0,
+        "error": "",
+    }
+
+
+def _info_from_answer(method, marker, answer):
+    """The verdict for one method, from the answer replay recorded."""
+    if answer.get("error"):
+        return {"error": answer["error"]}
+    headers = answer.get("headers") or {}
+    info = {
+        "status": answer.get("status"),
+        "allow_header": headers.get("allow"),
+        "server": headers.get("server"),
+        "content_type": headers.get("content-type"),
+        "content_length": answer.get("length"),
+    }
+    status = answer.get("status")
+    vulns = []
+    if method in DANGEROUS_METHODS and status in (200, 201, 204):
+        if method == "TRACE":
+            if _is_trace_reflected(answer.get("body") or "", marker):
+                vulns.append({
+                    "type": "XST (Cross-Site Tracing)",
+                    "severity": "medium",
+                    "detail": "TRACE echoes request body — cookie theft risk",
+                })
+        else:
+            vulns.append({
+                "type": DANGEROUS_METHODS[method],
+                "severity": "high" if method in ("PUT", "DELETE") else "medium",
+            })
+    if method == "OPTIONS" and status == 200:
+        allow = headers.get("allow") or ""
+        if "TRACE" in allow.upper():
+            vulns.append({
+                "type": "OPTIONS exposes TRACE in Allow header",
+                "severity": "low",
+            })
+    if vulns:
+        info["vulnerabilities"] = vulns
+    return info
+
+
 def test_methods(url):
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
@@ -130,14 +211,17 @@ def test_methods(url):
     results = {"url": url, "marker_used": marker, "methods": {}, "summary": {}}
     
     total_vulns = 0
-    for i, method in enumerate(METHODS_TO_TEST):
-        results["methods"][method] = test_single_method(url, method, marker)
-        
-        # Rate limiting (نأخد نفسنا شوية)
-        if i < len(METHODS_TO_TEST) - 1:
-            time.sleep(0.3)
-        
-        # عد الثغرات
+    prepared = []
+    for method in METHODS_TO_TEST:
+        headers = {**_session_headers(), "User-Agent": UA}
+        if method == "TRACE":
+            headers["X-Trace-Marker"] = marker
+        prepared.append(replay.request(method, url, headers=headers))
+    run = replay.run_requests(prepared, max_requests=len(prepared), delay=0.3, timeout=8,
+                              fetcher=_fetch_for_replay)
+    for attempt in run["attempts"]:
+        method = attempt["request"]["method"]
+        results["methods"][method] = _info_from_answer(method, marker, attempt["response"])
         if "vulnerabilities" in results["methods"][method]:
             total_vulns += len(results["methods"][method]["vulnerabilities"])
     
