@@ -82,16 +82,53 @@ def test_the_username_placeholder_is_filled_in_the_header_and_user_agent():
 
 
 def test_without_a_username_the_header_is_a_problem_not_a_literal():
+    """A value with an unfilled placeholder is refused, never sent as itself."""
     built = profile(username=None)
     headers, problems = intigriti_profile.headers_of(built)
-    assert "<username>" in headers["X-Bug-Bounty"]
+    assert "X-Bug-Bounty" not in headers
+    assert all("<username>" not in value for value in headers.values())
     assert problems and "username" in problems[0]
 
 
-def test_a_header_without_a_colon_is_reported():
-    headers, problems = intigriti_profile.parse_header_pairs("just-a-value")
+def test_a_bare_header_name_is_sent_with_the_username():
+    """A program can publish the header with no value at all.
+
+    Coca-Cola's VDP publishes "UA-Intigriti" and nothing else. Refusing it made
+    the program permanently unrunnable; the documented form of the same
+    requirement is "Name: <username>", so the username is the value.
+    """
+    headers, problems = intigriti_profile.parse_header_pairs("UA-Intigriti", "noursms")
+    assert headers == {"UA-Intigriti": "noursms"}
+    assert problems == []
+
+
+def test_a_bare_header_name_without_a_username_is_still_refused():
+    headers, problems = intigriti_profile.parse_header_pairs("UA-Intigriti")
+    assert headers == {}
+    assert problems and "username" in problems[0]
+
+
+def test_a_part_that_names_no_header_is_still_reported():
+    headers, problems = intigriti_profile.parse_header_pairs("just a value")
     assert headers == {}
     assert problems and "does not name a header" in problems[0]
+
+
+def test_a_bare_header_name_does_not_block_the_gate_and_the_run_says_what_it_sends():
+    import copy
+
+    built = profile(username="noursms")
+    with_bare = copy.deepcopy(built)
+    with_bare["required_headers"] = {
+        "headers": {"UA-Intigriti": "noursms"},
+        "problems": [],
+        "section": built["required_headers"]["section"],
+    }
+    gate = pipeline.gate_for(with_bare)
+    assert gate["status"] == "allowed"
+    assert gate["required_headers"] == {"UA-Intigriti": "noursms"}
+    planned = pipeline.plan(report(), TOOLS, profile=with_bare, contracts=CONTRACTS)
+    assert "UA-Intigriti: noursms" in (planned.get("sentence") or ""), planned.get("sentence")
 
 
 def test_more_than_one_required_header_is_read():

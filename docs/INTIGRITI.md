@@ -96,10 +96,19 @@ instead of claiming a check it did not make.
 | `safeHarbour: false` | recorded, shown, not a refusal | no safe harbour is not a ban on testing; it is a risk the run record names |
 | `intigritiMe` | recorded only | it asks for the `@intigriti.me` alias when registering accounts, which is not something a scanner can do |
 
-A `requestHeader` with no colon does not name a header. That is a problem, not a
-header to invent, and the run is refused with the value quoted. Likewise a
-required value that still contains `<username>` when the deployment has no
-Intigriti username: sending the literal placeholder is worse than not running.
+A `requestHeader` can also arrive as the bare header name with no value at all:
+Coca-Cola's VDP publishes `UA-Intigriti` and nothing else. That is sent with the
+researcher's Intigriti username as its value, because every documented form of
+the same requirement is `Name: <username>`, and refusing it made the program
+permanently unrunnable. The panel and the run say what was sent, name and value
+(`UA-Intigriti: noursms`).
+
+Two cases are still refused rather than guessed at. A bare name when the
+deployment has no Intigriti username, because there is no value to give it. And a
+value that still contains `<username>` when there is no username to fill it,
+because sending the literal placeholder is worse than not running. A part that
+names no header at all (spaces in the name, empty) is refused with the value
+quoted, as before.
 
 ## How the rate and the headers are enforced
 

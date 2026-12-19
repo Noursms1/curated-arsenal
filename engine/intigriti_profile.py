@@ -148,13 +148,26 @@ def _render(value: Optional[str], username: Optional[str]) -> Tuple[Optional[str
     return _PLACEHOLDER_RE.sub(username, value), None
 
 
-def parse_header_pairs(raw: Optional[str]) -> Tuple[Dict[str, str], List[str]]:
+# An HTTP header name: RFC 7230's token characters, which is what a program can
+# publish and what http.client will accept.
+HEADER_NAME_RE = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
+
+
+def parse_header_pairs(raw: Optional[str], username: Optional[str] = None) -> Tuple[Dict[str, str], List[str]]:
     """A program's requestHeader string as headers, and the parts that are not.
 
-    Intigriti writes this field as "Name: value", and its own example is
-    "X-Bug-Bounty: <username>". A value can hold more than one header, separated
-    by a newline or a comma, so both are read. A part with no colon does not name
-    a header, and it is reported rather than sent as one.
+    Intigriti writes this field as "Name: value", and every example in its own
+    documentation uses the researcher's username as the value ("X-Bug-Bounty:
+    <username>", "X-Intigriti-Username: <username>"). A program can also publish
+    the bare header name with no value at all: Coca-Cola's VDP publishes
+    "UA-Intigriti". Refusing that made the program permanently unrunnable, which
+    is a worse outcome than the one the refusal was guarding against, so a bare
+    name is sent with the researcher's username as its value, which is what the
+    documented form of the same requirement means.
+
+    Two things are still refused rather than sent: a bare name when there is no
+    username to give it, and a value that still carries an unfilled placeholder.
+    A part that names no header at all (spaces, empty) is refused as before.
     """
     headers: Dict[str, str] = {}
     problems: List[str] = []
@@ -168,19 +181,35 @@ def parse_header_pairs(raw: Optional[str]) -> Tuple[Dict[str, str], List[str]]:
         if not text:
             continue
         if ":" not in text:
+            if HEADER_NAME_RE.match(text):
+                if not username:
+                    problems.append(
+                        "the program requires the header %r with your Intigriti username as "
+                        "its value, and this deployment has none" % text
+                    )
+                    continue
+                headers[text] = str(username).strip()
+                continue
             problems.append(
                 "the required request header %r does not name a header, so it cannot be sent" % text
             )
             continue
         name, _, value = text.partition(":")
         name = name.strip()
-        if not name or re.search(r"[\s]", name):
+        value = value.strip()
+        if not name or not HEADER_NAME_RE.match(name):
             problems.append(
                 "the required request header %r does not name a header, so it cannot be sent"
                 % text
             )
             continue
-        headers[name] = value.strip()
+        if _PLACEHOLDER_RE.search(value):
+            problems.append(
+                "the required request header %r still carries the username placeholder, "
+                "and this deployment has no Intigriti username to fill it" % text
+            )
+            continue
+        headers[name] = value
     return headers, problems
 
 
@@ -273,9 +302,14 @@ def build_profile(
     rules = program.rules
     requirements = rules.requirements if rules else TestingRequirements()
     identification, problems = _identification_entries(requirements, username)
-    headers, header_problems = parse_header_pairs(
-        _render(requirements.request_header, username)[0]
-    )
+    # A header whose username could not be filled is not parsed into a header
+    # at all: there is nothing that could be sent, and the render has already
+    # said why (that message is in `problems`).
+    rendered_header, header_render_problem = _render(requirements.request_header, username)
+    if header_render_problem:
+        headers, header_problems = {}, []
+    else:
+        headers, header_problems = parse_header_pairs(rendered_header, username)
     rate_entry = _rate_entry(requirements)
     automation = _automation_entry(requirements)
 
@@ -311,7 +345,9 @@ def build_profile(
         "safe_harbour": _safe_harbour_entry(rules),
         "required_headers": {
             "headers": headers,
-            "problems": problems + header_problems,
+            # The same fault can be reported by the render and by the parse; a
+            # reader does not need to be told twice.
+            "problems": list(dict.fromkeys(problems + header_problems)),
             "section": SECTION_TESTING,
         },
         "intigriti": {

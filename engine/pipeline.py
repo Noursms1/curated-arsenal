@@ -427,9 +427,14 @@ def plan(
         _rate_sentence(rate),
     ]
     if gate.get("required_headers"):
+        # Name and value, not just the name: what the run says it sends has to be
+        # what the tool actually sends, down to the value.
         sentences.append(
             "every request carries the header(s) this program requires: %s"
-            % ", ".join(sorted(gate["required_headers"]))
+            % ", ".join(
+                "%s: %s" % (name, value)
+                for name, value in sorted(gate["required_headers"].items())
+            )
         )
     if gate.get("safe_harbour") is False:
         sentences.append("the program records no safe harbour for testing it authorises")
