@@ -387,6 +387,19 @@ def test_the_card_does_not_read_certainty_as_an_unvalidated_claim():
     assert "finding-submittable" in script
 
 
+def test_the_pipeline_plan_has_its_own_render():
+    """The plan is meant to be read before anything runs: the limits, the gate
+    and the checks are on the page, not only in the JSON."""
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "static" / "js" /
+              "arsenal-client.js").read_text(encoding="utf-8")
+    assert "function pipelineBlock(plan)" in script
+    assert "per host per minute" in script
+    assert "Program rules: " in script
+    assert "data.pipeline && (data.pipeline.checks || data.pipeline.state)" in script
+
+
 def test_the_run_shows_the_callback_host_and_its_status():
     """An unproven callback is not a weakness, and a proven one is the only
     thing that proves blind injection: the page has to show which is which."""

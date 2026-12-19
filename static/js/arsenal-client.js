@@ -1591,6 +1591,63 @@
         return wrap;
     }
 
+    /* The pipeline plan: what would run, under which limits, and what the
+     * program's own rules say about it - before anything is sent. */
+    function pipelineBlock(plan) {
+        const data = plan || {};
+        const wrap = el("div", "pipeline");
+        const state = String(data.state || "");
+        wrap.appendChild(el("p", "pipeline-head " + (state === "refused" ? "is-caution" : ""),
+            data.sentence || "No plan."));
+        const limits = data.limits || {};
+        if (state === "ready") {
+            wrap.appendChild(el("p", "pipeline-limits",
+                "At most " + (limits.max_checks || 0) + " checks · " + (limits.workers || 1) +
+                " at a time · " + (limits.check_timeout_seconds || 0) + "s each · " +
+                (limits.per_host_per_minute || 0) + " per host per minute"));
+        }
+        const gate = data.gate || {};
+        if (gate.status) {
+            wrap.appendChild(el("p", "pipeline-gate is-" + gate.status,
+                "Program rules: " + gate.status +
+                (gate.quote ? " - \"" + gate.quote + "\"" : "") +
+                (gate.section ? " (" + gate.section + ")" : "")));
+        }
+        const checks = data.checks || [];
+        if (checks.length) {
+            const table = el("table", "plan-table");
+            const head = el("tr", null);
+            ["#", "tool", "endpoint", "parameter", "check", "callback"].forEach(function (label) {
+                head.appendChild(el("th", null, label));
+            });
+            table.appendChild(head);
+            checks.forEach(function (check, index) {
+                const row = el("tr", "pipeline-row");
+                row.appendChild(el("td", "plan-rank", index + 1));
+                row.appendChild(el("td", "plan-tool", check.tool_name || check.tool_id || ""));
+                row.appendChild(el("td", "plan-endpoint",
+                    (check.method || "GET") + " " + (check.endpoint || "")));
+                row.appendChild(el("td", "plan-parameter", check.parameter || "(no parameter)"));
+                row.appendChild(el("td", "plan-check", check.check || ""));
+                row.appendChild(el("td", "plan-check", check.blind ? "blind: proved by callback" : ""));
+                table.appendChild(row);
+            });
+            wrap.appendChild(table);
+        }
+        const skipped = data.skipped || [];
+        if (skipped.length) {
+            wrap.appendChild(el("p", "plan-note",
+                skipped.length + " check(s) were left out: " +
+                skipped.map(function (item) { return (item.tool_id || "") + " - " + item.why_not; })
+                    .join("; ")));
+        }
+        if (data.over_cap) {
+            wrap.appendChild(el("p", "plan-note",
+                data.over_cap + " more were over this run's cap and were not planned."));
+        }
+        return wrap;
+    }
+
     /* Callbacks: the host the engine handed out, and what became of it. A
      * reader needs to see which checks claimed a callback and whether one came
      * back, because an unproven callback is not a weakness. */
@@ -1862,6 +1919,11 @@
             container.appendChild(block);
         } else if (data.no_findings_line) {
             container.appendChild(findingsList([], data.no_findings_line));
+        }
+
+        /* 1a. the pipeline plan, before anything it describes has run */
+        if (data.pipeline && (data.pipeline.checks || data.pipeline.state)) {
+            container.appendChild(pipelineBlock(data.pipeline));
         }
 
         /* 1b. the run's callbacks, when the engine handed a host out */
