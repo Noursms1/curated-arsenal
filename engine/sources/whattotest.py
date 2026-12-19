@@ -92,7 +92,7 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "limit": "a method the edge rejects tells you about the edge, not the app",
     },
     "cors": {
-        "ids": (("websecscanner", None),),
+        "ids": (("cors_misconfig_probe", None), ("websecscanner", None)),
         "why": "CORS is decided by the application's response headers, which come through the edge",
         "can_say": "which origins a response allows, plus the methods and headers it advertises",
         "limit": "a permissive origin on an edge-cached response is still the application's policy",
