@@ -27,17 +27,21 @@ def test_parse_cdx_of_a_body_that_is_not_json_is_empty_not_an_error():
 
 
 def test_discover_reports_what_it_asked_and_what_it_got():
-    seen = {}
+    seen = []
 
     def fetch(url, timeout):
-        seen["url"] = url
-        return _cdx("https://api.example.com/v1/users?id=1"), None
+        seen.append(url)
+        if "web.archive.org" in url:
+            return _cdx("https://api.example.com/v1/users?id=1"), None
+        return "{}", None
 
     result = archive.discover("api.example.com", fetch=fetch)
     assert result["state"] == states.ANSWERED
     assert result["count"] == 1
-    assert "url=api.example.com/*" in seen["url"]
+    assert any("url=api.example.com/*" in url for url in seen)
     assert "Wayback" in result["sentence"]
+    # Every provider was asked, not just the first one that answered.
+    assert len(seen) == len(archive.PROVIDERS)
 
 
 def test_discover_says_when_the_archive_holds_nothing():
@@ -122,7 +126,7 @@ def test_an_archived_url_becomes_a_plan_entry_the_map_can_route():
     assert entry["tool_id"]
 
 
-def test_common_crawl_is_tried_when_wayback_is_down():
+def test_one_archive_down_does_not_erase_the_others():
     """One index being offline is a fact about that service, not about the target."""
     calls = []
 
@@ -132,6 +136,10 @@ def test_common_crawl_is_tried_when_wayback_is_down():
             return "", "the archive answered 503"
         if url.endswith("collinfo.json"):
             return json.dumps([{"id": "CC-MAIN-2026-51"}, {"id": "CC-MAIN-2026-47"}]), None
+        if "urlscan.io" in url:
+            return json.dumps({"results": [{"page": {"url": "https://api.example.com/v2/live"}}]}), None
+        if "alienvault" in url:
+            return "", "the archive answered 500"
         return "\n".join([
             json.dumps({"url": "https://api.example.com/v2/search?q=1", "status": "200"}),
             json.dumps({"url": "https://api.example.com/v2/items", "status": "200"}),
@@ -139,11 +147,44 @@ def test_common_crawl_is_tried_when_wayback_is_down():
 
     result = archive.discover("api.example.com", fetch=fetch)
     assert result["state"] == states.ANSWERED
-    assert result["source"] == "commoncrawl"
-    assert result["count"] == 2
-    assert [item["id"] for item in result["providers"]] == ["wayback_cdx", "commoncrawl"]
+    assert result["source"] == "commoncrawl,urlscan"
+    assert result["count"] == 3
+    assert [item["id"] for item in result["providers"]] == [
+        "wayback_cdx", "commoncrawl", "urlscan", "otx"]
     assert any("CC-MAIN-2026-51-index" in url for url in calls)
-    assert "Common Crawl" in result["sentence"]
+    assert "Common Crawl (2)" in result["sentence"]
+    assert "urlscan.io (1)" in result["sentence"]
+    failed = {item["id"] for item in result["providers"]
+              if item["state"] == states.COULD_NOT_ASK}
+    assert failed == {"wayback_cdx", "otx"}
+
+
+def test_the_same_url_from_two_providers_is_one_entry():
+    def fetch(url, timeout):
+        if "web.archive.org" in url:
+            return _cdx("https://api.example.com/a", "https://api.example.com/b"), None
+        if "urlscan.io" in url:
+            return json.dumps({"results": [{"page": {"url": "https://api.example.com/a"}}]}), None
+        return "{}", None
+
+    result = archive.discover("api.example.com", fetch=fetch)
+    assert result["urls"] == ["https://api.example.com/a", "https://api.example.com/b"]
+
+
+def test_parse_urlscan_reads_the_page_url_and_skips_rows_without_one():
+    body = json.dumps({"results": [
+        {"page": {"url": "https://api.example.com/x"}},
+        {"page": {}},
+        {"task": {"url": "https://api.example.com/y"}},
+    ]})
+    assert archive.parse_urlscan(body) == ["https://api.example.com/x"]
+    assert archive.parse_urlscan("<html>") == []
+
+
+def test_parse_otx_reads_the_url_list():
+    body = json.dumps({"url_list": [{"url": "https://api.example.com/p?id=1"}]})
+    assert archive.parse_otx(body) == ["https://api.example.com/p?id=1"]
+    assert archive.parse_otx("") == []
 
 
 def test_both_archives_down_says_so_rather_than_nothing_found():
@@ -160,3 +201,33 @@ def test_both_archives_down_says_so_rather_than_nothing_found():
 def test_common_crawl_lines_that_are_not_records_are_ignored():
     body = "not json\n" + json.dumps({"url": "https://api.example.com/a"}) + "\n{oops"
     assert archive.parse_cc_jsonl(body) == ["https://api.example.com/a"]
+
+
+def test_a_template_string_in_the_index_is_not_a_path():
+    """An index records what the page's script left behind; that is not a route."""
+    urls = [
+        "https://api.example.com/'+link",
+        "https://api.example.com/*",
+        "https://api.example.com/v1/users?id=1",
+    ]
+    found = archive.entries(urls, "api.example.com")
+    assert [item["value"] for item in found] == ["https://api.example.com/v1/users?id=1"]
+
+
+def test_urlscan_falls_back_to_the_scans_own_requests():
+    """A search lists the page scanned, not the paths it requested on this host."""
+
+    def fetch(url, timeout):
+        if url.startswith("https://urlscan.io/api/v1/search/"):
+            return json.dumps({"results": [
+                {"_id": "scan-1", "page": {"url": "https://somewhere-else.test/"}}]}), None
+        if "scan-1" in url:
+            return json.dumps({"data": {"requests": [
+                {"request": {"request": {"url": "https://api.example.com/v2/items?id=7"}}},
+                {"request": {"request": {"url": "https://other.test/x"}}},
+            ]}}), None
+        return "{}", None
+
+    result = archive._urlscan("api.example.com", 5, 200, fetch)
+    assert result["state"] == states.ANSWERED
+    assert result["urls"] == ["https://api.example.com/v2/items?id=7"]

@@ -12,8 +12,10 @@ so every entry is marked referenced and unchecked, and the run's own route check
 decides whether it answers today. A URL the archive has but the site no longer
 serves is not a finding; it is a path worth one look, and the plan says which.
 
-The archive is asked only when endpoint extraction came back with nothing, so a
-site that serves its own links is never slowed down by this.
+The archives are asked only when endpoint extraction came back with nothing, so a
+site that serves its own links is never slowed down by this. They are asked as
+peers rather than in a chain: one service being down is a fact about that
+service, not about the target, and the four below fail on different days.
 """
 from __future__ import annotations
 
@@ -27,6 +29,14 @@ STEP = "endpoints"
 SOURCE_ID = "wayback_cdx"
 SOURCE_LABEL = "Wayback Machine index"
 CDX_ENDPOINT = "https://web.archive.org/cdx/search/cdx"
+URLSCAN_ENDPOINT = "https://urlscan.io/api/v1/search/?q=domain%%3A%s&size=%d"
+URLSCAN_RESULT = "https://urlscan.io/api/v1/result/%s/"
+# A search returns the pages a scan was pointed at, not the requests it made. The
+# requests to this host are in the scan's own result, so the first few scans are
+# opened for them - bounded, because each result is a large document.
+URLSCAN_SCAN_LOOKUPS = 5
+OTX_ENDPOINT = ("https://otx.alienvault.com/api/v1/indicators/hostname/%s/url_list"
+                "?limit=%d&page=1")
 CC_COLLINFO = "https://index.commoncrawl.org/collinfo.json"
 CC_INDEX_TEMPLATE = "https://index.commoncrawl.org/%s-index?url=%s/*&output=json&limit=%d"
 MAX_URLS = 200
@@ -85,6 +95,88 @@ def parse_cc_jsonl(body: str) -> List[str]:
             value = str(row.get("url") or "").strip()
             if value:
                 urls.append(value)
+    return urls
+
+
+def parse_urlscan(body: str) -> List[str]:
+    """The page URLs in a urlscan.io search answer.
+
+    urlscan records the URL a scan was pointed at, so it holds live paths rather
+    than historical ones. A scan of the apex contributes its own page URL, which
+    is not a surface, so only distinct paths survive downstream.
+    """
+    try:
+        payload = json.loads((body or "").strip() or "{}")
+    except ValueError:
+        return []
+    if not isinstance(payload, dict):
+        return []
+    urls: List[str] = []
+    for row in payload.get("results") or []:
+        if not isinstance(row, dict):
+            continue
+        page = row.get("page") if isinstance(row.get("page"), dict) else {}
+        value = str(page.get("url") or row.get("url") or "").strip()
+        if value:
+            urls.append(value)
+    return urls
+
+
+def parse_urlscan_scans(body: str) -> List[str]:
+    """The scan ids in a urlscan.io search answer, for looking up their requests."""
+    try:
+        payload = json.loads((body or "").strip() or "{}")
+    except ValueError:
+        return []
+    if not isinstance(payload, dict):
+        return []
+    ids: List[str] = []
+    for row in payload.get("results") or []:
+        if not isinstance(row, dict):
+            continue
+        uuid = str(row.get("_id") or row.get("uuid") or "").strip()
+        if uuid:
+            ids.append(uuid)
+    return ids
+
+
+def parse_urlscan_requests(body: str, host: str) -> List[str]:
+    """The URLs a recorded scan requested from this host."""
+    host = (host or "").strip().lower()
+    try:
+        payload = json.loads((body or "").strip() or "{}")
+    except ValueError:
+        return []
+    data = payload.get("data") if isinstance(payload, dict) else None
+    rows = (data or {}).get("requests") if isinstance(data, dict) else None
+    urls: List[str] = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        request = row.get("request") or {}
+        request = request.get("request") if isinstance(request, dict) else {}
+        value = str((request or {}).get("url") or "").strip()
+        if not value:
+            continue
+        if host and (urlsplit(value).hostname or "").lower() != host:
+            continue
+        urls.append(value)
+    return urls
+
+
+def parse_otx(body: str) -> List[str]:
+    """The URLs in an AlienVault OTX hostname url_list answer."""
+    try:
+        payload = json.loads((body or "").strip() or "{}")
+    except ValueError:
+        return []
+    if not isinstance(payload, dict):
+        return []
+    urls: List[str] = []
+    for row in payload.get("url_list") or []:
+        value = str(row.get("url") if isinstance(row, dict) else row or "").strip()
+        if value:
+            urls.append(value)
     return urls
 
 
@@ -159,6 +251,91 @@ def _common_crawl(host: str, timeout: float, limit: int, fetch: Any) -> Dict[str
     }
 
 
+def _urlscan(host: str, timeout: float, limit: int, fetch: Any) -> Dict[str, Any]:
+    body, problem = fetch(URLSCAN_ENDPOINT % (host, max(1, int(limit))), timeout)
+    if problem:
+        return {"id": "urlscan", "state": states.COULD_NOT_ASK, "count": 0, "urls": [],
+                "detail": problem}
+    urls = [value for value in parse_urlscan(body)
+            if (urlsplit(value).hostname or "").lower() == host]
+    detail = ""
+    if not urls:
+        # The search lists the pages a scan was pointed at, which for an API host
+        # is usually somewhere else. The paths on this host are in the scans' own
+        # request lists, so the first few are opened for them.
+        for uuid in parse_urlscan_scans(body)[:URLSCAN_SCAN_LOOKUPS]:
+            record, missed = fetch(URLSCAN_RESULT % uuid, timeout)
+            if missed:
+                detail = detail or "a scan result could not be read: %s" % missed
+                continue
+            urls.extend(parse_urlscan_requests(record, host))
+            if len(urls) >= max(1, int(limit)):
+                break
+    urls = list(dict.fromkeys(urls))
+    if not urls:
+        return {"id": "urlscan", "state": states.EMPTY, "count": 0, "urls": [],
+                "detail": detail or "no recorded scan requested a path on this host"}
+    return {"id": "urlscan", "state": states.ANSWERED, "count": len(urls), "urls": urls,
+            "detail": detail}
+
+
+def _otx(host: str, timeout: float, limit: int, fetch: Any) -> Dict[str, Any]:
+    body, problem = fetch(OTX_ENDPOINT % (host, max(1, int(limit))), timeout)
+    if problem:
+        return {"id": "otx", "state": states.COULD_NOT_ASK, "count": 0, "urls": [],
+                "detail": problem}
+    urls = parse_otx(body)
+    return {
+        "id": "otx",
+        "state": states.ANSWERED if urls else states.EMPTY,
+        "count": len(urls),
+        "urls": urls,
+        "detail": "" if urls else "the pulse list holds no URL for this host",
+    }
+
+
+# Asked together, in this order, and each one's answer is kept: a provider that
+# is down says nothing about the host, so the others still answer for it.
+PROVIDERS: Tuple[Tuple[str, str, Any], ...] = (
+    ("Wayback Machine", "wayback_cdx", _wayback),
+    ("Common Crawl", "commoncrawl", _common_crawl),
+    ("urlscan.io", "urlscan", _urlscan),
+    ("AlienVault OTX", "otx", _otx),
+)
+
+
+def _ask_all(host: str, timeout: float, limit: int, fetch: Any) -> List[Dict[str, Any]]:
+    """Every provider asked at once, each answer kept in PROVIDERS order."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(provider: Any) -> Dict[str, Any]:
+        name, source_id, function = provider
+        try:
+            result = function(host, timeout, limit, fetch)
+        except Exception as exc:  # noqa: BLE001 - one provider must not sink the rest
+            result = {"id": source_id, "state": states.COULD_NOT_ASK, "count": 0,
+                      "urls": [], "detail": "%s: %s" % (type(exc).__name__, exc)}
+        result["name"] = name
+        return result
+
+    with ThreadPoolExecutor(max_workers=len(PROVIDERS)) as pool:
+        return list(pool.map(one, PROVIDERS))
+
+
+def _union(results: Sequence[Dict[str, Any]]) -> List[str]:
+    """Every URL the answering providers recorded, once, in provider order."""
+    seen = set()
+    urls: List[str] = []
+    for result in results:
+        for value in result.get("urls") or []:
+            key = str(value).strip().rstrip("/")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            urls.append(str(value).strip())
+    return urls
+
+
 def discover(
     host: str,
     *,
@@ -166,13 +343,14 @@ def discover(
     limit: int = MAX_URLS,
     fetch: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """Archived URLs for this host, from the first index that can answer.
+    """Every URL the archives recorded for this host, from all of them at once.
 
-    Two indexes are tried in order, because one of them being down is a fact
-    about that service, not about the target: the Wayback Machine's CDX index,
-    then Common Crawl's. The first that returns URLs ends the search, and every
-    provider that was asked is named in `providers` with what it said, so a run
-    that finds nothing can say which sources it could not reach.
+    The four providers are peers, not a chain: one of them being down is a fact
+    about that service, and the others still answer for the host. Every provider
+    is named in `providers` with what it said, so a run that finds nothing can
+    say which sources it could not reach rather than implying the surface is
+    empty. `source` names the providers that answered, and the URLs are the
+    union of theirs, deduped in provider order.
 
     `fetch` exists so a test can answer without the network; it takes (url,
     timeout) and returns (body, problem).
@@ -189,25 +367,26 @@ def discover(
             "sentence": "No host was named, so no archive was asked.",
         }
 
-    providers: List[Dict[str, Any]] = []
-    for name, provider in (("Wayback Machine", _wayback), ("Common Crawl", _common_crawl)):
-        result = provider(host, timeout, limit, fetcher)
-        result["name"] = name
-        providers.append(result)
-        if result.get("urls"):
-            return {
-                "state": states.ANSWERED,
-                "count": result["count"],
-                "urls": result["urls"],
-                "source": result["id"],
-                "providers": providers,
-                "sentence": (
-                    "%d URL(s) for %s are recorded in %s. They are archived records, not "
-                    "live routes: each one is planned as a path worth asking about, and the "
-                    "run's own check says whether it answers today."
-                    % (result["count"], host, name)
-                ),
-            }
+    providers = _ask_all(host, timeout, limit, fetcher)
+    answering = [item for item in providers if item.get("urls")]
+    urls = _union(answering)
+    if urls:
+        names = ", ".join(
+            "%s (%d)" % (item["name"], item["count"]) for item in answering
+        )
+        return {
+            "state": states.ANSWERED,
+            "count": len(urls),
+            "urls": urls,
+            "source": ",".join(str(item["id"]) for item in answering),
+            "providers": providers,
+            "sentence": (
+                "%d URL(s) for %s are recorded across %s. They are archived records, not "
+                "live routes: each one is planned as a path worth asking about, and the "
+                "run's own check says whether it answers today."
+                % (len(urls), host, names)
+            ),
+        }
 
     if all(item["state"] == states.COULD_NOT_ASK for item in providers):
         state = states.COULD_NOT_ASK
@@ -230,6 +409,17 @@ def discover(
         "providers": providers,
         "sentence": sentence,
     }
+
+
+_NOT_A_PATH = set(" *'\"\t\r\n{}<>|\\^`")
+
+
+def _is_path(parts: Any) -> bool:
+    """Whether a recorded URL is a path something could have served."""
+    path = str(getattr(parts, "path", "") or "")
+    if not path or path == "/":
+        return True
+    return not any(character in _NOT_A_PATH for character in path)
 
 
 def _kind(value: str) -> str:
@@ -256,6 +446,12 @@ def entries(urls: Iterable[str], host: str) -> List[Dict[str, Any]]:
             continue
         parts = urlsplit(value)
         if (parts.hostname or "").lower() != host:
+            continue
+        # An index also records strings a page's own script or template left
+        # behind - "https://host/*", "https://host/'+link". Those are not paths
+        # anything served, so asking for them would be a request made up from a
+        # broken record.
+        if not _is_path(parts):
             continue
         key = value.rstrip("/")
         if key in seen:
