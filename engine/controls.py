@@ -57,6 +57,11 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "introspection is answered with the schema it asks for",
     },
+    "cors_misconfig_probe": {
+        "path": "/cors-echo",
+        "expect": "found",
+        "why": "the response reflects whatever Origin it is sent and allows credentials",
+    },
     "ssrf_fetch_probe": {
         "path": "/fetch?url=http://127.0.0.1/",
         "expect": "found",
@@ -115,6 +120,10 @@ class _Handler(BaseHTTPRequestHandler):
             body = BODIES["/reflect"](value)
         elif parts.path == "/clean":
             body = BODIES["/clean"](value)
+        elif parts.path == "/cors-echo":
+            body = "<html><body>api</body></html>"
+        elif parts.path == "/cors-safe":
+            body = "<html><body>api</body></html>"
         elif parts.path == "/noheaders":
             body = "<html><body>no security headers here</body></html>"
         elif parts.path == "/headers":
@@ -197,6 +206,11 @@ class _Handler(BaseHTTPRequestHandler):
                 ("Permissions-Policy", "geolocation=()"),
             ):
                 self.send_header(name, header_value)
+        if parts.path == "/cors-echo":
+            self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin") or "*")
+            self.send_header("Access-Control-Allow-Credentials", "true")
+        if parts.path == "/cors-safe":
+            self.send_header("Access-Control-Allow-Origin", "https://www.example.test")
         if parts.path == "/cookie-bare":
             self.send_header("Set-Cookie", "session=abc123; Path=/")
         if parts.path == "/cookie-ok":
