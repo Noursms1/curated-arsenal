@@ -586,6 +586,17 @@
                 const check = ok("Key accepted" + (label ? " as " + label : "") + ".");
                 writeCheck(KEY_STATE, check);
                 paint(keyStatus, check);
+                /* Other boxes on the page read the same key from this tab, and
+                 * one of them may have been refused a moment ago. Telling them
+                 * the key has arrived is what clears a message that is now a
+                 * lie: the session box was blaming a key that is now saved. */
+                try {
+                    window.dispatchEvent(
+                        new CustomEvent("arsenal:key-saved", { detail: { label: label } })
+                    );
+                } catch (error) {
+                    /* an old browser without CustomEvent is not a reason to fail */
+                }
                 return;
             }
             clearKey();

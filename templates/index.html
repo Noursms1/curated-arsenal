@@ -502,6 +502,11 @@
         async function loadSessions() {
             const mount = document.getElementById('sessionList');
             if (!mount) { return; }
+            if (!arsenal.hasKey()) {
+                sessionStatus("No Arsenal key in this tab yet. Save it in the settings panel " +
+                    "on this page and the sessions load by themselves.", true);
+                return;
+            }
             try {
                 const res = await arsenal.fetch("/api/sessions");
                 if (!res.ok) {
@@ -534,6 +539,11 @@
             }
             if (!owned) {
                 sessionStatus("A session is only for an account you own.", true);
+                return;
+            }
+            if (!arsenal.hasKey()) {
+                sessionStatus("No Arsenal key in this tab yet. Save it in the settings panel " +
+                    "on this page, then save the session.", true);
                 return;
             }
             button.disabled = true;
@@ -583,6 +593,18 @@
         }
 
         window.addEventListener('load', function () {
+            if (document.getElementById('sessionList')) { loadSessions(); }
+        });
+
+        /* The key is saved in the panel above, and this box reads the same tab
+         * storage. When it arrives, a refusal that named the key is stale, so it
+         * is cleared rather than left on screen contradicting the panel. */
+        window.addEventListener('arsenal:key-saved', function () {
+            const status = document.getElementById('sessionStatus');
+            if (status && /key/i.test(status.textContent || "")) {
+                status.textContent = "";
+                status.className = "session-status";
+            }
             if (document.getElementById('sessionList')) { loadSessions(); }
         });
 
