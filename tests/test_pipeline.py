@@ -45,6 +45,18 @@ def _report(entries):
     }
 
 
+REAL_TOOL_SHAPE = pipeline.tool_shape
+
+
+@pytest.fixture(autouse=True)
+def _permissive_tool_shape(monkeypatch):
+    """These tests are about the cap, the rate and the counts, not the write policy."""
+    monkeypatch.setattr(
+        pipeline, "tool_shape",
+        lambda tool_id, script_for=None: {"writes": False, "counts": True, "reason": None},
+    )
+
+
 def _entry(tool_id="xss_stored", endpoint="/search", parameter="q", method="GET"):
     return {
         "tool_id": tool_id,
@@ -67,7 +79,7 @@ def _profile(state="forbidden", quote="Automated scanning is not permitted."):
 
 
 def test_a_profile_that_forbids_automation_refuses_in_its_own_words():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS)
+    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
     assert planned["state"] == "refused"
     assert planned["reason"] == "program_forbidden"
     # The profile's sentence, not a paraphrase of it.
@@ -92,7 +104,7 @@ def test_the_plan_shows_the_cap_the_workers_and_the_timeout_before_it_runs():
 
 def test_the_cap_is_counted_and_the_overage_is_named():
     entries = [_entry(endpoint="/p%d" % index, parameter="q") for index in range(5)]
-    planned = pipeline.plan(_report(entries), TOOLS, max_checks=2, contracts=CONTRACTS)
+    planned = pipeline.plan(_report(entries), TOOLS, max_checks=2, contracts=CONTRACTS, detection_only=False)
     assert planned["planned"] == 2
     assert planned["over_cap"] == 3
     assert "over this run's cap of 2" in planned["sentence"]
@@ -111,7 +123,7 @@ def test_a_check_the_contracts_cannot_fill_is_skipped_with_its_reason():
 
 
 def test_a_tool_that_left_the_catalogue_is_skipped_not_run():
-    planned = pipeline.plan(_report([_entry(tool_id="retired_tool")]), TOOLS, contracts=CONTRACTS)
+    planned = pipeline.plan(_report([_entry(tool_id="retired_tool")]), TOOLS, contracts=CONTRACTS, detection_only=False)
     assert planned["skipped"][0]["why_not"] == "the tool the map names is not in the live catalogue"
 
 
@@ -157,7 +169,7 @@ def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
 
 
 def test_a_check_whose_script_is_missing_is_not_checked_not_clean():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS)
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
     outcome = pipeline.run(
         planned, target="app.example",
         runner_fn=lambda *a, **k: pytest.fail("a missing script must not be run"),
@@ -193,7 +205,7 @@ def test_checks_against_one_host_are_spaced_by_the_rate():
 
 
 def test_a_refused_plan_runs_nothing():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS)
+    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
     outcome = pipeline.run(
         planned, runner_fn=lambda *a, **k: pytest.fail("a refused plan must not run"),
         sleeper=lambda seconds: None,
@@ -226,7 +238,7 @@ def test_the_recon_route_returns_the_plan_before_it_runs(client, auth, monkeypat
 
 
 def test_a_tool_that_counts_says_so_and_the_run_sums_it():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS)
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
 
     def fake_runner(script, argv, timeout=None):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 4,
@@ -264,7 +276,7 @@ def test_a_connection_only_tool_counts_as_one_and_the_sentence_says_which():
 def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
     entries = [_entry(endpoint="/p%d" % index) for index in range(4)]
     planned = pipeline.plan(_report(entries), TOOLS, max_requests=5, workers=1,
-                            contracts=CONTRACTS)
+                            contracts=CONTRACTS, detection_only=False)
 
     def fake_runner(script, argv, timeout=None):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
@@ -284,7 +296,7 @@ def test_a_check_that_crosses_the_cap_is_named_with_what_it_sent():
     """A running check cannot be recalled, so the crossing is reported, not hidden."""
     entries = [_entry(endpoint="/p%d" % index) for index in range(2)]
     planned = pipeline.plan(_report(entries), TOOLS, max_requests=4, workers=1,
-                            contracts=CONTRACTS)
+                            contracts=CONTRACTS, detection_only=False)
 
     def fake_runner(script, argv, timeout=None):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
@@ -336,7 +348,7 @@ def test_only_one_unmeasured_check_is_in_flight_at_a_time():
 
     entries = [_entry(endpoint="/p%d" % index) for index in range(4)]
     planned = pipeline.plan(_report(entries), TOOLS, max_requests=8, workers=4,
-                            contracts=CONTRACTS)
+                            contracts=CONTRACTS, detection_only=False)
     overlap = {"now": 0, "most": 0}
     lock = threading.Lock()
 

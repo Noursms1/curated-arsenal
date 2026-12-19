@@ -71,6 +71,24 @@ MAX_EXCERPT = 1500
 # list, as a string or as a bare object. That is a diagnostic, not a finding: a
 # run that reports a finding for its own network error is a false positive of
 # the worst kind, because the reader cannot tell it from a real one.
+# A check that could not assess its own target is a diagnostic even when it
+# carries a severity: "POST requests failed; cannot assess token validation" is
+# the tool saying it has no answer, not a vulnerability it found. Narrower than
+# FAILURE_MARKERS on purpose - "error message detected" is a real SQL-injection
+# finding and this must not swallow it.
+NOT_ASSESSED_MARKERS = (
+    "cannot assess",
+    "could not assess",
+    "could not be assessed",
+    "unable to assess",
+    "could not be tested",
+    "not tested",
+    "unable to test",
+    "requests failed",
+    "request failed",
+)
+
+
 FAILURE_MARKERS = (
     "error:",
     "error ",
@@ -102,6 +120,14 @@ def looks_like_failure(text: Any) -> bool:
     if not lowered:
         return False
     return any(marker in lowered for marker in FAILURE_MARKERS)
+
+
+def looks_not_assessed(text: Any) -> bool:
+    """Whether a line says the check could not reach an answer at all."""
+    lowered = str(text or "").strip().lower()
+    if not lowered:
+        return False
+    return any(marker in lowered for marker in NOT_ASSESSED_MARKERS)
 
 
 def diagnostics_from_tool_output(parsed: Any) -> List[Dict[str, str]]:
@@ -527,6 +553,8 @@ def from_tool_output(tool: Dict[str, Any], target: str,
             entries.extend(item for item in value if isinstance(item, dict))
     found: List[Dict[str, Any]] = []
     for entry in entries:
+        if looks_not_assessed(_first(entry, _TITLE_KEYS) or _first(entry, _DETAIL_KEYS)):
+            continue
         if entry.get("fingerprint") or entry.get("report") or entry.get("sources"):
             found.append(adopt(entry, tool_ref, target, asset, seen_at))
             continue

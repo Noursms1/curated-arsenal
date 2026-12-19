@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
@@ -311,6 +312,8 @@ def plan(
     per_host_per_minute: Optional[int] = None,
     max_requests: int = DEFAULT_MAX_REQUESTS,
     contracts: Optional[Dict[str, Any]] = None,
+    detection_only: bool = True,
+    script_for: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """What the pipeline would run, and why, before it runs anything.
 
@@ -399,6 +402,41 @@ def plan(
                     "endpoint": endpoint,
                     "parameter": parameter,
                     "why_not": "the tool the map names is not in the live catalogue",
+                }
+            )
+            continue
+        shape = tool_shape(tool_id, script_for)
+        if detection_only and shape["writes"] is not False:
+            # A run that says detection and proof only never sends a request that
+            # writes. The map can route anything; this is what refuses it before
+            # the run, not after 97 POSTs have already gone out.
+            result["skipped"].append(
+                {
+                    "tool_id": tool_id,
+                    "endpoint": endpoint,
+                    "parameter": parameter,
+                    "why_not": (
+                        "%s can send POST, PUT, PATCH or DELETE, and this run is detection and "
+                        "proof only" % (tool.get("name") or tool_id)
+                        if shape["writes"] else
+                        "it could not be established that %s never writes to the target, and this "
+                        "run is detection and proof only" % (tool.get("name") or tool_id)
+                    ),
+                }
+            )
+            continue
+        if request_cap and shape["counts"] is not True:
+            # A capped run has to know what a check costs before it starts it. A
+            # tool that does not report its own request count cannot be paid for.
+            result["skipped"].append(
+                {
+                    "tool_id": tool_id,
+                    "endpoint": endpoint,
+                    "parameter": parameter,
+                    "why_not": (
+                        "%s does not report how many requests it sends, so this run cannot know "
+                        "what it costs and does not plan it" % (tool.get("name") or tool_id)
+                    ),
                 }
             )
             continue
@@ -762,6 +800,50 @@ def run(
         "results": results,
         "duration_ms": int((time.monotonic() - started) * 1000),
     }
+
+
+WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+_WRITE_CALL = re.compile(
+    r"\.\s*(post|put|patch|delete)\s*\(|method\s*=\s*[\"'](POST|PUT|PATCH|DELETE)[\"']",
+    re.IGNORECASE,
+)
+_COUNTS_REQUESTS = "count_requests("
+_SHAPE_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
+def tool_shape(tool_id: str, script_for: Optional[Any] = None) -> Dict[str, Any]:
+    """What a tool can send, and whether it reports how much it sent.
+
+    Neither fact is in the contract, so both are read from the tool's own source:
+    a call to post/put/patch/delete, or a method literal, means it can write to
+    the target; a call to count_requests means its output says how many requests
+    it made. A tool whose source cannot be read is unknown on both, and a strict
+    plan refuses an unknown rather than guessing.
+    """
+    cached = _SHAPE_CACHE.get(tool_id)
+    if cached is not None:
+        return cached
+    path = (script_for(tool_id) if script_for else None) or _script_path(tool_id)
+    shape: Dict[str, Any] = {"writes": None, "counts": None, "reason": None}
+    if not path:
+        # No script, no traffic: a tool that is not on this deployment cannot run
+        # at all, and the run says so when it tries. Judging its shape here would
+        # refuse a check for a reason that is not about what it sends.
+        shape.update(writes=False, counts=True,
+                     reason="its script is not on this deployment, so it cannot run")
+        _SHAPE_CACHE[tool_id] = shape
+        return shape
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            source = handle.read()
+    except OSError as exc:
+        shape["reason"] = "its script could not be read (%s)" % type(exc).__name__
+        _SHAPE_CACHE[tool_id] = shape
+        return shape
+    shape["writes"] = bool(_WRITE_CALL.search(source))
+    shape["counts"] = _COUNTS_REQUESTS in source
+    _SHAPE_CACHE[tool_id] = shape
+    return shape
 
 
 def _script_path(tool_id: str) -> Optional[str]:
