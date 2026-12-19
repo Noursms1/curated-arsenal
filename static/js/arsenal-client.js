@@ -842,7 +842,12 @@
                         (programs.length === 1 ? " program" : " programs") +
                         " available: " +
                         shown +
-                        (programs.length > 6 ? ", ..." : "")
+                        (programs.length > 6 ? ", ..." : "") +
+                        (result.truncated
+                            ? " - the list stops at " +
+                              programs.length +
+                              ", and there are more than this"
+                            : "")
                 )
             );
         };

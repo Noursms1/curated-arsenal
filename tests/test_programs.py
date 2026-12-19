@@ -340,3 +340,45 @@ def test_a_200_with_no_program_record_names_the_response_keys(monkeypatch):
     assert detail["details_available"] is False
     assert detail["details_error"] == "empty_record"
     assert "data.id" in detail["details_response_keys"]
+
+
+def test_the_program_list_says_when_it_stopped_early(monkeypatch):
+    """A list that stops at the page cap is not the account's whole list.
+
+    Three pages of a hundred used to be the end of the list with nothing said,
+    so an account with more programs was shown three hundred and told that was
+    all of them. The cap is higher now and, more importantly, the result says
+    when it was the cap that ended the list rather than the last page.
+    """
+    from engine import hackerone_api
+
+    calls = []
+
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_get(url, *args, **kwargs):
+        page = kwargs.get("params", {}).get("page[number]", 1)
+        calls.append(page)
+        return Response(
+            200,
+            {
+                "data": [{"attributes": {"handle": "program-%d" % page, "name": "P%d" % page}}],
+                "links": {"next": "https://api.hackerone.com/v1/hackers/programs?page[number]=%d" % (page + 1)},
+            },
+        )
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    hackerone_api.CACHE.clear()
+    listed = hackerone_api.fetch_programs("user", "token")
+    assert listed["truncated"] is True
+    assert listed["pages_read"] == hackerone_api.MAX_PROGRAM_PAGES
+    assert listed["count"] == hackerone_api.MAX_PROGRAM_PAGES
+    assert len(calls) == hackerone_api.MAX_PROGRAM_PAGES

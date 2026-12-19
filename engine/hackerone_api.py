@@ -31,6 +31,11 @@ CACHE_SECONDS_ENV = "ARSENAL_HACKERONE_CACHE_SECONDS"
 DEFAULT_CACHE_SECONDS = 300
 MAX_CACHE_ENTRIES = 128
 MAX_PAGES = 3
+# The programs list is the one call that is a list of everything the account can
+# work on, so its cap is the one a person would notice: three pages of a hundred
+# is three hundred programs, and an account with more saw a list that stopped
+# without saying so. Scopes keep MAX_PAGES.
+MAX_PROGRAM_PAGES = 10
 PAGE_SIZE = 100
 TIMEOUT_SECONDS = 15
 
@@ -621,7 +626,10 @@ def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
     attribute_keys: set = set()
     top_keys: set = set()
     url = API_ROOT + PROGRAMS_PATH
-    for page in range(1, MAX_PAGES + 1):
+    pages_read = 0
+    truncated = False
+    for page in range(1, MAX_PROGRAM_PAGES + 1):
+        pages_read = page
         payload = _json(_get(url, username, token, {"page[number]": page, "page[size]": PAGE_SIZE}, timeout))
         top_keys.update(payload.keys())
         for item in payload.get("data", []) or []:
@@ -633,9 +641,15 @@ def fetch_programs(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
                 _remember_program_attributes(username, summary["handle"], attributes)
         if not (payload.get("links") or {}).get("next"):
             break
+    else:
+        # Every page the cap allows still pointed at another one: this is a
+        # stopped list, not the account's whole list, and it says so.
+        truncated = True
     result = {
         "programs": programs,
         "count": len(programs),
+        "pages_read": pages_read,
+        "truncated": truncated,
         "response_keys": sorted(top_keys),
         "attribute_keys": sorted(attribute_keys),
         "fetched_at": contract.isoformat(contract.utc_now()),
