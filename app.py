@@ -2502,6 +2502,7 @@ def api_sessions():
             "cookies": body.get("cookies") or {},
             "headers": body.get("headers") or {},
             "account_owned": bool(body.get("account_owned")),
+            "verified": body.get("verified"),
         })
     except sessions.SessionError as exc:
         raise _session_failure(exc)

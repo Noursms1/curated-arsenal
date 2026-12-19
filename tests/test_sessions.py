@@ -28,6 +28,10 @@ class _Store:
         self.doc = json.loads(json.dumps(doc))
 
 
+VERIFIED = {"authenticated": True, "url": "https://in-scope.test/account",
+            "status": 200, "marker": "My account"}
+
+
 def _store():
     return sessions.SessionStore(store=_Store(), key=b"k" * 32)
 
@@ -40,6 +44,7 @@ def _payload(**over):
         "cookies": {"session": "ZZTOPSECRET-9f3c1d7a44b8-never-leak"},
         "headers": {"Authorization": "Bearer ZZTOPSECRET-bearer-4d2e"},
         "account_owned": True,
+        "verified": dict(VERIFIED),
     }
     body.update(over)
     return body
@@ -350,6 +355,7 @@ def test_a_session_can_be_saved_listed_and_deleted_from_the_api(client, auth, mo
         "cookies": {"session": "ZZTOPSECRET-9f3c1d7a44b8-never-leak"},
         "headers": {"Authorization": "Bearer ZZTOPSECRET-bearer-4d2e"},
         "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
     }, headers=auth)
     assert saved.status_code == 200, saved.get_data(as_text=True)
     assert "ZZTOPSECRET" not in saved.get_data(as_text=True)
@@ -376,6 +382,7 @@ def test_saving_without_a_key_says_so_at_the_point_of_saving(client, auth, monke
     response = client.post("/api/sessions", json={
         "label": "acme test account", "program": PROGRAM, "host": SCOPE_HOST,
         "cookies": {"session": "abc"}, "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
     }, headers=auth)
     assert response.status_code == 503
     error = response.get_json()["error"]
@@ -546,6 +553,7 @@ def test_a_label_that_shares_a_word_with_a_header_value_survives_redaction():
         "cookies": {"session": "ZZTOPSECRET-9f3c1d7a44b8-never-leak"},
         "headers": {"X-Tenant": "acme"},
         "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
     })
     secrets = sessions.secrets_of(session)
     keep = sessions.keep_fields(session)
@@ -565,6 +573,7 @@ def test_the_same_case_through_a_whole_result():
     session = sessions.normalise({
         "label": "acme test account", "program": "acme-test", "host": "in-scope.test",
         "cookies": {}, "headers": {"X-Tenant": "acme"}, "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
     })
     result = {
         "session": {"label": "acme test account"},
@@ -585,6 +594,7 @@ def _save_one(client, auth, label="session key check"):
     saved = client.post("/api/sessions", json={
         "label": label, "program": PROGRAM, "host": SCOPE_HOST,
         "cookies": {"session": "abc123"}, "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
     }, headers=auth)
     assert saved.status_code == 200, saved.get_data(as_text=True)
     return label
@@ -641,7 +651,8 @@ def test_a_sealed_session_satisfies_the_guard():
     store = sessions.SessionStore(store=_MemoryStore(), key=b"0" * 32)
     store.save({"label": "agoda-test", "program": "agoda", "host": "agoda.com",
                 "cookies": {"agoda.user.03": "UserId=1"}, "headers": {},
-                "account_owned": True})
+                "account_owned": True,
+                "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200}})
     row = sessions.require_sealed(store, "agoda-test", program="agoda", host="agoda.com")
     assert row["label"] == "agoda-test"
 
@@ -651,7 +662,8 @@ def test_the_guard_refuses_a_session_for_another_program():
 
     store = sessions.SessionStore(store=_MemoryStore(), key=b"0" * 32)
     store.save({"label": "agoda-test", "program": "agoda", "host": "agoda.com",
-                "cookies": {"a": "b"}, "headers": {}, "account_owned": True})
+                "cookies": {"a": "b"}, "headers": {}, "account_owned": True,
+                "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200}})
     with pytest.raises(sessions.SessionRefused):
         sessions.require_sealed(store, "agoda-test", program="robinhood")
 
@@ -665,3 +677,31 @@ class _MemoryStore:
 
     def save_doc(self, doc):
         self.doc = doc
+
+
+def test_a_session_without_verification_is_refused_at_saving():
+    """Cookies coming back is not proof: a site hands them to an anonymous visitor."""
+    store = _store()
+    with pytest.raises(sessions.SessionError) as refused:
+        store.save(_payload(verified=None))
+    assert "proved it is authenticated" in str(refused.value)
+
+
+def test_a_verification_must_name_the_url_that_proved_it():
+    store = _store()
+    with pytest.raises(sessions.SessionError) as refused:
+        store.save(_payload(verified={"authenticated": True}))
+    assert "name the URL" in str(refused.value)
+
+
+def test_the_guard_refuses_a_row_stored_before_verification_existed():
+    """An older row, or one written around the gate, is still refused at use."""
+    store = _store()
+    store.save(_payload())
+    doc = store.store.doc
+    doc["sessions"]["acme test account"].pop("verified", None)
+    store.store.save_doc(doc)
+    with pytest.raises(sessions.SessionRefused) as refused:
+        sessions.require_sealed(store, "acme test account", program="acme-test",
+                                host="in-scope.test")
+    assert "unverified" in str(refused.value)

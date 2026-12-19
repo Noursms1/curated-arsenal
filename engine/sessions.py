@@ -201,6 +201,35 @@ def _pairs(raw: Any, field: str, name_re: re.Pattern, limit: int) -> Dict[str, s
     return out
 
 
+def _verified(block: Any) -> Dict[str, Any]:
+    """What proved the session is authenticated, or a refusal.
+
+    Cookies coming back is not proof: a site hands cookies to an anonymous
+    visitor. The proof is a URL only the account can see, and what it answered.
+    """
+    if not isinstance(block, dict) or block.get("authenticated") is not True:
+        raise SessionError(
+            "unverified_session",
+            "A session is stored only once a request proved it is authenticated. "
+            "Fetch a page only the account can see and record what it answered.",
+        )
+    url = str(block.get("url") or "").strip()
+    if not url:
+        raise SessionError(
+            "unverified_session",
+            "The verification must name the URL that was fetched, so the next reader "
+            "can repeat it.",
+        )
+    out: Dict[str, Any] = {"authenticated": True, "url": url}
+    status = block.get("status")
+    if isinstance(status, int):
+        out["status"] = status
+    marker = str(block.get("marker") or "").strip()
+    if marker:
+        out["marker"] = marker[:200]
+    return out
+
+
 def normalise(payload: Dict[str, Any]) -> Dict[str, Any]:
     """One session, checked, with the material kept separate from its labels."""
     if not isinstance(payload, dict):
@@ -246,6 +275,7 @@ def normalise(payload: Dict[str, Any]) -> Dict[str, Any]:
         "cookies": cookies,
         "headers": headers,
         "account_owned": True,
+        "verified": _verified(payload.get("verified")),
         "created_at": str(payload.get("created_at") or _now()),
     }
 
@@ -262,6 +292,7 @@ def metadata_of(session: Dict[str, Any]) -> Dict[str, Any]:
         "program": session.get("program"),
         "host": session.get("host"),
         "account_owned": bool(session.get("account_owned")),
+        "verified": session.get("verified"),
         "created_at": session.get("created_at"),
     }
 
@@ -356,6 +387,14 @@ def require_sealed(store: "SessionStore", label: str, *,
             "not_sealed",
             "No sealed session called %r exists yet. Capture the session before "
             "releasing the browser lease; a released lease takes the sign-in with it." % label,
+        )
+    verified = row.get("verified")
+    if not isinstance(verified, dict) or verified.get("authenticated") is not True:
+        raise SessionRefused(
+            "unverified_session",
+            "The session %r is stored but unverified: cookies coming back is not proof. "
+            "Fetch a page only the account can see and record what it answered before "
+            "this session is used." % label,
         )
     if program and row.get("program") not in (None, program):
         raise SessionRefused(
