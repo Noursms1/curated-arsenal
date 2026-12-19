@@ -29,7 +29,7 @@ def registry():
 
 # ------------------------------------------------------------------ the counts
 def test_the_catalogue_is_one_canonical_tool_per_job():
-    assert len(TOOLS) == 151, "an id is never deleted: 150 before, 151 after ssrf_fetch_probe"
+    assert len(TOOLS) == 152, "an id is never deleted: 150 before, 152 with the two probes"
     # 80 deprecated / 71 canonical: ipv6_http_scanner joined the aliases when the
     # audit merged it into ipv6_http_range_scanner, the certificate-transparency
     # finder and its family joined subenum1 once the live probe moved there
@@ -37,7 +37,7 @@ def test_the_catalogue_is_one_canonical_tool_per_job():
     # a difference the candidate has to produce rather than a host that never
     # resolves (data/reviews/ssrf_fetch_probe.md).
     assert len(DEPRECATED) == 80
-    assert len(CANONICAL) == 71
+    assert len(CANONICAL) == 72
     assert not [tool for tool in TOOLS if tool.get("merge_status") == "merge_candidate"]
 
 
@@ -106,8 +106,8 @@ def test_every_record_carries_the_fields_the_catalogue_promises():
 
 def test_the_stats_add_up(registry):
     stats = registry.stats()
-    assert stats["tool_count"] == 151
-    assert stats["canonical_count"] == 71
+    assert stats["tool_count"] == 152
+    assert stats["canonical_count"] == 72
     assert stats["deprecated_count"] == 80
     assert stats["canonical_count"] + stats["deprecated_count"] == stats["tool_count"]
 

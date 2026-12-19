@@ -145,6 +145,13 @@
       ],
       "stdin": ""
     },
+    "cors_misconfig_probe": {
+      "argv": [
+        "--url",
+        "{search}"
+      ],
+      "stdin": ""
+    },
     "crtsh": {
       "argv": [
         "example.com"

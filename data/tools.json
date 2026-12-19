@@ -5472,6 +5472,37 @@
       "version_order": 0
     },
     {
+      "id": "cors_misconfig_probe",
+      "name": "Cors Misconfig Probe",
+      "category": "General",
+      "description": "Asks whether a response hands an arbitrary origin access it should not have. One request per probe origin and one for a control origin the server should not trust; a finding needs a difference the control did not produce, and carries both exchanges as its proof pair.",
+      "language": "Python",
+      "file_path": "data/scripts/cors_misconfig_probe.py",
+      "review_path": "data/reviews/cors_misconfig_probe.md",
+      "usage": "python cors_misconfig_probe.py [args]",
+      "tags": [
+        "Auto-Added",
+        "Python"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 90,
+      "created_at": "2026-10-24",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "web_scanning",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "verification": {
+        "checked": "2026-12-19",
+        "evidence": "could not reach arsenal-probe.example",
+        "method": "scripts/verify_tools.py against a local target",
+        "status": "needs_network"
+      }
+    },
+    {
       "author": "NSMSO",
       "category": "Recon",
       "confidence_score": 88,

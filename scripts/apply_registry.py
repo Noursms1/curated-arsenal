@@ -54,6 +54,7 @@ GROUP_MAP = {
         "ipv6_http_range_scanner",
         "advanced_domain_scanner_v2", "advanced_scanner", "domain_scanner",
         "domain_scanner_v2", "websecscanner", "wprecon", "http_methods_tester",
+        "cors_misconfig_probe",
         "http_security_header_scanner", "cookie_security_analyzer", "bypass_403",
         "ipv6_http_scanner",
     ],

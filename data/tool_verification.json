@@ -299,6 +299,20 @@
   },
   {
    "argv": [
+    "--url",
+    "http://127.0.0.1:40351/search?q=test"
+   ],
+   "duration_ms": 117,
+   "evidence": "could not reach arsenal-probe.example",
+   "exit_code": 0,
+   "status": "needs_network",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "{\"tool\": \"cors_misconfig_probe\", \"target\": \"http://127.0.0.1:40351/search?q=test\", \"status\": \"completed\", \"summary\": \"http://127.0.0.1:40351/search?q=test: no findings; the response carries no Access-Control-Allow-Origin (2 request(s)).\", \"findings\": [], \"diagnostics\": [], \"results\": {\"origin\": \"https://arsenal-probe.example\", \"planned_requests\": 2, \"verdict\": \"the response carries no Access-Control-Allow-Origin\", \"baseline_status\": 200, \"probe_status\": 200, \"allow_origin\": null, \"allow_credentials\": null, \"requests\": 2}, \"requests_sent\": 2}\n",
+   "tool_id": "cors_misconfig_probe"
+  },
+  {
+   "argv": [
     "example.com"
    ],
    "duration_ms": 25004,
