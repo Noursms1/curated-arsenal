@@ -1400,6 +1400,18 @@ def _pipeline_cap(body: Dict[str, Any]) -> int:
     return max(0, min(value, pipeline.MAX_CHECKS))
 
 
+def _pipeline_requests(body: Dict[str, Any]) -> int:
+    """How many requests the whole pipeline may send, as the tools count them."""
+    raw = body.get("max_requests")
+    if raw is None:
+        return pipeline.DEFAULT_MAX_REQUESTS
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "max_requests must be a whole number.", 400)
+    return max(0, min(value, pipeline.MAX_REQUESTS))
+
+
 def _pipeline_int(body: Dict[str, Any], key: str, default: int) -> int:
     raw = body.get(key)
     if raw is None:
@@ -1694,6 +1706,7 @@ def api_recon():
                                         pipeline.DEFAULT_CHECK_TIMEOUT),
             per_host_per_minute=_pipeline_int(body, "per_host_per_minute",
                                               pipeline.DEFAULT_PER_HOST_PER_MINUTE),
+            max_requests=_pipeline_requests(body),
         )
         if body.get("pipeline_plan"):
             # The plan before anything runs: the cap, the concurrency and the

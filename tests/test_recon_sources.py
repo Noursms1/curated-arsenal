@@ -553,6 +553,15 @@ def test_a_blocked_page_is_reported_as_blocked_in_both_steps(monkeypatch):
     assert report["steps"]["fingerprint"]["technologies"] == []
 
 
+def test_the_api_definition_reader_is_named_as_not_for_a_target():
+    """`_api_spec` takes a document, not a host. The map says so, so the next
+    person does not rediscover it as a missing entry."""
+    ids = {tool_id for group in whattotest.NOT_FOR_A_TARGET for tool_id in group["ids"]}
+    assert "_api_spec" in ids
+    group = next(item for item in whattotest.NOT_FOR_A_TARGET if "_api_spec" in item["ids"])
+    assert "definition" in group["why_not"]
+
+
 def test_the_host_list_and_the_edge_are_context_not_findings(monkeypatch):
     """Three facts a reader cannot act on made the findings count say six when
     three of them were background. They stay in the report, without a severity."""

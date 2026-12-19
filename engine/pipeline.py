@@ -40,6 +40,17 @@ DEFAULT_WORKERS = 4
 MAX_WORKERS = 8
 DEFAULT_CHECK_TIMEOUT = 90
 DEFAULT_PER_HOST_PER_MINUTE = 4
+DEFAULT_MAX_REQUESTS = 60
+MAX_REQUESTS = 600
+
+# A connection is not an HTTP request, and a tool that opens sockets has no
+# request count to report. Each of these counts as one, and the run says so
+# rather than presenting a total that reads complete when it is not.
+CONNECTION_ONLY = frozenset(
+    {"port_scanner", "tcp_connect_scanner", "snmp_community_tester", "ipv6_range_port_scanner"}
+)
+# Tools that send HTTP but do not report a count yet.
+UNCOUNTED = frozenset({"crtsh", "sql_injection_error_based_time_based_boo"})
 
 CONTRACTS_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "tool_contracts.json"
@@ -181,6 +192,7 @@ def plan(
     workers: int = DEFAULT_WORKERS,
     check_timeout: int = DEFAULT_CHECK_TIMEOUT,
     per_host_per_minute: int = DEFAULT_PER_HOST_PER_MINUTE,
+    max_requests: int = DEFAULT_MAX_REQUESTS,
     contracts: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """What the pipeline would run, and why, before it runs anything.
@@ -192,11 +204,13 @@ def plan(
     gate = _gate(profile)
     cap = max(0, min(int(max_checks), MAX_CHECKS))
     workers = max(1, min(int(workers), MAX_WORKERS))
+    request_cap = max(0, min(int(max_requests), MAX_REQUESTS))
     limits = {
         "max_checks": cap,
         "workers": workers,
         "check_timeout_seconds": int(check_timeout),
         "per_host_per_minute": max(1, int(per_host_per_minute)),
+        "max_requests": request_cap,
     }
     host = str(report.get("host") or report.get("target") or "")
     apex = str(report.get("apex") or host)
@@ -312,7 +326,8 @@ def plan(
         return result
     sentences = [
         "%d check(s) would run, at most %d at a time, each with a %d-second timeout"
-        % (result["planned"], workers, int(check_timeout))
+        % (result["planned"], workers, int(check_timeout)),
+        "the run stops at %d requests" % request_cap,
     ]
     if result["over_cap"]:
         sentences.append(
@@ -327,8 +342,31 @@ def plan(
         sentences.append(
             "the program allows automated testing but closes findings that were not validated"
         )
+    sentences.append(
+        "a request is one HTTP request as the tool counted it, and a check that opens "
+        "sockets or does not count yet counts as one"
+    )
     result["sentence"] = "; ".join(sentences) + "."
     return result
+
+
+def requests_of(tool_id: str, parsed: Any) -> Dict[str, Any]:
+    """How many requests one check sent, and how that number was arrived at.
+
+    A tool that counts says so in `requests_sent`, redirects and retries
+    included. A check that opens sockets sends no HTTP request, and a tool that
+    does not count yet cannot say: both count as one, and the run records which
+    is which so the total never reads more complete than it is.
+    """
+    if isinstance(parsed, dict):
+        value = parsed.get("requests_sent")
+        if isinstance(value, int) and value >= 0:
+            return {"requests": value, "counted": "reported"}
+    if tool_id in CONNECTION_ONLY:
+        return {"requests": 1, "counted": "one_connection"}
+    if tool_id in UNCOUNTED:
+        return {"requests": 1, "counted": "one_uncounted"}
+    return {"requests": 1, "counted": "one_unreported"}
 
 
 def _diagnostic(check: Dict[str, Any], result: Dict[str, Any], reason: str) -> Dict[str, Any]:
@@ -415,10 +453,29 @@ def run(
         outcome = run_tool(script, check["argv"], timeout=timeout)
         return {"check": check, "result": outcome, "reason": None}
 
+    request_cap = int(limits.get("max_requests") or DEFAULT_MAX_REQUESTS)
     outcomes: List[Dict[str, Any]] = []
+    requests_total = 0
+    counted = {"reported": 0, "one_connection": 0, "one_uncounted": 0, "one_unreported": 0}
+    left_over: List[Dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for outcome in pool.map(one, ordered):
-            outcomes.append(outcome)
+        # One batch at a time, so the cap can stop the run between batches: a
+        # check already in flight is never recalled, and the overshoot is at
+        # most the width of one batch.
+        for start in range(0, len(ordered), workers):
+            batch = ordered[start:start + workers]
+            for outcome in pool.map(one, batch):
+                outcomes.append(outcome)
+                result = outcome.get("result") or {}
+                counted_here = requests_of(
+                    outcome["check"]["tool_id"], _parse(result.get("stdout"))
+                )
+                requests_total += counted_here["requests"]
+                counted[counted_here["counted"]] = counted.get(counted_here["counted"], 0) + 1
+                outcome["requests"] = counted_here
+            if request_cap and requests_total >= request_cap:
+                left_over = ordered[start + len(batch):]
+                break
 
     findings: List[Dict[str, Any]] = []
     diagnostics: List[Dict[str, Any]] = []
@@ -495,12 +552,25 @@ def run(
         "gate": planned.get("gate"),
         "limits": limits,
         "sentence": (
-            "%d check(s) ran, %d could not run, and they produced %d finding(s)."
-            % (ran, len(diagnostics), len(findings))
+            "%d check(s) ran, %d could not run, and they produced %d finding(s). "
+            "%d request(s) were sent against a cap of %d - counted as each tool counted them, "
+            "with a check that opens sockets or does not count yet counted as one"
+            % (ran, len(diagnostics), len(findings), requests_total, request_cap)
+            + (
+                "; %d check(s) were not started because the cap was reached" % len(left_over)
+                if left_over else ""
+            )
+            + "."
         ),
         "attempted": len(checks),
         "ran": ran,
         "could_not_run": len(diagnostics),
+        "requests": {
+            "sent": requests_total,
+            "cap": request_cap,
+            "counted": counted,
+            "left_over_checks": len(left_over),
+        },
         "findings": findings,
         "diagnostics": diagnostics,
         "context": context,

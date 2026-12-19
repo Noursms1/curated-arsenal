@@ -83,7 +83,9 @@ def test_the_plan_shows_the_cap_the_workers_and_the_timeout_before_it_runs():
     assert planned["state"] == "ready"
     assert planned["limits"] == {
         "max_checks": 3, "workers": 2, "check_timeout_seconds": 45, "per_host_per_minute": 6,
+        "max_requests": pipeline.DEFAULT_MAX_REQUESTS,
     }
+    assert "the run stops at %d requests" % pipeline.DEFAULT_MAX_REQUESTS in planned["sentence"]
     assert "3 check(s) would run" in planned["sentence"] or "1 check(s) would run" in planned["sentence"]
     assert planned["checks"][0]["argv"] == ["https://app.example/search", "--param", "q"]
 
@@ -221,3 +223,56 @@ def test_the_recon_route_returns_the_plan_before_it_runs(client, auth, monkeypat
     assert planned["state"] in ("ready", "nothing_to_run"), planned
     assert planned["limits"]["max_checks"] == 2
     assert planned["limits"]["workers"] == 1
+
+
+def test_a_tool_that_counts_says_so_and_the_run_sums_it():
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS)
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 4,
+                "stdout": json.dumps({"findings": [], "requests_sent": 7}), "stderr": ""}
+
+    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+                           script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
+    assert outcome["requests"]["sent"] == 7
+    assert outcome["requests"]["counted"]["reported"] == 1
+    assert "7 request(s) were sent" in outcome["sentence"]
+
+
+def test_a_connection_only_tool_counts_as_one_and_the_sentence_says_which():
+    """A port scan sends connections, not requests, and a cap that reads
+    complete when it is not is the lie the audit removed from the tools."""
+    tools = TOOLS + [{"id": "port_scanner", "name": "Port Scanner", "category": "Network",
+                      "deprecated": False}]
+    contracts = dict(CONTRACTS)
+    contracts["port_scanner"] = {"inputs": [
+        {"kind": "positional", "name": "target", "required": True, "type": "string"}]}
+    planned = pipeline.plan(_report([_entry(tool_id="port_scanner", parameter=None)]), tools,
+                            contracts=contracts)
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 2,
+                "stdout": json.dumps({"findings": []}), "stderr": ""}
+
+    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+                           script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
+    assert outcome["requests"]["sent"] == 1
+    assert outcome["requests"]["counted"]["one_connection"] == 1
+    assert "opens sockets" in outcome["sentence"]
+
+
+def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
+    entries = [_entry(endpoint="/p%d" % index) for index in range(4)]
+    planned = pipeline.plan(_report(entries), TOOLS, max_requests=5, workers=1,
+                            contracts=CONTRACTS)
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
+                "stdout": json.dumps({"findings": [], "requests_sent": 3}), "stderr": ""}
+
+    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+                           script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
+    # Two checks at three requests each reach the cap; the rest never start.
+    assert outcome["requests"]["sent"] >= 5
+    assert outcome["requests"]["left_over_checks"] == 2
+    assert "were not started because the cap was reached" in outcome["sentence"]

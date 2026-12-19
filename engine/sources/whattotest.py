@@ -292,6 +292,13 @@ NOT_FOR_A_TARGET: Sequence[Dict[str, Any]] = (
         ),
     },
     {
+        "capability": "scan_from_an_api_definition",
+        "why_not": "it takes an OpenAPI, Swagger or Postman definition and returns the rows this map would "
+        "plan from it, so it needs a document supplied rather than a host; the rows it produces are then "
+        "planned and run like any other",
+        "ids": ("_api_spec",),
+    },
+    {
         "capability": "smart_contracts",
         "why_not": "it reads a contract address, an ABI or Solidity source, not a host",
         "ids": (
