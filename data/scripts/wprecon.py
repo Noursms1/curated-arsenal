@@ -44,6 +44,14 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The author walk sends one request per id through engine/replay.py; the rest of
+# the recon is a handful of single requests and stays as it is.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 # ----------------------------------------------------------------------
 # Simple built‑in CVE database (plugin_slug -> list of CVE identifiers)
 # In a production environment this would be replaced by a live feed.
@@ -129,14 +137,45 @@ class WPRecon:
     # ------------------------------------------------------------------
     # Enumerate usernames via author ID enumeration
     # ------------------------------------------------------------------
+    def _fetch_no_redirect(self, req):
+        """This tool's transport for the author walk: the session's headers, no
+        redirect followed, in the layer's response shape."""
+        try:
+            resp = self.session.get(req.get("url") or "", timeout=10,
+                                    allow_redirects=False)
+        except requests.RequestException as exc:
+            return {"status": None, "length": 0, "body": "", "headers": {},
+                    "content_type": "", "location": "", "elapsed_ms": 0,
+                    "error": "%s: %s" % (type(exc).__name__, exc)}
+        headers = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+        return {
+            "status": resp.status_code,
+            "length": len(resp.content or b""),
+            "body": (resp.text or "")[:replay.BODY_LIMIT],
+            "headers": headers,
+            "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+            "location": headers.get("location") or "",
+            "elapsed_ms": 0,
+            "error": "",
+        }
+
     def enumerate_users(self):
-        for author_id in range(1, USER_ENUM_LIMIT + 1):
-            url = f"{self.base_url}/?author={author_id}"
-            resp = self._get(url, allow_redirects=False)
-            if not resp:
+        run = replay.run(
+            replay.request("GET", self.base_url, place={"in": "query", "name": "author"}),
+            [str(author_id) for author_id in range(1, USER_ENUM_LIMIT + 1)],
+            baseline=False,
+            max_requests=USER_ENUM_LIMIT,
+            delay=0.5,
+            timeout=10,
+            fetcher=self._fetch_no_redirect,
+        )
+        for attempt in run["attempts"]:
+            answer = attempt["response"]
+            if answer.get("error"):
+                self.failures += 1
                 continue
-            # WordPress often redirects to /author/username/
-            location = resp.headers.get("Location", "")
+            self.answered += 1
+            location = answer.get("location") or ""
             parsed = urlparse(location)
             if parsed.path.startswith("/author/"):
                 username = parsed.path.split("/")[2].strip("/")
