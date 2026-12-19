@@ -393,6 +393,13 @@ def run(
         # asked only when extraction found nothing, and what it returns is a set
         # of paths worth one look, not a claim that they answer today.
         if not (endpoints_step.get("endpoints") or []):
+            # A host that answers JSON to every path is telling you its surface,
+            # and its own API description says it best: paths, methods and
+            # parameters as the document states them. That is asked before any
+            # archive, because it is the host's own statement about itself.
+            spec = endpoints.from_spec(target_host, timeout=timeout, session=session)
+            endpoints_step = endpoints.merge_spec(endpoints_step, spec)
+        if not (endpoints_step.get("endpoints") or []):
             archived = archive.discover(target_host, timeout=timeout)
             endpoints_step = archive.merge(endpoints_step, archived, target_host)
     else:

@@ -502,6 +502,165 @@ def _dedupe(entries: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return ordered[:MAX_ENDPOINTS]
 
 
+SPEC_PATHS = (
+    "/openapi.json",
+    "/swagger.json",
+    "/v2/api-docs",
+    "/api-docs",
+    "/api/openapi.json",
+    "/.well-known/openapi.json",
+)
+SPEC_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
+
+
+def spec_endpoints(body: str, spec_url: str) -> List[Dict[str, Any]]:
+    """The routes an OpenAPI or Swagger document describes, as endpoint entries.
+
+    A host that answers JSON to every path is telling you its surface, and its own
+    description is the most reliable statement of it: paths, methods and
+    parameters are written down rather than guessed from a page. Nothing here
+    claims a route answered - the run's own check decides that - so every entry is
+    referenced and unchecked.
+    """
+    import json as _json
+
+    try:
+        document = _json.loads((body or "").strip() or "{}")
+    except ValueError:
+        return []
+    if not isinstance(document, dict):
+        return []
+    paths = document.get("paths")
+    if not isinstance(paths, dict):
+        return []
+    base = ""
+    servers = document.get("servers")
+    if isinstance(servers, list) and servers and isinstance(servers[0], dict):
+        base = str(servers[0].get("url") or "").rstrip("/")
+    if not base:
+        base = str(document.get("basePath") or "").rstrip("/")
+    found: List[Dict[str, Any]] = []
+    for path, operations in paths.items():
+        if not isinstance(path, str) or not path.startswith("/") or not isinstance(operations, dict):
+            continue
+        shared = operations.get("parameters")
+        for method, operation in operations.items():
+            if str(method).lower() not in SPEC_METHODS or not isinstance(operation, dict):
+                continue
+            parameters: List[Dict[str, str]] = []
+            for source in (shared, operation.get("parameters")):
+                for item in source or []:
+                    if not isinstance(item, dict):
+                        continue
+                    name = str(item.get("name") or "").strip()
+                    where = str(item.get("in") or "query").strip().lower()
+                    if not name or where not in ("query", "path", "header", "cookie"):
+                        continue
+                    parameters.append(_parameter(name, where, "observed", spec_url))
+            value = base + path if base else path
+            found.append({
+                "value": value,
+                "kind": "api_endpoint",
+                "source_url": spec_url,
+                "method": str(method).upper(),
+                "parameters": parameters[:MAX_PARAMETERS],
+            })
+    return found
+
+
+def from_spec(
+    host: str,
+    *,
+    timeout: float = 12,
+    fetch: Optional[Any] = None,
+    session: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Ask the host for its own API description, at the usual addresses."""
+    import requests
+
+    asked: List[Dict[str, Any]] = []
+    if not host:
+        return {"endpoints": [], "count": 0, "state": states.COULD_NOT_ASK,
+                "sentence": "No host was named, so no API description was asked for.",
+                "spec_url": None, "asked": asked}
+    headers = _browser_headers(session)
+    headers["Accept"] = "application/json, text/yaml;q=0.5"
+    for path in SPEC_PATHS:
+        url = "https://%s%s" % (host, path)
+        if fetch is not None:
+            body, status, problem = fetch(url, timeout)
+        else:
+            try:
+                response = requests.get(url, headers=headers, timeout=timeout,
+                                        allow_redirects=True)
+                body, status, problem = response.text or "", response.status_code, None
+            except Exception as exc:  # noqa: BLE001 - a failed ask is a state, not a crash
+                body, status, problem = "", None, "%s: %s" % (type(exc).__name__, exc)
+        if problem:
+            asked.append({"url": url, "state": states.COULD_NOT_ASK, "detail": problem})
+            continue
+        if status and status >= 400:
+            asked.append({"url": url, "state": states.EMPTY, "detail": "HTTP %d" % status})
+            continue
+        entries = spec_endpoints(body, url)
+        if entries:
+            asked.append({"url": url, "state": states.ANSWERED, "count": len(entries)})
+            return {
+                "endpoints": entries,
+                "count": len(entries),
+                "state": states.ANSWERED,
+                "spec_url": url,
+                "asked": asked,
+                "sentence": (
+                    "%d route(s) come from the host's own API description at %s: paths, methods "
+                    "and parameters as the document states them. Each is a route to ask about, "
+                    "not one this run has seen answer." % (len(entries), url)
+                ),
+            }
+        asked.append({"url": url, "state": states.EMPTY,
+                      "detail": "answered, but not a document with paths"})
+    reachable = [item for item in asked if item["state"] != states.COULD_NOT_ASK]
+    return {
+        "endpoints": [],
+        "count": 0,
+        "state": states.EMPTY if reachable else states.COULD_NOT_ASK,
+        "spec_url": None,
+        "asked": asked,
+        "sentence": (
+            "The host publishes no API description at the usual addresses (%s)."
+            % ", ".join(SPEC_PATHS)
+            if reachable else
+            "None of the API description addresses could be reached."
+        ),
+    }
+
+
+def merge_spec(step: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
+    """A step with the host's own API description folded in."""
+    found = list(spec.get("endpoints") or [])
+    if not found:
+        return step
+    merged = dict(step or {})
+    existing = list(merged.get("endpoints") or [])
+    known = {str(item.get("value") or "").rstrip("/") for item in existing}
+    for entry in found:
+        if str(entry.get("value") or "").rstrip("/") in known:
+            continue
+        existing.append(entry)
+    merged["endpoints"] = existing
+    merged["count"] = len(existing)
+    merged["with_parameters"] = sum(1 for item in existing if item.get("parameters"))
+    merged["state"] = states.ANSWERED
+    merged["source"] = "openapi"
+    merged["spec_url"] = spec.get("spec_url")
+    merged["sources"] = [{"name": "the host's API description", "id": "openapi",
+                          "state": states.ANSWERED, "count": len(found),
+                          "as_of": None, "cached": False}]
+    sentence = (merged.get("sentence") or "").strip()
+    merged["sentence"] = (sentence + " " + (spec.get("sentence") or "")).strip()
+    return merged
+
+
 def _home_url(host: str) -> str:
     return "https://%s/" % host
 

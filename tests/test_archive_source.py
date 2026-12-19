@@ -290,3 +290,71 @@ def test_the_merged_step_names_each_source_and_its_date():
     assert merged["sources"] == [{"name": "Wayback Machine", "id": "wayback_cdx",
                                   "state": states.ANSWERED, "count": 2,
                                   "as_of": "2026-12-19T10:00:00+00:00", "cached": True}]
+
+
+# ------------------------------------------- the host's own API description
+def _spec_body():
+    return json.dumps({
+        "openapi": "3.0.0",
+        "servers": [{"url": "https://api.example.com/v2"}],
+        "paths": {
+            "/users/{id}": {"get": {"parameters": [{"name": "id", "in": "path"}]}, "delete": {}},
+            "/search": {"get": {"parameters": [{"name": "q", "in": "query"}]}},
+        },
+    })
+
+
+def test_an_api_description_gives_paths_methods_and_parameters():
+    from engine.sources import endpoints as endpoints_source
+
+    found = endpoints_source.spec_endpoints(_spec_body(), "https://api.example.com/openapi.json")
+    assert [(item["method"], item["value"]) for item in found] == [
+        ("GET", "https://api.example.com/v2/users/{id}"),
+        ("DELETE", "https://api.example.com/v2/users/{id}"),
+        ("GET", "https://api.example.com/v2/search"),
+    ]
+    assert found[0]["parameters"][0]["name"] == "id"
+    assert found[2]["parameters"][0]["name"] == "q"
+    assert found[0]["source_url"] == "https://api.example.com/openapi.json"
+
+
+def test_the_spec_is_asked_before_any_archive():
+    from engine.sources import endpoints as endpoints_source
+
+    seen = []
+
+    def fetch(url, timeout):
+        seen.append(url)
+        if url.endswith("/swagger.json"):
+            return _spec_body(), 200, None
+        return "not found", 404, None
+
+    result = endpoints_source.from_spec("api.example.com", fetch=fetch)
+    assert result["state"] == states.ANSWERED
+    assert result["count"] == 3
+    assert result["spec_url"].endswith("/swagger.json")
+    assert seen[0].endswith("/openapi.json") and seen[1].endswith("/swagger.json")
+
+
+def test_a_host_with_no_description_says_which_addresses_it_asked():
+    from engine.sources import endpoints as endpoints_source
+
+    result = endpoints_source.from_spec(
+        "api.example.com", fetch=lambda url, timeout: ("{}", 200, None))
+    assert result["state"] == states.EMPTY
+    assert "usual addresses" in result["sentence"]
+    assert len(result["asked"]) == len(endpoints_source.SPEC_PATHS)
+
+
+def test_the_merged_step_says_the_routes_came_from_the_description():
+    from engine.sources import endpoints as endpoints_source
+
+    spec = endpoints_source.from_spec(
+        "api.example.com", fetch=lambda url, timeout: (_spec_body(), 200, None))
+    merged = endpoints_source.merge_spec(
+        {"endpoints": [], "count": 0, "state": states.BLOCKED, "sentence": "No page."}, spec)
+    assert merged["state"] == states.ANSWERED
+    assert merged["source"] == "openapi"
+    assert merged["count"] == 3
+    assert merged["spec_url"].endswith("/openapi.json")
+    assert merged["sources"][0]["id"] == "openapi"
