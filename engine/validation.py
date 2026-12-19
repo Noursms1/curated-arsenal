@@ -66,6 +66,11 @@ _ABSENT_WORDS = ("missing", "absent", "not set", "not present", "no ",
                  "lacks", "without", "unset", "omitted")
 
 _REQUEST_LINE = re.compile(r"^(?P<method>[A-Z]{3,8})\s+(?P<path>\S+)\s+HTTP/\d(?:\.\d)?$")
+# The catalogue's tools record the request they sent as a label - "GET <url>" -
+# with the payload or parameter in the excerpt, not as an HTTP dump. That label
+# is the request, so it is re-issued as it stands.
+_REQUEST_LABEL = re.compile(r"^(?P<method>[A-Z]{3,8})\s+(?P<where>\S+)$")
+_PAYLOAD_SEPARATOR = " = "
 
 
 def _lower(text: Any) -> str:
@@ -110,8 +115,10 @@ def marker_of(finding: Dict[str, Any]) -> str:
 def extract_request(finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The request already recorded in the finding's evidence, or None.
 
-    Only an exact request line with a method and a path counts. A path fragment
-    or a URL alone is not a request this module can re-issue unchanged.
+    Two shapes count, because the catalogue writes both: an exact request line
+    with a method and a path, and the tool's own label - "GET <url>" - with the
+    payload beside it. A path fragment or a URL alone is not a request this
+    module can re-issue unchanged.
     """
     for item in finding.get("evidence") or []:
         if not isinstance(item, dict) or item.get("kind") != "request":
@@ -123,31 +130,87 @@ def extract_request(finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             excerpt = excerpt.replace("\\n", "\n").replace("\\r", "")
         lines = [line.rstrip() for line in excerpt.splitlines() if line.strip()]
         if not lines:
+            labelled = _request_from_label(str(item.get("label") or ""), finding)
+            if labelled is not None:
+                return labelled
             continue
         match = _REQUEST_LINE.match(lines[0].strip())
         if not match:
+            labelled = _request_from_label(str(item.get("label") or ""), finding)
+            if labelled is not None:
+                return labelled
             continue
         headers: Dict[str, str] = {}
         for line in lines[1:]:
             if ":" in line:
                 name, _, value = line.partition(":")
                 headers[name.strip()] = value.strip()
-        target = str(finding.get("target") or "").strip()
         path = match.group("path")
-        host = headers.get("Host") or ""
-        if path.startswith("http://") or path.startswith("https://"):
-            url = path
-        elif target.startswith("http://") or target.startswith("https://"):
-            url = target.rstrip("/") + "/" + path.lstrip("/")
-        elif host:
-            url = "https://" + host + ("" if path.startswith("/") else "/") + path.lstrip("/")
-        elif target:
-            url = "https://" + target + ("" if path.startswith("/") else "/") + path.lstrip("/")
-        else:
+        url = _absolute(path, headers.get("Host") or "", finding)
+        if url is None:
             continue
         headers.pop("Host", None)
         return {"method": match.group("method"), "url": url, "headers": headers,
                 "recorded": excerpt}
+    return None
+
+
+def _absolute(where: str, host: str, finding: Dict[str, Any]) -> Optional[str]:
+    """A URL for a recorded path, from the path itself, its Host, or the target."""
+    where = str(where or "").strip()
+    if not where:
+        return None
+    if where.startswith("http://") or where.startswith("https://"):
+        return where
+    target = str(finding.get("target") or "").strip()
+    if target.startswith("http://") or target.startswith("https://"):
+        return target.rstrip("/") + "/" + where.lstrip("/")
+    if host:
+        return "https://" + host + ("" if where.startswith("/") else "/") + where.lstrip("/")
+    if target:
+        return "https://" + target + ("" if where.startswith("/") else "/") + where.lstrip("/")
+    return None
+
+
+def _request_from_label(label: str, finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """A request recorded as the tool's own "GET <url>" label."""
+    text = str(label or "").strip()
+    if not text:
+        return None
+    match = _REQUEST_LABEL.match(text)
+    if not match:
+        return None
+    url = _absolute(match.group("where"), "", finding)
+    if url is None:
+        return None
+    return {"method": match.group("method"), "url": url, "headers": {}, "recorded": text}
+
+
+def payload_of(finding: Dict[str, Any]) -> Optional[str]:
+    """The payload the tool recorded sending, when its evidence names one.
+
+    A reflected-XSS or open-redirect finding is a statement about a value that
+    was sent, so that value - not the description of the parameter - is what the
+    response has to still carry for the finding to hold. Reading the parameter
+    name instead marks a live finding as gone, which is the one wrong answer
+    this module must not give.
+    """
+    for item in finding.get("evidence") or []:
+        if not isinstance(item, dict) or item.get("kind") != "request":
+            continue
+        excerpt = str(item.get("excerpt") or "").strip()
+        if not excerpt:
+            continue
+        first = excerpt.splitlines()[0].strip()
+        if _REQUEST_LINE.match(first):
+            # An HTTP dump carries the payload in its request line, not beside it.
+            continue
+        if _PAYLOAD_SEPARATOR in first:
+            value = first.split(_PAYLOAD_SEPARATOR, 1)[1].strip()
+        else:
+            value = first
+        if len(value) >= 3:
+            return value[:400]
     return None
 
 
@@ -213,13 +276,19 @@ def validate_findings(
     max_requests: int = DEFAULT_MAX_REQUESTS,
     sleep: Callable[[float], None] = time.sleep,
     rules: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Give every finding a validation state, and summarise the run.
 
     `send` is injected so a test can answer without a network, and so the same
-    code path is used for real requests.
+    code path is used for real requests. `headers` are the headers the program
+    requires on every request: a re-issue without them is a request the program
+    asked not to receive, and its refusal would be read as the finding being
+    gone.
     """
     send = send or _default_send
+    program_headers = {str(name): str(value)
+                       for name, value in (headers or {}).items() if str(name or "").strip()}
     verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED,
                                   rules=rules, profile=profile, handle=handle)
     prohibited = verdict.get("status") == "blocked"
@@ -262,6 +331,9 @@ def validate_findings(
         if used and rate_seconds:
             sleep(rate_seconds)
         used += 1
+        if program_headers:
+            request = dict(request, headers={**program_headers,
+                                             **(request.get("headers") or {})})
         response = send(request) or {}
         if response.get("refused"):
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=TARGET_REFUSED,
@@ -271,16 +343,23 @@ def validate_findings(
             continue
         text = _lower(response.get("text"))
         marker = _lower(marker_of(finding))
+        # The payload is what the tool sent; the description of the parameter is
+        # not a string any response is expected to carry.
+        payload = _lower(payload_of(finding))
         mode = mode_of(finding)
-        still_there = bool(marker) and marker in text
+        if payload and mode == "present":
+            token = payload
+        else:
+            token = marker
+        still_there = bool(token) and token in text
         if mode == "absent":
             confirmed = not still_there
             detail = ("The condition is still absent from the response." if confirmed else
-                      "The response now carries %r, which it did not before." % marker)
+                      "The response now carries %r, which it did not before." % token)
         else:
             confirmed = still_there
-            detail = ("The response still carries %r." % marker if confirmed else
-                      "The response no longer carries %r." % marker)
+            detail = ("The response still carries %r." % token if confirmed else
+                      "The response no longer carries %r." % token)
         state = VALIDATED if confirmed else NOT_VALIDATED
         results.append(_apply(finding, state, detail=detail, request=request, response=response))
         if confirmed:
@@ -296,6 +375,7 @@ def validate_findings(
         "requests_used": used,
         "max_requests": max_requests,
         "rate_seconds": rate_seconds,
+        "headers_sent": sorted(program_headers),
         "program_prohibits": prohibited,
         "policy_status": verdict.get("status"),
         "policy_message": verdict.get("message"),

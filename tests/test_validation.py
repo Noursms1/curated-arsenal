@@ -471,3 +471,75 @@ def test_the_button_posts_to_the_run_when_it_has_one():
     page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
         encoding="utf-8")
     assert "run_id: data.run_id || \"\"," in page
+
+
+# ------------------------------------------- the shape the catalogue writes
+def _tool_finding(parsed, target="https://in-scope.test/search?q=1"):
+    found = findings.from_tool_output({"id": "xss_reflected", "version": "1.1"}, target, parsed)
+    assert len(found) == 1
+    return found[0]
+
+
+REFLECTED = {
+    "tool": "ReflectedXSSScanner",
+    "version": "1.1",
+    "target": "https://in-scope.test/search?q=1",
+    "status": "completed",
+    "findings": [{
+        "title": "Reflected XSS in parameter 'q'",
+        "severity": "high",
+        "confidence": "firm",
+        "kind": "reflected_xss",
+        "detail": "parameter q",
+        "checked": "sent 4 payload(s) in parameter q and looked for each unencoded",
+        "evidence": [
+            {"kind": "request", "label": "GET https://in-scope.test/search?q=%3Cscript%3E",
+             "excerpt": "parameter q = <script>alert(1)</script>"},
+            {"kind": "response", "label": "body", "excerpt": "<html><script>alert(1)</script>"},
+        ],
+    }],
+}
+
+
+def test_a_request_recorded_as_a_label_is_the_request_that_is_re_issued():
+    """The catalogue's tools record "GET <url>", not an HTTP dump."""
+    finding = _tool_finding(REFLECTED)
+    request = validation.extract_request(finding)
+    assert request["method"] == "GET"
+    assert request["url"] == "https://in-scope.test/search?q=%3Cscript%3E"
+    assert request["recorded"] == "GET https://in-scope.test/search?q=%3Cscript%3E"
+
+
+def test_a_reflected_payload_is_what_confirms_the_finding():
+    """The parameter name is not a string a response carries; the payload is."""
+    finding = _tool_finding(REFLECTED)
+    send = _sender({"status_code": 200, "text": "<html><script>alert(1)</script>",
+                    "excerpt": "HTTP/1.1 200 OK"})
+    result, summary = validation.validate_findings([finding], send=send, rate_seconds=0)
+    only = result[0]
+    assert only["validation"]["state"] == "validated", only["validation"]
+    assert only["submittable"] is True
+    assert "<script>alert(1)</script>" in only["validation"]["detail"]
+    assert summary["validated"] == 1
+
+
+def test_a_payload_that_no_longer_comes_back_is_not_validated():
+    finding = _tool_finding(REFLECTED)
+    send = _sender({"status_code": 200, "text": "<html>&lt;script&gt;alert(1)&lt;/script&gt;",
+                    "excerpt": "HTTP/1.1 200 OK"})
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    assert result[0]["validation"]["state"] == "not_validated"
+    assert "no longer carries" in result[0]["validation"]["detail"]
+
+
+def test_the_program_headers_go_out_with_the_re_issue():
+    """A program that requires a header gets it, or its refusal is misread."""
+    finding = _tool_finding(REFLECTED)
+    send = _sender({"status_code": 200, "text": "<script>alert(1)</script>",
+                    "excerpt": "HTTP/1.1 200 OK"})
+    result, summary = validation.validate_findings(
+        [finding], send=send, rate_seconds=0,
+        headers={"User-Agent": "arsenal/1.0 researcher@example.test"})
+    assert send.calls[0]["headers"]["User-Agent"] == "arsenal/1.0 researcher@example.test"
+    assert summary["headers_sent"] == ["User-Agent"]
+    assert result[0]["validation"]["state"] == "validated"

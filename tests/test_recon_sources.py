@@ -383,9 +383,19 @@ def test_an_edge_only_target_names_the_tools_that_cannot_speak_to_it():
 
 
 def test_a_target_that_is_not_edge_only_does_not_dismiss_the_port_scanner():
+    """The edge is one reason to withhold a port scan, and the contract another.
+
+    A plain target does not lose the tool to the edge, so the edge reason is gone.
+    What still withholds it is the contract: this tool asks for its host as an
+    interactive prompt, which a run cannot answer.
+    """
     report = {"edge": {"edge_only": False, "cdns": [], "waf": []}, "steps": {}}
     plan = whattotest.plan(report, _registry_tools())
-    assert "port_scanner_v41_final" not in {item["tool_id"] for item in plan["skip"]}
+    refused = {item["tool_id"]: item["why_not"] for item in plan["skip"]}
+    assert "port_scanner_v41_final" in refused
+    assert "edge" not in refused["port_scanner_v41_final"]
+    assert "interactive prompt" in refused["port_scanner_v41_final"]
+    assert "port_scanner_v41_final" not in {item["tool_id"] for item in plan["run"]}
 
 
 # ---------------------------------------------------------- the whole chain
@@ -800,13 +810,10 @@ def test_a_second_tool_for_the_same_job_says_what_it_adds(registry):
     run = {item["tool_id"]: item for item in edge["run"]}
     for tool_id in (
         "xss_stored",
-        "s3_buckets_v84",
-        "azure_blob_v100",
         "graphql_security_scanner_introspection_f",
         "wayback_machine_url_extractor_js_files_f",
         "advanced_scanner",
         "cloud_metadata_ssrf_tester_aws_gcp_azure",
-        "ipv6_http_range_scanner",
     ):
         assert tool_id in run, tool_id
         assert run[tool_id]["adds"].strip(), tool_id
@@ -836,10 +843,48 @@ def test_the_capabilities_the_catalogue_can_serve_all_appear(registry):
 
 def test_a_port_scanner_is_offered_only_where_it_can_speak(registry):
     _, edge, plain = _plans(registry)
-    assert "port_scanner_v41_final" in {item["tool_id"] for item in edge["skip"]}
-    assert "port_scanner_v41_final" in {item["tool_id"] for item in plain["run"]}
-    refused = next(i for i in edge["skip"] if i["tool_id"] == "port_scanner_v41_final")
-    assert "edge" in refused["why_not"]
+    edge_refused = {item["tool_id"]: item["why_not"] for item in edge["skip"]}
+    plain_refused = {item["tool_id"]: item["why_not"] for item in plain["skip"]}
+    assert "port_scanner_v41_final" in edge_refused
+    assert "edge" in edge_refused["port_scanner_v41_final"]
+    # Nowhere does it reach the run: its contract asks for the host as an
+    # interactive prompt, so a scope-checked run has no argument to give it.
+    assert "port_scanner_v41_final" in plain_refused
+    assert "interactive prompt" in plain_refused["port_scanner_v41_final"]
+
+
+def test_a_tool_the_run_cannot_give_a_target_is_refused_not_offered(registry):
+    """Offering a check the run would then refuse reads as work that will happen.
+
+    Each of these is in the catalogue and mapped to a capability, and none can be
+    handed this run's target: one prompts for it, the rest take flags or a CIDR
+    the run does not have. They are refused with the contract's own words.
+    """
+    _, edge, plain = _plans(registry)
+    ids = ("s3_buckets_v84", "azure_blob_v100", "ipv6_http_range_scanner",
+           "tcp_connect_scanner", "port_scanner_v41_final")
+    for plan in (edge, plain):
+        offered = {item["tool_id"] for item in plan["run"]}
+        refused = {item["tool_id"]: item["why_not"] for item in plan["skip"]}
+        for tool_id in ids:
+            assert tool_id not in offered, tool_id
+            assert tool_id in refused, tool_id
+        assert any("cannot hand them the target" in note for note in plan["notes"])
+    # With no edge in the way, the contract is the whole reason.
+    plain_refused = {item["tool_id"]: item["why_not"] for item in plain["skip"]}
+    for tool_id in ids:
+        assert "cannot hand it the target" in plain_refused[tool_id], tool_id
+
+
+def test_every_offered_tool_can_actually_be_given_the_target(registry):
+    """The map's run list is only worth reading if each entry can be built."""
+    from engine import pipeline
+
+    _, edge, plain = _plans(registry)
+    for plan in (edge, plain):
+        for item in plan["run"]:
+            built = pipeline.build_argv(item["tool_id"], "https://plain.test/")
+            assert built["missing"] is None, (item["tool_id"], built["missing"])
 
 
 def test_a_tool_that_needs_an_artefact_says_which_one(registry):

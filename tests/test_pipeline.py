@@ -276,3 +276,30 @@ def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
     assert outcome["requests"]["sent"] >= 5
     assert outcome["requests"]["left_over_checks"] == 2
     assert "were not started because the cap was reached" in outcome["sentence"]
+
+
+def test_an_input_read_from_stdin_or_a_positional_is_filled_with_the_target():
+    """The contract says "stdin-or-positional": the argument is the same either way."""
+    contracts = {"archive_fetch": {"inputs": [
+        {"kind": "stdin-or-positional", "name": "domain", "required": True, "type": "domain"}]}}
+    built = pipeline.build_argv("archive_fetch", "https://in-scope.test/", contracts=contracts)
+    assert built["argv"] == ["https://in-scope.test/"]
+    assert built["missing"] is None
+
+
+def test_an_interactive_prompt_is_named_as_the_reason_no_target_can_be_given():
+    """A run cannot answer a prompt, and the refusal has to say so."""
+    contracts = {"prompting": {"inputs": [
+        {"kind": "prompt", "name": "host", "required": True, "type": "string"}]}}
+    built = pipeline.build_argv("prompting", "https://in-scope.test/", contracts=contracts)
+    assert built["argv"] == []
+    assert "interactive prompt" in built["missing"]
+
+
+def test_a_tool_whose_flags_hold_no_target_says_which_flags_it_takes():
+    contracts = {"bucket": {"inputs": [
+        {"kind": "flag", "name": "region", "flags": ["--region"], "required": False},
+        {"kind": "flag", "name": "self-test", "flags": ["--self-test"], "required": False}]}}
+    built = pipeline.build_argv("bucket", "https://in-scope.test/", contracts=contracts)
+    assert built["missing"] == ("its only inputs are --region, --self-test, and none of them "
+                               "is the target this run has")

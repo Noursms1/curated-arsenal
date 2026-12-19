@@ -2401,6 +2401,33 @@ def _resolve_policy(call, body: Dict[str, Any], run: Optional[Dict[str, Any]],
     return None, "none", None, None
 
 
+def _validation_headers(call, body: Dict[str, Any]) -> Tuple[Dict[str, str], str]:
+    """The headers the program requires on every request, for the re-issue.
+
+    A program can require a header or a user agent on every request it receives.
+    Re-issuing a finding without it sends the program something it asked not to
+    receive, and its refusal would then be read as the finding being gone. Where
+    no header can be formed, the summary says so rather than implying one was
+    sent.
+    """
+    given = body.get("headers")
+    if isinstance(given, dict) and given:
+        return ({str(name): str(value) for name, value in given.items()
+                 if str(name or "").strip()}, "request")
+    program = call.authorization.program if call.authorization else None
+    if not program:
+        return {}, "no_program"
+    try:
+        profile, _record = _program_profile(body, program)
+    except ApiDenied:
+        return {}, "unavailable"
+    if not profile:
+        return {}, "no_profile"
+    gate = pipeline.gate_for(profile)
+    headers = dict(gate.get("required_headers") or {})
+    return headers, "program"
+
+
 def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
               target: str, run: Optional[Dict[str, Any]] = None,
               lookup: Any = None) -> Dict[str, Any]:
@@ -2416,15 +2443,18 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     # shows the check ran against.
     policy, policy_source, policy_note, policy_read_at = _resolve_policy(
         call, body, run, lookup)
+    headers, headers_source = _validation_headers(call, body)
     validated, summary = validation.validate_findings(
         findings,
         policy=policy,
         handle=program,
         rate_seconds=float(body.get("rate_seconds") or validation.DEFAULT_RATE_SECONDS),
         max_requests=int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS),
+        headers=headers,
     )
     summary["summary"] = validation.summary_line(summary)
     summary["policy_source"] = policy_source
+    summary["headers_source"] = headers_source
     if policy_read_at:
         summary["policy_read_at"] = policy_read_at
     if policy_note:

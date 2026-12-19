@@ -41,7 +41,7 @@ from urllib.parse import urlsplit
 
 from engine import contract
 from engine.sources import asn as asn_source
-from engine.sources import cdn, ct, dns_intel, endpoints, fingerprint, http, states, whattotest
+from engine.sources import archive, cdn, ct, dns_intel, endpoints, fingerprint, http, states, whattotest
 
 RECON_VERSION = "1"
 RECON_TOOL_ID = "recon"
@@ -388,6 +388,13 @@ def run(
         endpoints_step = endpoints.extract(
             target_host, timeout=timeout, page=page, session=session
         )
+        # An API host answers JSON at its root and links to nothing, so there is
+        # no page to read and no endpoint to route a check at. The archive is
+        # asked only when extraction found nothing, and what it returns is a set
+        # of paths worth one look, not a claim that they answer today.
+        if not (endpoints_step.get("endpoints") or []):
+            archived = archive.discover(target_host, timeout=timeout)
+            endpoints_step = archive.merge(endpoints_step, archived, target_host)
     else:
         endpoints_step = {
             "endpoints": [],

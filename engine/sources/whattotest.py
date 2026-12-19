@@ -369,10 +369,29 @@ def _pick(by_id: Dict[str, Dict[str, Any]], ids: Iterable[Any]) -> Optional[Dict
     return None
 
 
+def _cannot_take_target(tool_id: str, url: str,
+                        contracts: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The reason this run cannot hand the tool its target, or None when it can.
+
+    Offering a tool the run then refuses is worse than not offering it: the plan
+    reads as work that will happen, and the refusal arrives as a surprise. The
+    contract is the authority on which input carries the target, so the answer
+    comes from building the argv the run would build.
+    """
+    from engine import pipeline
+
+    built = pipeline.build_argv(tool_id, url, contracts=contracts)
+    missing = built.get("missing")
+    if not missing:
+        return None
+    return "this run cannot hand it the target: %s" % missing
+
+
 def plan(
     report: Dict[str, Any],
     tools: Sequence[Dict[str, Any]],
     asset_types: Iterable[Any] = (),
+    contracts: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Every tool named: offered with what it can establish, or refused with why."""
     by_id = _index(tools)
@@ -386,6 +405,9 @@ def plan(
     named: set = set()
 
     waf = bool(edge.get("waf"))
+    host = str(report.get("host") or report.get("target") or "")
+    probe_url = "https://%s/" % host if host else "https://example.invalid/"
+    unfillable: List[str] = []
     for name, spec in CAPABILITIES.items():
         if spec.get("edge_blind") and edge_only:
             for entry in spec["ids"]:
@@ -413,6 +435,18 @@ def plan(
             if tool is None or tool_id in named:
                 continue
             named.add(tool_id)
+            cannot = _cannot_take_target(tool_id, probe_url, contracts)
+            if cannot:
+                unfillable.append(tool_id)
+                skip.append(
+                    {
+                        "tool_id": tool_id,
+                        "name": tool.get("name") or tool_id,
+                        "capability": name,
+                        "why_not": cannot,
+                    }
+                )
+                continue
             item = {
                 "tool_id": tool_id,
                 "name": tool.get("name") or tool_id,
@@ -458,6 +492,15 @@ def plan(
                 "capability": "unmapped",
                 "why_not": reason or UNMAPPED_REASON,
             }
+        )
+
+    if unfillable:
+        notes.append(
+            "%d tool(s) the catalogue keeps for this job are not offered here because this "
+            "run cannot hand them the target (%s). Each is named in the refusal list with "
+            "the contract's own reason, so nothing is dropped silently and nothing is "
+            "offered that the run would then refuse."
+            % (len(unfillable), ", ".join(unfillable))
         )
 
     if edge_only:

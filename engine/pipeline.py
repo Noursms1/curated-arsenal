@@ -61,6 +61,12 @@ CONTRACTS_PATH = os.path.join(
 TARGET_INPUTS = ("target", "url", "host", "domain", "endpoint", "base_url")
 PARAMETER_INPUTS = ("parameter", "param", "param_name", "argument", "field", "name")
 METHOD_INPUTS = ("method", "http_method")
+# Kinds that take the value as a bare positional argument. "stdin-or-positional"
+# is the same argument reached either way, so a run fills it the same way; a
+# "prompt" input is read interactively and cannot be filled from an argv at all,
+# which is a refusal, not a mapping this module can invent.
+POSITIONAL_KINDS = ("positional", "stdin-or-positional")
+PROMPT_KINDS = ("prompt", "interactive")
 
 
 def load_contracts(path: Optional[str] = None) -> Dict[str, Any]:
@@ -127,14 +133,15 @@ def build_argv(
         kind = _input_kind(item)
         name = str(item.get("name") or "")
         required = bool(item.get("required"))
-        if kind == "positional":
+        if kind in POSITIONAL_KINDS:
             if not filled["target"] and _looks_like(item, TARGET_INPUTS):
                 argv.append(url)
                 filled["target"] = True
             elif not filled["target"] and not required:
                 continue
             elif not filled["target"]:
-                return {"argv": [], "missing": "needs a %s this run does not have" % name}
+                return {"argv": [], "missing":
+                        "needs a value for %s, which this run does not have" % name}
             continue
         flag = _flag_of(item)
         if flag is None:
@@ -154,8 +161,29 @@ def build_argv(
                 "missing": "needs --%s, which this run cannot fill" % str(item.get("name") or ""),
             }
     if not filled["target"]:
-        return {"argv": [], "missing": "takes no target argument this run can fill"}
+        return {"argv": [], "missing": _no_target_reason(inputs)}
     return {"argv": argv, "missing": None}
+
+
+def _no_target_reason(inputs: Sequence[Dict[str, Any]]) -> str:
+    """Why no argument of this tool can be the target, in the contract's terms.
+
+    A bare "takes no target argument" reads as a defect in the run. The contract
+    says which inputs the tool does take, and that is what a person can act on:
+    an interactive prompt cannot be answered by a run, and a flag list that holds
+    no target is a tool this run has nothing to give.
+    """
+    kinds = {str(item.get("kind") or "positional").lower() for item in inputs}
+    names = [str(item.get("name") or "").strip() for item in inputs]
+    names = [name for name in names if name]
+    if kinds and kinds <= set(PROMPT_KINDS):
+        asked = names[0] if len(names) == 1 else "its inputs"
+        return ("it asks for %s as an interactive prompt, which a run cannot answer, so it "
+                "takes no target from the command line" % asked)
+    if not names:
+        return "it declares no input a run can fill with this target"
+    return ("its only inputs are %s, and none of them is the target this run has"
+            % ", ".join("--" + name for name in names))
 
 
 def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
