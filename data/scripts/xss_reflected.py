@@ -34,6 +34,14 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The loop that sends a baseline and each payload lives in engine/replay.py. This
+# tool keeps its own payload set and its own reflection test; what it no longer
+# keeps is the loop, the insertion and the request cap.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -85,13 +93,40 @@ def build_url(base_url: str, param_name: str, payload: str) -> str:
     return urllib.parse.urlunparse(rebuilt)
 
 
-def fetch(url: str):
-    """GET a URL. Returns (body, error) so a failure cannot look like a body."""
+def _fetch_for_replay(req):
+    """The transport this tool has always used, in replay's response shape.
+
+    Two things are this tool's policy rather than the layer's: it follows
+    redirects, and it carries the test-account session the runner handed it. Both
+    stay here so adopting the loop does not change a single request.
+    """
+    began = time.monotonic()
     try:
-        resp = requests.get(url, timeout=DEFAULT_TIMEOUT, headers=_session_headers())
-        return resp.text or "", None
+        resp = requests.request(
+            req.get("method") or "GET",
+            req.get("url") or "",
+            headers=req.get("headers") or _session_headers() or None,
+            data=req.get("body"),
+            timeout=DEFAULT_TIMEOUT,
+            allow_redirects=True,
+        )
     except requests.RequestException as exc:
-        return "", "%s: %s" % (type(exc).__name__, exc)
+        return {
+            "status": None, "length": 0, "body": "", "headers": {}, "content_type": "",
+            "location": "", "elapsed_ms": int((time.monotonic() - began) * 1000),
+            "error": "%s: %s" % (type(exc).__name__, exc),
+        }
+    headers = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+    return {
+        "status": resp.status_code,
+        "length": len(resp.content or b""),
+        "body": (resp.text or "")[:replay.BODY_LIMIT],
+        "headers": headers,
+        "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+        "location": headers.get("location") or "",
+        "elapsed_ms": int((time.monotonic() - began) * 1000),
+        "error": "",
+    }
 
 
 def reflected_in(response: str, payload: str) -> bool:
@@ -133,10 +168,22 @@ def scan_url(target: str) -> Dict[str, Any]:
         }
 
     for param in params:
-        for payload in PAYLOADS:
-            test_url = build_url(target, param["name"], payload)
-            time.sleep(SLEEP_INTERVAL)
-            body, error = fetch(test_url)
+        # No baseline: this check has never sent one, and a baseline would be a
+        # request the cap pays for and the report does not use.
+        run = replay.run(
+            replay.request("GET", target, place={"in": "query", "name": param["name"]}),
+            PAYLOADS,
+            baseline=False,
+            max_requests=len(PAYLOADS),
+            delay=SLEEP_INTERVAL,
+            timeout=DEFAULT_TIMEOUT,
+            fetcher=_fetch_for_replay,
+        )
+        for attempt in run["attempts"]:
+            payload = attempt["payload"]
+            answer = attempt["response"]
+            test_url = attempt["url"]
+            error = answer.get("error") or ""
             if error:
                 diagnostics.append({
                     "check": "reflect:%s" % param["name"],
@@ -146,6 +193,7 @@ def scan_url(target: str) -> Dict[str, Any]:
                 tried.append({"parameter": param["name"], "payload": payload,
                               "result": "not_checked"})
                 continue
+            body = answer.get("body") or ""
             vulnerable = reflected_in(body, payload)
             tried.append({"parameter": param["name"], "payload": payload,
                           "result": "reflected" if vulnerable else "not_reflected"})

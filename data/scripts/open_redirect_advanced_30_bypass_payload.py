@@ -27,6 +27,13 @@ import _contract  # noqa: E402
 _contract.count_requests()
 import os
 
+# The loop that inserts a payload and sends it lives in engine/replay.py. This
+# tool keeps its own payload set and its own Location-header verdict.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -140,40 +147,39 @@ def build_test_url(original_url: str, param: str, payload: str) -> str:
     return urllib.parse.urlunparse(new_parts)
 
 
-def test_payload(target: str, param: str, payload: str) -> Dict[str, Any]:
-    """Send the payload and read the redirect it produces.
+def verdict_for(attempt: Dict[str, Any]) -> Dict[str, Any]:
+    """What one answered request means, from the attempt replay recorded.
 
     The Location header is the evidence, so redirects are not followed: following
     them meant this tool actually requested evil.com, and a payload that pointed
     at an unreachable host raised instead of being recorded.
     """
-    test_url = build_test_url(target, param, payload)
-    try:
-        resp = requests.get(test_url, timeout=REQUEST_TIMEOUT, allow_redirects=False,
-                            headers=_session_headers())
-    except Exception as e:
+    payload = attempt["payload"]
+    test_url = attempt["url"]
+    answer = attempt["response"]
+    if answer.get("error"):
         # A payload that could not be delivered is not a refused payload.
         return {
             "payload": payload,
             "test_url": test_url,
-            "error": "%s: %s" % (type(e).__name__, e),
+            "error": answer["error"],
             "redirected": False,
             "vulnerable": False,
             "not_checked": True,
         }
-    location = resp.headers.get("Location", "") or ""
-    redirected = 300 <= resp.status_code < 400
+    location = answer.get("location") or ""
+    status_code = answer.get("status")
+    redirected = bool(status_code and 300 <= int(status_code) < 400)
     host = urllib.parse.urlparse(payload if "//" in payload else "//" + payload).netloc
     vulnerable = bool(redirected and location and (
         (host and host in location) or payload.strip("/") in location))
-    time.sleep(RATE_LIMIT)
     return {
         "payload": payload,
         "test_url": test_url,
         "final_url": location,
         "redirected": redirected,
         "vulnerable": vulnerable,
-        "status_code": resp.status_code,
+        "status_code": status_code,
     }
 
 
@@ -208,8 +214,19 @@ def run_scan(target: str) -> Dict[str, Any]:
         status = "completed"
         payloads = generate_payloads()
         for param in redirect_params:
-            for payload in payloads:
-                result = test_payload(target, param, payload)
+            # No baseline: this check has never sent one.
+            run = replay.run(
+                replay.request("GET", target, headers=_session_headers(),
+                               place={"in": "query", "name": param}),
+                payloads,
+                baseline=False,
+                max_requests=len(payloads),
+                delay=RATE_LIMIT,
+                timeout=REQUEST_TIMEOUT,
+            )
+            for attempt in run["attempts"]:
+                result = verdict_for(attempt)
+                payload = result["payload"]
                 attempted.append({"parameter": param, "payload": payload,
                                   "vulnerable": bool(result.get("vulnerable")),
                                   "status_code": result.get("status_code")})
