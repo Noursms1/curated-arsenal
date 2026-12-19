@@ -28,6 +28,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
+from engine import callbacks as callbacks_model
 from engine import findings as findings_model
 from engine import program_profiles, runner
 
@@ -236,6 +237,11 @@ def plan(
         return result
 
     contracts_by_id = contracts if contracts is not None else load_contracts()
+    # A blind check is proved by something calling back, not by a response. The
+    # plan names the host a check may use, and the run settles it afterwards.
+    if any(str(entry.get("capability") or "") in callbacks_model.BLIND_CAPABILITIES
+           for entry in entries):
+        result["callback_host"] = callbacks_model.oast.callback_host() if callbacks_model.available() else None
     by_id = {str(tool.get("id")): tool for tool in tools or [] if tool.get("id")}
     seen: set = set()
     for entry in entries:
@@ -290,6 +296,7 @@ def plan(
                 "why": entry.get("why"),
                 "argv": built["argv"],
                 "host": host,
+                "blind": str(entry.get("capability") or "") in callbacks_model.BLIND_CAPABILITIES,
             }
         )
     result["planned"] = len(result["checks"])
@@ -361,6 +368,7 @@ def run(
             "findings": [],
             "diagnostics": [],
             "context": [],
+            "callbacks": callbacks_model.summarise([]),
             "results": [],
             "attempted": 0,
             "ran": 0,
@@ -433,6 +441,19 @@ def run(
             asset=asset,
             seen_at=stamp(),
         )
+        block = result.get("callback")
+        if isinstance(block, dict):
+            # The tool said what it sent; the runner asked whether it came back.
+            # One proven callback is one finding, of the kind the tool named.
+            proven_finding = findings_model.from_callback(
+                block,
+                {"id": check["tool_id"], "version": check.get("tool_version") or ""},
+                check["url"],
+                asset=asset,
+                seen_at=stamp(),
+            )
+            if proven_finding is not None:
+                produced = list(produced) + [proven_finding]
         findings.extend(produced)
         if status != "ok" and not produced:
             diagnostics.append(
@@ -463,6 +484,9 @@ def run(
                 "exit_code": result.get("exit_code"),
             }
         )
+    callback_items = callbacks_model.from_tool_results(
+        [outcome["result"] for outcome in outcomes]
+    )
     ran = sum(1 for item in results if item.get("status") in ("ok", "partial"))
     return {
         "step": STEP,
@@ -480,6 +504,7 @@ def run(
         "findings": findings,
         "diagnostics": diagnostics,
         "context": context,
+        "callbacks": callbacks_model.summarise(callback_items),
         "results": results,
         "duration_ms": int((time.monotonic() - started) * 1000),
     }

@@ -348,6 +348,11 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 
 /* Context: facts the run established that are not findings. Same shape,
  * no severity, its own section so the findings count stays honest. */
+.run-callbacks { margin: 10px 0 4px; }
+.callbacks-head { margin: 0 0 4px; font-size: 12px; color: #8b949e; }
+.callback-item { margin: 2px 0; font-size: 12px; color: #8b949e; }
+.callback-item.is-proven { color: #3fb950; }
+.callback-item.is-unproven { color: #d29922; }
 .run-context { margin: 14px 0 4px; }
 .context-head { margin: 0 0 6px; font-size: 12px; color: #8b949e; }
 .context-item { border-left: 2px solid #30363d; padding: 2px 0 2px 10px; margin: 0 0 10px; }

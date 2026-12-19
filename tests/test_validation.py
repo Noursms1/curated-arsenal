@@ -387,6 +387,18 @@ def test_the_card_does_not_read_certainty_as_an_unvalidated_claim():
     assert "finding-submittable" in script
 
 
+def test_the_run_shows_the_callback_host_and_its_status():
+    """An unproven callback is not a weakness, and a proven one is the only
+    thing that proves blind injection: the page has to show which is which."""
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "static" / "js" /
+              "arsenal-client.js").read_text(encoding="utf-8")
+    assert "function callbacksBlock(callbacks)" in script
+    assert "came back" in script
+    assert "data.pipeline && data.pipeline.callbacks" in script
+
+
 def test_the_context_section_has_its_own_render():
     """Context facts keep their substance and their own section, so the findings
     count stops counting them."""

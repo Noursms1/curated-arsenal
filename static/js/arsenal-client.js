@@ -1591,6 +1591,24 @@
         return wrap;
     }
 
+    /* Callbacks: the host the engine handed out, and what became of it. A
+     * reader needs to see which checks claimed a callback and whether one came
+     * back, because an unproven callback is not a weakness. */
+    function callbacksBlock(callbacks) {
+        const wrap = el("div", "run-callbacks");
+        const counts = callbacks.counts || {};
+        wrap.appendChild(el("p", "callbacks-head",
+            "Callback host " + ((callbacks.hosts || []).join(", ") || "none") + " · " +
+            (counts.proven || 0) + " of " + (counts.offered || 0) + " came back"));
+        (callbacks.items || []).forEach(function (item) {
+            wrap.appendChild(el("p", "callback-item " + (item.state === "proven" ? "is-proven" : "is-unproven"),
+                (item.state === "proven" ? "proven" : "unproven") +
+                (item.tool_id ? " (" + item.tool_id + ")" : "") + ": " +
+                (item.sentence || "")));
+        });
+        return wrap;
+    }
+
     function findingsList(findings, emptyText) {
         const wrap = el("div", "findings");
         const list = (findings || []).slice().sort(function (a, b) {
@@ -1844,6 +1862,12 @@
             container.appendChild(block);
         } else if (data.no_findings_line) {
             container.appendChild(findingsList([], data.no_findings_line));
+        }
+
+        /* 1b. the run's callbacks, when the engine handed a host out */
+        const callbacks = data.callbacks || (data.pipeline && data.pipeline.callbacks) || null;
+        if (callbacks && callbacks.state === "used") {
+            container.appendChild(callbacksBlock(callbacks));
         }
 
         /* 2a. the context: facts the run established that nobody submits */
