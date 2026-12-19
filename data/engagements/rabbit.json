@@ -1,0 +1,151 @@
+{
+  "program": "rabbit",
+  "program_name": "Rabbit (rabbitmart.com)",
+  "program_url": "https://www.rabbitmart.com/security/",
+  "source": {
+    "kind": "manual",
+    "snapshot": "data/policies/rabbit.md"
+  },
+  "stored_at": "2026-12-20T01:05:00.000Z",
+  "policy_version": "1.0, effective November 2026",
+  "policy_verified_at": "2026-12-20",
+  "policy_verified_from": "https://www.rabbitmart.com/security/ (the company's own page, fetched 20 Dec 2026)",
+  "report_channel": "security@rabbitmart.com",
+  "automation": {
+    "state": "allowed",
+    "quote": "Keep traffic low. Send no more than 5 requests per second. Don't use automated scanners that generate heavy traffic.",
+    "section": "4. Testing rules",
+    "note": "A rate condition, not a ban. Capped runs only; a scanner that generates heavy traffic is refused by the rate itself."
+  },
+  "request_rate": {
+    "per_second": 5,
+    "quote": "Send no more than 5 requests per second.",
+    "section": "4. Testing rules"
+  },
+  "required_headers": {
+    "headers": {
+      "X-Bug-Bounty": "nsmso"
+    },
+    "problems": [],
+    "quote": "Add the header `X-Bug-Bounty: <your-handle>` to every request so we can tell your testing apart from an attack.",
+    "section": "4. Testing rules"
+  },
+  "safe_harbour": {
+    "value": true,
+    "quote": "If you act in good faith and follow this policy, Rabbit considers your research authorized.",
+    "section": "5. Personal data, safe harbor and disclosure"
+  },
+  "hard_limits": [
+    {
+      "id": "identifier_header",
+      "rule": "Every request carries X-Bug-Bounty: nsmso. A run that cannot form the header does not start.",
+      "quote": "Add the header `X-Bug-Bounty: <your-handle>` to every request",
+      "section": "4. Testing rules"
+    },
+    {
+      "id": "rate",
+      "rule": "At most 5 requests per second, enforced in the client rather than trusted to the tool.",
+      "quote": "Send no more than 5 requests per second.",
+      "section": "4. Testing rules"
+    },
+    {
+      "id": "no_heavy_scanners",
+      "rule": "No scanner that generates heavy traffic. Capped runs only.",
+      "quote": "Don't use automated scanners that generate heavy traffic.",
+      "section": "4. Testing rules"
+    },
+    {
+      "id": "stop_at_proof",
+      "rule": "Stop at the first demonstrated impact. Do not pivot further into their systems, change or delete data, or keep access.",
+      "quote": "Stop at proof. Show the minimum needed to prove impact. Don't pivot further into our systems, change or delete data, or keep access.",
+      "section": "4. Testing rules"
+    },
+    {
+      "id": "personal_data",
+      "rule": "If a run reaches any real user's data - names, phone numbers, addresses, order history - stop immediately, do not download or keep it, delete what was accessed, and record that the run stopped.",
+      "quote": "If you access personal data of any user ... Stop at once and report it ... never download, export or keep it.",
+      "section": "5. Personal data, safe harbor and disclosure"
+    },
+    {
+      "id": "marked_data_scope",
+      "rule": "The marked-data class may only place our own marker (arsenal-<hex>) in an account we control. It may never place, read or sweep for a real user's data, a real order, or a real address.",
+      "quote": "Access only the minimum needed to prove the issue; never download, export or keep it.",
+      "section": "5. Personal data, safe harbor and disclosure"
+    },
+    {
+      "id": "no_real_orders",
+      "rule": "Never complete a real paid order, request a real delivery, or contact riders, pickers or support staff. Any order created during testing is cancelled immediately.",
+      "quote": "Never complete a real paid order, request a real delivery, or contact riders, pickers or support staff as part of testing. Cancel any order you create right away.",
+      "section": "4. Testing rules"
+    },
+    {
+      "id": "no_gained_value",
+      "rule": "Any money, credit, discount or free product a bug yields is not used. Stop and report it.",
+      "quote": "If a bug gives you money, credit, discounts or free products, don't use them. Stop and report it.",
+      "section": "4. Testing rules"
+    },
+    {
+      "id": "one_issue_per_report",
+      "rule": "One issue per report unless a chain is needed to show impact. First fully reproducible report wins; several bugs with one root cause are one reward.",
+      "quote": "One issue per report, unless you need to chain issues to show impact.",
+      "section": "4. Testing rules"
+    }
+  ],
+  "assets": [
+    {
+      "type": "wildcard",
+      "value": "*.rabbitmart.com"
+    },
+    {
+      "type": "exact",
+      "value": "rabbitmart.com"
+    },
+    {
+      "type": "exact",
+      "value": "api-prod.rabbitmart.com"
+    }
+  ],
+  "out_of_scope": [
+    {
+      "type": "exact",
+      "value": "staging and development environments"
+    },
+    {
+      "type": "exact",
+      "value": "payment providers including Paymob"
+    },
+    {
+      "type": "exact",
+      "value": "corporate and warehouse networks, VPN gateways"
+    },
+    {
+      "type": "exact",
+      "value": "internal admin and warehouse management systems"
+    }
+  ],
+  "response_targets": {
+    "acknowledge_business_days": 2,
+    "triage_business_days": 5,
+    "reward_decision_days_after_validation": 30,
+    "business_days": "Sunday to Thursday, Cairo time"
+  },
+  "rewards_usd": {
+    "critical": [
+      1500,
+      2500
+    ],
+    "high": [
+      750,
+      1000
+    ],
+    "medium": [
+      150,
+      300
+    ],
+    "low": [
+      50,
+      100
+    ],
+    "paid_in": "EGP at the Central Bank of Egypt rate on the payment date"
+  }
+}
