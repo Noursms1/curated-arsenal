@@ -203,12 +203,29 @@ def _same_host(url: str, host: str) -> bool:
 
 
 def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
+    """The URL a check is built on: the endpoint, with its parameter if it has one.
+
+    Endpoints are deduped on path, so an entry that names a parameter arrives
+    without a query string. A tool that tests a parameter needs one to test - the
+    observed query when the map kept it, otherwise a neutral 1 - or it opens the
+    page, finds nothing to send, and reports that it did not complete.
+    """
+    from urllib.parse import quote
+
     endpoint = str(entry.get("endpoint") or "").strip()
-    if endpoint.startswith(("http://", "https://")):
-        return endpoint
-    if not endpoint.startswith("/"):
-        endpoint = "/" + endpoint
-    return "https://%s%s" % (host or apex, endpoint)
+    value = str(entry.get("value") or "").strip()
+    if not endpoint.startswith(("http://", "https://")):
+        if not endpoint.startswith("/"):
+            endpoint = "/" + endpoint
+        endpoint = "https://%s%s" % (host or apex, endpoint)
+    parameter = str(entry.get("parameter") or "").strip()
+    if parameter and "?" not in endpoint:
+        query = value.split("?", 1)[1] if "?" in value else ""
+        if query and ("%s=" % parameter) in query:
+            endpoint = "%s?%s" % (endpoint, query)
+        else:
+            endpoint = "%s?%s=1" % (endpoint, quote(parameter))
+    return endpoint
 
 
 def gate_for(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:

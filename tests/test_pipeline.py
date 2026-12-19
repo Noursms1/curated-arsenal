@@ -99,7 +99,9 @@ def test_the_plan_shows_the_cap_the_workers_and_the_timeout_before_it_runs():
     }
     assert "the run stops at %d requests" % pipeline.DEFAULT_MAX_REQUESTS in planned["sentence"]
     assert "3 check(s) would run" in planned["sentence"] or "1 check(s) would run" in planned["sentence"]
-    assert planned["checks"][0]["argv"] == ["https://app.example/search", "--param", "q"]
+    # The parameter travels in the URL as well: a tool that tests a parameter
+    # needs one to test, and the endpoint alone has none.
+    assert planned["checks"][0]["argv"] == ["https://app.example/search?q=1", "--param", "q"]
 
 
 def test_the_cap_is_counted_and_the_overage_is_named():
