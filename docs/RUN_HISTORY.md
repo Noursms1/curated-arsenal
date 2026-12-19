@@ -198,3 +198,35 @@ claiming word-for-word accuracy); that absence was not confirmed against
 HackerOne's own page, and it should be before the first request. Out of scope
 there and worth remembering: "Absent or misconfigured HTTP headers", so the
 header scanner has no work on hubspot.
+
+### doordash: phone-walled, not tried
+
+Policy read, no account, no request. It permits everything we need on paper - the
+alias rule ("create a DoorDash account using your wearehackerone.com email
+address"), multiple accounts in writing ("use the 'plus addressing' format ...
+`<your-hackerone-handle>+1@wearehackerone.com`"), and a mandatory
+`X-Bug-Bounty:` header whose value the mirrored copy left empty and which must be
+confirmed on the live policy before any request.
+
+It is on the phone-walled list rather than the tried list because its consumer
+signup is expected to demand an SMS-verified phone number, and the user had just
+declined exactly that step on twilio. Starting it to rediscover the same wall
+would put his number in front of another form for nothing. Also out of scope
+there: missing or misconfigured security headers, and rate-limit or enumeration
+findings, so no header scanning and no login probing on this program.
+
+### Phone-walled list, and the rule for it
+
+A program goes here when its signup cannot be completed with email alone. The
+reason is recorded per program, and none of them is started until the user
+decides once whether his number is acceptable across programs generally - not
+once per program.
+
+| program | state | why |
+| --- | --- | --- |
+| twilio | created, email-verified | 2FA screen at `auth.twilio.com/unified-mfa` wants a phone; no authenticator route |
+| doordash | not created | consumer signup expected to require an SMS-verified phone |
+
+Email-only is the proven shape: agoda signed in with an emailed OTP and no phone,
+and it produced the cross-account trip read. Programs whose signup completes with
+email alone are the ones worth starting.
