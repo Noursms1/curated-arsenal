@@ -112,3 +112,84 @@ def test_identity_raises_rejected_on_401(monkeypatch):
         assert "token-value" not in str(exc)
     else:  # pragma: no cover - the assertion above is the point
         raise AssertionError("expected HackerOneCredentialsRejected")
+
+
+def _identity_error(monkeypatch, status, payload):
+    """Run fetch_identity against one canned response and return the exception."""
+
+    class Response:
+        status_code = status
+
+        def json(self):
+            return payload
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Response())
+    try:
+        hackerone_api.fetch_identity("nour-h1", "token-value")
+    except hackerone_api.HackerOneError as exc:
+        return exc
+    raise AssertionError("expected a HackerOneError")
+
+
+def test_identity_repeats_hackerone_own_reason_on_401(monkeypatch):
+    exc = _identity_error(
+        monkeypatch,
+        401,
+        {"errors": [{"status": 401, "detail": "A Customer API token was used."}]},
+    )
+    assert isinstance(exc, hackerone_api.HackerOneCredentialsRejected)
+    assert "A Customer API token was used." in str(exc)
+    assert "token-value" not in str(exc)
+
+
+def test_identity_says_what_to_check_when_hackerone_gave_no_reason(monkeypatch):
+    exc = _identity_error(monkeypatch, 401, {"errors": [{"status": 401}]})
+    text = str(exc)
+    assert "token identifier" in text
+    assert "token-value" not in text
+
+
+def test_identity_403_is_not_reported_as_a_bad_credential(monkeypatch):
+    exc = _identity_error(monkeypatch, 403, {"errors": [{"status": 403}]})
+    assert isinstance(exc, hackerone_api.HackerOneCredentialsRejected)
+    text = str(exc)
+    assert "does not allow this action" in text
+    assert "rejected the API credentials" not in text
+
+
+def test_identity_429_is_not_a_credential_verdict(monkeypatch):
+    exc = _identity_error(monkeypatch, 429, {"errors": [{"status": 429}]})
+    assert isinstance(exc, hackerone_api.HackerOneUnavailable)
+    assert "rate limiting" in str(exc)
+
+
+def test_identity_survives_a_body_it_cannot_read(monkeypatch):
+    class Response:
+        status_code = 401
+
+        def json(self):
+            raise ValueError("not json")
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Response())
+    try:
+        hackerone_api.fetch_identity("nour-h1", "token-value")
+    except hackerone_api.HackerOneCredentialsRejected as exc:
+        assert "rejected the API credentials" in str(exc)
+        assert "token-value" not in str(exc)
+    else:  # pragma: no cover - the assertion above is the point
+        raise AssertionError("expected HackerOneCredentialsRejected")
+
+
+def test_identity_never_puts_the_detail_ahead_of_the_token(monkeypatch):
+    """The detail is HackerOne's text, but the token must not reach the message."""
+    exc = _identity_error(
+        monkeypatch,
+        401,
+        {"errors": [{"status": 401, "detail": "Unknown username or wrong token."}]},
+    )
+    assert "Unknown username or wrong token." in str(exc)
+    assert "token-value" not in str(exc)

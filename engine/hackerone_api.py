@@ -71,6 +71,69 @@ class HackerOneNotFound(HackerOneUnavailable):
     """HackerOne answered 404 for a resource this account cannot see."""
 
 
+# HackerOne documents a 401 as "no valid credentials", and includes a detail
+# sentence only when the cause is safe to disclose: no credentials were sent,
+# the request did not reach the API host, a customer-API token or SCIM
+# credentials were used, or the account is not active. An unknown username or a
+# wrong token comes back as a bare 401 with no detail. A 403 means the token was
+# understood but does not grant this action, which is not the same complaint,
+# and a 429 means the credentials were never judged at all. Reporting all three
+# as one sentence hides the answer HackerOne took the trouble to send.
+REJECTED_BASE = "HackerOne rejected the API credentials."
+REJECTED_NO_REASON = (
+    "HackerOne did not say why; the Basic auth name must be the API token "
+    "identifier from Settings, API Tokens, not the account handle, and the token "
+    "must not be revoked."
+)
+FORBIDDEN_BASE = "HackerOne accepted the token but does not allow this action."
+RATE_LIMITED_BASE = (
+    "HackerOne is rate limiting these requests; the credentials were not judged."
+)
+
+
+def _error_detail(response) -> str:
+    """HackerOne's own sentence for a refusal, when it chose to disclose one.
+
+    HackerOne writes this field for the caller and it never carries the
+    credential. A body we cannot read, or one without the field, yields an
+    empty string rather than a guess.
+    """
+    try:
+        payload = response.json()
+    except Exception:  # noqa: BLE001 - a body we cannot read has no detail to give
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    errors = payload.get("errors")
+    if not isinstance(errors, list) or not errors:
+        return ""
+    first = errors[0]
+    if not isinstance(first, dict):
+        return ""
+    return str(first.get("detail") or "").strip()
+
+
+def _with_detail(base: str, detail: str, fallback: str = "") -> str:
+    extra = detail or fallback
+    if not extra:
+        return base
+    if not extra.endswith("."):
+        extra += "."
+    return "%s %s" % (base, extra)
+
+
+def _refusal(response, status: int) -> HackerOneError:
+    """The exception for a 401, 403 or 429, with HackerOne's reason when given."""
+    detail = _error_detail(response)
+    if status == 403:
+        return HackerOneCredentialsRejected(_with_detail(FORBIDDEN_BASE, detail))
+    if status == 429:
+        return HackerOneUnavailable(_with_detail(RATE_LIMITED_BASE, detail))
+    return HackerOneCredentialsRejected(
+        _with_detail(REJECTED_BASE, detail, REJECTED_NO_REASON)
+    )
+
+
 @dataclass(frozen=True)
 class ProgramScope:
     program: str
@@ -491,8 +554,8 @@ def fetch_identity(username: str, token: str, *, timeout: int = TIMEOUT_SECONDS)
     except Exception:  # noqa: BLE001 - the message must carry no request detail
         raise HackerOneUnavailable("HackerOne could not be reached.")
     status = getattr(response, "status_code", 0)
-    if status in (401, 403):
-        raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+    if status in (401, 403, 429):
+        raise _refusal(response, status)
     if status >= 400:
         raise HackerOneUnavailable("HackerOne answered %d for the identity check." % status)
     try:
@@ -525,8 +588,8 @@ def _get(url: str, username: str, token: str, params: Optional[Dict[str, Any]] =
 
 def _json(response) -> Dict[str, Any]:
     status = getattr(response, "status_code", 0)
-    if status in (401, 403):
-        raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+    if status in (401, 403, 429):
+        raise _refusal(response, status)
     if status == 404:
         raise HackerOneNotFound(
             "HackerOne has no such program for this account, or the account is not a member of it."
@@ -629,8 +692,8 @@ def _program_record(handle: str, username: str, token: str, timeout: int) -> Dic
     try:
         response = _get(API_ROOT + PROGRAMS_PATH + "/" + handle, username, token, timeout=timeout)
         status = getattr(response, "status_code", 0)
-        if status in (401, 403):
-            raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+        if status in (401, 403, 429):
+            raise _refusal(response, status)
         if status < 400:
             try:
                 payload = response.json()
@@ -674,8 +737,8 @@ def fetch_program_detail(
     try:
         response = _get(base, username, token, timeout=timeout)
         details_status = getattr(response, "status_code", 0)
-        if details_status in (401, 403):
-            raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+        if details_status in (401, 403, 429):
+            raise _refusal(response, details_status)
         if details_status >= 400:
             raise HackerOneUnavailable("HackerOne answered %d for the program record." % details_status)
         try:
@@ -834,8 +897,8 @@ def fetch_program_scope(
         except Exception:  # noqa: BLE001 - the message must carry no request detail
             raise HackerOneUnavailable("HackerOne could not be reached.")
         status = getattr(response, "status_code", 0)
-        if status in (401, 403):
-            raise HackerOneCredentialsRejected("HackerOne rejected the API credentials.")
+        if status in (401, 403, 429):
+            raise _refusal(response, status)
         if status == 404:
             raise HackerOneUnavailable(
                 "HackerOne has no program with that handle, or the account is not a "

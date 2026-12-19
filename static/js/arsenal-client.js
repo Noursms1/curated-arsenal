@@ -437,8 +437,11 @@
             "program's real structured scope before any tool runs, and the response says " +
             "<code>verified_hackerone</code>. They stay in this browser tab, are used once " +
             "per lookup, and are never stored on the server.</p>" +
-            '<input type="text" id="h1-user" placeholder="HackerOne API username" autocomplete="off" />' +
+            '<input type="text" id="h1-user" placeholder="API token identifier (not your handle)" autocomplete="off" />' +
             '<input type="password" id="h1-token" placeholder="HackerOne API token" autocomplete="off" />' +
+            '<p class="h1-hint">The username is the token identifier from Settings, ' +
+            "API Tokens, not your HackerOne handle. The token value is shown once, " +
+            "when it is created.</p>" +
             '<button type="button" id="h1-save">Save and check</button>' +
             '<button type="button" id="h1-clear">Clear</button>' +
             '<span id="h1-status" class="h1-status"></span>' +
@@ -585,12 +588,21 @@
                 return;
             }
             if (response.status !== 200) {
+                let reason = "";
+                try {
+                    const body = await response.json();
+                    reason = (body && body.error && body.error.message) || "";
+                } catch (error) {
+                    reason = "";
+                }
                 setHackeroneCredentials(username, token);
                 tokenInput.value = "";
                 const check = warn(
-                    "Could not check with HackerOne right now (HTTP " +
-                        response.status +
-                        "). Saved for this tab anyway."
+                    reason
+                        ? reason + " Saved for this tab anyway."
+                        : "Could not check with HackerOne right now (HTTP " +
+                              response.status +
+                              "). Saved for this tab anyway."
                 );
                 writeCheck(H1_STATE, check);
                 paint(h1Status, check);
@@ -614,8 +626,16 @@
             }
             clearHackeroneCredentials();
             writeCheck(H1_STATE, null);
+            // Keep the identifier in the field and drop only the secret. The pair
+            // was refused, and usually one half of it is right: clearing both
+            // makes a wrong token look like a wrong everything, and he has to
+            // re-paste the identifier he already had.
             tokenInput.value = "";
-            paint(h1Status, bad(result.message || "HackerOne refused these credentials. Nothing was saved."));
+            tokenInput.focus();
+            paint(
+                h1Status,
+                bad((result.message || "HackerOne refused these credentials.") + " Nothing was saved.")
+            );
         });
 
         document.getElementById("h1-clear").addEventListener("click", function () {
