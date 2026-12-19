@@ -978,7 +978,7 @@ def _routing_tools():
     return _registry_tools() + [
         {"id": "idor_test", "name": "IDOR", "category": "API"},
         {"id": "csrf_tester_token_presence_token_validat", "name": "CSRF", "category": "Web"},
-        {"id": "ssrf_v7", "name": "SSRF", "category": "Web"},
+        {"id": "ssrf_fetch_probe", "name": "SSRF", "category": "Web"},
         {"id": "open_redirect_advanced_30_bypass_payload", "name": "Redirect", "category": "Web"},
         {"id": "xss_reflected", "name": "XSS", "category": "Web"},
         {"id": "rest_api_fuzzer_endpoint_discovery_metho", "name": "REST", "category": "API"},
@@ -1003,7 +1003,7 @@ def test_the_plan_routes_each_shape_to_the_tool_that_tests_it():
     routed = {(item["endpoint"], item["parameter"]): item["tool_id"] for item in result["entries"]}
     assert routed[("/api/users", "id")] == "idor_test"
     assert routed[("/login", "csrf_token")] == "csrf_tester_token_presence_token_validat"
-    assert routed[("/api/fetch", "url")] == "ssrf_v7"
+    assert routed[("/api/fetch", "url")] == "ssrf_fetch_probe"
     assert routed[("/auth", "redirect_uri")] == "open_redirect_advanced_30_bypass_payload"
     assert routed[("/search", "q")] == "xss_reflected"
     for item in result["entries"]:
