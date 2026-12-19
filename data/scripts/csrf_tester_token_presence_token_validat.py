@@ -16,6 +16,18 @@ import requests
 from bs4 import BeautifulSoup
 import os
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -270,6 +282,7 @@ def main():
 
     try:
         result = run_assessment(args.target)
+        _contract.add_requests_sent(result)
         print(json.dumps(result, indent=2))
     except KeyboardInterrupt:
         print("\n[!] Interrupted by user", file=sys.stderr)

@@ -10,6 +10,9 @@ import sys as _contract_sys
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
 
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -154,6 +157,7 @@ def main():
                          if result["cookies"] else
                          "%s answered with no cookies to examine." % url)
     import json
+    _contract.add_requests_sent(result)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

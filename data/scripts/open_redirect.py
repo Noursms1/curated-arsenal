@@ -17,6 +17,9 @@ import sys as _contract_sys
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
 
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 TOOL_NAME = "OpenRedirectScanner"
 REQUEST_ERRORS = []
 REQUESTS_OK = [0]

@@ -3,6 +3,18 @@ import json
 import requests
 from urllib.parse import urlparse
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 # A cap on what one run prints, so a domain with a long archive history cannot
 # produce a dump that drowns the report it feeds. The count of what was found is
 # kept beside the count of what is listed.
@@ -91,6 +103,7 @@ def main(argv=None):
                           "subdomains": []}, ensure_ascii=False))
         return 2
     result = fetch_subdomains(domain, limit=limit)
+    _contract.add_requests_sent(result)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["status"] == "ok" else 1
 

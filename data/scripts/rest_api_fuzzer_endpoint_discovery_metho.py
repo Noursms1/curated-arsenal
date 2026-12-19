@@ -25,6 +25,9 @@ import sys as _contract_sys
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
 
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -247,6 +250,7 @@ def self_test():
         wordlist_path = tf.name
     try:
         result = run_fuzzer(target, wordlist_path)
+        _contract.add_requests_sent(result)
         print(json.dumps(result, indent=2))
     finally:
         os.unlink(wordlist_path)

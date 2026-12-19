@@ -112,6 +112,10 @@ def report(*, tool, target=None, status="completed", summary=None, findings=None
     }
     if error:
         payload["error"] = str(error)
+    if _REQUEST_COUNT["installed"]:
+        # Only when the tool counted: a number nobody measured is worse than no
+        # number at all.
+        payload["requests_sent"] = _REQUEST_COUNT["sent"]
     for key, value in (extra or {}).items():
         payload.setdefault(key, value)
     return payload
@@ -130,6 +134,60 @@ def not_checked(*, tool, target=None, reason, check="request", results=None):
         diagnostics=[{"check": check, "message": reason}],
         error=reason,
     )
+
+
+# --------------------------------------------------------------------------
+# How much traffic a tool sent
+# --------------------------------------------------------------------------
+# A cap on tool processes is not a cap on a live target: one process can send
+# thousands of requests. Every tool that makes HTTP requests calls
+# count_requests() before it starts, and the envelope it prints carries
+# `requests_sent`.
+#
+# The counter sits on http.client.HTTPConnection.request, which is the one place
+# every HTTP request in the process passes through: requests and urllib3 use it,
+# urllib uses it, and each redirect hop and each retry is its own call. A request
+# is counted when the tool issues it, so a run that died on request 41 says 41.
+_REQUEST_COUNT = {"sent": 0, "installed": False}
+
+
+def count_requests():
+    """Count the HTTP requests this process issues. Safe to call more than once."""
+    if _REQUEST_COUNT["installed"]:
+        return
+    import http.client
+
+    # requests and urllib3 do not call http.client's request(): urllib3 defines
+    # its own on a subclass, so the base class alone counts nothing. Every class
+    # that can put a request on the wire is patched.
+    targets = [http.client.HTTPConnection]
+    try:
+        import urllib3.connection as _u3
+
+        targets.append(_u3.HTTPConnection)
+    except Exception:                                  # noqa: BLE001 - optional
+        pass
+    for cls in targets:
+        original = cls.request
+
+        def request(self, method, url, *args, _original=original, **kwargs):
+            _REQUEST_COUNT["sent"] += 1
+            return _original(self, method, url, *args, **kwargs)
+
+        cls.request = request
+    _REQUEST_COUNT["installed"] = True
+
+
+def requests_sent():
+    """How many HTTP requests this process has issued."""
+    return _REQUEST_COUNT["sent"]
+
+
+def add_requests_sent(payload):
+    """Put the count on a payload a tool builds itself instead of with report()."""
+    if isinstance(payload, dict) and _REQUEST_COUNT["installed"]:
+        payload["requests_sent"] = _REQUEST_COUNT["sent"]
+    return payload
 
 
 def emit(payload, code=None):

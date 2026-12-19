@@ -31,6 +31,18 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlsplit
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 def _hostname(value):
     """Bare hostname from a target that may carry a scheme or a path.
 
@@ -588,6 +600,7 @@ def main():
     print("[*] هذا قد يستغرق 10-30 ثانية...", file=sys.stderr)
     
     scan_result = scan_domain(target)
+    _contract.add_requests_sent(scan_result)
     print(json.dumps(_cap(scan_result), indent=2, ensure_ascii=False))
 
 

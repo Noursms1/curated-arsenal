@@ -16,6 +16,18 @@ from urllib.parse import urlparse
 import requests
 import os
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -278,6 +290,7 @@ def self_test():
         "findings": flat, "diagnostics": [], "checks": {},
         "results": {"total_issues": len(flat)},
     }
+    _contract.add_requests_sent(report)
     print(json.dumps(report, indent=2))
     print("Self-test passed: offline, no request was made.", file=sys.stderr)
 
