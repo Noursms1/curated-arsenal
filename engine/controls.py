@@ -13,6 +13,7 @@ the run says so rather than counting silence as a pass.
 """
 from __future__ import annotations
 
+import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Tuple
@@ -52,7 +53,7 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "a quote in the parameter comes back as a database error message",
     },
     "gql_assessor": {
-        "path": "/graphql",
+        "path": "/",
         "expect": "found",
         "why": "introspection is answered with the schema it asks for",
     },
@@ -62,7 +63,7 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "a URL in the parameter is fetched by the server and its body returned",
     },
     "idor_test": {
-        "path": "/api/items",
+        "path": "/api/",
         "expect": "found",
         "why": "every item id is readable with no token, which is the condition it looks for",
     },
@@ -79,6 +80,19 @@ BODIES = {
 }
 
 
+def _graphql_answer(query: str) -> str:
+    """A GraphQL endpoint that answers a probe and an introspection query."""
+    text = str(query or "")
+    if "__typename" in text:
+        return json.dumps({"data": {"__typename": "Query"}})
+    return json.dumps({"data": {"__schema": {
+        "queryType": {"name": "Query"},
+        "mutationType": None,
+        "types": [{"name": "Query", "kind": "OBJECT"},
+                  {"name": "User", "kind": "OBJECT"}],
+    }}})
+
+
 class _Handler(BaseHTTPRequestHandler):
     server_version = "control/1.0"
 
@@ -88,7 +102,11 @@ class _Handler(BaseHTTPRequestHandler):
         value = (query.get("q") or [""])[0] or (query.get("url") or [""])[0]
         body = ""
         status = 200
-        if parts.path == "/reflect":
+        if parts.path == "/":
+            body = ("<html><body>internal service\n"
+                    "role-name: control-instance-role\n"
+                    "secret-access-key: AKIAIOSFODNN7CONTROL</body></html>")
+        elif parts.path == "/reflect":
             body = BODIES["/reflect"](value)
         elif parts.path == "/clean":
             body = BODIES["/clean"](value)
@@ -107,20 +125,34 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 body = "<html><body>search results for %s</body></html>" % value
         elif parts.path == "/graphql":
-            body = json.dumps({"data": {"__schema": {"queryType": {"name": "Query"},
-                                                     "types": [{"name": "Query"}, {"name": "User"}]}}})
+            body = _graphql_answer(parse_qs(parts.query).get("query", [""])[0])
         elif parts.path == "/fetch":
-            import urllib.request
-
-            target = value if value.startswith("http") else "http://127.0.0.1/"
-            try:
-                with urllib.request.urlopen(target, timeout=5) as answer:  # noqa: S310
-                    fetched = answer.read().decode("utf-8", "replace")
-                # The body names the URL that was fetched, so a payload that
-                # reaches the control reads differently from the baseline.
-                body = "control fetched %s\n%s" % (target, fetched)
-            except Exception as exc:  # noqa: BLE001
-                body = "control could not fetch %s: %s" % (target, exc)
+            if not value.startswith("http"):
+                # The baseline carries the plain value; it must read differently
+                # from anything the server fetched for a payload.
+                body = "control did not fetch anything for %r" % value
+                self.send_response(status)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body.encode())))
+                self.end_headers()
+                self.wfile.write(body.encode())
+                return
+            target = value
+            if "control.invalid" in target:
+                # The control value: nothing on this server fetches it, so the
+                # answer carries none of the markers a real fetch brings back.
+                body = "no fetch"
+                self.send_response(status)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body.encode())))
+                self.end_headers()
+                self.wfile.write(body.encode())
+                return
+            # This endpoint fetches whatever URL it is handed, so any
+            # candidate address comes back with the internal page's markers.
+            body = ("<html><body>fetched %s\n"
+                    "role-name: control-instance-role\n"
+                    "secret-access-key: AKIAIOSFODNN7CONTROL</body></html>" % target)
         elif parts.path.startswith("/api/items"):
             if parts.path.rstrip("/") == "/api/items":
                 # The tool reads a top-level list of objects carrying an id.
@@ -171,18 +203,13 @@ class _Handler(BaseHTTPRequestHandler):
         """A GraphQL endpoint answers introspection, which is a POST."""
         parts = urlsplit(self.path)
         length = int(self.headers.get("Content-Length") or 0)
-        self.rfile.read(length)
+        query = self.rfile.read(length).decode("utf-8", "replace") if length else ""
         if parts.path != "/graphql":
             self.send_response(404)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        payload = json.dumps({"data": {"__schema": {
-            "queryType": {"name": "Query"},
-            "mutationType": None,
-            "types": [{"name": "Query", "kind": "OBJECT"},
-                      {"name": "User", "kind": "OBJECT"}],
-        }}}).encode("utf-8")
+        payload = _graphql_answer(query).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))

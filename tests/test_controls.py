@@ -27,7 +27,11 @@ def test_the_control_fires_for_the_checks_we_run(monkeypatch):
     for tool_id in ("xss_reflected", "http_security_header_scanner",
                     "cookie_security_analyzer",
                     "open_redirect_advanced_30_bypass_payload",
-                    "sql_injection_error_based_time_based_boo"):
+                    "sql_injection_error_based_time_based_boo",
+                    # Proved later, each after its control was built to answer
+                    # what the check actually asks: a __typename probe on the
+                    # six paths it walks, and a list of ids past /api/.
+                    "gql_assessor", "idor_test"):
         result = controls.verify(tool_id, timeout=60)
         assert result["state"] == controls.PROVEN, (tool_id, result)
         assert result["fired"] is True
