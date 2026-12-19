@@ -57,6 +57,11 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "introspection is answered with the schema it asks for",
     },
+    "ssrf_fetch_probe": {
+        "path": "/fetch?url=http://127.0.0.1/",
+        "expect": "found",
+        "why": "the server fetches the address it is given and returns the page it got",
+    },
     "ssrf_v7": {
         "path": "/fetch?url=http://127.0.0.1/",
         "expect": "found",
@@ -138,7 +143,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self.wfile.write(body.encode())
                 return
             target = value
-            if "control.invalid" in target:
+            if "control.invalid" in target or urlsplit(target).hostname.endswith(".invalid"):
                 # The control value: nothing on this server fetches it, so the
                 # answer carries none of the markers a real fetch brings back.
                 body = "no fetch"
