@@ -47,6 +47,16 @@
      "type": "string"
     },
     {
+     "default": "",
+     "flags": [
+      "--api-key"
+     ],
+     "kind": "flag",
+     "name": "api-key",
+     "required": false,
+     "type": "string"
+    },
+    {
      "flags": [
       "--self-test"
      ],
@@ -3375,7 +3385,7 @@
      ],
      "kind": "flag",
      "name": "token",
-     "required": true,
+     "required": false,
      "type": "string"
     },
     {
@@ -3593,7 +3603,7 @@
    },
    "does": "Checks a password or email against HIBP and LeakCheck for exposure.",
    "emits": {
-    "diagnostics_read": 0,
+    "diagnostics_read": 1,
     "entries_emitted": 0,
     "entries_read_by_adapter": 0,
     "findings_container": {
@@ -3648,8 +3658,8 @@
     "diagnosis_message": "",
     "exit_code": 0,
     "stderr_lines": 2,
-    "stdout_lines": 44,
-    "summary": "No findings: the tool ran and reported nothing to submit."
+    "stdout_lines": 52,
+    "summary": "The check did not complete: hibp_pwned_passwords did not answer: HTTPSConnectionPool(host='api.pwnedpasswords.com', port=443): Max retries exceeded with url: /range/5BAA6 (Caused by ProxyError('Unable"
    },
    "script": "data/scripts/leak_monitor_v2.py",
    "size": {
@@ -5713,6 +5723,25 @@
      ],
      "kind": "flag",
      "name": "timeout",
+     "required": false,
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--no-probe"
+     ],
+     "kind": "flag",
+     "name": "no-probe",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "default": "PROBE_LIMIT",
+     "flags": [
+      "--probe-limit"
+     ],
+     "kind": "flag",
+     "name": "probe-limit",
      "required": false,
      "type": "int"
     },
