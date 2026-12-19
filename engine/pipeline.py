@@ -914,6 +914,12 @@ _WRITE_CALL = re.compile(
     r"\.\s*(post|put|patch|delete)\s*\(|method\s*=\s*[\"'](POST|PUT|PATCH|DELETE)[\"']",
     re.IGNORECASE,
 )
+# A method literal inside a list or tuple is how a fuzzer names the methods it
+# will send: `methods = ['GET', 'POST', 'PUT', 'DELETE']`. The write-call regex
+# above never sees that, and neither does `requests.request(expr, ...)` whose
+# method is a variable rather than the literal "GET". Both are traffic that can
+# write to a target, so a strict plan has to refuse them.
+_WRITE_LITERAL = re.compile(r"[\"'](POST|PUT|PATCH|DELETE)[\"']", re.IGNORECASE)
 _COUNTS_REQUESTS = "count_requests("
 _REQUEST_CALL = re.compile(r"\.\s*(get|post|put|patch|delete|request|head)\s*\(", re.IGNORECASE)
 _LOOP = re.compile(r"^\s*(for|while)\s+", re.MULTILINE)
@@ -954,7 +960,19 @@ def tool_shape(tool_id: str, script_for: Optional[Any] = None) -> Dict[str, Any]
             shape["reason"] = "its script could not be read (%s)" % type(exc).__name__
         _SHAPE_CACHE[tool_id] = shape
         return shape
-    shape["writes"] = bool(_WRITE_CALL.search(source))
+    shape["writes"] = bool(_WRITE_CALL.search(source) or _WRITE_LITERAL.search(source))
+    if shape["writes"]:
+        # Which signal fired, so a refused check can say what it saw rather than
+        # that it decided something.
+        for name, pattern in (
+            ("write_call", _WRITE_CALL),
+            ("write_method_literal", _WRITE_LITERAL),
+        ):
+            match = pattern.search(source)
+            if match:
+                shape["write_signal"] = name
+                shape["write_evidence"] = match.group(0)[:120]
+                break
     calls = len(_REQUEST_CALL.findall(source))
     loops = bool(_LOOP.search(source))
     shape["request_calls"] = calls

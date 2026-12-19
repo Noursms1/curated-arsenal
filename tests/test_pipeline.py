@@ -438,3 +438,36 @@ def test_a_tool_that_cannot_loop_is_paid_for_as_one_request(monkeypatch):
     with open(looping, "w", encoding="utf-8") as handle:
         handle.write("import requests\nfor p in ('a', 'b'):\n    requests.get('http://x/' + p)\n")
     assert pipeline.tool_shape("looping", lambda tool_id: looping)["counts"] is False
+
+
+def test_a_tool_that_names_write_methods_in_a_list_is_not_detection_only(monkeypatch):
+    """The fuzzer's shape: methods named in a list, then sent through one call.
+
+    `methods = ['GET', 'POST', ...]` followed by `requests.request(method, ...)`
+    never matches the write-call pattern, and a plan that read it as GET-only
+    would send POST, PUT and DELETE to a production host under a rule that says
+    detection only. The literal is the signal, wherever it sits.
+    """
+    monkeypatch.setattr(pipeline, "tool_shape", REAL_TOOL_SHAPE)
+    pipeline._SHAPE_CACHE.clear()
+    import os
+    import tempfile
+
+    directory = tempfile.mkdtemp()
+    fuzzer = os.path.join(directory, "fuzzer.py")
+    with open(fuzzer, "w", encoding="utf-8") as handle:
+        handle.write(
+            "import requests\n"
+            "methods = ['GET', 'POST', 'PUT', 'DELETE']\n"
+            "for m in methods:\n"
+            "    requests.request(m, 'http://x/')\n"
+        )
+    shape = pipeline.tool_shape("fuzzer", lambda tool_id: fuzzer)
+    assert shape["writes"] is True
+    assert shape["write_signal"] == "write_method_literal"
+    assert "POST" in shape["write_evidence"]
+
+    reader = os.path.join(directory, "reader.py")
+    with open(reader, "w", encoding="utf-8") as handle:
+        handle.write("import requests\nrequests.get('http://x/')\n")
+    assert pipeline.tool_shape("reader", lambda tool_id: reader)["writes"] is False
