@@ -275,6 +275,44 @@ def absent_marker_of(finding: Dict[str, Any]) -> str:
     return marker_of(finding)
 
 
+_STATUS_IN_EVIDENCE = re.compile(r"HTTP/\d(?:\.\d)?\s+(?P<code>\d{3})")
+
+
+def original_status(finding: Dict[str, Any]) -> Optional[int]:
+    """The status the first observation recorded, when its evidence states one."""
+    for item in finding.get("evidence") or []:
+        if not isinstance(item, dict):
+            continue
+        match = _STATUS_IN_EVIDENCE.search(str(item.get("excerpt") or ""))
+        if match:
+            return int(match.group("code"))
+    return None
+
+
+def _status_class(code: Optional[int]) -> Optional[str]:
+    if not code:
+        return None
+    return "%dxx" % (int(code) // 100)
+
+
+def proof_pair(request: Dict[str, Any], response: Dict[str, Any]) -> Dict[str, Any]:
+    """The bytes that went out and the bytes that came back, kept with the finding."""
+    request_bytes = str(request.get("recorded") or "")
+    if not request_bytes:
+        request_bytes = "%s %s\n%s" % (
+            request.get("method") or "GET", request.get("url") or "",
+            "\n".join("%s: %s" % (name, value)
+                      for name, value in sorted((request.get("headers") or {}).items())),
+        )
+    return {
+        "request_bytes": request_bytes.strip(),
+        "request_url": request.get("url"),
+        "request_method": request.get("method"),
+        "response_bytes": str(response.get("excerpt") or response.get("text") or "")[:8000],
+        "status_code": response.get("status_code"),
+    }
+
+
 def _default_send(request: Dict[str, Any]) -> Dict[str, Any]:
     import requests
 
@@ -320,6 +358,10 @@ def _apply(finding: Dict[str, Any], state: str, *, reason: Optional[str] = None,
     elif state == NOT_VALIDATED and response:
         evidence.append({"kind": "response", "label": "validation response",
                          "excerpt": str(response.get("excerpt") or "")[:1500]})
+    if state == VALIDATED and request and response:
+        # The proof pair: what was sent and what came back, byte for byte, kept on
+        # the finding so a report carries the evidence rather than a claim about it.
+        result["proof"] = proof_pair(request, response)
     result["evidence"] = evidence
     result["report"] = report_fields(result)
     result["report_block"] = report_block(result)
@@ -426,6 +468,15 @@ def validate_findings(
             detail = ("The response still carries %r." % token if confirmed else
                       "The response no longer carries %r." % token)
         state = VALIDATED if confirmed else NOT_VALIDATED
+        before = original_status(finding)
+        if state == VALIDATED and before and _status_class(before) != _status_class(
+                response.get("status_code")):
+            # Not the same exchange: a 200 that is now a 404, or the reverse, means
+            # the condition was met under different terms.
+            state = NOT_VALIDATED
+            detail = ("The re-issue answered %s where the first observation answered %d, "
+                      "so it is not the same exchange." % (
+                          response.get("status_code") or "nothing", before))
         results.append(_apply(finding, state, detail=detail, request=request, response=response))
         if confirmed:
             validated += 1

@@ -32,6 +32,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from engine import callbacks as callbacks_model
 from engine import findings as findings_model
+from engine import controls as controls_model
 from engine import program_profiles, runner
 
 STEP = "pipeline"
@@ -48,9 +49,14 @@ MAX_REQUESTS = 600
 # A connection is not an HTTP request, and a tool that opens sockets has no
 # request count to report. Each of these counts as one, and the run says so
 # rather than presenting a total that reads complete when it is not.
-CONNECTION_ONLY = frozenset(
-    {"port_scanner", "tcp_connect_scanner", "snmp_community_tester", "ipv6_range_port_scanner"}
-)
+# Checks that open a socket rather than an HTTP request. Their own count, when
+# they report one, is HTTP only - a port scan reports 0 because it sent no HTTP
+# request while opening a connection per port - so a reported 0 must never be
+# read as "this cost nothing". dns_axfr_tester opens TCP to port 53 the same way.
+CONNECTION_ONLY = frozenset({
+    "port_scanner", "port_scanner_v41_final", "tcp_connect_scanner",
+    "snmp_community_tester", "ipv6_range_port_scanner", "dns_axfr_tester",
+})
 # Tools that send HTTP but do not report a count yet.
 UNCOUNTED = frozenset({"crtsh", "sql_injection_error_based_time_based_boo"})
 
@@ -579,12 +585,25 @@ def requests_of(tool_id: str, parsed: Any) -> Dict[str, Any]:
     does not count yet cannot say: both count as one, and the run records which
     is which so the total never reads more complete than it is.
     """
+    reported = None
     if isinstance(parsed, dict):
         value = parsed.get("requests_sent")
         if isinstance(value, int) and value >= 0:
-            return {"requests": value, "counted": "reported"}
+            reported = value
     if tool_id in CONNECTION_ONLY:
-        return {"requests": 1, "counted": "one_connection"}
+        # A socket scanner cannot be free. Its own count is HTTP, and it opens a
+        # connection per port on top of that, so the floor is one and the higher
+        # of the two is what the cap pays.
+        counted = max(1, reported or 0)
+        return {
+            "requests": counted,
+            "counted": "connection_reported" if reported else "one_connection",
+            "note": ("opens a socket per attempt; its own count of %d is HTTP only"
+                     % reported if reported is not None else
+                     "opens sockets and reported no HTTP count"),
+        }
+    if reported is not None:
+        return {"requests": reported, "counted": "reported"}
     if tool_id in UNCOUNTED:
         return {"requests": 1, "counted": "one_uncounted"}
     return {"requests": 1, "counted": "one_unreported"}
@@ -810,6 +829,22 @@ def run(
                 "tool_said": _compact(said),
             }
         )
+    # A clean result is only a result if the check works. Every check that ran is
+    # pointed at its own control target, and a check with no control leaves its
+    # silence unproven rather than counting it as a pass.
+    ran_tools = [str(item.get("tool_id")) for item in results
+                 if item.get("status") in ("ok", "partial") and item.get("tool_id")]
+    control_summary = (controls_model.summarise(ran_tools) if ran_tools
+                       else {"checks": {}, "proven": [], "unproven": [], "failed": [],
+                             "sentence": "No check ran, so no control was needed."})
+    for item in results:
+        tool_id = str(item.get("tool_id") or "")
+        state = (control_summary["checks"].get(tool_id) or {}).get(
+            "state", controls_model.UNPROVEN)
+        item["control"] = state
+        if item.get("status") in ("ok", "partial") and not item.get("findings"):
+            item["reading"] = ("clean" if state == controls_model.PROVEN else "unproven")
+
     callback_items = callbacks_model.from_tool_results(
         [outcome["result"] for outcome in outcomes]
     )
@@ -836,11 +871,13 @@ def run(
                 "; %d check(s) were not started because the cap was reached" % len(left_over)
                 if left_over else ""
             )
-            + "."
+            + " "
+            + control_summary["sentence"]
         ),
         "attempted": len(checks),
         "ran": ran,
         "could_not_run": len(diagnostics),
+        "control": control_summary,
         "requests": {
             "sent": requests_total,
             "cap": request_cap,

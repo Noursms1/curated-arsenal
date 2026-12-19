@@ -1,0 +1,244 @@
+# -*- coding: utf-8 -*-
+"""A reference target each check must fire against before its silence means anything.
+
+"0 findings" is two different statements: the target is clean, or the check did
+not work. A check proves it works by being pointed at something it must find. Each
+control here is a page served from this process, built to be exactly what that
+check looks for - a parameter reflected unencoded, a response with no security
+headers, a cookie with no flags - and the same check is run against it before its
+silence on a real target is read as clean.
+
+A check with no control is not a clean check: its result is marked unproven, and
+the run says so rather than counting silence as a pass.
+"""
+from __future__ import annotations
+
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlsplit
+
+PROVEN = "proven"
+UNPROVEN = "unproven"
+FAILED = "failed"
+
+# What each check must do against its control: fire (it is built to be found) or
+# stay silent (the same page, done safely). Both matter: a check that fires on
+# everything is as useless as one that fires on nothing.
+CONTROLS: Dict[str, Dict[str, Any]] = {
+    "xss_reflected": {
+        "path": "/reflect?q=1",
+        "expect": "found",
+        "why": "the parameter is written back unencoded, which is the condition it looks for",
+    },
+    "http_security_header_scanner": {
+        "path": "/noheaders",
+        "expect": "found",
+        "why": "the response carries none of the headers it checks for",
+    },
+    "cookie_security_analyzer": {
+        "path": "/cookie-bare",
+        "expect": "found",
+        "why": "the response sets a cookie with no Secure, HttpOnly or SameSite flag",
+    },
+    "open_redirect_advanced_30_bypass_payload": {
+        "path": "/redirect?url=1",
+        "expect": "found",
+        "why": "the parameter is answered with a redirect to the value it was given",
+    },
+}
+
+BODIES = {
+    "/reflect": lambda value: (
+        "<html><body>you searched for %s</body></html>" % value
+    ),
+    "/clean": lambda value: (
+        "<html><body>you searched for %s</body></html>"
+        % value.replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    ),
+}
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server_version = "control/1.0"
+
+    def do_GET(self):  # noqa: N802 - the base class names it
+        parts = urlsplit(self.path)
+        query = parse_qs(parts.query)
+        value = (query.get("q") or [""])[0] or (query.get("url") or [""])[0]
+        body = ""
+        status = 200
+        if parts.path == "/reflect":
+            body = BODIES["/reflect"](value)
+        elif parts.path == "/clean":
+            body = BODIES["/clean"](value)
+        elif parts.path == "/noheaders":
+            body = "<html><body>no security headers here</body></html>"
+        elif parts.path == "/headers":
+            body = "<html><body>all security headers set</body></html>"
+        elif parts.path == "/cookie-bare":
+            body = "<html><body>a cookie with no flags</body></html>"
+        elif parts.path == "/cookie-ok":
+            body = "<html><body>a cookie with every flag</body></html>"
+        elif parts.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", value or "https://example.test/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        else:
+            status = 404
+            body = "<html><body>not found</body></html>"
+        payload = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        if parts.path == "/headers":
+            for name, header_value in (
+                ("Content-Security-Policy", "default-src 'self'"),
+                ("Strict-Transport-Security", "max-age=31536000"),
+                ("X-Content-Type-Options", "nosniff"),
+                ("X-Frame-Options", "DENY"),
+                ("X-XSS-Protection", "1; mode=block"),
+                ("Referrer-Policy", "no-referrer"),
+                ("Permissions-Policy", "geolocation=()"),
+            ):
+                self.send_header(name, header_value)
+        if parts.path == "/cookie-bare":
+            self.send_header("Set-Cookie", "session=abc123; Path=/")
+        if parts.path == "/cookie-ok":
+            self.send_header("Set-Cookie", "session=abc123; Path=/; Secure; HttpOnly; SameSite=Strict")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, *args):  # keep the test output clean
+        pass
+
+
+class _Server:
+    """One control server per process, started on first use and left running."""
+
+    _lock = threading.Lock()
+    _instance: Optional["_Server"] = None
+
+    def __init__(self) -> None:
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.port = self.httpd.server_address[1]
+
+    @classmethod
+    def get(cls) -> "_Server":
+        with cls._lock:
+            if cls._instance is None:
+                cls._instance = cls()
+            return cls._instance
+
+    def url(self, path: str) -> str:
+        return "http://127.0.0.1:%d%s" % (self.port, path)
+
+
+def url_for(tool_id: str) -> Optional[str]:
+    """The control URL for a check, or None when it has no control."""
+    spec = CONTROLS.get(tool_id)
+    if not spec:
+        return None
+    return _Server.get().url(spec["path"])
+
+
+def expected(tool_id: str) -> Optional[str]:
+    spec = CONTROLS.get(tool_id)
+    return spec["expect"] if spec else None
+
+
+_VERIFIED: Dict[str, Dict[str, Any]] = {}
+
+
+def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, Any]:
+    """Run the check against its own control and say whether it behaved.
+
+    Cached per process: a control that passed once for this build does not need
+    to be paid for on every run, and one that failed is remembered as failed.
+    """
+    cached = _VERIFIED.get(tool_id)
+    if cached is not None:
+        return cached
+    target = url_for(tool_id)
+    if target is None:
+        result = {"state": UNPROVEN, "tool_id": tool_id, "target": None,
+                  "detail": "no control target exists for this check, so its silence is "
+                            "not evidence that the target is clean"}
+        _VERIFIED[tool_id] = result
+        return result
+    import os
+
+    from engine import runner as runner_model
+
+    script = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "data", "scripts", "%s.py" % tool_id,
+    )
+    if not os.path.isfile(script):
+        result = {"state": UNPROVEN, "tool_id": tool_id, "target": target,
+                  "detail": "the check's script is not on this deployment, so its control "
+                            "could not be run"}
+        _VERIFIED[tool_id] = result
+        return result
+    run = (runner or runner_model.run_tool)(script, [target], timeout=timeout)
+    import json as _json
+
+    parsed: Any = None
+    text = (run.get("stdout") or "").strip()
+    if text:
+        try:
+            parsed = _json.loads(text)
+        except ValueError:
+            parsed = None
+    fired = bool((parsed or {}).get("findings")) if isinstance(parsed, dict) else False
+    want = expected(tool_id)
+    ok = (fired and want == "found") or ((not fired) and want == "silent")
+    result = {
+        "state": PROVEN if ok else FAILED,
+        "tool_id": tool_id,
+        "target": target,
+        "expected": want,
+        "fired": fired,
+        "detail": (
+            "the check found the condition its control is built to contain"
+            if ok and fired else
+            "the check stayed silent on a control built to be found"
+            if not ok else
+            "the check behaved as expected on its control"
+        ),
+    }
+    _VERIFIED[tool_id] = result
+    return result
+
+
+def summarise(tool_ids: List[str], *, runner: Any = None) -> Dict[str, Any]:
+    """The control state for each check a run used, and what it means."""
+    out = {}
+    for tool_id in sorted(set(tool_ids or [])):
+        out[tool_id] = verify(tool_id, runner=runner)
+    unproven = [key for key, value in out.items() if value["state"] == UNPROVEN]
+    failed = [key for key, value in out.items() if value["state"] == FAILED]
+    return {
+        "checks": out,
+        "proven": [key for key, value in out.items() if value["state"] == PROVEN],
+        "unproven": unproven,
+        "failed": failed,
+        "sentence": _sentence(out, unproven, failed),
+    }
+
+
+def _sentence(results: Dict[str, Dict[str, Any]], unproven: List[str],
+              failed: List[str]) -> str:
+    proven = [key for key, value in results.items() if value["state"] == PROVEN]
+    parts = ["%d check(s) proved they work against their own control" % len(proven)]
+    if failed:
+        parts.append("%d did not fire on a control built to be found (%s), so a clean "
+                     "result from them is not a result" % (len(failed), ", ".join(failed)))
+    if unproven:
+        parts.append("%d have no control, so their silence is unproven rather than clean (%s)"
+                     % (len(unproven), ", ".join(unproven)))
+    return ", ".join(parts) + "."

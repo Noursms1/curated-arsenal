@@ -564,3 +564,29 @@ def test_the_program_headers_go_out_with_the_re_issue():
     assert send.calls[0]["headers"]["User-Agent"] == "arsenal/1.0 researcher@example.test"
     assert summary["headers_sent"] == ["User-Agent"]
     assert result[0]["validation"]["state"] == "validated"
+
+
+def test_a_validated_finding_keeps_the_bytes_that_proved_it():
+    """A status and a sentence are a claim; the pair is what a triager re-reads."""
+    finding = _tool_finding(REFLECTED)
+    send = _sender({"status_code": 200, "text": "<html><script>alert(1)</script>",
+                    "excerpt": "HTTP/1.1 200 OK\nServer: nginx\n\n<html><script>alert(1)</script>"})
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    proof = result[0]["proof"]
+    assert proof["request_method"] == "GET"
+    assert proof["request_url"].startswith("https://in-scope.test/search?q=")
+    assert proof["request_bytes"].startswith("GET https://in-scope.test/search?q=")
+    assert "Server: nginx" in proof["response_bytes"]
+    assert proof["status_code"] == 200
+
+
+def test_a_re_issue_that_answers_differently_is_not_the_same_exchange():
+    """The condition is met under different terms if the status class changed."""
+    finding = _finding(evidence=[findings.evidence(
+        "response", "the first observation", "HTTP/1.1 200 OK\nserver: nginx\n\nhello")])
+    send = _sender({"status_code": 404, "text": "not found",
+                    "excerpt": "HTTP/1.1 404 Not Found\n\nnot found"})
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    assert result[0]["validation"]["state"] == "not_validated"
+    assert "not the same exchange" in result[0]["validation"]["detail"]
+    assert result[0]["submittable"] is False
