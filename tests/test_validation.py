@@ -59,14 +59,35 @@ def test_a_condition_that_is_gone_is_not_validated():
     assert "**Not submittable" in only["report_block"]
 
 
-def test_a_finding_with_no_recorded_request_cannot_be_validated():
+def test_a_class_a_get_cannot_confirm_and_no_request_is_not_re_issued():
+    """A GET is not what produced an injection finding, so it is not sent."""
     send = _sender(ABSENT)
-    result, summary = validation.validate_findings(
-        [_finding(request=None)], send=send, rate_seconds=0)
+    finding = _finding(title="Object id 1 is readable", kind="idor", detail="object 1",
+                       request=None, target="https://in-scope.test/")
+    result, summary = validation.validate_findings([finding], send=send, rate_seconds=0)
     assert result[0]["validation"]["state"] == "could_not_validate"
     assert result[0]["validation"]["reason"] == validation.NO_REQUEST
     assert send.calls == []
     assert summary["could_not_validate"] == 1
+
+
+def test_a_missing_header_with_no_recorded_request_is_re_issued_as_a_get_of_the_target():
+    """The tool records no request, but the target it read is the request."""
+    send = _sender(ABSENT)
+    result, summary = validation.validate_findings(
+        [_finding(request=None)], send=send, rate_seconds=0)
+    assert send.calls[0]["method"] == "GET"
+    assert send.calls[0]["url"] == "https://in-scope.test/"
+    assert result[0]["validation"]["state"] == "validated"
+    assert summary["validated"] == 1
+
+
+def test_a_header_that_is_now_present_is_not_validated():
+    """Reading for the sentence about its absence would call a fixed issue live."""
+    send = _sender(PRESENT)
+    result, _ = validation.validate_findings([_finding(request=None)], send=send, rate_seconds=0)
+    assert result[0]["validation"]["state"] == "not_validated"
+    assert "content-security-policy" in result[0]["validation"]["detail"].lower()
 
 
 def test_a_forbidden_program_means_no_requests_at_all():

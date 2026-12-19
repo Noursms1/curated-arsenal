@@ -45,6 +45,17 @@ CAP_REACHED = "cap_reached"
 
 REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, CLASS_NOT_CONFIRMABLE, CAP_REACHED)
 
+# A finding whose tool records no request at all, and whose whole claim is about
+# the one response to a GET of the target it names: a missing header, a cookie
+# flag, a disclosed version. Re-issuing that GET is the same request; any other
+# class is left alone, because a GET is not what produced it.
+TARGET_GET_KINDS = frozenset({
+    "missing_security_header", "security_header", "missing_header", "missing-header",
+    "missing_hsts", "missing-hsts", "insecure_cookie", "cookie_security",
+    "cookie_flags", "cookies", "server_version", "technology_version",
+    "version_disclosure", "missing_csp", "cors",
+})
+
 DEFAULT_RATE_SECONDS = 1.0
 DEFAULT_MAX_REQUESTS = 10
 
@@ -231,6 +242,39 @@ def payload_of(finding: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+_NAME_TOKEN = re.compile(r"\b([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)\b")
+
+
+def target_request(finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The plain GET of the target, for a class whose finding is one response.
+
+    The tool recorded no request line, but it named the URL it read, and this
+    class is a statement about the response to reading it. Nothing is invented:
+    the request is the target the finding already carries.
+    """
+    if kind_of(finding) not in TARGET_GET_KINDS:
+        return None
+    target = str(finding.get("target") or "").strip()
+    if not (target.startswith("http://") or target.startswith("https://")):
+        return None
+    return {"method": "GET", "url": target, "headers": {},
+            "recorded": "GET %s" % target}
+
+
+def absent_marker_of(finding: Dict[str, Any]) -> str:
+    """What a missing thing is called, which is what the response is read for.
+
+    For a missing header the token has to be the header's name: the sentence
+    that describes its absence never appears in a response, so reading for that
+    would call a fixed issue still present.
+    """
+    for text in (str(finding.get("title") or ""), str(finding.get("detail") or "")):
+        match = _NAME_TOKEN.search(text)
+        if match:
+            return match.group(1)
+    return marker_of(finding)
+
+
 def _default_send(request: Dict[str, Any]) -> Dict[str, Any]:
     import requests
 
@@ -335,6 +379,8 @@ def validate_findings(
             continue
         request = extract_request(finding)
         if request is None:
+            request = target_request(finding)
+        if request is None:
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=NO_REQUEST,
                                   detail="Its evidence holds no exact request to re-issue."))
             could_not += 1
@@ -366,6 +412,8 @@ def validate_findings(
         mode = mode_of(finding)
         if payload and mode == "present":
             token = payload
+        elif mode == "absent":
+            token = _lower(absent_marker_of(finding))
         else:
             token = marker
         still_there = bool(token) and token in text
