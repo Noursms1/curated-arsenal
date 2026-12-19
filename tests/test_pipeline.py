@@ -368,3 +368,21 @@ def test_only_one_unmeasured_check_is_in_flight_at_a_time():
     assert overlap["most"] == 1, overlap
     assert outcome["requests"]["sent"] == 9
     assert outcome["requests"]["left_over_checks"] == 3
+
+
+def test_a_path_on_another_host_is_never_planned(monkeypatch):
+    """The gate authorised one target; a CDN path is a different asset."""
+    monkeypatch.setattr(pipeline, "tool_shape", REAL_TOOL_SHAPE)
+    pipeline._SHAPE_CACHE.clear()
+    report = _report([_entry(endpoint="/search")])
+    report["test_plan"]["entries"][0]["tool_id"] = "idor_test"
+    report["test_plan"]["entries"].append({
+        "tool_id": "idor_test", "capability": "idor", "method": "GET",
+        "endpoint": "https://cdn.example.net/a.gifv", "parameter": "segment1",
+        "value": "https://cdn.example.net/a.gifv",
+    })
+    planned = pipeline.plan(report, TOOLS, contracts=CONTRACTS, max_requests=0,
+                            script_for=lambda tool_id: "/fake/x.py")
+    urls = [check.get("url") for check in planned["checks"]]
+    assert all("cdn.example.net" not in str(url) for url in urls)
+    assert any("authorised for" in item["why_not"] for item in planned["skipped"])

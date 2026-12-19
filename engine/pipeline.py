@@ -188,6 +188,20 @@ def _no_target_reason(inputs: Sequence[Dict[str, Any]]) -> str:
             % ", ".join("--" + name for name in names))
 
 
+def _host_of(url: str) -> str:
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit(url).hostname or "").strip().lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def _same_host(url: str, host: str) -> bool:
+    """Whether this URL is on the host the run was authorised for."""
+    return _host_of(url) == str(host or "").strip().lower().rstrip(".")
+
+
 def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
     endpoint = str(entry.get("endpoint") or "").strip()
     if endpoint.startswith(("http://", "https://")):
@@ -441,6 +455,20 @@ def plan(
             )
             continue
         url = _url_for(entry, host, apex)
+        if host and not _same_host(url, host):
+            # The gate authorised one target. A path the map picked up on another
+            # host - a CDN, an asset host - is a different asset with its own
+            # scope entry, and this run has no authority to ask it anything.
+            result["skipped"].append(
+                {
+                    "tool_id": tool_id,
+                    "endpoint": endpoint,
+                    "parameter": parameter,
+                    "why_not": "it is on %s, not on %s, the host this run was authorised for"
+                               % (_host_of(url) or "another host", host),
+                }
+            )
+            continue
         built = build_argv(
             tool_id, url, parameter=parameter, method=entry.get("method"),
             contracts=contracts_by_id,
@@ -837,7 +865,11 @@ def tool_shape(tool_id: str, script_for: Optional[Any] = None) -> Dict[str, Any]
         with open(path, "r", encoding="utf-8", errors="replace") as handle:
             source = handle.read()
     except OSError as exc:
-        shape["reason"] = "its script could not be read (%s)" % type(exc).__name__
+        if not os.path.exists(path):
+            shape.update(writes=False, counts=True,
+                         reason="its script is not on this deployment, so it cannot run")
+        else:
+            shape["reason"] = "its script could not be read (%s)" % type(exc).__name__
         _SHAPE_CACHE[tool_id] = shape
         return shape
     shape["writes"] = bool(_WRITE_CALL.search(source))
