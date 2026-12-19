@@ -863,6 +863,9 @@ _WRITE_CALL = re.compile(
     re.IGNORECASE,
 )
 _COUNTS_REQUESTS = "count_requests("
+_REQUEST_CALL = re.compile(r"\.\s*(get|post|put|patch|delete|request|head)\s*\(", re.IGNORECASE)
+_LOOP = re.compile(r"^\s*(for|while)\s+", re.MULTILINE)
+
 _SHAPE_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
@@ -900,7 +903,24 @@ def tool_shape(tool_id: str, script_for: Optional[Any] = None) -> Dict[str, Any]
         _SHAPE_CACHE[tool_id] = shape
         return shape
     shape["writes"] = bool(_WRITE_CALL.search(source))
-    shape["counts"] = _COUNTS_REQUESTS in source
+    calls = len(_REQUEST_CALL.findall(source))
+    loops = bool(_LOOP.search(source))
+    shape["request_calls"] = calls
+    shape["loops"] = loops
+    # A tool that reports its own count can always be paid for. One that never
+    # touches the network costs nothing. One that makes a single request and has
+    # no loop cannot send more than one, so the run pays one and says so. Anything
+    # else - a request inside a loop, with no count - is unbounded and refused.
+    if _COUNTS_REQUESTS in source:
+        shape["counts"] = True
+    elif calls == 0:
+        shape["counts"] = True
+        shape["sends"] = 0
+    elif calls == 1 and not loops:
+        shape["counts"] = True
+        shape["sends"] = 1
+    else:
+        shape["counts"] = False
     _SHAPE_CACHE[tool_id] = shape
     return shape
 

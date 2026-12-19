@@ -413,3 +413,28 @@ def test_a_negative_result_keeps_what_the_tool_said(monkeypatch):
     said = outcome["results"][0]["tool_said"]
     assert said["summary"] == "1 parameter(s) tested, 0 reflected"
     assert said["results"]["parameters"][0]["result"] == "not_reflected"
+
+
+def test_a_tool_that_cannot_loop_is_paid_for_as_one_request(monkeypatch):
+    """A single request with no loop cannot cost more than one."""
+    monkeypatch.setattr(pipeline, "tool_shape", REAL_TOOL_SHAPE)
+    pipeline._SHAPE_CACHE.clear()
+    import os
+    import tempfile
+
+    directory = tempfile.mkdtemp()
+    path = os.path.join(directory, "single.py")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("import requests\nrequests.get('http://x/')\n")
+    shape = pipeline.tool_shape("single", lambda tool_id: path)
+    assert shape["counts"] is True and shape["sends"] == 1
+
+    offline = os.path.join(directory, "offline.py")
+    with open(offline, "w", encoding="utf-8") as handle:
+        handle.write("print('no network here')\n")
+    assert pipeline.tool_shape("offline", lambda tool_id: offline)["sends"] == 0
+
+    looping = os.path.join(directory, "looping.py")
+    with open(looping, "w", encoding="utf-8") as handle:
+        handle.write("import requests\nfor p in ('a', 'b'):\n    requests.get('http://x/' + p)\n")
+    assert pipeline.tool_shape("looping", lambda tool_id: looping)["counts"] is False
