@@ -1,0 +1,63 @@
+# The pipeline, and where each file sits in it
+
+Everything in this repository serves one of three stages. Nothing sits outside
+them. This page is the index; each entry names the file and the document that
+owns the detail, so a reader does not have to infer the layout from filenames.
+
+## 1. Discovery - what is this target, and what may we touch
+
+| File | What it answers |
+| --- | --- |
+| `engine/sources/*.py` | Who knows about this host: `archive.py` (Wayback, Common Crawl, urlscan, OTX as peers), `ct.py` (certificate transparency), `dns_intel.py`, `asn.py`, `cdn.py`, `fingerprint.py`, `endpoints.py` (OpenAPI and archive-derived paths), `whattotest.py`, `http.py`, `states.py`, `cache.py` (a provider that is down is filled from the kept answer, with its date). |
+| `engine/recon.py` | Runs the sources and merges what they said, naming each provider. |
+| `engine/scope.py`, `engine/access.py`, `engine/engagements.py` | What we are allowed to test, under which programme, and whether that permission is stated. |
+| `engine/program_sources.py`, `program_rules.py`, `program_profiles.py`, `program_brief.py`, `program_headers.py` | The programme's own rules: rate, automation verdict, required headers, what the card says. |
+
+Detail: `docs/RECON.md`, `docs/ACCESS.md`, `docs/SECURITY.md`.
+
+## 2. Validation - is the finding real, and can it be proved
+
+| File | What it answers |
+| --- | --- |
+| `engine/pipeline.py` | The plan: which check runs on which URL, what each one costs, and which are refused (a check that can write, a check with no measurable count, a check on a host the run was not authorised for). |
+| `engine/runner.py` | One tool process, its envelope, its stderr, its timeout. |
+| `engine/replay.py` | The payload loop shared by the tools: one prepared request per candidate. |
+| `engine/validation.py` | Did the finding survive a re-issue, and does it carry its proof pair (request bytes, response bytes, status)? |
+| `engine/controls.py` | **The file that decides whether any silence means anything.** A check runs against a local target built to contain the flaw before its silence on a real target is read as clean. Unproven is a state, not a pass. |
+| `engine/findings.py` | What counts as a finding at all: a tool saying it could not assess its target is a diagnostic, never a finding. |
+| `engine/history.py`, `compare.py`, `failures.py` | What changed since the last run, and why a check failed. |
+
+Detail: `docs/VERIFICATION.md`, `docs/TOOL_AUDIT.md`.
+
+## 3. Submission - the report, its fields, and the one POST
+
+| File | What it answers |
+| --- | --- |
+| `engine/hackerone_submit.py` | Compose, dry-run and send a HackerOne report: weakness id from the programme's own list, severity, asset, the paste-ready text. `--confirm` must equal the exact title, one attempt, no retry. |
+| `engine/hackerone_api.py`, `hackerone_header.py` | Programme facts from the researcher API; the header bootstrap. |
+| `engine/intigriti_api.py`, `intigriti_profile.py` | The same facts from Intigriti, which publishes them as fields rather than prose. Reads only: Intigriti's researcher API has no submission endpoint, so an Intigriti report is composed here and submitted through their web form. |
+| `engine/oast.py` | Out-of-band confirmation where a check needs it. |
+
+Detail: `docs/API.md`, `docs/INTIGRITI.md`, `docs/OAST.md`.
+
+## Tools
+
+`data/scripts/` holds the checks themselves, one file each, all of them sharing
+`data/scripts/_contract.py`: the envelope shape, the severity set, the request
+counter, and the rule that a tool which cannot say what it cost does not run in a
+capped plan. `build_arsenal.py` builds the catalogue from them.
+
+A new tool ships with four things or it does not ship: a request count from the
+first commit, a control in `engine/controls.py` that proves it fires, a proof
+pair instead of a verdict, and a recorded sentence naming the doubt it exists to
+settle.
+
+## The lesson that cost the most to learn
+
+**A tool's own verdict is not evidence.** `ssrf_v7` answered confidently -
+"4 of 4 payload(s) completed and every response matched its control" - and it was
+wrong: it compares a candidate against a control that also failed, and calls the
+two equal. Nothing in its output looks broken. The only reason we know is that a
+control target existed and the tool stayed silent on a page built to be found.
+Read every tool result as a claim, and the control as the thing that decides
+whether the claim means anything.

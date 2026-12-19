@@ -31,7 +31,7 @@ def test_the_control_fires_for_the_checks_we_run(monkeypatch):
                     # Proved later, each after its control was built to answer
                     # what the check actually asks: a __typename probe on the
                     # six paths it walks, and a list of ids past /api/.
-                    "gql_assessor", "idor_test"):
+                    "gql_assessor", "idor_test", "ssrf_fetch_probe"):
         result = controls.verify(tool_id, timeout=60)
         assert result["state"] == controls.PROVEN, (tool_id, result)
         assert result["fired"] is True
