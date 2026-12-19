@@ -248,9 +248,19 @@ def run_all_tests(args):
     # sat in it beside the real weaknesses, so a broken authorisation server and a
     # well-configured one produced the same shape of report.
     findings = []
-    state = observed.get("state_parameter") or {}
-    redirect = observed.get("open_redirect") or {}
-    pkce = observed.get("pkce") or {}
+    # A check can answer with a bare string rather than a dict; reading it as a
+    # dict then crashed the tool before it could report anything, which is how a
+    # working check produced no result at all.
+    def _as_dict(value, key):
+        if isinstance(value, dict):
+            return value
+        if value is None:
+            return {}
+        return {key: value}
+
+    state = _as_dict(observed.get("state_parameter"), "state_missing")
+    redirect = _as_dict(observed.get("open_redirect"), "open_redirect")
+    pkce = _as_dict(observed.get("pkce"), "pkce")
     token = observed.get("token_leakage")
 
     if str(redirect.get("open_redirect") or "").lower() in ("vulnerable", "accepted") \

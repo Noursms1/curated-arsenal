@@ -31,7 +31,12 @@ def test_the_control_fires_for_the_checks_we_run(monkeypatch):
                     # Proved later, each after its control was built to answer
                     # what the check actually asks: a __typename probe on the
                     # six paths it walks, and a list of ids past /api/.
-                    "gql_assessor", "idor_test", "ssrf_fetch_probe"):
+                    "gql_assessor", "idor_test", "ssrf_fetch_probe",
+                    "cors_misconfig_probe",
+                    # Proved after the tool itself was fixed: it crashed on a check
+                    # that answered with a string instead of a dict, so a working
+                    # control produced no result at all.
+                    "oauth_2_0_misconfig_tester_redirect_uri"):
         result = controls.verify(tool_id, timeout=60)
         assert result["state"] == controls.PROVEN, (tool_id, result)
         assert result["fired"] is True

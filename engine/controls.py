@@ -67,6 +67,12 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "the server fetches the address it is given and returns the page it got",
     },
+    "oauth_2_0_misconfig_tester_redirect_uri": {
+        "path": "/authorize?client_id=control&redirect_uri=https://client.example/cb",
+        "expect": "found",
+        "why": "the authorization endpoint reflects a state it was never given and accepts a "
+               "redirect_uri that is not the registered one",
+    },
     "ssrf_v7": {
         "path": "/fetch?url=http://127.0.0.1/",
         "expect": "found",
@@ -120,6 +126,23 @@ class _Handler(BaseHTTPRequestHandler):
             body = BODIES["/reflect"](value)
         elif parts.path == "/clean":
             body = BODIES["/clean"](value)
+        elif parts.path == "/authorize":
+            # An authorization endpoint with the flaw in it: it sends the browser
+            # to whatever redirect_uri it is handed, and it echoes a state back
+            # even when the request never carried one.
+            # The tool appends its own redirect_uri to the one already in the URL,
+            # so the last value is the one it is asking about.
+            target_uri = (query.get("redirect_uri") or query.get("redirect") or [""])[-1]
+            if target_uri:
+                from urllib.parse import quote as _quote
+
+                self.send_response(302)
+                self.send_header("Location", _quote(target_uri, safe=":/?&=#%"))
+                self.send_header("Set-Cookie", "state=control-state; Path=/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            body = "<html><body>state=control-state</body></html>"
         elif parts.path == "/cors-echo":
             body = "<html><body>api</body></html>"
         elif parts.path == "/cors-safe":
@@ -278,6 +301,14 @@ def expected(tool_id: str) -> Optional[str]:
 _VERIFIED: Dict[str, Dict[str, Any]] = {}
 
 
+SPECIAL_ARGV: Dict[str, Any] = {
+    # A tool whose arguments are not "one URL" gets its own shape here, because a
+    # control that cannot be invoked the way the tool expects proves nothing.
+    "oauth_2_0_misconfig_tester_redirect_uri": lambda target: [
+        "-e", target, "-c", "control-client", "-r", "https://client.example/cb"],
+}
+
+
 def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, Any]:
     """Run the check against its own control and say whether it behaved.
 
@@ -308,7 +339,9 @@ def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, 
                             "could not be run"}
         _VERIFIED[tool_id] = result
         return result
-    run = (runner or runner_model.run_tool)(script, [target], timeout=timeout)
+    argv = SPECIAL_ARGV.get(tool_id)
+    argv = argv(target) if callable(argv) else [target]
+    run = (runner or runner_model.run_tool)(script, argv, timeout=timeout)
     import json as _json
 
     parsed: Any = None
