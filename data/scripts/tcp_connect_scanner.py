@@ -15,6 +15,18 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlsplit
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 def _hostname(value):
     """Bare hostname from a target that may carry a scheme or a path.
 
@@ -137,7 +149,7 @@ def main():
         "open_count": len(open_ports),
         "open_ports": open_ports,
     }
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    print(json.dumps(_contract.add_requests_sent(result), indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

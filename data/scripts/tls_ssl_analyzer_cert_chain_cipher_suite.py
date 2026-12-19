@@ -15,6 +15,18 @@ from datetime import datetime
 from http.client import HTTPSConnection, RemoteDisconnected
 from typing import Any, Dict, List, Tuple
 
+# The runner starts a tool with its own directory on sys.path, so a sibling
+# module imports by name. This keeps that true for a harness that loads the file
+# directly, too.
+import os as _contract_os
+import sys as _contract_sys
+
+_contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
+import _contract  # noqa: E402
+
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 VERSION = "1.0.0"
 DEFAULT_TIMEOUT = 10
 RATE_LIMIT = 0.5  # seconds
@@ -302,7 +314,7 @@ def _offline_self_test() -> int:
         "results": {"checked": "report shape and the error path, no network"},
     }
     report["checks"]["certificate_chain"] = chain
-    print(json.dumps(report, indent=2))
+    print(json.dumps(_contract.add_requests_sent(report), indent=2))
     print("Self-test passed: offline, no target was contacted.", file=sys.stderr)
     return 0
 
@@ -328,7 +340,7 @@ def self_test(target: str = "") -> int:
         print("Self-test failed: %s missing from the report." % ", ".join(missing),
               file=sys.stderr)
         return 1
-    print(json.dumps(output, indent=2))
+    print(json.dumps(_contract.add_requests_sent(output), indent=2))
     unverified = _verification_failure(checks.get("certificate_chain"))
     if unverified:
         print("Self-test passed: the certificate could not be verified (%s), which is "
@@ -359,7 +371,7 @@ def main() -> None:
 
     try:
         result = analyze_target(args.target)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(json.dumps(_contract.add_requests_sent(result), ensure_ascii=False, indent=2))
         sys.exit(0 if result.get("status") == "completed" else 1)
     except KeyboardInterrupt:
         sys.exit("\nInterrupted by user.")

@@ -17,6 +17,9 @@ import sys as _contract_sys
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
 
+# Count the traffic this tool sends: the envelope carries requests_sent.
+_contract.count_requests()
+
 
 def identify_hash(s):
     """كشف نوع الـ Hash من طوله وصيغته"""
@@ -153,4 +156,4 @@ if __name__ == "__main__":
     # input() printed a "Text: " prompt to stdout ahead of the JSON, and blocked
     # with no stdin. Read stdin silently instead.
     s = sys.argv[1] if len(sys.argv) > 1 else sys.stdin.read().strip()
-    print(json.dumps(try_decode(s), indent=2, ensure_ascii=False))
+    print(json.dumps(_contract.add_requests_sent(try_decode(s)), indent=2, ensure_ascii=False))
