@@ -64,3 +64,15 @@ blocks per finding, the byte budget prunes earlier and `pruned_runs` says so.
 
 The routes are `GET /api/history`, `/api/history/target`,
 `/api/history/run/<id>` and `/api/history/run/<id>/export`.
+
+## Operational note: the default Google account is a revoked grant
+
+Recorded 2026-12-19 so nobody trips on it silently. On this deployment the
+default connected Google account is `nsmsos30@gmail.com`, and its grant is
+revoked. The working account is `nsmsos123@gmail.com`, connection
+`gmailacct-01MA7JDS6ZV6TVWQ7GWVEGDC5A`, and it is not the default.
+
+A mail or calendar call that omits the account aims at the revoked grant. The
+failure looks like missing mail rather than a dead grant, which is why this is
+written down in the run record and in `engine/sessions.py` rather than left to
+whoever notices. Name the connection id explicitly until the default changes.

@@ -17,6 +17,14 @@ hold, so the rules come before the feature:
     refused rather than assumed;
   * what a run records about a session is its label and that the account is the
     user's, never the material.
+
+Operational note, 2026-12-19: the default connected Google account on this
+deployment is a revoked grant (nsmsos30@gmail.com). The working one is
+nsmsos123@gmail.com, connection gmailacct-01MA7JDS6ZV6TVWQ7GWVEGDC5A, and it is
+not the default. Any session material read from mail must name that connection
+explicitly, because a call that omits the account aims at the dead grant and
+fails in a way that looks like the mail is missing rather than the grant being
+revoked.
 """
 from __future__ import annotations
 
