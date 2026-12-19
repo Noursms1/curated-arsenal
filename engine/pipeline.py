@@ -788,6 +788,15 @@ def run(
                     ],
                 }
             )
+        # What the tool said about its own work is kept with the check: a run that
+        # found nothing has to be able to say whether the payload was encoded, or
+        # filtered, or simply never reflected. Without this the record holds a
+        # count and a status, and a negative result cannot be read.
+        said = {}
+        if isinstance(parsed, dict):
+            for key in ("summary", "status", "results", "diagnostics"):
+                if key in parsed:
+                    said[key] = parsed[key]
         results.append(
             {
                 "check_id": check["check_id"],
@@ -798,6 +807,7 @@ def run(
                 "findings": len(produced),
                 "duration_ms": result.get("duration_ms", 0),
                 "exit_code": result.get("exit_code"),
+                "tool_said": _compact(said),
             }
         )
     callback_items = callbacks_model.from_tool_results(
@@ -901,6 +911,17 @@ def _script_path(tool_id: str) -> Optional[str]:
     )
     path = os.path.join(base, "%s.py" % tool_id)
     return path if os.path.isfile(path) else None
+
+
+def _compact(value: Any, limit: int = 40) -> Any:
+    """A tool's own output, cut to what a reader needs and no bigger."""
+    if isinstance(value, dict):
+        return {key: _compact(item, limit) for key, item in list(value.items())[:12]}
+    if isinstance(value, list):
+        return [_compact(item, limit) for item in value[:limit]]
+    if isinstance(value, str):
+        return value[:400]
+    return value
 
 
 def _parse(stdout: Optional[str]) -> Any:

@@ -388,3 +388,28 @@ def test_a_path_on_another_host_is_never_planned(monkeypatch):
     urls = [check.get("url") for check in planned["checks"]]
     assert all("cdn.example.net" not in str(url) for url in urls)
     assert any("authorised for" in item["why_not"] for item in planned["skipped"])
+
+
+def test_a_negative_result_keeps_what_the_tool_said(monkeypatch):
+    """A run that finds nothing must say whether the payload was encoded or ignored."""
+    monkeypatch.setattr(pipeline, "tool_shape", REAL_TOOL_SHAPE)
+    pipeline._SHAPE_CACHE.clear()
+    planned = pipeline.plan(_report([_entry(endpoint="/search")]), TOOLS,
+                            contracts=CONTRACTS, detection_only=False, max_requests=0,
+                            script_for=lambda tool_id: "/fake/x.py")
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
+                "stdout": json.dumps({
+                    "status": "completed",
+                    "summary": "1 parameter(s) tested, 0 reflected",
+                    "requests_sent": 5,
+                    "results": {"parameters": [{"parameter": "q", "result": "not_reflected"}]},
+                    "findings": [],
+                }), "stderr": ""}
+
+    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+                           script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
+    said = outcome["results"][0]["tool_said"]
+    assert said["summary"] == "1 parameter(s) tested, 0 reflected"
+    assert said["results"]["parameters"][0]["result"] == "not_reflected"
