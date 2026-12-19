@@ -18,6 +18,17 @@ import _contract  # noqa: E402
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
+
+import os as _replay_os
+
+# The loop that puts a payload in a request and sends it lives in
+# engine/replay.py. The crawl, the form extraction and the check that reads the
+# payload back are this tool's own.
+BASE_DIR = _replay_os.path.dirname(_replay_os.path.dirname(_replay_os.path.dirname(
+    _replay_os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
 from bs4 import BeautifulSoup
 import os
 
@@ -45,6 +56,7 @@ TOOL_NAME = "StoredXSSScanner"
 VERSION = "1.0.0"
 SLEEP_INTERVAL = 0.5
 XSS_PAYLOAD = "<script>alert('XSS')</script>"
+DEFAULT_TIMEOUT = 10
 
 
 def safe_get(url, session, **kwargs):
@@ -118,12 +130,32 @@ def extract_forms(html, base_url):
 
 
 def submit_payload(form, session):
-    data = {name: XSS_PAYLOAD for name in form["inputs"]}
+    """One submission, sent through the replay loop.
+
+    The form's fields all carry the payload, as they always have; the insertion
+    point is the first field, which is the one the layer varies. The request that
+    goes out is the same request this tool sent before it adopted the layer.
+    """
+    inputs = [name for name in form["inputs"] if name]
+    if not inputs:
+        return None
+    headers = dict(_session_headers())
+    data = {name: XSS_PAYLOAD for name in inputs}
     if form["method"] == "post":
-        resp = safe_post(form["action"], data, session)
+        req = replay.request("POST", form["action"], headers=headers, body=data,
+                             place={"in": "body", "name": inputs[0]})
     else:
-        resp = safe_get(form["action"], session, params=data)
-    return resp
+        from urllib.parse import urlencode
+
+        action = form["action"]
+        joiner = "&" if "?" in action else "?"
+        url = action + joiner + urlencode(data)
+        req = replay.request("GET", url, headers=headers,
+                             place={"in": "query", "name": inputs[0]})
+    run = replay.run(req, [XSS_PAYLOAD], baseline=False, max_requests=1, delay=0,
+                     timeout=DEFAULT_TIMEOUT)
+    attempts = run.get("attempts") or []
+    return attempts[0] if attempts else None
 
 
 def verify_payload(page_url, session):
@@ -151,7 +183,7 @@ def run_scan(target):
         forms = extract_forms(resp.text, page)
         for form in forms:
             submit_resp = submit_payload(form, session)
-            if not submit_resp:
+            if not submit_resp or (submit_resp.get("response") or {}).get("error"):
                 continue
             # After submission, attempt to locate payload on the original page or target page
             vulnerable = verify_payload(page, session) or verify_payload(form["action"], session)
