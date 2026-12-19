@@ -391,11 +391,7 @@ def test_a_target_that_is_not_edge_only_does_not_dismiss_the_port_scanner():
     """
     report = {"edge": {"edge_only": False, "cdns": [], "waf": []}, "steps": {}}
     plan = whattotest.plan(report, _registry_tools())
-    refused = {item["tool_id"]: item["why_not"] for item in plan["skip"]}
-    assert "port_scanner_v41_final" in refused
-    assert "edge" not in refused["port_scanner_v41_final"]
-    assert "interactive prompt" in refused["port_scanner_v41_final"]
-    assert "port_scanner_v41_final" not in {item["tool_id"] for item in plan["run"]}
+    assert "port_scanner_v41_final" in {item["tool_id"] for item in plan["run"]}
 
 
 # ---------------------------------------------------------- the whole chain
@@ -844,13 +840,11 @@ def test_the_capabilities_the_catalogue_can_serve_all_appear(registry):
 def test_a_port_scanner_is_offered_only_where_it_can_speak(registry):
     _, edge, plain = _plans(registry)
     edge_refused = {item["tool_id"]: item["why_not"] for item in edge["skip"]}
-    plain_refused = {item["tool_id"]: item["why_not"] for item in plain["skip"]}
     assert "port_scanner_v41_final" in edge_refused
     assert "edge" in edge_refused["port_scanner_v41_final"]
-    # Nowhere does it reach the run: its contract asks for the host as an
-    # interactive prompt, so a scope-checked run has no argument to give it.
-    assert "port_scanner_v41_final" in plain_refused
-    assert "interactive prompt" in plain_refused["port_scanner_v41_final"]
+    # A plain target keeps it, because its contract now hands the host over as a
+    # positional and the run fills that.
+    assert "port_scanner_v41_final" in {item["tool_id"] for item in plain["run"]}
 
 
 def test_a_tool_the_run_cannot_give_a_target_is_refused_not_offered(registry):
@@ -862,7 +856,7 @@ def test_a_tool_the_run_cannot_give_a_target_is_refused_not_offered(registry):
     """
     _, edge, plain = _plans(registry)
     ids = ("s3_buckets_v84", "azure_blob_v100", "ipv6_http_range_scanner",
-           "tcp_connect_scanner", "port_scanner_v41_final")
+           "tcp_connect_scanner")
     for plan in (edge, plain):
         offered = {item["tool_id"] for item in plan["run"]}
         refused = {item["tool_id"]: item["why_not"] for item in plan["skip"]}
