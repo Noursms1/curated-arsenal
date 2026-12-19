@@ -20,6 +20,15 @@ import _contract  # noqa: E402
 _contract.count_requests()
 import os
 
+DEFAULT_TIMEOUT = 10
+
+# The loop that puts a value in a path segment and sends it lives in
+# engine/replay.py. This tool's own walk is now a payload set of ids.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -69,53 +78,51 @@ def enumerate_ids(base_url, resource_path):
         return []
 
 
-def test_idor(base_url, resource_path, ids, auth_header=None):
-    vulnerable = []
-    details = []
-    for obj_id in ids:
-        url = urljoin(base_url, f"{resource_path}/{obj_id}")
-        headers = {}
-        if auth_header:
-            headers.update(auth_header)
-        resp = safe_get(url, headers=headers)
-        if resp is None:
+def _walk_ids(base_url, resource_path, ids, auth_header=None):
+    """Send one request per id, through the replay loop.
+
+    The id lands one segment past the resource path, which is where this tool has
+    always put it. Returns (vulnerable, details) as before.
+    """
+    url = urljoin(base_url, resource_path)
+    headers = dict(_session_headers())
+    if auth_header:
+        headers.update(auth_header)
+    from urllib.parse import urlsplit
+
+    segments = [part for part in urlsplit(url).path.split("/") if part]
+    req = replay.request("GET", url, headers=headers,
+                         place={"in": "path", "name": "id", "index": len(segments)})
+    wanted = [str(item) for item in ids]
+    # The id keeps the type the caller gave it: an id is an int here, and a report
+    # that silently turns it into a string is a different report.
+    original = {str(item): item for item in ids}
+    run = replay.run(req, wanted, baseline=False, max_requests=len(wanted), delay=0,
+                     timeout=DEFAULT_TIMEOUT)
+    vulnerable, details = [], []
+    for attempt in run["attempts"]:
+        answer = attempt["response"]
+        if answer.get("error"):
             continue
-        if resp.status_code == 200:
-            # Simple heuristic: if we got data without proper auth, mark vulnerable
-            vulnerable.append(str(obj_id))
+        if answer.get("status") == 200:
+            vulnerable.append(str(attempt["payload"]))
             details.append(
                 {
-                    "id": obj_id,
-                    "status_code": resp.status_code,
-                    "url": url,
+                    "id": original.get(str(attempt["payload"]), attempt["payload"]),
+                    "status_code": answer.get("status"),
+                    "url": attempt["url"],
                     "auth_used": bool(auth_header),
                 }
             )
     return vulnerable, details
+
+
+def test_idor(base_url, resource_path, ids, auth_header=None):
+    return _walk_ids(base_url, resource_path, ids, auth_header)
 
 
 def brute_force_ids(base_url, resource_path, start, end, auth_header=None):
-    vulnerable = []
-    details = []
-    for obj_id in range(start, end + 1):
-        url = urljoin(base_url, f"{resource_path}/{obj_id}")
-        headers = {}
-        if auth_header:
-            headers.update(auth_header)
-        resp = safe_get(url, headers=headers)
-        if resp is None:
-            continue
-        if resp.status_code == 200:
-            vulnerable.append(str(obj_id))
-            details.append(
-                {
-                    "id": obj_id,
-                    "status_code": resp.status_code,
-                    "url": url,
-                    "auth_used": bool(auth_header),
-                }
-            )
-    return vulnerable, details
+    return _walk_ids(base_url, resource_path, list(range(start, end + 1)), auth_header)
 
 
 def run_self_test():

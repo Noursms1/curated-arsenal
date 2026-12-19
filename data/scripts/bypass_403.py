@@ -18,6 +18,17 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+import os as _replay_os
+
+# The loop that sends a prepared request and caps how many go out lives in
+# engine/replay.py. Each bypass technique is a whole request, not a payload in one
+# place, so this tool uses run_requests: same requests, same order, layer's loop.
+BASE_DIR = _replay_os.path.dirname(_replay_os.path.dirname(
+    _replay_os.path.dirname(_replay_os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 try:
     import requests
     import urllib3
@@ -279,15 +290,62 @@ def bypass_403(url):
 
     # === 2. Try each technique ===
     techniques = _build_techniques(url)
-    for i, tech in enumerate(techniques):
+    prepared = []
+    for tech in techniques:
         headers = {"User-Agent": UA}
         headers.update(tech["headers"])
+        item = replay.request(tech["method"], tech["url"], headers=headers)
+        item["label"] = tech["name"]
+        prepared.append(item)
 
-        res = _send(tech["method"], tech["url"], headers)
+    def fetch_for_replay(req):
+        """This tool's transport (no certificate check, no redirect following),
+        in the layer's response shape."""
+        began = time.monotonic()
+        try:
+            r = requests.request(req.get("method") or "GET", req.get("url") or "",
+                                 timeout=8, headers=dict(req.get("headers") or {}),
+                                 verify=False, allow_redirects=False)
+        except requests.exceptions.Timeout:
+            return {"status": None, "length": 0, "body": "", "headers": {},
+                    "content_type": "", "location": "", "elapsed_ms": 0,
+                    "error": "timeout"}
+        except Exception as exc:                       # noqa: BLE001 - reported, not raised
+            return {"status": None, "length": 0, "body": "", "headers": {},
+                    "content_type": "", "location": "",
+                    "elapsed_ms": int((time.monotonic() - began) * 1000),
+                    "error": str(exc)[:120]}
+        headers_out = {str(k).lower(): str(v) for k, v in (r.headers or {}).items()}
+        return {
+            "status": r.status_code,
+            "length": len(r.content),
+            "body": (r.text or "")[:5000],
+            "headers": headers_out,
+            "content_type": (headers_out.get("content-type") or "").split(";")[0].strip().lower(),
+            "location": r.headers.get("Location") or "",
+            "elapsed_ms": int((time.monotonic() - began) * 1000),
+            "error": "",
+        }
 
-        if "error" in res:
-            result["errors"].append(f"{tech['name']}: {res['error']}")
+    def verdict_input(answer):
+        """The shape smart_bypass_verdict has always read."""
+        return {
+            "status": answer.get("status"),
+            "content": answer.get("body") or "",
+            "length": answer.get("length") or 0,
+            "time": round((answer.get("elapsed_ms") or 0) / 1000.0, 3),
+            "server": (answer.get("headers") or {}).get("server"),
+            "location": answer.get("location") or None,
+        }
+
+    run = replay.run_requests(prepared, max_requests=len(prepared), delay=0, timeout=8,
+                              fetcher=fetch_for_replay)
+    for tech, attempt in zip(techniques, run["attempts"]):
+        answer = attempt["response"]
+        if answer.get("error"):
+            result["errors"].append(f"{tech['name']}: {answer['error']}")
             continue
+        res = verdict_input(answer)
 
         verdict = smart_bypass_verdict(baseline, res)
 
@@ -315,8 +373,6 @@ def bypass_403(url):
             result["failed_count"] += 1
 
         result["techniques_tried"] += 1
-        if i < len(techniques) - 1:
-            time.sleep(0.15)
 
     # === 3. Summary ===
     success_count = len(result["successful_bypasses"])

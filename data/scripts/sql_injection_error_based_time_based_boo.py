@@ -42,6 +42,13 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The loop that puts a payload in the parameter and sends it lives in
+# engine/replay.py; the baseline, the control request and every verdict stay here.
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 
 def _session_headers():
     """The test-account session this run was given, if any.
@@ -174,23 +181,70 @@ class SQLiScanner:
         baseline_time = self._elapsed(baseline) or 0.0
         baseline_signature = looks_like_sql_error(baseline_text)
 
+        def fetch_for_replay(req):
+            """This tool's transport, in the layer's response shape.
+
+            The session follows redirects and carries the session headers the
+            runner handed over; replay's own send does neither, and changing that
+            would change which body the verdict reads.
+            """
+            began = time.monotonic()
+            try:
+                method = (req.get("method") or "GET").upper()
+                if method == "GET":
+                    resp = self.session.get(req.get("url") or "", timeout=DEFAULT_TIMEOUT,
+                                            verify=True, allow_redirects=True)
+                else:
+                    resp = self.session.post(req.get("url") or "", data=req.get("body"),
+                                             timeout=DEFAULT_TIMEOUT, verify=True,
+                                             allow_redirects=True)
+            except requests.RequestException as exc:
+                return {"status": None, "length": 0, "body": "", "headers": {},
+                        "content_type": "", "location": "",
+                        "elapsed_ms": int((time.monotonic() - began) * 1000),
+                        "error": "%s: %s" % (type(exc).__name__, exc)}
+            headers = {str(k).lower(): str(v)
+                       for k, v in (getattr(resp, "headers", None) or {}).items()}
+            return {
+                "status": getattr(resp, "status_code", 200),
+                "length": len(getattr(resp, "content", b"") or b""),
+                "body": (resp.text or "")[:replay.BODY_LIMIT],
+                "headers": headers,
+                "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+                "location": headers.get("location") or "",
+                "elapsed_ms": int((time.monotonic() - began) * 1000),
+                "error": "",
+            }
+
         for param in list(query.keys()):
             original_value = query[param]
             for technique, payloads in PAYLOADS.items():
-                for payload in payloads:
-                    query[param] = original_value + payload
-                    test_url = self._rebuild_url(parsed, query)
-                    resp, error = self._request(test_url)
-                    if resp is None:
+                # Append mode: the payload goes after the value that is already
+                # there, which is the request this tool has always sent.
+                run = replay.run(
+                    replay.request("GET", self.target, headers=self.headers,
+                                   place={"in": "query", "name": param, "mode": "append"}),
+                    payloads,
+                    baseline=False,
+                    max_requests=len(payloads),
+                    delay=RATE_LIMIT,
+                    timeout=DEFAULT_TIMEOUT,
+                    fetcher=fetch_for_replay,
+                )
+                for attempt in run["attempts"]:
+                    payload = attempt["payload"]
+                    test_url = attempt["url"]
+                    answer = attempt["response"]
+                    error = answer.get("error") or ""
+                    if error:
                         self.diagnostics.append({
                             "check": "%s:%s" % (technique, param),
                             "message": "the request for %s failed: %s" % (param, error),
                         })
                         tried.append({"parameter": param, "technique": technique,
                                       "payload": payload, "result": "not_checked"})
-                        query[param] = original_value
                         continue
-                    body = resp.text or ""
+                    body = answer.get("body") or ""
                     verdict = "no_signal"
 
                     if technique == "error":
@@ -204,7 +258,7 @@ class SQLiScanner:
                                 excerpt=body[:MAX_EVIDENCE]))
 
                     elif technique == "time":
-                        elapsed = self._elapsed(resp) or 0.0
+                        elapsed = (answer.get("elapsed_ms") or 0) / 1000.0
                         if elapsed - baseline_time > TIME_THRESHOLD:
                             verdict = "delayed"
                             findings.append(self._finding(
@@ -303,7 +357,9 @@ class SQLiScanner:
                 "named below." % (completed, self.target, len(self.diagnostics)))
 
     def run(self):
-        print(json.dumps(self.detect(), indent=2))
+        report = self.detect()
+        _contract.add_requests_sent(report)
+        print(json.dumps(report, indent=2))
 
 
 def self_test():
