@@ -29,8 +29,8 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_from_directory
 
 from engine import (audit, contract, failures, findings as findings_model, history,
-                    program_profiles, program_rules, recon, runner, scan_planner,
-                    sessions, validation)
+                    pipeline, program_profiles, program_rules, recon, runner,
+                    scan_planner, sessions, validation)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -1388,6 +1388,28 @@ def _route_check_cap(body: Dict[str, Any]) -> int:
     return max(0, min(value, 50))
 
 
+def _pipeline_cap(body: Dict[str, Any]) -> int:
+    """How many checks the pipeline may run. 0 is allowed and runs nothing."""
+    raw = body.get("max_checks")
+    if raw is None:
+        return pipeline.DEFAULT_MAX_CHECKS
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "max_checks must be a whole number.", 400)
+    return max(0, min(value, pipeline.MAX_CHECKS))
+
+
+def _pipeline_int(body: Dict[str, Any], key: str, default: int) -> int:
+    raw = body.get(key)
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "%s must be a whole number." % key, 400)
+
+
 def _live_hosts(report: Dict[str, Any], limit: int = 3) -> List[str]:
     """The hosts the chain found alive, in the order it ranked them.
 
@@ -1658,6 +1680,37 @@ def api_recon():
         policy=getattr(scope, "policy", None) if scope is not None else None,
         allow_attested=allow_attested,
     )
+    # The scan pipeline, when the caller asks for it: the map decides which tool
+    # runs on which parameter, and every result lands in this same run.
+    if body.get("pipeline") or body.get("pipeline_plan"):
+        profile = program_profiles.get_profile(program) if program else None
+        planned = pipeline.plan(
+            report,
+            registry().public_tools(),
+            profile=profile,
+            max_checks=_pipeline_cap(body),
+            workers=_pipeline_int(body, "workers", pipeline.DEFAULT_WORKERS),
+            check_timeout=_pipeline_int(body, "check_timeout_seconds",
+                                        pipeline.DEFAULT_CHECK_TIMEOUT),
+            per_host_per_minute=_pipeline_int(body, "per_host_per_minute",
+                                              pipeline.DEFAULT_PER_HOST_PER_MINUTE),
+        )
+        if body.get("pipeline_plan"):
+            # The plan before anything runs: the cap, the concurrency and the
+            # checks are visible while nothing has been sent.
+            report["pipeline"] = planned
+        else:
+            outcome = pipeline.run(planned, target=target, asset=_scope_asset(call))
+            report["pipeline"] = outcome
+            if planned.get("state") == "ready":
+                report["findings"] = list(report.get("findings") or []) + list(
+                    outcome.get("findings") or []
+                )
+                report["context"] = list(report.get("context") or []) + list(
+                    outcome.get("context") or []
+                )
+                if outcome.get("diagnostics"):
+                    report.setdefault("diagnostics", []).extend(outcome["diagnostics"])
     return call.respond(result=report, extra={"hackerone_handle": _hackerone_handle(body)})
 
 

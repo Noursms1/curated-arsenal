@@ -1,0 +1,223 @@
+# -*- coding: utf-8 -*-
+"""The scan pipeline: the gate first, then a visible plan, then bounded runs.
+
+No test here starts a process or opens a socket. The runner is replaced, the
+contracts are replaced, and the clock is replaced, so what is checked is the
+decision each step makes.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from engine import pipeline
+
+TOOLS = [
+    {"id": "xss_stored", "name": "XSS Stored", "category": "Web", "deprecated": False},
+    {"id": "idor_test", "name": "IDOR Test", "category": "Web", "deprecated": False},
+    {"id": "retired_tool", "name": "Retired", "category": "Web", "deprecated": True},
+]
+
+CONTRACTS = {
+    "xss_stored": {
+        "inputs": [
+            {"kind": "positional", "name": "target", "required": True, "type": "string"},
+            {"kind": "flag", "name": "parameter", "flags": ["--param"], "type": "string"},
+        ]
+    },
+    "idor_test": {
+        "inputs": [
+            {"kind": "positional", "name": "target", "required": True, "type": "string"},
+            {"kind": "flag", "name": "resource", "flags": ["--resource"], "required": False,
+             "default": "items", "type": "string"},
+        ]
+    },
+}
+
+
+def _report(entries):
+    return {
+        "target": "app.example",
+        "host": "app.example",
+        "apex": "example",
+        "test_plan": {"entries": entries},
+    }
+
+
+def _entry(tool_id="xss_stored", endpoint="/search", parameter="q", method="GET"):
+    return {
+        "tool_id": tool_id,
+        "endpoint": endpoint,
+        "parameter": parameter,
+        "parameter_in": "query",
+        "method": method,
+        "capability": "xss",
+        "check": "text",
+        "why": "a reflected parameter is where a script lands",
+    }
+
+
+def _profile(state="forbidden", quote="Automated scanning is not permitted."):
+    return {
+        "handle": "acme",
+        "name": "Acme",
+        "automation": {"state": state, "quote": quote, "section": "Rules"},
+    }
+
+
+def test_a_profile_that_forbids_automation_refuses_in_its_own_words():
+    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS)
+    assert planned["state"] == "refused"
+    assert planned["reason"] == "program_forbidden"
+    # The profile's sentence, not a paraphrase of it.
+    assert "Automated scanning is not permitted." in planned["sentence"]
+    assert planned["checks"] == []
+
+
+def test_the_plan_shows_the_cap_the_workers_and_the_timeout_before_it_runs():
+    planned = pipeline.plan(
+        _report([_entry()]), TOOLS, max_checks=3, workers=2, check_timeout=45,
+        per_host_per_minute=6, contracts=CONTRACTS,
+    )
+    assert planned["state"] == "ready"
+    assert planned["limits"] == {
+        "max_checks": 3, "workers": 2, "check_timeout_seconds": 45, "per_host_per_minute": 6,
+    }
+    assert "3 check(s) would run" in planned["sentence"] or "1 check(s) would run" in planned["sentence"]
+    assert planned["checks"][0]["argv"] == ["https://app.example/search", "--param", "q"]
+
+
+def test_the_cap_is_counted_and_the_overage_is_named():
+    entries = [_entry(endpoint="/p%d" % index, parameter="q") for index in range(5)]
+    planned = pipeline.plan(_report(entries), TOOLS, max_checks=2, contracts=CONTRACTS)
+    assert planned["planned"] == 2
+    assert planned["over_cap"] == 3
+    assert "over this run's cap of 2" in planned["sentence"]
+
+
+def test_a_check_the_contracts_cannot_fill_is_skipped_with_its_reason():
+    contracts = {"xss_stored": {"inputs": [
+        {"kind": "flag", "name": "target", "flags": ["--url"], "required": True},
+        {"kind": "flag", "name": "api_key", "flags": ["--api-key"], "required": True},
+    ]}}
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=contracts)
+    assert planned["checks"] == []
+    assert planned["skipped"], "the check must be named, not dropped"
+    assert "api_key" in planned["skipped"][0]["why_not"]
+    assert planned["state"] == "nothing_to_run"
+
+
+def test_a_tool_that_left_the_catalogue_is_skipped_not_run():
+    planned = pipeline.plan(_report([_entry(tool_id="retired_tool")]), TOOLS, contracts=CONTRACTS)
+    assert planned["skipped"][0]["why_not"] == "the tool the map names is not in the live catalogue"
+
+
+def test_build_argv_fills_the_target_the_parameter_and_the_method():
+    built = pipeline.build_argv(
+        "xss_stored", "https://app.example/search", parameter="q", method="post",
+        contracts=CONTRACTS,
+    )
+    assert built == {"argv": ["https://app.example/search", "--param", "q"], "missing": None}
+
+
+def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
+    planned = pipeline.plan(
+        _report([_entry(), _entry(tool_id="idor_test", endpoint="/item", parameter="id")]),
+        TOOLS, contracts=CONTRACTS,
+    )
+    assert planned["planned"] == 2
+
+    def fake_runner(script, argv, timeout=None):
+        if "idor_test" in script:
+            return {"status": "error", "exit_code": 1, "stdout": "", "stderr": "boom",
+                    "timed_out": False, "duration_ms": 5}
+        return {
+            "status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 7,
+            "stdout": json.dumps({"findings": [
+                {"title": "Reflected script in q", "severity": "high", "detail": "q echoed"}
+            ]}),
+            "stderr": "",
+        }
+
+    outcome = pipeline.run(
+        planned, target="app.example",
+        runner_fn=fake_runner,
+        script_for=lambda tool_id: "/fake/%s.py" % tool_id,
+        sleeper=lambda seconds: None,
+    )
+    assert outcome["ran"] == 1
+    assert outcome["could_not_run"] == 1
+    assert len(outcome["findings"]) == 1
+    assert outcome["findings"][0]["severity"] == "high"
+    assert outcome["diagnostics"][0]["tool_id"] == "idor_test"
+    assert "2 check(s) ran" not in outcome["sentence"]
+
+
+def test_a_check_whose_script_is_missing_is_not_checked_not_clean():
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS)
+    outcome = pipeline.run(
+        planned, target="app.example",
+        runner_fn=lambda *a, **k: pytest.fail("a missing script must not be run"),
+        script_for=lambda tool_id: None,
+        sleeper=lambda seconds: None,
+    )
+    assert outcome["findings"] == []
+    assert outcome["diagnostics"][0]["status"] == "not_checked"
+    assert "not on this deployment" in outcome["diagnostics"][0]["message"]
+
+
+def test_checks_against_one_host_are_spaced_by_the_rate():
+    entries = [_entry(endpoint="/p%d" % index) for index in range(3)]
+    planned = pipeline.plan(
+        _report(entries), TOOLS, per_host_per_minute=2, workers=1, contracts=CONTRACTS,
+    )
+    waits = []
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "stdout": json.dumps({"findings": []}), "stderr": "",
+                "exit_code": 0, "timed_out": False, "duration_ms": 1}
+
+    pipeline.run(
+        planned, target="app.example", runner_fn=fake_runner,
+        script_for=lambda tool_id: "/fake/x.py",
+        sleeper=waits.append,
+    )
+    # Two a minute is one every 30 seconds: the first check waits for nothing,
+    # the second about 30 seconds, the third about 60.
+    assert len(waits) == 2, waits
+    assert 25 <= waits[0] <= 31, waits
+    assert 55 <= waits[1] <= 61, waits
+
+
+def test_a_refused_plan_runs_nothing():
+    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS)
+    outcome = pipeline.run(
+        planned, runner_fn=lambda *a, **k: pytest.fail("a refused plan must not run"),
+        sleeper=lambda seconds: None,
+    )
+    assert outcome["state"] == "refused"
+    assert outcome["findings"] == [] and outcome["attempted"] == 0
+
+
+def test_the_recon_route_returns_the_plan_before_it_runs(client, auth, monkeypatch):
+    """The cap, the concurrency and the checks are visible while nothing has
+    been sent: the plan comes back from the same route the run comes from."""
+    import app as app_module
+    from conftest import PROGRAM, SCOPE_HOST
+
+    report = _report([_entry()])
+    report["findings"] = []
+    monkeypatch.setattr(app_module.recon, "run", lambda *a, **k: dict(report))
+    response = client.post(
+        "/api/recon",
+        json={"target": SCOPE_HOST, "program": PROGRAM, "pipeline_plan": True,
+              "max_checks": 2, "workers": 1},
+        headers=auth,
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    body = response.get_json()["result"]
+    planned = body["pipeline"]
+    assert planned["state"] in ("ready", "nothing_to_run"), planned
+    assert planned["limits"]["max_checks"] == 2
+    assert planned["limits"]["workers"] == 1

@@ -1,0 +1,549 @@
+# -*- coding: utf-8 -*-
+"""The scan pipeline: take a recon run's output and run the checks it maps to.
+
+Recon establishes what is there - hosts, endpoints, parameters - and the
+what-to-test map says which tool speaks to each of them. Until now every one of
+those tools was a button. This module turns the map into a plan, shows the plan
+before anything starts, and runs it under limits a reader can see:
+
+  * the program profile decides first. A profile that forbids automated testing
+    refuses the whole pipeline, in the profile's own words, before a request.
+  * every check is one tool run with its own timeout.
+  * concurrency is bounded and configurable.
+  * checks against one host are spaced by the program's rate, so a pipeline
+    never turns into a burst.
+  * a hard cap on checks per run, and the number over the cap is named, not
+    dropped silently.
+
+Nothing here decides scope: the caller authorises the target before it calls,
+and every check inherits that authorisation. Nothing here invents an argument
+either - a check whose tool needs something the run does not know is skipped
+with the reason, because a guessed argument is a request nobody asked for.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Dict, Iterable, List, Optional, Sequence
+
+from engine import findings as findings_model
+from engine import program_profiles, runner
+
+STEP = "pipeline"
+
+DEFAULT_MAX_CHECKS = 10
+MAX_CHECKS = 40
+DEFAULT_WORKERS = 4
+MAX_WORKERS = 8
+DEFAULT_CHECK_TIMEOUT = 90
+DEFAULT_PER_HOST_PER_MINUTE = 4
+
+CONTRACTS_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "tool_contracts.json"
+)
+
+# The input names a tool uses for the thing this pipeline knows how to fill. A
+# check is built from these; anything else keeps the tool's own default.
+TARGET_INPUTS = ("target", "url", "host", "domain", "endpoint", "base_url")
+PARAMETER_INPUTS = ("parameter", "param", "param_name", "argument", "field", "name")
+METHOD_INPUTS = ("method", "http_method")
+
+
+def load_contracts(path: Optional[str] = None) -> Dict[str, Any]:
+    """The per-tool input contracts, by tool id. Empty when the file is absent."""
+    try:
+        with open(path or CONTRACTS_PATH, "r", encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    tools = document.get("tools") if isinstance(document, dict) else None
+    return tools if isinstance(tools, dict) else {}
+
+
+def _inputs(contract: Dict[str, Any]) -> List[Dict[str, Any]]:
+    items = contract.get("inputs") if isinstance(contract, dict) else None
+    return [item for item in items or [] if isinstance(item, dict)]
+
+
+def _input_kind(item: Dict[str, Any]) -> str:
+    return str(item.get("kind") or "positional").lower()
+
+
+def _flag_of(item: Dict[str, Any]) -> Optional[str]:
+    flags = item.get("flags") or []
+    for flag in flags:
+        text = str(flag or "").strip()
+        if text.startswith("--"):
+            return text
+    return None
+
+
+def _looks_like(item: Dict[str, Any], names: Sequence[str]) -> bool:
+    name = str(item.get("name") or "").strip().lower().replace("-", "_")
+    return name in names
+
+
+def build_argv(
+    tool_id: str,
+    url: str,
+    *,
+    parameter: Optional[str] = None,
+    method: Optional[str] = None,
+    contracts: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """The argv for one check, or the reason it cannot be built.
+
+    Returns {"argv": [...], "missing": None} or {"argv": [], "missing": "..."}.
+    A positional target is filled with the URL; a flag named for a parameter is
+    filled with the parameter; a method flag is filled with the method. Every
+    other input keeps the tool's own default, and a required input this run
+    cannot fill stops the check instead of guessing.
+    """
+    tools = contracts if contracts is not None else load_contracts()
+    contract = tools.get(tool_id) or {}
+    inputs = _inputs(contract)
+    if not inputs:
+        # No contract: the conservative shape every tool in this catalogue
+        # accepts - the target as the only positional argument.
+        return {"argv": [url], "missing": None}
+
+    argv: List[str] = []
+    filled = {"target": False, "parameter": False, "method": False}
+    for item in inputs:
+        kind = _input_kind(item)
+        name = str(item.get("name") or "")
+        required = bool(item.get("required"))
+        if kind == "positional":
+            if not filled["target"] and _looks_like(item, TARGET_INPUTS):
+                argv.append(url)
+                filled["target"] = True
+            elif not filled["target"] and not required:
+                continue
+            elif not filled["target"]:
+                return {"argv": [], "missing": "needs a %s this run does not have" % name}
+            continue
+        flag = _flag_of(item)
+        if flag is None:
+            continue
+        if _looks_like(item, TARGET_INPUTS) and not filled["target"]:
+            argv += [flag, url]
+            filled["target"] = True
+        elif _looks_like(item, PARAMETER_INPUTS) and parameter and not filled["parameter"]:
+            argv += [flag, str(parameter)]
+            filled["parameter"] = True
+        elif _looks_like(item, METHOD_INPUTS) and method and not filled["method"]:
+            argv += [flag, str(method).upper()]
+            filled["method"] = True
+        elif required and item.get("default") is None:
+            return {
+                "argv": [],
+                "missing": "needs --%s, which this run cannot fill" % str(item.get("name") or ""),
+            }
+    if not filled["target"]:
+        return {"argv": [], "missing": "takes no target argument this run can fill"}
+    return {"argv": argv, "missing": None}
+
+
+def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
+    endpoint = str(entry.get("endpoint") or "").strip()
+    if endpoint.startswith(("http://", "https://")):
+        return endpoint
+    if not endpoint.startswith("/"):
+        endpoint = "/" + endpoint
+    return "https://%s%s" % (host or apex, endpoint)
+
+
+def _gate(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What the program's own profile says about automated testing."""
+    verdict = program_profiles.automation_verdict(profile) if profile else None
+    if verdict is None:
+        return {"status": "unstated", "message": None, "quote": None}
+    return {
+        "status": verdict.get("status") or "allowed",
+        "message": verdict.get("message"),
+        "quote": verdict.get("quote"),
+        "section": verdict.get("section"),
+        "needs_validation": bool(verdict.get("needs_validation")),
+        "source": verdict.get("source"),
+        "program_name": verdict.get("program_name"),
+    }
+
+
+def plan(
+    report: Dict[str, Any],
+    tools: Sequence[Dict[str, Any]],
+    *,
+    profile: Optional[Dict[str, Any]] = None,
+    max_checks: int = DEFAULT_MAX_CHECKS,
+    workers: int = DEFAULT_WORKERS,
+    check_timeout: int = DEFAULT_CHECK_TIMEOUT,
+    per_host_per_minute: int = DEFAULT_PER_HOST_PER_MINUTE,
+    contracts: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """What the pipeline would run, and why, before it runs anything.
+
+    The map decides the pair (tool, endpoint): this function does not choose a
+    tool for a job the map already answered. A check the map wants and the
+    contracts cannot fill is named with its reason rather than dropped.
+    """
+    gate = _gate(profile)
+    cap = max(0, min(int(max_checks), MAX_CHECKS))
+    workers = max(1, min(int(workers), MAX_WORKERS))
+    limits = {
+        "max_checks": cap,
+        "workers": workers,
+        "check_timeout_seconds": int(check_timeout),
+        "per_host_per_minute": max(1, int(per_host_per_minute)),
+    }
+    host = str(report.get("host") or report.get("target") or "")
+    apex = str(report.get("apex") or host)
+    test_plan = report.get("test_plan") or {}
+    entries = [item for item in test_plan.get("entries") or [] if isinstance(item, dict)]
+
+    result: Dict[str, Any] = {
+        "step": STEP,
+        "gate": gate,
+        "limits": limits,
+        "checks": [],
+        "skipped": [],
+        "planned": 0,
+        "over_cap": 0,
+        "state": "ready",
+        "reason": None,
+        "sentence": "",
+    }
+    if gate["status"] == "blocked":
+        result.update(
+            state="refused",
+            reason="program_forbidden",
+            # The profile's own words, not a paraphrase of them.
+            sentence=gate.get("message") or "This program's rules forbid automated testing.",
+        )
+        return result
+    if not entries:
+        result.update(
+            state="nothing_to_run",
+            reason="no_mapped_check",
+            sentence=(
+                "Recon mapped no check for this target, so the pipeline has nothing to run."
+                if not report.get("test_plan")
+                else "The map listed no endpoint a catalogue tool can test, so the pipeline has "
+                "nothing to run."
+            ),
+        )
+        return result
+
+    contracts_by_id = contracts if contracts is not None else load_contracts()
+    by_id = {str(tool.get("id")): tool for tool in tools or [] if tool.get("id")}
+    seen: set = set()
+    for entry in entries:
+        tool_id = str(entry.get("tool_id") or "")
+        tool = by_id.get(tool_id)
+        endpoint = str(entry.get("endpoint") or "")
+        parameter = entry.get("parameter") or None
+        key = (tool_id, endpoint, parameter or "")
+        if key in seen:
+            continue
+        seen.add(key)
+        if tool is None or tool.get("deprecated"):
+            result["skipped"].append(
+                {
+                    "tool_id": tool_id,
+                    "endpoint": endpoint,
+                    "parameter": parameter,
+                    "why_not": "the tool the map names is not in the live catalogue",
+                }
+            )
+            continue
+        url = _url_for(entry, host, apex)
+        built = build_argv(
+            tool_id, url, parameter=parameter, method=entry.get("method"),
+            contracts=contracts_by_id,
+        )
+        if built["missing"]:
+            result["skipped"].append(
+                {
+                    "tool_id": tool_id,
+                    "endpoint": endpoint,
+                    "parameter": parameter,
+                    "why_not": "%s %s" % (tool.get("name") or tool_id, built["missing"]),
+                }
+            )
+            continue
+        if len(result["checks"]) >= cap:
+            result["over_cap"] += 1
+            continue
+        result["checks"].append(
+            {
+                "check_id": "%s:%s" % (tool_id, endpoint or "/"),
+                "tool_id": tool_id,
+                "tool_name": tool.get("name") or tool_id,
+                "capability": entry.get("capability"),
+                "method": str(entry.get("method") or "GET").upper(),
+                "url": url,
+                "endpoint": endpoint,
+                "parameter": parameter,
+                "parameter_in": entry.get("parameter_in"),
+                "check": entry.get("check"),
+                "why": entry.get("why"),
+                "argv": built["argv"],
+                "host": host,
+            }
+        )
+    result["planned"] = len(result["checks"])
+    if not result["checks"]:
+        result.update(
+            state="nothing_to_run",
+            reason="no_runnable_check",
+            sentence=(
+                "The map named %d check(s) and none of them can be built from what this run "
+                "knows, so the pipeline has nothing to run." % len(result["skipped"])
+            ),
+        )
+        return result
+    sentences = [
+        "%d check(s) would run, at most %d at a time, each with a %d-second timeout"
+        % (result["planned"], workers, int(check_timeout))
+    ]
+    if result["over_cap"]:
+        sentences.append(
+            "%d more were left out because they are over this run's cap of %d" % (result["over_cap"], cap)
+        )
+    if gate["status"] == "unstated":
+        sentences.append(
+            "the program's rules were not read for automated testing, so this runs on the "
+            "caller's authority and the run says so"
+        )
+    elif gate.get("needs_validation"):
+        sentences.append(
+            "the program allows automated testing but closes findings that were not validated"
+        )
+    result["sentence"] = "; ".join(sentences) + "."
+    return result
+
+
+def _diagnostic(check: Dict[str, Any], result: Dict[str, Any], reason: str) -> Dict[str, Any]:
+    return {
+        "tool_id": check["tool_id"],
+        "endpoint": check["endpoint"],
+        "parameter": check.get("parameter"),
+        "message": reason,
+        "status": result.get("status") or "not_checked",
+    }
+
+
+def run(
+    planned: Dict[str, Any],
+    *,
+    target: str = "",
+    asset: Optional[Dict[str, Any]] = None,
+    runner_fn: Any = None,
+    script_for: Any = None,
+    sleeper: Any = None,
+    now: Any = None,
+) -> Dict[str, Any]:
+    """Run a plan and merge every result into findings, diagnostics and context.
+
+    A check that could not run is a diagnostic, never a clean result. A check
+    that found something contributes findings in the shared shape. The counts
+    at the top are the run's: how many were asked for, how many ran, how many
+    could not, and what came back.
+    """
+    if planned.get("state") != "ready":
+        return {
+            "state": planned.get("state"),
+            "reason": planned.get("reason"),
+            "sentence": planned.get("sentence"),
+            "gate": planned.get("gate"),
+            "limits": planned.get("limits"),
+            "findings": [],
+            "diagnostics": [],
+            "context": [],
+            "results": [],
+            "attempted": 0,
+            "ran": 0,
+            "could_not_run": 0,
+        }
+
+    limits = planned.get("limits") or {}
+    workers = int(limits.get("workers") or DEFAULT_WORKERS)
+    timeout = int(limits.get("check_timeout_seconds") or DEFAULT_CHECK_TIMEOUT)
+    per_minute = int(limits.get("per_host_per_minute") or DEFAULT_PER_HOST_PER_MINUTE)
+    gap = 60.0 / per_minute if per_minute > 0 else 0.0
+    run_tool = runner_fn or runner.run_tool
+    resolve_script = script_for or _script_path
+    wait = sleeper or time.sleep
+    stamp = now or _now_iso
+
+    checks = list(planned.get("checks") or [])
+    started = time.monotonic()
+
+    # Per-host spacing: a host's checks are handed out one gap apart, and the
+    # gap is paid before the request rather than after, so the last check never
+    # sends one request more than the rate allows.
+    by_host: Dict[str, List[Dict[str, Any]]] = {}
+    for check in checks:
+        by_host.setdefault(check.get("host") or "", []).append(check)
+    ordered: List[Dict[str, Any]] = []
+    for host_checks in by_host.values():
+        for index, check in enumerate(host_checks):
+            check["_ready_at"] = started + index * gap
+            ordered.append(check)
+    ordered.sort(key=lambda item: item["_ready_at"])
+
+    def one(check: Dict[str, Any]) -> Dict[str, Any]:
+        delay = check.get("_ready_at", 0) - time.monotonic()
+        if delay > 0:
+            wait(delay)
+        script = resolve_script(check["tool_id"])
+        if not script:
+            return {
+                "check": check,
+                "result": {"status": "not_checked", "error_code": "tool_file_missing"},
+                "reason": "the tool's script is not on this deployment",
+            }
+        outcome = run_tool(script, check["argv"], timeout=timeout)
+        return {"check": check, "result": outcome, "reason": None}
+
+    outcomes: List[Dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for outcome in pool.map(one, ordered):
+            outcomes.append(outcome)
+
+    findings: List[Dict[str, Any]] = []
+    diagnostics: List[Dict[str, Any]] = []
+    context: List[Dict[str, Any]] = []
+    results: List[Dict[str, Any]] = []
+    for outcome in outcomes:
+        check = outcome["check"]
+        result = outcome["result"] or {}
+        if outcome["reason"]:
+            diagnostics.append(_diagnostic(check, result, outcome["reason"]))
+            results.append({"check_id": check["check_id"], "status": "not_checked",
+                            "reason": outcome["reason"]})
+            continue
+        parsed = _parse(result.get("stdout"))
+        status = _status_of(result, parsed)
+        produced = findings_model.from_tool_output(
+            {"id": check["tool_id"], "version": check.get("tool_version") or ""},
+            check["url"],
+            parsed,
+            asset=asset,
+            seen_at=stamp(),
+        )
+        findings.extend(produced)
+        if status != "ok" and not produced:
+            diagnostics.append(
+                _diagnostic(check, result, _reason_of(result, parsed) or "the tool did not complete")
+            )
+        if status == "ok" and not produced and not _says_empty(parsed):
+            context.append(
+                {
+                    "title": "%s ran against %s and reported nothing"
+                    % (check["tool_name"], check["endpoint"] or check["url"]),
+                    "summary": "the tool completed and its output carried no finding",
+                    "severity": None,
+                    "context": True,
+                    "evidence": [
+                        {"kind": "output", "label": "check", "excerpt": str(check.get("check") or "")}
+                    ],
+                }
+            )
+        results.append(
+            {
+                "check_id": check["check_id"],
+                "tool_id": check["tool_id"],
+                "endpoint": check["endpoint"],
+                "parameter": check.get("parameter"),
+                "status": status,
+                "findings": len(produced),
+                "duration_ms": result.get("duration_ms", 0),
+                "exit_code": result.get("exit_code"),
+            }
+        )
+    ran = sum(1 for item in results if item.get("status") in ("ok", "partial"))
+    return {
+        "step": STEP,
+        "state": "ran",
+        "reason": None,
+        "gate": planned.get("gate"),
+        "limits": limits,
+        "sentence": (
+            "%d check(s) ran, %d could not run, and they produced %d finding(s)."
+            % (ran, len(diagnostics), len(findings))
+        ),
+        "attempted": len(checks),
+        "ran": ran,
+        "could_not_run": len(diagnostics),
+        "findings": findings,
+        "diagnostics": diagnostics,
+        "context": context,
+        "results": results,
+        "duration_ms": int((time.monotonic() - started) * 1000),
+    }
+
+
+def _script_path(tool_id: str) -> Optional[str]:
+    base = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "scripts"
+    )
+    path = os.path.join(base, "%s.py" % tool_id)
+    return path if os.path.isfile(path) else None
+
+
+def _parse(stdout: Optional[str]) -> Any:
+    text = (stdout or "").strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+def _status_of(result: Dict[str, Any], parsed: Any) -> str:
+    status = str(result.get("status") or "")
+    if result.get("timed_out"):
+        return "not_checked"
+    if isinstance(parsed, dict):
+        own = str(parsed.get("status") or "").strip().lower()
+        if own in ("error", "failed", "timeout", "not_checked"):
+            return "not_checked"
+        if own == "partial":
+            return "partial"
+        if parsed.get("error"):
+            return "not_checked"
+    if status in ("ok", "partial", "not_checked"):
+        return status
+    return "not_checked"
+
+
+def _reason_of(result: Dict[str, Any], parsed: Any) -> Optional[str]:
+    if result.get("timed_out"):
+        return "the check timed out"
+    if result.get("missing_dependency"):
+        return "the tool needs a dependency this deployment does not have: %s" % result["missing_dependency"]
+    if result.get("message"):
+        return str(result["message"])
+    if isinstance(parsed, dict) and parsed.get("error"):
+        return str(parsed["error"])
+    if result.get("stderr"):
+        return str(result["stderr"]).strip().splitlines()[-1][:300] if str(result["stderr"]).strip() else None
+    return None
+
+
+def _says_empty(parsed: Any) -> bool:
+    """True when the tool itself said it checked and found nothing."""
+    if not isinstance(parsed, dict):
+        return False
+    for key in ("findings", "results", "items", "entries"):
+        value = parsed.get(key)
+        if isinstance(value, list) and not value:
+            return True
+    return False
+
+
+def _now_iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
