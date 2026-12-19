@@ -161,6 +161,50 @@ def surface(assets: Iterable[str], *, fetch: Optional[Callable[[str], List[str]]
     }
 
 
+# A parameter whose name says it carries a destination is where an open redirect
+# has something to bite. Everything else is asked the reflected-value question.
+REDIRECT_PARAMETERS = ("url", "uri", "next", "redirect", "return", "returnurl",
+                       "returnto", "continue", "to", "target", "dest", "destination",
+                       "callback", "goto", "out", "link")
+
+
+def entries_for(result: Dict[str, Any], *, per_host: int = 2) -> List[Dict[str, Any]]:
+    """Turn a surface into pipeline entries: which check, which host, which parameter.
+
+    Every host is asked the CORS question, which needs no parameter at all. Each
+    of its first `per_host` archived parameters is asked the reflected question,
+    and a parameter whose name says it carries a destination is asked the
+    redirect question too. Nothing is invented: a host with no archived parameter
+    gets the CORS entry and no parameter entry, and the plan says so.
+    """
+    entries: List[Dict[str, Any]] = []
+    for row in result.get("hosts") or []:
+        host = row.get("host")
+        if not host:
+            continue
+        entries.append({"tool_id": "cors_misconfig_probe",
+                        "endpoint": "/",
+                        "parameter": None,
+                        "capability": "cors",
+                        "host": host,
+                        "why": "no parameter and no account needed"})
+        for parameter in (row.get("parameters") or [])[:per_host]:
+            entries.append({"tool_id": "xss_reflected",
+                            "endpoint": row.get("example") or "/",
+                            "parameter": parameter,
+                            "capability": "xss",
+                            "host": host,
+                            "why": "the archive shows this parameter taking a value"})
+            if str(parameter).lower() in REDIRECT_PARAMETERS:
+                entries.append({"tool_id": "open_redirect_advanced_30_bypass_payload",
+                                "endpoint": row.get("example") or "/",
+                                "parameter": parameter,
+                                "capability": "open_redirect",
+                                "host": host,
+                                "why": "the parameter name says it carries a destination"})
+    return entries
+
+
 def _sentence(examined: List[Dict[str, Any]], reachable: List[Dict[str, Any]],
               unasked: List[Dict[str, Any]]) -> str:
     if not examined:

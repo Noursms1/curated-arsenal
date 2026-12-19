@@ -33,7 +33,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 from engine import callbacks as callbacks_model
 from engine import findings as findings_model
 from engine import controls as controls_model
-from engine import program_profiles, runner
+from engine import program_profiles
+from engine import surface, runner
 
 STEP = "pipeline"
 
@@ -380,6 +381,18 @@ def plan(
     test_plan = report.get("test_plan") or {}
     entries = [item for item in test_plan.get("entries") or [] if isinstance(item, dict)]
 
+    # No map entries but a scope: the surface decides. Ranking the whole asset
+    # list beats starting at a homepage that five programs in a row proved empty,
+    # and every host it names carries its own reason into the plan.
+    surface_result: Optional[Dict[str, Any]] = None
+    if not entries and report.get("assets"):
+        surface_result = surface.surface(
+            report.get("assets") or [],
+            fetch=report.get("surface_fetch"),
+            limit=int(report.get("surface_limit") or 10),
+        )
+        entries = surface.entries_for(surface_result)
+
     result: Dict[str, Any] = {
         "step": STEP,
         "gate": gate,
@@ -394,6 +407,8 @@ def plan(
         "reason": None,
         "sentence": "",
     }
+    if surface_result is not None:
+        result["surface"] = surface_result
     if gate["status"] == "blocked":
         result.update(
             state="refused",

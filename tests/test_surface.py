@@ -82,3 +82,40 @@ def test_the_limit_is_respected_and_the_rest_are_named_not_dropped():
 
 def test_an_empty_scope_says_so():
     assert surface.surface([], fetch=lambda host: [])["sentence"] == "The scope lists no host to ask."
+
+
+def test_entries_ask_every_host_the_cors_question_and_use_archived_parameters():
+    result = surface.surface(["www.example.com", "api.example.com"],
+                             fetch=lambda host: ["https://%s/x?url=1&q=2" % host])
+    entries = surface.entries_for(result)
+    tools = [(entry["tool_id"], entry["host"], entry["parameter"]) for entry in entries]
+    assert ("cors_misconfig_probe", "www.example.com", None) in tools
+    assert ("cors_misconfig_probe", "api.example.com", None) in tools
+    assert ("xss_reflected", "www.example.com", "url") in tools
+    assert ("open_redirect_advanced_30_bypass_payload", "www.example.com", "url") in tools
+    assert ("xss_reflected", "www.example.com", "q") in tools
+    assert not [t for t in tools if t[0] == "open_redirect_advanced_30_bypass_payload" and t[2] == "q"]
+
+
+def test_a_host_with_no_archived_parameter_gets_only_the_cors_entry():
+    result = surface.surface(["www.example.com"], fetch=lambda host: [])
+    entries = surface.entries_for(result)
+    assert [entry["tool_id"] for entry in entries] == ["cors_misconfig_probe"]
+
+
+def test_the_plan_is_built_from_the_surface_when_no_map_entries_exist():
+    from engine import pipeline, registry
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    report = {"host": "search.example.com", "apex": "example.com",
+              "assets": ["www.example.com", "search.example.com"],
+              "surface_fetch": lambda host: ["https://%s/find?q=1" % host] if "search" in host else []}
+    planned = pipeline.plan(report, registry.Registry(os.path.join(root, "data")).tools,
+                            max_checks=6, max_requests=40, per_host_per_minute=20,
+                            detection_only=True)
+    assert "surface" in planned
+    assert planned["surface"]["reachable"], "search.example.com should be reachable"
+    tools = {check["tool_id"] for check in planned["checks"]}
+    skipped = {item["tool_id"] for item in planned["skipped"]}
+    assert "xss_reflected" in tools
+    assert "cors_misconfig_probe" in tools or "cors_misconfig_probe" in skipped
