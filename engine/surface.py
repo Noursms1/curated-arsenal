@@ -205,6 +205,26 @@ def entries_for(result: Dict[str, Any], *, per_host: int = 2) -> List[Dict[str, 
     return entries
 
 
+def runs_for(result: Dict[str, Any], *, per_host: int = 2) -> List[Dict[str, Any]]:
+    """One run per host, because a run is authorised for one host.
+
+    The pipeline refuses a check on a host the run was not authorised for, so a
+    surface spanning several hosts becomes several runs rather than one plan that
+    mostly gets skipped. Each run carries its own entries and its own reasons.
+    """
+    runs: List[Dict[str, Any]] = []
+    for entry in entries_for(result, per_host=per_host):
+        host = entry.get("host")
+        run = next((item for item in runs if item["host"] == host), None)
+        if run is None:
+            run = {"host": host, "entries": [], "reasons": []}
+            runs.append(run)
+        run["entries"].append(entry)
+        if entry.get("why"):
+            run["reasons"].append(entry["why"])
+    return runs
+
+
 def _sentence(examined: List[Dict[str, Any]], reachable: List[Dict[str, Any]],
               unasked: List[Dict[str, Any]]) -> str:
     if not examined:

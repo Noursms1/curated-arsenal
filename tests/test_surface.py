@@ -119,3 +119,13 @@ def test_the_plan_is_built_from_the_surface_when_no_map_entries_exist():
     skipped = {item["tool_id"] for item in planned["skipped"]}
     assert "xss_reflected" in tools
     assert "cors_misconfig_probe" in tools or "cors_misconfig_probe" in skipped
+
+
+def test_a_surface_becomes_one_run_per_host():
+    result = surface.surface(["www.example.com", "api.example.com"],
+                             fetch=lambda host: ["https://%s/x?q=1" % host])
+    runs = surface.runs_for(result)
+    assert [run["host"] for run in runs] == ["api.example.com", "www.example.com"]
+    for run in runs:
+        assert {entry["host"] for entry in run["entries"]} == {run["host"]}
+        assert run["entries"], "a run with no entries is not a run"
