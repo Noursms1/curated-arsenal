@@ -46,6 +46,26 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "the parameter is answered with a redirect to the value it was given",
     },
+    "sql_injection_error_based_time_based_boo": {
+        "path": "/sqli?q=1",
+        "expect": "found",
+        "why": "a quote in the parameter comes back as a database error message",
+    },
+    "gql_assessor": {
+        "path": "/graphql",
+        "expect": "found",
+        "why": "introspection is answered with the schema it asks for",
+    },
+    "ssrf_v7": {
+        "path": "/fetch?url=http://127.0.0.1/",
+        "expect": "found",
+        "why": "a URL in the parameter is fetched by the server and its body returned",
+    },
+    "idor_test": {
+        "path": "/api/items",
+        "expect": "found",
+        "why": "every item id is readable with no token, which is the condition it looks for",
+    },
 }
 
 BODIES = {
@@ -80,9 +100,42 @@ class _Handler(BaseHTTPRequestHandler):
             body = "<html><body>a cookie with no flags</body></html>"
         elif parts.path == "/cookie-ok":
             body = "<html><body>a cookie with every flag</body></html>"
+        elif parts.path == "/sqli":
+            if "'" in value or '"' in value:
+                body = ("<html><body>You have an error in your SQL syntax; check the manual "
+                        "that corresponds to your MySQL server version</body></html>")
+            else:
+                body = "<html><body>search results for %s</body></html>" % value
+        elif parts.path == "/graphql":
+            body = json.dumps({"data": {"__schema": {"queryType": {"name": "Query"},
+                                                     "types": [{"name": "Query"}, {"name": "User"}]}}})
+        elif parts.path == "/fetch":
+            import urllib.request
+
+            target = value if value.startswith("http") else "http://127.0.0.1/"
+            try:
+                with urllib.request.urlopen(target, timeout=5) as answer:  # noqa: S310
+                    fetched = answer.read().decode("utf-8", "replace")
+                # The body names the URL that was fetched, so a payload that
+                # reaches the control reads differently from the baseline.
+                body = "control fetched %s\n%s" % (target, fetched)
+            except Exception as exc:  # noqa: BLE001
+                body = "control could not fetch %s: %s" % (target, exc)
+        elif parts.path.startswith("/api/items"):
+            if parts.path.rstrip("/") == "/api/items":
+                # The tool reads a top-level list of objects carrying an id.
+                body = json.dumps([{"id": 1}, {"id": 2}, {"id": 3}])
+            else:
+                body = json.dumps({"id": parts.path.rstrip("/").split("/")[-1],
+                                   "owner": "another-user", "data": "private"})
         elif parts.path == "/redirect":
             self.send_response(302)
-            self.send_header("Location", value or "https://example.test/")
+            # A payload can carry bytes a header cannot hold; the control quotes
+            # them rather than letting the handler raise on its own response.
+            from urllib.parse import quote
+
+            safe = quote(value or "https://example.test/", safe=":/?&=#%")
+            self.send_header("Location", safe)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -91,7 +144,10 @@ class _Handler(BaseHTTPRequestHandler):
             body = "<html><body>not found</body></html>"
         payload = body.encode("utf-8")
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        content_type = ("application/json"
+                        if parts.path == "/graphql" or parts.path.startswith("/api/items")
+                        else "text/html; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         if parts.path == "/headers":
             for name, header_value in (
@@ -108,6 +164,28 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", "session=abc123; Path=/")
         if parts.path == "/cookie-ok":
             self.send_header("Set-Cookie", "session=abc123; Path=/; Secure; HttpOnly; SameSite=Strict")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_POST(self):  # noqa: N802 - the base class names it
+        """A GraphQL endpoint answers introspection, which is a POST."""
+        parts = urlsplit(self.path)
+        length = int(self.headers.get("Content-Length") or 0)
+        self.rfile.read(length)
+        if parts.path != "/graphql":
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        payload = json.dumps({"data": {"__schema": {
+            "queryType": {"name": "Query"},
+            "mutationType": None,
+            "types": [{"name": "Query", "kind": "OBJECT"},
+                      {"name": "User", "kind": "OBJECT"}],
+        }}}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
 

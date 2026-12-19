@@ -15,8 +15,8 @@ def test_a_check_with_a_control_gets_a_local_target():
 
 
 def test_a_check_with_no_control_is_unproven_not_clean():
-    assert controls.url_for("idor_test") is None
-    result = controls.verify("idor_test")
+    assert controls.url_for("wprecon") is None
+    result = controls.verify("wprecon")
     assert result["state"] == controls.UNPROVEN
     assert "not evidence" in result["detail"]
 
@@ -25,7 +25,9 @@ def test_the_control_fires_for_the_checks_we_run(monkeypatch):
     """The three checks from the last hunt are proved against their own target."""
     controls._VERIFIED.clear()
     for tool_id in ("xss_reflected", "http_security_header_scanner",
-                    "cookie_security_analyzer"):
+                    "cookie_security_analyzer",
+                    "open_redirect_advanced_30_bypass_payload",
+                    "sql_injection_error_based_time_based_boo"):
         result = controls.verify(tool_id, timeout=60)
         assert result["state"] == controls.PROVEN, (tool_id, result)
         assert result["fired"] is True
@@ -46,7 +48,7 @@ def test_a_check_that_stays_silent_on_a_control_built_to_be_found_fails(monkeypa
 
 def test_the_summary_says_which_checks_are_unproven():
     controls._VERIFIED.clear()
-    summary = controls.summarise(["xss_reflected", "idor_test"])
+    summary = controls.summarise(["xss_reflected", "wprecon"])
     assert "xss_reflected" in summary["proven"]
-    assert "idor_test" in summary["unproven"]
+    assert "wprecon" in summary["unproven"]
     assert "no control" in summary["sentence"]
