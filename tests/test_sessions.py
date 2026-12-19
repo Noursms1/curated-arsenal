@@ -406,7 +406,9 @@ def test_the_page_saves_a_session_and_never_shows_the_material_back():
     assert 'id="sessionCookies"' in page and 'id="sessionHeaders"' in page
     assert 'id="sessionOwned"' in page
     assert '"/api/sessions"' in page
-    assert '"/api/sessions/" + encodeURIComponent(label)' in page
+    # the delete names its row in a query parameter, not a path segment: a label
+    # may contain spaces and a path segment is not decoded by every proxy
+    assert '"/api/sessions?label=" + encodeURIComponent(label)' in page
     # the guarantee is stated where the user types
     assert "never shown again" in page
     # the pasted material is cleared from the page after saving
@@ -575,3 +577,49 @@ def test_the_same_case_through_a_whole_result():
     assert "tenant [redacted] on acme test account" == clean["stdout"]
     # the whole header line is material, so it goes; the label does not
     assert clean["findings"][0]["evidence"][0]["excerpt"] == "[redacted]"
+
+
+def _save_one(client, auth, label="session key check"):
+    from conftest import PROGRAM, SCOPE_HOST
+
+    saved = client.post("/api/sessions", json={
+        "label": label, "program": PROGRAM, "host": SCOPE_HOST,
+        "cookies": {"session": "abc123"}, "account_owned": True,
+    }, headers=auth)
+    assert saved.status_code == 200, saved.get_data(as_text=True)
+    return label
+
+
+def test_a_session_with_spaces_in_its_label_is_deleted_by_query(client, auth, monkeypatch):
+    """The label as the page sends it now: a query parameter, not a path segment."""
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    label = _save_one(client, auth)
+    removed = client.delete("/api/sessions", query_string={"label": label}, headers=auth)
+    assert removed.status_code == 200, removed.get_data(as_text=True)
+    assert removed.get_json()["result"]["label"] == label
+    assert client.get("/api/sessions", headers=auth).get_json()["result"]["sessions"] == []
+
+
+def test_a_percent_encoded_path_label_still_deletes(client, auth, monkeypatch):
+    """A proxy that does not decode a path segment must not make a row undeletable."""
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    label = _save_one(client, auth)
+    removed = client.delete("/api/sessions/session%20key%20check", headers=auth)
+    assert removed.status_code == 200, removed.get_data(as_text=True)
+    assert client.get("/api/sessions", headers=auth).get_json()["result"]["sessions"] == []
+
+
+def test_deleting_without_a_label_says_what_is_missing(client, auth, monkeypatch):
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    response = client.delete("/api/sessions", headers=auth)
+    assert response.status_code == 400
+    assert "label" in response.get_json()["error"]["message"]
+
+
+def test_deleting_a_label_that_is_not_there_quotes_it(client, auth, monkeypatch):
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    response = client.delete("/api/sessions", query_string={"label": "ghost session"}, headers=auth)
+    assert response.status_code == 404
+    body = response.get_json()["error"]
+    assert "ghost session" in body["message"]
+    assert body["detail"]["label"] == "ghost session"

@@ -577,7 +577,9 @@
         async function deleteSession(label, button) {
             button.disabled = true;
             try {
-                const res = await arsenal.fetch("/api/sessions/" + encodeURIComponent(label),
+                /* The label travels as a query parameter: it may contain spaces,
+                 * and a path segment is not decoded by every proxy on the way. */
+                const res = await arsenal.fetch("/api/sessions?label=" + encodeURIComponent(label),
                                                 {method: "DELETE"});
                 if (!res.ok) {
                     sessionStatus("Could not delete: " +

@@ -2432,12 +2432,30 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     return {"findings": validated, "validation": summary}
 
 
-@app.route("/api/sessions", methods=["GET", "POST"])
+@app.route("/api/sessions", methods=["GET", "POST", "DELETE"])
 @tool_route(engagements, keys, access)
 def api_sessions():
-    """The sessions this deployment holds: labels here, material never."""
+    """The sessions this deployment holds: labels here, material never.
+
+    DELETE takes the label as a query parameter rather than a path segment. A
+    label may contain spaces, and a proxy that passes a path through without
+    decoding it hands the route "session%20key%20check", which is not a label
+    the store has ever held: the row stayed listed and the answer said it was
+    not there. A query parameter is decoded by the same machinery that decodes
+    every other parameter here.
+    """
     call = current_call()
     store = _session_store()
+    if request.method == "DELETE":
+        label = (request.args.get("label") or "").strip()
+        if not label:
+            raise ApiDenied(
+                "invalid_request",
+                "Deleting a session needs ?label=<the label as it is listed>.",
+                400,
+                {"reason": "label_required"},
+            )
+        return _delete_session(call, store, label)
     if request.method == "GET":
         program = (request.args.get("program") or "").strip() or None
         try:
@@ -2464,16 +2482,40 @@ def api_sessions():
 @app.route("/api/sessions/<path:label>", methods=["DELETE"])
 @tool_route(engagements, keys, access)
 def api_session_delete(label: str):
+    """The path form, kept for anything that already calls it.
+
+    A path segment arrives decoded on most servers and encoded on some. When the
+    label as given is not stored, the percent-decoded form is tried before
+    answering, so a proxy that did not decode cannot make a real row undeletable.
+    """
     call = current_call()
     store = _session_store()
-    try:
-        removed = store.delete(label)
-    except sessions.SessionError as exc:
-        raise _session_failure(exc)
-    if not removed:
-        raise ApiDenied("not_found", "No session with that label is stored.", 404,
-                        {"label": label})
-    return call.respond(result={"deleted": True, "label": label})
+    return _delete_session(call, store, label)
+
+
+def _delete_session(call, store, label: str):
+    """Delete one session by label, or say what was looked for and what to do."""
+    from urllib.parse import unquote
+
+    tried = [label]
+    decoded = unquote(label)
+    if decoded != label:
+        tried.append(decoded)
+    for candidate in tried:
+        try:
+            removed = store.delete(candidate)
+        except sessions.SessionError as exc:
+            raise _session_failure(exc)
+        if removed:
+            return call.respond(result={"deleted": True, "label": candidate})
+    raise ApiDenied(
+        "not_found",
+        "No session called %r is stored here. If it is listed, it was saved under a "
+        "slightly different label; if it is not, another tab already deleted it."
+        % (tried[-1],),
+        404,
+        {"label": tried[-1], "tried": tried},
+    )
 
 
 @app.route("/api/validate/findings", methods=["POST"])
