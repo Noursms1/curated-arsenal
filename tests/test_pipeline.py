@@ -324,3 +324,35 @@ def test_a_tool_whose_flags_hold_no_target_says_which_flags_it_takes():
     built = pipeline.build_argv("bucket", "https://in-scope.test/", contracts=contracts)
     assert built["missing"] == ("its only inputs are --region, --self-test, and none of them "
                                "is the target this run has")
+
+
+def test_only_one_unmeasured_check_is_in_flight_at_a_time():
+    """An unmeasured tool's traffic cannot be bounded, so it runs alone.
+
+    A live run sent 12 requests against a cap of 8 because four unmeasured checks
+    started together. The cap now buys one unmeasured check at a time.
+    """
+    import threading
+
+    entries = [_entry(endpoint="/p%d" % index) for index in range(4)]
+    planned = pipeline.plan(_report(entries), TOOLS, max_requests=8, workers=4,
+                            contracts=CONTRACTS)
+    overlap = {"now": 0, "most": 0}
+    lock = threading.Lock()
+
+    def fake_runner(script, argv, timeout=None):
+        with lock:
+            overlap["now"] += 1
+            overlap["most"] = max(overlap["most"], overlap["now"])
+        try:
+            return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
+                    "stdout": json.dumps({"findings": [], "requests_sent": 9}), "stderr": ""}
+        finally:
+            with lock:
+                overlap["now"] -= 1
+
+    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+                           script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
+    assert overlap["most"] == 1, overlap
+    assert outcome["requests"]["sent"] == 9
+    assert outcome["requests"]["left_over_checks"] == 3

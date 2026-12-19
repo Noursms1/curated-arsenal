@@ -620,6 +620,13 @@ def run(
                 check = ordered[index]
                 if not affordable(check["tool_id"]):
                     break
+                # A tool that has not run in this run has no measured cost, and
+                # its own traffic is the only overshoot that cannot be bounded
+                # from outside. One of those at a time, so the cap is crossed by
+                # at most one check's worth rather than by a whole batch.
+                if check["tool_id"] not in seen_requests and any(
+                        item["tool_id"] not in seen_requests for item in in_flight.values()):
+                    break
                 in_flight[pool.submit(one, check)] = check
                 index += 1
             if not in_flight:
