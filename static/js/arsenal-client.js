@@ -15,6 +15,8 @@
     const KEY = "arsenalApiKey";
     const H1_USER = "arsenalHackerOneUser";
     const H1_TOKEN = "arsenalHackerOneToken";
+    const INT_USER = "arsenalIntigritiUser";
+    const INT_TOKEN = "arsenalIntigritiToken";
 
     /* Asked at most once per page load, so a dismissed or missing dialog does
      * not stall every scan. The settings panel is the reliable way in. */
@@ -82,6 +84,36 @@
     function clearHackeroneCredentials() {
         sessionStorage.removeItem(H1_USER);
         sessionStorage.removeItem(H1_TOKEN);
+    }
+
+    /* The Intigriti pair, stored the same way and for the same reason: the
+     * token lives in this tab and is sent per request, never kept on the
+     * server. The username is not a secret, and a program's required header is
+     * written with a <username> placeholder, so a run needs it to send the
+     * header the program asked for. */
+    function intigritiCredentials() {
+        return {
+            token: sessionStorage.getItem(INT_TOKEN) || "",
+            username: sessionStorage.getItem(INT_USER) || ""
+        };
+    }
+
+    function setIntigritiCredentials(token, username) {
+        if (token) {
+            sessionStorage.setItem(INT_TOKEN, token.trim());
+        } else {
+            sessionStorage.removeItem(INT_TOKEN);
+        }
+        if (username) {
+            sessionStorage.setItem(INT_USER, username.trim());
+        } else {
+            sessionStorage.removeItem(INT_USER);
+        }
+    }
+
+    function clearIntigritiCredentials() {
+        sessionStorage.removeItem(INT_TOKEN);
+        sessionStorage.removeItem(INT_USER);
     }
 
     /* Routes that run a tool and check a scope. When a program is selected in
@@ -248,6 +280,7 @@
      */
     const KEY_STATE = "arsenalKeyCheck";
     const H1_STATE = "arsenalHackerOneCheck";
+    const INT_STATE = "arsenalIntigritiCheck";
 
     function readCheck(name) {
         try {
@@ -457,6 +490,27 @@
             '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
             "Allow a scan HackerOne did not verify, recorded as attested</label>" +
             '<div id="h1-program-detail"></div>' +
+            "</div>" +
+            '<h3>Intigriti</h3>' +
+            '<p class="h1-hint">Optional. With a personal access token, a scan can be ' +
+            "checked against an Intigriti program and run under that program's own rules: " +
+            "its requests per second, and the request header it requires. The token stays " +
+            "in this browser tab, is used once per lookup, and is never stored on the server.</p>" +
+            '<input type="password" id="int-token" placeholder="Intigriti personal access token" autocomplete="off" />' +
+            '<input type="text" id="int-user" placeholder="Intigriti username (fills a program\'s required header)" autocomplete="off" />' +
+            '<button type="button" id="int-save">Save and check</button>' +
+            '<button type="button" id="int-clear">Clear</button>' +
+            '<span id="int-status" class="h1-status"></span>' +
+            '<h3>Intigriti programs</h3>' +
+            '<p class="h1-hint">The programs this token can see. Pick one to see the rate ' +
+            "and the required header the program publishes, so the rule a scan obeys is " +
+            "visible before the scan runs.</p>" +
+            '<div id="int-programs">' +
+            '<input type="text" id="int-program-search" list="int-program-options" ' +
+            'placeholder="Search your programs" autocomplete="off" disabled />' +
+            '<datalist id="int-program-options"></datalist>' +
+            '<span id="int-programs-status" class="h1-status"></span>' +
+            '<div id="int-program-detail"></div>' +
             "</div>" +
             "</div>";
 
@@ -1410,6 +1464,374 @@
         });
 
         loadPrograms();
+
+        /* ---- Intigriti ---------------------------------------------------
+         * The same shape as the HackerOne block, with the two things HackerOne
+         * does not need. The check says which of the documented authentication
+         * schemes the API accepted, because Intigriti's own pages describe more
+         * than one and "it did not fail" is not an answer. And a selected
+         * program shows the rate and the required header it publishes, because
+         * running under the program's own numbers is the reason this source is
+         * here at all. */
+        const intTokenInput = document.getElementById("int-token");
+        const intUserInput = document.getElementById("int-user");
+        const intStatus = document.getElementById("int-status");
+        const intSearch = document.getElementById("int-program-search");
+        const intOptions = document.getElementById("int-program-options");
+        const intProgramsStatus = document.getElementById("int-programs-status");
+        const intDetail = document.getElementById("int-program-detail");
+        let intigritiIndex = {};
+
+        /* What each scheme means in words. The names are the engine's
+         * (engine.intigriti_api.AUTH_SCHEMES), and an unknown one is shown as
+         * it came rather than dressed up. */
+        const INT_SCHEMES = {
+            bearer: "a Bearer token",
+            basic_pair: "HTTP Basic, the token as both username and password",
+            basic_token: "HTTP Basic, the token as the username with no password"
+        };
+
+        const intHeaders = function () {
+            const creds = intigritiCredentials();
+            const headers = { "X-Arsenal-Key": sessionStorage.getItem(KEY) || "" };
+            if (creds.token) {
+                headers["X-Intigriti-Token"] = creds.token;
+            }
+            if (creds.username) {
+                headers["X-Intigriti-Username"] = creds.username;
+            }
+            return headers;
+        };
+
+        const showIntigritiState = function () {
+            const creds = intigritiCredentials();
+            if (!creds.token) {
+                paint(intStatus, {
+                    state: "idle",
+                    message: "not set: a scan will not be checked against an Intigriti program"
+                });
+                return;
+            }
+            paint(
+                intStatus,
+                readCheck(INT_STATE) || {
+                    state: "warn",
+                    message: "! saved in this tab, not checked yet. Save and check to confirm it."
+                }
+            );
+        };
+
+        document.getElementById("int-save").addEventListener("click", async function () {
+            const token = (intTokenInput.value || "").trim();
+            const username = (intUserInput.value || "").trim();
+            if (!token) {
+                paint(intStatus, bad("Enter the Intigriti personal access token."));
+                return;
+            }
+            const key = sessionStorage.getItem(KEY) || "";
+            if (!key) {
+                paint(intStatus, bad("Save the Arsenal API key first: the check needs it."));
+                return;
+            }
+            paint(intStatus, { state: "checking", message: "asking Intigriti whether this token is real..." });
+            let response;
+            try {
+                response = await fetch("/api/intigriti/check", { headers: intHeaders() });
+            } catch (error) {
+                setIntigritiCredentials(token, username);
+                intTokenInput.value = "";
+                const check = warn("Could not reach the server to check this token. Saved for this tab anyway.");
+                writeCheck(INT_STATE, check);
+                paint(intStatus, check);
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            if (response.status === 401) {
+                paint(intStatus, bad("The Arsenal API key was refused, so the Intigriti check could not run."));
+                return;
+            }
+            if (response.status !== 200) {
+                const reason = (data.error && data.error.message) || "";
+                setIntigritiCredentials(token, username);
+                intTokenInput.value = "";
+                const check = warn(
+                    (reason || "Could not check with Intigriti right now (HTTP " + response.status + ").") +
+                        " Saved for this tab anyway."
+                );
+                writeCheck(INT_STATE, check);
+                paint(intStatus, check);
+                return;
+            }
+            const result = data.result || {};
+            if (result.ok) {
+                setIntigritiCredentials(token, username);
+                intTokenInput.value = "";
+                const scheme = INT_SCHEMES[result.scheme] || (result.scheme ? String(result.scheme) : "a scheme it did not name");
+                const count = typeof result.program_count === "number" ? result.program_count : null;
+                const check = ok(
+                    "Intigriti accepted the token as " +
+                        scheme +
+                        "." +
+                        (count === null
+                            ? ""
+                            : " " + count + (count === 1 ? " program" : " programs") + " visible.")
+                );
+                writeCheck(INT_STATE, check);
+                paint(intStatus, check);
+                loadIntigritiPrograms();
+                return;
+            }
+            /* A refused token is not stored. The username stays in the field:
+             * it is not the secret, and retyping the half that is usually right
+             * is what makes a wrong token look like a wrong everything. */
+            clearIntigritiCredentials();
+            writeCheck(INT_STATE, null);
+            intTokenInput.value = "";
+            intTokenInput.focus();
+            paint(
+                intStatus,
+                bad((result.message || "Intigriti refused this token.") + " Nothing was saved.")
+            );
+        });
+
+        document.getElementById("int-clear").addEventListener("click", function () {
+            clearIntigritiCredentials();
+            writeCheck(INT_STATE, null);
+            intTokenInput.value = "";
+            intUserInput.value = "";
+            intOptions.innerHTML = "";
+            intDetail.innerHTML = "";
+            showIntigritiState();
+            loadIntigritiPrograms();
+        });
+
+        const loadIntigritiPrograms = async function () {
+            const creds = intigritiCredentials();
+            if (!creds.token) {
+                intSearch.disabled = true;
+                intOptions.innerHTML = "";
+                intDetail.innerHTML = "";
+                paint(intProgramsStatus, {
+                    state: "idle",
+                    message: "save an Intigriti token above to list your programs"
+                });
+                return;
+            }
+            intSearch.disabled = true;
+            paint(intProgramsStatus, { state: "checking", message: "reading your programs from Intigriti..." });
+            let response;
+            try {
+                response = await fetch("/api/intigriti/programs", { headers: intHeaders() });
+            } catch (error) {
+                paint(intProgramsStatus, warn("Could not reach the server to list programs."));
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            if (!response.ok) {
+                const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
+                const message = (data.error && data.error.message) || "HTTP " + response.status;
+                paint(
+                    intProgramsStatus,
+                    bad("Intigriti could not list programs: " + message + (reason ? " [" + reason + "]" : ""))
+                );
+                return;
+            }
+            const result = data.result || {};
+            const programs = result.programs || [];
+            if (!programs.length) {
+                paint(intProgramsStatus, warn("Intigriti returned no programs for this token."));
+                return;
+            }
+            /* The option carries the handle, because a guid in the search box
+             * tells him nothing, and the index maps it back to the id the route
+             * takes. A program with no handle falls back to its id. */
+            intigritiIndex = {};
+            intOptions.innerHTML = programs
+                .map(function (program) {
+                    const value = String(program.handle || program.id || "");
+                    if (!value) {
+                        return "";
+                    }
+                    intigritiIndex[value] = String(program.id || value);
+                    const label =
+                        (program.name || program.handle || program.id) +
+                        (program.handle ? " (" + program.handle + ")" : "");
+                    return '<option value="' + esc(value) + '">' + esc(label) + "</option>";
+                })
+                .join("");
+            intSearch.disabled = false;
+            paint(
+                intProgramsStatus,
+                ok(programs.length + (programs.length === 1 ? " program" : " programs") + " available")
+            );
+        };
+
+        /* The rate and the header, as the two lines a reader came for. Every
+         * number here is the server's: the panel never works out a rate or a
+         * header for itself. */
+        const renderIntigritiProgram = function (result) {
+            const program = result.program || {};
+            const enforcement = result.enforcement || {};
+            const rate = enforcement.rate || {};
+            const headerBlock = enforcement.headers || {};
+            const set = headerBlock.set || {};
+            const problems = headerBlock.problems || [];
+            const gate = enforcement.gate || {};
+            const scope = result.scope || {};
+            const counts = scope.counts || {};
+            const name = program.name || program.handle || program.id || "this program";
+            const parts = [];
+            parts.push(
+                '<p class="h1-hint"><strong>' +
+                    esc(name) +
+                    "</strong>" +
+                    (program.handle ? " (" + esc(program.handle) + ")" : "") +
+                    (program.status ? " - " + esc(program.status) : "") +
+                    "</p>"
+            );
+            if (rate.source === "profile") {
+                const perSecond = Number(rate.per_second);
+                parts.push(
+                    '<p class="h1-hint">Rate: <strong>' +
+                        esc(String(rate.per_second)) +
+                        (perSecond === 1 ? " request per second</strong> (" : " requests per second</strong> (") +
+                        esc(String(rate.per_host_per_minute)) +
+                        " per host per minute), the number the program publishes." +
+                        (rate.quote ? ' <span class="h1-quote">"' + esc(rate.quote) + '"</span>' : "") +
+                        "</p>"
+                );
+            } else {
+                parts.push(
+                    '<p class="h1-hint">Rate: this program publishes no rate as a number, so a ' +
+                        "scan uses this app's default of " +
+                        esc(String(rate.default_per_host_per_minute || 0)) +
+                        " per host per minute.</p>"
+                );
+            }
+            const names = Object.keys(set);
+            if (problems.length) {
+                parts.push(
+                    '<p class="h1-hint">Required header: a run is refused, because ' +
+                        esc(problems.join("; ")) +
+                        ".</p>"
+                );
+            } else if (names.length) {
+                parts.push(
+                    '<p class="h1-hint">Required header: every request carries <strong>' +
+                        esc(
+                            names
+                                .map(function (header) {
+                                    return header + ": " + set[header];
+                                })
+                                .join(", ")
+                        ) +
+                        "</strong>.</p>"
+                );
+            } else {
+                parts.push('<p class="h1-hint">Required header: this program requires none.</p>');
+            }
+            if (gate.status && gate.status !== "allowed") {
+                parts.push(
+                    '<p class="h1-hint">Program rules: ' +
+                        esc(String(gate.status)) +
+                        (gate.message ? " - " + esc(gate.message) : "") +
+                        (gate.quote ? ' <span class="h1-quote">"' + esc(gate.quote) + '"</span>' : "") +
+                        "</p>"
+                );
+            } else if (gate.status === "allowed") {
+                parts.push('<p class="h1-hint">Program rules: automated testing is allowed.</p>');
+            }
+            if (gate.safe_harbour === false) {
+                parts.push(
+                    '<p class="h1-hint">Safe harbour: the program records none for testing it ' +
+                        "authorises.</p>"
+                );
+            } else if (gate.safe_harbour === true) {
+                parts.push('<p class="h1-hint">Safe harbour: offered.</p>');
+            }
+            if (typeof counts.total === "number") {
+                const unmatchable = Object.keys(counts.unmatchable || {}).reduce(function (sum, key) {
+                    return sum + (counts.unmatchable[key] || 0);
+                }, 0);
+                parts.push(
+                    '<p class="h1-hint">Scope: ' +
+                        esc(String(counts.matchable || 0)) +
+                        " entries a host scan can match, " +
+                        esc(String(unmatchable)) +
+                        " it cannot, " +
+                        esc(String(counts.excluded || 0)) +
+                        " excluded, " +
+                        esc(String(counts.total)) +
+                        " in all.</p>"
+                );
+            }
+            parts.push(
+                '<p class="h1-hint">Findings come from the tool you run, not from Intigriti. ' +
+                    "The rate and the header above are what a scan against this program obeys.</p>"
+            );
+            intDetail.innerHTML = parts.join("");
+            return {
+                name: name,
+                rate: rate.source === "profile" ? rate.per_second + " per second" : "this app's default",
+                header: names.length ? names.join(", ") : "none"
+            };
+        };
+
+        intSearch.addEventListener("change", async function () {
+            const picked = (intSearch.value || "").trim();
+            if (!picked) {
+                return;
+            }
+            const id = intigritiIndex[picked];
+            if (!id) {
+                paint(intProgramsStatus, warn("Pick one of your programs from the list."));
+                return;
+            }
+            intDetail.innerHTML = "";
+            paint(intProgramsStatus, { state: "checking", message: "reading that program..." });
+            let response;
+            try {
+                response = await fetch("/api/intigriti/programs/" + encodeURIComponent(id), {
+                    headers: intHeaders()
+                });
+            } catch (error) {
+                paint(intProgramsStatus, warn("Could not reach the server for that program."));
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            if (!response.ok) {
+                const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
+                const message = (data.error && data.error.message) || "HTTP " + response.status;
+                paint(
+                    intProgramsStatus,
+                    bad("Intigriti could not open that program: " + message + (reason ? " [" + reason + "]" : ""))
+                );
+                return;
+            }
+            const shown = renderIntigritiProgram(data.result || {});
+            paint(
+                intProgramsStatus,
+                ok(shown.name + ": " + shown.rate + "; required header " + shown.header + ".")
+            );
+        });
+
+        showIntigritiState();
+        loadIntigritiPrograms();
     }
 
     window.arsenal = {

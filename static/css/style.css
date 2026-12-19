@@ -143,6 +143,7 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings h3 { margin: 14px 0 6px 0; font-size: 13px; color: #00ffcc; }
 .h1-settings h3:first-child { margin-top: 0; }
 .h1-settings .h1-hint { font-size: 11px; color: #8b949e; margin: 0 0 8px 0; line-height: 1.5; }
+.h1-settings .h1-quote { color: #c9d1d9; font-style: italic; }
 .h1-settings input { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 8px; background: #000; border: 1px solid #30363d; border-radius: 4px; color: #c9d1d9; font-size: 12px; }
 .h1-settings button { margin-right: 6px; padding: 5px 10px; background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; font-size: 11px; cursor: pointer; }
 .h1-settings button:hover { border-color: #00ffcc; color: #00ffcc; }
