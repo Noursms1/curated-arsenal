@@ -200,7 +200,7 @@ data/scripts/          the tools (_contract.py is a shared module, not a tool)
 data/reviews/          their reviews
 data/engagements/      one committed scope file per program (empty by default)
 tests/                 contract, scope, security, registry, smoke tests
-docs/                  API.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.md
+docs/                  API.md, INTIGRITI.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.md
 ```
 
 ### Shared modules in `data/scripts`

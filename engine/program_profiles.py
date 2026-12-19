@@ -664,3 +664,52 @@ def last_known_note(profile: Optional[Dict[str, Any]], reason: str) -> str:
         "%s The posture shown is the last one read%s, not a reading of the policy "
         "as it stands." % (reason.strip(), when)
     )
+
+
+def stated_rate_per_second(profile: Optional[Dict[str, Any]]) -> Optional[int]:
+    """The requests-per-second rate a program published as a number, or None.
+
+    Only a number the program stated as a number is returned. A rate written in
+    prose is not parsed here: engine.recon reads prose for its own spacing, and
+    the pipeline's rate comes from this field, so a misreading of one sentence
+    cannot raise a program's limit. A profile built from Intigriti's rules of
+    engagement carries the number; a HackerOne profile quotes the sentence and
+    carries no number, which leaves the caller's rate in place exactly as before.
+    """
+    entry = field_of(profile, "request_rate")
+    if not entry:
+        return None
+    if str(entry.get("state") or "").strip().lower() == FIELD_NOT_STATED:
+        return None
+    value = entry.get("per_second")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and value > 0:
+        return value
+    return None
+
+
+def required_headers(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The headers a program requires on every request, and the ones it cannot have.
+
+    A program can require a user agent and a request header (Intigriti publishes
+    both as fields). The profile carries them already rendered; this reads the
+    block the same way whichever source built it, so a run does not need to know
+    where the requirement came from.
+
+    "problems" is not decoration: a required header that cannot be formed is a
+    reason to refuse the run, because testing without the header a program asked
+    for is testing the program asked not to receive.
+    """
+    if not profile:
+        return {"headers": {}, "problems": []}
+    block = profile.get("required_headers")
+    if not isinstance(block, dict):
+        return {"headers": {}, "problems": []}
+    headers = {
+        str(name): str(value)
+        for name, value in (block.get("headers") or {}).items()
+        if str(name or "").strip()
+    }
+    problems = [str(item) for item in block.get("problems") or [] if str(item or "").strip()]
+    return {"headers": headers, "problems": problems}

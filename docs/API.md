@@ -103,6 +103,8 @@ A refusal never repeats the key and never lists the stored scope.
 | `GET /api/engagements`, `GET /api/engagements/<program>` | yes | no |
 | `POST /api/chat/<tool_id>`, `POST /api/cve/map`, `POST /api/analyze_chains` | no | no |
 | `GET /api/health`, `GET /api/tools` | no | no |
+| `GET /api/hackerone/programs`, `GET /api/hackerone/programs/<handle>/scope` | yes, plus HackerOne credentials | no |
+| `GET /api/intigriti/programs`, `GET /api/intigriti/programs/<program_id>`, `GET /api/intigriti/activities`, `GET /api/intigriti/check` | yes, plus an Intigriti token | no |
 
 ## Running a tool
 
@@ -377,6 +379,52 @@ prohibition. `section_problems` reports both mistakes.
 Both routes answer `502` `upstream_unavailable` with reason
 `hackerone_credentials_rejected` for a refused token and `hackerone_unavailable`
 for a program the account cannot see. Neither echoes the token.
+
+### Programs on Intigriti
+
+Intigriti is the second program source. It answers the same question HackerOne
+does, and it answers the rules part as data rather than prose: the maximum
+requests per second, the user agent and request header a program requires, and
+whether it offers safe harbour are fields on the program record.
+
+The routes take the caller key plus `X-Intigriti-Token` (or
+`ARSENAL_INTIGRITI_PAT` on the deployment) and, optionally,
+`X-Intigriti-Username` (or `ARSENAL_INTIGRITI_USERNAME`). The username is needed
+because a program writes its required header with a `<username>` placeholder
+(`X-Bug-Bounty: Intigriti-<username>`); without it the header cannot be formed
+and a run is refused rather than sent with the literal placeholder in it.
+
+`GET /api/intigriti/programs` returns the programs the token can see, from
+`GET /v1/programs`. Enum ids come back beside their values (`status_id` with
+`status`), so a mapping that turns out wrong can be corrected from the response.
+
+`GET /api/intigriti/programs/<program_id>` returns one program in four blocks:
+
+- `program`: handle, name, status, type, confidentiality, bounties, link
+- `scope`: `counts` (matchable / unmatchable / total), `matchable` labels, and
+  every entry as published with its type and tier. Every domain in a program's
+  list is in scope; what varies is whether a hostname scan can match it, and the
+  ones it cannot are counted by type rather than dropped
+- `rules`: the rules-of-engagement version, its description, `safe_harbour`, the
+  requests-per-second rate, the user agent and the request header
+- `enforcement`: the gate and the rate a scan would run under, read by the same
+  functions the pipeline uses, plus the headers a run would send and any it
+  cannot form
+
+`GET /api/intigriti/activities` returns scope and rules changes with both the
+`from_version_id` and `to_version_id`, so a caller can re-fetch what changed.
+
+`GET /api/intigriti/check` answers whether the token is real and which of the
+two documented authentication schemes the API accepted.
+
+`POST /api/recon` accepts `program_source: "intigriti"` with `program_id`, and
+then uses that program's scope for the authorisation check, its rules for the
+gate, its rate for the pipeline's spacing, and its headers on every request the
+tools make. Nothing about the HackerOne path changes when the field is absent.
+
+Both sources answer `502` `upstream_unavailable`, with reason
+`intigriti_credentials_rejected` for a refused token and `intigriti_forbidden`
+for a token that is understood but not allowed. Neither echoes the token.
 
 ## Access requests and the access layer
 

@@ -297,6 +297,32 @@ at three pages, and skips assets that are not hosts (source code, hardware,
 mobile apps, smart contracts) because this app can only scan hosts. It needs the
 same program membership the API path needs.
 
+## Intigriti personal access token
+
+The deployment stores no Intigriti token either. A request may carry the
+researcher's own personal access token, and the server uses it for that
+request's program and rules lookup and for nothing else:
+
+- sent as the `X-Intigriti-Token` header, or read from `ARSENAL_INTIGRITI_PAT`
+  on the deployment. The researcher's own Intigriti username travels the same
+  way (`X-Intigriti-Username`, `ARSENAL_INTIGRITI_USERNAME`) and is not a secret
+- held only for the length of the request, and never written to `data/`, the run
+  record, a log line, a response body or an error message
+- cached in process memory for `ARSENAL_INTIGRITI_CACHE_SECONDS` (default 300),
+  keyed by a hash of the token and the program id, never by the token itself, so
+  a burst of scans against one program makes one lookup
+- the authentication scheme the API accepts is remembered per token hash, so the
+  two documented schemes are tried once rather than on every request
+
+A token Intigriti rejects comes back as `upstream_unavailable` (502) with reason
+`intigriti_credentials_rejected`; a token that is understood but not allowed,
+including one whose program terms have changed since they were last accepted,
+comes back the same way with reason `intigriti_forbidden`. Neither echoes the
+token.
+
+The API only returns programs the account has access to, so it is not a way to
+read the scope of a program you have not joined.
+
 ## Known gaps in the codebase this work did not change
 
 - `engine/tool_simulator.py` used to run real requests against

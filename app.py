@@ -265,6 +265,127 @@ def _hackerone_failure(exc):
     return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "hackerone_unavailable"})
 
 
+def _intigriti_credentials():
+    """The Intigriti PAT and researcher username for this request, or None.
+
+    They come from the X-Intigriti-Token and X-Intigriti-Username headers, or
+    from the deployment's environment when the panel has none. The PAT is used
+    for this request only: it is never stored, logged, put in the run record or
+    returned. The username is not a secret, but a program's required header is
+    written with a <username> placeholder, so a run needs it to send the header
+    the program asked for.
+    """
+    from engine import intigriti_api
+
+    pat = (request.headers.get(intigriti_api.PAT_HEADER) or os.environ.get(intigriti_api.PAT_ENV) or "").strip()
+    username = (
+        request.headers.get(intigriti_api.USERNAME_HEADER)
+        or os.environ.get(intigriti_api.USERNAME_ENV)
+        or ""
+    ).strip()
+    if not pat:
+        return None
+    return (pat, username or None)
+
+
+def _require_intigriti_credentials():
+    credentials = _intigriti_credentials()
+    if credentials is None:
+        from engine import intigriti_api
+
+        raise ApiDenied(
+            "invalid_request",
+            "This route needs an Intigriti personal access token in %s (or %s on the "
+            "deployment)." % (intigriti_api.PAT_HEADER, intigriti_api.PAT_ENV),
+            400,
+            {"reason": "intigriti_credentials_required"},
+        )
+    return credentials
+
+
+def _intigriti_failure(exc):
+    """Map an Intigriti error onto the API's own error vocabulary."""
+    from engine import intigriti_api
+
+    if isinstance(exc, intigriti_api.IntigritiCredentialsRejected):
+        return ApiDenied(
+            "upstream_unavailable", str(exc), 502, {"reason": "intigriti_credentials_rejected"}
+        )
+    if isinstance(exc, intigriti_api.IntigritiForbidden):
+        return ApiDenied(
+            "upstream_unavailable", str(exc), 502, {"reason": "intigriti_forbidden"}
+        )
+    return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "intigriti_unavailable"})
+
+
+def _intigriti_lookup(reference: Optional[str] = None):
+    """A scope lookup bound to the token in this request, or None.
+
+    It has the same shape as the HackerOne lookup - one call, one scope object -
+    so the authorisation path does not care which platform a program is on.
+    Intigriti addresses a program by its guid, so a caller that selected one in
+    the panel passes it here and it is used whatever name the program is called
+    by elsewhere.
+    """
+    from engine import intigriti_api
+
+    credentials = _intigriti_credentials()
+    if credentials is None:
+        return None
+    pat, _username = credentials
+    wanted = str(reference or "").strip()
+
+    def lookup(program: str):
+        return intigriti_api.fetch_program_scope(wanted or program, pat)
+
+    return lookup
+
+
+def _program_source(body: Dict[str, Any]) -> str:
+    """Which platform the caller named for this program, if any."""
+    value = str(body.get("program_source") or "").strip().lower()
+    if not value:
+        return ""
+    if value not in ("hackerone", "intigriti"):
+        raise ApiDenied(
+            "invalid_request",
+            "program_source must be 'hackerone' or 'intigriti'.",
+            400,
+            {"reason": "unknown_program_source"},
+        )
+    return value
+
+
+def _program_profile(body: Dict[str, Any], program: str):
+    """The profile this run's gate and rate read, from the source the caller named.
+
+    An Intigriti program's rules of engagement are fields, so its profile is
+    built here rather than read from config/program_profiles.json. A program
+    whose source is not named keeps the existing path: a profile if one has been
+    read for the handle, and the keyword rules when none has.
+    """
+    from engine import intigriti_api, intigriti_profile, program_profiles
+
+    source = _program_source(body)
+    if source != "intigriti":
+        return program_profiles.get_profile(program) if program else None, None
+    credentials = _require_intigriti_credentials()
+    pat, username = credentials
+    program_id = str(body.get("program_id") or program or "").strip()
+    if not program_id:
+        raise ApiDenied(
+            "invalid_request",
+            "An Intigriti program needs program_id (the program's guid) or a handle.",
+            400,
+            {"reason": "program_required"},
+        )
+    try:
+        record = intigriti_api.fetch_program(program_id, pat)
+    except intigriti_api.IntigritiError as exc:
+        raise _intigriti_failure(exc)
+    return intigriti_profile.build_profile(record, username=username), record
+
+
 def _hackerone_lookup():
     """A scope lookup bound to the credentials in this request, or None."""
     from engine import hackerone_api
@@ -1412,6 +1533,22 @@ def _pipeline_requests(body: Dict[str, Any]) -> int:
     return max(0, min(value, pipeline.MAX_REQUESTS))
 
 
+def _pipeline_rate(body: Dict[str, Any]):
+    """The per-host rate the caller set, or None to let the program's rate apply.
+
+    None is not the same as the default: it means the caller did not say, so the
+    rate the program published as a number is used, and this app's default only
+    when the program published none.
+    """
+    raw = body.get("per_host_per_minute")
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "per_host_per_minute must be a whole number.", 400)
+
+
 def _pipeline_int(body: Dict[str, Any], key: str, default: int) -> int:
     raw = body.get(key)
     if raw is None:
@@ -1660,7 +1797,9 @@ def api_recon():
     if not target:
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = _require_program(body, [target])
-    lookup = _hackerone_lookup()
+    source = _program_source(body)
+    reference = str(body.get("program_id") or program or "").strip()
+    lookup = _intigriti_lookup(reference) if source == "intigriti" else _hackerone_lookup()
     allow_attested = _allow_attested(body)
     strict = _scope_mode(body) == "program"
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
@@ -1695,7 +1834,9 @@ def api_recon():
     # The scan pipeline, when the caller asks for it: the map decides which tool
     # runs on which parameter, and every result lands in this same run.
     if body.get("pipeline") or body.get("pipeline_plan"):
-        profile = program_profiles.get_profile(program) if program else None
+        # The profile is the source's: an Intigriti program's rules are built
+        # from its fields, a HackerOne program's from the profile a person read.
+        profile, _program_record = _program_profile(body, program)
         planned = pipeline.plan(
             report,
             registry().public_tools(),
@@ -1704,8 +1845,7 @@ def api_recon():
             workers=_pipeline_int(body, "workers", pipeline.DEFAULT_WORKERS),
             check_timeout=_pipeline_int(body, "check_timeout_seconds",
                                         pipeline.DEFAULT_CHECK_TIMEOUT),
-            per_host_per_minute=_pipeline_int(body, "per_host_per_minute",
-                                              pipeline.DEFAULT_PER_HOST_PER_MINUTE),
+            per_host_per_minute=_pipeline_rate(body),
             max_requests=_pipeline_requests(body),
         )
         if body.get("pipeline_plan"):
@@ -1961,6 +2101,153 @@ def api_hackerone_check():
             "name": identity.get("name") or None,
         }
     )
+
+
+@app.route("/api/intigriti/programs", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_intigriti_programs():
+    """The programs this Intigriti account can see, mapped defensively.
+
+    Only fields the response actually carried are passed on, and the enum ids
+    come back beside their values so a mapping that turns out wrong can be
+    corrected from the response instead of from a guess.
+    """
+    from engine import intigriti_api
+
+    call = current_call()
+    pat, _username = _require_intigriti_credentials()
+    try:
+        result = intigriti_api.fetch_programs(pat)
+    except intigriti_api.IntigritiError as exc:
+        raise _intigriti_failure(exc)
+    return call.respond(result=result)
+
+
+@app.route("/api/intigriti/programs/<program_id>", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_intigriti_program(program_id: str):
+    """One program: its scope, its rules of engagement, and what they enforce.
+
+    The gate and the rate in this response are the ones a scan would run under,
+    read by the same functions the pipeline uses, so the panel can show a
+    program's posture before anything is sent.
+    """
+    from engine import intigriti_api, intigriti_profile, pipeline
+
+    call = current_call()
+    pat, username = _require_intigriti_credentials()
+    try:
+        record = intigriti_api.fetch_program(program_id, pat)
+    except intigriti_api.IntigritiError as exc:
+        raise _intigriti_failure(exc)
+    scope = intigriti_api.scope_from(record)
+    profile = intigriti_profile.build_profile(record, username=username)
+    headers, problems = intigriti_profile.headers_of(profile)
+    rate = intigriti_profile.rate_per_second(profile)
+    gate = pipeline._gate(profile)
+    result = {
+        "source": "intigriti",
+        "program": {
+            "id": record.program_id,
+            "handle": record.handle,
+            "name": record.name,
+            "status": record.status,
+            "type": record.type,
+            "confidentiality": record.confidentiality,
+            "following": record.following,
+            "min_bounty": record.min_bounty,
+            "max_bounty": record.max_bounty,
+            "web_link": record.web_link,
+        },
+        "scope": {
+            "domains_version_id": record.domains_version_id,
+            "domains_created_at": record.domains_created_at,
+            "counts": scope.counts,
+            "matchable": [asset.label for asset in scope.assets],
+            "unmatchable": dict(scope.other_assets),
+            "entries": [
+                {
+                    "endpoint": domain.identifier,
+                    "type": domain.type_name,
+                    "tier": domain.tier_name,
+                    "description": domain.description,
+                    "matchable": domain.kind is not None,
+                }
+                for domain in record.domains
+            ],
+        },
+        "rules": {
+            "version_id": record.rules.version_id if record.rules else None,
+            "created_at": record.rules.created_iso if record.rules else None,
+            "description": record.rules.description if record.rules else None,
+            "safe_harbour": record.rules.safe_harbour if record.rules else None,
+            "automated_tooling_per_second": (
+                record.rules.requirements.automated_tooling if record.rules else None
+            ),
+            "user_agent": record.rules.requirements.user_agent if record.rules else None,
+            "request_header": record.rules.requirements.request_header if record.rules else None,
+            "intigriti_me": record.rules.requirements.intigriti_me if record.rules else None,
+        },
+        "profile": profile,
+        "enforcement": {
+            "gate": gate,
+            "rate": {
+                "per_second": rate,
+                "per_host_per_minute": rate * 60 if rate else None,
+                "source": "profile" if rate else "default",
+                "default_per_host_per_minute": pipeline.DEFAULT_PER_HOST_PER_MINUTE,
+            },
+            "headers": {"set": headers, "problems": problems},
+        },
+    }
+    return call.respond(result=result)
+
+
+@app.route("/api/intigriti/activities", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_intigriti_activities():
+    """Scope and rules-of-engagement changes, with the versions to re-fetch."""
+    from engine import intigriti_api
+
+    call = current_call()
+    pat, _username = _require_intigriti_credentials()
+    raw_since = (request.args.get("created_since") or "").strip()
+    created_since = None
+    if raw_since:
+        try:
+            created_since = int(raw_since)
+        except ValueError:
+            raise ApiDenied("invalid_request", "created_since must be a unix timestamp.", 400)
+    try:
+        result = intigriti_api.fetch_activities(pat, created_since=created_since)
+    except intigriti_api.IntigritiError as exc:
+        raise _intigriti_failure(exc)
+    return call.respond(result=result)
+
+
+@app.route("/api/intigriti/check", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_intigriti_check():
+    """Ask Intigriti whether this token is real.
+
+    A 200 with ok true means it authenticated, and says which of the two
+    documented schemes the API accepted. A 502 means the check could not run,
+    which the panel shows as "could not check" rather than a bad token. The
+    token is never stored, logged or echoed.
+    """
+    from engine import intigriti_api
+
+    call = current_call()
+    pat, _username = _require_intigriti_credentials()
+    try:
+        result = intigriti_api.check_token(pat)
+    except intigriti_api.IntigritiCredentialsRejected as exc:
+        return call.respond(
+            result={"ok": False, "reason": "credentials_rejected", "message": str(exc)}
+        )
+    except intigriti_api.IntigritiError as exc:
+        raise _intigriti_failure(exc)
+    return call.respond(result=result)
 
 
 @app.route("/api/cve/map", methods=["POST"])

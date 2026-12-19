@@ -1,0 +1,87 @@
+{
+  "id": "9f1c2d7a-4b8e-4f0d-9c3a-5b7e1f2d4c6a",
+  "handle": "acme",
+  "name": "Acme Corporation",
+  "following": false,
+  "confidentialityLevel": {
+    "id": 4,
+    "value": "Public"
+  },
+  "status": {
+    "id": 3,
+    "value": "Open"
+  },
+  "type": {
+    "id": 1,
+    "value": "Bug bounty"
+  },
+  "minBounty": {
+    "value": 50.0,
+    "currency": "EUR"
+  },
+  "maxBounty": {
+    "value": 5000.0,
+    "currency": "EUR"
+  },
+  "domains": {
+    "id": "1a2b3c4d-0000-4000-8000-000000000001",
+    "createdAt": 1797536000,
+    "content": [
+      {
+        "id": "d1",
+        "type": {
+          "id": 2,
+          "value": "Wildcard"
+        },
+        "endpoint": "*.acme.example",
+        "tier": {
+          "id": 1,
+          "value": "Tier 1"
+        },
+        "description": "Main estate"
+      },
+      {
+        "id": "d2",
+        "type": {
+          "id": 1,
+          "value": "URL"
+        },
+        "endpoint": "https://api.acme.example/v1",
+        "tier": {
+          "id": 2,
+          "value": "Tier 2"
+        },
+        "description": ""
+      },
+      {
+        "id": "d3",
+        "type": {
+          "id": 3,
+          "value": "IP address"
+        },
+        "endpoint": "203.0.113.0/24",
+        "tier": {
+          "id": 2,
+          "value": "Tier 2"
+        },
+        "description": ""
+      },
+      {
+        "id": "d4",
+        "type": {
+          "id": 4,
+          "value": "Android"
+        },
+        "endpoint": "com.acme.app",
+        "tier": {
+          "id": 3,
+          "value": "Tier 3"
+        },
+        "description": "Play Store"
+      }
+    ]
+  },
+  "webLinks": {
+    "detail": "https://app.intigriti.com/researcher/programs/acme/acme/detail"
+  }
+}

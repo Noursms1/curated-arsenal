@@ -261,21 +261,42 @@ def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str,
 
 
 def prepare_header_bootstrap(
-    sandbox: str, handle: Optional[str], engine_dir: Optional[str] = None
+    sandbox: str,
+    handle: Optional[str],
+    engine_dir: Optional[str] = None,
+    program_headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, str]:
-    """Make the child add the HackerOne header before it runs, if a handle is set.
+    """Make the child add the headers this run must send, before it runs.
 
     Writes a sitecustomize.py into the sandbox, which Python imports at start
     up, and puts the engine directory on the child's PYTHONPATH so the bootstrap
     can import the patch. Returns the extra environment for the run; empty when
-    no handle is configured, in which case nothing is written and nothing is
-    sent.
-    """
-    from . import hackerone_header
+    neither a HackerOne handle nor a program's headers are configured, in which
+    case nothing is written and nothing is sent.
 
-    if not handle:
+    Two kinds of header can be installed: the HackerOne handle, and the set a
+    program's rules of engagement require (engine.program_headers). With only a
+    handle the bootstrap is the one this app has always written, byte for byte;
+    with program headers the bootstrap installs those and the handle too.
+    """
+    from . import hackerone_header, program_headers as headers_module
+
+    wanted = dict(program_headers or {})
+    if not handle and not wanted:
         return {}
     engine_dir = engine_dir or os.path.dirname(os.path.abspath(__file__))
+    sandbox = sandbox or ""
+    if wanted:
+        bootstrap = os.path.join(sandbox, headers_module.SITECUSTOMIZE_NAME)
+        with open(bootstrap, "w", encoding="utf-8") as stream:
+            stream.write(headers_module.SITECUSTOMIZE_SOURCE)
+        env = {
+            "PYTHONPATH": os.pathsep.join([sandbox, engine_dir]),
+            headers_module.HEADERS_ENV: json.dumps(wanted, sort_keys=True),
+        }
+        if handle:
+            env[hackerone_header.HANDLE_ENV] = handle
+        return env
     bootstrap = os.path.join(sandbox, hackerone_header.SITECUSTOMIZE_NAME)
     with open(bootstrap, "w", encoding="utf-8") as stream:
         stream.write(hackerone_header.SITECUSTOMIZE_SOURCE)
@@ -443,6 +464,7 @@ def run_tool(
     extra_env: Optional[Dict[str, str]] = None,
     stdin_data: Optional[str] = None,
     hackerone_handle: Optional[str] = None,
+    program_headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Run one tool and return a structured result. Never raises for tool failure."""
     sandbox = work_dir()
@@ -471,7 +493,9 @@ def run_tool(
     # environment so nothing from the server can leak in that way.
     command = [sys.executable, "-s", "-B", script_path] + argv
     env_extra = dict(extra_env or {})
-    env_extra.update(prepare_header_bootstrap(sandbox, hackerone_handle))
+    env_extra.update(
+        prepare_header_bootstrap(sandbox, hackerone_handle, program_headers=program_headers)
+    )
     # A tool that needs somewhere for a blind finding to call back to finds the
     # host here, with no per-run setup. Empty when the deployment has none, and
     # it never reaches the network: a tool run does not wait on the callback

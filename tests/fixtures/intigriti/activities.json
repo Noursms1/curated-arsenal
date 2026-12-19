@@ -1,0 +1,31 @@
+{
+  "maxCount": 2,
+  "records": [
+    {
+      "programId": "9f1c2d7a-4b8e-4f0d-9c3a-5b7e1f2d4c6a",
+      "activity": {
+        "fromVersionId": "1a2b3c4d-0000-4000-8000-000000000001",
+        "toVersionId": "1a2b3c4d-0000-4000-8000-000000000002"
+      },
+      "type": {
+        "id": 1,
+        "value": "Domains"
+      },
+      "createdAt": 1797636000,
+      "following": false
+    },
+    {
+      "programId": "9f1c2d7a-4b8e-4f0d-9c3a-5b7e1f2d4c6a",
+      "activity": {
+        "fromVersionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "toVersionId": "8d0f778a-8536-51ef-a55c-f18gd2g0bfa8"
+      },
+      "type": {
+        "id": 2,
+        "value": "Rules of engagement"
+      },
+      "createdAt": 1797639600,
+      "following": false
+    }
+  ]
+}

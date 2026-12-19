@@ -168,19 +168,107 @@ def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
 
 
 def _gate(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """What the program's own profile says about automated testing."""
+    """What the program's own profile says about automated testing.
+
+    Three things can come out of a profile, and each is the program's own
+    statement rather than a reading of it:
+
+    * automated testing forbidden (or not permitted at any rate): a refusal.
+    * a required header the run cannot form: a refusal. Testing a program
+      without the header it asked for is testing the program asked not to
+      receive, and sending the literal placeholder instead is worse.
+    * no safe harbour: not a refusal, but recorded, because a run under a
+      program that waives nothing carries a risk the run record should name.
+    """
+    headers = program_profiles.required_headers(profile)
     verdict = program_profiles.automation_verdict(profile) if profile else None
-    if verdict is None:
-        return {"status": "unstated", "message": None, "quote": None}
+    gate: Dict[str, Any] = {"status": "unstated", "message": None, "quote": None}
+    if verdict is not None:
+        gate = {
+            "status": verdict.get("status") or "allowed",
+            "message": verdict.get("message"),
+            "quote": verdict.get("quote"),
+            "section": verdict.get("section"),
+            "needs_validation": bool(verdict.get("needs_validation")),
+            "source": verdict.get("source"),
+            "program_name": verdict.get("program_name"),
+        }
+    gate["required_headers"] = headers["headers"]
+    if headers["problems"]:
+        gate["header_problems"] = headers["problems"]
+        if gate["status"] != "blocked":
+            gate.update(
+                status="blocked",
+                reason="program_header_unreadable",
+                message=(
+                    "This program requires a request header the run cannot form: %s. "
+                    "A run without it is a request the program asked not to receive."
+                    % "; ".join(headers["problems"])
+                ),
+            )
+    harbour = program_profiles.field_of(profile, "safe_harbour")
+    if harbour is not None:
+        gate["safe_harbour"] = harbour.get("value")
+        if harbour.get("value") is False:
+            gate["safe_harbour_note"] = harbour.get("note") or (
+                "The program records no safe harbour."
+            )
+    return gate
+
+
+def _rate(
+    profile: Optional[Dict[str, Any]], per_host_per_minute: Optional[int]
+) -> Dict[str, Any]:
+    """Requests per minute per host, and where that number came from.
+
+    A caller who set a rate keeps it: that is the existing behaviour and a
+    caller may know something this module does not. A caller who did not gets
+    the rate the program published as a number, which is how an Intigriti
+    program's own limit applies without anyone passing it. A program that
+    published no number leaves this module's default in place, exactly as it was
+    before a second source existed.
+    """
+    stated = program_profiles.stated_rate_per_second(profile) if profile else None
+    if per_host_per_minute is not None:
+        return {
+            "per_minute": max(1, int(per_host_per_minute)),
+            "per_second": None,
+            "source": "caller",
+            "quote": None,
+        }
+    if stated:
+        entry = program_profiles.field_of(profile, "request_rate") or {}
+        return {
+            "per_minute": max(1, stated * 60),
+            "per_second": stated,
+            "source": "profile",
+            "quote": entry.get("quote"),
+            "section": entry.get("section"),
+        }
     return {
-        "status": verdict.get("status") or "allowed",
-        "message": verdict.get("message"),
-        "quote": verdict.get("quote"),
-        "section": verdict.get("section"),
-        "needs_validation": bool(verdict.get("needs_validation")),
-        "source": verdict.get("source"),
-        "program_name": verdict.get("program_name"),
+        "per_minute": DEFAULT_PER_HOST_PER_MINUTE,
+        "per_second": None,
+        "source": "default",
+        "quote": None,
     }
+
+
+def _rate_sentence(rate: Dict[str, Any]) -> str:
+    """The rate as a sentence that says who set it."""
+    per_minute = int(rate.get("per_minute") or DEFAULT_PER_HOST_PER_MINUTE)
+    source = rate.get("source")
+    if source == "profile":
+        return (
+            "requests to one host are spaced to %d per minute (%s per second), the rate "
+            "the program states"
+            % (per_minute, rate.get("per_second"))
+        )
+    if source == "caller":
+        return "requests to one host are spaced to %d per minute, the rate this run was given" % per_minute
+    return (
+        "requests to one host are spaced to %d per minute, this app's default, because "
+        "the program states no rate as a number" % per_minute
+    )
 
 
 def plan(
@@ -191,7 +279,7 @@ def plan(
     max_checks: int = DEFAULT_MAX_CHECKS,
     workers: int = DEFAULT_WORKERS,
     check_timeout: int = DEFAULT_CHECK_TIMEOUT,
-    per_host_per_minute: int = DEFAULT_PER_HOST_PER_MINUTE,
+    per_host_per_minute: Optional[int] = None,
     max_requests: int = DEFAULT_MAX_REQUESTS,
     contracts: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -200,16 +288,22 @@ def plan(
     The map decides the pair (tool, endpoint): this function does not choose a
     tool for a job the map already answered. A check the map wants and the
     contracts cannot fill is named with its reason rather than dropped.
+
+    The rate is the caller's when the caller set one, otherwise the rate the
+    program published as a number, otherwise this module's default. Which of the
+    three applied is in `rate`, so a plan never presents a default as if the
+    program had asked for it.
     """
     gate = _gate(profile)
     cap = max(0, min(int(max_checks), MAX_CHECKS))
     workers = max(1, min(int(workers), MAX_WORKERS))
     request_cap = max(0, min(int(max_requests), MAX_REQUESTS))
+    rate = _rate(profile, per_host_per_minute)
     limits = {
         "max_checks": cap,
         "workers": workers,
         "check_timeout_seconds": int(check_timeout),
-        "per_host_per_minute": max(1, int(per_host_per_minute)),
+        "per_host_per_minute": rate["per_minute"],
         "max_requests": request_cap,
     }
     host = str(report.get("host") or report.get("target") or "")
@@ -221,6 +315,8 @@ def plan(
         "step": STEP,
         "gate": gate,
         "limits": limits,
+        "rate": rate,
+        "headers": dict(gate.get("required_headers") or {}),
         "checks": [],
         "skipped": [],
         "planned": 0,
@@ -232,7 +328,7 @@ def plan(
     if gate["status"] == "blocked":
         result.update(
             state="refused",
-            reason="program_forbidden",
+            reason=gate.get("reason") or "program_forbidden",
             # The profile's own words, not a paraphrase of them.
             sentence=gate.get("message") or "This program's rules forbid automated testing.",
         )
@@ -328,7 +424,15 @@ def plan(
         "%d check(s) would run, at most %d at a time, each with a %d-second timeout"
         % (result["planned"], workers, int(check_timeout)),
         "the run stops at %d requests" % request_cap,
+        _rate_sentence(rate),
     ]
+    if gate.get("required_headers"):
+        sentences.append(
+            "every request carries the header(s) this program requires: %s"
+            % ", ".join(sorted(gate["required_headers"]))
+        )
+    if gate.get("safe_harbour") is False:
+        sentences.append("the program records no safe harbour for testing it authorises")
     if result["over_cap"]:
         sentences.append(
             "%d more were left out because they are over this run's cap of %d" % (result["over_cap"], cap)
@@ -403,6 +507,8 @@ def run(
             "sentence": planned.get("sentence"),
             "gate": planned.get("gate"),
             "limits": planned.get("limits"),
+            "rate": planned.get("rate"),
+            "headers": planned.get("headers") or {},
             "findings": [],
             "diagnostics": [],
             "context": [],
@@ -450,7 +556,7 @@ def run(
                 "result": {"status": "not_checked", "error_code": "tool_file_missing"},
                 "reason": "the tool's script is not on this deployment",
             }
-        outcome = run_tool(script, check["argv"], timeout=timeout)
+        outcome = run_tool(script, check["argv"], timeout=timeout, **_tool_extras(planned))
         return {"check": check, "result": outcome, "reason": None}
 
     request_cap = int(limits.get("max_requests") or DEFAULT_MAX_REQUESTS)
@@ -551,6 +657,8 @@ def run(
         "reason": None,
         "gate": planned.get("gate"),
         "limits": limits,
+        "rate": planned.get("rate"),
+        "headers": planned.get("headers") or {},
         "sentence": (
             "%d check(s) ran, %d could not run, and they produced %d finding(s). "
             "%d request(s) were sent against a cap of %d - counted as each tool counted them, "
@@ -642,3 +750,17 @@ def _says_empty(parsed: Any) -> bool:
 
 def _now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _tool_extras(planned: Dict[str, Any]) -> Dict[str, Any]:
+    """Extra runner arguments a plan carries, and nothing when it carries none.
+
+    A run against a program that requires headers passes them here, so the tool
+    sends them; a plan with no headers calls the runner exactly as it always
+    did, which keeps a caller's own runner function working unchanged.
+    """
+    extras: Dict[str, Any] = {}
+    headers = planned.get("headers")
+    if isinstance(headers, dict) and headers:
+        extras["program_headers"] = dict(headers)
+    return extras

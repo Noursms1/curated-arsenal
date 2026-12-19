@@ -1,0 +1,166 @@
+# -*- coding: utf-8 -*-
+"""Send the headers a program requires on every request a tool makes.
+
+A program's rules of engagement can require a user agent and a request header,
+and Intigriti publishes both as fields (engine.intigriti_profile renders them).
+HackerOne's equivalent is the single ``HackerOne: <handle>`` header, which
+engine.hackerone_header installs. This module does the same job for a set of
+headers a program named, and it is deliberately the same mechanism: the tools
+are standalone scripts that build their own requests, so the patch is installed
+once per process, before the tool runs, on the HTTP client they all end up
+using.
+
+    http.client.HTTPConnection.request
+
+Requests through ``requests``, ``urllib.request`` and bare ``http.client`` all
+funnel through that method, so one patch covers every HTTP/1.1 call a tool
+makes. A tool that speaks a different protocol (raw sockets, DNS, ICMP) is not
+covered, and no header can be added there.
+
+Two things this module will not do:
+
+* Send a header the program did not ask for. An empty set installs nothing.
+* Break a request to add one. Host, Content-Length, Transfer-Encoding and
+  Authorization are refused rather than rewritten: a mismatched length or a
+  replaced credential fails the request instead of identifying it.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Tuple
+
+HEADERS_ENV = "ARSENAL_PROGRAM_HEADERS"
+SITECUSTOMIZE_NAME = "sitecustomize.py"
+
+# Written into the tool sandbox when a program requires headers. Python imports
+# sitecustomize at start up, so the patch is in place before the tool builds its
+# first request. The HackerOne header is installed from the same bootstrap when
+# a handle is configured, so a run against a program on both platforms sends
+# both.
+SITECUSTOMIZE_SOURCE = '''# -*- coding: utf-8 -*-
+"""Installed per run: the program's required headers, and the HackerOne header."""
+import json
+import os
+import sys
+
+_headers = os.environ.get("%(headers_env)s", "").strip()
+if _headers:
+    try:
+        import program_headers
+
+        program_headers.install(json.loads(_headers))
+    except Exception:  # never break a tool because a header could not be added
+        pass
+
+_handle = os.environ.get("%(handle_env)s", "").strip()
+if _handle:
+    try:
+        import hackerone_header
+
+        hackerone_header.install(_handle)
+    except Exception:  # never break a tool because a header could not be added
+        pass
+''' % {"headers_env": HEADERS_ENV, "handle_env": "ARSENAL_HACKERONE_HANDLE"}
+
+# Headers a caller may not set through this path. A Host or Content-Length that
+# does not match the request body breaks the request rather than identifying it,
+# and an Authorization header here would replace the tool's own credential.
+REFUSED = frozenset({"host", "content-length", "transfer-encoding", "authorization"})
+
+
+def validate(headers: Any) -> Tuple[Dict[str, str], List[str]]:
+    """The headers that can be installed, and the ones that were refused."""
+    accepted: Dict[str, str] = {}
+    refused: List[str] = []
+    if not isinstance(headers, dict):
+        return accepted, refused
+    for name, value in headers.items():
+        text = str(name or "").strip()
+        if not text or text.lower() in REFUSED:
+            if text:
+                refused.append(text)
+            continue
+        accepted[text] = str(value if value is not None else "")
+    return accepted, refused
+
+
+def install(headers: Dict[str, str]) -> bool:
+    """Patch the HTTP client so every request carries these headers. Idempotent.
+
+    A header the program requires replaces whatever the tool would have sent.
+    That is deliberate: the requirement is a condition of testing the program,
+    and a tool's own default user agent is not a reason to break it. The headers
+    that cannot be replaced without breaking the request itself (Host,
+    Content-Length, Transfer-Encoding, and Authorization, which is the tool's own
+    credential) are refused in validate() instead of being rewritten here.
+
+    Hooks, because the header has to survive every route to the wire:
+
+      request     direct http.client callers, which pass a headers dict
+      putrequest  resets the per-request record, since a connection is reused
+      putheader   replaces the value for a header this program requires
+      endheaders  adds a required header the caller never set, before the block
+                  is sent; requests and urllib3 override request(), which is why
+                  this is the hook that actually catches them
+    """
+    wanted, _refused = validate(headers)
+    if not wanted:
+        return False
+    try:
+        import http.client
+    except ImportError:  # pragma: no cover - stdlib is always there
+        return False
+    connection = http.client.HTTPConnection
+    if getattr(connection.endheaders, "_arsenal_program_headers", False):
+        return True
+    original_request = connection.request
+    original_putrequest = connection.putrequest
+    original_putheader = connection.putheader
+    original_endheaders = connection.endheaders
+    by_lower = {name.lower(): (name, value) for name, value in wanted.items()}
+
+    def request(self, method, url, body=None, headers=None, **kwargs):
+        merged = dict(headers or {})
+        for name, value in wanted.items():
+            merged[name] = value
+        return original_request(self, method, url, body=body, headers=merged, **kwargs)
+
+    def putrequest(self, method, url, *args, **kwargs):
+        self._arsenal_program_set = set()
+        return original_putrequest(self, method, url, *args, **kwargs)
+
+    def putheader(self, header, *values):
+        entry = by_lower.get(str(header).lower())
+        if entry is not None:
+            name, value = entry
+            seen = getattr(self, "_arsenal_program_set", set())
+            seen.add(name.lower())
+            self._arsenal_program_set = seen
+            return original_putheader(self, name, value)
+        return original_putheader(self, header, *values)
+
+    def endheaders(self, message_body=None, **kwargs):
+        seen = set(getattr(self, "_arsenal_program_set", set()))
+        for name, value in wanted.items():
+            if name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            original_putheader(self, name, value)
+        self._arsenal_program_set = seen
+        return original_endheaders(self, message_body, **kwargs)
+
+    for patched in (request, putrequest, putheader, endheaders):
+        patched._arsenal_program_headers = True
+    connection.request = request
+    connection.putrequest = putrequest
+    connection.putheader = putheader
+    connection.endheaders = endheaders
+    return True
+
+
+def env_for(headers: Dict[str, str]) -> Dict[str, str]:
+    """The environment a tool needs so the bootstrap installs these headers."""
+    wanted, _refused = validate(headers)
+    if not wanted:
+        return {}
+    return {HEADERS_ENV: json.dumps(wanted, sort_keys=True)}
