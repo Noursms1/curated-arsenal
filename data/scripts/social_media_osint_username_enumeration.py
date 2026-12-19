@@ -8,7 +8,6 @@ CHAIN_CONTRIBUTIONS: Integrates with public endpoint checks, leverages HTML pars
 import argparse
 import json
 import sys
-import time
 from typing import List, Dict, Any
 
 import requests
@@ -26,10 +25,31 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 
+# The platform walk is the shared loop in engine/replay.py: one prepared GET per
+# platform, sent by the layer's runner.
+BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
+    _contract_os.path.dirname(_contract_os.path.abspath(__file__))))
+if BASE_DIR not in _contract_sys.path:
+    _contract_sys.path.insert(0, BASE_DIR)
+from engine import replay  # noqa: E402
+
 # Global configuration
 REQUEST_TIMEOUT = 10  # seconds
 RATE_LIMIT_DELAY = 0.5  # seconds between requests
 USER_AGENT = "Mozilla/5.0 (compatible; SocialMediaOSINT/1.0; +https://example.com/bot)"
+
+
+class _Answer:
+    """The response-shaped view of one replayed answer.
+
+    A platform's exists indicator and picture selector read ``status_code`` and
+    ``text``, so they are handed this rather than the layer's dict.
+    """
+
+    def __init__(self, answer: Dict[str, Any]):
+        self.status_code = answer.get("status")
+        self.text = answer.get("body") or ""
+        self.headers = answer.get("headers") or {}
 
 
 class SocialMediaOSINT:
@@ -146,23 +166,48 @@ class SocialMediaOSINT:
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": USER_AGENT})
 
-    def _request(self, url: str):
+    def _fetch(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        """This tool's transport, in the shape the replay layer returns.
+
+        The session's user agent, redirects followed, as this enumeration has
+        always sent, so the layer is given this instead of its own plain send.
+        """
         try:
-            response = self.session.get(url, timeout=REQUEST_TIMEOUT, allow_redirects=True)
-            time.sleep(RATE_LIMIT_DELAY)
-            return response
-        except (RequestException, Timeout):
-            # None, not a fake response with status 0: a request that failed is
-            # not a platform the username is absent from.
-            self.failures += 1
-            return None
+            response = self.session.get(req.get("url") or "", timeout=REQUEST_TIMEOUT,
+                                        allow_redirects=True)
+        except (RequestException, Timeout) as exc:
+            return {"status": None, "length": 0, "body": "", "headers": {},
+                    "content_type": "", "location": "", "elapsed_ms": 0,
+                    "error": "%s: %s" % (type(exc).__name__, exc)}
+        headers = {str(k).lower(): str(v) for k, v in (response.headers or {}).items()}
+        return {
+            "status": response.status_code,
+            "length": len(response.content or b""),
+            "body": response.text or "",
+            "headers": headers,
+            "content_type": (headers.get("content-type") or "").split(";")[0].strip().lower(),
+            "location": headers.get("location") or "",
+            "elapsed_ms": 0,
+            "error": "",
+        }
 
     def enumerate(self) -> List[Dict[str, Any]]:
         findings = []
-        for platform, cfg in self.PLATFORMS.items():
+        platforms = list(self.PLATFORMS.items())
+        prepared = [dict(replay.request("GET", cfg["url"].format(username=self.username)),
+                         label=platform)
+                    for platform, cfg in platforms]
+        run = replay.run_requests(prepared, max_requests=len(prepared),
+                                  delay=RATE_LIMIT_DELAY, timeout=REQUEST_TIMEOUT,
+                                  fetcher=self._fetch)
+        answers = {attempt.get("label"): attempt["response"]
+                   for attempt in run["attempts"]}
+        for platform, cfg in platforms:
             target_url = cfg["url"].format(username=self.username)
-            resp = self._request(target_url)
-            if resp is None:
+            answer = answers.get(platform) or {}
+            if not answer or answer.get("error"):
+                # A failed request is not a platform the username is absent from.
+                self.failures += 1
                 findings.append({
                     "platform": platform,
                     "url": target_url,
@@ -172,6 +217,7 @@ class SocialMediaOSINT:
                     "error": "the request did not complete",
                 })
                 continue
+            resp = _Answer(answer)
             exists = bool(cfg["exists_indicator"](resp))
             profile_pic = None
             if exists and cfg.get("profile_pic_selector"):
