@@ -422,6 +422,8 @@ def _save_session(monkeypatch, **over):
         "cookies": {"session": "ZZTOPSECRET-cookie"},
         "headers": {"X-Test-Account": "acme"},
         "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account",
+                     "status": 200},
     }
     payload.update(over)
     sessions.SessionStore().save(payload)
