@@ -25,6 +25,12 @@ def test_a_login_host_is_ranked_as_identity():
     assert role == "identity" and score > 0
 
 
+def test_a_label_that_only_contains_a_needle_is_not_that_role():
+    """capital.com contains "api" but is not an API host."""
+    assert surface.role_of("capital.com")[0] != "api"
+    assert surface.role_of("api.capital.com")[0] == "api"
+
+
 def test_parameters_come_back_most_common_first():
     urls = ["https://x.test/?a=1&b=2", "https://x.test/?a=3", "https://x.test/?a=4&c=5"]
     assert surface.parameters_of(urls) == ["a", "b", "c"]

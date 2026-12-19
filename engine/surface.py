@@ -56,12 +56,25 @@ def host_of(asset: str) -> str:
     return text
 
 
+def labels_of(host: str) -> List[str]:
+    """The host's own labels, without the public suffix: api.example.com -> api, example."""
+    parts = [part for part in str(host or "").lower().split(".") if part]
+    return parts[:-1] if len(parts) > 1 else parts
+
+
 def role_of(host: str) -> Tuple[str, int]:
-    """The job a host does, and how much that job is worth for a parameter check."""
-    name = str(host or "").lower()
+    """The job a host does, and how much that job is worth for a parameter check.
+
+    Matched against whole labels, never substrings: a substring match reads
+    "capital.com" as an API host because "capital" contains "api", which is the
+    kind of quiet wrong answer this module exists to avoid.
+    """
+    labels = labels_of(host)
     for index, (role, needles) in enumerate(ROLES):
-        if any(needle in name for needle in needles):
-            return role, len(ROLES) - index
+        for label in labels:
+            for needle in needles:
+                if label == needle or label.startswith(needle + "-") or label.endswith("-" + needle):
+                    return role, len(ROLES) - index
     return "unknown", 0
 
 
