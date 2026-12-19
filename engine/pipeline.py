@@ -25,7 +25,8 @@ from __future__ import annotations
 import json
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor
+from concurrent.futures import wait as futures_wait
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from engine import callbacks as callbacks_model
@@ -597,13 +598,38 @@ def run(
     requests_total = 0
     counted = {"reported": 0, "one_connection": 0, "one_uncounted": 0, "one_unreported": 0}
     left_over: List[Dict[str, Any]] = []
+    # A check is started only when the cap can pay for it. What it will send is
+    # not known until it says so, so the estimate is the most that tool has sent
+    # in this run, and one request for a tool that has not run yet. A tool that
+    # cannot report its count counts as one, and the run says which is which.
+    # A check already running is never recalled, so the only overshoot left is
+    # the check that crossed the cap, and the sentence names it.
+    seen_requests: Dict[str, int] = {}
+
+    def estimate_for(tool_id: str) -> int:
+        return max(1, int(seen_requests.get(tool_id) or 1))
+
+    def affordable(tool_id: str) -> bool:
+        return not request_cap or requests_total + estimate_for(tool_id) <= request_cap
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        # One batch at a time, so the cap can stop the run between batches: a
-        # check already in flight is never recalled, and the overshoot is at
-        # most the width of one batch.
-        for start in range(0, len(ordered), workers):
-            batch = ordered[start:start + workers]
-            for outcome in pool.map(one, batch):
+        in_flight: Dict[Any, Dict[str, Any]] = {}
+        index = 0
+        while index < len(ordered) or in_flight:
+            while index < len(ordered) and len(in_flight) < workers:
+                check = ordered[index]
+                if not affordable(check["tool_id"]):
+                    break
+                in_flight[pool.submit(one, check)] = check
+                index += 1
+            if not in_flight:
+                # Nothing in flight and nothing affordable: the cap is spent.
+                left_over = ordered[index:]
+                break
+            done, _ = futures_wait(list(in_flight), return_when=FIRST_COMPLETED)
+            for future in done:
+                in_flight.pop(future, None)
+                outcome = future.result()
                 outcomes.append(outcome)
                 result = outcome.get("result") or {}
                 counted_here = requests_of(
@@ -611,10 +637,14 @@ def run(
                 )
                 requests_total += counted_here["requests"]
                 counted[counted_here["counted"]] = counted.get(counted_here["counted"], 0) + 1
+                seen_requests[outcome["check"]["tool_id"]] = max(
+                    int(seen_requests.get(outcome["check"]["tool_id"]) or 0),
+                    counted_here["requests"],
+                )
                 outcome["requests"] = counted_here
             if request_cap and requests_total >= request_cap:
-                left_over = ordered[start + len(batch):]
-                break
+                left_over = ordered[index:]
+                index = len(ordered)
 
     findings: List[Dict[str, Any]] = []
     diagnostics: List[Dict[str, Any]] = []
@@ -698,6 +728,11 @@ def run(
             "with a check that opens sockets or does not count yet counted as one"
             % (ran, len(diagnostics), len(findings), requests_total, request_cap)
             + (
+                "; a check is only started when the cap can pay for it, and the check that "
+                "crossed it sent %d" % (requests_total - request_cap)
+                if request_cap and requests_total > request_cap else ""
+            )
+            + (
                 "; %d check(s) were not started because the cap was reached" % len(left_over)
                 if left_over else ""
             )
@@ -709,6 +744,7 @@ def run(
         "requests": {
             "sent": requests_total,
             "cap": request_cap,
+            "over_cap": max(0, requests_total - request_cap) if request_cap else 0,
             "counted": counted,
             "left_over_checks": len(left_over),
         },

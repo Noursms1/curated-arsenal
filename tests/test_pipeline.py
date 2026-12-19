@@ -272,9 +272,30 @@ def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
 
     outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
-    # Two checks at three requests each reach the cap; the rest never start.
-    assert outcome["requests"]["sent"] >= 5
-    assert outcome["requests"]["left_over_checks"] == 2
+    # The first check reports three requests. The next would take the run to six
+    # against a cap of five, so it is never started: the cap is paid before a
+    # check starts, not discovered after it finishes.
+    assert outcome["requests"]["sent"] == 3
+    assert outcome["requests"]["left_over_checks"] == 3
+    assert "were not started because the cap was reached" in outcome["sentence"]
+
+
+def test_a_check_that_crosses_the_cap_is_named_with_what_it_sent():
+    """A running check cannot be recalled, so the crossing is reported, not hidden."""
+    entries = [_entry(endpoint="/p%d" % index) for index in range(2)]
+    planned = pipeline.plan(_report(entries), TOOLS, max_requests=4, workers=1,
+                            contracts=CONTRACTS)
+
+    def fake_runner(script, argv, timeout=None):
+        return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
+                "stdout": json.dumps({"findings": [], "requests_sent": 9}), "stderr": ""}
+
+    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+                           script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
+    assert outcome["requests"]["sent"] == 9
+    assert outcome["requests"]["over_cap"] == 5
+    assert outcome["requests"]["left_over_checks"] == 1
+    assert "the check that crossed it sent 5" in outcome["sentence"]
     assert "were not started because the cap was reached" in outcome["sentence"]
 
 
