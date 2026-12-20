@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The takeover pass now covers the real host list
+`241198d` - `docs/RUN_HISTORY.md` records the run over every in-scope hostname
+instead of three samples per program: 640 hosts across 45 programs, 362 with no
+CNAME, 228 clean with a reason, 50 pointing at vendor names the classifier does
+not know, and no candidate. Scope was read live from the API, and the 19 programs
+that throttled were left for a later pass rather than retried through the limit.
+
 ### A CDN in the CNAME is clean with a reason, not "unproven"
 `dd21985` - the takeover check now tells a claimable service from the
 infrastructure that owns a name. A CNAME into Akamai, Cloudflare, Fastly, an AWS
