@@ -1,11 +1,15 @@
 {
   "program_id": "hyatt",
-  "state": "OPEN_NO_TEST_OBJECT",
+  "state": "ACCESS_DOCUMENTED",
   "contract": {},
   "history": [
     {
       "state": "OPEN_NO_TEST_OBJECT",
       "note": "two accounts created per the policy; no marker-bearing object without a payment card"
+    },
+    {
+      "state": "ACCESS_DOCUMENTED",
+      "note": "free-object pass: no no-deposit rate advertised; guarantee step not reached, no card entered"
     }
   ],
   "execution": {
@@ -19,5 +23,13 @@
     "country_note": "country set to Egypt rather than the form's United States default, because the US default makes a State field mandatory and inventing a US address would be fabricating one; the policy does not specify a country and Egypt is where the researcher is",
     "object_gap": "the isolation test needs an account-scoped object A creates and can mark. On Hyatt the only marker-bearing account objects are reservations, and creating one requires a payment card - a test booking with a fabricated card is not something this pipeline does. The profile pages carry no object identifier in the URL, so pointing B at A's profile URL would test session binding, not object isolation.",
     "state_note": "the door is open - two accounts exist and the policy sanctions them - but it holds no object this test can use without payment. Recorded as open with no test object rather than as a clean negative or a block."
+  },
+  "free_object_pass": {
+    "attempted_at": "2026-12-20T10:35:10+02:00",
+    "hypothesis": "a rate paid at the hotel with no deposit would give the door a markable object - a reservation with a confirmation number - for free",
+    "what_was_reached": "signed in as account B (NSMSOTWO TEST, membership 605581351V), searched Dubai for tonight, opened a property's room list. The rates offered are 'Member Bed and Breakfast', 'Standard Rate' and three more; none is labelled as no-deposit or pay-at-hotel in the rate list, and the page carries a compulsory-charge notice for stays including 31 December.",
+    "what_was_not_done": "the guarantee step was not reached, because it sits behind guest details and is the step where a card would be demanded. Entering guest details to discover the answer would have been a booking attempt, and the constraint for this pass was no card, no deposit and no financial obligation.",
+    "outcome": "not established in one pass. The honest state is that Hyatt's rate list does not advertise a no-deposit rate, and confirming whether one exists means walking to the guarantee step, which is the step that would have to be abandoned if a card is demanded.",
+    "state_note": "closed as ACCESS_DOCUMENTED with this reason. One pass, as instructed, not a search."
   }
 }
