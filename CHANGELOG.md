@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### chain: 5 of 8 green, with a JSON-RPC fixture
+`PENDING` - `scripts/rpc_control.py`, `tests/test_rpc_control.py`, `docs/TOOL-MATRIX.md`. The ERC-20
+readers need a chain; the control is not one - it answers `eth_call` and `eth_getCode` with values we
+choose, which is exactly the pair each check must separate. `erc20_allowance_checker` reports
+"Unlimited token approval" against an unlimited allowance and nothing against zero. `erc20_allowance_reader`
+refuses http and loopback by design - a real SSRF guard - so its control reached the same fixture through
+the SSH tunnel, and it too reports 1 finding and then 0.
+
 ### The username finder stops inventing people
 `PENDING` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`. A name that
 cannot exist came back found on seven platforms because existence was `status_code == 200`. Two changes

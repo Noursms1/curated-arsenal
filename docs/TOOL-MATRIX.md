@@ -17,7 +17,7 @@ before it runs rather than finding out in production.
 
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
-| chain | 8 | 3 | 3 | 4 |
+| chain | 8 | 5 | 5 | 6 |
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 5 | 5 | 6 |
 | network | 6 | 6 | 6 | 6 |
@@ -48,8 +48,8 @@ before it runs rather than finding out in production.
 | `jwt_forge` | auth_jwt | the same token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs "none of the three weaknesses" | read: recovers the secret from the list and says nothing when the list misses it | **green** |
 | `jwt_tester` | auth_jwt | the signed token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs no finding | read: same two-sided shape as the forge, through a different code path | **green** |
 | `oauth_2_0_misconfig_tester_redirect_uri` | auth_jwt | the control `/authorize` endpoint with a client id and a redirect URI | `state: proven`, `fired: true` - "the check found the condition its control is built to contain" | read: the earlier "no proof" row was stale. The tool always took `-e/-c/-r`; `engine/controls.py::SPECIAL_ARGV` passes them, and `verify()` reports proven. A caller that passes a positional URL still exits at the argument check, which is why the row said no proof | **green** |
-| `erc20_allowance_checker` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network a | **unmeasured** |
-| `erc20_allowance_reader` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance through eth_call; refuses loopback and plain-http RPC endpoints. | **unmeasured** |
+| `erc20_allowance_checker` | chain | `scripts/rpc_control.py`: a JSON-RPC endpoint answering `eth_call` with an unlimited allowance and then with zero | "Unlimited token approval to 0x3333..." vs no findings | read: **not a chain** - it answers two calls with chosen values, which is the pair the check has to tell apart | **green** |
+| `erc20_allowance_reader` | chain | the same fake RPC, reached through `scripts/tunnel_control.py` because the tool refuses http and loopback by design | 1 finding vs 0 | read: the refusal is a real SSRF guard, so the control had to be a public hostname; the tunnel gives one for the length of the check | **green** |
 | `gas_price_analyzer` | chain | none | no control yet | not read yet | Reports current gas prices from a public gas API. It needs network access. Verified: stops | **unmeasured** |
 | `integer_overflow_v62` | chain | unchecked arithmetic in a 0.7 contract against the same code under 0.8 | **1 finding vs 0** | read: two defects fixed. The pattern accepted only three bare identifiers, so `balances[msg.sender] = balances[msg.sender] + amount` - the ordinary shape - was invisible; and a 0.8 contract was reported with a note rather than as clean, so a vulnerable file and a safe one produced the same count | **green** |
 | `is_contract_checker` | chain | none | no control yet | not read yet | Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. V | **unmeasured** |
