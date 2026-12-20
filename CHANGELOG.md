@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### chain: 6 of 8, and the contract checker can finally be pointed somewhere
+`PENDING` - `data/scripts/is_contract_checker.py`, `scripts/rpc_control.py`, `docs/TOOL-MATRIX.md`. Its
+endpoint was hardcoded to a public service, so it could only ever be pointed at a live chain and never
+proven either way. `ARSENAL_RPC_URL` redirects it at the fixture: **"holds contract code" when
+`eth_getCode` answers with bytecode, "holds no code (an externally owned account)" when it answers
+`0x`.**
+
 ### chain: 5 of 8 green, with a JSON-RPC fixture
 `PENDING` - `scripts/rpc_control.py`, `tests/test_rpc_control.py`, `docs/TOOL-MATRIX.md`. The ERC-20
 readers need a chain; the control is not one - it answers `eth_call` and `eth_getCode` with values we

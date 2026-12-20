@@ -17,7 +17,7 @@ before it runs rather than finding out in production.
 
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
-| chain | 8 | 5 | 5 | 6 |
+| chain | 8 | 6 | 6 | 7 |
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 5 | 5 | 6 |
 | network | 6 | 6 | 6 | 6 |
@@ -52,7 +52,7 @@ before it runs rather than finding out in production.
 | `erc20_allowance_reader` | chain | the same fake RPC, reached through `scripts/tunnel_control.py` because the tool refuses http and loopback by design | 1 finding vs 0 | read: the refusal is a real SSRF guard, so the control had to be a public hostname; the tunnel gives one for the length of the check | **green** |
 | `gas_price_analyzer` | chain | none | no control yet | not read yet | Reports current gas prices from a public gas API. It needs network access. Verified: stops | **unmeasured** |
 | `integer_overflow_v62` | chain | unchecked arithmetic in a 0.7 contract against the same code under 0.8 | **1 finding vs 0** | read: two defects fixed. The pattern accepted only three bare identifiers, so `balances[msg.sender] = balances[msg.sender] + amount` - the ordinary shape - was invisible; and a 0.8 contract was reported with a note rather than as clean, so a vulnerable file and a safe one produced the same count | **green** |
-| `is_contract_checker` | chain | none | no control yet | not read yet | Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. V | **unmeasured** |
+| `is_contract_checker` | chain | the fake RPC answering `eth_getCode` with bytecode and then with `0x` | "holds contract code" vs "holds no code (an externally owned account)" | read: the endpoint was hardcoded to a public service, so it could never be proven either way; `ARSENAL_RPC_URL` now redirects it | **green** |
 | `smart_contract_scanner_reentrancy_intege` | chain | a canonical reentrant contract against its fixed form, both with an access modifier | **1 finding vs 0** | read: three defects fixed. It matched `call.value(x)` and not `target.call{value: x}("")`, which is how every contract since 0.6 writes it; its state-write test needed the words `balances`, `mapping` or `uint` on the line; and it only looked at following lines, so a one-line function hid the write. Both directions now hold in `tests/test_contract_scanner_controls.py` | **green** |
 | `wallet_activity_tracker_transactions_tok` | chain | none | no control yet | not read yet | Lists a wallet's transactions and token transfers through Etherscan. It needs an API key a | **unmeasured** |
 | `wallet_address_validator` | chain | a correct EIP-55 checksum, the same address with one letter re-cased, and a non-address | "checksum matches" / "checksum does not match" / `not_checked` | read: three-way, offline, and the checksum is computed rather than pattern-matched | **green** |

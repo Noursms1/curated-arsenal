@@ -28,6 +28,7 @@ ZERO = "0x" + "0" * 64
 
 class Handler(BaseHTTPRequestHandler):
     allowance = UNLIMITED
+    code = "0x6080"
 
     def log_message(self, *args):
         pass
@@ -39,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
         if method == "eth_call":
             result = Handler.allowance
         elif method == "eth_getCode":
-            result = "0x6080"
+            result = Handler.code
         elif method == "eth_blockNumber":
             result = "0x1"
         elif method in ("eth_chainId", "net_version"):

@@ -1,4 +1,5 @@
 '''Check if an Ethereum address is a contract by querying a public JSON-RPC endpoint.'''
+import os
 import sys, json, requests
 
 # The runner starts a tool with its own directory on sys.path, so a sibling
@@ -25,7 +26,10 @@ def is_contract(address):
     }
     try:
         resp = requests.post(
-            "https://cloudflare-eth.com",
+            # The endpoint is overridable so a control can answer eth_getCode
+            # with a value we chose: without that, this tool could only be
+            # pointed at a public chain and never proven either way.
+            os.environ.get("ARSENAL_RPC_URL", "https://cloudflare-eth.com"),
             json=payload,
             timeout=10,
             verify=False
