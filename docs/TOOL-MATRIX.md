@@ -23,7 +23,7 @@ before it runs rather than finding out in production.
 | network | 6 | 0 | 0 | 0 |
 | auth_jwt | 5 | 0 | 1 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
-| recon_web | 5 | 4 | 4 | 4 |
+| recon_web | 5 | 5 | 5 | 5 |
 | tls_crypto | 5 | 5 | 5 | 5 |
 | osint | 4 | 0 | 0 | 0 |
 | secrets | 4 | 4 | 4 | 4 |
@@ -94,7 +94,7 @@ before it runs rather than finding out in production.
 | `wayback_machine_url_extractor_js_files_f` | osint | none | no control yet | not read yet | Lists Wayback URLs, finds JS files among them and scans their parameters. It needs network | **unmeasured** |
 | `source_tree_audit` | other | none | no control yet | not read yet | Scans a source tree you maintain for likely literal credentials, private-key headers and a | **unmeasured** |
 | `advanced_domain_scanner_v2` | recon_web | the control server as a plain host | `status: completed`, `http_status: 200`, 1 request, headers listed | read: `status` carried the HTTP code, so a 200 read as a finished scan and a 403 as a broken one, and the direct-URL path never counted its requests. Now `status` is the verdict, `http_status` the code, and `requests_sent` is filled | **green** |
-| `advanced_scanner` | recon_web | none - it refuses loopback and private targets | `not_checked`: "Target 127.0.0.1 is private/loopback" | read: the refusal is correct and deliberate, but it means the only control is a public host we own, which we do not have. Scanning a third party to prove it is not acceptable | **cannot_determine** |
+| `advanced_scanner` | recon_web | `scripts/tunnel_control.py`: a throwaway HTTP server behind an SSH reverse tunnel, scanned on port 443 only | 1 request, 5 findings (four missing security headers, open 443) | read: it refuses loopback, so the control is a public hostname that dies with the process - no page under the user's name. Three defects fixed: a URL target broke the header fallback (`nonnumeric port`), `requests_sent` was never filled, and `ARSENAL_SCAN_PORTS` now narrows the sweep so a scan never touches a host's neighbours | **green** |
 | `bypass_403` | recon_web | `/deny` (no bypass possible) and `/deny-bypassable` (a header the proxy trusts) | 44 techniques: 0 bypasses on the first, **1 bypass on the second**; a 200 target returns `not_checked` | read: both sides proven against a control built for it. Before this, a 403 that could not be bypassed was the only fixture, which proves a tool invents nothing but not that it can find anything | **green** |
 | `rest_api_fuzzer_endpoint_discovery_metho` | recon_web | control server with `/api` and `/api-writable` plus a wordlist | 2 endpoints discovered, methods recorded, 25 requests, 0 failed | read: discovery and method reporting work and are its stated role. It reports no finding on an endpoint that answers PUT and TRACE, so the judgement is the caller's - recorded here so the next reader does not expect a finding from it | **green** |
 | `wprecon` | recon_web | a planted WordPress page and a page that is not WordPress | 1 finding ("WordPress version is disclosed") vs 0 findings, 12-13 requests answered | read: two-sided. The planted page carries a generator meta and wp-content links; the non-WordPress control reports nothing while still answering 12 requests, so the silence comes from a check that ran | **green** |

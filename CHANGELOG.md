@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### recon_web closes at 5 of 5: a public host for one check, then gone
+`PENDING` - `data/scripts/advanced_scanner.py`, `scripts/tunnel_control.py`, `docs/TOOL-MATRIX.md`.
+`advanced_scanner` refuses loopback and private targets, which is right - a port scan belongs to the
+host's owner - so proving it needs a public hostname we control. The control starts a throwaway HTTP
+server, exposes it through an SSH reverse tunnel that needs no account and dies with the process, and
+scans it on the single port the URL names: **1 request, 5 findings**. Nothing is published under the
+user's name. Three defects fixed on the way: a URL target broke the header fallback with `nonnumeric
+port`, `requests_sent` was never filled, and the port sweep could not be narrowed, so a scan of
+someone else's host would have swept its neighbours. `ARSENAL_SCAN_PORTS` now limits it.
+
 ### recon_web: 4 of 5 green, with the controls the family never had
 `PENDING` - `engine/controls.py`, `data/scripts/advanced_domain_scanner_v2.py`, `docs/TOOL-MATRIX.md`.
 Two new control routes: `/deny-bypassable` refuses a 403 except to a request carrying a header a

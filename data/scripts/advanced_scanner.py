@@ -6,6 +6,7 @@ Advanced Network Scanner v3 - WordPress & CORS Edition
 import socket
 import ssl
 import json
+import os
 
 # The runner starts a tool with its own directory on sys.path, so a sibling
 # module imports by name. This keeps that true for a harness that loads the file
@@ -19,6 +20,22 @@ import _contract  # noqa: E402
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
 import concurrent.futures
+
+DEFAULT_PORTS = [21, 22, 25, 53, 80, 110, 443, 3306, 8080, 8443]
+
+
+def _ports_to_scan():
+    """Which ports this run may touch.
+
+    A scan against a host we do not own must not sweep its neighbours: pointing
+    this tool at a tunnel that fronts our own control server would otherwise port
+    scan the tunnel provider's edge. `ARSENAL_SCAN_PORTS` narrows the list, and a
+    control uses the one port the URL actually names.
+    """
+    raw = os.environ.get("ARSENAL_SCAN_PORTS", "").strip()
+    if not raw:
+        return DEFAULT_PORTS
+    return [int(part) for part in raw.split(",") if part.strip()]
 import ipaddress
 import sys
 import warnings
@@ -150,7 +167,9 @@ class AdvancedScanner:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        conn = http.client.HTTPSConnection(self.target, context=ctx, timeout=5)
+        # `self.target` can be a URL ("https://host/"), which HTTPSConnection
+        # reads as a host with a non-numeric port and refuses.
+        conn = http.client.HTTPSConnection(_hostname(self.target), context=ctx, timeout=5)
         conn.request("GET", "/")
         response = conn.getresponse()
         headers_dict = dict(response.getheaders())
@@ -289,9 +308,10 @@ class AdvancedScanner:
 
     def run(self):
         if not self.resolve_ip():
+            _contract.add_requests_sent(self.results)
             return self.results
         
-        self.scan_ports([21, 22, 25, 53, 80, 110, 443, 3306, 8080, 8443])
+        self.scan_ports(_ports_to_scan())
         
         if any(p["port"] in (443, 8443) for p in self.results["open_ports"]):
             self.check_security_headers()
@@ -313,7 +333,7 @@ class AdvancedScanner:
             "level": level,
             "issues": self.results["findings"]
         }
-        
+        _contract.add_requests_sent(self.results)
         return self.results
 
 
