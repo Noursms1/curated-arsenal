@@ -106,25 +106,52 @@ def split(rows: Iterable[Any]) -> Dict[str, List[Dict[str, Any]]]:
 
 
 # ------------------------------------------------------------------ the pair
+def normalise_url(url: str) -> str:
+    """A URL reduced to what identifies the endpoint: no query order, no trailing slash."""
+    from urllib.parse import urlsplit, urlunsplit
+
+    parts = urlsplit(str(url or "").strip())
+    path = parts.path.rstrip("/") or "/"
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, "", ""))
+
+
 def finding_fingerprint(row: Dict[str, Any]) -> str:
-    """The adapter's fingerprint for this row, or one derived from what it has."""
-    value = str((row or {}).get("fingerprint") or "").strip()
-    if value:
-        return value
-    basis = "|".join(str((row or {}).get(key) or "") for key in ("title", "asset", "detail"))
+    """What makes two rows the same finding, for pair identity.
+
+    Method, the endpoint, and the field the assertion reads. Not the observed
+    value: an IDOR that exposes a different user on the same endpoint is the same
+    vulnerability, and folding the value in would give it a new identity the
+    moment the data changed. Not a timestamp or a row index either - both move
+    without the finding changing. The adapter's own `fingerprint` is kept for
+    display and comparison, not for identity, because it may carry a position.
+    """
     import hashlib
 
+    method = str((row or {}).get("method") or (row or {}).get("http_method") or "").strip().upper()
+    url = normalise_url((row or {}).get("url") or (row or {}).get("request_url") or
+                        (row or {}).get("endpoint") or "")
+    field = str((row or {}).get("assertion_field") or (row or {}).get("assertion")
+                or (row or {}).get("kind_field") or "").strip()
+    param = str((row or {}).get("param") or (row or {}).get("parameter") or "").strip()
+    basis = "|".join([method, url, field, param])
+    if not any((method, url, field, param)):
+        # Nothing request-shaped to identify it by: fall back to the adapter's
+        # fingerprint, which is what a local tool with no HTTP exchange has.
+        basis = "local|" + str((row or {}).get("fingerprint") or
+                               (row or {}).get("title") or "")
     return hashlib.sha1(basis.encode("utf-8")).hexdigest()[:16]
 
 
 def pair_id(scan_id: str, row: Dict[str, Any]) -> str:
-    """A pair's identity: the scan it belongs to and the finding it proves.
+    """A pair's identity: the finding it proves, and only that.
 
-    Not the row index. Rows are grouped and filtered between here and storage, and
-    an index-derived id would give the same finding a different identity on the
-    next run, which breaks every comparison that matters.
+    Not the scan and not the row index. A later run that finds the same thing must
+    land on the same pair and append a replay; keying the id by scan would open a
+    second pair for one finding, and an index would give it a new identity every
+    time the list was reordered. The scan is recorded inside the pair, not in its
+    name.
     """
-    return "pp_%s_%s" % (str(scan_id or "").strip(), finding_fingerprint(row))
+    return "pp_%s" % finding_fingerprint(row)
 
 
 class ScanIdCollision(RuntimeError):

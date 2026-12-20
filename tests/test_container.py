@@ -55,7 +55,7 @@ def test_a_pair_id_is_stable_across_row_order():
     first = container.pair_id("scan_1", row)
     same = container.pair_id("scan_1", dict(row, row_index=7))
     assert first == same
-    assert first.startswith("pp_scan_1_")
+    assert first.startswith("pp_")
 
 
 def test_two_runs_cannot_share_a_scan_id():
@@ -86,3 +86,29 @@ def test_an_incomplete_pair_never_verifies():
     pair["assertion"]["observed"] = "marker"
     out = container.attach_replay(pair, {"status": 200, "body": "marker"})
     assert out["state"] == "unverified"
+
+
+def test_the_same_finding_keeps_its_pair_id_across_runs():
+    """Identity follows the endpoint, not the data that came back from it."""
+    first = {"method": "GET", "url": "https://app.example.test/users/1?x=1",
+             "assertion_field": "body", "fingerprint": "run-2026-12-20T12:00:00Z"}
+    second = {"method": "GET", "url": "https://app.example.test/users/1?x=2",
+              "assertion_field": "body", "fingerprint": "run-2026-12-21T09:00:00Z"}
+    assert container.pair_id("scan_a", first) == container.pair_id("scan_b", second)
+
+
+def test_two_findings_in_one_scan_have_different_pair_ids():
+    a = {"method": "GET", "url": "https://app.example.test/users/1", "assertion_field": "body"}
+    b = {"method": "GET", "url": "https://app.example.test/users/2", "assertion_field": "body"}
+    assert container.pair_id("scan_a", a) != container.pair_id("scan_a", b)
+
+
+def test_a_second_run_appends_a_replay_rather_than_opening_a_new_pair():
+    row = {"method": "GET", "url": "https://app.example.test/users/1", "assertion_field": "body"}
+    pair = container.new_pair("scan_1", row, request_bytes=b"GET /users/1", response_bytes=b"200",
+                              response_status=200, assertion_field="body")
+    pair["assertion"]["observed"] = "alice"
+    again = container.attach_replay(pair, {"status": 200, "body": "alice"})
+    assert again["pair_id"] == pair["pair_id"]
+    assert len(again["replays"]) == 1
+    assert again["state"] == "verified"
