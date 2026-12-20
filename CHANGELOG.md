@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The re-issue is the pair and the first replay, in two requests
-`PENDING` - a tool that keeps no bytes of its own exchange cannot hand the container a
+`3c09ad7` - a tool that keeps no bytes of its own exchange cannot hand the container a
 pair, so the engine makes one: `engine/validation.py` re-issues the recorded request once
 and keeps what went out and what came back as the pair, recording that same execution as
 replay 1. One extra request per finding, not two.
