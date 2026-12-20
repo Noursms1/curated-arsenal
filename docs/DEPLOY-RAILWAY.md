@@ -59,3 +59,22 @@ from the request only. There is no environment fallback, so a scan sent without
 those headers runs in attested mode. Adding an env fallback is a small change in
 one function, but it changes what authorises a scan, so it is a decision rather
 than a chore.
+
+## What actually happened on 2026-12-20
+
+Two facts from the attempt, so nobody spends the same twenty minutes:
+
+- **The repository picker is broken.** Clicking `Noursms1/curated-arsenal` in the
+  GitHub Repository picker throws `Failed to deploy! e is not a function` in
+  Railway's own bundle, and nothing is created. Pasting the repository URL into the
+  picker's search box takes a different code path and works, reaching "Proceed to
+  add this repository to your project" and a `Deploy Repo` button.
+- **The free workspace caps at three services.** `heartfelt-perception` already has
+  three, so the new service cannot be created: "Free workspaces are limited to 3
+  services. Upgrade to Hobby for up to 50 per project, or delete an existing project
+  to add this service." Both remedies are the owner's decision, so the deploy stops
+  there. The GitHub App already has access to the repository; permission is not the
+  blocker here, the service cap is.
+
+Until that is settled, the app runs locally with `ARSENAL_STATE_PATH` outside the
+repository, which gives the same execution surface without a service to create.
