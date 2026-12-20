@@ -81,3 +81,86 @@ negative twin.
 | cycle ended | questions closed this cycle | capabilities with >1 negative twin |
 | --- | --- | --- |
 | 01:17 21 Dec | 3 (discourse: reflected input, injection, open redirect) | 0 |
+
+## The order for the next pass
+
+Read live from the HackerOne API on this pass: 65 programs, 0 whose scope could not be read. The order is payout x reachable surface x tool coverage, with all three terms in the row so it can be re-sorted by hand.
+
+**What the payout column is.** The API has no bounty-table field (`engine/program_intel.py`, `NOT_EXPOSED`). Each figure below is an amount the policy text states, and the sentence is kept in `/tmp/program-order/<handle>.json` under `payout.samples`. A program whose policy states no amount is in the second table and is not given a number, because a gap multiplied into a ranking becomes a zero.
+
+20 programs state a payout in their policy text and 45 do not. The extractor kept 97 amounts and refused 66 that sat in a sentence about something else (a leaderboard total, a CTF hint, a figure for another program).
+
+### With a payout stated in the policy
+
+| # | program | payout max | surface | coverage | product |
+| --- | --- | --- | --- | --- | --- |
+| 1 | epicgames | $15,000 | 69 | 60 | 62,100,000 |
+| 2 | airbnb | $25,000 | 23 | 54 | 31,050,000 |
+| 3 | snapchat | $15,000 | 31 | 64 | 29,760,000 |
+| 4 | rockstargames | $25,000 | 8 | 60 | 12,000,000 |
+| 5 | xiaomi | $3,000 | 43 | 54 | 6,966,000 |
+| 6 | portswigger | $15,000 | 7 | 60 | 6,300,000 |
+| 7 | grab | $5,000 | 18 | 54 | 4,860,000 |
+| 8 | coinbase | $15,000 | 4 | 64 | 3,840,000 |
+| 9 | files | $15,000 | 4 | 60 | 3,600,000 |
+| 10 | automattic | $1,000 | 20 | 58 | 1,160,000 |
+| 11 | goldmansachs | $750 | 21 | 54 | 850,500 |
+| 12 | spacexsi | $500 | 21 | 60 | 630,000 |
+| 13 | gitlab | $1,000 | 10 | 58 | 580,000 |
+| 14 | uber | $10,000 | 1 | 54 | 540,000 |
+| 15 | eternal | $500 | 19 | 54 | 513,000 |
+| 16 | shopify | $500 | 17 | 58 | 493,000 |
+| 17 | discourse | $2,048 | 1 | 58 | 118,784 |
+| 18 | cloudflare | $250 | 7 | 58 | 101,500 |
+| 19 | spotify | $100 | 15 | 64 | 96,000 |
+| 20 | linkedin | $100 | 3 | 54 | 16,200 |
+
+### No amount in the policy: ordered by reach alone
+
+| # | program | surface | coverage | reach product | families in scope |
+| --- | --- | --- | --- | --- | --- |
+| 1 | remitly | 71 | 54 | 3,834 | api 2, mobile 2, web 69 |
+| 2 | logitech | 57 | 60 | 3,420 | binary 9, hardware 8, mobile 10, other 1, web 57 |
+| 3 | dyson | 61 | 54 | 3,294 | hardware 1, mobile 2, other 2, web 61 |
+| 4 | hyatt | 54 | 60 | 3,240 | mobile 2, network 2, web 54 |
+| 5 | marriott | 57 | 54 | 3,078 | mobile 1, web 57 |
+| 6 | bumble | 39 | 54 | 2,106 | mobile 11, web 39 |
+| 7 | elastic | 31 | 54 | 1,674 | other 3, web 31 |
+| 8 | ui | 23 | 60 | 1,380 | binary 6, hardware 17, mobile 4, other 2, web 23 |
+| 9 | crypto | 18 | 62 | 1,116 | api 2, mobile 2, on-chain 2, web 16 |
+| 10 | valve | 16 | 58 | 928 | mobile 2, other 2, source 1, web 16 |
+| 11 | crowdstrike | 17 | 54 | 918 | mobile 2, other 1, web 17 |
+| 12 | early_warning | 17 | 54 | 918 | web 17 |
+| 13 | pixiv | 17 | 54 | 918 | web 17 |
+| 14 | superhuman | 15 | 60 | 900 | binary 2, mobile 6, other 6, web 15 |
+| 15 | slack | 12 | 64 | 768 | binary 1, mobile 4, other 1, source 1, web 12 |
+| 16 | clear | 14 | 54 | 756 | api 1, mobile 2, web 13 |
+| 17 | wordpress | 10 | 58 | 580 | source 13, web 10 |
+| 18 | chaturbate | 9 | 54 | 486 | web 9 |
+| 19 | creditkarma | 9 | 54 | 486 | mobile 4, web 9 |
+| 20 | greenhouse | 9 | 54 | 486 | other 3, web 9 |
+| 21 | flipkart | 8 | 54 | 432 | mobile 2, web 8 |
+| 22 | pingidentity | 8 | 54 | 432 | web 8 |
+| 23 | acronis | 7 | 60 | 420 | binary 7, mobile 5, other 2, web 7 |
+| 24 | instacart | 7 | 54 | 378 | mobile 2, other 1, web 7 |
+| 25 | semrush | 7 | 54 | 378 | other 2, web 7 |
+| 26 | omise | 6 | 58 | 348 | source 1, web 6 |
+| 27 | databricks | 6 | 54 | 324 | other 3, web 6 |
+| 28 | exness | 6 | 54 | 324 | mobile 3, other 3, web 6 |
+| 29 | kiwicom | 6 | 54 | 324 | mobile 2, web 6 |
+| 30 | s-pankki | 6 | 54 | 324 | mobile 2, web 6 |
+| 31 | starbucks | 6 | 54 | 324 | mobile 2, other 2, web 6 |
+| 32 | lyst | 5 | 54 | 270 | mobile 2, web 5 |
+| 33 | ridewithvia | 5 | 54 | 270 | mobile 8, web 5 |
+| 34 | roblox | 4 | 60 | 240 | binary 3, web 4 |
+| 35 | bitmex | 3 | 54 | 162 | other 1, web 3 |
+| 36 | flickr | 3 | 54 | 162 | mobile 2, web 3 |
+| 37 | scopely | 3 | 54 | 162 | mobile 18, other 3, web 3 |
+| 38 | urbancompany | 3 | 54 | 162 | mobile 4, other 5, web 3 |
+| 39 | yelp | 3 | 54 | 162 | mobile 5, web 3 |
+| 40 | fronthq | 2 | 60 | 120 | binary 2, mobile 2, web 2 |
+| 41 | goodrx | 2 | 54 | 108 | mobile 2, web 2 |
+| 42 | moneybird | 2 | 54 | 108 | mobile 2, web 2 |
+| 43 | quora | 2 | 54 | 108 | mobile 2, web 2 |
+| 44 | wealthsimple | 2 | 54 | 108 | mobile 4, web 2 |
+| 45 | affirm | 1 | 54 | 54 | mobile 1, other 1, web 1 |
