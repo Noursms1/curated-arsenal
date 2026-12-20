@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The first live takeover run is written down
+`5b754f9` - `docs/RUN_HISTORY.md` records the first live run of the host-level
+takeover check: 117 hosts across the 66 allowed programs, 72 with no CNAME to
+judge, 40 pointing at infrastructure the classifier does not yet know, 5 clean,
+and no candidate. The same commit puts the check in the pipeline index. The run
+claimed nothing, registered nothing and created nothing.
+
 ### Subdomain takeover is checked on the hosts the scope API gives us, and says only what it observed
 `ba42fa1` - `engine/takeover.py` resolves each in-scope hostname's CNAME through
 `dns.resolver.resolve`, checks whether that target still has an address, and reads

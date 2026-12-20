@@ -367,3 +367,24 @@ resolved, phone-based consumer signup in India), wealthsimple (286, Canadian
 financial, likely identity), omise (296, payments, business signup) and fetlife
 (298, consumer signup, email). Each needs its entry checked before it is called
 next.
+
+## Recorded live runs
+
+### 2026-12-20 - subdomain takeover over the allowed set
+
+The first live run of `engine/takeover.py`, after its resolver proof passed.
+
+- Programs: the 66 in the allowed class, using the hostnames their scope entries
+  carry (three samples each, not the full asset list).
+- Hosts: 117 distinct, one DNS lookup and at most one GET each, 0.35s apart,
+  header `X-HackerOne-Research: nsmso`. About 50 seconds end to end.
+- Result: 72 `no_cname`, 40 `unproven`, 5 `clean`, 0 `candidate`.
+
+The 40 `unproven` are unproven by the classifier, not by the DNS: the check stops
+before resolving a target whose service it does not know. They are almost all
+large infrastructure - Akamai `edgekey.net`, `cdn.cloudflare.net`, Fastly, ELB,
+`ghs.googlehosted.com`, and provider-internal names. Extending the suffix table
+so those read `clean` with a reason is the next pass, together with pulling full
+`structured_scopes` per program so the run covers the real host list.
+
+Nothing was claimed, registered or created. No captcha was touched.
