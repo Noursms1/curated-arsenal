@@ -96,3 +96,63 @@ Kiwi.com's policy does allow a test account for bookings (test card, `TEST`/`TES
 passenger, `sandbox=true`), but that is the booking flow on `kiwi.com`, not an
 account on `tequila.kiwi.com`. The CORS configuration stays recorded as a
 candidate, unsettled on the authenticated path, and it is not a finding.
+
+## 2026-12-20 - the door register, from every allowed program's own policy
+
+Every one of the 66 allowed programs' policies was read from the API (fetlife
+excluded, as he instructed). Two counts, side by side:
+
+- **Doors: 18 programs** whose own policy names a researcher test account. Of
+  those, **9 say how to create it** and **9 only permit it**.
+- **Walls: 8 programs** where a gate at signup blocks the account, each named
+  below. Two of them (`gitlab`, `clear`) are also doors in their policy, and the
+  wall wins: the policy permits an account the signup flow will not give.
+- **47 programs say nothing** about researcher accounts. Silence is not a door.
+
+Reconciliation of an earlier miscount: a message to the main agent said "13
+programs mention a test account" and then listed 18 names. The number was wrong and
+the list was right; the count from the scan is **18**. The 18th name, `lyst`, is
+here because its policy says "You may register for accounts as long as you include
+the suffix +hackerone before the @ in your email address" - an address rule, which
+the first scan's pattern missed.
+
+### Doors that say how (9)
+
+| program | what its policy says |
+| --- | --- |
+| `lyst` | "You may register for accounts as long as you include the suffix **+hackerone** before the @ in your email address." Already used: two accounts, sessions proven. |
+| `cloudflare` | "You can sign up for a free Cloudflare account and use it for testing. Accounts should be created with a `@wearehackerone.com` email address." |
+| `superhuman` | "When creating your test account, include both hackeronetest and your HackerOne username in the email address." |
+| `wealthsimple` | "You must create an account with your HackerOne email alias" and "limit test accounts to 2 and ensure you complete account email verification." |
+| `urbancompany` | a shared test account the program runs itself: "phone +91 1029384756, OTP 1234" - no personal data of ours involved. |
+| `omise` | test mode only: "You can create test account without email (anonymous mode)." |
+| `ui` | "Researchers should create an account at account.ui.com, enroll in Early Access, and configure their test environment." |
+| `creditkarma` | no signup at all: "Please use the claim credentials feature in order to receive your test account. You will be provided with two sets of credentials." Two accounts, provisioned by the program - which is exactly the two-account shape. |
+| `airbnb` | "Researchers can create test customer accounts and book hotel rooms (test bookings) using a fake credit card in our testing environment" - the HotelTonight test environment, not `one.airbnb.com`, which is staff SSO. |
+
+### Doors that only permit (9)
+
+`hyatt`, `snapchat`, `automattic`, `spacexsi`, `eternal`, `scopely`, `slack`,
+`gitlab`, `clear` - each says a researcher must or should use test accounts, and
+none says how to get one. An account there means a normal signup, which is why the
+two below are walls in practice.
+
+### Walls, with the gate named (8)
+
+| program | gate |
+| --- | --- |
+| `twilio` | phone: `auth.twilio.com/unified-mfa` requires a phone number, no authenticator route. |
+| `doordash` | phone: consumer signup requires an SMS-verified number. |
+| `rabbit` | app only: the account path is the mobile app, which means a phone. |
+| `hubspot` | company: the trial asks for a company name and website. |
+| `fronthq` | company: signup asks email, name, company name, role and phone. |
+| `basecamp` | company and captcha: "Your organization's name" plus an hCaptcha. |
+| `gitlab` | captcha: signup carries an Arkose Labs token. Its policy permits a test account; the signup will not give one. |
+| `clear` | identity: a CLEAR account is a verified identity with a government photo ID or passport. Its policy permits an account; the gate is the identity document. |
+
+### What is not in either list
+
+47 programs state nothing about researcher accounts. Several of those are known
+walled from the entry checks (`agoda` is OTP-only email, `kayak` needs no account,
+`roblox` and `files` were not read), and the rest are unread at entry. Silence is
+recorded as silence, not as a door.
