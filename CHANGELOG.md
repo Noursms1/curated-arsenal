@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The import audit stopped calling our own modules third-party, and main was red for 68 minutes before it did
-`PENDING` - `scripts/audit_imports.py`, `tests/test_csrf_noise_floor.py`. `main` was red on
+`a228acc` - `scripts/audit_imports.py`, `tests/test_csrf_noise_floor.py`. `main` was red on
 `tests/test_scripts.py::test_import_audit_is_clean` and `::test_requirements_covers_every_third_party_import`
 from **21a7e52 at 22:39 until this fix at 23:48** - one hour and eight minutes, across 32 commits,
 including every commit pushed in that window. Nothing was wrong with the code being audited: five control
@@ -23,7 +23,7 @@ tool stopped emitting at `ec83614`; it now matches on the part of the message th
 
 
 ### The hunt records whether it asked the application or itself
-`PENDING` - `engine/investigation.py`, `engine/runtrace.py`, `scripts/investigate.py`. Every attempt
+`7581299` - `engine/investigation.py`, `engine/runtrace.py`, `scripts/investigate.py`. Every attempt
 now carries `surface`: `application` when the parameter or path is one the target publishes,
 `manufactured` when we assembled it to have something to send. A clean on the second is not a clean
 on the first, so the trace line counts them apart - `clean_on_application`, `clean_on_manufactured`,
@@ -32,14 +32,14 @@ The line also names the surface without printing a query value: `target=id.super
 path=/oauth/authorize params=client_id,redirect_uri`.
 
 ### A case file keys an attempt on its target, and a refusal to run is not an open question
-`PENDING` - `engine/investigation.py`. The loop skipped a (tool, angle) it had already tried, so a
+`7581299` - `engine/investigation.py`. The loop skipped a (tool, angle) it had already tried, so a
 bare host that answered "no query parameters to test" closed the question for good and the
 parameterised URL was never asked. The key now includes the target. An attempt that sent no request
 learned nothing about the target, so a proven answer from another angle closes the question and the
 superseded attempt is listed in the case file and the report instead of being deleted or counted.
 
 ### One list of redirect parameters, and `redirect_uri` becomes testable
-`PENDING` - `engine/redirects.py`, `engine/surface.py`,
+`7581299` - `engine/redirects.py`, `engine/surface.py`,
 `data/scripts/open_redirect_advanced_30_bypass_payload.py`. The tool carried its own thirteen names,
 the planner another sixteen and the checker a third; `redirect_uri` - the parameter an OAuth flow
 hands a destination to - was in two of them and not in the tool, so the one redirect question that
@@ -48,7 +48,7 @@ names) and both the planner and the tool read it. The tool's old mixed-case `ret
 match a lowercased key; it is lowercased now.
 
 ### The SQL injection tool answers on a large page, and its own control can pass
-`PENDING` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sql_injection_self_test.py`.
+`7581299` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sql_injection_self_test.py`.
 Its noise floor ran a sequence match over the whole body: on a 1.1 MB page that is more than 100
 seconds of CPU, longer than any run budget, so the tool timed out before sending a payload and
 answered nothing on any real target. The comparison is now bounded to a head-and-tail window of
