@@ -94,3 +94,29 @@ def test_the_stored_finding_carries_the_re_read_and_the_bytes_that_carried_the_m
     assert request.startswith("GET /") and "Host: 127.0.0.1:" in request, request
     assert response.startswith("HTTP/1.1 200"), response
     assert "<script>" in response, response
+
+
+def test_a_bare_host_is_probed_rather_than_refused():
+    """A host with no query string used to close the question as cannot-determine.
+
+    The parameter was never the target's to supply - it is ours to pick, and the
+    names it picks are named in the diagnostics so a reader knows what was guessed.
+    """
+    import json
+    import subprocess
+
+    from engine import controls
+
+    url = controls.url_for("xss_reflected")
+    bare = url.split("/reflect")[0] + "/"
+    tool = None
+    with A.app.app_context():
+        tool = {t.get("id"): t for t in A.registry().public_tools()}["xss_reflected"]
+    done = subprocess.run([sys.executable, tool["file_path"], bare],
+                          capture_output=True, text=True, timeout=90)
+    body = json.loads(done.stdout)
+    assert body["status"] == "completed", body.get("summary")
+    assert body["requests_sent"] > 0, body.get("requests_sent")
+    assumed = (body.get("results") or {}).get("assumed_parameters") or []
+    assert "q" in assumed, assumed
+    assert any("assumed names" in d.get("message", "") for d in body.get("diagnostics") or [])

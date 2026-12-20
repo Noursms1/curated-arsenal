@@ -93,6 +93,9 @@ PAYLOADS = [
 ]
 
 
+DEFAULT_PARAMS = ("q", "s", "search", "query", "id", "name", "url")
+
+
 def extract_params(url: str) -> List[Dict[str, Any]]:
     """Return a list of query parameters with their positions."""
     parsed = urllib.parse.urlparse(url)
@@ -170,18 +173,19 @@ def scan_url(target: str) -> Dict[str, Any]:
     tried: List[Dict[str, Any]] = []
     hits: Dict[str, List[Dict[str, str]]] = {}
     params = extract_params(target)
+    assumed: List[str] = []
     if not params:
-        return {
-            "tool": TOOL_NAME,
-            "version": VERSION,
-            "target": target,
-            "status": "not_checked",
-            "summary": "Not checked: the URL has no query parameters to test.",
-            "findings": [],
-            "diagnostics": [{"check": "input",
-                             "message": "Target URL has no query parameters to test."}],
-            "results": {"parameters": []},
-        }
+        # A bare host is not a refusal. The tool used to stop here with "no query
+        # parameters to test", which closed the question as cannot-determine on
+        # every fresh target - the parameter was never the target's, it was ours
+        # to pick. The names it picks are named in the diagnostics, so a reader
+        # knows what was guessed and a real parameter can be supplied instead.
+        params = [{"name": name, "value": ""} for name in DEFAULT_PARAMS]
+        assumed = list(DEFAULT_PARAMS)
+        diagnostics.append({
+            "check": "input",
+            "message": "the URL carried no query parameters, so these were probed as "
+                       "assumed names: %s" % ", ".join(DEFAULT_PARAMS)})
 
     for param in params:
         # No baseline: this check has never sent one, and a baseline would be a
@@ -259,6 +263,7 @@ def scan_url(target: str) -> Dict[str, Any]:
         "findings": findings,
         "diagnostics": diagnostics,
         "results": {"parameters": tried,
+                    "assumed_parameters": assumed,
                     "counts": {"parameters": len(params), "requests": len(tried),
                                "completed": checked, "reflected": len(findings)}},
     }

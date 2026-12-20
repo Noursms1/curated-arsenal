@@ -50,3 +50,9 @@ def test_persistence_and_bulk_data_are_both_refused():
 def test_a_non_visual_kind_does_not_need_a_render():
     result = proof.judge(kind="idor", pair=PAIR, impact=IMPACT)
     assert result["state"] == proof.PROVEN
+
+
+def test_only_proven_may_be_counted_as_a_finding():
+    assert proof.countable(proof.PROVEN) is True
+    for state in (proof.CANNOT_PROVE, proof.BLOCKED_BY_POLICY, proof.CANDIDATE, "", None):
+        assert proof.countable(state) is False, state

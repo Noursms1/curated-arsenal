@@ -43,6 +43,17 @@ CEILING = {
 VISUAL_KINDS = ("reflected_xss", "stored_xss", "dom_xss", "open_redirect")
 
 
+# Only these states may be counted as a finding anywhere - a summary, a matrix, a
+# number that leaves the repo. `cannot_prove` is a recorded outcome, not a
+# finding, and the difference has to survive the counting.
+COUNTABLE = (PROVEN,)
+
+
+def countable(state: str) -> bool:
+    """Whether a proof state may be counted as a finding."""
+    return (state or "").lower() in COUNTABLE
+
+
 def needs_render(kind: str) -> bool:
     """Whether this kind of effect has to be shown, not described."""
     return (kind or "").lower() in VISUAL_KINDS
