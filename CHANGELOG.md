@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The access-control finding carries the answer, not a list of ids
+`01dbaab` - `data/scripts/idor_test.py`. The finding kept the request as it went out but
+put a comma-separated list of ids where the response belongs, so `attach_pair` refused to
+build a pair and the row could never be promoted - the one family where a real finding is
+most likely to land was the least judgeable. The response evidence is now the status line
+that answered (`HTTP/1.1 200`) with the ids in the body. Against the repository's IDOR
+control both findings carry a pair, and the test that asserted the old half-exchange
+behaviour now asserts the pair and says why.
+
+Batch 1 count, measured against the controls: of the 11 tools that raise a finding, **5 now
+keep a pair** - `ssrf_fetch_probe`, `cors_misconfig_probe`,
+`open_redirect_advanced_30_bypass_payload`, `xss_reflected`, `idor_test`. `xss_stored` has no
+control in the repository, so it is changed with a test that reads its evidence shape rather
+than a live run.
+
 ### The reflected-XSS finding carries the wire
 `1339986` - `data/scripts/xss_reflected.py`. Its evidence was "parameter q = <payload>" and
 a body snippet, so no pair could be built and the row was unjudgeable. It now records the
