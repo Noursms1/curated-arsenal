@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### CORS, exposure and header checks exist, each with the response that proves it
-`PENDING` - `engine/exposure.py` adds the three no-account checks that only read a
+`bd07cbc` - `engine/exposure.py` adds the three no-account checks that only read a
 response. A CORS check fires when the response reflects the caller's `Origin`,
 with credentials or without, and says in the record that what an attacker could
 read is inferred, not exercised. An exposure check fires only when a path like
