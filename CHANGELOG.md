@@ -7,6 +7,20 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-21
+
+### A password with symbols is a password
+`8a10fa4` - `engine/secrets.py`, `scripts/secrets_fixture_control.py`, `tests/test_secrets_family_control.py`. The scan skipped any value with more than one character in ten outside letters, digits and a few symbols, so a password that is a third symbols was invisible: 4 of 12 random 24-character values at entropy 4.1-4.6 were refused for holding `%`, `@`, `#` or `!`. It now rejects the punctuation code is built from and leaves bare words to the entropy floor. Code assigned to a secret-shaped name is still not a secret.
+
+### The night's case files live in the repository
+`4ca19da` - `scripts/investigate.py`, `cases/`, `tests/test_case_files.py`, `docs/HUNT-LOG.md`. Case files were kept in `/tmp`, which the sandbox has already lost once tonight. The (tool, angle, target) key that stops a repeated request is only as good as the record behind it, so the default is now `cases/` in the repo, with the 15 files this night produced committed beside it. A second process skips a recorded triple; a different asset is still asked.
+
+### The order for the next pass, with the numbers behind it
+`a42b155` - `scripts/program_order.py`, `tests/test_program_order.py`, `docs/HUNT-LOG.md`. The 65 programs are ranked by payout x reachable surface x tool coverage. The API has no bounty-table field, so a payout is an amount the policy text states, quoted with its sentence: 20 programs state one, 45 do not and are ranked by reach instead of being multiplied by a zero. The extractor kept 97 amounts and refused 66 that sat in a sentence about something else.
+
+### Two negatives per tool, and the benchmark counts samples
+`fd63e2d` - `engine/controls.py`, `scripts/benchmark.py`, `docs/BENCHMARK.md`. The headers and cookie tools got a second negative each - a JSON answer and a page with two flagged cookies - so the benchmark reports a rate over samples instead of one verdict per tool: 16 true positives, 0 misses, 12 true negatives, 1 false positive, 1 run failure, 4 cannot_determine. One error in 13 negatives, which is not a zero error rate.
+
 ## 2026-12-20
 
 ### An organisation that cannot be listed is not a clean organisation
