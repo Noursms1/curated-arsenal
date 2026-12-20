@@ -9,6 +9,12 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Open redirect widened to the scoped paths
+`PENDING` - the 25 in-scope assets that are URLs with a path were each asked once
+per parameter: 19 clean, 6 unproven (service endpoints that do not answer), no
+finding. A redirect parameter lives on a path, so the roots were the wrong place
+to look.
+
 ### Open redirect is a check, and it only reads the header
 `d7c951d` - `engine/redirects.py` asks a host to send a link to a host we control
 the string of, once per common destination parameter, and reads the status and the

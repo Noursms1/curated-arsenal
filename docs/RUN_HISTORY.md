@@ -649,3 +649,18 @@ send a link to `arsenal-redirect-probe.example`.
 
 Nothing was followed: the check reads the status and the `Location` header, and
 stops. The probe host is never contacted.
+
+### 2026-12-20 - open redirect on the scoped paths, not the roots
+
+A redirect parameter lives on a path, not on a homepage, so the pass was widened
+to every in-scope asset that is a URL with a path: 25 of them, six parameters
+each.
+
+- 19 clean, 6 unproven (the request did not complete: three Epic Games service
+  endpoints, three Early Warning SOAP endpoints).
+- 0 findings.
+
+Some of those entries point at third-party platforms (`apps.apple.com`,
+`play.google.com`, `github.com/cloudflare`) - they are in the programs' scope as
+assets, and asking them to redirect costs them nothing, but a redirect there would
+be the platform's behaviour rather than the program's.
