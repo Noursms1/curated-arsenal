@@ -9,6 +9,11 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The contract-audit check can be pointed at a control
+`PENDING` - `data/scripts/access_control.py`. Both sources it reads were hard-coded, so the check could
+only ever talk to the internet and had no control at all. `ARSENAL_ETHERSCAN_URL` and
+`ARSENAL_BLACKLIST_URL` override them; unset, behaviour is unchanged.
+
 ### graphql and ssrf families close: 2 of 2 each
 `c8b6c0c` - `engine/controls.py`, `tests/test_graphql_and_ssrf_family_controls.py`. Two controls were
 missing and one was the wrong shape. `graphql_security_scanner_introspection_f` now points at the

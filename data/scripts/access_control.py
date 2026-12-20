@@ -21,6 +21,7 @@ why, so a reader can tell "nothing wrong here" from "nothing was asked".
 """
 import argparse
 import json
+import os
 import sys
 import time
 
@@ -44,7 +45,13 @@ VERSION = "1.1.0"
 # An Etherscan key is optional: without one the API answers with a rate-limit
 # message, which is a diagnostic rather than a finding. The placeholder key the
 # first version shipped is gone; it never worked and it read like configuration.
-ETHERSCAN_URL = "https://api.etherscan.io/api"
+# The sources are overridable so the check can be pointed at a control that
+# answers the way a real source does. Unset, behaviour is unchanged: a tool that
+# can only talk to the internet cannot be proven to work offline, and this one
+# had no control at all because of it.
+ETHERSCAN_URL = os.environ.get("ARSENAL_ETHERSCAN_URL") or "https://api.etherscan.io/api"
+BLACKLIST_URL = (os.environ.get("ARSENAL_BLACKLIST_URL")
+                 or "https://api.blockchain.com/v3/blacklist/%s")
 
 # What Etherscan says when the address has no verified source.
 UNVERIFIED = "not verified"
@@ -95,8 +102,7 @@ def get_contract_abi(address, api_key=""):
 
 def check_blacklist(address):
     """Whether a public blacklist source flags the address, or why it did not answer."""
-    data, error = safe_request(
-        "https://api.blockchain.com/v3/blacklist/%s" % address)
+    data, error = safe_request(BLACKLIST_URL % address)
     if error:
         return None, error
     if not isinstance(data, dict):
