@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The OAuth tool runs when called the way every other tool is called
-`7ec1c47` - `data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py`. It takes the endpoint as
+`d483aff` - `data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py`. It takes the endpoint as
 `-e/--endpoint`, and `client_id` and `redirect_uri` now default to documented placeholders
 (`arsenal-test-client`, `https://arsenal.invalid/callback`) which `-c` and `-r` override; the
 report lists them under `results.assumed_inputs`. Before this, a caller passing a bare URL got an
@@ -18,7 +18,7 @@ argparse usage error and exit 2, which every measurement read as "broken" - it w
 only never called correctly. A positional URL now fails loudly, naming the value it rejected.
 
 ### The redirect_uri finding carries its exchange
-`7ec1c47` - same file. The high finding used to cite the redirect_uri as prose. It now carries the
+`d483aff` - same file. The high finding used to cite the redirect_uri as prose. It now carries the
 request line that sent the unregistered value and the status line plus `Location` that accepted it
 (`GET .../authorize?...redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback` then
 `HTTP 302 Found | Location: https://evil.example.com/callback`). New tests:
@@ -26,7 +26,7 @@ request line that sent the unregistered value and the status line plus `Location
 alone, the pipeline's argv shape, and the pair).
 
 ### The stored-XSS finding carries its exchange
-`7ec1c47` - `data/scripts/xss_stored.py`. `verify_payload` returned true or false and threw
+`d483aff` - `data/scripts/xss_stored.py`. `verify_payload` returned true or false and threw
 the response away, so the one check in this catalogue that proves persistence could only
 describe the page in prose. It now returns the answer, and the finding carries the re-read
 (`GET <page>`) as the request and the status line plus the bytes that held the marker as the
