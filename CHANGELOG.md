@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Class selection and the duplicate check, with their limits stated
-`PENDING` - `engine/class_selection.py` builds the first two pieces of the
+`bdeb648` - `engine/class_selection.py` builds the first two pieces of the
 duplicate-prevention work. Class selection returns the classes a program's own policy
 names, labelled `policy_named_class` and grounded, and drops the ones the same policy
 excludes; where a policy names no classes it returns a single entry marked `estimate`
