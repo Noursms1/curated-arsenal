@@ -1,0 +1,51 @@
+{
+  "tool": "YaraForge",
+  "target": [
+    "/tmp/mal/hit.txt",
+    "/tmp/mal/miss.txt"
+  ],
+  "status": "completed",
+  "summary": "['/tmp/mal/hit.txt', '/tmp/mal/miss.txt']: 1 finding(s).",
+  "findings": [
+    {
+      "kind": "yara_match",
+      "title": "YARA rule arsenal_control matched hit.txt",
+      "severity": "high",
+      "confidence": "firm",
+      "detail": "rule arsenal_control matched",
+      "checked": "ran the compiled rules over /tmp/mal/hit.txt",
+      "why_it_matters": "The rule was written to describe something dangerous, and this file matches it.",
+      "remediation": "Handle the file as untrusted and confirm the match by hand.",
+      "evidence": [
+        {
+          "kind": "file",
+          "label": "hit.txt",
+          "excerpt": "tags: none; 1 string match(es); $a at 6: 617273656e616c2d636f6e74726f6c2d6d61726b6572"
+        }
+      ]
+    }
+  ],
+  "diagnostics": [],
+  "results": {
+    "/tmp/mal/hit.txt": [
+      {
+        "rule": "arsenal_control",
+        "tags": [],
+        "meta": {},
+        "strings": [
+          {
+            "offset": 6,
+            "identifier": "$a",
+            "data": "617273656e616c2d636f6e74726f6c2d6d61726b6572"
+          }
+        ]
+      }
+    ],
+    "/tmp/mal/miss.txt": []
+  },
+  "requests_sent": 0,
+  "version": "1.0.0",
+  "technologies": [
+    "YARA"
+  ]
+}

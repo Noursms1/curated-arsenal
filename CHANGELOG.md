@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### malware: 3 of 6 green
+`PENDING` - `docs/TOOL-MATRIX.md`. `yara_rule_tester` matches a rule written for the control against
+the one file carrying its marker and reports nothing for the other, so a match proves the engine ran
+rather than a rule being lucky. `malware_analyzer` scores a file with a PowerShell command, an encoded
+blob and a URL at 13/100 with one finding, and a plain text file at 0/100 with none - triage, which is
+what it claims to be. `file_signature_verifier` reports a promised format the bytes do not match. The
+three that need an APK, an app bundle or a macro document stay `cannot_determine`.
+
 ### malware: 1 of 6 measured, and the signature verifier stopped missing the quiet case
 `PENDING` - `data/scripts/file_signature_verifier.py`, `docs/TOOL-MATRIX.md`. The verifier flagged a
 mismatch only when the bytes were an executable or an archive, so a text file named `.png` was reported
