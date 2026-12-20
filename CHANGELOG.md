@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The batch approved, five contracts AUTHORIZED, one waiting on the user
-`PENDING` - the user approved the batch in the ranked order. `omise`, `cloudflare`,
+`15b13d1` - the user approved the batch in the ranked order. `omise`, `cloudflare`,
 `superhuman`, `ui` and `urbancompany` were advanced POLICY_VERIFIED ->
 OWNER_APPROVAL -> AUTHORIZED through the governance code with the approval cited;
 `creditkarma` keeps its approval and stays POLICY_VERIFIED until the credential
