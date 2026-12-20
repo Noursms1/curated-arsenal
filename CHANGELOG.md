@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The findings container: a kind on every row, and a pair that can be replayed
-`PENDING` - `engine/container.py` holds the one definition of what a row is. Every row
+`492a926` - `engine/container.py` holds the one definition of what a row is. Every row
 carries a `kind` - `finding`, `not_result`, `no_target`, `diagnostic` - normalised at the
 wrapper boundary and nowhere else; an absent, unknown or wrong-case kind becomes
 `not_result`, and a non-dict row becomes a diagnostic string, so a tool's own error text
