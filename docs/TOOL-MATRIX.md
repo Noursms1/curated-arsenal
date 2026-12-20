@@ -21,7 +21,7 @@ before it runs rather than finding out in production.
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 5 | 5 | 6 |
 | network | 6 | 6 | 6 | 6 |
-| auth_jwt | 5 | 2 | 2 | 3 |
+| auth_jwt | 5 | 3 | 3 | 4 |
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 5 | 5 | 5 |
 | tls_crypto | 5 | 5 | 5 | 5 |
@@ -33,7 +33,7 @@ before it runs rather than finding out in production.
 | graphql | 2 | 2 | 2 | 2 |
 | ssrf | 2 | 2 | 2 | 2 |
 | xss | 2 | 2 | 2 | 1 |
-| other | 1 | 0 | 0 | 0 |
+| other | 1 | 1 | 1 | 1 |
 | redirect | 1 | 1 | 1 | 0 |
 | sqli | 1 | 1 | 1 | 0 |
 
@@ -46,7 +46,7 @@ before it runs rather than finding out in production.
 | `csrf_tester_token_presence_token_validat` | auth_jwt | none | no control yet | read, fixed: compared status **and** full body against a single baseline, so a per-response nonce read as "no CSRF"; a two-request noise floor now reports "could not be evaluated" instead (`94aa93e`) | Checks for CSRF tokens and whether the server validates them. It needs network access. Ver | **unmeasured** |
 | `jwt_decoder` | auth_jwt | a token we signed with a known secret, read with the right secret and with a wrong one | `signature_valid: true` / `false`, header and payload decoded both times | read: both sides. The secret is a positional argument, not a flag - my first call used `--secret`, the tool ignored it and answered `false`, and I nearly recorded a defect in a tool that was right | **green** |
 | `jwt_forge` | auth_jwt | the same token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs "none of the three weaknesses" | read: recovers the secret from the list and says nothing when the list misses it | **green** |
-| `jwt_tester` | auth_jwt | none | no control yet | read, two defects fixed (`3bc7232`): `public_bytes` got a decoder for encoding/format, so the HS256-with-public-key branch raised on every token and a bare `except Exception: pass` reported a clean negative; PyJWT also refuses an asymmetric key as an HMAC secret, now reported as `skipped` | Tests a JWT for weak signing and algorithm confusion. It needs network access. Verified: s | **unmeasured** |
+| `jwt_tester` | auth_jwt | the signed token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs no finding | read: same two-sided shape as the forge, through a different code path | **green** |
 | `oauth_2_0_misconfig_tester_redirect_uri` | auth_jwt | yes | error, 0 finding(s), 0 with a pair | **works - the interface is wrong, not the tool**: takes `-e/-c/-r`, so every caller passes a positional URL and it exits at its argument check; called correctly it raises a correct high finding | Tests an OAuth flow's redirect_uri handling. It needs network access. Verified: starts and | **no proof** |
 | `erc20_allowance_checker` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network a | **unmeasured** |
 | `erc20_allowance_reader` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance through eth_call; refuses loopback and plain-http RPC endpoints. | **unmeasured** |
@@ -92,7 +92,7 @@ before it runs rather than finding out in production.
 | `ip_geolocation_lookup` | osint | `8.8.8.8` and a string that is not an IP | "United States, Ashburn, Google LLC" vs `not_checked` "the service refused the lookup: invalid query" | read: one real answer and one honest refusal, both naming what happened | **green** |
 | `social_media_osint_username_enumeration` | osint | a username that cannot exist (`zz-arsenal-no-such-user-9f3k`) | **7 platforms "found" before the fix, 3 after** (instagram, facebook, reddit) | read: existence was `status_code == 200`, so a friendly not-found page counted as an account. It now needs a positive signal and records the basis, which cut 7 to 3 - but three platforms still echo the username in a not-found shell, so the false positive survives there. **Broken**: it will name people who do not exist | **broken** |
 | `wayback_machine_url_extractor_js_files_f` | osint | none | no control yet | not read yet | Lists Wayback URLs, finds JS files among them and scans their parameters. It needs network | **unmeasured** |
-| `source_tree_audit` | other | none | no control yet | not read yet | Scans a source tree you maintain for likely literal credentials, private-key headers and a | **unmeasured** |
+| `source_tree_audit` | other | the secrets fixture: a file with seven planted credential shapes, and a file that reads its secrets from the environment | 6 findings vs 0 | read: both sides on a fixture built for the purpose, and it reports the file it read so an empty result is attributable | **green** |
 | `advanced_domain_scanner_v2` | recon_web | the control server as a plain host | `status: completed`, `http_status: 200`, 1 request, headers listed | read: `status` carried the HTTP code, so a 200 read as a finished scan and a 403 as a broken one, and the direct-URL path never counted its requests. Now `status` is the verdict, `http_status` the code, and `requests_sent` is filled | **green** |
 | `advanced_scanner` | recon_web | `scripts/tunnel_control.py`: a throwaway HTTP server behind an SSH reverse tunnel, scanned on port 443 only | 1 request, 5 findings (four missing security headers, open 443) | read: it refuses loopback, so the control is a public hostname that dies with the process - no page under the user's name. Three defects fixed: a URL target broke the header fallback (`nonnumeric port`), `requests_sent` was never filled, and `ARSENAL_SCAN_PORTS` now narrows the sweep so a scan never touches a host's neighbours | **green** |
 | `bypass_403` | recon_web | `/deny` (no bypass possible) and `/deny-bypassable` (a header the proxy trusts) | 44 techniques: 0 bypasses on the first, **1 bypass on the second**; a 200 target returns `not_checked` | read: both sides proven against a control built for it. Before this, a 403 that could not be bypassed was the only fixture, which proves a tool invents nothing but not that it can find anything | **green** |

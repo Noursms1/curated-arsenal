@@ -9,6 +9,12 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### auth_jwt 3 of 5, and `other` closes at 1 of 1
+`PENDING` - `docs/TOOL-MATRIX.md`. `jwt_tester` finds the guessable secret through a different code
+path from the forge and reports nothing when the wordlist misses it. `source_tree_audit` reads the
+secrets fixture and reports **6 findings on the planted file and 0 on the clean one**, naming the file
+it read so an empty result is attributable.
+
 ### auth_jwt: 2 of 5 green
 `PENDING` - `docs/TOOL-MATRIX.md`. `jwt_decoder` verifies a token we signed with a known secret and
 reports `true` for the right secret and `false` for a wrong one; `jwt_forge` recovers that secret from a
