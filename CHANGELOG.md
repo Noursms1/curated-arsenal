@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Source review: one pattern, four controls, and no result until a route is matched
-`PENDING` - `engine/source_review.py` finds the nested-resource authorization gap: a
+`e7c4999` - `engine/source_review.py` finds the nested-resource authorization gap: a
 global model finder such as `Issue.find(params[:id])` in a child action whose only
 authorization covers the parent project. The check is proven by four controls before
 any real tree is scanned - it fires on `find(params[:id])` and on
