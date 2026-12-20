@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A stored engagement satisfies a program-scoped run
-`PENDING` - with a program selected the site sent `scope_mode: "program"`, and strict
+`0f50096` - with a program selected the site sent `scope_mode: "program"`, and strict
 mode demanded HackerOne's scope for that handle, so no stored engagement could ever be
 run from the site's own scanner: not `rabbit`, not `self-owned`. Strict mode now accepts
 a stored engagement as the program's authorisation record. Nothing is loosened: the
