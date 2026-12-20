@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Two of the three blockers stand, and the reasons are recorded
-`PENDING` - there is no action in the browser layer that creates a clean profile,
+`4240ff3` - there is no action in the browser layer that creates a clean profile,
 and none of the four fixed configs can be confirmed free of his sessions, so
 `cloudflare`, `ui` and `urbancompany` were not run rather than run on his identity.
 `/v1/hackers/me` exposes no alias or forwarding field, so the `@wearehackerone.com`
