@@ -16,6 +16,31 @@ and told the session belonged to a different host than it did. The host is now e
 from the target before the comparison. Every tool that takes a URL as its argument hit
 this, which is most of them.
 
+### A rate limit counts the address a proxy saw, not the one a caller wrote
+`9de0784` - `client_ip()` took the first value of `X-Forwarded-For`, which is the
+value a caller writes, so a caller could pick its own bucket and walk past the
+per-address limit on the open routes and the attempt limit on `/admin`. It now
+reads the last value, the one the nearest proxy appended, and reads
+`X-Vercel-Forwarded-For` when nothing sets `X-Forwarded-For`. On the Vercel
+deployment nothing changes: the edge replaces the header, so the single value it
+sends is the address it saw.
+
+### A single-tool run sends the headers its program requires
+`692f9e3` - `/api/run_tool` passed the HackerOne handle and no program headers, so
+a program that requires a user agent or a request header received an identified
+pipeline run and an unidentified single-tool run against the same asset. The route
+now reads them from the same profile the other run routes use, and a program whose
+headers cannot be read fails closed instead of running without them.
+
+### Each tool run gets its own header bootstrap
+`949f45d` - the bootstrap that adds a program's headers is a `sitecustomize.py`,
+which Python imports by name, and every run wrote it into the one shared sandbox.
+A run whose child started after another program's run had rewritten that file
+imported the other run's bootstrap and sent none of its own required headers, and a
+rewrite caught in progress left a file the child could not import at all. Each run
+now writes it into a directory of its own inside the sandbox, which the run
+removes when the tool returns.
+
 ### A session is stored only once a page proved the account
 `9f8ae0e` - `POST /api/sessions` no longer takes a caller's word that a session is
 authenticated. It fetches the URL the caller names, once with the session's material
