@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A reflected origin now has to survive a second question
+`PENDING` - the CORS check reads the same URL again with no `Origin` header. If
+the body is identical the record is `informational` with both hashes kept, because
+a public page reflecting any origin exposes nothing; if the body changes it is a
+finding. `https://t.co/` was the case that made the rule: it reflects any origin
+and serves the same public page either way. The pass also walks the corpus
+round-robin by program, so a partial pass is not one company's estate: 382 hosts
+across 50 programs, no finding.
+
 ### The `/.env` marker was too weak, four live false positives, and it is fixed
 `93b7472` - the exposure check counted any body containing an `=` as a dotenv
 file, so four single-page apps (`app.geneva-staging.com`, and `ads.`, `business.`

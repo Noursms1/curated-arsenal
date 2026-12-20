@@ -521,3 +521,25 @@ Also changed: the exposure check now stops reading paths after the first refused
 connection instead of spending five timeouts on a host that is not answering, and
 the request timeout is six seconds. The pacing went from about 7.7s a host to
 about 2.9s.
+
+### 2026-12-20 - the pass spreads across programs, and a reflected origin that was not a finding
+
+The corpus is now walked round-robin by program instead of in file order, so a
+partial pass is not one company's estate. Coverage: 382 hosts across 50 programs,
+1,146 records.
+
+- `exposed_file`: 316 clean, 66 unproven.
+- `cors_misconfiguration`: 298 clean, 83 unproven, 1 informational.
+- `missing_security_header`: 299 informational, 83 unproven.
+- No finding.
+
+**The one that looked like a finding.** `https://t.co/` (program `spacexsi`)
+answered with `Access-Control-Allow-Origin` set to the origin we sent. Reflection
+alone is not an exposure, so the check now asks the same URL again with no
+`Origin` header and compares the bodies. `t.co` answers identically - it is a
+public landing page - so the record is `informational`, with both hashes kept as
+the evidence. A response whose body changes when the origin is present is a
+finding, and that is what the new test holds.
+
+The rule this encodes: a reflected origin is only worth something if the body it
+would hand over is not already public. The second request is the control.

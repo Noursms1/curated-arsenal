@@ -135,7 +135,25 @@ def check_cors(url: str, get: Optional[Callable[..., Any]] = None,
                               "not exercised here, only the headers were read")
         return record
     if allow.strip() == origin:
-        record.update(verdict="finding", note="the response reflects the caller's origin")
+        # Reflection without credentials is only a finding if the body is not the
+        # same for everyone. Ask the same URL again with no Origin header: a
+        # public page answers identically, and a response that changes was
+        # built for the caller. Learned on t.co, which reflects any origin on a
+        # public landing page and would otherwise have been reported.
+        without = read(url, get=get, headers=headers)
+        same = (without["status"] == page["status"]
+                and sha256_of(without["body"]) == sha256_of(page["body"]))
+        record["evidence"]["without_origin"] = {
+            "status": without["status"], "sha256": sha256_of(without["body"]),
+            "same_as_with_origin": same,
+        }
+        if same:
+            record.update(verdict="informational",
+                          note="the response reflects any origin, but its body is identical without one - a public response")
+            record["inferred"] = "nothing to read that is not already public"
+            return record
+        record.update(verdict="finding",
+                      note="the response reflects the caller's origin and its body differs without one")
         record["inferred"] = ("a page on that origin could read this response; whether that matters "
                               "depends on what the body contains and whether it needs a session")
         return record

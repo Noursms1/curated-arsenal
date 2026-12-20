@@ -41,11 +41,13 @@ def test_a_reflected_origin_with_credentials_is_a_finding_and_says_what_was_not_
     assert "could read this response" in record["inferred"]
 
 
-def test_a_reflected_origin_without_credentials_is_still_a_finding_but_weaker():
+def test_a_reflected_origin_without_credentials_asks_a_second_question():
+    # Reflection alone is not a finding: the same URL is read again without the
+    # Origin header. Here the body is the same both times, so nothing is exposed.
     get = StubGet({"https://a.example/api": (200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN}, "{}")})
     record = exposure.check_cors("https://a.example/api", get=get)
-    assert record["verdict"] == "finding"
-    assert "whether that matters" in record["inferred"]
+    assert record["verdict"] == "informational"
+    assert record["evidence"]["without_origin"]["same_as_with_origin"] is True
 
 
 def test_no_allow_origin_header_is_clean():
@@ -164,3 +166,33 @@ def test_a_real_dotenv_file_is_still_an_exposure():
     record = exposure.check_exposure("https://a.example", get=StubGet(pages))
     assert record["verdict"] == "finding"
     assert record["hits"][0]["path"] == "/.env"
+
+
+def test_a_reflected_origin_on_a_public_response_is_informational_not_a_finding():
+    # t.co on 2026-12-20: reflects any origin, no credentials, same body without one.
+    page = (200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN}, "<html>t.co / X</html>")
+
+    class Same(StubGet):
+        def __call__(self, url, **kwargs):
+            self.calls.append((url, kwargs.get("headers") or {}))
+            return StubResponse(*page)
+
+    record = exposure.check_cors("https://t.co/", get=Same({}))
+    assert record["verdict"] == "informational"
+    assert record["evidence"]["without_origin"]["same_as_with_origin"] is True
+
+
+def test_a_reflected_origin_whose_body_changes_without_it_is_a_finding():
+    class Varies:
+        def __init__(self):
+            self.calls = []
+
+        def __call__(self, url, **kwargs):
+            self.calls.append((url, kwargs.get("headers") or {}))
+            if "Origin" in (kwargs.get("headers") or {}):
+                return StubResponse(200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN}, "private data for you")
+            return StubResponse(200, {}, "sign in")
+
+    record = exposure.check_cors("https://a.example/me", get=Varies())
+    assert record["verdict"] == "finding"
+    assert record["evidence"]["without_origin"]["same_as_with_origin"] is False
