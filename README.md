@@ -53,12 +53,9 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   with a green or red state that survives a reload
 - Every tool carries a verified status - `works`, `needs_credential`,
   `needs_network`, `broken` or `untested` - earned by running it against a local
-  target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). 100 run
-  cleanly, 46 need a network, 3 need a credential, 0 are broken, 1 cannot be
-  tested offline. 18 of the 73 canonical tools earn their status from a
-  `--self-test` rather than by doing the job they exist for, and
-  `docs/VERIFICATION.md` names them: the status is honest about what was
-  measured, and the document says which measurement it was
+  target (`scripts/verify_tools.py`, see `docs/VERIFICATION.md`). That status says
+  the tool starts and returns a report. It says nothing about whether the tool
+  detects anything, which is a different measurement and is in `docs/BENCHMARK.md`
 - A pre-scan compliance brief: selecting a program shows a short card of what
   its policy states about automated scanning, request rate, testing window,
   required identification (a User-Agent, a researcher alias), the classes of
@@ -92,6 +89,46 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   recorded and issues nothing, an approval creates a caller and shows its key
   once, and a caller can be moved between plans or suspended with effect on its
   next request (see `docs/ACCESS.md`)
+
+## State, from the artefacts
+
+Every number here is read from a file in this repository, not from memory.
+
+- **65 of 73 tools are green**: each fires on a control built to contain the
+  condition it looks for, and carries the wire pair that proves it
+  (`docs/TOOL-MATRIX.md`). 5 are `cannot_determine`, each with its reason named;
+  3 are unmeasured; **0 are broken**.
+- **69 of the 73 are reachable from the pipeline**: the what-to-test map, the
+  target-type planner or the surface planner routes to them. 1 is retired in
+  favour of the tool that does its job, 1 is a manual utility that takes no
+  target, and **2 are blocked** on a credential or a service the run does not
+  have, with the reason recorded rather than dropped (`docs/TOOL-WIRING.md`).
+- **The benchmark**, measured 2026-12-20 at `9578509` on dataset `controls-v2`:
+  **16 true positives, 0 false negatives, 9 true negatives, 1 false positive.**
+  Precision **0.941 over 17 samples**, recall **1.000 over 16 samples**, and
+  **1 error in 10 negatives** - which is a count, not a rate: the 95% upper bound
+  on the error rate from 10 samples is about 26%, and one negative per capability
+  estimates nothing about that capability (`docs/BENCHMARK.md`).
+- **`cannot_determine` is a verdict, not a gap.** It is what the run says when a
+  tool could not answer: no request was made, the target refused, a credential
+  was missing, or the check has no control. It is never folded into a clean
+  count, because a tool that cannot answer is not a tool that answered correctly.
+
+## Limits
+
+Two of these are weaknesses, not choices, and they are written here rather than
+left for a reader to discover:
+
+- **Isolation is weaker than it should be.** A tool runs under a timeout, in a
+  private working directory, with its arguments checked against a sandbox - but
+  on public hosting that is not the same as a container per run with no network
+  but the target's. A tool that is malicious, or one that is merely badly written,
+  is bounded in time and arguments, not in reach.
+- **The `attested` scope path records a claim, not permission.** When a caller
+  opts into it, the server writes down what they said about authorisation; it does
+  not verify it against the program. The response always names which scope path
+  was used, so the weaker one is visible in the record rather than indistinguishable
+  from `verified_hackerone`.
 
 ## Run it locally
 

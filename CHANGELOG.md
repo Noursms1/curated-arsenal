@@ -7,6 +7,24 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## v0.9.0 - 2026-12-20
+
+The first release. What it claims, and what it does not:
+
+- 73 canonical tools, 65 of them green against a control that carries the wire pair, 0 broken, 5
+  `cannot_determine` with the reason named, 3 unmeasured.
+- 69 reachable from the pipeline, 1 retired, 1 manual by design, 2 blocked on a credential or a
+  service with the reason recorded.
+- A benchmark measured on 2026-12-20 at `9578509`: 16 true positives, 0 false negatives, 9 true
+  negatives, 1 false positive; precision 0.941 over 17 samples, recall 1.000 over 16.
+- Five principles at the top of the README, each with a test that can fail, and CI runs the suite on
+  every push.
+
+It does **not** claim a submitted finding: the hunt has produced clean, proven negatives and named
+unknowns, not a candidate with an exploitation exchange. It does not claim strong isolation, and the
+`attested` scope path records a claim rather than verifying permission; both are in the README under
+Limits.
+
 ## 2026-12-20
 
 ### The benchmark's six false positives were one tool defect and five control defects
