@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Out-of-scope classes are written down with the quote that excludes them
+`3d67dcb` - `docs/SCOPE-CALLS.md`. A class ruled out once is not rediscovered and
+submitted later by a different run. Each entry carries the program's own words, the
+observation that led to the call and what would change the verdict. First entries are
+Superhuman's: a host that resolves without a CDN or WAF in front of it (information
+disclosure with no working exploit, and a non-production environment), and the unfurl
+fetcher `POST /api/oembedResolve`, which the policy excludes by name. The GET sibling of
+that endpoint is recorded as closed too, with the note that testing it would need an
+instruction naming it.
+
 ### The entry boundary has one definition, and a mapping bug stays visible
 `b71f681` - Stage 1 of `docs/PIPELINE-SPEC.md`. `engine/entry.py` decides what a row is
 and nothing else: a missing or unrecognised kind becomes `not_result`, a row that is not
