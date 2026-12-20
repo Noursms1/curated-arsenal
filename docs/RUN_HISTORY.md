@@ -272,3 +272,45 @@ clicked the first time and the flow jumped to Google's account chooser; nothing
 was authorised there and the flow was abandoned and restarted through the email
 form. A signup that must use a specific address has to avoid that button, and the
 run record says so.
+
+## Run record: lyst, the two-account check on the account surface, clean
+
+Recorded 2026-12-20. Second pass on lyst, with the object question answered the
+only way lyst's own product allows: the account has no id-addressed private
+object. Its wishlist is empty after a save through the feed's heart, `/alerts/`
+is empty, there are no orders, and the account pages carry no name field or other
+free text we could mark. What the account does own is the account page itself,
+which is session-scoped and private, so that is the object the class asked for.
+
+Account B was created for it: `nsmsos123+lyst2+hackerone@gmail.com`, which still
+ends with the string lyst's policy requires before the @, signed in from a
+browser configuration that saves nothing. Its session was proven the same way as
+A's: `/account/` answers 200 with B's own address in the page.
+
+The three answers, same URL `https://www.lyst.com/account/`, marker =
+A's address:
+
+| caller | status | bytes | marker present |
+| --- | --- | --- | --- |
+| account A (owner) | 200 | 114,395 | yes |
+| account B (second) | 200 | 65,508 | no - it carries B's own address |
+| anonymous | 403 | 6,311 | no |
+
+Verdict: clean. A 200 for the second account is not a divergence when the marker
+is absent, and the class reads it that way by construction - the divergence test
+is the marker, not the status. Recorded through `engine.verification`: claim
+`observed`, evidence three responses with their sha256, proven "the owner sees
+the object" and "the second account does not", unproven "whether another endpoint
+exposes the same object", and the acceptance test that would settle it.
+
+The marked-data class refused for lyst, and the refusal is the honest result: a
+marker was never placed because lyst gives an account no free-text field to place
+one in. A sweep with no placement proves nothing, so the class said so instead of
+sweeping.
+
+What this run does not establish: lyst has more surfaces than the account page -
+`/account/wishlist/`, `/account/orders/`, `/account/follows/`, `/alerts/` - and
+each was empty for both accounts at the time, so the class could not be asked of
+them. A second pass with a populated wishlist and an alert would ask the same
+three questions of two more objects, which is the "two objects with two ids" rule
+and is not yet done here.

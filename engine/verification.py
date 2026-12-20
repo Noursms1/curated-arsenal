@@ -212,8 +212,13 @@ def from_authorization(result: Dict[str, Any]) -> Dict[str, Any]:
             ),
         )
     if state == "clean":
+        # A 200 for the second account is not a finding when the marker is absent:
+        # the sentence has to say which of the two facts it rests on.
         return record(
-            statement="The object is scoped to its owner: %s" % statuses,
+            statement=(
+                "The object is scoped to its owner: the owner's response carries the "
+                "marker and the second account's does not (%s)" % statuses
+            ),
             claim="observed",
             evidence=[
                 {"kind": "response", "location": "run:%s" % p.get("probe"), "sha256": _hash_text(p.get("body") or "")}
