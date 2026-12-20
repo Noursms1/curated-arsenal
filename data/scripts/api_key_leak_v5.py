@@ -73,21 +73,44 @@ def mask_key(key):
         return "*" * len(key)
     return f"{key[:4]}{'*' * (len(key) - 8)}{key[-4:]}"
 
+def _engine_secrets():
+    """The repository's own detector: provider shapes plus entropy.
+
+    A local pattern list cannot keep up with what a credential looks like, and
+    the generic `[A-Za-z0-9]{20,}` entry matched any long identifier, so the
+    tool reported variables and missed GitHub, Stripe, JWT and PEM values. The
+    engine module is the one place those shapes are defined.
+    """
+    import sys as _sys
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if root not in _sys.path:
+        _sys.path.insert(0, root)
+    from engine import secrets as _secrets
+    return _secrets
+
+
 def scan_file_for_keys(filepath):
     findings = []
     try:
         with open(filepath, "r", encoding="utf-8") as f:
-            for lineno, line in enumerate(f, 1):
-                for pattern in KEY_PATTERNS:
-                    for match in pattern.finditer(line):
-                        raw = match.group(0)
-                        masked = mask_key(raw)
-                        findings.append({
-                            "type": "file",
-                            "path": filepath,
-                            "line": lineno,
-                            "match": masked,
-                        })
+            text = f.read()
+        engine = _engine_secrets()
+        seen = set()
+        for hit in engine.scan_text(text, path=filepath):
+            key = (hit.get("line"), hit.get("shape"))
+            if key in seen:
+                # One value, one finding: the old scan reported the same AWS key
+                # twice on the same line.
+                continue
+            seen.add(key)
+            findings.append({
+                "type": "file",
+                "path": filepath,
+                "line": hit.get("line"),
+                "kind": hit.get("shape"),
+                "entropy": hit.get("entropy"),
+                "match": hit.get("value_redacted"),
+            })
     except (UnicodeDecodeError, OSError) as e:
         record_error()
         # Non‑critical: skip unreadable files
@@ -181,6 +204,10 @@ def main():
     parser.add_argument("target", nargs="?", help="Path to directory or repository to scan.")
     parser.add_argument("--github-token", help="GitHub token for secret scanning API (optional).")
     parser.add_argument("--self-test", action="store_true", help="Run internal self‑tests and exit.")
+    parser.add_argument("--env", action="store_true",
+                        help="Also scan this process's environment variables. Off by default: a "
+                             "scan of a clean directory must report nothing, and the environment "
+                             "is not the target.")
     args = parser.parse_args()
 
     if args.self_test:
@@ -210,8 +237,9 @@ def main():
     else:
         parser.error(f"Target '{args.target}' is not a valid file or directory.")
 
-    # 2. Scan environment variables
-    overall_findings.extend(scan_env_vars())
+    # 2. Scan environment variables, only when asked
+    if args.env:
+        overall_findings.extend(scan_env_vars())
 
     # 3. Optional GitHub secret scanning
     if args.github_token:

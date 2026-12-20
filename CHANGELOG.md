@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The secrets family closes: 3 of 4 green, one blocked on a token
+`PENDING` - `data/scripts/api_key_leak_v5.py`, `scripts/secrets_fixture_control.py`,
+`tests/test_secrets_family_control.py`, `docs/TOOL-MATRIX.md`. The file scanner now runs the engine
+detector (provider shapes plus entropy) instead of its own pattern list, which had no GitHub, Stripe,
+JWT or PEM entry and a generic `[A-Za-z0-9]{20,}` that matched any long identifier. Two-sided control:
+**7 findings on the planted fixture covering all seven shapes, 0 on the clean fixture.** Its
+environment scan is behind `--env`; before, a clean directory produced four findings about the
+scanning process itself. `hardcoded_keys` finds the crypto key and nothing on the clean fixture;
+`leak_monitor_v2` finds the known-breached password and reports 0 for a random one from the same two
+answering sources. `github_secret_scanner_search_org_repos_f` reports `not_checked` with the reason -
+our token cannot read the org, 9 requests failed - so it is `cannot_determine`, not green.
+
 ### One visible line per run
 `PENDING` - `engine/runtrace.py`, `tests/test_runtrace.py`. Every run writes one line in the same
 shape - timestamp, target, program, source, then the count of questions by verdict - so a deployment

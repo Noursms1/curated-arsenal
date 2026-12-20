@@ -26,7 +26,7 @@ before it runs rather than finding out in production.
 | recon_web | 5 | 0 | 0 | 0 |
 | tls_crypto | 5 | 0 | 0 | 0 |
 | osint | 4 | 0 | 0 | 0 |
-| secrets | 4 | 0 | 0 | 0 |
+| secrets | 4 | 3 | 1 | 3 |
 | cloud | 3 | 0 | 0 | 0 |
 | access_control | 2 | 2 | 2 | 2 |
 | encoding | 2 | 2 | 2 | 2 |
@@ -99,10 +99,10 @@ before it runs rather than finding out in production.
 | `rest_api_fuzzer_endpoint_discovery_metho` | recon_web | none | no control yet | not read yet | Discovers REST endpoints and probes their methods. It needs network access. Verified: star | **unmeasured** |
 | `wprecon` | recon_web | none | no control yet | not read yet | Looks for WordPress paths, plugins, themes and version disclosure. It needs network access | **unmeasured** |
 | `open_redirect_advanced_30_bypass_payload` | redirect | yes | ok, 1 finding(s), 1 with a pair | not read yet | Tests a URL for open redirect with 30 bypass payloads and OAuth chaining. It needs network | **green** |
-| `api_key_leak_v5` | secrets | none | no control yet | not read yet | Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs an API key | **unmeasured** |
-| `github_secret_scanner_search_org_repos_f` | secrets | none | no control yet | not read yet | Uses GitHub code search to look for secrets in an organisation's repos. It needs network a | **unmeasured** |
-| `hardcoded_keys` | secrets | none | no control yet | not read yet | Hardcoded Keys. It needs an API key and needs network access. Verified: starts and runs ag | **unmeasured** |
-| `leak_monitor_v2` | secrets | none | no control yet | not read yet | Checks a password, email or hash against public breach APIs. It needs network access. Veri | **unmeasured** |
+| `api_key_leak_v5` | secrets | `secrets_fixture` | planted 7/7 shapes, clean 0 | read | File and directory scanner. Now runs the engine detector (provider shapes plus entropy) instead of a local pattern list that had no GitHub, Stripe, JWT or PEM entry and a generic `[A-Za-z0-9]{20,}` that matched any long identifier. Two-sided control: 7 findings on the planted fixture covering all seven shapes, **0 on the clean fixture**. The environment scan is behind `--env`; before it, a clean directory produced four findings about the scanning process itself | **green** |
+| `github_secret_scanner_search_org_repos_f` | secrets | `secrets_fixture` (no positive control yet) | blocked: token cannot read the org | read | Org code search. Against `Noursms1`: 1 request failed, 0 repositories read; against a public repo: 9 requests failed, 0 read. It reports `not_checked` with the reason rather than "0 secrets", which is the right failure shape - but no positive control is possible until a token with code-search scope exists | **cannot_determine** |
+| `hardcoded_keys` | secrets | `secrets_fixture` | planted 1 (crypto key), clean 0 | read | Cryptographic keys only, which is its name. Planted fixture: 1 `base64_key` finding on the PEM block; clean fixture: 0. It does not claim to find API tokens, so its narrow coverage is the documented role, not a miss | **green** |
+| `leak_monitor_v2` | secrets | known-breached password vs random password | breached 1, random 0, both from 2 answering sources | read | Breach lookup. Two-sided control: the password `password` returns 1 finding from 2 sources, a random password returns 0 from the same 2 sources, so the silence is from a source that answered. Email lookups need HIBP/LeakCheck keys we do not hold and it says so (`no source answered (not configured)`) instead of reporting clean | **green** |
 | `sql_injection_error_based_time_based_boo` | sqli | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends SQL injection payloads and looks for error, boolean and time based signals. It needs | **green** |
 | `cloud_metadata_ssrf_tester_aws_gcp_azure` | ssrf | none | ok, 3 finding(s), request recorded | read: probes the metadata paths directly; the control now answers them the way a metadata service does | Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network acce | **green** |
 | `ssrf_fetch_probe` | ssrf | yes | ok, 1 finding(s), 1 with a pair | read: fetches a supplied URL and compares the body; fires on the control | Asks whether a URL parameter makes the server fetch an address it was not given. One GET p | **green** |
