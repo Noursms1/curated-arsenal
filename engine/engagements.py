@@ -323,6 +323,25 @@ class EngagementStore:
         os.makedirs(self.directory, exist_ok=True)
         return self.directory
 
+    def record(self, program: str) -> Optional[Dict[str, Any]]:
+        """The engagement as it was written, including fields the model drops.
+
+        The record carries more than the scope - the automation posture, the
+        rate and the headers the program requires - and the policy gate needs
+        the posture when no live policy text was fetched. Reading the file is
+        the only way to see it, so it is read here rather than guessed.
+        """
+        try:
+            path = self.path_for(normalise_program(program))
+        except EngagementError:
+            return None
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                raw = json.load(handle)
+        except (OSError, ValueError):
+            return None
+        return raw if isinstance(raw, dict) else None
+
     def get(self, program: str) -> Optional[Engagement]:
         try:
             path = self.path_for(program)

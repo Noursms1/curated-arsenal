@@ -126,7 +126,10 @@ def test_with_no_program_nothing_is_runnable(client, auth):
 
 
 def test_an_in_scope_target_is_offered_and_ticked(client, auth):
-    result = suggestions(client, auth, target=SCOPE_HOST, program="test-program")
+    # The fixture program's posture is a recorded reading, not a live policy, so
+    # the caller consents to standing on it: that is what attested means here.
+    result = suggestions(client, auth, target=SCOPE_HOST, program="test-program",
+                         allow_attested=True)
     assert result["runnable_count"] > 0
     for item in result["candidates"]:
         assert item["runnable"] is True
@@ -193,17 +196,21 @@ def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(
         "rate_limit_per_minute": 1,
         "assets": [{"type": "exact", "value": SCOPE_HOST}],
         "out_of_scope": [],
+        "automation": {"state": "allowed",
+                       "quote": "Automated scanning of the in-scope assets is permitted.",
+                       "section": "Testing rules"},
     }
     with open(os.path.join(engagements_dir, "test-program.json"), "w", encoding="utf-8") as handle:
         json.dump(record, handle)
 
     for _ in range(3):
-        result = suggestions(client, auth, target=SCOPE_HOST, program="test-program")
+        result = suggestions(client, auth, target=SCOPE_HOST, program="test-program",
+                             allow_attested=True)
         assert result["runnable_count"] > 0
 
     run = client.post(
         "/api/run_tool/http_methods_tester",
-        json={"args": [SCOPE_HOST], "program": "test-program"},
+        json={"args": [SCOPE_HOST], "program": "test-program", "allow_attested": True},
         headers=auth,
     )
     assert run.status_code != 429, run.get_json()
@@ -213,7 +220,8 @@ def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(
 
 def test_a_row_the_panel_offers_is_a_row_the_gate_accepts(client, auth):
     """The invariant the panel rests on: runnable means the run is not refused."""
-    result = suggestions(client, auth, target=SCOPE_HOST, program="test-program")
+    result = suggestions(client, auth, target=SCOPE_HOST, program="test-program",
+                         allow_attested=True)
     offered = [item for item in result["candidates"] if item["runnable"]][:2]
     assert offered
     for item in offered:

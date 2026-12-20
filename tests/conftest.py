@@ -33,6 +33,14 @@ def engagement_record(program=PROGRAM, rate=50):
             {"type": "cidr", "value": "192.0.2.0/24"},
         ],
         "out_of_scope": [{"type": "exact", "value": "blocked.%s" % WILDCARD_ZONE}],
+        # The program's own posture on automated tools, as an engagement records
+        # it. Without it the policy gate has nothing to read and refuses, which
+        # is the correct behaviour and would make every fixture run refused.
+        "automation": {
+            "state": "allowed",
+            "quote": "Automated scanning of the in-scope assets is permitted.",
+            "section": "Testing rules",
+        },
     }
 
 

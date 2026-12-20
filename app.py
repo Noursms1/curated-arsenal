@@ -1232,6 +1232,7 @@ def _suggestion_verdict(
     cache: Dict[Any, Dict[str, Any]],
     store_asset: Optional[Dict[str, Any]] = None,
     tool_id: Optional[str] = None,
+    policy: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """What api_run_tool would do with this argv, without doing it.
 
@@ -1316,21 +1317,72 @@ def _suggestion_verdict(
         except ScopeError as exc:
             verdict = {"runnable": False, "reason": str(exc)}
             break
+    if verdict.get("runnable") and policy is not None:
+        # A target in scope is half the gate. The other half is the program's own
+        # rule about automated tools, and it is applied here so the panel cannot
+        # offer a run the gate would refuse - including the case where the scope
+        # came from a stored engagement and the policy could not be read at all.
+        if policy.get("status") != "allowed":
+            verdict = {
+                "runnable": False,
+                "reason": policy.get("message")
+                or "This program's rule about automated tools could not be read, so no "
+                   "tool is offered.",
+            }
     cache[key] = verdict
     return verdict
 
 
-def _program_policy(scope: Any, allow_attested: bool = False) -> Optional[Dict[str, Any]]:
-    """The program's own verdict on automated tools, in its own words."""
+def _program_policy(scope: Any, allow_attested: bool = False,
+                    handle: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The program's own verdict on automated tools, in its own words.
+
+    Read even when the scope came from a stored engagement rather than from
+    HackerOne: the scope says where a run may go, this says whether this program
+    allows the run at all. With no policy text and no profile the verdict is
+    "unknown", which refuses rather than permits.
+    """
     from engine import program_rules
 
-    if scope is None:
+    handle = handle or getattr(scope, "program", None)
+    if scope is None and not handle:
         return None
-    handle = getattr(scope, "program", None)
+    policy_text = getattr(scope, "policy", None) if scope is not None else None
+    if scope is not None and not str(policy_text or "").strip():
+        # A policy was fetched and came back empty. That is a read that produced
+        # nothing, which is a known failure rather than a program with no rules,
+        # so it refuses here instead of falling through to a recorded posture.
+        return {
+            "status": "unknown",
+            "message": "This program's policy could not be checked: it was fetched and came "
+            "back empty, so whether an automated tool is allowed cannot be read. Nothing is "
+            "offered on a guess.",
+            "sentence": None,
+            "requirement": None,
+            "decided_by": "rules",
+            "profile": None,
+            "profile_state": None,
+            "posture_current": False,
+            "attestation_note": None,
+            "attested": False,
+        }
+    # With no live policy text, a stored engagement may still carry the posture
+    # this program was read with, and a profile the same. What it may not do is
+    # turn a silence into a permission: with neither, the verdict is unknown.
+    profile = None
+    if policy_text is None and handle:
+        try:
+            record = engagements().record(handle)
+        except Exception:  # noqa: BLE001 - an unreadable store is not a permission
+            record = None
+        automation = (record or {}).get("automation")
+        if isinstance(automation, dict) and automation.get("state"):
+            profile = {"handle": handle, "automation": automation}
     verdict = program_rules.check(
-        getattr(scope, "policy", None),
-        getattr(scope, "instructions", None),
+        policy_text,
+        getattr(scope, "instructions", None) if scope is not None else None,
         program_rules.CLASS_AUTOMATED,
+        profile=profile,
         handle=handle,
         allow_attested=allow_attested,
     )
@@ -1416,6 +1468,10 @@ def api_tool_suggestions():
     from engine.hackerone_api import unmatchable_asset_for
 
     store_asset = unmatchable_asset_for(scope, target) if scope is not None else {}
+    # The policy is a separate gate from the scope, and it is read even when the
+    # scope came from a stored engagement. An unreadable policy is not a reason
+    # to allow: it refuses, unless the caller accepted a recorded posture.
+    policy_verdict = _program_policy(scope, allow_attested, program)
     plan = scan_planner.suggest_tools(
         target, registry().public_tools(), asset_types, store_asset=store_asset
     )
@@ -1435,6 +1491,7 @@ def api_tool_suggestions():
             cache,
             store_asset,
             tool.get("id"),
+            policy_verdict,
         )
         candidates.append(
             {
@@ -1454,7 +1511,7 @@ def api_tool_suggestions():
             "detected_type": plan["detected_type"],
             "program": program or None,
             "scope_source": scope_note,
-            "policy": _program_policy(scope, allow_attested),
+            "policy": policy_verdict,
             "notes": plan["notes"],
             "candidates": candidates,
             "runnable_count": sum(1 for item in candidates if item["runnable"]),

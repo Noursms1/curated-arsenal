@@ -70,7 +70,8 @@ def test_exact_asset_matches_only_that_host(store):
     assert authorization.program == PROGRAM
     assert authorization.scope_entry == SCOPE_HOST
     assert authorization.scope_entry_type == "exact"
-    assert authorization.source == "manual"
+    assert authorization.source == "engagement"
+    assert authorization.source_detail == "manual"
     # A parent domain entry must not authorise a subdomain.
     with pytest.raises(ScopeDenied) as denied:
         store.authorize(PROGRAM, "api.%s" % SCOPE_HOST)
