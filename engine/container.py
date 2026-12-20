@@ -107,35 +107,57 @@ def split(rows: Iterable[Any]) -> Dict[str, List[Dict[str, Any]]]:
 
 
 # ------------------------------------------------------------------ the pair
-def normalise_url(url: str) -> str:
-    """A URL reduced to what identifies the endpoint: no query order, no trailing slash."""
+# A path segment that is an identifier rather than a word. Twenty objects of one
+# collection are one endpoint; the id in the path is the data, not the shape.
+_ID_SEGMENT = re.compile(
+    r"^(?:\d+"                                            # 1, 42, 90125
+    r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"  # uuid
+    r"|[0-9a-fA-F]{8,}"                                    # long hex, a digest
+    r"|[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{11,})$"              # a long token with a digit
+)
+
+
+def template_url(url: str) -> str:
+    """A URL reduced to the shape of the endpoint: no query, no trailing slash, no id.
+
+    `/api/v1/orders/4711` and `/api/v1/orders/4712` are one endpoint, so they are
+    one pair. The concrete id, the account and the observed value are evidence and
+    live in the pair and its replays, never in the identity.
+    """
     from urllib.parse import urlsplit, urlunsplit
 
     parts = urlsplit(str(url or "").strip())
     path = parts.path.rstrip("/") or "/"
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, "", ""))
+    segments = ["{id}" if _ID_SEGMENT.match(segment) else segment
+                for segment in path.split("/")]
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), "/".join(segments), "", ""))
+
+
+def normalise_url(url: str) -> str:
+    """The endpoint a URL names, with its ids templated."""
+    return template_url(url)
 
 
 def finding_fingerprint(row: Dict[str, Any]) -> str:
     """What makes two rows the same finding, for pair identity.
 
-    Method, the endpoint, and the field the assertion reads. Not the observed
-    value: an IDOR that exposes a different user on the same endpoint is the same
-    vulnerability, and folding the value in would give it a new identity the
-    moment the data changed. Not a timestamp or a row index either - both move
-    without the finding changing. The adapter's own `fingerprint` is kept for
-    display and comparison, not for identity, because it may carry a position.
+    The class, the method and the templated endpoint. Not the account and not the
+    observed value: an IDOR that exposes a different user is the same
+    vulnerability, and folding either in would open a second pair for one finding -
+    which also breaks the acceptance test, since two accounts are how an IDOR is
+    proved. Not a timestamp or a row index either; both move without the finding
+    changing. The adapter's own `fingerprint` is kept for display and comparison,
+    not for identity, because it may carry a position.
     """
     import hashlib
 
+    klass = str((row or {}).get("finding_kind") or (row or {}).get("assertion_kind")
+                or (row or {}).get("kind_class") or "").strip().lower()
     method = str((row or {}).get("method") or (row or {}).get("http_method") or "").strip().upper()
-    url = normalise_url((row or {}).get("url") or (row or {}).get("request_url") or
-                        (row or {}).get("endpoint") or "")
-    field = str((row or {}).get("assertion_field") or (row or {}).get("assertion")
-                or (row or {}).get("kind_field") or "").strip()
-    param = str((row or {}).get("param") or (row or {}).get("parameter") or "").strip()
-    basis = "|".join([method, url, field, param])
-    if not any((method, url, field, param)):
+    url = template_url((row or {}).get("url") or (row or {}).get("request_url") or
+                       (row or {}).get("endpoint") or "")
+    basis = "|".join([klass, method, url])
+    if not any((klass, method, url)):
         # Nothing request-shaped to identify it by: fall back to the adapter's
         # fingerprint, which is what a local tool with no HTTP exchange has.
         basis = "local|" + str((row or {}).get("fingerprint") or

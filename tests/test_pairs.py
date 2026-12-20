@@ -92,6 +92,16 @@ def test_a_finding_with_no_exchange_at_all_is_judged_as_before():
     assert [item["title"] for item in kept] == [row["title"]]
 
 
+def test_two_classes_on_one_endpoint_do_not_share_a_pair():
+    base = {"method": "GET", "url": "https://app.example.test/search", "param": "q",
+            "assertion_field": "status_code"}
+    xss = dict(base, finding_kind="reflected_xss")
+    sqli = dict(base, finding_kind="sql_injection")
+    assert container.pair_id("scan_1", xss) != container.pair_id("scan_1", sqli)
+    # The same class on the same endpoint is the same pair, whatever the data said.
+    assert container.pair_id("scan_1", xss) == container.pair_id("scan_2", dict(xss))
+
+
 def test_a_capped_excerpt_is_labelled_rather_than_passed_off_as_raw():
     long_response = "HTTP/1.1 200 OK\r\n" + ("X" * container.EXCERPT_CAP)
     row = _cors_row()

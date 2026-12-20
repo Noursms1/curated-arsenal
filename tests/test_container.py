@@ -97,10 +97,24 @@ def test_the_same_finding_keeps_its_pair_id_across_runs():
     assert container.pair_id("scan_a", first) == container.pair_id("scan_b", second)
 
 
-def test_two_findings_in_one_scan_have_different_pair_ids():
-    a = {"method": "GET", "url": "https://app.example.test/users/1", "assertion_field": "body"}
-    b = {"method": "GET", "url": "https://app.example.test/users/2", "assertion_field": "body"}
-    assert container.pair_id("scan_a", a) != container.pair_id("scan_a", b)
+def test_two_endpoints_of_one_shape_are_one_pair_and_two_shapes_are_two():
+    """The id in the path is the data; the shape of the endpoint is the identity."""
+    one = {"finding_kind": "brute_force_idor", "method": "GET",
+           "url": "https://app.example.test/api/v1/orders/4711"}
+    two = {"finding_kind": "brute_force_idor", "method": "GET",
+           "url": "https://app.example.test/api/v1/orders/4712"}
+    other = {"finding_kind": "brute_force_idor", "method": "GET",
+             "url": "https://app.example.test/api/v1/invoices/4711"}
+    assert container.pair_id("scan_a", one) == container.pair_id("scan_a", two)
+    assert container.pair_id("scan_a", one) != container.pair_id("scan_a", other)
+    assert container.template_url(one["url"]) == "https://app.example.test/api/v1/orders/{id}"
+
+
+def test_two_classes_on_one_endpoint_are_two_pairs():
+    idor = {"finding_kind": "brute_force_idor", "method": "GET",
+            "url": "https://app.example.test/api/v1/orders/4711"}
+    xss = dict(idor, finding_kind="reflected_xss")
+    assert container.pair_id("scan_a", idor) != container.pair_id("scan_a", xss)
 
 
 def test_a_second_run_appends_a_replay_rather_than_opening_a_new_pair():
