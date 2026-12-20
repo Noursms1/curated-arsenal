@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The anti-patterns, as rules the code enforces
-`PENDING` - `docs/ANTI-PATTERNS.md` records the cases that produced the rules: the
+`75f5566` - `docs/ANTI-PATTERNS.md` records the cases that produced the rules: the
 `/.env` marker any `=` satisfied, the `/.svn` marker page markup satisfied, `x.com`
 varying on its own, the reflected origin with nothing behind it, and Hudson Rock's
 Cavalier reporting 24,037 "compromised records" for `moe.gov.eg` with zero verified
