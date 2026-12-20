@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### auth_jwt: 2 of 5 green
+`PENDING` - `docs/TOOL-MATRIX.md`. `jwt_decoder` verifies a token we signed with a known secret and
+reports `true` for the right secret and `false` for a wrong one; `jwt_forge` recovers that secret from a
+wordlist and says "none of the three weaknesses" when the list misses it. Both sides of each. Worth
+recording: the decoder takes its secret as a positional argument, not a flag - my first call used
+`--secret`, the tool ignored it and answered `false`, and I nearly wrote down a defect in a tool that
+was right. The third time this week the control was wrong and the tool was not.
+
 ### osint: one green, and a username finder that invents people
 `PENDING` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`.
 `ip_geolocation_lookup` answers for `8.8.8.8` and refuses a string that is not an IP with the reason,

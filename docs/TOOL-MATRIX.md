@@ -21,7 +21,7 @@ before it runs rather than finding out in production.
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 5 | 5 | 6 |
 | network | 6 | 6 | 6 | 6 |
-| auth_jwt | 5 | 0 | 1 | 5 |
+| auth_jwt | 5 | 2 | 2 | 3 |
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 5 | 5 | 5 |
 | tls_crypto | 5 | 5 | 5 | 5 |
@@ -44,8 +44,8 @@ before it runs rather than finding out in production.
 | `access_control` | access_control | none | ok, 2 finding(s), request recorded | read: both sources were hard-coded, so it had no control; now overridable and fires on a control that answers like Etherscan and like the blacklist | Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an | **green** |
 | `idor_test` | access_control | yes | ok, 2 finding(s), 2 with a pair | read: walks object ids and keeps a pair per finding | Walks object ids under an API base URL and reports ones that return other users' data. It | **green** |
 | `csrf_tester_token_presence_token_validat` | auth_jwt | none | no control yet | read, fixed: compared status **and** full body against a single baseline, so a per-response nonce read as "no CSRF"; a two-request noise floor now reports "could not be evaluated" instead (`94aa93e`) | Checks for CSRF tokens and whether the server validates them. It needs network access. Ver | **unmeasured** |
-| `jwt_decoder` | auth_jwt | none | no control yet | read only: offline decode, needs a fixture not a server | Decodes a JWT header and payload, and checks an HS256 signature when a secret is given. It | **unmeasured** |
-| `jwt_forge` | auth_jwt | none | no control yet | read, one defect fixed (`0379a46`): an unreadable wordlist read as "no weak secret"; now `not_checked` with the reason | Re-signs and forges JWTs to test signature checking, with a wordlist mode. It needs networ | **unmeasured** |
+| `jwt_decoder` | auth_jwt | a token we signed with a known secret, read with the right secret and with a wrong one | `signature_valid: true` / `false`, header and payload decoded both times | read: both sides. The secret is a positional argument, not a flag - my first call used `--secret`, the tool ignored it and answered `false`, and I nearly recorded a defect in a tool that was right | **green** |
+| `jwt_forge` | auth_jwt | the same token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs "none of the three weaknesses" | read: recovers the secret from the list and says nothing when the list misses it | **green** |
 | `jwt_tester` | auth_jwt | none | no control yet | read, two defects fixed (`3bc7232`): `public_bytes` got a decoder for encoding/format, so the HS256-with-public-key branch raised on every token and a bare `except Exception: pass` reported a clean negative; PyJWT also refuses an asymmetric key as an HMAC secret, now reported as `skipped` | Tests a JWT for weak signing and algorithm confusion. It needs network access. Verified: s | **unmeasured** |
 | `oauth_2_0_misconfig_tester_redirect_uri` | auth_jwt | yes | error, 0 finding(s), 0 with a pair | **works - the interface is wrong, not the tool**: takes `-e/-c/-r`, so every caller passes a positional URL and it exits at its argument check; called correctly it raises a correct high finding | Tests an OAuth flow's redirect_uri handling. It needs network access. Verified: starts and | **no proof** |
 | `erc20_allowance_checker` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network a | **unmeasured** |
