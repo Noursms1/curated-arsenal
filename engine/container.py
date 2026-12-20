@@ -33,6 +33,8 @@ import base64
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
+from engine import entry
+
 KINDS = ("finding", "not_result", "no_target", "diagnostic")
 DEFAULT_KIND = "not_result"
 PAIR_STATES = ("unverified", "verified", "failed")
@@ -56,15 +58,19 @@ def normalise_kind(value: Any) -> str:
 
 
 def normalise_row(row: Any, index: int = 0) -> Dict[str, Any]:
-    """One row, with its kind decided at the boundary and nothing else changed."""
+    """One row, with its kind decided at the boundary and nothing else changed.
+
+    The kind is decided by `engine.entry`, so the rule lives in one place: a row whose
+    kind is missing or unrecognised is a `not_result`, and an unrecognised kind is kept
+    under `kind_original` so an adapter's mapping bug stays visible.
+    """
     if not isinstance(row, dict):
         return {
             "kind": "diagnostic",
             "diagnostic": str(row)[:2000],
             "row_index": index,
         }
-    out = dict(row)
-    out["kind"] = normalise_kind(row.get("kind"))
+    out = entry.normalize_row(row)
     out["row_index"] = index
     return out
 

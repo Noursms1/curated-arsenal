@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The entry boundary has one definition, and a mapping bug stays visible
+`PENDING` - Stage 1 of `docs/PIPELINE-SPEC.md`. `engine/entry.py` decides what a row is
+and nothing else: a missing or unrecognised kind becomes `not_result`, a row that is not
+a dict becomes a `not_result` with its text kept as a summary, and a kind that was present
+but unrecognised is kept under `kind_original` before it is replaced. The container's own
+row normaliser now delegates to it, so there is one rule rather than two.
+
+The reason `kind_original` exists: an adapter that invents a kind used to be silently
+corrected, and the mistake was invisible. It now survives to the diagnostic a reader
+sees.
+
+`docs/DEPLOY.md` also records, for whoever drives the Vercel UI next, that its controls on
+this account need a DOM click rather than an accessibility-ref click, that token creation
+is gated behind an authenticator code with no email or SMS alternative, and that the
+tokens page threw "Something went wrong" once and needed a reload.
+
 ### The re-issue is the pair and the first replay, in two requests
 `3c09ad7` - a tool that keeps no bytes of its own exchange cannot hand the container a
 pair, so the engine makes one: `engine/validation.py` re-issues the recorded request once

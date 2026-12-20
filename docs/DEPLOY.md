@@ -69,3 +69,21 @@ before this path can be used.
   click and opens no confirmation, which is a flow gated behind a fresh
   authentication. Not forced: disconnecting is the destructive half, and the
   reconnect half is the control that was not working.
+
+## Note for whoever drives the Vercel UI next
+
+On this account the controls do not respond to a plain accessibility-ref click. The
+Disconnect button, the per-row deployment menus and the plain click on "Create Token"
+all reported `clicked: true` and did nothing. What worked, every time, was a DOM click
+on the element found by its text:
+
+```
+[...document.querySelectorAll("button")].filter(b => /create token/i.test(b.textContent))[0].click()
+```
+
+The same was true of the scope and project comboboxes: they open and their options
+select through ref clicks, but the plain click on the closed combobox did nothing. Two
+more things worth knowing: the Create Token form is gated behind a 2FA code
+("Verify Your Identity", authenticator app, with only "Use a recovery code" as an
+alternative - no email or SMS route), and the tokens page itself threw
+"Something went wrong" once and needed a reload.
