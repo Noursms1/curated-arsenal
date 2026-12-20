@@ -387,7 +387,7 @@ class _Handler(BaseHTTPRequestHandler):
             # tool that reports the same issues here is reporting noise.
             values = parse_qs(query)
             token = (values.get("csrf_token") or [""])[0]
-            good = token == self.server.csrf_token
+            good = token == getattr(self.server, "csrf_token", "control-token")
             payload = ("<html><body>accepted</body></html>" if good
                        else "<html><body>rejected</body></html>").encode("utf-8")
             self.send_response(200 if good else 403)

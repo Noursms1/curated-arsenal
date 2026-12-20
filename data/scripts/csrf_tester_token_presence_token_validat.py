@@ -76,7 +76,9 @@ def rate_limited_post(session, url, data=None, json_data=None, **kwargs):
             resp = session.post(url, data=data, timeout=REQUEST_TIMEOUT,
                                 headers={**_session_headers(), 'User-Agent': USER_AGENT},
                                 **kwargs)
-        resp.raise_for_status()
+        # A 4xx is the answer this check is looking for: a server that refuses a
+        # tokenless submission has protected the form. Raising here turned that
+        # refusal into "could not be evaluated".
         return resp
     except Exception as e:
         return e
@@ -108,6 +110,23 @@ def detect_csrf_token(session, url):
     if not findings:
         findings.append("No CSRF token detected in HTML")
     return findings, list(technologies)
+
+def _form_action(session, target):
+    """Where the page's form submits, resolved against the page URL."""
+
+    try:
+        resp = rate_limited_get(session, target)
+        soup = BeautifulSoup(resp.text, "html.parser")
+        form = soup.find("form")
+        if not form:
+            return None
+        action = (form.get("action") or "").strip()
+        if not action:
+            return target
+        return urljoin(target, action)
+    except Exception:
+        return None
+
 
 def _noise_floor(session, url, post, **kwargs):
     """Send the same request twice before comparing anything against it.
@@ -143,10 +162,20 @@ def validate_token(session, url):
         findings.append("POST requests failed; cannot assess token validation")
         return findings
 
-    if resp_no_token.status_code == resp_dummy_token.status_code and resp_no_token.text == resp_dummy_token.text:
-        findings.append("No observable difference between requests with/without token – possible CSRF protection missing")
-    else:
-        findings.append("Response differs when token is supplied – token likely validated")
+    # The comparison used to be "do the two answers differ?", which reads the
+    # wrong way round: a server that refuses both a missing token and a wrong
+    # token answers identically, and identical answers were reported as "no
+    # protection". What matters is whether the request without a valid token was
+    # accepted.
+    no_token_ok = resp_no_token.status_code < 400
+    dummy_ok = resp_dummy_token.status_code < 400
+    if no_token_ok and dummy_ok:
+        findings.append("Requests without a valid token were accepted – CSRF protection missing")
+    elif no_token_ok and not dummy_ok:
+        findings.append("A request with no token was accepted and one with a dummy token was "
+                        "refused – the check is inconsistent")
+    elif dummy_ok and not no_token_ok:
+        findings.append("A dummy token was accepted – the token is present but not validated")
     return findings
 
 def check_samesite(session, url):
@@ -187,10 +216,16 @@ def json_endpoint_check(session, url):
         findings.append("JSON POST requests failed; cannot assess CSRF on JSON endpoint")
         return findings
 
-    if resp_no_token.status_code == resp_with_token.status_code and resp_no_token.text == resp_with_token.text:
-        findings.append("JSON endpoint does not differentiate token presence – possible CSRF vulnerability")
-    else:
-        findings.append("JSON endpoint appears to validate token")
+    # Same correction as the form path: what matters is whether a request with
+    # no valid token was accepted, not whether two answers look alike. A server
+    # that refuses both answers identically, and identical answers used to be
+    # reported as "does not differentiate".
+    no_token_ok = resp_no_token.status_code < 400
+    dummy_ok = resp_with_token.status_code < 400
+    if no_token_ok and dummy_ok:
+        findings.append("JSON requests without a valid token were accepted – CSRF protection missing")
+    elif dummy_ok and not no_token_ok:
+        findings.append("A dummy token was accepted on the JSON endpoint – the token is not validated")
     return findings
 
 def run_assessment(target):
@@ -205,16 +240,20 @@ def run_assessment(target):
     overall_findings.extend(token_findings)
     technologies.update(token_tech)
 
-    # 2. Token validation
-    validation_findings = validate_token(session, target)
+    # 2. Token validation, against the form's own action: posting to the page
+    # URL compares two 404s on any site whose form submits elsewhere.
+    post_target = _form_action(session, target) or target
+    validation_findings = validate_token(session, post_target)
     overall_findings.extend(validation_findings)
 
     # 3. SameSite analysis
     samesite_findings = check_samesite(session, target)
     overall_findings.extend(samesite_findings)
 
-    # 4. JSON endpoint assessment
-    json_findings = json_endpoint_check(session, target)
+    # 4. JSON endpoint assessment, against the same resolved action: posting JSON
+    # at the page URL tests a page that was never a JSON endpoint, and every such
+    # page accepts it, which reads as "does not differentiate".
+    json_findings = json_endpoint_check(session, post_target)
     overall_findings.extend(json_findings)
 
     # The four checks return sentences. They used to go straight into findings as

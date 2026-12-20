@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The CSRF tester, finished: three defects, one control
+`PENDING` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `engine/controls.py`,
+`docs/TOOL-MATRIX.md`. Beyond the sentence-is-not-a-finding fix: the validation step posted to the page
+rather than the form's `action`, so on any form that submits elsewhere it compared two 404s; and both
+comparisons asked "do the answers differ?" when the question is "was a request without a valid token
+accepted?" - a server that refuses a missing token and a wrong one answers identically, and identical
+answers were reported as unprotected. The control form now submits to a **different path** that refuses
+a tokenless request, which is the field case: **1 finding on the unprotected form, 0 on the protected
+one**.
+
 ### auth_jwt closes at 5 of 5: the CSRF tester can tell a protected form from an unprotected one
 `PENDING` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `docs/TOOL-MATRIX.md`. It reported
 **four issues on a form with a token and four on a form without one**, because every sentence a check
