@@ -28,6 +28,8 @@ import os
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from engine import proof as proof_stage
+
 VULNERABLE = "vulnerable"
 CLEAN = "clean"
 CANNOT_DETERMINE = "cannot_determine"
@@ -87,7 +89,8 @@ class CaseFile:
 
     def record(self, name: str, *, tool: str, angle: str, outcome: str,
                pair: bool, detail: str, target: Optional[str] = None,
-               requests_sent: Optional[int] = None) -> None:
+               requests_sent: Optional[int] = None, proof: Optional[str] = None,
+               kind: Optional[str] = None) -> None:
         entry = self.question(name)
         entry["attempts"].append({
             "tool": tool,
@@ -95,6 +98,10 @@ class CaseFile:
             "outcome": outcome,
             "pair": bool(pair),
             "requests_sent": requests_sent,
+            "kind": kind or None,
+            # A vulnerable attempt is a *candidate*: detection is proven, the
+            # effect is not. `proof` says which of the two the finding stands on.
+            "proof": proof,
             "detail": detail,
             "target": target or self.data.get("target"),
             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -146,6 +153,7 @@ def _outcome_from_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     if with_pair:
         first = with_pair[0]
         return {"outcome": VULNERABLE, "pair": True, "requests_sent": sent,
+                "kind": str(first.get("kind") or ""),
                 "detail": str(first.get("title") or "a finding with a pair")}
     status = str(payload.get("status") or "")
     diagnostics = payload.get("diagnostics") or []
@@ -199,6 +207,9 @@ def investigate(
                         pair=False, detail="the run raised: %s" % exc)
         else:
             meaning = _outcome_from_payload(payload)
+            if meaning.get("outcome") == VULNERABLE:
+                judged = proof_stage.judge(kind=meaning.get("kind") or "", pair=meaning.get("pair"))
+                meaning["proof"] = judged["state"]
             case.record(question, tool=tool, angle=angle, **meaning)
         case.save()
         if case.verdict(question) in (VULNERABLE, CLEAN):

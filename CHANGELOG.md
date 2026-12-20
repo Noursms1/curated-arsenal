@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The proof stage: detection is a candidate, impact is the finding
+`PENDING` - `engine/proof.py`, `engine/investigation.py`, `docs/PROOF.md`. A vulnerable attempt is
+now recorded as a candidate with its proof state (`candidate`, `proven`, `cannot_prove`,
+`blocked_by_policy`) beside the verdict. A finding needs both the detection pair and the
+exploitation exchange, plus a rendered proof when the effect is visual. The policy ceiling is
+enforced in `policy_check()` before anything runs: read-only, minimum effect, no bulk data, no
+persistence, no escalation - and a plan that does not say it is read-only is refused. Five tests in
+`tests/test_proof_stage.py`.
+
+### The case file records its own traffic
+`45ba51e` - `engine/investigation.py`. Each attempt now carries `requests_sent`, which is the number
+that separates "the check ran and found nothing" from "the check was silent".
+
 ### The hunt is a loop, not a list
 `a4b26a2` - `engine/investigation.py`, `scripts/investigate.py`. A case file per target records
 every attempt, its angle and its outcome, and survives across runs so a second pass does not repeat
