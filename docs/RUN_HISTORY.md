@@ -230,3 +230,45 @@ once per program.
 Email-only is the proven shape: agoda signed in with an emailed OTP and no phone,
 and it produced the cross-account trip read. Programs whose signup completes with
 email alone are the ones worth starting.
+
+## Run record: lyst, account created and session proven, object not yet found
+
+Recorded 2026-12-20. The first program worked under the crowding order (lyst is
+the least crowded of the 29 with a test account: 102 reports resolved, 156
+hackers thanked, $34,550 paid).
+
+Policy facts that shaped it, from the API: "You must only test against accounts
+that you have created. You may register for accounts as long as you include the
+suffix **+hackerone** before the @ in your email address ... You may be banned
+for registering accounts without this string in your email address." So the
+account is `nsmsos123+hackerone@gmail.com`, and a second account would be
+`nsmsos123+lyst2+hackerone@gmail.com` - both end with the required string. Rate:
+the policy enforces rate limiting without a number, so the pipeline default
+applies. Missing headers are out of scope for this program.
+
+What happened: signup at `lyst.com/account/login/` is email plus password, no
+phone and no captcha. The account was created with a vault-generated password
+(entry `Lyst (nsmsos123+hackerone@gmail.com)`, typed from the vault, never seen).
+
+Session proven with a control: an authenticated GET of `/account/` answers 200
+with the account's own address in the page, and the same request with
+`credentials: "omit"` answers 403 without it. Two answers to one URL is the proof
+the session is real; the anonymous answer alone would have proved nothing.
+
+One object was created: a product saved through the heart on the feed, which the
+site sends to `/services/pins/`. What is not done: no id-addressed object has
+been found yet. `/saved/` renders no items, `/services/pins/` answers 400 to a
+plain GET (it wants parameters it does not document), and the account pages are
+server-rendered with no id-bearing API visible in the page's own resource list.
+The next step is to find the object the account owns before asking for it as a
+second account, because the three-answer pattern needs an object id, not a
+session-scoped list.
+
+Also recorded because it changes how account creation is done from here: the
+cloud browser profile that saves cookies is signed into Google as
+`nsmsos30@gmail.com`, so any site offering Google sign-in offers that identity
+first. On lyst the "Continue" that sat beside the email field was not the one
+clicked the first time and the flow jumped to Google's account chooser; nothing
+was authorised there and the flow was abandoned and restarted through the email
+form. A signup that must use a specific address has to avoid that button, and the
+run record says so.
