@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A 404 is not a clean target: the hunt loop asks before it fires
+`PENDING` - `scripts/investigate.py`, `tests/test_hunt_preflight.py`, `docs/HUNT-LOG.md`. The loop
+recorded `clean` on `gateway.superhuman.com`, whose every path answers 404: nothing was reflected
+because nothing was there, and the silence was written down as if the application had been tested.
+The preflight now asks the target once before any payload and refuses the question with the status in
+the reason. The gateway's row is corrected to `cannot_determine` in the log, with the correction
+recorded rather than the row quietly rewritten.
+
+## 2026-12-20
+
 ### A hunt log, and an operating model that does not lose work
 `PENDING` - `docs/HUNT-LOG.md`. One row per target per visit: what was asked, what answered, what is
 still unknown, and where it stopped. Fifty minutes on a target then ten with no request to it, the

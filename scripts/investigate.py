@@ -46,6 +46,27 @@ def _default_case_path(target):
     return os.path.join(base, "%s.json" % host)
 
 
+def _preflight(target, timeout=15):
+    """Ask the target once before any payload: a 404 is not a clean target.
+
+    The loop's first real run recorded a clean verdict on a host whose every path
+    answered 404. Nothing was reflected because nothing was there, and the silence
+    was written down as if the application had been tested. One request here stops
+    that: if the URL a question is about does not answer, the question is
+    `cannot_determine` with the status in the reason.
+    """
+    import requests
+    try:
+        answer = requests.get(target, timeout=timeout, allow_redirects=True,
+                              headers={"User-Agent": "arsenal-investigate/1.0"})
+    except requests.RequestException as exc:
+        return "%s: %s" % (type(exc).__name__, exc)
+    if answer.status_code >= 400:
+        return ("the target answered HTTP %d, so a finding-free response proves "
+                "nothing" % (answer.status_code,))
+    return None
+
+
 def _runner(target):
     """Run one tool against the target and hand back the normalised payload."""
     import subprocess
@@ -89,8 +110,21 @@ def main():
                              "not a clean on the first.")
     args = parser.parse_args()
 
+    blocked = _preflight(args.target)
     case = investigation.CaseFile(args.case or _default_case_path(args.target),
                                   args.target, args.program)
+    if blocked:
+        payload = {"status": "not_checked", "error": blocked, "findings": [],
+                   "diagnostics": [{"check": "preflight", "message": blocked}],
+                   "requests_sent": 1}
+        report = investigation.investigate(
+            target=args.target, question=args.question,
+            angles=[{"tool": "preflight", "angle": "does the target answer at all"}],
+            case=case, run_one=lambda tool, angle: payload, max_attempts=1,
+            surface=args.surface)
+        report["case"] = case.path
+        print(json.dumps(report, indent=2))
+        return 0
     report = investigation.investigate(
         target=args.target,
         question=args.question,
