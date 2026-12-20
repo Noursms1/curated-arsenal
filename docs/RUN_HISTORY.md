@@ -710,3 +710,21 @@ scripted requests at all - page loads through the browser only.
 
 Neither candidate was promoted, and nothing was submitted anywhere. The two CORS
 records stay `candidate` in the response-check output.
+
+### 2026-12-20 - the contract and the counters, run over last night's results
+
+`engine/acceptance.py` was run over the records from the night's passes, read from
+their own output files rather than retyped:
+
+- 9 records: 7 `false_positive`, 2 `candidate`, 0 `validated`, 0 `accepted`.
+- Acceptance Rate: **n/a** - there is no validated record to divide by, and the
+  module reports that as n/a rather than as zero.
+
+The seven false positives are the ones the live answers overturned: four `/.env`
+matches that were single-page app shells, `community.ui.com`'s `/.svn/entries`
+that was its own markup, `x.com`'s body that varies by itself, and `t.co`'s
+reflected origin on a public page. The two undecided are `tequila.kiwi.com` and
+`one.airbnb.com`, both closed by registration rather than by testing.
+
+That is the honest shape of the night: a real zero, with the rejections kept
+visible instead of being folded into a denominator.

@@ -252,3 +252,44 @@ domain that has it as a prefix. The comparison parses the URL and compares hosts
 so a substring is not a match, and a real subdomain of the probe is. A stub
 response that redirects where we say must fire the check; a stub that redirects
 home must not.
+
+## The Evidence-First Finding Contract
+
+`engine/evidence_contract.py` refuses a finding unless it carries all seven of
+these, and names the one that refused it:
+
+| field | what it must be |
+| --- | --- |
+| evidence | items that can be re-examined, each with a location and a sha256 of its bytes |
+| control | `fired: true` plus a reference to the test that carries it |
+| context | the asset, method and path the problem appeared in, and whether a session was involved |
+| reproducibility | the exact input stored - a request and response, or a file with its hash. "It could be regenerated" is not reproducibility |
+| confidence | derived from the control: `firm` when one fired, `tentative` otherwise. A self-claimed confidence is ignored |
+| scope | a valid authorization and a valid scope when the target is external |
+| provenance | the build that produced it and where the result came from |
+
+Two lines from the user's standard are enforced rather than described: confidence
+is not a number the system assigns itself, and reproducibility means the input is
+stored, not that it could be regenerated. A tentative record is refused as a
+finding.
+
+The arsenal proves exploitability within the authorization. A product that proves
+an inference from source is sound does not share this definition of "proven", and
+nothing here borrows it.
+
+## Acceptance: candidate, validated, accepted
+
+`engine/acceptance.py` holds the three states and the transitions between them,
+each with its condition and nothing promoted by hand:
+
+- `candidate -> validated`: the control fired and the evidence is stored and hashed.
+- `validated -> accepted`: the Evidence-First Finding Contract passes with nothing missing.
+- `candidate|validated -> false_positive`: a check against the live answer showed the record was wrong.
+
+The KPI is computed from the records and cannot be adjusted:
+
+    Acceptance Rate = accepted / validated
+
+with `false_positive` and `undecided` counted separately, so a low rate cannot be
+hidden by folding rejections into the denominator. A run with no validated records
+reports the rate as n/a, not as zero and not as one.

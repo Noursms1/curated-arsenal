@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The Evidence-First Finding Contract and the acceptance pipeline, in code
+`PENDING` - `engine/evidence_contract.py` refuses a finding unless it carries
+evidence with a hash, a control that fired, context, a stored and hashed input, a
+confidence derived from the control, scope with authorization for external targets,
+and provenance - and it names the field that refused it. A self-claimed confidence
+is ignored; tentative is not a finding. `engine/acceptance.py` holds candidate,
+validated and accepted with a condition per transition and nothing promoted by
+hand, and computes Acceptance Rate = accepted / validated with false positives and
+undecided counted separately. Run over last night's records: 9 records, 7 false
+positives, 2 undecided, 0 validated, rate n/a.
+
 ### The door register: 18 doors, 8 walls, 47 silent
 `5a62695` - every allowed program's policy was read from the API and the register
 in `docs/ENTRY.md` now says which programs are doors rather than walls. 18 name a
