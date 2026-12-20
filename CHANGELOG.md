@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Why a report will not submit: seven rules, two of them unconfirmed
-`PENDING` - `engine/submission_blocker.py` diagnoses a submission refusal from symptoms,
+`f48f30b` - `engine/submission_blocker.py` diagnoses a submission refusal from symptoms,
 ranking every rule that fits and naming the evidence that would confirm each. Seven rules:
 the three-report trial allowance, a program's signal requirement, how signal is calculated
 (**unconfirmed**), ID verification for bounty programs, a program closed to new reports,
