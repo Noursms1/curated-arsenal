@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Credentials plus a reflected origin is a candidate until an authenticated path says otherwise
+`PENDING` - the CORS check now compares the body with and without an `Origin`
+header before calling a reflected-origin-with-credentials a finding. `https://
+tequila.kiwi.com/` reflects any origin with credentials and serves the same public
+page either way, so it is recorded as a `candidate`: the configuration is there,
+nothing private is readable at that URL, and the authenticated path is what would
+settle it. That needs an account on the program, which is the user's decision.
+Coverage reaches 468 hosts with no finding.
+
 ### Two more false positives, both from a marker a page could satisfy
 `0863944` - the exposure check now refuses any body that looks like markup before
 a marker counts, and `/.git/HEAD` needs a real git ref line; `community.ui.com`

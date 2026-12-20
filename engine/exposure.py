@@ -142,9 +142,27 @@ def check_cors(url: str, get: Optional[Callable[..., Any]] = None,
         record["note"] = "no Access-Control-Allow-Origin"
         return record
     if allow.strip() == origin and creds == "true":
-        record.update(verdict="finding", note="the response reflects the caller's origin and allows credentials")
+        # Credentials plus reflection is the shape that matters, but it is only a
+        # finding where the body is not already public. Ask the same URL with no
+        # Origin: tequila.kiwi.com reflects any origin with credentials and serves
+        # the same public page either way, so what is readable is not private.
+        without = read(url, get=get, headers=headers)
+        same = (without["status"] == page["status"]
+                and sha256_of(without["body"]) == sha256_of(page["body"]))
+        record["evidence"]["without_origin"] = {
+            "status": without["status"], "sha256": sha256_of(without["body"]),
+            "same_as_with_origin": same,
+        }
+        if same:
+            record.update(verdict="candidate",
+                          note="reflects any origin with credentials, but the body is the same public response - "
+                               "what matters is whether an authenticated path answers the same way")
+            record["inferred"] = ("a page on that origin could read this public body with the user's cookies, "
+                                  "which exposes nothing on its own; an authenticated response is what would")
+            return record
+        record.update(verdict="finding", note="the response reflects the caller's origin, allows credentials, and its body differs without one")
         record["inferred"] = ("a page on that origin could read this response with the user's cookies; "
-                              "not exercised here, only the headers were read")
+                              "not exercised here, only the headers and the body were read")
         return record
     if allow.strip() == origin:
         # Reflection without credentials is only a finding if the body is not the

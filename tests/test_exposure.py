@@ -32,10 +32,19 @@ class StubGet:
         return StubResponse(*page)
 
 
-def test_a_reflected_origin_with_credentials_is_a_finding_and_says_what_was_not_exercised():
-    get = StubGet({"https://a.example/api": (200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN,
-                                                  "Access-Control-Allow-Credentials": "true"}, "{}")})
-    record = exposure.check_cors("https://a.example/api", get=get)
+def test_a_reflected_origin_with_credentials_whose_body_differs_is_a_finding():
+    class Varies:
+        def __init__(self):
+            self.calls = []
+
+        def __call__(self, url, **kwargs):
+            self.calls.append((url, kwargs.get("headers") or {}))
+            if "Origin" in (kwargs.get("headers") or {}):
+                return StubResponse(200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN,
+                                          "Access-Control-Allow-Credentials": "true"}, '{"email":"me@example"}')
+            return StubResponse(200, {}, "sign in")
+
+    record = exposure.check_cors("https://a.example/api", get=Varies())
     assert record["verdict"] == "finding"
     assert record["claim"] == "observed"
     assert "could read this response" in record["inferred"]
@@ -237,3 +246,20 @@ def test_a_page_that_varies_on_its_own_does_not_make_a_cors_finding():
     record = exposure.check_cors("https://x.example/", get=Noisy())
     assert record["verdict"] == "informational"
     assert record["evidence"]["without_origin"]["stable_between_identical_requests"] is False
+
+
+def test_credentials_plus_reflection_on_a_public_body_is_a_candidate_not_a_finding():
+    # tequila.kiwi.com on 2026-12-20: any origin reflected, credentials allowed,
+    # and the same public landing page with or without an origin.
+    page = (200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN,
+                  "Access-Control-Allow-Credentials": "true"}, "<html>public</html>")
+
+    class Same(StubGet):
+        def __call__(self, url, **kwargs):
+            self.calls.append((url, kwargs.get("headers") or {}))
+            hdrs = dict(page[1]) if "Origin" in (kwargs.get("headers") or {}) else {}
+            return StubResponse(200, hdrs, page[2])
+
+    record = exposure.check_cors("https://tequila.example/", get=Same({}))
+    assert record["verdict"] == "candidate"
+    assert "authenticated path" in record["note"]

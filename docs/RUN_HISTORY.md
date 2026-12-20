@@ -568,3 +568,26 @@ informational. Coverage: 421 hosts, 0 findings, 4 CORS records `informational`
 The pattern worth naming: every false positive in this class came from a marker
 loose enough that an ordinary page satisfied it. The fix each time was to make
 the marker something only the real file can produce.
+
+### 2026-12-20 - a host that reflects any origin with credentials, and why it is a candidate
+
+`https://tequila.kiwi.com/` (program `kiwicom`) answered `200` with
+`Access-Control-Allow-Origin` set to whatever origin we sent and
+`Access-Control-Allow-Credentials: true`. Checked twice with two different probe
+origins: both reflected, so the reflection is general and not a special case. The
+body is `text/html`, 3,949 bytes, byte-identical to the same request with no
+`Origin` header at all.
+
+So the configuration is real and the exposure at this URL is nil: the body is the
+public landing page, and a page on any origin could already read it. What would
+matter is whether an authenticated path answers the same way, and this run has no
+session on kiwi.com and no account there.
+
+The record is therefore `candidate`, not `finding`: it says the configuration is
+there, that nothing private is readable at this URL, and that the authenticated
+path is what would settle it. That is a two-account question, which needs the
+user's decision about creating an account on that program before anything else
+happens. Nothing was reported to the program.
+
+Coverage: 468 hosts, 1,404 records, 0 findings, 1 candidate, 4 CORS
+`informational`, 158 `unproven` across the three checks.
