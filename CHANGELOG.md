@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Second source pattern: policy rules, and a marker that learned how the codebase spells a gate
+`PENDING` - `engine/policy_review.py` finds a `rule { ... }.enable :read_*` whose rule
+body references no parent ability, membership condition, `can_<something>` predicate or
+`Ability.allowed?`. First run reported 47 leads across 426 policy files and the first
+ten were gates written as method names (`can_read_awardable`, `own_todo &
+can_read_target`), so the marker was taught `can_*` and `*_allowed` and the count fell
+to 30. Those 30 are dominated by public-by-design reads (`read_user` on `~anonymous`,
+`read_event` on `visible_to_user`), which the pattern cannot distinguish from mistakes -
+the recorded doubt, stated before the run. **0 findings.** Four controls plus two
+guards against lying, including that write abilities are out of scope for this pattern.
+
 ### Programs built to be tested: the two-account question asked of all 65 policies
 `506f1fd` - `docs/TEST-CREDENTIAL-PROGRAMS.md` ranks the programs by whether their
 policy provisions, sanctions or expects two separate test accounts, which is what the

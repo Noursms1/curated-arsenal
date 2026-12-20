@@ -164,3 +164,17 @@ CLASSES.append({
     "acceptance_note": "accepted where the policy names IDOR or object-level authorization; the reachability argument is what separates it from a style complaint",
     "known_limitations": "the check is static: it cannot see authorization that lives in a concern, in a parent controller's before_action, or inside a policy scope, so every record it produces is a lead by construction and a count of hits is not a result",
 })
+
+CLASSES.append({
+    "id": "policy_rule_gap",
+    "name": "Policy rule enabling a read on a subject property alone",
+    "taxonomy": {"h1_weakness": "Insecure Direct Object Reference (IDOR)", "owasp_wstg": "WSTG-ATHZ-04"},
+    "mapping_verified": False,
+    "detection": {"module": "engine.policy_review", "proof": "tests/test_policy_review.py"},
+    "proof_requirements": "the rule and the ability, the controller that asks for the ability, and a second account's session reading the object the rule opened",
+    "exploitation": None,
+    "exploitation_note": "demonstrated when account B's session reads the object through the ability this rule enables, with A's marker in the response",
+    "remediation": "gate the rule on the parent ability (`can?(:read_project)`) or on the membership condition the parent action already required",
+    "acceptance_note": "accepted where the object is not public by design; the reachability argument is what separates it from a policy that intentionally opens a public read",
+    "known_limitations": "a rule with no gate is often correct - public reads are enabled for everyone on purpose - so this pattern cannot tell deliberate from accidental, and its records are leads by construction",
+})

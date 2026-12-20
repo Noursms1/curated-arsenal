@@ -934,3 +934,30 @@ The one lead: `app/controllers/admin/topics/avatars_controller.rb`, action `dest
 
 So stage one's honest output is: 983 files, 1918 actions, 1 lead, 1 route, 1 closed by
 the parent controller, 0 findings.
+
+### 2026-12-20 - second source pattern: policy rules, 426 files, 30 leads
+
+The first pattern read controllers, which is where this codebase keeps the call. The
+second reads policies, which is where it keeps the decision. Marker: a `rule { ... }
+.enable :read_*` whose rule body references no parent ability (`can?`), no membership
+condition (`*_access`, `owner`, `admin`, `member`), no `can_<something>` predicate and
+no `Ability.allowed?`.
+
+- First run: **47 leads**, and the first ten were `can_read_awardable`,
+  `own_todo & can_read_target` and similar - gates written as method names that the
+  marker did not know. A marker that cannot recognise how a codebase spells its checks
+  reports its own ignorance as findings.
+- After teaching it `can_*` and `*_allowed`: **30 leads** across 426 policy files in
+  `app/policies` and `ee/app/policies`.
+- The 30 are dominated by public-by-design reads: `read_user` enabled on `~anonymous`,
+  `read_event` on `visible_to_user`, `read_work_item_type` on `type_present`. Those are
+  deliberate, and the marker cannot tell deliberate from accidental - which is exactly
+  the recorded doubt at the top of the module.
+- **0 leads carry a marker that would need a parent gate and lack one.** No finding,
+  and no lead promoted to one.
+
+Controls: four, in `tests/test_policy_review.py` - a subject property alone fires, a
+parent ability is silent, a membership condition is silent, a public predicate alone
+fires. Two more guard against lying: write abilities are out of scope for this pattern
+(a different question with a different exploit), and the zero-request contract is
+asserted rather than claimed.
