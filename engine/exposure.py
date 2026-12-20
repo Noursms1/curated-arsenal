@@ -84,6 +84,18 @@ def read(url: str, get: Optional[Callable[..., Any]] = None,
 
 
 DOTENV_LINE = re.compile(r"^[A-Z][A-Z0-9_]{2,}\s*=", re.MULTILINE)
+GIT_REF = re.compile(r"^(ref: refs/|[0-9a-f]{40}\s*$)", re.MULTILINE)
+
+
+def looks_like_markup(body: str) -> bool:
+    """An HTML page served at a file path is a soft 404, not a file.
+
+    Learned twice live: an SPA shell matched `=` for `/.env`, then the Ubiquiti
+    community page matched `svn` for `/.svn/entries`. A marker only means
+    something if the body cannot be a page at all.
+    """
+    head = (body or "").lstrip()[:400].lower()
+    return head.startswith("<!doctype") or head.startswith("<html") or "<html" in head
 
 
 def looks_like_dotenv(body: str) -> bool:
@@ -141,16 +153,28 @@ def check_cors(url: str, get: Optional[Callable[..., Any]] = None,
         # built for the caller. Learned on t.co, which reflects any origin on a
         # public landing page and would otherwise have been reported.
         without = read(url, get=get, headers=headers)
+        baseline = read(url, get=get, headers=headers)
         same = (without["status"] == page["status"]
                 and sha256_of(without["body"]) == sha256_of(page["body"]))
+        # Two requests with no Origin at all. If they already differ, the page
+        # varies on its own and the difference with Origin present is not
+        # attributable to the reflection. Learned on x.com.
+        stable = (baseline["status"] == without["status"]
+                  and sha256_of(baseline["body"]) == sha256_of(without["body"]))
         record["evidence"]["without_origin"] = {
             "status": without["status"], "sha256": sha256_of(without["body"]),
             "same_as_with_origin": same,
+            "stable_between_identical_requests": stable,
         }
         if same:
             record.update(verdict="informational",
                           note="the response reflects any origin, but its body is identical without one - a public response")
             record["inferred"] = "nothing to read that is not already public"
+            return record
+        if not stable:
+            record.update(verdict="informational",
+                          note="the body differs between two identical requests with no origin, so the difference is not the reflection")
+            record["inferred"] = "the page varies on its own; nothing here shows a response built for the caller"
             return record
         record.update(verdict="finding",
                       note="the response reflects the caller's origin and its body differs without one")
@@ -185,8 +209,13 @@ def check_exposure(url: str, get: Optional[Callable[..., Any]] = None,
             misses.append({"path": path, "status": None, "why": page["error"]})
             continue
         body = page["body"] or ""
+        if looks_like_markup(body):
+            misses.append({"path": path, "status": page["status"], "why": "the body is an HTML page"})
+            continue
         if path == "/.env":
             matched = ["KEY=value line"] if looks_like_dotenv(body) else []
+        elif path == "/.git/HEAD":
+            matched = ["git ref"] if GIT_REF.search(body) else []
         else:
             matched = [m for m in markers if m.lower() in body.lower()]
         looks_soft = any(s in body[:400].lower() for s in SOFT_404_MARKERS)

@@ -196,3 +196,44 @@ def test_a_reflected_origin_whose_body_changes_without_it_is_a_finding():
     record = exposure.check_cors("https://a.example/me", get=Varies())
     assert record["verdict"] == "finding"
     assert record["evidence"]["without_origin"]["same_as_with_origin"] is False
+
+
+def test_a_page_served_at_svn_entries_is_not_an_exposure():
+    # The Ubiquiti community page on 2026-12-20 matched "svn" in its own markup.
+    page = ('<!doctype html><html lang="en"><head><title>Ubiquiti Community</title>'
+            '<meta charset="utf-8"/></head><body>svn</body></html>')
+    pages = {"https://a.example/.svn/entries": (200, {}, page)}
+    for path, _ in exposure.EXPOSURE_PATHS:
+        if path != "/.svn/entries":
+            pages["https://a.example" + path] = (404, {}, "not found")
+    record = exposure.check_exposure("https://a.example", get=StubGet(pages))
+    assert record["verdict"] == "clean"
+
+
+def test_a_real_svn_entries_file_is_still_an_exposure():
+    body = "10\n\ndir\n1234\n1700000000\n"
+    pages = {"https://a.example/.svn/entries": (200, {}, body)}
+    for path, _ in exposure.EXPOSURE_PATHS:
+        if path != "/.svn/entries":
+            pages["https://a.example" + path] = (404, {}, "not found")
+    record = exposure.check_exposure("https://a.example", get=StubGet(pages))
+    assert record["verdict"] == "finding"
+
+
+def test_a_page_that_varies_on_its_own_does_not_make_a_cors_finding():
+    # x.com on 2026-12-20: the body differs between two requests with no origin,
+    # so the difference cannot be attributed to the reflection.
+    class Noisy:
+        def __init__(self):
+            self.n = 0
+
+        def __call__(self, url, **kwargs):
+            self.n += 1
+            hdrs = kwargs.get("headers") or {}
+            if "Origin" in hdrs:
+                return StubResponse(200, {"Access-Control-Allow-Origin": exposure.PROBE_ORIGIN}, "page %d" % self.n)
+            return StubResponse(200, {}, "page %d" % self.n)
+
+    record = exposure.check_cors("https://x.example/", get=Noisy())
+    assert record["verdict"] == "informational"
+    assert record["evidence"]["without_origin"]["stable_between_identical_requests"] is False

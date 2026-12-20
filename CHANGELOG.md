@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Two more false positives, both from a marker a page could satisfy
+`PENDING` - the exposure check now refuses any body that looks like markup before
+a marker counts, and `/.git/HEAD` needs a real git ref line; `community.ui.com`
+had matched `svn` in its own HTML. The CORS check now makes two requests with no
+`Origin` at all, so a page that varies on its own (`x.com`) cannot produce a
+finding from that difference. Both URLs re-read: clean and informational. Coverage
+reaches 421 hosts with no finding.
+
 ### A reflected origin now has to survive a second question
 `0a135b1` - the CORS check reads the same URL again with no `Origin` header. If
 the body is identical the record is `informational` with both hashes kept, because

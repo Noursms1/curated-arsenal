@@ -543,3 +543,28 @@ finding, and that is what the new test holds.
 
 The rule this encodes: a reflected origin is only worth something if the body it
 would hand over is not already public. The second request is the control.
+
+### 2026-12-20 - two more false positives, both mine, both from the same mistake
+
+The pass reached 421 hosts (1,263 records). Two records came back as findings and
+neither survived a second look.
+
+- `community.ui.com` (program `ui`): `/.svn/entries` answered 200 with the
+  Ubiquiti community page, and the marker `svn` matched the page's own markup.
+  This is the `/.env` mistake again in a different file: a marker that a page can
+  satisfy. The check now refuses any body that looks like markup before a marker
+  is counted, and `/.git/HEAD` requires a real git ref line rather than the string
+  `refs/` appearing somewhere.
+- `x.com` (program `spacexsi`): reflected the probe origin and the body differed
+  from the request without an origin. That difference is not evidence - X's page
+  varies on its own. The check now makes two requests with no origin at all: if
+  those two already differ, the page varies by itself and the record is
+  `informational` with that stated.
+
+Both were re-read after the change: `community.ui.com` clean, `x.com`
+informational. Coverage: 421 hosts, 0 findings, 4 CORS records `informational`
+(a reflected origin on a body that is public or unstable).
+
+The pattern worth naming: every false positive in this class came from a marker
+loose enough that an ordinary page satisfied it. The fix each time was to make
+the marker something only the real file can produce.
