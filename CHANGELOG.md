@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The open-redirect finding now carries the exchange that proves it
+`699ca0c` - `data/scripts/open_redirect_advanced_30_bypass_payload.py`. Its evidence was
+a payload string and a sentence ("ended at ..."), so `container.attach_pair` had no request
+line and no status line to build a pair from and the row could never be promoted. It now
+records the request as it went out (`GET /path HTTP/1.1`, `Host:`) and the answer as it came
+back (`HTTP/1.1 302`, `Location:`), which is the pair. Measured against the repository's own
+redirect control, the finding goes from no pair to a pair with both halves present.
+
+The same measurement across every tool that has a control: **11 tools raise a finding, and
+before this change 2 of them carried a pair** (`ssrf_fetch_probe`, `cors_misconfig_probe`).
+This makes it 3. The rest record prose where a wire exchange belongs, which is the work
+queued next, one family at a time.
+
 ### The SSRF probe stops reading a refusal as a fetch
 `785398a` - `data/scripts/ssrf_fetch_probe.py`. Against `docs.superhuman.com/docs?q=` and
 `coda.io/login?continueTo=` the probe raised seven high findings, and every one was wrong.
