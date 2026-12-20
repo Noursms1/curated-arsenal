@@ -7,6 +7,15 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-20
+
+### A hunt log, and an operating model that does not lose work
+`PENDING` - `docs/HUNT-LOG.md`. One row per target per visit: what was asked, what answered, what is
+still unknown, and where it stopped. Fifty minutes on a target then ten with no request to it, the
+policy read before the first request, and rotation only for a reason - a testing window, a block, or
+the questions exhausted, never because a target is hard. A target returned to resumes from its case
+file rather than restarting.
+
 ## v0.9.0 - 2026-12-20
 
 The first release. What it claims, and what it does not:
