@@ -9,6 +9,24 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### CSRF: the page's own noise is measured before the token is judged
+`94aa93e` - `data/scripts/csrf_tester_token_presence_token_validat.py`. Both comparisons (form and
+JSON) sent the with-token request against a single without-token request and called any
+difference "token validated". On a page carrying a per-response nonce the bodies always differ,
+so the tool's silence about CSRF was a fact about page noise, not about the token. It now sends
+the no-token request twice first; if two identical requests answer differently the check reports
+"could not be evaluated" with the two statuses, and raises nothing. Tests:
+`tests/test_csrf_noise_floor.py` (a page that changes every request is not judged; a stable page
+with no difference is still reported).
+
+### The header scanner will not report on a page that never loaded
+`94aa93e` - `data/scripts/http_security_header_scanner.py`. A 403 block page, a 302 to sign-in and a
+5xx all come back with headers that belong to something other than the application, and the tool
+read them as the application's - seven confident "missing header" findings about a page nobody
+saw. Any status of 300 or above is now `not_checked`, with the status in the diagnostics, and the
+request's disabled certificate verification is recorded there too. A 200 still reports every
+missing header. Tests: `tests/test_header_scanner_status_guard.py`.
+
 ### The OAuth tool runs when called the way every other tool is called
 `d483aff` - `data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py`. It takes the endpoint as
 `-e/--endpoint`, and `client_id` and `redirect_uri` now default to documented placeholders
