@@ -50,6 +50,20 @@ working exploit"), so they stay at the back of the queue: measured, not fixed.
 | `erc20_allowance_reader` | no verdict yet | 404 lines, no obvious swallow in the first pass; needs the read in full. |
 | `integer_overflow_v62`, `smart_contract_scanner_reentrancy_intege`, `wallet_address_validator` | no verdict yet | Source-scanning and validation tools; the first pass found no status comparison or marker search to judge. |
 
+## The sweep for the shape itself
+
+`scripts/sweep_clean_negatives.py` walks every tool script and reports the shape that produced
+every silent defect tonight: a function that answers the same way when it found nothing and when
+the call failed. Run it with `--json` for the machine-readable list.
+
+Current count: **144 hits in 56 of the tool scripts** - 70 `empty-on-error`, 46 `swallow`
+(bare `except: pass`), 28 `same-value`. The full list is `docs/clean-negative-sweep.json`.
+
+A hit is a shape to read, not a defect. An empty value is the right answer for some of them
+(`verify_hs256` returns False for a signature that did not verify, and should). The sweep exists
+so the shape gets read once, in one list, instead of being found again by accident in a different
+tool each night.
+
 ## What the read has already caught that no control would have
 
 - The OAuth tool's interface, above: a control run with the wrong arguments says

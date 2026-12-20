@@ -1,0 +1,1013 @@
+{
+  "count": 144,
+  "findings": [
+    {
+      "kind": "empty-on-error",
+      "line": 143,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "advanced_domain_scanner_v2.py",
+      "function": "resolve_dns"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 155,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "advanced_domain_scanner_v2.py",
+      "function": "scan_port"
+    },
+    {
+      "kind": "swallow",
+      "line": 194,
+      "detail": "except with only pass",
+      "file": "advanced_domain_scanner_v2.py",
+      "function": "get_ssl_info"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 108,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "advanced_scanner.py",
+      "function": "grab_banner"
+    },
+    {
+      "kind": "swallow",
+      "line": 122,
+      "detail": "except with only pass",
+      "file": "advanced_scanner.py",
+      "function": "scan_port"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 166,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "advanced_scanner.py",
+      "function": "_safe_get"
+    },
+    {
+      "kind": "same-value",
+      "line": 163,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "advanced_scanner.py",
+      "function": "_safe_get"
+    },
+    {
+      "kind": "swallow",
+      "line": 287,
+      "detail": "except with only pass",
+      "file": "advanced_scanner.py",
+      "function": "check_wordpress"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 69,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "asn_ip_range_mapper_given_domain_find_al.py",
+      "function": "reverse_dns"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 133,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "azure_blob.py",
+      "function": "self_test"
+    },
+    {
+      "kind": "swallow",
+      "line": 25,
+      "detail": "except with only pass",
+      "file": "cloud_metadata.py",
+      "function": "safe_get"
+    },
+    {
+      "kind": "swallow",
+      "line": 77,
+      "detail": "except with only pass",
+      "file": "cloud_metadata.py",
+      "function": "detect_provider"
+    },
+    {
+      "kind": "swallow",
+      "line": 62,
+      "detail": "except with only pass",
+      "file": "cloud_metadata.py",
+      "function": "detect_provider"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 57,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "cloud_metadata_v104.py",
+      "function": "fetch_azure_metadata"
+    },
+    {
+      "kind": "same-value",
+      "line": 54,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "cloud_metadata_v104.py",
+      "function": "fetch_azure_metadata"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 17,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "crtsh_subdomain_enumerator.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 119,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "dns_axfr_tester.py",
+      "function": "_first_answer_type"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 25,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "dns_records.py",
+      "function": "is_ip"
+    },
+    {
+      "kind": "swallow",
+      "line": 83,
+      "detail": "except with only pass",
+      "file": "dns_records.py",
+      "function": "perform_dns_queries"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 56,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "dns_records_enumerator_a_aaaa_mx_txt_ns.py",
+      "function": "_query_dns"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 59,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "dns_records_enumerator_a_aaaa_mx_txt_ns.py",
+      "function": "_query_dns"
+    },
+    {
+      "kind": "same-value",
+      "line": 58,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "dns_records_enumerator_a_aaaa_mx_txt_ns.py",
+      "function": "_query_dns"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 70,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "domain_scanner.py",
+      "function": "get_ip"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 70,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "domain_scanner_v2.py",
+      "function": "get_ip"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 31,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "email_breach.py",
+      "function": "safe_request"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 42,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "email_breach.py",
+      "function": "check_hibp"
+    },
+    {
+      "kind": "same-value",
+      "line": 43,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "email_breach.py",
+      "function": "check_hibp"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 62,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "email_breach.py",
+      "function": "check_emailrep"
+    },
+    {
+      "kind": "same-value",
+      "line": 63,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "email_breach.py",
+      "function": "check_emailrep"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 61,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "email_breach_v421.py",
+      "function": "gravatar_check"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 17,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "eth_address_validator.py",
+      "function": "_keccak_hex"
+    },
+    {
+      "kind": "same-value",
+      "line": 14,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "eth_address_validator.py",
+      "function": "_keccak_hex"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 43,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "github_secrets.py",
+      "function": "safe_request"
+    },
+    {
+      "kind": "swallow",
+      "line": 64,
+      "detail": "except with only pass",
+      "file": "hardcoded_keys.py",
+      "function": "scan_file"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 63,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "idor_test.py",
+      "function": "safe_get"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 77,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "idor_test.py",
+      "function": "enumerate_ids"
+    },
+    {
+      "kind": "same-value",
+      "line": 71,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "idor_test.py",
+      "function": "enumerate_ids"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 46,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "integer_overflow_v62.py",
+      "function": "fetch_contract_source"
+    },
+    {
+      "kind": "same-value",
+      "line": 47,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "integer_overflow_v62.py",
+      "function": "fetch_contract_source"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 67,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "integer_overflow_v62.py",
+      "function": "fetch_contract_bytecode"
+    },
+    {
+      "kind": "same-value",
+      "line": 68,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "integer_overflow_v62.py",
+      "function": "fetch_contract_bytecode"
+    },
+    {
+      "kind": "swallow",
+      "line": 58,
+      "detail": "except with only pass",
+      "file": "ipv6_range_port_scanner.py",
+      "function": "scan_range"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 40,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_analysis_v58.py",
+      "function": "fetch_jwks"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 60,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_analysis_v58.py",
+      "function": "verify_signature"
+    },
+    {
+      "kind": "swallow",
+      "line": 95,
+      "detail": "except with only pass",
+      "file": "jwt_analysis_v58.py",
+      "function": "analyze_jwt"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 45,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "rate_limited_request"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 62,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "parse_jwt"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 77,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "verify_hs256"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 79,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "verify_hs256"
+    },
+    {
+      "kind": "same-value",
+      "line": 78,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "jwt_forge.py",
+      "function": "verify_hs256"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 115,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "fetch_jwks"
+    },
+    {
+      "kind": "same-value",
+      "line": 116,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "jwt_forge.py",
+      "function": "fetch_jwks"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 126,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "get_rsa_public_key"
+    },
+    {
+      "kind": "same-value",
+      "line": 127,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "jwt_forge.py",
+      "function": "get_rsa_public_key"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 159,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "algorithm_confusion_test"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 161,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_forge.py",
+      "function": "algorithm_confusion_test"
+    },
+    {
+      "kind": "same-value",
+      "line": 141,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "jwt_forge.py",
+      "function": "algorithm_confusion_test"
+    },
+    {
+      "kind": "swallow",
+      "line": 316,
+      "detail": "except with only pass",
+      "file": "jwt_forge.py",
+      "function": "self_test"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 48,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_tester.py",
+      "function": "safe_request"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 57,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "jwt_tester.py",
+      "function": "detect_none_algorithm"
+    },
+    {
+      "kind": "swallow",
+      "line": 100,
+      "detail": "except with only pass",
+      "file": "jwt_tester.py",
+      "function": "algorithm_confusion_check"
+    },
+    {
+      "kind": "swallow",
+      "line": 134,
+      "detail": "except with only pass",
+      "file": "jwt_tester.py",
+      "function": "algorithm_confusion_check"
+    },
+    {
+      "kind": "swallow",
+      "line": 249,
+      "detail": "except with only pass",
+      "file": "jwt_tester.py",
+      "function": "run_self_test"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 63,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "macro_extraction_v533.py",
+      "function": "compute_sha256"
+    },
+    {
+      "kind": "swallow",
+      "line": 123,
+      "detail": "except with only pass",
+      "file": "malware_analyzer.py",
+      "function": "_has_authenticode_signature"
+    },
+    {
+      "kind": "swallow",
+      "line": 130,
+      "detail": "except with only pass",
+      "file": "malware_analyzer.py",
+      "function": "_has_authenticode_signature"
+    },
+    {
+      "kind": "swallow",
+      "line": 138,
+      "detail": "except with only pass",
+      "file": "malware_analyzer.py",
+      "function": "_has_authenticode_signature"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 219,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "malware_analyzer.py",
+      "function": "_is_valid_public_ip"
+    },
+    {
+      "kind": "same-value",
+      "line": 209,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "malware_analyzer.py",
+      "function": "_is_valid_public_ip"
+    },
+    {
+      "kind": "swallow",
+      "line": 50,
+      "detail": "except with only pass",
+      "file": "multi_decoder_v2.py",
+      "function": "is_valid_base64"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 66,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "multi_decoder_v2.py",
+      "function": "dec_hex_safe"
+    },
+    {
+      "kind": "same-value",
+      "line": 59,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "multi_decoder_v2.py",
+      "function": "dec_hex_safe"
+    },
+    {
+      "kind": "swallow",
+      "line": 86,
+      "detail": "except with only pass",
+      "file": "multi_decoder_v2.py",
+      "function": "try_decode"
+    },
+    {
+      "kind": "swallow",
+      "line": 153,
+      "detail": "except with only pass",
+      "file": "open_redirect.py",
+      "function": "crawl_site"
+    },
+    {
+      "kind": "swallow",
+      "line": 211,
+      "detail": "except with only pass",
+      "file": "pe_file_analyzer_imports_exports_section.py",
+      "function": "analyze_pe"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 253,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "pe_file_analyzer_imports_exports_section.py",
+      "function": "_self_test"
+    },
+    {
+      "kind": "same-value",
+      "line": 244,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "pe_file_analyzer_imports_exports_section.py",
+      "function": "_self_test"
+    },
+    {
+      "kind": "swallow",
+      "line": 141,
+      "detail": "except with only pass",
+      "file": "port_scanner.py",
+      "function": "_version_year_estimate"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 255,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner.py",
+      "function": "grab_banner"
+    },
+    {
+      "kind": "swallow",
+      "line": 338,
+      "detail": "except with only pass",
+      "file": "port_scanner.py",
+      "function": "is_host_alive"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 360,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "same-value",
+      "line": 345,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "port_scanner.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "swallow",
+      "line": 392,
+      "detail": "except with only pass",
+      "file": "port_scanner.py",
+      "function": "scan"
+    },
+    {
+      "kind": "swallow",
+      "line": 141,
+      "detail": "except with only pass",
+      "file": "port_scanner_v4.py",
+      "function": "_version_year_estimate"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 243,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner_v4.py",
+      "function": "grab_banner"
+    },
+    {
+      "kind": "swallow",
+      "line": 324,
+      "detail": "except with only pass",
+      "file": "port_scanner_v4.py",
+      "function": "is_host_alive"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 346,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner_v4.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "same-value",
+      "line": 331,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "port_scanner_v4.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "swallow",
+      "line": 378,
+      "detail": "except with only pass",
+      "file": "port_scanner_v4.py",
+      "function": "scan"
+    },
+    {
+      "kind": "swallow",
+      "line": 154,
+      "detail": "except with only pass",
+      "file": "port_scanner_v41_final.py",
+      "function": "_version_year_estimate"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 268,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner_v41_final.py",
+      "function": "grab_banner"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 320,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner_v41_final.py",
+      "function": "cdn_for"
+    },
+    {
+      "kind": "same-value",
+      "line": 321,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "port_scanner_v41_final.py",
+      "function": "cdn_for"
+    },
+    {
+      "kind": "swallow",
+      "line": 420,
+      "detail": "except with only pass",
+      "file": "port_scanner_v41_final.py",
+      "function": "is_host_alive"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 442,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "port_scanner_v41_final.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "same-value",
+      "line": 427,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "port_scanner_v41_final.py",
+      "function": "fetch_subdomains"
+    },
+    {
+      "kind": "swallow",
+      "line": 498,
+      "detail": "except with only pass",
+      "file": "port_scanner_v41_final.py",
+      "function": "scan"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 29,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "reentrancy_scanner.py",
+      "function": "fetch_source"
+    },
+    {
+      "kind": "swallow",
+      "line": 26,
+      "detail": "except with only pass",
+      "file": "reentrancy_scanner.py",
+      "function": "fetch_source"
+    },
+    {
+      "kind": "same-value",
+      "line": 17,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "reentrancy_scanner.py",
+      "function": "fetch_source"
+    },
+    {
+      "kind": "swallow",
+      "line": 39,
+      "detail": "except with only pass",
+      "file": "reentrancy_v88.py",
+      "function": "fetch_contract_source"
+    },
+    {
+      "kind": "swallow",
+      "line": 178,
+      "detail": "except with only pass",
+      "file": "rest_api_fuzzer_endpoint_discovery_metho.py",
+      "function": "mass_assignment"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 41,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "smart_contract_scanner_reentrancy_intege.py",
+      "function": "rate_limited_request"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 71,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "smart_contract_scanner_reentrancy_intege.py",
+      "function": "fetch_source_from_etherscan"
+    },
+    {
+      "kind": "swallow",
+      "line": 68,
+      "detail": "except with only pass",
+      "file": "smart_contract_scanner_reentrancy_intege.py",
+      "function": "fetch_source_from_etherscan"
+    },
+    {
+      "kind": "same-value",
+      "line": 56,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "smart_contract_scanner_reentrancy_intege.py",
+      "function": "fetch_source_from_etherscan"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 72,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "source_tree_audit.py",
+      "function": "python_checks"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 44,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_enumeration.py",
+      "function": "dns_query"
+    },
+    {
+      "kind": "swallow",
+      "line": 74,
+      "detail": "except with only pass",
+      "file": "subdomain_enumeration.py",
+      "function": "crt_sh_lookup"
+    },
+    {
+      "kind": "swallow",
+      "line": 95,
+      "detail": "except with only pass",
+      "file": "subdomain_enumeration.py",
+      "function": "dns_zone_transfer"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 41,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_enumeration_v70.py",
+      "function": "resolve_subdomain"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 46,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_enumeration_v70.py",
+      "function": "resolve_subdomain"
+    },
+    {
+      "kind": "same-value",
+      "line": 45,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "subdomain_enumeration_v70.py",
+      "function": "resolve_subdomain"
+    },
+    {
+      "kind": "swallow",
+      "line": 72,
+      "detail": "except with only pass",
+      "file": "subdomain_enumeration_v70.py",
+      "function": "crtsh_subdomains"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 44,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_finder_via_certificate_transpa.py",
+      "function": "rate_limited_get"
+    },
+    {
+      "kind": "swallow",
+      "line": 65,
+      "detail": "except with only pass",
+      "file": "subdomain_finder_via_certificate_transpa.py",
+      "function": "fetch_crtsh"
+    },
+    {
+      "kind": "swallow",
+      "line": 85,
+      "detail": "except with only pass",
+      "file": "subdomain_finder_via_certificate_transpa.py",
+      "function": "fetch_otx"
+    },
+    {
+      "kind": "swallow",
+      "line": 110,
+      "detail": "except with only pass",
+      "file": "subdomain_finder_via_certificate_transpa.py",
+      "function": "fetch_urlscan"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 45,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_takeover.py",
+      "function": "resolve_cname"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 58,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_takeover_dangling_cname_s3_her.py",
+      "function": "resolve_cname"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 60,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_takeover_dangling_cname_s3_her.py",
+      "function": "resolve_cname"
+    },
+    {
+      "kind": "same-value",
+      "line": 59,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "subdomain_takeover_dangling_cname_s3_her.py",
+      "function": "resolve_cname"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 53,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subdomain_takeover_v0.py",
+      "function": "load_wordlist"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 90,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subenum.py",
+      "function": "extract_host"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 137,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "subenum1.py",
+      "function": "extract_host"
+    },
+    {
+      "kind": "swallow",
+      "line": 505,
+      "detail": "except with only pass",
+      "file": "subenum1.py",
+      "function": "main"
+    },
+    {
+      "kind": "swallow",
+      "line": 102,
+      "detail": "except with only pass",
+      "file": "tcp_connect_scanner.py",
+      "function": "scan_port"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 20,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "tcp_port_scanner.py",
+      "function": "scan_host"
+    },
+    {
+      "kind": "swallow",
+      "line": 60,
+      "detail": "except with only pass",
+      "file": "tls_analysis.py",
+      "function": "check_tls_versions"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 72,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "tls_ssl_analyzer_cert_chain_cipher_suite.py",
+      "function": "test_protocol"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 15,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "token_allowance_checker.py",
+      "function": "_selector"
+    },
+    {
+      "kind": "same-value",
+      "line": 12,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "token_allowance_checker.py",
+      "function": "_selector"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 36,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "wallet_address_validator.py",
+      "function": "_keccak_hex"
+    },
+    {
+      "kind": "same-value",
+      "line": 33,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "wallet_address_validator.py",
+      "function": "_keccak_hex"
+    },
+    {
+      "kind": "swallow",
+      "line": 270,
+      "detail": "except with only pass",
+      "file": "weak_crypto_detector_md5_sha1_des_usage.py",
+      "function": "self_test"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 49,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "weak_hash.py",
+      "function": "check_pwned_sha1"
+    },
+    {
+      "kind": "same-value",
+      "line": 48,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "weak_hash.py",
+      "function": "check_pwned_sha1"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 163,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "xss_reflected.py",
+      "function": "reflected_in"
+    },
+    {
+      "kind": "same-value",
+      "line": 157,
+      "detail": "an empty value is returned on both the error path and another path",
+      "file": "xss_reflected.py",
+      "function": "reflected_in"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 68,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "xss_stored.py",
+      "function": "safe_get"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 78,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "xss_stored.py",
+      "function": "safe_post"
+    },
+    {
+      "kind": "empty-on-error",
+      "line": 61,
+      "detail": "except returns an empty value, so failure reads as 'nothing found'",
+      "file": "yara_matching_v108.py",
+      "function": "scan_file"
+    },
+    {
+      "kind": "swallow",
+      "line": 248,
+      "detail": "except with only pass",
+      "file": "yara_rule_tester_validate_rules_against.py",
+      "function": "process_inputs"
+    },
+    {
+      "kind": "swallow",
+      "line": 244,
+      "detail": "except with only pass",
+      "file": "yara_rule_tester_validate_rules_against.py",
+      "function": "process_inputs"
+    }
+  ]
+}
