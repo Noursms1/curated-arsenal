@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The anti-patterns, as rules the code enforces
+`PENDING` - `docs/ANTI-PATTERNS.md` records the cases that produced the rules: the
+`/.env` marker any `=` satisfied, the `/.svn` marker page markup satisfied, `x.com`
+varying on its own, the reflected origin with nothing behind it, and Hudson Rock's
+Cavalier reporting 24,037 "compromised records" for `moe.gov.eg` with zero verified
+vulnerabilities. `engine/anti_patterns.py` enforces what documentation cannot: a
+target is admitted only from structured scope with automation permitted, an
+external dataset can only produce a lead, a record with no impact is informational
+and one with no control is a signal, counters count proven items and never matches,
+and evidence older than the limit drops a finding back to a lead. It also records
+the operational rule: no credential from a leaked or infostealer dataset is ever
+touched, tested, stored or used, whatever the scope says.
+
 ### The two candidates are closed by registration, not by testing
 `e331b62` - `docs/ENTRY.md` records why neither live thread can be tested
 authenticated. `tequila.kiwi.com` is Kiwi.com's affiliate portal with a magic-link

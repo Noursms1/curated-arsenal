@@ -1,0 +1,87 @@
+# Anti-patterns
+
+> A configuration is not a vulnerability, and a count of matches is not a count of
+> anything.
+
+Every rule below came from a case that got it wrong first. The enforcement lives in
+`engine/anti_patterns.py`, so a run cannot argue its way past it; the case is here
+so nobody removes the rule without knowing what it cost.
+
+## The cases
+
+**The `.env` marker that any `=` satisfied.** The exposure check counted a body
+containing `=` as a dotenv file. Four single-page apps answered `200` at `/.env`
+with their app shell - `app.geneva-staging.com`, and `ads.`, `business.` and
+`store.snapchat.com` - and all four came back "exposed". They were not. The marker
+is now a line starting `KEY=` with no markup in the body.
+
+**The `.svn` marker that page markup satisfied.** Same mistake, different file:
+`community.ui.com` answered `200` at `/.svn/entries` with its community page, and
+the string `svn` matched the page's own HTML. The check now refuses any body that
+looks like markup before a marker counts.
+
+**`x.com` varying on its own.** The CORS check read a reflected `Origin` and a body
+that differed from the request without one, and called it a finding. X's page
+varies between two identical requests, so the difference proved nothing. The check
+now makes two requests with no `Origin` at all; if those differ, the page varies by
+itself and the record is `informational`.
+
+**The reflected `Origin` with nothing behind it.** `tequila.kiwi.com` and
+`one.airbnb.com` reflect any origin with `Access-Control-Allow-Credentials: true`
+and serve a body byte-identical to the same request without an origin. A
+configuration, worth recording, exposing nothing at that URL. Both are `candidate`
+records and neither is a finding.
+
+**The industrial version: 24,037 records, zero verified vulnerabilities.** Hudson
+Rock's Cavalier reported 24,037 "compromised records" for `moe.gov.eg` and
+presented the number as a risk score. Records of a credential appearing in an
+infostealer log are not vulnerabilities in the site that received the login: they
+are evidence that someone's machine was infected. Nothing about the count says a
+single host is exploitable, and nothing in it was verified. This is the same
+mistake as the four above, at scale: a number that counts matches, dressed as a
+count of findings.
+
+## The rules
+
+Each is stated so the code can hold a run to it, and each is implemented in
+`engine/anti_patterns.py`.
+
+**1. A hard scope gate.** A target enters a queue only from a program's
+`structured_scopes` where the policy permits automation. A URL from any external
+dataset - infostealer logs, paste dumps, leak lists - never enters a queue
+automatically; it can only become a lead a human approves.
+`admit_target(target, provenance=..., in_scope=..., automation_permitted=...)`
+returns `queued`, `lead_only`, `out_of_scope` or `blocked_by_policy`, and
+`provenance` must be `structured_scope`. It refuses on provenance before it looks
+at scope, because a host that appears in a leak is not made in-scope by the
+coincidence.
+
+**2. Signals and findings are different objects.** A signal source can produce a
+lead and can never produce a finding. `classify()` returns `finding`,
+`informational` or `signal`, and a record whose impact is claimed but whose control
+has not fired is a `signal`.
+
+**3. Every finding carries an impact statement and the control that proves it.**
+If the impact is "nothing", the record is `informational`. Enforced in the report
+gate, not by discipline: `validate_finding()` returns `reported_as` = `finding`,
+`lead` or `informational`, and only a stated impact plus a control that fired plus
+fresh evidence comes back as a finding.
+
+**4. Every counter counts proven items, never matches.** `count_proven()` counts an
+item only when it says so itself (`proven is True`, or a verdict of `finding`).
+`summarise()` reports `matched` next to `proven` and says in words that the matched
+count is not a finding count. A number that counts matches is the anti-pattern
+itself.
+
+**5. Evidence decays.** Every observation carries its timestamp, a report shows its
+age, and stale evidence cannot hold a finding open. `evidence_age()` reports the
+age, `can_hold_open()` returns `stale` past the limit (72 hours by default), and
+`validate_finding()` drops a stale record back to `lead`.
+
+## The operational rule
+
+**No credential from any leaked or infostealer dataset is ever touched, tested,
+stored or used, whatever the scope says.** A leaked password is someone's
+compromise, not a testing credential: using it means logging into an account that
+is not ours, with a real person's data behind it. The scope gate does not launder
+it, and a program's scope never asks us to.
