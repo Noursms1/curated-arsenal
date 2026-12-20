@@ -85,3 +85,22 @@ stored or used, whatever the scope says.** A leaked password is someone's
 compromise, not a testing credential: using it means logging into an account that
 is not ours, with a real person's data behind it. The scope gate does not launder
 it, and a program's scope never asks us to.
+
+## 8. A page that never renders is a stuck tab, not a wall
+
+`account.ui.com/register` rendered a blank white screen, and `navigate` timed out with
+"tab 1 is busy running the page's own JavaScript (it did not answer on a fresh
+connection either)". Read as a wall, that would have closed a door that was open: a
+new tab on the same config rendered the full form immediately, and the only thing
+wrong was the tab.
+
+- A blank, white or empty page is a symptom with three possible causes: a stuck tab, a
+  single-page app that failed to boot, and a block page that has not finished
+  resolving. Only the third is a wall.
+- Before concluding a block: read the page again after a few seconds, then open a new
+  tab and read it there. The tab is the cheapest thing to replace.
+- A wall announces itself in words - "Access Denied", "You have been blocked", "Too
+  many requests" - or in a captcha that will not clear. Silence is not a verdict.
+- The cost of getting this wrong is a door recorded as blocked when it was merely
+  stuck, which is a false negative in the register and hides a test that could have
+  run.
