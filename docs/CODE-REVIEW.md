@@ -41,6 +41,15 @@ working exploit"), so they stay at the back of the queue: measured, not fixed.
 | `jwt_decoder` | read, no verdict yet | offline decode plus an HS256 check when a secret is given; needs a fixture, not a server. |
 | `csrf_tester_token_presence_token_validat` | read, no verdict yet | compares status **and** full body between a request without a token and one with a dummy token. On any page with a per-response nonce the bodies always differ, so "the server did not reject the dummy token" can be a page-noise verdict rather than a CSRF one - the same class as the SQLi boolean defect. |
 
+## chain (partial read - defects recorded, none fixed yet)
+
+| tool | read verdict | what the read found |
+| --- | --- | --- |
+| `wallet_activity_tracker_transactions_tok` | **defect found, not fixed** | `return []` is used for an unsupported chain **and** for an API answer whose `status` is not `"1"` (a rate limit, a bad key, an error). A failed call therefore reads as "this wallet has no transactions", which is the clean-negative class again. |
+| `erc20_allowance_checker`, `gas_price_analyzer`, `is_contract_checker` | `verify=False` on their HTTPS calls | For a checker whose whole answer is a number read from that response, an unverified connection means a MITM can supply the number. Recorded, not fixed. |
+| `erc20_allowance_reader` | no verdict yet | 404 lines, no obvious swallow in the first pass; needs the read in full. |
+| `integer_overflow_v62`, `smart_contract_scanner_reentrancy_intege`, `wallet_address_validator` | no verdict yet | Source-scanning and validation tools; the first pass found no status comparison or marker search to judge. |
+
 ## What the read has already caught that no control would have
 
 - The OAuth tool's interface, above: a control run with the wrong arguments says
