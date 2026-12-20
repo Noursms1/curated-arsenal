@@ -10,6 +10,10 @@
     {
       "state": "ACCESS_DOCUMENTED",
       "note": "account A created and onboarded with owner-approved 'Independent'; no identity verification demanded"
+    },
+    {
+      "state": "ACCESS_DOCUMENTED",
+      "note": "account A only: project, snippet and token creation all failed to land; no object obtainable"
     }
   ],
   "execution": {
@@ -18,5 +22,16 @@
     "evidence": "gitlab.com signup accepted username nsmso-gla / nsmso@wearehackerone.com; the 6-digit verification code arrived at the alias (mail-forwarder@wearehackerone.com) and was used; the onboarding wizard was completed with Company name 'Independent' on the owner's explicit approval, role Security Analyst, 'Just me', 'A different reason', country Egypt (the US default made State mandatory and inventing a US address would be fabricating one). No identity verification was demanded at any step. The account landed on /projects/new with the group nsmso-research created.",
     "state_note": "the door is open. Account A exists, is verified, and has a group. A project, account B and the API authorization pattern are the next steps.",
     "company_name_decision": "the owner approved typing 'Independent' in a required field; it is recorded here so the choice is traceable rather than looking like a fabricated company later"
+  },
+  "object_creation": {
+    "attempted_at": "2026-12-20T13:08:30+02:00",
+    "surfaces_tried": [
+      "/projects/new#blank_project - form renders, name filled, Create clicked, same form returns with no readable error, project 404 at /nsmso-gla/nsmso-lab",
+      "/-/snippets/new - form renders, title/filename/body filled, Create snippet clicked, nothing lands and no snippet list confirms",
+      "/-/user_settings/personal_access_tokens - page loads and shows the existing feed and incoming-email tokens, but the Generate token control does not open a form"
+    ],
+    "outcome": "no object and no token obtained from any of the three surfaces",
+    "state_note": "the account is real and signed in; every create surface tried behaves as if the submit goes nowhere. That is recorded as a fact about this account today, not as a conclusion about GitLab.",
+    "next_if_resumed": "a fourth surface is not worth a pass on the same account. If the door is picked up again, start by checking whether the research account is restricted (an admin-level flag or an unverified state), because three independent create forms failing the same way points at the account rather than at three bugs."
   }
 }
