@@ -26,7 +26,7 @@ before it runs rather than finding out in production.
 | recon_web | 5 | 0 | 0 | 0 |
 | tls_crypto | 5 | 5 | 5 | 5 |
 | osint | 4 | 0 | 0 | 0 |
-| secrets | 4 | 3 | 1 | 3 |
+| secrets | 4 | 4 | 4 | 4 |
 | cloud | 3 | 0 | 0 | 0 |
 | access_control | 2 | 2 | 2 | 2 |
 | encoding | 2 | 2 | 2 | 2 |
@@ -100,7 +100,7 @@ before it runs rather than finding out in production.
 | `wprecon` | recon_web | none | no control yet | not read yet | Looks for WordPress paths, plugins, themes and version disclosure. It needs network access | **unmeasured** |
 | `open_redirect_advanced_30_bypass_payload` | redirect | yes | ok, 1 finding(s), 1 with a pair | not read yet | Tests a URL for open redirect with 30 bypass payloads and OAuth chaining. It needs network | **green** |
 | `api_key_leak_v5` | secrets | `secrets_fixture` | planted 7/7 shapes, clean 0 | read | File and directory scanner. Now runs the engine detector (provider shapes plus entropy) instead of a local pattern list that had no GitHub, Stripe, JWT or PEM entry and a generic `[A-Za-z0-9]{20,}` that matched any long identifier. Two-sided control: 7 findings on the planted fixture covering all seven shapes, **0 on the clean fixture**. The environment scan is behind `--env`; before it, a clean directory produced four findings about the scanning process itself | **green** |
-| `github_secret_scanner_search_org_repos_f` | secrets | `secrets_fixture` (no positive control yet) | blocked: token cannot read the org | read | Org code search. Against `Noursms1`: 1 request failed, 0 repositories read; against a public repo: 9 requests failed, 0 read. It reports `not_checked` with the reason rather than "0 secrets", which is the right failure shape - but no positive control is possible until a token with code-search scope exists | **cannot_determine** |
+| `github_secret_scanner_search_org_repos_f` | secrets | `scripts/github_control.py`: a fake GitHub serving one repository with a planted key in a commit patch and one without | planted 1 finding, clean 0, 0 failed requests | read: two defects fixed. A 404 on an optional path (no `.github/workflows`, no `.env`) counted as a failed request, so a clean organisation reported sixteen failures; and `API_BASE` was hard-coded, so the tool could only be pointed at the live GitHub - which is why it had no positive control. `ARSENAL_GITHUB_API` now redirects the same code at the fake | **green** |
 | `hardcoded_keys` | secrets | `secrets_fixture` | planted 1 (crypto key), clean 0 | read | Cryptographic keys only, which is its name. Planted fixture: 1 `base64_key` finding on the PEM block; clean fixture: 0. It does not claim to find API tokens, so its narrow coverage is the documented role, not a miss | **green** |
 | `leak_monitor_v2` | secrets | known-breached password vs random password | breached 1, random 0, both from 2 answering sources | read | Breach lookup. Two-sided control: the password `password` returns 1 finding from 2 sources, a random password returns 0 from the same 2 sources, so the silence is from a source that answered. Email lookups need HIBP/LeakCheck keys we do not hold and it says so (`no source answered (not configured)`) instead of reporting clean | **green** |
 | `sql_injection_error_based_time_based_boo` | sqli | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends SQL injection payloads and looks for error, boolean and time based signals. It needs | **green** |

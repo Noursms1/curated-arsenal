@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### secrets closes at 4 of 4: the org scanner had a control-shaped defect
+`PENDING` - `data/scripts/github_secret_scanner_search_org_repos_f.py`,
+`scripts/github_control.py`, `tests/test_github_secret_control.py`, `docs/TOOL-MATRIX.md`. The tool
+could only be pointed at the live GitHub because `API_BASE` was hard-coded, and our token cannot read
+an org, so it had no positive control: it reported nothing and there was no way to tell "nothing
+there" from "never looked". `ARSENAL_GITHUB_API` now redirects the same code at a fake GitHub that
+serves one repository with a planted key in a commit patch and one without: **planted 1 finding, clean
+0**. Second defect: a 404 on an optional path - no `.github/workflows`, no `.env` - counted as a failed
+request, so a clean organisation reported sixteen failures and the real ones were buried among them.
+
 ### tls_crypto closes at 5 of 5: the TLS analyser had two defects the control found
 `PENDING` - `data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py`, `scripts/tls_control.py`,
 `tests/test_tls_control.py`, `docs/TOOL-MATRIX.md`. The analyser probed TLS 1.0 as `SSLv3`, a

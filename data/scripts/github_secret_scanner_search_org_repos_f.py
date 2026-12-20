@@ -7,6 +7,7 @@ CHAIN_CONTRIBUTIONS: Integrates commit diff scanning, GitHub Actions workflow in
 
 import argparse
 import json
+import os
 import sys
 import time
 import re
@@ -29,7 +30,10 @@ _contract.count_requests()
 
 # -------------------- Constants --------------------
 VERSION = "1.0.0"
-API_BASE = "https://api.github.com"
+# Overridable so the control can point the same code at a fake API: a scanner
+# that can only be tested against the live GitHub is a scanner with no positive
+# control, which is how it stayed unmeasured while reporting nothing.
+API_BASE = os.environ.get("ARSENAL_GITHUB_API", "https://api.github.com")
 REQUEST_TIMEOUT = 10  # seconds
 RATE_LIMIT_DELAY = 0.5  # seconds between API calls
 
@@ -56,6 +60,12 @@ def safe_request(method: str, url: str, headers: Dict[str, str], params: Optiona
             sys.stderr.write(f"[!] Rate limit exceeded, sleeping for {wait}s\n")
             time.sleep(wait)
             return safe_request(method, url, headers, params)
+        if response.status_code == 404:
+            # A path that is not there is an answer, not a failure: most
+            # repositories have no .github/workflows and no .env. Counting those
+            # as failures made a clean organisation report sixteen failed
+            # requests and buried the real ones.
+            return None
         response.raise_for_status()
         return response
     except requests.RequestException as e:
