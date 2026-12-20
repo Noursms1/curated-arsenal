@@ -831,3 +831,25 @@ Execution order: omise, cloudflare, superhuman, ui, urbancompany. Per test, both
 controls pass before the first live request; the stop conditions hold exactly as
 written; three request/response pairs stored with hashes; the marker is one only
 the owner could set.
+
+### 2026-12-20 - execution started: two doors closed, one awaiting, two not reached
+
+Controls first: `tests/test_authorization.py` and `tests/test_marked_data.py`, 11
+tests, all passing before any live request.
+
+- **omise** - closed by the provider. `dashboard.omise.co/v2/signup` answers
+  "Under maintenance - Sign-up is temporarily unavailable due to maintenance. Try
+  again later." No account, no request. Not a gate of ours and not a finding.
+- **cloudflare** - closed by identity, not by the program. The only profile the
+  stop was lifted for is signed in to `cloudflare.com` (guidance: signed in,
+  checked 35h ago), so creating research-identity accounts there would mean
+  operating his session. Recorded as `identity_in_authorised_profile`; it needs a
+  profile with no Cloudflare session, or his decision to sign that session out.
+- **superhuman** - awaiting delivery. The magic link was requested for
+  `hackeronetest_nsmso@wearehackerone.com` at 08:58 and nothing had reached either
+  connected Gmail inbox four minutes later. No account exists yet.
+- **ui**, **urbancompany** - not reached in this run.
+
+No live request was made against any target, so there is no three-answer table and
+no claim word for any of the five. Nothing was worked around: no second profile was
+used, no session was touched, no signup was retried past a wall.

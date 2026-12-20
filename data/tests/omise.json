@@ -58,6 +58,10 @@
     {
       "state": "AUTHORIZED",
       "note": "authorized for execution in the approved order"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "execution: provider_signup_unavailable"
     }
   ],
   "owner_approval": {
@@ -67,5 +71,11 @@
     "at": "2026-12-20T08:54:00+02:00",
     "citation": "chatevent-01MA93NFEN0000000000000000",
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
+  },
+  "execution": {
+    "kind": "provider_signup_unavailable",
+    "evidence": "dashboard.omise.co/v2/signup answers 'Under maintenance - Sign-up is temporarily unavailable due to maintenance. Try again later.'",
+    "seen_at": "2026-12-20T08:57:00+02:00",
+    "state_note": "authorisation is intact; the door is closed by the provider, not by a gate of ours"
   }
 }

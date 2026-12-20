@@ -57,6 +57,10 @@
     {
       "state": "AUTHORIZED",
       "note": "authorized for execution in the approved order"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "execution: identity_in_authorised_profile"
     }
   ],
   "owner_approval": {
@@ -66,5 +70,11 @@
     "at": "2026-12-20T08:54:00+02:00",
     "citation": "chatevent-01MA93NFEN0000000000000000",
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
+  },
+  "execution": {
+    "kind": "identity_in_authorised_profile",
+    "evidence": "browser guidance reports the only authorised profile is signed in to cloudflare.com (checked 35h ago); creating research-identity accounts there would mean operating his session",
+    "seen_at": "2026-12-20T08:58:00+02:00",
+    "state_note": "needs a profile with no Cloudflare session, or his decision to sign that session out"
   }
 }

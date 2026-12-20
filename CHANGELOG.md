@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Execution started: omise closed by the provider, cloudflare by identity, superhuman awaiting mail
+`PENDING` - controls passed first (11 tests). `omise`'s signup answers "Under
+maintenance"; `cloudflare`'s only authorised profile is signed in to his Cloudflare
+account, so no research-identity account can be created without operating his
+session; `superhuman`'s magic link was requested for the research address and had
+not arrived; `ui` and `urbancompany` were not reached. No live request was made and
+nothing was worked around.
+
 ### The batch approved, five contracts AUTHORIZED, one waiting on the user
 `15b13d1` - the user approved the batch in the ranked order. `omise`, `cloudflare`,
 `superhuman`, `ui` and `urbancompany` were advanced POLICY_VERIFIED ->

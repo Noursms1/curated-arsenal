@@ -56,6 +56,10 @@
     {
       "state": "AUTHORIZED",
       "note": "authorized for execution in the approved order"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "execution: not_attempted"
     }
   ],
   "owner_approval": {
@@ -65,5 +69,10 @@
     "at": "2026-12-20T08:54:00+02:00",
     "citation": "chatevent-01MA93NFEN0000000000000000",
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
+  },
+  "execution": {
+    "kind": "not_attempted",
+    "evidence": "run budget",
+    "state_note": "next in the order"
   }
 }
