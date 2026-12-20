@@ -687,3 +687,26 @@ result removed. What stands, exactly as it was produced:
 What stopped: the 30-minute loop, every live request, every account flow, and any
 use of a browser profile. The loop resumes only when he says so, and then on
 authorized targets with stated request caps and a stated rate.
+
+### 2026-12-20 - resumed, two candidates worked, both closed by registration
+
+Resumed on the user's instruction with his rules: accounts only under the research
+identity, no phone, identity document, SSN or invented company name, no captcha,
+browser only in a profile guidance reports as not signed in.
+
+Run parameters, stated before it started: one browser session on `config-h`
+(guidance: not signed in to Google, checked at 07:57 local), single host at a
+time, well under Kiwi.com's stated 2 requests per second per hostname, no
+scripted requests at all - page loads through the browser only.
+
+- `tequila.kiwi.com`: the only entry is a magic-link login. Submitted
+  `nsmso@wearehackerone.com`, the address Kiwi.com's policy itself names, and the
+  page answered "Unable to authenticate. Please verify your email and try again."
+  Tequila is the affiliate portal and accounts are provisioned by Kiwi, so there
+  is no self-service registration. `BLOCKED_BY_REGISTRATION`.
+- `one.airbnb.com`: redirected to Google SSO with `hd=airbnb.com`, an Airbnb
+  Workspace domain restriction - a staff application. Left without touching the
+  prompt. `BLOCKED_BY_REGISTRATION`.
+
+Neither candidate was promoted, and nothing was submitted anywhere. The two CORS
+records stay `candidate` in the response-check output.

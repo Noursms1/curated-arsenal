@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The two candidates are closed by registration, not by testing
+`PENDING` - `docs/ENTRY.md` records why neither live thread can be tested
+authenticated. `tequila.kiwi.com` is Kiwi.com's affiliate portal with a magic-link
+login that rejected the research identity the program's policy names, and accounts
+there are provisioned for affiliates. `one.airbnb.com` redirects to Google SSO
+restricted to the `airbnb.com` workspace, a staff application. Both are
+`BLOCKED_BY_REGISTRATION`; the CORS configurations stay recorded as candidates and
+are not findings.
+
 ### Browser identity for testing, written down
 `86479d5` - `docs/TESTING-BROWSER-PROFILE.md` records the rule that testing never
 runs as the user's personal identity: before any browser run, ask guidance for

@@ -81,3 +81,18 @@ Everything already produced stays as it stands: the 667-host takeover pass, the
 2,001 response records, the two candidates recorded as candidates, this register,
 the false-positive rules in `docs/VERIFICATION.md`, and the changelog with its
 evidence.
+
+## 2026-12-20 - the two candidates closed, both by registration
+
+Both were the only live threads from the response-check pass. Neither can be
+tested authenticated, and neither is a finding.
+
+| program | asset | state | why |
+| --- | --- | --- | --- |
+| kiwicom | `tequila.kiwi.com` | `BLOCKED_BY_REGISTRATION` | Tequila is Kiwi.com's affiliate portal: the only entry is a magic-link login, and it answered "Unable to authenticate. Please verify your email and try again." for the research identity the program's own policy names (`<username>@wearehackerone.com`). Accounts there are provisioned for affiliates ("get in touch with affiliates@kiwi.com"), so there is no self-service registration to use. |
+| airbnb | `one.airbnb.com` | `BLOCKED_BY_REGISTRATION` | the host redirects straight to Google SSO with `hd=airbnb.com` - a Google Workspace domain restriction. It is an Airbnb-staff application; no researcher identity can hold one. Left immediately without interacting with the prompt. |
+
+Kiwi.com's policy does allow a test account for bookings (test card, `TEST`/`TEST`
+passenger, `sandbox=true`), but that is the booking flow on `kiwi.com`, not an
+account on `tequila.kiwi.com`. The CORS configuration stays recorded as a
+candidate, unsettled on the authenticated path, and it is not a finding.
