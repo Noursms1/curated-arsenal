@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A door is not an authorisation: the test contract and the eight-state lifecycle
+`PENDING` - `engine/test_governance.py` requires ten fields before a test starts -
+program, authorization source, access method, objective, positive control, negative
+control, expected evidence, interpretation, stop condition, acceptance criteria -
+and refuses to run while any is empty. The lifecycle runs REGISTERED through
+VALIDATED to ACCEPTED, REJECTED or INCONCLUSIVE, with INCONCLUSIVE kept apart from
+REJECTED so absence of evidence cannot be counted as a rejection. Every finding
+keeps its evidence chain: program and scope, policy version, account identity with
+no secrets, test time, redacted request and response, control results and the
+decision reason. Counters over tonight's five tests: 0 accepted, 0 rejected, 0
+inconclusive, 5 open, rate n/a.
+
 ### The Evidence-First Finding Contract and the acceptance pipeline, in code
 `ac93c7c` - `engine/evidence_contract.py` refuses a finding unless it carries
 evidence with a hash, a control that fired, context, a stored and hashed input, a

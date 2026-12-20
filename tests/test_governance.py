@@ -1,0 +1,99 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest
+
+from engine import test_governance as tg
+
+HASH = "b" * 64
+
+
+def complete_contract(test):
+    test = dict(test)
+    test["contract"] = {
+        "program_id": "creditkarma",
+        "authorization_source": "hackerone:creditkarma policy 2026-12-20",
+        "access_method": "claim credentials, two sets, no signup",
+        "objective": "does object A answer to account B",
+        "positive_control": "our own object with our own session",
+        "negative_control": "our own object anonymously",
+        "expected_evidence": "three statuses and three bodies with hashes",
+        "interpretation": "200 for B means the isolation failed",
+        "stop_condition": "first 403 on our own object, or any captcha",
+        "acceptance_criteria": "B reads A's object with a marker that only A set",
+    }
+    test["evidence_chain"] = {
+        "program_and_scope": "creditkarma / *.creditkarma.com",
+        "policy_version": "2026-12-20",
+        "account_identity": "hackerone-claim-a / hackerone-claim-b (no secrets stored)",
+        "tested_at": "2026-12-20T09:00:00Z",
+        "request_and_response": {"sha256": HASH, "redacted": True},
+        "control_results": {"positive": "fired", "negative": "silent"},
+        "decision_reason": None,
+    }
+    return test
+
+
+def test_nothing_runs_until_all_ten_fields_are_present():
+    test = tg.new_test("creditkarma")
+    out = tg.can_start(test)
+    assert out["can_start"] is False
+    assert len(out["missing"]) == 10
+
+
+def test_a_complete_contract_still_needs_authorization():
+    test = complete_contract(tg.new_test("creditkarma"))
+    test["state"] = tg.TEST_CONTRACT_READY
+    out = tg.can_start(test)
+    assert out["can_start"] is False and "not AUTHORIZED" in out["reason"]
+    test["state"] = tg.AUTHORIZED
+    assert tg.can_start(test)["can_start"] is True
+
+
+def test_the_lifecycle_runs_in_order_and_refuses_skips():
+    test = complete_contract(tg.new_test("creditkarma"))
+    assert tg.advance(test, tg.VALIDATED)["ok"] is False
+    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.AUTHORIZED,
+                  tg.TESTED, tg.EVIDENCE_CAPTURED):
+        res = tg.advance(test, state)
+        assert res["ok"] is True, res["reason"]
+        test = res["test"]
+    assert test["state"] == tg.EVIDENCE_CAPTURED
+
+
+def test_an_incomplete_evidence_chain_stops_the_test_before_validation():
+    test = complete_contract(tg.new_test("creditkarma"))
+    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.AUTHORIZED, tg.TESTED):
+        test = tg.advance(test, state)["test"]
+    test["evidence_chain"]["request_and_response"] = None
+    out = tg.advance(test, tg.EVIDENCE_CAPTURED)
+    assert out["ok"] is False and "request_and_response" in out["reason"]
+
+
+def test_inconclusive_is_not_a_rejection_and_the_rate_keeps_them_apart():
+    tests = [{"state": tg.ACCEPTED}, {"state": tg.REJECTED}, {"state": tg.INCONCLUSIVE},
+             {"state": tg.VALIDATED}, {"state": tg.TESTED}]
+    out = tg.counters(tests)
+    assert out["accepted"] == 1 and out["rejected"] == 1 and out["inconclusive"] == 1
+    assert out["undecided"] == 2
+    assert abs(out["acceptance_rate"] - 0.5) < 1e-9
+
+
+def test_a_decision_needs_its_reason():
+    test = complete_contract(tg.new_test("creditkarma"))
+    test["state"] = tg.VALIDATED
+    out = tg.advance(test, tg.INCONCLUSIVE)
+    assert out["ok"] is False and "decision reason" in out["reason"]
+    test["evidence_chain"]["decision_reason"] = "the second account never answered, so nothing is settled"
+    out = tg.advance(test, tg.INCONCLUSIVE)
+    assert out["ok"] is True and out["test"]["state"] == tg.INCONCLUSIVE
+
+
+def test_the_contract_fields_are_the_ten_the_user_named():
+    assert tg.CONTRACT_FIELDS == (
+        "program_id", "authorization_source", "access_method", "objective",
+        "positive_control", "negative_control", "expected_evidence",
+        "interpretation", "stop_condition", "acceptance_criteria")
+    assert len(tg.EVIDENCE_CHAIN) == 7

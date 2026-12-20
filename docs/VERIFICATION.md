@@ -293,3 +293,37 @@ The KPI is computed from the records and cannot be adjusted:
 with `false_positive` and `undecided` counted separately, so a low rate cannot be
 hidden by folding rejections into the denominator. A run with no validated records
 reports the rate as n/a, not as zero and not as one.
+
+## A door is not an authorisation: the test contract
+
+`engine/test_governance.py` requires ten fields before any test starts, and
+`can_start()` refuses while any is empty:
+
+program id, authorization source, access method, objective, positive control,
+negative control, expected evidence, interpretation, stop condition, acceptance
+criteria.
+
+A positive control is a case that must be detected; a negative control is one that
+must be ignored. A test with only the first cannot tell a detection from a check
+that fires on everything, which is the mistake `docs/ANTI-PATTERNS.md` records six
+times.
+
+## The lifecycle, and why INCONCLUSIVE is its own state
+
+    REGISTERED -> ACCESS_DOCUMENTED -> TEST_CONTRACT_READY -> AUTHORIZED ->
+    TESTED -> EVIDENCE_CAPTURED -> VALIDATED -> ACCEPTED | REJECTED | INCONCLUSIVE
+
+Each edge carries its condition and nothing is promoted by hand. `INCONCLUSIVE` is
+separate from `REJECTED` because absence of evidence is not evidence of absence:
+a test that never got its answer is not a test that found nothing, and collapsing
+the two would corrupt the acceptance rate. The counters keep `accepted`,
+`rejected`, `inconclusive` and `undecided` apart, and the rate is
+`accepted / (accepted + rejected)` - n/a when nothing has been decided.
+
+## The evidence chain a finding keeps
+
+program and scope; the version of the policy the test relied on; the test account
+identity with no passwords or secrets stored; the time of the test; the request and
+response, redacted of secrets; the control results; and the reason for the accept,
+reject or inconclusive decision. `CAPTURE_FIELDS` are required when the test
+finishes running; `decision_reason` is required at the decision.

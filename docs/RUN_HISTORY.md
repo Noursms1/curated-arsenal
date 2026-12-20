@@ -728,3 +728,18 @@ reflected origin on a public page. The two undecided are `tequila.kiwi.com` and
 
 That is the honest shape of the night: a real zero, with the rejections kept
 visible instead of being folded into a denominator.
+
+### 2026-12-20 - the governance model, and the counters over tonight's tests
+
+`engine/test_governance.py` holds the ten-field contract and the eight-state
+lifecycle. Run over the tests that actually exist from tonight:
+
+- 5 tests: `kiwicom` and `airbnb` at `ACCESS_DOCUMENTED` (both closed by
+  registration), `creditkarma` at `REGISTERED` (a door, contract not yet written),
+  and `agoda` and `lyst` at `TESTED` (sessions proven, results recorded, no finding
+  accepted).
+- 0 accepted, 0 rejected, 0 inconclusive, 5 still open. Acceptance rate: n/a.
+
+Nothing was moved to `VALIDATED` to make the number look better. A test reaches
+`VALIDATED` only through a full evidence chain and the Evidence-First Finding
+Contract, and none of tonight's five has both yet.
