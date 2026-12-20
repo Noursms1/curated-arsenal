@@ -30,7 +30,8 @@ PROBE_HOST = "arsenal-redirect-probe.example"
 
 # Parameter names that carry a destination, most common first.
 PARAMS = (
-    "url", "next", "redirect", "redirect_uri", "return", "return_to",
+    "url", "next", "redirect", "redirect_uri", "redirect_to", "redirect_url",
+    "return", "return_to",
     "returnurl", "return_url", "returnto", "continue", "continueto",
     "dest", "destination", "target", "uri", "r", "u", "to", "callback", "goto",
     "out", "link", "gonext", "forward", "rurl",

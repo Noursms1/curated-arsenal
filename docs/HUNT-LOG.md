@@ -52,7 +52,8 @@ is worth, not because it changes what may be tested.
 | when | host | what was asked | what answered | still unknown |
 | --- | --- | --- | --- | --- |
 | 01:14 21 Dec | try.discourse.org | reflected input through the search parameter `q` | **clean, application surface, 4 requests** | whether a stored payload survives in a post - needs an account, which the policy allows us to create |
-| 01:14 21 Dec | try.discourse.org | SQL injection through `q`, error- and time-based | **clean, application surface, 7 requests, 0 failures** | the same, authenticated; the search backend is Postgres behind parameterised queries, so the unauthenticated answer is the expected one |
+| 01:14 21 Dec | try.discourse.org | SQL injection through `q`, error- and time-based | **clean, application surface, 11 requests, 0 failures** | the same, authenticated; the search backend is Postgres behind parameterised queries, so the unauthenticated answer is the expected one |
+| 01:16 21 Dec | try.discourse.org | open redirect through `redirect_to` on the sign-in path | **clean, application surface, 46 payloads, no off-site Location** | whether the parameter is honoured after sign-in, which needs an account. `redirect_to` was not in the redirect parameter list at all - added, because the application's own sign-in URL uses it and a list that cannot name the application's parameter cannot ask the question |
 
 **Where it stopped:** the unauthenticated search surface is answered. The next question needs an
 account on a demo instance the policy explicitly permits, and that is a browser step, not a loop step.
@@ -71,3 +72,12 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | --- | --- | --- |
 | 22:58 20 Dec | `github_secret_scanner_search_org_repos_f` reported `completed` with 0 repositories | the repository list had failed with a 401, so nothing was scanned. It now reports `not_checked` with the failure in the reason; the guard only covered "every repository failed", not "the list itself failed". |
 | 22:56 20 Dec | `gateway.superhuman.com` was recorded `clean` | its every path answers 404. A finding-free response from a page that does not exist is not a clean target. `scripts/investigate.py` now asks the target once before any payload and refuses the question with the status in the reason; `tests/test_hunt_preflight.py` holds it. |
+
+## Cycle numbers
+
+One line per cycle, as asked: questions closed, and capabilities that now have more than one
+negative twin.
+
+| cycle ended | questions closed this cycle | capabilities with >1 negative twin |
+| --- | --- | --- |
+| 01:17 21 Dec | 3 (discourse: reflected input, injection, open redirect) | 0 |
