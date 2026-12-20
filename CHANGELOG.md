@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Browser identity for testing, written down
+`PENDING` - `docs/TESTING-BROWSER-PROFILE.md` records the rule that testing never
+runs as the user's personal identity: before any browser run, ask guidance for
+`accounts.google.com` and use only a profile it reports as not signed in. It
+carries today's state (his Google session removed from the browser, a separate
+profile verified clean on three surfaces) and the hard stops: no account creation,
+no signing in to his Google, no working around a prompt, and stop and ask if a
+profile is ever reported signed in again.
+
 ### Paused on the user's decision
 `c019e3b` - the autonomous loop is stopped at the user's instruction and the work
 is kept as it stands: 667-host takeover pass with 0 candidates, 2,001 response
