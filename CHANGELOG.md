@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### osint: one green, and a username finder that invents people
+`PENDING` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`.
+`ip_geolocation_lookup` answers for `8.8.8.8` and refuses a string that is not an IP with the reason,
+so it is green. `social_media_osint_username_enumeration` reported a username that cannot exist as
+**found on seven platforms**, because existence was `status_code == 200` and most platforms answer a
+missing user with a friendly page and a 200. It now requires a positive signal and records the basis -
+which cut seven to three - but instagram, facebook and reddit still echo the username inside a not-found
+shell, so the false positive survives there. It is recorded as **broken**: a tool that names people who
+do not exist is worse than one that names nobody.
+
 ### malware closes at 5 of 6: synthetic containers, labelled as such
 `PENDING` - `scripts/mobile_control.py`, `tests/test_mobile_control.py`, `docs/TOOL-MATRIX.md`.
 `android_manifest_audit` and `ios_app_plist_audit` read a manifest inside a container, so the container

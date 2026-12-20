@@ -25,7 +25,7 @@ before it runs rather than finding out in production.
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 5 | 5 | 5 |
 | tls_crypto | 5 | 5 | 5 | 5 |
-| osint | 4 | 0 | 0 | 0 |
+| osint | 4 | 0 | 0 | 2 |
 | secrets | 4 | 4 | 4 | 4 |
 | cloud | 3 | 1 | 1 | 1 |
 | access_control | 2 | 2 | 2 | 2 |
@@ -89,8 +89,8 @@ before it runs rather than finding out in production.
 | `snmp_community_tester` | network | `scripts/snmp_control.py`: a local agent that answers `public` and stays silent for anything else | good community gives a finding; wrong community gives `not_checked` | read: UDP/161 needs root, so the port is overridable through `ARSENAL_SNMP_PORT` and the agent runs unprivileged. The pair proves it separates "accepted" from "no agent answered" | **green** |
 | `tcp_connect_scanner` | network | a local server on one port, then a closed port | open port listed; closed port absent | read: connects, reads state and service, both sides | **green** |
 | `email_breach` | osint | none | no control yet | not read yet | Checks an email against HIBP, Gravatar and reputation APIs. It needs network access. Verif | **unmeasured** |
-| `ip_geolocation_lookup` | osint | none | no control yet | not read yet | Looks up an IP's geolocation on a public API. It runs offline. Verified: stops when it can | **unmeasured** |
-| `social_media_osint_username_enumeration` | osint | none | no control yet | not read yet | Checks 30+ platforms for a given username. It needs network access. Verified: stops when i | **unmeasured** |
+| `ip_geolocation_lookup` | osint | `8.8.8.8` and a string that is not an IP | "United States, Ashburn, Google LLC" vs `not_checked` "the service refused the lookup: invalid query" | read: one real answer and one honest refusal, both naming what happened | **green** |
+| `social_media_osint_username_enumeration` | osint | a username that cannot exist (`zz-arsenal-no-such-user-9f3k`) | **7 platforms "found" before the fix, 3 after** (instagram, facebook, reddit) | read: existence was `status_code == 200`, so a friendly not-found page counted as an account. It now needs a positive signal and records the basis, which cut 7 to 3 - but three platforms still echo the username in a not-found shell, so the false positive survives there. **Broken**: it will name people who do not exist | **broken** |
 | `wayback_machine_url_extractor_js_files_f` | osint | none | no control yet | not read yet | Lists Wayback URLs, finds JS files among them and scans their parameters. It needs network | **unmeasured** |
 | `source_tree_audit` | other | none | no control yet | not read yet | Scans a source tree you maintain for likely literal credentials, private-key headers and a | **unmeasured** |
 | `advanced_domain_scanner_v2` | recon_web | the control server as a plain host | `status: completed`, `http_status: 200`, 1 request, headers listed | read: `status` carried the HTTP code, so a 200 read as a finished scan and a 403 as a broken one, and the direct-URL path never counted its requests. Now `status` is the verdict, `http_status` the code, and `requests_sent` is filled | **green** |

@@ -52,6 +52,42 @@ class _Answer:
         self.headers = answer.get("headers") or {}
 
 
+# A 200 is not an account. Most platforms answer a missing username with a
+# friendly "not found" page and a 200, so treating the status as the answer
+# invents people: a username that cannot exist was reported as found on seven
+# platforms. Existence now needs a positive signal, and the basis is recorded so
+# a reader can see how thin it is.
+NOT_FOUND_MARKERS = (
+    "page not found", "user not found", "couldn't find", "could not find",
+    "doesn't exist", "does not exist", "no longer available",
+    "isn't available", "is not available", "sorry, this page",
+    "account suspended", "no results",
+)
+
+
+def _exists(cfg, resp, username=""):
+    """Whether this answer shows an account, and what that judgement rests on."""
+
+    if not cfg["exists_indicator"](resp):
+        return False, "status %s" % resp.status_code
+    selector = cfg.get("profile_pic_selector")
+    if selector:
+        try:
+            if selector(resp):
+                return True, "profile picture present"
+        except Exception:
+            pass
+    text = (resp.text or "").lower()
+    for marker in NOT_FOUND_MARKERS:
+        if marker in text:
+            return False, "the page says: %s" % marker
+    if username and username.lower() in text:
+        # The page names the account: the strongest signal available without an
+        # API, and one a "not found" page does not carry.
+        return True, "the page names the username"
+    return True, "status only, no positive signal"
+
+
 class SocialMediaOSINT:
     TOOL_NAME = "SocialMediaOSINT"
     VERSION = "1.0.0"
@@ -218,7 +254,7 @@ class SocialMediaOSINT:
                 })
                 continue
             resp = _Answer(answer)
-            exists = bool(cfg["exists_indicator"](resp))
+            exists, basis = _exists(cfg, resp, self.username)
             profile_pic = None
             if exists and cfg.get("profile_pic_selector"):
                 try:
@@ -229,6 +265,7 @@ class SocialMediaOSINT:
                 "platform": platform,
                 "url": target_url,
                 "exists": exists,
+                "basis": basis,
                 "profile_picture": profile_pic,
                 "http_status": resp.status_code,
             })
