@@ -178,7 +178,7 @@ def test_a_tool_run_returns_findings_not_only_stdout(client, auth, monkeypatch):
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
         "/api/run_tool/crtsh",
-        json={"args": [SCOPE_HOST], "program": PROGRAM},
+        json={"allow_attested": True, "args": [SCOPE_HOST], "program": PROGRAM},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -370,7 +370,7 @@ def test_a_route_finding_carries_its_report_block(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/run_tool/crtsh",
-                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+                           json={"allow_attested": True, "args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     block = response.get_json()["result"]["findings"][0]["report_block"]
     assert block.startswith("## Missing HSTS")

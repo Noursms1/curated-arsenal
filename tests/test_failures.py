@@ -160,7 +160,7 @@ def test_a_tool_run_leads_with_the_cause(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/run_tool/crtsh",
-                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+                           json={"allow_attested": True, "args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
     assert response.status_code == 502, response.get_data(as_text=True)
     body = response.get_json()
     # The envelope's message is the cause, not "The tool exited with an error."
@@ -186,7 +186,7 @@ def test_a_timeout_says_how_long(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/run_tool/crtsh",
-                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+                           json={"allow_attested": True, "args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
     body = response.get_json()
     assert body["error"]["detail"]["category"] == "timeout"
     payload = body["result"]
@@ -288,7 +288,7 @@ def test_a_tool_envelope_labels_its_error_block(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/run_tool/crtsh",
-                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+                           json={"allow_attested": True, "args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
     payload = response.get_json()["result"]
     assert payload["error_label"] == "Progress output (2 lines)"
     assert payload["stderr_errors"] == 0
