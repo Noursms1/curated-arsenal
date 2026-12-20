@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A session is stored only once a page proved the account
-`PENDING` - `POST /api/sessions` no longer takes a caller's word that a session is
+`9f8ae0e` - `POST /api/sessions` no longer takes a caller's word that a session is
 authenticated. It fetches the URL the caller names, once with the session's material
 and once without it, and stores the session only when the page tells the two apart: a
 page that answers a visitor the same way, a redirect, or a page that refuses the
