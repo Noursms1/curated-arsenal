@@ -40,8 +40,31 @@ Detail: `docs/RECON.md`, `docs/ACCESS.md`, `docs/SECURITY.md`.
 | `engine/authorization.py` | The two-account class: one object asked as its owner, as a second account and anonymously, with a divergence defined and an unverified session refused. Planned and run through `pipeline.plan(classes=...)` and `pipeline.run(class_runs=...)`. |
 | `engine/marked_data.py` | The marked-data class: our own `arsenal-<hex>` marker placed in an account we control, then swept for where it should not appear. Refuses when the placement was not proven. |
 | `engine/verification.py` | The record a report carries: the claim word (`observed`, `inferred`, `unproven`), evidence with locations and sha256, the proven/unproven split, and the acceptance test. Raw captures stay private and hashed; the redacted copy is the one that can leave. |
+| `engine/container.py` | What a row is and what has to be true before it counts: the kind decided at the boundary, the proof pair attached before the gate, and the gate itself. A row whose tool kept the exchange cannot be promoted without it. |
 
 Detail: `docs/VERIFICATION.md`, `docs/TOOL_AUDIT.md`.
+
+### The pair, and where it is built
+
+A finding is promoted only when the exchange that produced it travels with it. The
+pair is built in `engine/container.py` from the two evidence items the tool wrote -
+`request` and `response` - and attached in `_tool_payload` before the gate runs, so
+both destinations (the panel's response and the run record) see the same rows.
+
+The two halves are only accepted when they are the wire: a `request` item whose first
+line is `METHOD path HTTP/1.1`, and a `response` item whose first line is
+`HTTP/1.1 200`. The kinds name a role in the report, not the wire, and most tools in
+this repository put a summary under `response` - a list of ids, a header count, a
+location. Building a pair from a summary would put a sentence where the answer
+belongs, so no pair is built and the row is not demoted for a proof its tool never
+kept.
+
+Measured on the catalogue as it stands: two tools keep both halves,
+`cors_misconfig_probe` and `ssrf_fetch_probe`. Every other tool that touches a target
+keeps at most one half or a summary. Those families can only get a pair from the
+engine re-issuing the request, which is a second request against a target and a
+decision, not a refactor; until then their findings are promoted on their evidence,
+exactly as before this change.
 
 ## 3. Submission - the report, its fields, and the one POST
 

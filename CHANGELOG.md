@@ -9,6 +9,41 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A finding now carries the exchange that produced it
+`12edc87` - every tool payload builds a proof pair before the container splits it, from
+the request and the response the tool wrote as evidence. Only real wire is accepted: a
+request line (`GET /api/me HTTP/1.1`) and a status line (`HTTP/1.1 200`). The evidence
+kinds name a role in the report, not the wire, and most tools put a summary under
+`response` - a list of ids, a header count, a location header. No pair is built from a
+summary, because a summary is not the answer, and a row is not demoted for a proof its
+tool never kept.
+
+Measured on the catalogue as it stands: two tools keep both halves,
+`cors_misconfig_probe` and `ssrf_fetch_probe`. The rest of the network families keep at
+most one half. Their pair can only come from the engine re-issuing the request, which is
+a second request against a target and a decision, not a refactor.
+
+This also corrects the wiring recorded under `ab6d6b3`: the split ran before the findings
+were built, so it applied to an empty list and the gate reached nothing. It now runs
+after the findings and after a proven callback is folded in, from one call site, before
+both destinations read it.
+
+### Pair identity is the class, the method and the endpoint shape
+`0a4ec90` - `hash(finding_kind + method + template_url)`. `/api/v1/orders/4711` and
+`/api/v1/orders/4712` are one endpoint and one pair, so twenty objects of a collection do
+not open twenty pairs. No account and no observed value in the identity: two accounts
+proving one IDOR must land on one pair with replays, and including the account would open
+a second pair for one finding. Both stay in the pair and in its replays. The class is in
+the identity, so an XSS on the endpoint an IDOR was proved on is a separate pair.
+
+### The gate: a recorded exchange that arrives without its pair is demoted
+`PENDING` - a row whose tool recorded both halves of an exchange is promoted only when
+its pair is complete. The rule only tightens: a row with no exchange evidence is judged
+exactly as before, so a manifest audit, a hash identifier or a certificate search is not
+demoted for lacking something it never had. A demoted row keeps its reason
+(`no_pair_for_recorded_exchange`), stays visible as a diagnostic with a sentence, and is
+never counted as a finding.
+
 ### The counter-marker: a real `idor_test` finding survives the container
 `00294a7` - `tests/test_container_marker.py` runs the real `idor_test` against a local
 fixture that answers a genuine cross-account object, takes the tool's actual stdout, and

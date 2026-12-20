@@ -36,13 +36,17 @@ def _cors_row(**extra):
 
 def test_a_family_that_kept_the_wire_gets_its_pair_before_the_gate():
     row = _cors_row()
+    # Before the pair exists the row may not be promoted: the proof is available
+    # and a finding that leaves it behind is a claim.
     assert container.has_exchange(row["evidence"]) is True
+    assert container.is_promotable(row) is False
 
     attached = container.attach_pair(row, scan_id="scan_1", tool_id="cors_misconfig_probe",
                                      tool_version="1", captured_at="2026-12-20T00:00:00Z")
     pair = attached["pair"]
     assert container.pair_complete(pair)
     assert attached["pair_id"] == pair["pair_id"] == attached["request_ref"]
+    assert container.is_promotable(attached) is True
     # It proves the finding, not the control: the last exchange is the probe.
     import base64
 
@@ -56,6 +60,17 @@ def test_a_family_that_kept_the_wire_gets_its_pair_before_the_gate():
     assert pair["state"] == "unverified"
     assert pair["source"] == "tool_evidence"
     assert pair["scan_id"] == "scan_1"
+
+
+def test_the_gate_demotes_a_recorded_exchange_that_arrived_without_its_pair():
+    out = container.split([_cors_row()])
+    assert out["findings"] == []
+    demoted = out["diagnostics"][0]
+    assert demoted["kind"] == "diagnostic"
+    assert demoted["demoted"] == "no_pair_for_recorded_exchange"
+    # It stays visible, with a sentence, so a run can say what it dropped and why.
+    assert demoted["message"].startswith("not counted as a finding")
+    assert demoted["title"] in demoted["message"]
 
 
 def test_a_summary_where_the_response_belongs_is_not_an_exchange():

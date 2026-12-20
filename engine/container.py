@@ -82,10 +82,21 @@ def is_promotable(row: Dict[str, Any]) -> bool:
     Applied at the promotion gate, after the pair is attached. The kind alone is
     not enough: a finding with nothing that produced it cannot be reproduced, and
     an unreproducible finding is the largest single rejection reason.
+
+    A row whose tool recorded an HTTP exchange must carry that exchange as a pair.
+    The rule only ever tightens: a row with no exchange evidence is judged exactly
+    as before, so the static families - a manifest audit, a hash identifier, a
+    certificate search - are not demoted for lacking something they never had.
     """
     if not isinstance(row, dict):
         return False
     if normalise_kind(row.get("kind")) != "finding":
+        return False
+    if pair_complete(row.get("pair") or {}):
+        return True
+    if has_exchange(row.get("evidence")):
+        # The tool kept the request and the response, so the proof exists and the
+        # finding must carry it. Without the pair it is a claim, not a result.
         return False
     return bool(row.get("request_ref") or row.get("evidence"))
 
@@ -101,7 +112,19 @@ def split(rows: Iterable[Any]) -> Dict[str, List[Dict[str, Any]]]:
             if row.get("kind") == "finding":
                 # A finding that cannot be promoted is still evidence of something
                 # the tool saw; it is kept, labelled, and not counted.
-                row = dict(row, kind="diagnostic", demoted="no_request_or_evidence")
+                reason = ("no_pair_for_recorded_exchange"
+                          if has_exchange(row.get("evidence"))
+                          else "no_request_or_evidence")
+                row = dict(
+                    row,
+                    kind="diagnostic",
+                    demoted=reason,
+                    # Diagnostics are read as sentences elsewhere; a demoted row
+                    # without one would collapse into every other row that has no
+                    # message, and several demotions would read as one.
+                    message="not counted as a finding (%s): %s"
+                            % (reason, str(row.get("title") or "untitled").strip()),
+                )
             diagnostics.append(row)
     return {"findings": findings, "diagnostics": diagnostics}
 
