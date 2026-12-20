@@ -10,14 +10,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A bare host is probed, not refused
-`PENDING` - `data/scripts/xss_reflected.py`. A URL with no query string used to stop the check with
+`cdaf56a` - `data/scripts/xss_reflected.py`. A URL with no query string used to stop the check with
 "no query parameters to test", which closed every fresh target as cannot-determine. The parameter
 was never the target's to supply: the tool now probes `q, s, search, query, id, name, url`, names
 them in the diagnostics as assumed, and reports them under `results.assumed_parameters`. On the real
 target this is what moved `https://wolt.com/` from cannot-determine to clean.
 
 ### Only `proven` counts as a finding
-`PENDING` - `engine/proof.py`. `countable()` returns true for `proven` alone; `cannot_prove`,
+`cdaf56a` - `engine/proof.py`. `countable()` returns true for `proven` alone; `cannot_prove`,
 `blocked_by_policy` and `candidate` are recorded outcomes that may not appear in any count that
 leaves the repo.
 
