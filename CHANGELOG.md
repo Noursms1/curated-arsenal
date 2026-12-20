@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Four doors run, none opened, and each stopped before its first request
-`PENDING` - omise is still under maintenance, superhuman's verification mail never
+`945ce1a` - omise is still under maintenance, superhuman's verification mail never
 arrived in either inbox, ui's signup is guarded by reCAPTCHA, and urbancompany has no
 web login (its /login answers a 404 and its published account is an app surface).
 Cloudflare stayed stopped on his session. No live request was made against any
