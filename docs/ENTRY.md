@@ -99,22 +99,27 @@ candidate, unsettled on the authenticated path, and it is not a finding.
 
 ## 2026-12-20 - the door register, from every allowed program's own policy
 
-Every one of the 66 allowed programs' policies was read from the API (fetlife
-excluded, as he instructed). Two counts, side by side:
+Every one of the 66 allowed programs' policies was read from the API. Each program
+appears exactly once in the totals below; where a program is both a door and a
+wall, both are named on its own line and it is counted in both columns.
 
-- **Doors: 18 programs** whose own policy names a researcher test account. Of
-  those, **9 say how to create it** and **9 only permit it**.
-- **Walls: 8 programs** where a gate at signup blocks the account, each named
-  below. Two of them (`gitlab`, `clear`) are also doors in their policy, and the
-  wall wins: the policy permits an account the signup flow will not give.
-- **47 programs say nothing** about researcher accounts. Silence is not a door.
+| | count |
+| --- | --- |
+| allowed programs | 66 |
+| excluded entirely (`fetlife`) | 1 |
+| **doors** - policy names a researcher test account | **18** |
+| of which say how to create the account | 9 |
+| of which only permit it | 9 |
+| **walls** - a gate at signup blocks the account | **8** |
+| programs that are both a door and a wall | 2 (`gitlab`, `clear`) |
+| distinct programs covered by either list | 24 |
+| **silent** - policy says nothing about researcher accounts | **41** |
 
-Reconciliation of an earlier miscount: a message to the main agent said "13
-programs mention a test account" and then listed 18 names. The number was wrong and
-the list was right; the count from the scan is **18**. The 18th name, `lyst`, is
-here because its policy says "You may register for accounts as long as you include
-the suffix +hackerone before the @ in your email address" - an address rule, which
-the first scan's pattern missed.
+Arithmetic, so it can be checked: 16 doors only + 6 walls only + 2 both + 41 silent
++ 1 excluded = 66. An earlier version of this register said 47 silent and 18 + 8 +
+47 = 73 against 66 programs; that was wrong twice over - the silent figure had not
+had the wall-only programs subtracted, and `gitlab` and `clear` were counted in
+both columns without saying so. Corrected here.
 
 ### Doors that say how (9)
 
@@ -127,32 +132,40 @@ the first scan's pattern missed.
 | `urbancompany` | a shared test account the program runs itself: "phone +91 1029384756, OTP 1234" - no personal data of ours involved. |
 | `omise` | test mode only: "You can create test account without email (anonymous mode)." |
 | `ui` | "Researchers should create an account at account.ui.com, enroll in Early Access, and configure their test environment." |
-| `creditkarma` | no signup at all: "Please use the claim credentials feature in order to receive your test account. You will be provided with two sets of credentials." Two accounts, provisioned by the program - which is exactly the two-account shape. |
+| `creditkarma` | no signup at all: "Please use the claim credentials feature in order to receive your test account. You will be provided with two sets of credentials." |
 | `airbnb` | "Researchers can create test customer accounts and book hotel rooms (test bookings) using a fake credit card in our testing environment" - the HotelTonight test environment, not `one.airbnb.com`, which is staff SSO. |
 
 ### Doors that only permit (9)
 
 `hyatt`, `snapchat`, `automattic`, `spacexsi`, `eternal`, `scopely`, `slack`,
 `gitlab`, `clear` - each says a researcher must or should use test accounts, and
-none says how to get one. An account there means a normal signup, which is why the
-two below are walls in practice.
+none says how to get one.
 
 ### Walls, with the gate named (8)
 
-| program | gate |
-| --- | --- |
-| `twilio` | phone: `auth.twilio.com/unified-mfa` requires a phone number, no authenticator route. |
-| `doordash` | phone: consumer signup requires an SMS-verified number. |
-| `rabbit` | app only: the account path is the mobile app, which means a phone. |
-| `hubspot` | company: the trial asks for a company name and website. |
-| `fronthq` | company: signup asks email, name, company name, role and phone. |
-| `basecamp` | company and captcha: "Your organization's name" plus an hCaptcha. |
-| `gitlab` | captcha: signup carries an Arkose Labs token. Its policy permits a test account; the signup will not give one. |
-| `clear` | identity: a CLEAR account is a verified identity with a government photo ID or passport. Its policy permits an account; the gate is the identity document. |
+| program | gate | also a door? |
+| --- | --- | --- |
+| `twilio` | phone: `auth.twilio.com/unified-mfa` requires a phone number, no authenticator route. | no |
+| `doordash` | phone: consumer signup requires an SMS-verified number. | no |
+| `rabbit` | app only: the account path is the mobile app, which means a phone. | no |
+| `hubspot` | company: the trial asks for a company name and website. | no |
+| `fronthq` | company: signup asks email, name, company name, role and phone. | no |
+| `basecamp` | company and captcha: "Your organization's name" plus an hCaptcha. | no |
+| `gitlab` | captcha: signup carries an Arkose Labs token. Its policy permits a test account; the signup will not give one. | **yes** |
+| `clear` | identity: a CLEAR account is a verified identity with a government photo ID or passport. | **yes** |
 
-### What is not in either list
+### Credit Karma: what its two credential sets do and do not authorise
 
-47 programs state nothing about researcher accounts. Several of those are known
-walled from the entry checks (`agoda` is OTP-only email, `kayak` needs no account,
-`roblox` and `files` were not read), and the rest are unread at entry. Silence is
-recorded as silence, not as a door.
+Its policy hands a researcher two sets of credentials through the claim-credentials
+feature. That is two accounts, not an authorisation to reach anyone else's data.
+Any test there runs on those two accounts only, creates no account, enters no SSN
+and no personal detail of the user's, and does not treat two accounts as permission
+to cross the isolation between accounts or to read another user's data. Whether the
+two accounts can see each other's objects is exactly the question a two-account
+check asks; it is not a licence to look at a third party's.
+
+### Silent (41)
+
+Every remaining program. Silence is recorded as silence, not as a door: `agoda` is
+OTP-only email, `kayak` needs no account, `roblox` and `files` were never read at
+entry, and the rest have no statement about researcher accounts in their policy.
