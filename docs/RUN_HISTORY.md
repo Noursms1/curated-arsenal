@@ -591,3 +591,24 @@ happens. Nothing was reported to the program.
 
 Coverage: 468 hosts, 1,404 records, 0 findings, 1 candidate, 4 CORS
 `informational`, 158 `unproven` across the three checks.
+
+### 2026-12-20 - the response-check pass covers the whole corpus
+
+All 667 in-scope hostnames, 2,001 records, three checks each, GET only, header
+`X-HackerOne-Research: nsmso`, walked round-robin by program.
+
+- `cors_misconfiguration`: 543 clean, 113 unproven, 9 informational, 2 candidate.
+- `exposed_file`: 569 clean, 98 unproven.
+- `missing_security_header`: 553 informational, 114 unproven.
+- 0 findings.
+
+The two candidates are the same shape: `https://tequila.kiwi.com/` (200) and
+`https://one.airbnb.com/` (302) both reflect any origin with
+`Access-Control-Allow-Credentials: true`, and both return the same body with or
+without an `Origin` header. A configuration worth knowing, nothing private
+readable at that URL, and the authenticated path is what would settle it - which
+needs an account on the program.
+
+The 325 `unproven` records across the three checks are hosts whose root does not
+answer at all (TLS or connection failure). They are the one part of this pass that
+is not a result: nothing was read, so nothing is clean.

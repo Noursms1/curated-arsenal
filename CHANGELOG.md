@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The response-check pass covers all 667 in-scope hosts
+`PENDING` - 2,001 records over the whole corpus: 543 CORS clean, 569 exposed-file
+clean, 553 header records, 9 CORS informational, 2 candidates, no finding. The
+candidates are `tequila.kiwi.com` and `one.airbnb.com`, both reflecting any origin
+with credentials while serving a body that is the same without one. 325 records
+are unproven because the host's root does not answer at all, which is recorded
+rather than counted as clean.
+
 ### Credentials plus a reflected origin is a candidate until an authenticated path says otherwise
 `40db1a5` - the CORS check now compares the body with and without an `Origin`
 header before calling a reflected-origin-with-credentials a finding. `https://
