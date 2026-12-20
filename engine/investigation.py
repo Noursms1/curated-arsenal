@@ -75,8 +75,15 @@ class CaseFile:
             name, {"name": name, "attempts": [], "verdict": CANNOT_DETERMINE,
                    "unknown": ["nothing has been tried yet"]})
 
-    def tried(self, name: str) -> List[str]:
-        return [a.get("tool") for a in self.question(name).get("attempts") or []]
+    def tried(self, name: str) -> List[Dict[str, str]]:
+        """What was already attempted, as (tool, angle) pairs.
+
+        Keyed on both, not on the tool alone: the same tool asked a different
+        question - a parameterised URL after a bare one had nothing to test - is a
+        new attempt, and skipping it would leave the question closed on a failure.
+        """
+        return [{"tool": a.get("tool"), "angle": a.get("angle")}
+                for a in self.question(name).get("attempts") or []]
 
     def record(self, name: str, *, tool: str, angle: str, outcome: str,
                pair: bool, detail: str, target: Optional[str] = None) -> None:
@@ -172,11 +179,11 @@ def investigate(
     already tried for this question is skipped, which is what makes a second
     pass cheap and a repeat impossible.
     """
-    already = set(case.tried(question))
+    already = {(a.get("tool"), a.get("angle")) for a in case.tried(question)}
     tried = 0
     for item in angles:
         tool, angle = item["tool"], item.get("angle") or ""
-        if tool in already:
+        if (tool, angle) in already:
             continue
         if max_attempts is not None and tried >= max_attempts:
             break
