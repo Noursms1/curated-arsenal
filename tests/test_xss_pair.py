@@ -33,3 +33,64 @@ def test_the_reflection_finding_carries_a_request_line_and_a_status_line():
     assert request.splitlines()[0].startswith("GET /")
     assert response.splitlines()[0].startswith("HTTP/1.1 2")
     assert "<script>" in response or "%3Cscript%3E" in response
+
+
+def test_the_stored_finding_carries_the_re_read_and_the_bytes_that_carried_the_marker():
+    """Stored XSS used to report True/False and throw the answer away.
+
+    The proof is the re-read that brought the payload back: the request line, then
+    the status line and the bytes that decided it.
+    """
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        stored = {"value": ""}
+
+        def _send(self, extra=""):
+            body = ('<html><body>%s<form action="/echo" method="post">'
+                    '<input name="q"></form></body></html>' % extra).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            self._send(self.stored["value"])
+
+        def do_POST(self):
+            from urllib.parse import parse_qs
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length).decode("utf-8", "replace")
+            values = parse_qs(raw)
+            self.stored["value"] = " ".join(v for vs in values.values() for v in vs)
+            self._send(self.stored["value"])
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with A.app.app_context():
+            tool = {t.get("id"): t for t in A.registry().public_tools()}["xss_stored"]
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("xss_stored", tool["file_path"])
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        report = module.run_scan("http://127.0.0.1:%d/" % server.server_port)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    findings = report.get("findings") or []
+    assert findings, "the echoing page should make the scanner raise a finding"
+    evidence = findings[0].get("evidence") or []
+    kinds = [e.get("kind") for e in evidence]
+    assert "request" in kinds and "response" in kinds, kinds
+    request = next(e for e in evidence if e.get("kind") == "request")["excerpt"]
+    response = next(e for e in evidence if e.get("kind") == "response")["excerpt"]
+    assert request.startswith("GET http://127.0.0.1:"), request
+    assert response.startswith("HTTP 200"), response
+    assert "<script>" in response, response

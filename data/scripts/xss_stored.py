@@ -159,10 +159,25 @@ def submit_payload(form, session):
 
 
 def verify_payload(page_url, session):
+    """Re-read a page and say whether the stored payload came back, with the answer.
+
+    It returned True/False and threw the response away, so a finding could only
+    describe the page in prose. The pair is the wire: the re-read is the request,
+    and the status line plus the bytes that carry the marker are the answer.
+    """
     resp = safe_get(page_url, session)
-    if resp and XSS_PAYLOAD in resp.text:
-        return True
-    return False
+    if resp is not None and XSS_PAYLOAD in (resp.text or ""):
+        return True, resp
+    return False, None
+
+
+def _status_block(resp, marker, width=160):
+    """The status line and the bytes that decided it, on one line."""
+    head = "HTTP %s %s" % (resp.status_code, resp.reason or "")
+    for line in (resp.text or "").splitlines():
+        if marker in line:
+            return "%s | %s" % (head, line.strip()[:width])
+    return head
 
 
 def run_scan(target):
@@ -186,7 +201,15 @@ def run_scan(target):
             if not submit_resp or (submit_resp.get("response") or {}).get("error"):
                 continue
             # After submission, attempt to locate payload on the original page or target page
-            vulnerable = verify_payload(page, session) or verify_payload(form["action"], session)
+            stored_page, stored_resp = None, None
+            found, answer = verify_payload(page, session)
+            if found:
+                stored_page, stored_resp = page, answer
+            else:
+                found, answer = verify_payload(form["action"], session)
+                if found:
+                    stored_page, stored_resp = form["action"], answer
+            vulnerable = stored_page is not None
             result_entry = {
                 "page": page,
                 "form_action": form["action"],
@@ -209,9 +232,10 @@ def run_scan(target):
                             % (page, form["action"]),
                     evidence_items=[
                         _contract.evidence("request",
-                                           "%s %s" % (form["method"].upper(), form["action"]),
-                                           "inputs: %s" % ", ".join(form["inputs"])),
-                        _contract.evidence("response", page, "payload present in the body"),
+                                           "re-read of the page that served the form",
+                                           "GET %s" % stored_page),
+                        _contract.evidence("response", "the answer that carried the payload",
+                                           _status_block(stored_resp, XSS_PAYLOAD)),
                     ],
                     why_it_matters="The script runs for every visitor who opens the page, "
                                    "including staff.",

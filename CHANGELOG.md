@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The stored-XSS finding carries its exchange
+`PENDING` - `data/scripts/xss_stored.py`. `verify_payload` returned true or false and threw
+the response away, so the one check in this catalogue that proves persistence could only
+describe the page in prose. It now returns the answer, and the finding carries the re-read
+(`GET <page>`) as the request and the status line plus the bytes that held the marker as the
+response. New test: `tests/test_xss_pair.py::test_the_stored_finding_carries_the_re_read_and_the_bytes_that_carried_the_marker`.
+
+### The code read, and a read column next to the measured one
+`463ab0c`, `302886c` - `docs/CODE-REVIEW.md`, `docs/TOOL-MATRIX.md`. A code read says "this
+should work"; only a control says "this works", so the two verdicts sit side by side and
+stay distinct. The read found that `oauth_2_0_misconfig_tester_redirect_uri` was never
+broken, only never called correctly.
+
 ### The GraphQL introspection finding carries its exchange
 `ba7af7a` - `data/scripts/gql_assessor.py`. The finding recorded only a summary of the
 schema, with no request and no status, so nothing could be re-issued against it. The tool now
