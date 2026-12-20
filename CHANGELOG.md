@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### jwt_forge: a missing wordlist is not a token with a strong secret
+`0379a46` - `data/scripts/jwt_forge.py`. `brute_force_secret` wrapped the file read in
+`except Exception: pass` and returned `None`, which the caller reported as "no weak secret found" -
+an answer about the target produced by a missing file. It raises `WordlistUnreadable`, the run
+records `brute_force_secret: not_checked`, puts the reason in diagnostics, and the summary says a
+check did not run. Tests: `tests/test_jwt_forge_wordlist.py`.
+
 ### jwt_tester: the algorithm-confusion branch could never run
 `3bc7232` - `data/scripts/jwt_tester.py`. The HS256-with-public-key check called
 `public_bytes(encoding=jwt.utils.base64url_decode, format=jwt.utils.base64url_decode)` - a decoder
