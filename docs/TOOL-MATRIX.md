@@ -27,7 +27,7 @@ before it runs rather than finding out in production.
 | tls_crypto | 5 | 5 | 5 | 5 |
 | osint | 4 | 0 | 0 | 0 |
 | secrets | 4 | 4 | 4 | 4 |
-| cloud | 3 | 0 | 0 | 0 |
+| cloud | 3 | 1 | 1 | 1 |
 | access_control | 2 | 2 | 2 | 2 |
 | encoding | 2 | 2 | 2 | 2 |
 | graphql | 2 | 2 | 2 | 2 |
@@ -56,9 +56,9 @@ before it runs rather than finding out in production.
 | `smart_contract_scanner_reentrancy_intege` | chain | none | no control yet | not read yet | Scans Solidity source for reentrancy and missing access control. It needs network access. | **unmeasured** |
 | `wallet_activity_tracker_transactions_tok` | chain | none | no control yet | not read yet | Lists a wallet's transactions and token transfers through Etherscan. It needs an API key a | **unmeasured** |
 | `wallet_address_validator` | chain | none | no control yet | not read yet | Validates an EVM address, including a real keccak256 EIP-55 checksum. It runs offline. Ver | **unmeasured** |
-| `azure_blob_v100` | cloud | none | no control yet | not read yet | Lists and checks an Azure Blob container's access level. It needs network access. Verified | **unmeasured** |
-| `cloud_assets_v66` | cloud | none | no control yet | not read yet | Looks for a domain's cloud storage buckets by name. It needs network access. Verified: sto | **unmeasured** |
-| `s3_buckets_v84` | cloud | none | no control yet | not read yet | Audits S3 bucket settings through boto3. It needs network access. Verified: starts and run | **unmeasured** |
+| `azure_blob_v100` | cloud | none - needs an Azure account or SAS token | `not_checked`: "SAS token required when using account URL" | read: the refusal is correct and names the reason, but a positive control needs a container we own, which means an Azure account | **cannot_determine** |
+| `cloud_assets_v66` | cloud | a real public bucket name (`noaa-goes16`) and a name that matches nothing | 1 of 6 candidates answered anonymously vs none answered | read: two-sided against public data, no account needed. The three candidates it could not ask are counted separately rather than folded into the silence | **green** |
+| `s3_buckets_v84` | cloud | none - needs AWS credentials | `not_checked`: "Unable to locate credentials" | read: honest refusal, but a positive control needs an AWS account, which is the user's account and money | **cannot_determine** |
 | `asn_ip_range_mapper_given_domain_find_al` | dns_recon | example.com | 1 range across 1 ASN (Cloudflare), 4 requests | read: resolves, then maps to the ASN and its ranges; the control answer matches the published records | **green** |
 | `cidr_subnet_calculator` | dns_recon | 10.20.30.0/26 and a non-CIDR string | mask 255.255.255.192, broadcast .63, 62 hosts; invalid input gives an explicit error | read: offline arithmetic, both sides. A wrong mask would be visible immediately, which is why this one needed no fixture | **green** |
 | `crtsh` | dns_recon | example.com and a domain that does not exist | 5 hosts vs 0, with "crt.sh answered ... with no host under it" | read: the negative is a real answer from the source rather than a timeout, so the silence is meaningful | **green** |

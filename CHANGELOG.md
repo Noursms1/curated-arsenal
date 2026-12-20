@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### cloud: 1 of 3 green, two blocked on accounts we do not have
+`PENDING` - `docs/TOOL-MATRIX.md`. `cloud_assets_v66` is proven against public data with no account:
+a real public bucket name answers anonymously and a name that matches nothing does not, and the
+candidates it could not ask are counted separately rather than folded into the silence.
+`s3_buckets_v84` refuses with "Unable to locate credentials" and `azure_blob_v100` with "SAS token
+required when using account URL" - both honest, both unprovable without an AWS or Azure account, which
+is the user's account and money. They stay `cannot_determine` rather than green.
+
 ### network closes at 6 of 6, with one control that proves less than it looks
 `PENDING` - `data/scripts/ipv6_http_range_scanner.py`, `data/scripts/snmp_community_tester.py`,
 `scripts/snmp_control.py`, `scripts/pe_control.py`, `docs/TOOL-MATRIX.md`. Two tools built their
