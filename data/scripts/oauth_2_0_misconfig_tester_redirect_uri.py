@@ -70,6 +70,15 @@ def _rate_limited_get(url, params=None, headers=None):
         logging.error(f"Request to {url} failed: {e}")
         return None
 
+def _answer_line(resp):
+    """The status line and the header that decided it, on one line."""
+    line = "HTTP %s %s" % (resp.status_code, resp.reason or "")
+    location = resp.headers.get("Location") or ""
+    if location:
+        line += " | Location: " + location[:300]
+    return line.strip()
+
+
 def _generate_code_verifier():
     """Generate a high‑entropy PKCE code verifier."""
     verifier = base64.urlsafe_b64encode(uuid.uuid4().bytes + uuid.uuid4().bytes).rstrip(b'=').decode('utf-8')
@@ -101,9 +110,14 @@ def test_open_redirect(auth_endpoint, client_id, redirect_uri):
 
     location = resp.headers.get("Location", "")
     if malicious in location:
-        return {"open_redirect": "vulnerable", "redirected_to": location}
+        # The pair: the request line that carried the unregistered value, and the
+        # status line plus the header that accepted it. Without these the finding
+        # is prose, and prose cannot be re-issued.
+        return {"open_redirect": "vulnerable", "redirected_to": location,
+                "request_url": resp.url, "answer": _answer_line(resp)}
     else:
-        return {"open_redirect": "safe"}
+        return {"open_redirect": "safe", "request_url": resp.url,
+                "answer": _answer_line(resp)}
 
 def test_state_parameter(auth_endpoint, client_id, redirect_uri):
     """
@@ -271,8 +285,13 @@ def run_all_tests(args):
             kind="oauth_redirect_uri",
             detail="the authorisation endpoint accepted a redirect_uri it was not registered with",
             checked="sent an unregistered redirect_uri to %s" % args.endpoint,
-            evidence_items=[_contract.evidence(
-                "response", "redirect_uri", str(args.redirect_uri))],
+            evidence_items=[
+                _contract.evidence("request", "the unregistered redirect_uri request",
+                                   "GET %s" % (observed.get("request_url") or args.endpoint)),
+                _contract.evidence("response", "the answer that accepted it",
+                                   observed.get("answer")
+                                   or "redirect_uri sent: %s" % args.redirect_uri),
+            ],
             why_it_matters="An attacker receives the code, and the code is the account.",
             remediation="Match the redirect_uri against an exact allow-list.",
         ))
@@ -407,13 +426,18 @@ def self_test():
     return passed
     sys.exit(0 if result.wasSuccessful() else 1)
 
-def parse_args():
+DEFAULT_CLIENT_ID = "arsenal-test-client"
+DEFAULT_REDIRECT_URI = "https://arsenal.invalid/callback"
+
+
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="OAuth 2.0 Misconfiguration Tester")
     parser.add_argument("-e", "--endpoint", required=False, help="Authorization endpoint URL")
     parser.add_argument("-c", "--client-id", required=False, help="OAuth client identifier")
     parser.add_argument("-r", "--redirect-uri", required=False, help="Registered redirect URI")
     parser.add_argument("--self-test", action="store_true", help="Run internal self‑test suite")
-    return parser.parse_args()
+    return parser.parse_args(argv)
+
 
 def main():
     args = parse_args()
@@ -421,13 +445,35 @@ def main():
         # It used to run the self-test and then carry on into the argument checks,
         # so a passing self-test exited 1 with a missing-arguments error.
         sys.exit(0 if self_test() else 1)
-    # Ensure required arguments are present for normal run
-    missing = [name for name in ("endpoint", "client_id", "redirect_uri") if getattr(args, name) is None]
-    if missing:
-        logging.error(f"Missing required arguments: {', '.join(missing)}")
-        sys.exit(1)
+
+    # The endpoint is the one argument this tool cannot invent. A caller that
+    # passes a bare URL - the shape every other tool in this catalogue takes -
+    # used to land here with an argparse usage error and exit, which read as
+    # "broken" in every report that measured it. Say what is missing, in the
+    # tool's own terms, and exit non-zero.
+    if not args.endpoint:
+        sys.stderr.write(
+            "this tool needs the authorisation endpoint as -e/--endpoint; "
+            "a positional URL is not accepted (nothing was sent)\n")
+        sys.exit(2)
+
+    # client_id and redirect_uri have documented placeholders: the question this
+    # tool asks is whether the endpoint accepts a redirect_uri it was not
+    # registered with, so an unregistered value is the test, not a guess. A
+    # caller that knows the real pair passes -c and -r and they win.
+    assumptions = []
+    if not args.client_id:
+        args.client_id = DEFAULT_CLIENT_ID
+        assumptions.append("client_id=%s" % DEFAULT_CLIENT_ID)
+    if not args.redirect_uri:
+        args.redirect_uri = DEFAULT_REDIRECT_URI
+        assumptions.append("redirect_uri=%s" % DEFAULT_REDIRECT_URI)
 
     result = run_all_tests(args)
+    if assumptions and isinstance(result, dict):
+        result.setdefault("results", {})
+        if isinstance(result.get("results"), dict):
+            result["results"]["assumed_inputs"] = assumptions
     print(json.dumps(result, indent=2))
 
 if __name__ == "__main__":
