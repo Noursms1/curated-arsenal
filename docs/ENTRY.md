@@ -18,6 +18,27 @@ step he has not agreed to, an invented company) is a gate that stops the program
 until he decides otherwise. A gate is not a finding and not a failure; it is a
 fact about the program that belongs in the record.
 
+## Four different things the register used to conflate
+
+By the end of 2026-12-20 the door register had been read as if every non-result was the
+same kind of non-result. It is not. There are four, and they call for different work:
+
+| kind | what it means | today's doors |
+| --- | --- | --- |
+| **a door that does not exist** | the policy documents no way in at all - no accounts, no sandbox, no credentials | uber ("none are available"), starbucks ("does not offer test accounts"), the 40-odd programs whose policy says nothing about access |
+| **a door that will not open** | an entry exists and the provider refuses it | cloudflare (one account per base address), ui (Create Account fails with reCAPTCHA present), urbancompany (`/login` 404), omise (maintenance) |
+| **a door that opens but holds nothing testable** | accounts exist and there is no object to mark, or the object is behind a payment card or a policy sentence | hyatt (two accounts, no markable object without a card), bumble (best access in the register, mobile-only impact), creditkarma (provisioned objects, missing sentence) |
+| **a door that opens and answers** | accounts exist, an object exists, the three answers were captured with hashes | **superhuman** (a document), **affirm** (a one-time virtual card) |
+
+Only the last kind produces a result, and only two doors reached it today, both with
+clean negatives. The other three kinds are not failures of the work - they are facts
+about the programs, and each one belongs in the record with the evidence that
+established it.
+
+The practical rule that follows: **before calling a door next, say which of the four it
+is.** A door of the third kind needs an object before it needs a test, and a door of the
+second kind needs nothing but a retry on a different day.
+
 Checked 2026-12-20.
 
 | program | entry | evidence |
