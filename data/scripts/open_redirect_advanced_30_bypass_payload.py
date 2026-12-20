@@ -35,6 +35,22 @@ if BASE_DIR not in sys.path:
 from engine import replay  # noqa: E402
 
 
+def _request_line(url: str, payload: str) -> str:
+    """The request as it went out, in the shape a pair needs."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    if parts.query:
+        path = path + "?" + parts.query
+    return "GET %s HTTP/1.1\nHost: %s\n\n" % (path, parts.netloc)
+
+
+def _status_block(status: Any, final_url: Any) -> str:
+    """The status line and the header that carries the finding."""
+    code = status if isinstance(status, int) else 0
+    return "HTTP/1.1 %s\nLocation: %s\n\n" % (code, final_url or "")
+
+
 def _session_headers():
     """The test-account session this run was given, if any.
 
@@ -246,10 +262,15 @@ def run_scan(target: str) -> Dict[str, Any]:
                         checked="sent %d payload(s) to %s and read the Location header of each answer"
                                 % (len(payloads), target),
                         evidence_items=[
-                            _contract.evidence("request", "GET %s" % result["test_url"], payload),
-                            _contract.evidence("response",
-                                               "HTTP %s" % result.get("status_code"),
-                                               "ended at %s" % result.get("final_url")),
+                            # The pair is the wire: a request line and the status
+                            # line that answered it. Without those two the gate has
+                            # nothing to re-issue against and the row can never be
+                            # promoted, which is what this finding used to be.
+                            _contract.evidence("request", "the payload request",
+                                               _request_line(result["test_url"], payload)),
+                            _contract.evidence("response", "the answer",
+                                               _status_block(result.get("status_code"),
+                                                             result.get("final_url"))),
                             _contract.evidence("note", "OAuth chain",
                                                oauth_chain.get("oauth_url")),
                         ],
