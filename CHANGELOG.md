@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Third source pattern: API authorization, 10 leads in 1517 GraphQL files
+`PENDING` - `engine/api_authorization.py` finds a GraphQL method that locates an object by
+global id (`GlobalID::Locator.locate` or `GitlabSchema.object_from_id`) with no
+authorization call anywhere in the same method. The sensitivity check proved the marker
+fires on both spellings before any real file was read. 1517 files under `app/graphql`, 10
+leads, one inspected and closed (`board_list_resolver` authorizes one layer up, in
+`resolve`), one worth a live look (`member_interface#merge_request_interaction`) and not
+promoted. `lib/api` was not scanned: the sparse fetch failed with GitLab's own load error,
+which is a stop condition, so the REST half is recorded as unexamined rather than clean.
+
 ### Why a report will not submit: seven rules, two of them unconfirmed
 `f48f30b` - `engine/submission_blocker.py` diagnoses a submission refusal from symptoms,
 ranking every rule that fits and naming the evidence that would confirm each. Seven rules:

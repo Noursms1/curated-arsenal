@@ -961,3 +961,36 @@ parent ability is silent, a membership condition is silent, a public predicate a
 fires. Two more guard against lying: write abilities are out of scope for this pattern
 (a different question with a different exploit), and the zero-request contract is
 asserted rather than claimed.
+
+### 2026-12-20 - third pattern: API authorization, 1517 GraphQL files, 10 leads
+
+The first two patterns read controllers and policies. The third reads the API surface,
+which is where an authorization gap would be both real and reachable with two accounts.
+
+Marker: `GlobalID::Locator.locate(...)` or `GitlabSchema.object_from_id(...)` inside a
+method with no authorization call anywhere in it (`authorize!`, `Ability.allowed?`,
+`visible_to`, `authorized_find!`, `find_object`, `unauthorized!`, `can?`, `authorized?`).
+
+- **Files scanned: 1517** under `app/graphql`.
+- **Leads: 10.**
+- **Sensitivity check first:** the marker was proven to fire on both spellings this
+  codebase writes - `GlobalID::Locator.locate` and `GitlabSchema.object_from_id` - because
+  it has been blind twice today, once to `params.permit(:id)[:id]` and once to
+  `can_read_target`.
+- **`lib/api` was not scanned:** the sparse fetch of that path failed with GitLab's own
+  "currently unable to handle this request due to load", which is a stop condition, so
+  the REST half of the pattern is unexamined and is recorded as such rather than assumed
+  clean.
+
+**First lead inspected and closed:** `app/graphql/resolvers/board_list_resolver.rb` -
+`find_list` locates a `::List` by global id with no check, but `resolve` calls
+`authorized_resource?(list)` on the result. The authorization is one layer up, which is
+exactly the recorded blind spot demonstrating itself.
+
+**One lead worth a closer look, not promoted:** `app/graphql/types/member_interface.rb`
+`merge_request_interaction(id:)` locates a `::MergeRequest` by global id and builds
+`::Users::MergeRequestInteraction` for `object.user` without an explicit read check on
+that merge request. Whether that discloses anything depends on what
+`MergeRequestInteraction` exposes and whether the field is reachable for a member of a
+different project - which is a question for a live test with two accounts, not for a
+static scan.
