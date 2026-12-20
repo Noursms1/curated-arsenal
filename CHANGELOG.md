@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The proof stage: detection is a candidate, impact is the finding
-`PENDING` - `engine/proof.py`, `engine/investigation.py`, `docs/PROOF.md`. A vulnerable attempt is
+`6729741` - `engine/proof.py`, `engine/investigation.py`, `docs/PROOF.md`. A vulnerable attempt is
 now recorded as a candidate with its proof state (`candidate`, `proven`, `cannot_prove`,
 `blocked_by_policy`) beside the verdict. A finding needs both the detection pair and the
 exploitation exchange, plus a rendered proof when the effect is visual. The policy ceiling is
