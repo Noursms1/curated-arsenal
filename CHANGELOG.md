@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Paused on the user's decision
-`PENDING` - the autonomous loop is stopped at the user's instruction and the work
+`c019e3b` - the autonomous loop is stopped at the user's instruction and the work
 is kept as it stands: 667-host takeover pass with 0 candidates, 2,001 response
 records with 0 findings and 2 candidates recorded as candidates, the unproven
 classification, the open-redirect passes, and the stopped-program register. New
