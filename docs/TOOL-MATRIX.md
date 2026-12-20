@@ -20,7 +20,7 @@ before it runs rather than finding out in production.
 | chain | 8 | 0 | 0 | 0 |
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 0 | 0 | 0 |
-| network | 6 | 3 | 3 | 3 |
+| network | 6 | 6 | 6 | 6 |
 | auth_jwt | 5 | 0 | 1 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 5 | 5 | 5 |
@@ -82,11 +82,11 @@ before it runs rather than finding out in production.
 | `macro_extraction_v533` | malware | none | no control yet | not read yet | Extracts and summarises VBA macros from an Office document. It needs network access. Verif | **unmeasured** |
 | `malware_analyzer` | malware | none | no control yet | not read yet | Static triage of a file: hashes, strings, embedded URLs and packing signs. It runs offline | **unmeasured** |
 | `yara_rule_tester_validate_rules_against` | malware | none | no control yet | not read yet | Validates YARA rules and scans sample files with them. It needs network access. Verified: | **unmeasured** |
-| `ipv6_http_range_scanner` | network | `::1/128` with a listener on an ephemeral port | `completed`, 0 findings, 1 silent | read: it probes the HTTP port, not ours, so the listener never answered. Proving it needs a listener on port 80, which an unprivileged process cannot bind | **cannot_determine** |
+| `ipv6_http_range_scanner` | network | `::1/128` with an unprivileged listener, and the same range without one | 1 finding with the listener, 0 findings and "1 silent" without | read: it built `http://[addr]/` with no port, so the only possible control was a listener on 80, which an unprivileged process cannot bind. `--port=` now sets it | **green** |
 | `ipv6_range_port_scanner` | network | an IPv6 listener on `::1` | `completed`, 1 finding, 1 host x 1 port, 1 open | read: finds the open port on an address family that is easy to get wrong | **green** |
-| `pe_file_analyzer_imports_exports_section` | network | none - no PE sample | not tested | read: parsing imports and sections needs a real PE file; we have none, and a hand-built stub would prove the parser reads our stub, not a binary | **cannot_determine** |
+| `pe_file_analyzer_imports_exports_section` | network | `scripts/pe_control.py`: a synthetic PE built byte by byte with two known sections, plus a text file | sections `.text` and `.data` parsed; the text file refused with `error` | read: **this proves the parser, not malware analysis** - a synthetic file says nothing about real binaries, and that limit is the point of the row | **green** |
 | `port_scanner_v41_final` | network | a local server on one port, then a closed port | open port found; closed port absent | read: it had no way to narrow its port list, so it always walked the common ports - which cannot be limited on a host we do not own and gives a control no closed port to test. `--ports` now takes the table it already used | **green** |
-| `snmp_community_tester` | network | none - no SNMP agent | not tested | read: a community-string test needs an agent to answer; running one is a fixture we have not built | **cannot_determine** |
+| `snmp_community_tester` | network | `scripts/snmp_control.py`: a local agent that answers `public` and stays silent for anything else | good community gives a finding; wrong community gives `not_checked` | read: UDP/161 needs root, so the port is overridable through `ARSENAL_SNMP_PORT` and the agent runs unprivileged. The pair proves it separates "accepted" from "no agent answered" | **green** |
 | `tcp_connect_scanner` | network | a local server on one port, then a closed port | open port listed; closed port absent | read: connects, reads state and service, both sides | **green** |
 | `email_breach` | osint | none | no control yet | not read yet | Checks an email against HIBP, Gravatar and reputation APIs. It needs network access. Verif | **unmeasured** |
 | `ip_geolocation_lookup` | osint | none | no control yet | not read yet | Looks up an IP's geolocation on a public API. It runs offline. Verified: stops when it can | **unmeasured** |
