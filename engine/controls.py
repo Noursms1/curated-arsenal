@@ -174,6 +174,12 @@ class _Handler(BaseHTTPRequestHandler):
             body = ("<html><body>internal service\n"
                     "role-name: control-instance-role\n"
                     "secret-access-key: AKIAIOSFODNN7CONTROL</body></html>")
+        elif parts.path == "/form-token":
+            # A form that carries a CSRF token, which is what correct looks like.
+            body = ("<html><body><form action=\"/submit-token\" method=\"post\">"
+                    "<input type=\"hidden\" name=\"csrf_token\" value=\"%s\">"
+                    "<input name=\"q\"></form></body></html>"
+                    % getattr(self.server, "csrf_token", "control-token"))
         elif parts.path == "/stored":
             # The stored-XSS control: the form posts to /store, and this page
             # writes back what was stored, unencoded.
@@ -375,6 +381,21 @@ class _Handler(BaseHTTPRequestHandler):
         parts = urlsplit(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         query = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+        if parts.path == "/submit-token":
+            # The negative control for a CSRF check: the form carries a token
+            # and the server refuses a submission without the right one, so a
+            # tool that reports the same issues here is reporting noise.
+            values = parse_qs(query)
+            token = (values.get("csrf_token") or [""])[0]
+            good = token == self.server.csrf_token
+            payload = ("<html><body>accepted</body></html>" if good
+                       else "<html><body>rejected</body></html>").encode("utf-8")
+            self.send_response(200 if good else 403)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if parts.path == "/store":
             values = parse_qs(query)
             self.server.stored_value = " ".join(v for vs in values.values() for v in vs)

@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### auth_jwt: 4 of 5 green, and the CSRF tester fails its negative control
+`PENDING` - `engine/controls.py`, `docs/TOOL-MATRIX.md`. `oauth_2_0_misconfig` verifies as
+`state: proven` once `SPECIAL_ARGV` passes `-e/-c/-r` - the "no proof" row was stale, and a caller that
+passes a positional URL is a caller bug, not a tool bug. For the CSRF tester two new control routes were
+built: `/form-token`, a form carrying a token, and `/submit-token`, which refuses a submission without
+the right one. It reports **the same four issues on that correct form as on a form with no token at
+all**, so it is recorded as broken.
+
 ### auth_jwt 3 of 5, and `other` closes at 1 of 1
 `PENDING` - `docs/TOOL-MATRIX.md`. `jwt_tester` finds the guessable secret through a different code
 path from the forge and reports nothing when the wordlist misses it. `source_tree_audit` reads the
