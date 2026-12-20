@@ -1,6 +1,6 @@
 {
   "program_id": "ui",
-  "state": "AUTHORIZED",
+  "state": "BLOCKED_BY_REGISTRATION",
   "contract": {
     "program_id": "ui",
     "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
@@ -64,6 +64,10 @@
     {
       "state": "AUTHORIZED",
       "note": "execution: blocked_by_captcha"
+    },
+    {
+      "state": "BLOCKED_BY_REGISTRATION",
+      "note": "Create Account returns 'Oops! Something went wrong' with reCAPTCHA present; no account created"
     }
   ],
   "owner_approval": {
@@ -75,8 +79,10 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "blocked_by_captcha",
-    "evidence": "account.ui.com/register asks Username, Email, Password, Confirm, ToS, and the form is guarded by reCAPTCHA ('protected by reCAPTCHA'). No captcha was attempted.",
-    "seen_at": "2026-12-20T09:06:00+02:00"
+    "kind": "registration_fails_with_recaptcha_present",
+    "evidence": "account.ui.com/register in a fresh tab (the first tab hung on the page's own JavaScript and rendered blank; a new tab rendered the form). Filled: Username nsmsoresearch, Email nsmsos123+ui@gmail.com, generated password in both fields, ToS checked, newsletter left unchecked. Screenshot of the completed form: /downloads/cloud-browser-20261220-073903.png . Clicked Create Account. The site answered 'Oops! Something went wrong, please try to reload the page.' and the failure page carries a www.google.com reCAPTCHA frame labelled 'protected by reCAPTCHA'. Re-read after five seconds: unchanged.",
+    "seen_at": "2026-12-20T09:39:04+02:00",
+    "state_note": "the address was accepted as a value, so the plus-address is not what failed; the registration itself did not complete and the only stated guard on the page is reCAPTCHA. No captcha was solved, clicked or bypassed, and no account was created.",
+    "address_preflight": "inconclusive: the form accepted nsmsos123+ui@gmail.com without complaint, but the submit failed before any account existed, so it cannot be said whether ui.com treats a plus-address as a separate identity"
   }
 }
