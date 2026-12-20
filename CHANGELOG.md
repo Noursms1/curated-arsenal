@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Open redirect is a check, and it only reads the header
-`PENDING` - `engine/redirects.py` asks a host to send a link to a host we control
+`d7c951d` - `engine/redirects.py` asks a host to send a link to a host we control
 the string of, once per common destination parameter, and reads the status and the
 `Location` header without following it. Parsed hosts are compared, so a domain
 that merely contains the probe string is not a match. Eight tests prove it against
