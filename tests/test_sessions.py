@@ -254,7 +254,7 @@ def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(client, auth, monke
     program, host = _planted(monkeypatch)
     # crtsh does not declare session support, so this run goes without it.
     response = client.post("/api/run_tool/crtsh",
-                           json={"args": [host], "program": program,
+                           json={"allow_attested": True, "args": [host], "program": program,
                                  "session": "acme test account"},
                            headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -285,7 +285,7 @@ def test_a_session_for_one_program_is_refused_by_the_route(client, auth, monkeyp
 
     sessions.SessionStore().save(_payload(program="another-program", host=SCOPE_HOST))
     response = client.post("/api/run_tool/http_security_header_scanner",
-                           json={"args": [SCOPE_HOST], "program": "test-program",
+                           json={"allow_attested": True, "args": [SCOPE_HOST], "program": "test-program",
                                  "session": "acme test account"},
                            headers=auth)
     assert response.status_code == 403, response.get_data(as_text=True)
@@ -300,7 +300,7 @@ def test_a_session_for_one_host_is_refused_by_the_route(client, auth, monkeypatc
 
     sessions.SessionStore().save(_payload(program=PROGRAM, host="elsewhere.test"))
     response = client.post("/api/run_tool/http_security_header_scanner",
-                           json={"args": ["in-scope.test"], "program": PROGRAM,
+                           json={"allow_attested": True, "args": ["in-scope.test"], "program": PROGRAM,
                                  "session": "acme test account"},
                            headers=auth)
     assert response.status_code == 403
@@ -312,7 +312,7 @@ def test_a_tool_that_declares_session_support_gets_the_material_and_still_hides_
     seen = []
     program, host = _planted(monkeypatch, seen)
     response = client.post("/api/run_tool/http_security_header_scanner",
-                           json={"args": [host], "program": program,
+                           json={"allow_attested": True, "args": [host], "program": program,
                                  "session": "acme test account"},
                            headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
