@@ -42,6 +42,8 @@ One row per trip. `docs/TRIPS.md` is the log; a run appends to it and never rewr
 | 2026-12-20 | `xss_reflected` | `wolt.com` (program `wolt`, automation allowed) | 1 | `Target URL has no query parameters to test.` - the tool needs a parameterised URL and the loop handed it the bare host, so the question closed as `cannot_determine` with that reason | nothing yet: the tool should probe a parameter it is given or name the one it needs instead of refusing the target | - |
 | 2026-12-20 | `xss_reflected` | `wolt.com/?q=arsenalprobe` | 1 | the run recorded **no request count**, so a finding-free answer could not be proven clean and the loop said `cannot_determine` | the code (`40d61a8`): `_tool_payload` now carries `requests_sent` and `diagnostics`, so the same question on the same target closed **clean** - 4 requests, pair kept, nothing unknown | `40d61a8` |
 
+| 2026-12-20 | `open_redirect_advanced_30_bypass_payload` | `docs.superhuman.com` (program `superhuman`) | 1 | the scan ended `completed` with **0 requests sent** - "the URL carries no redirect-style parameter" - which reads as "no open redirect here" when nothing was tested. `requests_sent` now reaches the output | the code: `_contract.add_requests_sent(output)`. The parameter probe was tried and **reverted**: three assumed names cost 138 requests and 77s, which blew the 30s smoke budget - so the tool still refuses a bare host, and that stays open | `0f0e08f` |
+
 Cause 2 and cause 3 have no rows yet: no hunt run has been made since this log was opened, so
 nothing has tripped on a real program. The first entries of each kind will be the first real ones,
 and they will say which program, which tool and which of the three it was.

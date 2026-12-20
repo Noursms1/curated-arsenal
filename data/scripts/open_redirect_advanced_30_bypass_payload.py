@@ -362,6 +362,9 @@ def main() -> None:
 
     try:
         output = run_scan(args.target)
+        # The loop decides "clean" from a finding-free answer only when the tool
+        # says it sent something. Without this field its silence was unprovable.
+        _contract.add_requests_sent(output)
         print(json.dumps(output, ensure_ascii=False, indent=2))
     except Exception as exc:
         _contract.emit(_contract.not_checked(
