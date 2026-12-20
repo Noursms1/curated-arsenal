@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A deployment can hold the HackerOne pair, and a caller's headers still win
+`2dad1a0` - `app.py`, `engine/hackerone_api.py`. A scan sent without
+`X-HackerOne-Username` and `X-HackerOne-Token` used to run in attested mode no matter what
+the deployment knew. It now falls back to `HACKERONE_API_USERNAME` and
+`HACKERONE_API_TOKEN` when the request carries neither, so one deployment can verify scope
+without every caller holding a token. The headers are checked first and are never
+overridden, a half-sent request is still refused as the caller's mistake, and a half-set
+deployment pair is refused as a configuration error rather than silently falling back to
+attested. Five tests cover the four paths.
+
 ### The app can run as a container, not only as a serverless function
 `63d2095` - `app.py`, `railway.json`, `docs/DEPLOY-RAILWAY.md`. The port now comes
 from `PORT` when the platform sets one, and a local run keeps 5000. `railway.json` gives
