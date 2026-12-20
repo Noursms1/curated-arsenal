@@ -73,3 +73,44 @@ def test_only_assets_a_program_accepts_reports_for_count_as_a_target():
     scopes = {"quiet": [{"handle": "quiet", "asset": "x.quiet.test", "type": "URL", "submit": False}]}
     row = pm.matrix_row("quiet", {}, policy_dir="/tmp/does-not-exist", scopes=scopes)
     assert row["verdict"]["value"] == "unknown"
+
+
+def test_a_mention_resolves_to_a_class_not_a_keyword():
+    """The sandbox lesson: a word is not a provision.
+
+    "Most vulnerabilities within our sandbox, uat, or staging environments" is an
+    exclusion, and only the heading above it says so. kiwicom's sandbox query
+    parameter is a provision. A line that reads both ways goes to a human.
+    """
+    assert pm.classify_mention(
+        "Most vulnerabilities within our sandbox, uat, or staging environments.",
+        "Out of Scope Vulnerabilities")["class"] == "exclusion"
+    assert pm.classify_mention(
+        "* Start the flow with adding `&sandbox=true` as a query param to URL",
+        "Test accounts")["class"] == "provisioned_target"
+    both = pm.classify_mention(
+        "You can use the sandbox at https://sandbox.example.test/ but it is out of scope",
+        "Testing")
+    assert both["class"] == "manual"
+    assert both["quote"]
+
+
+def test_an_automation_verdict_is_one_of_three_and_never_a_default():
+    allowed = pm.automation_verdict(
+        "Automated scanning is permitted. Send no more than 5 requests per second.", "x")
+    assert allowed["value"] == "allowed"
+    restricted = pm.automation_verdict(
+        "Do not use automated scanners against this program.", "x")
+    assert restricted["value"] == "restricted"
+    assert "automated" in (restricted["quote"] or "").lower()
+    unstated = pm.automation_verdict("We like reports about our products.", "x")
+    assert unstated["value"] == "unstated"
+
+
+def test_a_prohibition_about_something_else_goes_to_manual():
+    """grab's M&A note forbids nothing about automation; it is not a ban on runs."""
+    verdict = pm.automation_verdict(
+        "**Note :** For Mergers and Acquisitions (M&A) until explicitly listed in the "
+        "scope section, we will only accept reports of critical and high-severity bugs .",
+        "grab")
+    assert verdict["value"] == "manual"

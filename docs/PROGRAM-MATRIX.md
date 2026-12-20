@@ -184,3 +184,134 @@ working.
 | yelp | yes | 8 | yes | allowed | door work |
 | affirm | yes | 0 | yes | allowed | nothing - tested |
 | superhuman | yes | 0 | yes | allowed | nothing - tested |
+### The mention audit: what the reader used to count as a provision
+
+Every line that mentions a test surface, resolved to a class with the quote that decided
+it. `provisioned_target` is a place to test; `exclusion` is a place that is closed, even
+when the wording looks like an invitation; `manual` is a line that reads both ways and is
+not decided by a machine.
+
+| class | lines |
+| --- | --- |
+| exclusion | 317 |
+| provisioned_target | 17 |
+| manual | 1 |
+
+| program | class | the line |
+| --- | --- | --- |
+| affirm | provisioned_target | * **Web application** at https://sandbox.affirm.com/ |
+| affirm | exclusion | ## Out of Scope Vulnerabilities |
+| affirm | exclusion | When reporting vulnerabilities, please consider (1) attack scenario / exploitability, and (2) security impact of the bug. The foll |
+| affirm | exclusion | * (mobile) Attacks that require physical access to or modification of the mobile device are not in scope. |
+| affirm | provisioned_target | * Go to https://sandbox.affirm.com/, under “Sign Up”, enter the following information |
+| affirm | provisioned_target | If you don't have a valid testing payment, you can use the following test payments. |
+| superhuman | exclusion | - Use only the free plan — do not use fake payment data. |
+| superhuman | exclusion | ## 🚫 Out of Scope |
+| superhuman | exclusion | When reporting, please consider exploitability and impact. The following are **out of scope** or **non-qualifying** unless a clear |
+| superhuman | exclusion | Duplicate reports (including known internal issues) will not be rewarded. |
+| bumble | exclusion | Vulnerabilities are ranked based on **real-world impact**. Final severity and rewards are determined by the Bumble security team.  |
+| bumble | exclusion | Reports that do not demonstrate scalable access to information not otherwise obtainable via normal app use are typically closed as |
+| creditkarma | provisioned_target | - Please use the claim credentials feature in order to receive your test account. Please see |
+| creditkarma | exclusion | #Out of scope vulnerabilities |
+| creditkarma | exclusion | The following issues are considered out of scope: |
+| creditkarma | exclusion | Note, we will accept reports on the following issues, but they are **not eligible for bounty** and will likely not be remediated i |
+| gitlab | provisioned_target | **When testing on GitLab.com, your `@wearehackerone.com` address must be associated with the testing account.** If separate accoun |
+| gitlab | exclusion | Testing on subdomains that are neither explicitly in scope nor out of scope isn't encouraged, but if you can find a vulnerability  |
+| gitlab | exclusion | Below is a running table of known prompt injection vulnerabilities that are **out of scope** for the GitLab bug bounty program. Do |
+| gitlab | exclusion | AI generated or assisted reports that include static code analysis without providing clear proof of exploitability and demonstrati |
+| gitlab | exclusion | ## Out of scope |
+| gitlab | exclusion | - Reports where an attacker can validate a guess will not be accepted. Examples include but are not limited to: |
+| gitlab | exclusion | - Reports where an attacker can only disclose the ID of a private element will not be accepted |
+| gitlab | exclusion | - Dangling DNS records on gitlabsandbox.net |
+| gitlab | exclusion | - Takeover of S3 buckets, domains or subdomains that are used for testing or if the takeover don't have an impact on GitLab infras |
+| gitlab | exclusion | - Metadata disclosure, enumeration, and information gathering issues are out of scope unless the researcher demonstrates a **priva |
+| gitlab | exclusion | - **Out of scope examples:** |
+| gitlab | exclusion | `Informative` or self-closed reports that are determined to be bugs or new [feature requests](https://handbook.gitlab.com/handbook |
+| gitlab | exclusion | You are responsible for complying with any applicable laws. You are not eligible to participate in this program if you are current |
+| hyatt | exclusion | ## Out of Scope |
+| hyatt | exclusion | When reporting vulnerabilities, please consider (1) attack scenario / exploitability, and (2) security impact of the bug. **The fo |
+| omise | exclusion | * When the report is closed as `N/A` or `Informative`, please read the explanation behind closing the |
+| omise | exclusion | ### Vulnerabilities not eligible: |
+| omise | exclusion | - *Presence of banner or version information*: Version information does not, by itself, expose the service to attacks - so we do n |
+| omise | exclusion | * Issues related to software not under our control (such as external dependencies) are not eligible for a |
+| omise | exclusion | ***NOTE***: Reports covering exclusions above may be closed as `Not Applicable` or `Duplicate` causing you to lose your hard earne |
+| acronis | exclusion | * We do not assign CVE IDs for vulnerabilities in cloud services hosted on Acronis-operated infrastructure, because these are reme |
+| airbnb | exclusion | * Out of Scope Vulnerabilities (no reward) |
+| airbnb | exclusion | Please remember that reward decisions are up to the discretion of Airbnb. We do not reward duplicate reports. |
+| airbnb | exclusion | # Out of Scope Vulnerabilities |
+
+*The table above is the first 40 lines; the full list is produced by*
+`program_matrix.classify_mention` *over every policy on disk.*
+
+### The re-count, per program
+
+Two gates, never collapsed: `target` from the structured scope, `automation` from the
+policy. A program can have a target and still be refused.
+
+| program | verdict | assets (submit-enabled) | policy readable | automation | missing |
+| --- | --- | --- | --- | --- | --- |
+| bumble | conditional |  | yes | allowed | its named blocker |
+| creditkarma | conditional |  | yes | unstated | its named blocker |
+| gitlab | conditional |  | yes | allowed | its named blocker |
+| hyatt | conditional |  | yes | restricted | its named blocker |
+| omise | conditional |  | yes | allowed | its named blocker |
+| cloudflare | not_testable |  | yes | allowed | a target |
+| ui | not_testable |  | yes | allowed | a target |
+| urbancompany | not_testable |  | yes | restricted | a target |
+| acronis | target_known | 21 | yes | allowed | a door |
+| airbnb | target_known | 26 | yes | allowed | a door |
+| automattic | target_known | 30 | yes | allowed | a door |
+| bitmex | target_known | 4 | yes | unstated | a door |
+| chaturbate | target_known | 9 | yes | allowed | a door |
+| clear | target_known | 17 | yes | allowed | a door |
+| coinbase | target_known | 16 | yes | allowed | a door |
+| crowdstrike | target_known | 20 | yes | allowed | a door |
+| crypto | target_known | 24 | yes | unstated | a door |
+| databricks | target_known | 9 | yes | unstated | a door |
+| discourse | target_known | 2 | yes | unstated | a door |
+| dyson | target_known | 66 | yes | allowed | a door |
+| early_warning | target_known | 17 | yes | allowed | a door |
+| elastic | target_known | 34 | yes | allowed | a door |
+| epicgames | target_known | 86 | yes | allowed | a door |
+| eternal | target_known | 34 | yes | allowed | a door |
+| exness | target_known | 14 | yes | allowed | a door |
+| files | target_known | 10 | yes | allowed | a door |
+| flickr | target_known | 5 | yes | unstated | a door |
+| flipkart | target_known | 10 | yes | restricted | a door |
+| fronthq | target_known | 6 | yes | allowed | a door |
+| goldmansachs | target_known | 38 | yes | allowed | a door |
+| goodrx | target_known | 4 | yes | allowed | a door |
+| grab | target_known | 32 | yes | manual | a door |
+| greenhouse | target_known | 12 | yes | allowed | a door |
+| instacart | target_known | 10 | yes | allowed | a door |
+| kiwicom | target_known | 9 | yes | allowed | a door |
+| linkedin | target_known | 5 | yes | unstated | a door |
+| logitech | target_known | 86 | yes | unstated | a door |
+| lyst | target_known | 7 | yes | allowed | a door |
+| marriott | target_known | 59 | yes | allowed | a door |
+| moneybird | target_known | 4 | yes | unstated | a door |
+| pingidentity | target_known | 10 | yes | unstated | a door |
+| pixiv | target_known | 18 | yes | allowed | a door |
+| portswigger | target_known | 10 | yes | allowed | a door |
+| quora | target_known | 4 | yes | allowed | a door |
+| remitly | target_known | 73 | yes | unstated | a door |
+| ridewithvia | target_known | 13 | yes | allowed | a door |
+| roblox | target_known | 7 | yes | allowed | a door |
+| rockstargames | target_known | 9 | yes | allowed | a door |
+| s-pankki | target_known | 8 | yes | allowed | a door |
+| scopely | target_known | 24 | yes | allowed | a door |
+| semrush | target_known | 9 | yes | allowed | a door |
+| shopify | target_known | 24 | yes | unstated | a door |
+| slack | target_known | 19 | yes | restricted | a door |
+| snapchat | target_known | 40 | yes | allowed | a door |
+| spacexsi | target_known | 32 | yes | allowed | a door |
+| spotify | target_known | 45 | yes | allowed | a door |
+| starbucks | target_known | 10 | yes | allowed | a door |
+| uber | target_known | 4 | yes | allowed | a door |
+| valve | target_known | 21 | yes | allowed | a door |
+| wealthsimple | target_known | 6 | yes | allowed | a door |
+| wordpress | target_known | 23 | yes | allowed | a door |
+| xiaomi | target_known | 66 | yes | restricted | a door |
+| yelp | target_known | 8 | yes | allowed | a door |
+| affirm | testable |  | yes | allowed | nothing - tested |
+| superhuman | testable |  | yes | allowed | nothing - tested |

@@ -183,19 +183,102 @@ def target_evidence(assets: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     no-submit is listed for information, and a run against it could not become
     a report.
     """
-    submittable = [a for a in assets if a.get("submit")]
+    def _submit(asset: Dict[str, Any]) -> bool:
+        # The API publishes eligible_for_submission; the dump this reads may
+        # carry it as submit. Either name means the same fact, and a program
+        # that only lists an asset for information is not a target.
+        return bool(asset.get("eligible_for_submission", asset.get("submit")))
+
+    def _ident(asset: Dict[str, Any]) -> str:
+        return str(asset.get("asset_identifier") or asset.get("asset") or "")
+
+    def _kind(asset: Dict[str, Any]) -> str:
+        return str(asset.get("asset_type") or asset.get("type") or "OTHER")
+
+    submittable = [a for a in assets if _submit(a)]
     if not submittable:
         return None
     kinds: Dict[str, int] = {}
     for asset in submittable:
-        kinds[str(asset.get("type") or "OTHER")] = kinds.get(str(asset.get("type") or "OTHER"), 0) + 1
+        kinds[_kind(asset)] = kinds.get(_kind(asset), 0) + 1
     bountied = sum(1 for a in submittable if a.get("bounty"))
     return {
         "count": len(submittable),
         "bountied": bountied,
         "kinds": dict(sorted(kinds.items(), key=lambda item: -item[1])),
-        "sample": [str(a.get("asset") or "") for a in submittable[:3]],
+        "sample": [_ident(a) for a in submittable[:3]],
     }
+
+
+MENTION_CLASSES = {
+    "provisioned_target": re.compile(
+        r"(?i)(sandbox\.|sandbox=|/sandbox|test environment (is|at)|staging (instance|environment) at|"
+        r"you can use|we (will )?provide|claim credentials|test credentials|shared test account|"
+        r"sign ?up (here|at))"),
+    "exclusion": re.compile(
+        r"(?i)(out of scope|not in scope|not eligible|excluded|we do not|do not (test|use|scan)|"
+        r"will not be (accepted|rewarded)|informative|will not be able to provide|"
+        r"not able to provide|we cannot provide|no test accounts)"),
+}
+
+
+def classify_mention(line: str, heading: str = "") -> Dict[str, Any]:
+    """What a line that mentions a test surface actually is.
+
+    The reader used to ask one question - does a provision keyword appear - and
+    the answer was wrong ten times out of twelve, because an exclusion can use
+    the same word ("most vulnerabilities within our sandbox are out of scope").
+    A mention now resolves to one of three classes with the quote that decided
+    it, and an exclusion wins over a provision: the negative reading is the safe
+    one, and a line that says both is a line to read by hand.
+    """
+    text = " ".join(str(line or "").split())
+    if not text:
+        return {"class": "unrelated", "quote": ""}
+    # The section a line sits under decides half of these. "Most vulnerabilities
+    # within our sandbox, uat, or staging environments" is an exclusion, and only
+    # the heading above it says so; the line itself does not.
+    section = " ".join(str(heading or "").split())
+    under_exclusion = bool(re.search(r"(?i)out of scope|not in scope|exclusions?|known issues|"
+                                     r"prohibited|non[- ]qualifying", section))
+    exclusion = MENTION_CLASSES["exclusion"].search(text)
+    provision = MENTION_CLASSES["provisioned_target"].search(text)
+    if exclusion and provision:
+        return {"class": "manual", "quote": text[:240]}
+    if exclusion or under_exclusion:
+        return {"class": "exclusion", "quote": text[:240]}
+    if provision:
+        return {"class": "provisioned_target", "quote": text[:240]}
+    return {"class": "unrelated", "quote": text[:240]}
+
+
+def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> Dict[str, Any]:
+    """The program's rule about automated tools: allowed, restricted, or unstated.
+
+    Three answers, never two, and never a default: "unstated" means the page does
+    not say, which sends the program to a human rather than into a hunt. A
+    "restricted" carries the sentence that restricted it.
+    """
+    from engine import program_rules
+
+    verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle=handle)
+    status = verdict.get("status")
+    sentence = (verdict.get("matches") or [{}])[0].get("sentence")
+    automation = re.compile(r"(?i)automated|automation|scanner|scanning|rate limit|requests? per|traffic")
+    if status == "blocked":
+        # A prohibition that never mentions automation is not a verdict about
+        # automation. It goes to a human rather than being read as a ban.
+        if sentence and not automation.search(sentence):
+            return {"value": "manual", "quote": sentence, "decided_by": verdict.get("decided_by")}
+        return {"value": "restricted", "quote": sentence, "decided_by": verdict.get("decided_by")}
+    if status == "allowed":
+        # "Allowed" from the keyword rules means no prohibition was found, which
+        # is not the same as a program saying yes. With nothing in the page about
+        # automation at all, the honest answer is that it is unstated.
+        if not sentence and not automation.search(str(policy or "")):
+            return {"value": "unstated", "quote": None, "decided_by": verdict.get("decided_by")}
+        return {"value": "allowed", "quote": sentence, "decided_by": verdict.get("decided_by")}
+    return {"value": "unstated", "quote": None, "decided_by": verdict.get("decided_by")}
 
 
 def provision_keywords(policy_dir: str = "/tmp/policies") -> List[Dict[str, Any]]:

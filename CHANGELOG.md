@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A mention resolves to a class, and an automation verdict is one of three
+`PENDING` - the keyword reader that called any line with a URL a "provision" is replaced by
+`classify_mention()`, which resolves each mention to `provisioned_target`, `exclusion`,
+`manual` or `unrelated` with the quote that decided it, and reads the section heading, so
+"most vulnerabilities within our sandbox, uat, or staging environments" under an Out of
+Scope heading is an exclusion rather than an invitation. `automation_verdict()` answers
+`allowed`, `restricted`, `unstated` or `manual`, and never turns a page that says nothing
+about automation into a permission. Across the 65 pages: 335 mentions resolve to 317
+exclusions, 17 provisions and 1 manual, where the old reader counted 314 lines as
+provisions. `docs/PROGRAM-MATRIX.md` carries both tables per program.
+
 ### The re-count: a target gate and a policy gate, reported separately
 `7281ac9` - `docs/PROGRAM-MATRIX.md` now shows, per program, whether a target is known, how
 many submit-enabled assets the structured scope publishes, whether the policy is readable,
