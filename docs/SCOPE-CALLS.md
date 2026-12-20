@@ -47,10 +47,25 @@ shipped JavaScript, 2026-12-20). The policy excludes that endpoint by name:
 > Apparent SSRF of /api/oembedResolve (uses Iframely)
 
 The same provider also issues a GET `/api/oembed`-shaped request taking `url`,
-`isMobile` and `type`. The exclusion names the POST path and not this one; the
-whole unfurl feature is treated as closed anyway, because it is one feature and
-the policy's intent is plain. Probing the sibling path would need an explicit
-instruction that names it, with this text in front of the decision.
+`isMobile` and `type`. **Closed by the exclusion's intent, not by its letter.**
+The exclusion names the POST path and not this one; the whole unfurl feature is
+treated as closed anyway, because it is one feature and the policy's intent is
+plain. A report built on that distinction would be closed as N/A and would cost
+ranking, so the sibling path stays unprobed. Reopening it needs an instruction
+that names this path, with this text in front of the decision.
+
+## Technique: the bundle is the map
+
+When a fetcher is only reachable through a gesture the browser cannot produce -
+a real clipboard paste, a drag of a specific object, a menu item behind an
+entitlement - the shipped JavaScript names it anyway. Read the app's own
+resource list from the loaded page, fetch the bundles from cache, and search for
+the call: in this case `_post("/api/oembedResolve", ...)` with `{Id, type, url}`.
+
+The technique has a limit worth stating: the bundle proves which endpoint the
+client *calls*, not that the server fetches anything, and not what it fetches.
+It is a map to the place to look, never the evidence of the behaviour. The
+evidence is still one request and its answer.
 
 ## Rule for this file
 
