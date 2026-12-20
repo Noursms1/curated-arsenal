@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The takeover vendor table is grounded in a public reference
-`PENDING` - `engine/takeover.py` now classifies Azure Front Door (`azurefd.net`)
+`3b5e94a` - `engine/takeover.py` now classifies Azure Front Door (`azurefd.net`)
 as infrastructure and GitLab Pages (`gitlab.io`) as not vulnerable, both checked
 against EdOverflow/can-i-take-over-xyz rather than recalled. Webflow is left
 unclassified on purpose: the reference calls it an edge case and its fingerprint
