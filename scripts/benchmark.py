@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Measure every control in both directions, and write the report honestly.
+
+    python3 scripts/benchmark.py            # measure, print the aggregate
+    python3 scripts/benchmark.py --write    # measure and write docs/BENCHMARK.md
+
+A positive fixture proves a check can fire. Only the negative one shows it does not
+fire on everything, and a false-positive rate is measured from that side alone.
+
+Four states per side, never merged:
+
+  true positive   fired on the fixture built to be found
+  false negative  stayed silent on it
+  true negative   stayed silent on the fixture with the condition absent
+  false positive  fired on it anyway
+
+and three that are not classifications at all: a tool that crashed, a tool that
+answered `not_checked`, and a tool with only one fixture. The first is a test-run
+failure, the second is `cannot_determine`, the third has no rate to compute.
+
+Zero false positives in n samples is reported as "zero errors in n samples". With n
+negatives and no errors the 95% upper bound on the error rate is about 3/n, which is
+stated beside the number rather than left for a reader to assume zero.
+"""
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from engine import controls, runner  # noqa: E402
+
+TOOLS_JSON = os.path.join(ROOT, "data", "tools.json")
+MATRIX = os.path.join(ROOT, "docs", "TOOL-MATRIX.md")
+REPORT = os.path.join(ROOT, "docs", "BENCHMARK.md")
+DATASET = "controls-v2"  # bumped when a fixture is added or changed
+
+TP, FN, TN, FP = "true positive", "false negative", "true negative", "false positive"
+FAILED = "test run failure"
+CANNOT = "cannot_determine"
+ONE_SIDED = "one side only"
+STATUSES = ("green", "no proof", "works, no finding", "broken", "unmeasured", "cannot_determine")
+
+
+def matrix_rows():
+    """Tool id -> the status the matrix gives it. The matrix is the only status source."""
+    rows = {}
+    with open(MATRIX, encoding="utf-8") as handle:
+        for line in handle:
+            if not line.startswith("| `"):
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            tool = cells[0].strip("` ")
+            status = None
+            for cell in reversed(cells):
+                cleaned = cell.replace("*", "").strip()
+                if cleaned in STATUSES:
+                    status = cleaned
+                    break
+            rows[tool] = status or "?"
+    return rows
+
+
+def versions():
+    with open(TOOLS_JSON, encoding="utf-8") as handle:
+        tools = json.load(handle)["tools"]
+    return {tool["id"]: tool.get("version") or "?" for tool in tools}
+
+
+def run_one(tool_id, target, timeout):
+    """One tool, one fixture: the classification, or the reason there is none."""
+    script = os.path.join(ROOT, "data", "scripts", "%s.py" % tool_id)
+    if not os.path.isfile(script):
+        return {"state": FAILED, "reason": "the script is not in this deployment"}
+    argv = controls.SPECIAL_ARGV.get(tool_id)
+    argv = argv(target) if callable(argv) else [target]
+    try:
+        run = runner.run_tool(script, argv, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001 - a tool that cannot be started is a failure, not a verdict
+        return {"state": FAILED, "reason": "the run raised %s: %s" % (type(exc).__name__, exc)}
+    text = (run.get("stdout") or "").strip()
+    try:
+        payload = json.loads(text) if text else None
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        return {"state": FAILED,
+                "reason": "no JSON report (exit %s, stderr %r)"
+                          % (run.get("exit_code"), (run.get("stderr") or "")[-100:])}
+    if str(payload.get("status") or "") == "not_checked":
+        diagnostics = payload.get("diagnostics") or [{}]
+        return {"state": CANNOT,
+                "reason": payload.get("error") or (diagnostics[0] or {}).get("message")
+                          or "the tool reported not_checked"}
+    return {"state": "reported", "fired": bool(payload.get("findings")),
+            "findings": len(payload.get("findings") or [])}
+
+
+def measure(timeout=45):
+    rows = matrix_rows()
+    ver = versions()
+    results = {}
+    for tool_id, status in sorted(rows.items()):
+        positive = controls.url_for(tool_id)
+        negative = controls.negative_for(tool_id)
+        if not positive:
+            results[tool_id] = {"status": status, "version": ver.get(tool_id, "?"),
+                                "sides": 0, "state": ONE_SIDED,
+                                "reason": "no fixture is declared for this tool"}
+            continue
+        entry = {"status": status, "version": ver.get(tool_id, "?"),
+                 "positive": positive, "negative": negative,
+                 "sides": 2 if negative else 1}
+        pos = run_one(tool_id, positive, timeout)
+        if pos["state"] == "reported":
+            entry["positive_state"] = TP if pos["fired"] else FN
+            entry["positive_findings"] = pos["findings"]
+        else:
+            entry["positive_state"] = pos["state"]
+            entry["positive_reason"] = pos.get("reason")
+        if negative:
+            neg = run_one(tool_id, negative, timeout)
+            if neg["state"] == "reported":
+                entry["negative_state"] = FP if neg["fired"] else TN
+                entry["negative_findings"] = neg["findings"]
+            else:
+                entry["negative_state"] = neg["state"]
+                entry["negative_reason"] = neg.get("reason")
+        results[tool_id] = entry
+    return results
+
+
+def summarise(results):
+    counts = {key: 0 for key in (TP, FN, TN, FP, FAILED, CANNOT, ONE_SIDED)}
+    for entry in results.values():
+        for side in ("positive_state", "negative_state"):
+            state = entry.get(side)
+            if state in counts:
+                counts[state] += 1
+    return counts
+
+
+def upper_bound(errors, samples):
+    """The 95% upper bound on an error rate from a count, by the rule of three."""
+    if not samples:
+        return None
+    if errors == 0:
+        return 3.0 / samples
+    return min(1.0, (errors + 1.8) / samples)
+
+
+def write_report(results, path=REPORT):
+    counts = summarise(results)
+    commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
+                            capture_output=True, text=True).stdout.strip() or "unknown"
+    date = datetime.date.today().isoformat()
+    two_sided = [t for t, e in results.items() if e.get("sides") == 2]
+    one_sided = [t for t, e in results.items() if e.get("sides") == 1]
+    none = [t for t, e in results.items() if e.get("sides") == 0]
+    tp, fn, tn, fp = counts[TP], counts[FN], counts[TN], counts[FP]
+    positives, negatives = tp + fn, fp + tn
+    precision = (tp / (tp + fp)) if (tp + fp) else None
+    recall = (tp / (tp + fn)) if (tp + fn) else None
+    fpr = (fp / (fp + tn)) if (fp + tn) else None
+    bound = upper_bound(fp, negatives)
+
+    L = ["# Benchmark: precision and recall on the controls\n\n"]
+    L.append("| field | value |\n| --- | --- |\n")
+    L.append("| project | `curated-arsenal` |\n")
+    L.append("| commit | `%s` |\n" % commit)
+    L.append("| measured | %s |\n" % date)
+    L.append("| dataset | `%s` (the fixtures in `engine/controls.py`) |\n" % DATASET)
+    L.append("| positives | %d |\n" % positives)
+    L.append("| negatives | %d |\n" % negatives)
+    L.append("| two-sided tools | %d |\n" % len(two_sided))
+    L.append("| one-sided tools | %d |\n" % len(one_sided))
+    L.append("| tools with no fixture | %d |\n\n" % len(none))
+    L.append("## Aggregate\n\n| metric | value | samples |\n| --- | --- | --- |\n")
+    L.append("| true positives | %d | %d positives |\n" % (tp, positives))
+    L.append("| false negatives | %d | %d positives |\n" % (fn, positives))
+    L.append("| true negatives | %d | %d negatives |\n" % (tn, negatives))
+    L.append("| false positives | %d | %d negatives |\n" % (fp, negatives))
+    L.append("| test run failures | %d | not a classification |\n" % counts[FAILED])
+    L.append("| cannot_determine | %d | not a classification |\n" % counts[CANNOT])
+    L.append("| precision | %s | %d |\n"
+             % ("%.3f" % precision if precision is not None else "not computable", tp + fp))
+    L.append("| recall | %s | %d |\n"
+             % ("%.3f" % recall if recall is not None else "not computable", tp + fn))
+    L.append("| false positive rate | %s | %d |\n\n"
+             % ("%.1f%%" % (100.0 * fpr) if fpr is not None else "not computable", negatives))
+    if bound is not None:
+        L.append("**Zero errors in %d negatives is not a zero error rate.** The 95%% upper bound on "
+                 "the error rate, by the rule of three, is **%.1f%%**. One negative per capability "
+                 "cannot estimate that capability's own rate, so no per-capability rate is claimed "
+                 "below.\n\n" % (negatives, 100.0 * bound))
+    L.append("## Per tool\n\n| tool | version | matrix status | sides | positive | negative | notes |\n")
+    L.append("| --- | --- | --- | --- | --- | --- | --- |\n")
+    for tool_id in sorted(results):
+        e = results[tool_id]
+        notes = []
+        if e.get("sides") == 0:
+            notes.append(e.get("reason") or "no fixture")
+        if e.get("positive_reason"):
+            notes.append("positive: %s" % e["positive_reason"])
+        if e.get("negative_reason"):
+            notes.append("negative: %s" % e["negative_reason"])
+        L.append("| `%s` | %s | %s | %d | %s | %s | %s |\n" % (
+            tool_id, e.get("version", "?"), e.get("status", "?"), e.get("sides", 0),
+            e.get("positive_state", "-"), e.get("negative_state", "-"),
+            "; ".join(notes).replace("|", "/")[:220]))
+    L.append("\n## What is not measured, and why\n\n")
+    L.append("- **Precision and the false positive rate cover %d tools**, the ones with a negative "
+             "twin. The other %d have a positive fixture only or none, so their silence on a clean "
+             "target is still unproven and no rate is computed for them.\n"
+             % (len(two_sided), len(one_sided) + len(none)))
+    L.append("- **Per-capability rates are not claimed.** One negative per capability estimates "
+             "nothing about that capability; the aggregate is the only number with enough samples "
+             "to state a bound.\n")
+    L.append("- **Detection is not proof.** A tool that fires on its positive fixture has detected "
+             "the condition it was built for. Whether that condition is exploitable on a real "
+             "target is a different measurement, and this report does not make it.\n")
+    L.append("- **The fixtures are ours.** They are built to be found; a real target is not. Recall "
+             "here is a floor on the tool's behaviour, not a prediction of its yield.\n\n")
+    L.append("## Previous run\n\n")
+    previous = None
+    if os.path.isfile(path):
+        for line in open(path, encoding="utf-8"):
+            if line.startswith("| false positives |"):
+                previous = line.strip()
+                break
+    if previous:
+        L.append("The report this one replaced recorded: %s. It was measured on a different commit "
+                 "and is not comparable row by row; the aggregate is what moves.\n\n" % previous)
+    else:
+        L.append("No previous run: this is the first measurement.\n\n")
+    L.append("## Reproduce\n\n```\npython3 scripts/benchmark.py --write\n```\n\n")
+    L.append("Each fixture is served from this process (`engine/controls.py`); nothing leaves the "
+             "machine. A tool that needs a credential or a live service reports `cannot_determine` "
+             "here for the same reason it does in `docs/TOOL-MATRIX.md`.\n")
+    open(path, "w", encoding="utf-8").write("".join(L))
+    return counts
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="write docs/BENCHMARK.md")
+    parser.add_argument("--timeout", type=int, default=45)
+    args = parser.parse_args()
+    results = measure(timeout=args.timeout)
+    print(json.dumps(summarise(results), indent=1))
+    if args.write:
+        write_report(results)
+        print("wrote %s" % REPORT)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -141,11 +141,20 @@ BODIES = {
     "/reflect": lambda value: (
         "<html><body>you searched for %s</body></html>" % value
     ),
+    # The negative twin has to escape everything a payload can break out with, or
+    # it is not a negative: the first version escaped three characters and left the
+    # single quote, so a `';alert(1)//` payload came back verbatim and the benchmark
+    # recorded a false positive in a tool that was right.
     "/clean": lambda value: (
-        "<html><body>you searched for %s</body></html>"
-        % value.replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+        "<html><body>you searched for %s</body></html>" % _escape(value)
     ),
 }
+
+
+def _escape(text: str) -> str:
+    """The safe rendering of a stored value: the same page, encoded."""
+    return (str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&#x27;"))
 
 
 def _graphql_answer(query: str) -> str:
@@ -306,6 +315,35 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 body = json.dumps({"id": parts.path.rstrip("/").split("/")[-1],
                                    "owner": "another-user", "data": "private"})
+        elif parts.path == "/redirect-safe":
+            # The same redirect parameter, and it only ever sends the caller to its
+            # own path. A tool that reports a redirect here is inventing one.
+            self.send_response(302)
+            self.send_header("Location", "/redirect-safe")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif parts.path == "/authorize-safe":
+            # The authorization endpoint with the check in place: it answers the
+            # login page and never sends the browser to a redirect_uri it was not
+            # registered with.
+            body = "<html><body>sign in</body></html>"
+        elif parts.path == "/methods-safe":
+            # Reads only: the write verbs are refused, which is what a target that
+            # does not expose them looks like.
+            if self.command not in ("GET", "HEAD", "OPTIONS"):
+                self.send_response(405)
+                self.send_header("Allow", "GET, HEAD, OPTIONS")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            body = "<html><body>reads only</body></html>"
+        elif parts.path == "/stored-safe":
+            body = ("<html><body>you said: %s<form action=\"/store-safe\" method=\"post\">"
+                    "<input name=\"q\"></form></body></html>"
+                    % _escape(getattr(self.server, "stored_safe_value", "")))
+        elif parts.path == "/graphql-closed":
+            body = '{"errors":[{"message":"introspection is disabled"}]}'
         elif parts.path == "/redirect":
             self.send_response(302)
             # A payload can carry bytes a header cannot hold; the control quotes
@@ -391,6 +429,17 @@ class _Handler(BaseHTTPRequestHandler):
             payload = ("<html><body>accepted</body></html>" if good
                        else "<html><body>rejected</body></html>").encode("utf-8")
             self.send_response(200 if good else 403)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if parts.path == "/store-safe":
+            values = parse_qs(query)
+            self.server.stored_safe_value = " ".join(v for vs in values.values() for v in vs)
+            payload = ("<html><body>stored: %s</body></html>"
+                       % _escape(self.server.stored_safe_value)).encode("utf-8")
+            self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -515,6 +564,45 @@ def url_for(tool_id: str) -> Optional[str]:
     if "fixture" in spec:
         return fixture_for(tool_id)
     return _Server.get().url(spec["path"])
+
+
+# The same control with the condition absent. A positive fixture proves a check can
+# fire; only the negative one shows it does not fire on everything, which is what a
+# false-positive rate is measured from. Every entry names a path this server already
+# answers; a tool absent from this map has one side only, and a benchmark says so
+# rather than computing a rate from it.
+NEGATIVE_TWINS: Dict[str, str] = {
+    "xss_reflected": "/clean?q=1",
+    "xss_stored": "/stored-safe",
+    "http_security_header_scanner": "/headers",
+    "websecscanner": "/headers",
+    "cookie_security_analyzer": "/cookie-ok",
+    "open_redirect_advanced_30_bypass_payload": "/redirect-safe?url=1",
+    "cors_misconfig_probe": "/cors-safe",
+    "ssrf_fetch_probe": "/fetch?url=http://control.invalid/",
+    "ssrf_v7": "/fetch?url=http://control.invalid/",
+    "cloud_metadata_ssrf_tester_aws_gcp_azure": "/clean",
+    "oauth_2_0_misconfig_tester_redirect_uri":
+        "/authorize-safe?client_id=control&redirect_uri=https://client.example/cb",
+    "http_methods_tester": "/methods-safe",
+    "access_control": "/deny",
+    "idor_test": "/deny",
+    "graphql_security_scanner_introspection_f": "/graphql-closed",
+    "gql_assessor": "/clean",
+    "sql_injection_error_based_time_based_boo": "/clean?q=1",
+}
+
+
+def negative_for(tool_id: str) -> Optional[str]:
+    """The control with the condition absent, or None when the tool has one side only."""
+    path = NEGATIVE_TWINS.get(tool_id)
+    if not path:
+        return None
+    base = url_for(tool_id)
+    if not base:
+        return None
+    parts = urlsplit(base)
+    return "%s://%s%s" % (parts.scheme, parts.netloc, path)
 
 
 def expected(tool_id: str) -> Optional[str]:

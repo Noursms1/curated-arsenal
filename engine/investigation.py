@@ -137,7 +137,11 @@ class CaseFile:
                                     if a["outcome"] == VULNERABLE and a["pair"])
             return
         unresolved = [a for a in attempts if a["outcome"] == CANNOT_DETERMINE]
-        proven_clean = [a for a in attempts if a["outcome"] == CLEAN and a["pair"]]
+        # A clean attempt has to have asked something. `record` trusts its caller,
+        # so the gate is repeated here: a payload that made no request cannot settle
+        # a question clean no matter what outcome it was filed under.
+        proven_clean = [a for a in attempts
+                        if a["outcome"] == CLEAN and a["pair"] and a.get("requests_sent")]
         # An attempt that made no request learned nothing about the target: the tool
         # refused the URL it was given ("no query parameters to test"), or was never
         # started. That is a fact about the angle, not an open question about the
