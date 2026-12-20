@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Program intelligence from the API, with the blind spots named
-`PENDING` - `engine/program_intel.py` and `docs/PROGRAM-INTELLIGENCE.md` build a
+`c5f29fd` - `engine/program_intel.py` and `docs/PROGRAM-INTELLIGENCE.md` build a
 program-intelligence layer from the HackerOne API only: what each program exposes
 (pays, triage, signal requirement, remaining trial reports, credentials, scopes,
 policy), what it does not (bounty table by severity, response times, resolved and
