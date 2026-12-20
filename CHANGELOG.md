@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A target that is not a GraphQL endpoint is a check that could not run, not a crash
+`d785079` - `data/scripts/graphql_security_scanner_introspection_f.py`. Against
+`coda.io` and `docs.superhuman.com` the scanner died with a `JSONDecodeError` while reading
+the introspection answer, because both answer with HTML. A crashed tool reaches the caller
+as nothing at all, which is the same failure as a clean result: the host looks untested and
+the reason is lost. The answer reader now treats a body that is not a JSON object as an
+error, the existing "no schema, so none of the checks could run" path takes over, and the
+run reports `not_checked` with its request count instead of a traceback. Five tests hold
+the shapes: HTML, an empty body, a JSON scalar, a transport error, and a real document.
+
 ### A wildcard origin with credentials is no longer reported as a finding
 `0698c15` - `data/scripts/cors_misconfig_probe.py`. The CORS probe raised a tentative
 finding for `Access-Control-Allow-Origin: *` together with
