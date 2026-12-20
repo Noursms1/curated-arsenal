@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The app can run as a container, not only as a serverless function
+`63d2095` - `app.py`, `railway.json`, `docs/DEPLOY-RAILWAY.md`. The port now comes
+from `PORT` when the platform sets one, and a local run keeps 5000. `railway.json` gives
+the service a start command (`python app.py`) and a health check. The doc records what the
+platform must provide, the two ways to satisfy the state store (a volume with
+`ARSENAL_STATE_PATH`, or Upstash over REST with `ARSENAL_STATE_URL` and
+`ARSENAL_STATE_TOKEN`), the secrets to generate rather than copy, and the four proofs a
+deployment must pass - the third being that a run survives a restart, which is the check
+Vercel failed.
+
 ### A target that is not a GraphQL endpoint is a check that could not run, not a crash
 `d785079` - `data/scripts/graphql_security_scanner_introspection_f.py`. Against
 `coda.io` and `docs.superhuman.com` the scanner died with a `JSONDecodeError` while reading
