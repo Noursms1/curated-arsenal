@@ -327,3 +327,29 @@ identity with no passwords or secrets stored; the time of the test; the request 
 response, redacted of secrets; the control results; and the reason for the accept,
 reject or inconclusive decision. `CAPTURE_FIELDS` are required when the test
 finishes running; `decision_reason` is required at the decision.
+
+## The three conditions that are checked at the edge, not assumed
+
+The lifecycle is only worth having if the transitions check the thing they claim:
+
+- `REGISTERED -> AUTHORIZED` only with a complete ten-field contract. A test can be
+  authorized in one step, and only when every field is written.
+- `TESTED -> VALIDATED` only with evidence *and* controls that passed: the positive
+  control must read `fired` and the negative control must read `silent`. Recorded is
+  not the same as passed.
+- `VALIDATED -> ACCEPTED` only after reproducibility and scope are verified at that
+  gate: the stored request and response carry a sha256 and a redaction record, and
+  the scope carries the asset with its authorization.
+
+## A fixed false positive is not a finding
+
+Fixing a detector is evidence that the detection improved. It is counted on its own
+line - `detection_improvements` - and never as an accepted finding, because a run
+that stops crying wolf has not found a wolf.
+
+## Where a test contract lives
+
+`data/tests/<program>.json`, validated by `engine.test_governance.contract_missing`
+and `can_start` before anything runs. `data/tests/creditkarma.json` is the first:
+written, complete, and deliberately not `AUTHORIZED`, so nothing starts until the
+contract has been read by the user.

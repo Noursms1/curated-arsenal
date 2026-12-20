@@ -743,3 +743,24 @@ lifecycle. Run over the tests that actually exist from tonight:
 Nothing was moved to `VALIDATED` to make the number look better. A test reaches
 `VALIDATED` only through a full evidence chain and the Evidence-First Finding
 Contract, and none of tonight's five has both yet.
+
+### 2026-12-20 - the Credit Karma contract, written and not started
+
+`data/tests/creditkarma.json` carries all ten fields and passes
+`contract_missing` with nothing missing. It is deliberately at
+`TEST_CONTRACT_READY`, not `AUTHORIZED`, so nothing runs until the contract has
+been read and approved: `can_start` answers "the test is not AUTHORIZED".
+
+The contract's substance, in its own fields: the objective is the isolation
+question the program names as a focus ("Horizontal privilege escalation"); the
+positive control is the harness where B is handed A's object by construction and
+must report a divergence; the negative control is the harness case that must stay
+clean *and* the live check that A's object read anonymously carries no marker; the
+stop condition is the first 403 on A's own object, any captcha, any 429, any
+third party's data, or 30 requests at no more than one per second; acceptance needs
+the three stored responses with hashes, a marker only A could set, B's session
+provably B's, no third party's data touched, and one report.
+
+Limits recorded in the file: no account created, no SSN or personal detail, no
+third-party data, two accounts treated as two accounts and not as an authorisation
+to cross the isolation between them.

@@ -97,3 +97,44 @@ def test_the_contract_fields_are_the_ten_the_user_named():
         "positive_control", "negative_control", "expected_evidence",
         "interpretation", "stop_condition", "acceptance_criteria")
     assert len(tg.EVIDENCE_CHAIN) == 7
+
+
+def test_authorized_in_one_step_still_needs_a_complete_contract():
+    test = tg.new_test("creditkarma")
+    assert tg.advance(test, tg.AUTHORIZED)["ok"] is False
+    test = complete_contract(test)
+    assert tg.advance(test, tg.AUTHORIZED)["ok"] is True
+
+
+def test_validated_needs_both_controls_to_have_passed():
+    test = complete_contract(tg.new_test("creditkarma"))
+    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.AUTHORIZED, tg.TESTED):
+        test = tg.advance(test, state)["test"]
+    test = tg.advance(test, tg.EVIDENCE_CAPTURED)["test"]
+    test["evidence_chain"]["control_results"] = {"positive": "fired", "negative": "fired too"}
+    out = tg.advance(test, tg.VALIDATED, evidence={})
+    assert out["ok"] is False and "negative control" in out["reason"]
+
+
+def test_accepted_needs_reproducibility_and_scope_verified():
+    test = complete_contract(tg.new_test("creditkarma"))
+    test["state"] = tg.VALIDATED
+    test["evidence_chain"]["request_and_response"] = {"redacted": True}
+    assert tg.advance(test, tg.ACCEPTED)["ok"] is False
+    test["evidence_chain"]["request_and_response"] = {"sha256": HASH, "redacted": True}
+    test["evidence_chain"]["program_and_scope"] = "creditkarma"
+    assert tg.advance(test, tg.ACCEPTED)["ok"] is False
+    test["evidence_chain"]["program_and_scope"] = {"asset": "creditkarma.com",
+                                                 "authorization": "hackerone:creditkarma"}
+    test["evidence_chain"]["decision_reason"] = "B read A's marker"
+    assert tg.advance(test, tg.ACCEPTED)["ok"] is True
+
+
+def test_a_fixed_false_positive_is_counted_as_a_detection_improvement_not_a_finding():
+    tests = [{"state": tg.ACCEPTED},
+             {"kind": tg.DETECTION_IMPROVEMENT, "state": tg.REJECTED},
+             {"kind": tg.DETECTION_IMPROVEMENT, "state": tg.REJECTED}]
+    out = tg.counters(tests)
+    assert out["detection_improvements"] == 2
+    assert out["accepted"] == 1
+    assert "counted apart from findings" in out["sentence"]

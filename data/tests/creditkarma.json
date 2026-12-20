@@ -1,0 +1,41 @@
+{
+  "program_id": "creditkarma",
+  "target": "creditkarma.com",
+  "class": "authorization_two_account",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "creditkarma (HackerOne, public mode)",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API: '# Researcher Accounts - Please use the claim credentials feature in order to receive your test account... You will be provided with two sets of credentials'. Scope: assets listed in the program's structured_scopes.",
+    "access_method": "claim credentials on HackerOne, which yields two accounts; no account is created by us; user agent UA-BugBounty on every request; no change to the email associated with either account",
+    "objective": "whether account B can read an object that belongs to account A, in a place the program itself names as a focus area: 'Horizontal privilege escalation'",
+    "positive_control": "the same check run against the harness in tests/test_authorization.py, where B is handed A's object by construction; it must report a divergence, and a run where it does not is a failed control and stops the test",
+    "negative_control": "two of them: (1) the harness case where B is refused by construction must report clean; (2) on the live target, A's own object requested with no session must not return A's marker",
+    "expected_evidence": "three stored requests and three stored responses with their sha256 - A's object read by A, by B, and anonymously - plus the marker string only A can set, the two account identities, the UA header sent, and the timestamps",
+    "interpretation": "B receives A's marker in a 200: horizontal privilege escalation, which the program lists among its critical focus areas, and it is a finding. B receives 403 or 404: a clean negative, and the record says so. B receives 200 without A's marker, or a generic page: inconclusive, never clean, because absence of the marker is not proof of isolation. Anything that shows a third party's data stops the test and is deleted",
+    "stop_condition": "the test stops at the first of: a 403 on A's own object with A's session (the session is not working), any captcha, any 429 or challenge page, any response containing data belonging to anyone other than the two test accounts, or the request cap of 30 requests at no more than 1 per second",
+    "acceptance_criteria": "the three responses are stored with hashes, the marker proves the object is A's, B's session is provably B's, no third party's data was touched, the report carries the UA-BugBounty header and redacted evidence, one vulnerability in one report, and nothing is claimed beyond the isolation question the program invited"
+  },
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": "2026-12-20",
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "limits": {
+    "request_cap": 30,
+    "max_rate_per_second": 1,
+    "creates_account": false,
+    "enters_ssn_or_personal_detail": false,
+    "touches_third_party_data": false
+  },
+  "notes": [
+    "Two accounts are two accounts, not an authorisation to reach a third party's data or to cross the isolation between accounts beyond the object we set the marker on.",
+    "The program forbids recurring or scheduled scans, and enumerating or brute forcing login, registration or account recovery. This test does none of those.",
+    "Any member data seen outside the test accounts is deleted on access and never stored."
+  ],
+  "history": [{"state": "REGISTERED", "note": "door in the register"},
+              {"state": "TEST_CONTRACT_READY", "note": "ten fields written before any request"}]
+}
