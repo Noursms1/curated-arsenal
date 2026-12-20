@@ -453,3 +453,22 @@ read 2026-12-20) rather than recalled. Two entries changed as a result:
 `siteforce.com`, `wpenginepowered.com` and the first-party names stay `unproven`.
 That is the check saying it does not know, which is the correct answer until one
 of them is grounded the same way.
+
+### 2026-12-20 - the throttled programs, read slowly
+
+The 19 allowed programs that throttled during the first scope pull were read
+again one at a time with an eight-second gap: 18 of them answered, every page
+first time, no throttle. `fetlife` was left out on purpose - it stays parked
+until the user decides whether it may have an account, and a parked program is
+not worked in any class.
+
+- Scope now covers 65 of the 66 allowed programs: 2,138 asset rows, 667 distinct
+  in-scope hostnames across 60 programs.
+- The 27 hostnames that were new: 15 `no_cname`, 5 `clean`, 7 `unproven`, 0
+  `candidate`. The seven are the same first-party vendor names as before
+  (`avr53.com` for Files x3, `lnkdns.net` for LinkedIn x2, `bitmex.network`,
+  `bydiscourse.com`).
+- What the eight-second gap shows: the throttle was a burst limit, not a refusal
+  of the program. Read slowly, the same API answers everything.
+
+Corpus after this pass: 667 hosts, 60 programs, still no candidate.

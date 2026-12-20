@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Every allowed program's scope is read, and the throttle turns out to be a burst limit
+`PENDING` - the 19 programs that throttled were re-read one at a time with an
+eight-second gap; 18 answered first time and `fetlife` stays parked. Scope now
+covers 65 of 66 allowed programs and 667 in-scope hostnames. The 27 new hostnames
+produced no candidate: 15 with no CNAME, 5 clean, 7 pointing at first-party vendor
+names the check still does not classify.
+
 ### The takeover vendor table is grounded in a public reference
 `3b5e94a` - `engine/takeover.py` now classifies Azure Front Door (`azurefd.net`)
 as infrastructure and GitLab Pages (`gitlab.io`) as not vulnerable, both checked
