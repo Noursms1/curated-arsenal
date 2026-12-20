@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A reflected origin now has to survive a second question
-`PENDING` - the CORS check reads the same URL again with no `Origin` header. If
+`0a135b1` - the CORS check reads the same URL again with no `Origin` header. If
 the body is identical the record is `informational` with both hashes kept, because
 a public page reflecting any origin exposes nothing; if the body changes it is a
 finding. `https://t.co/` was the case that made the rule: it reflects any origin
