@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The class library: six elements, and every class is a lead until exploitation is shown
+`PENDING` - `engine/class_library.py` and `docs/CLASS-LIBRARY.md` hold six classes
+(subdomain takeover, CORS misconfiguration, exposed file, open redirect, two-account
+authorization failure, missing security header), each with its taxonomy mapping,
+detection module, proof requirements, remediation and acceptance note. Every one has
+class, detection, proof, remediation and acceptance, and every one is missing
+demonstrated exploitation - so every one is recorded as a **lead**, not a finding.
+Taxonomy mappings carry `mapping_verified: false` with the source they must be
+checked against. The Burp capability matrix the build was meant to start from is not
+in this workspace; the gap is stated in the doc rather than papered over.
+
 ### Program intelligence from the API, with the blind spots named
 `c5f29fd` - `engine/program_intel.py` and `docs/PROGRAM-INTELLIGENCE.md` build a
 program-intelligence layer from the HackerOne API only: what each program exposes

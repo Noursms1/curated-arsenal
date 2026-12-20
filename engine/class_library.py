@@ -1,0 +1,152 @@
+"""The class library: a finding is incomplete until six things exist.
+
+    1. Class          - mapped to a published taxonomy, never a name we made up
+    2. Detection      - the check that fires
+    3. Proof          - the control plus the stored request and response, hashed
+    4. Exploitation   - what the attacker gets, demonstrated rather than described
+    5. Remediation    - the specific fix for the owner
+    6. Acceptance     - whether the program pays for this class or closes it as informative
+
+A record with 1-3 but not 4 is a lead and says so. Remediation is not generosity:
+programs accept faster and a report carrying the fix reads as competence.
+
+Taxonomy names are recorded with the source they are to be checked against, because
+a mapping asserted from memory is the same class of error as a finding asserted from
+a match: it reads as fact and is not one.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Iterable, List, Optional
+
+ELEMENTS = ("class", "detection", "proof", "exploitation", "remediation", "acceptance")
+
+# Every mapping names its source and is marked unverified until it is checked
+# against that source's own index.
+TAXONOMY_SOURCES = {
+    "owasp_wstg": "OWASP Web Security Testing Guide",
+    "owasp_api": "OWASP API Security Top 10 (2023)",
+    "h1_weakness": "HackerOne weakness taxonomy",
+}
+
+CLASSES: List[Dict[str, Any]] = [
+    {
+        "id": "subdomain_takeover",
+        "name": "Subdomain takeover",
+        "taxonomy": {"h1_weakness": "Subdomain Takeover", "owasp_wstg": "WSTG-CONF-10"},
+        "mapping_verified": False,
+        "detection": {"module": "engine.takeover", "proof": "tests/test_takeover.py"},
+        "proof_requirements": "the CNAME answer, the target's resolution state, and the page fingerprint, each stored with a sha256",
+        "exploitation": None,
+        "exploitation_note": "claiming the name would register a service against someone else's infrastructure, which this pipeline does not do; the demonstration is the DNS answer and the fingerprint, and that is why a takeover finding is reported as a candidate with its evidence",
+        "remediation": "remove the dangling CNAME, or re-create the resource it points at, then confirm the name resolves to something the owner controls",
+        "acceptance_note": "accepted by programs that list wildcard assets and name takeover; closed as informative where the record is a CNAME into live infrastructure",
+    },
+    {
+        "id": "cors_misconfiguration",
+        "name": "CORS misconfiguration",
+        "taxonomy": {"h1_weakness": "Misconfiguration", "owasp_wstg": "WSTG-CLNT-11"},
+        "mapping_verified": False,
+        "detection": {"module": "engine.exposure", "proof": "tests/test_exposure.py"},
+        "proof_requirements": "the reflected Origin, the credentials header, and the body compared with and without an Origin, hashed",
+        "exploitation": None,
+        "exploitation_note": "requires a response that is not public: with credentials allowed and a body that changes per caller, the demonstration is a second origin reading a value only the first could set",
+        "remediation": "allow-list the exact origins that need the response, send Vary: Origin, and never combine a reflected origin with Access-Control-Allow-Credentials",
+        "acceptance_note": "closed as informative at most programs when the body is public - the platform's own focus sections are what decide this, not the header alone",
+    },
+    {
+        "id": "exposed_file",
+        "name": "Exposed version-control or environment file",
+        "taxonomy": {"h1_weakness": "Information Disclosure", "owasp_wstg": "WSTG-CONF-04"},
+        "mapping_verified": False,
+        "detection": {"module": "engine.exposure", "proof": "tests/test_exposure.py"},
+        "proof_requirements": "the status, the marker that only the real file produces, and the body with its sha256",
+        "exploitation": None,
+        "exploitation_note": "a stored .env or .git directory is only a finding when what it exposes reaches a credential or a path an attacker can use; that has to be shown, not assumed",
+        "remediation": "stop serving the path at the edge, rotate anything the file exposed, and add the path to the deployment's ignore rules",
+        "acceptance_note": "accepted when the file yields a usable secret or source; informative when it yields nothing an attacker could act on",
+    },
+    {
+        "id": "open_redirect",
+        "name": "Open redirect",
+        "taxonomy": {"h1_weakness": "Open Redirect", "owasp_wstg": "WSTG-CLNT-04"},
+        "mapping_verified": False,
+        "detection": {"module": "engine.redirects", "proof": "tests/test_redirects.py"},
+        "proof_requirements": "the request with the parameter we chose, the status, and the Location header naming the probe host",
+        "exploitation": None,
+        "exploitation_note": "an open redirect alone is usually informative; it becomes a finding when it carries a token or lands on a login flow, and that chain has to be shown",
+        "remediation": "allow-list destination hosts, or map destinations to server-side ids instead of accepting a URL",
+        "acceptance_note": "informative at many programs unless chained; the program's own exclusions decide",
+    },
+    {
+        "id": "authorization_two_account",
+        "name": "Horizontal authorization failure (two accounts)",
+        "taxonomy": {"h1_weakness": "Insecure Direct Object Reference (IDOR)", "owasp_wstg": "WSTG-ATHZ-04", "owasp_api": "API1:2023 Broken Object Level Authorization"},
+        "mapping_verified": False,
+        "detection": {"module": "engine.authorization", "proof": "tests/test_authorization.py"},
+        "proof_requirements": "three stored request/response pairs (owner, second account, anonymous) with hashes, and a marker only the owner could set",
+        "exploitation": None,
+        "exploitation_note": "demonstrated when the second account's session returns the owner's marker in a 200; a 403 or 404 is a clean negative for that object only",
+        "remediation": "authorize every object access against the session's subject, not against the id supplied; add a test that asserts a foreign id returns 404",
+        "acceptance_note": "the class programs name most often as a focus and as Critical; Credit Karma and Airbnb both do",
+    },
+    {
+        "id": "missing_security_header",
+        "name": "Missing security header",
+        "taxonomy": {"h1_weakness": "Misconfiguration", "owasp_wstg": "WSTG-CONF-07"},
+        "mapping_verified": False,
+        "detection": {"module": "engine.exposure", "proof": "tests/test_exposure.py"},
+        "proof_requirements": "the response headers as received, hashed",
+        "exploitation": None,
+        "exploitation_note": "absence of a header is not an exploit; it needs a concrete consequence (a clickjackable action, a downgrade path) shown on the page",
+        "remediation": "send the header at the edge for the whole host, not per route",
+        "acceptance_note": "informative at nearly every program, which is why it is recorded as informational and never as a finding",
+    },
+]
+
+
+def by_id(class_id: str) -> Optional[Dict[str, Any]]:
+    for entry in CLASSES:
+        if entry["id"] == class_id:
+            return entry
+    return None
+
+
+def completeness(entry: Dict[str, Any], *, acceptance: Optional[str] = None) -> Dict[str, Any]:
+    """Which of the six exist, and what that makes the record."""
+    have: Dict[str, bool] = {
+        "class": bool(entry.get("taxonomy")),
+        "detection": bool((entry.get("detection") or {}).get("module")),
+        "proof": bool(entry.get("proof_requirements")),
+        "exploitation": bool(entry.get("exploitation")),
+        "remediation": bool(entry.get("remediation")),
+        "acceptance": bool(acceptance or entry.get("acceptance_note")),
+    }
+    missing = [name for name in ELEMENTS if not have[name]]
+    if not have["exploitation"]:
+        state = "lead"
+        reason = "the path to what an attacker gets is not demonstrated, so this is a lead, not a finding"
+    elif missing:
+        state = "incomplete"
+        reason = "missing: %s" % ", ".join(missing)
+    else:
+        state = "finding"
+        reason = "all six elements are present"
+    return {"have": have, "missing": missing, "state": state, "reason": reason}
+
+
+def library_view(records: Optional[Iterable[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """The library as a table: each class and what it still lacks."""
+    view = []
+    for entry in (records or CLASSES):
+        check = completeness(entry)
+        view.append({
+            "id": entry["id"],
+            "taxonomy": entry.get("taxonomy"),
+            "mapping_verified": bool(entry.get("mapping_verified")),
+            "detection": (entry.get("detection") or {}).get("module"),
+            "has": check["have"],
+            "missing": check["missing"],
+            "state": check["state"],
+        })
+    return view
