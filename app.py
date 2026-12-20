@@ -715,6 +715,7 @@ def _with_callback_evidence(findings: List[Dict[str, Any]],
 def _run_one(
     tool: Dict[str, Any], argv: List[str], hackerone_handle: Optional[str] = None,
     extra_env: Optional[Dict[str, str]] = None,
+    program_headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     try:
         script = registry().script_path(tool)
@@ -727,7 +728,7 @@ def _run_one(
             "stderr": "",
         }
     return runner.run_tool(script, argv, hackerone_handle=hackerone_handle,
-                           extra_env=extra_env)
+                           extra_env=extra_env, program_headers=program_headers)
 
 
 def history_book():
@@ -1110,11 +1111,20 @@ def api_run_tool(tool_id: str):
             )
 
     handle = _hackerone_handle(body)
+    # The headers this program's rules require, from the source the caller
+    # named. The pipeline path has always sent them; this route sent the
+    # HackerOne handle alone, so the same program received an identified
+    # pipeline run and an unidentified single-tool run.
+    required_headers: Dict[str, str] = {}
+    if targets:
+        profile, _program_record = _program_profile(body, program)
+        required_headers = dict(program_profiles.required_headers(profile)["headers"])
     _attach_session(call, body, targets[0] if targets else None, tool)
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
         _note_tools(call, [{"id": tool.get("id"), "used": bool(_took.get("used"))}])
-    result = _run_one(tool, argv, handle, extra_env=_env)
+    result = _run_one(tool, argv, handle, extra_env=_env,
+                      program_headers=required_headers)
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else None,

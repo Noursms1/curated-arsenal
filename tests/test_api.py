@@ -686,3 +686,73 @@ def test_panel_saves_only_after_the_check_passes():
     assert "readCheck(KEY_STATE)" in js and "readCheck(H1_STATE)" in js
     # an outage does not block the save
     assert "Saved for this tab anyway" in js
+
+
+# ------------------------------------------------- a single tool's headers
+def test_a_single_tool_call_sends_the_headers_its_program_requires(client, monkeypatch):
+    """The program's required headers reached pipeline runs only.
+
+    A single-tool call sent the HackerOne handle and nothing else, so the same
+    program received an identified pipeline run and an unidentified one.
+    """
+    from engine import program_profiles, runner
+
+    profile = {
+        "program": PROGRAM,
+        "required_headers": {
+            "headers": {"User-Agent": "nour-arsenal/1.0", "X-Bug-Bounty": "Intigriti-nour"},
+            "problems": [],
+        },
+    }
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: profile)
+    captured = {}
+
+    def fake_run_tool(script, args=None, **kwargs):
+        captured.update(kwargs)
+        return {
+            "status": "ok",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "timed_out": False,
+            "duration_ms": 0,
+        }
+
+    monkeypatch.setattr(runner, "run_tool", fake_run_tool)
+    response = client.post(
+        "/api/run_tool/http_security_header_scanner",
+        json={"args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
+        headers={"X-Arsenal-Key": TEST_KEY},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert captured["program_headers"] == {
+        "User-Agent": "nour-arsenal/1.0",
+        "X-Bug-Bounty": "Intigriti-nour",
+    }
+
+
+def test_a_program_with_no_required_headers_sends_none(client, monkeypatch):
+    from engine import program_profiles, runner
+
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: {"program": PROGRAM})
+    captured = {}
+
+    def fake_run_tool(script, args=None, **kwargs):
+        captured.update(kwargs)
+        return {
+            "status": "ok",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "timed_out": False,
+            "duration_ms": 0,
+        }
+
+    monkeypatch.setattr(runner, "run_tool", fake_run_tool)
+    response = client.post(
+        "/api/run_tool/http_security_header_scanner",
+        json={"args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
+        headers={"X-Arsenal-Key": TEST_KEY},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert captured["program_headers"] == {}
