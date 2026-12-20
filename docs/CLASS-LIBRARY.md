@@ -8,8 +8,8 @@ and **acceptance** (whether the program pays for this class or closes it as
 informative).
 
 A record with the first three but not the fourth is a **lead**, and the record says
-so. That is the state of every class in this first version: the detections exist and
-are proven, and no exploitation path has been demonstrated yet.
+so. Every class in this version is a lead: the detections exist and are proven on
+planted cases, and no exploitation path has been demonstrated yet.
 
 ## What each class has
 
@@ -21,6 +21,7 @@ are proven, and no exploitation path has been demonstrated yet.
 | `open_redirect` | h1_weakness Open Redirect, owasp_wstg WSTG-CLNT-04 | yes | yes | **no** | yes | yes | **lead** |
 | `authorization_two_account` | h1_weakness Insecure Direct Object Reference (IDOR), owasp_wstg WSTG-ATHZ-04, owasp_api API1:2023 Broken Object Level Authorization | yes | yes | **no** | yes | yes | **lead** |
 | `missing_security_header` | h1_weakness Misconfiguration, owasp_wstg WSTG-CONF-07 | yes | yes | **no** | yes | yes | **lead** |
+| `source_authorization_gap` | h1_weakness Insecure Direct Object Reference (IDOR), owasp_wstg WSTG-ATHZ-04 | yes | yes | **no** | yes | yes | **lead** |
 
 ## What is missing, class by class
 
@@ -30,21 +31,24 @@ are proven, and no exploitation path has been demonstrated yet.
 - **open_redirect** - exploitation: an open redirect alone is usually informative; it becomes a finding when it carries a token or lands on a login flow, and that chain has to be shown
 - **authorization_two_account** - exploitation: demonstrated when the second account's session returns the owner's marker in a 200; a 403 or 404 is a clean negative for that object only
 - **missing_security_header** - exploitation: absence of a header is not an exploit; it needs a concrete consequence (a clickjackable action, a downgrade path) shown on the page
+- **source_authorization_gap** - exploitation: demonstrated when account B's session reads account A's object by ID and the response carries A's marker in a 200; a 403 or 404 is a clean negative for that object only
+
+## Recorded limitations
+
+- **source_authorization_gap** - the check is static: it cannot see authorization that lives in a concern, in a parent controller's before_action, or inside a policy scope, so every record it produces is a lead by construction and a count of hits is not a result
 
 ## The taxonomy mappings are unverified, on purpose
 
 Every mapping carries `mapping_verified: false` and names the source it must be
 checked against: owasp_wstg (OWASP Web Security Testing Guide), owasp_api (OWASP API Security Top 10 (2023)), h1_weakness (HackerOne weakness taxonomy). A mapping asserted from memory reads as fact and is
-not one, which is the same error as a finding asserted from a match - so the library
-states it has not been checked rather than implying it has.
+not one, which is the same error as a finding asserted from a match.
 
-## Two gaps worth naming
+## Gaps worth naming
 
-1. The Burp capability matrix is the map this was meant to be built from, and it is
-   not in this workspace: no file matching burp, matrix or capability exists in
-   `/downloads` or the repo. The library was built from the arsenal's own detections
-   and the published taxonomy names instead, and the matrix should be folded in when
-   it is available.
+1. The Burp capability matrix (42 capabilities: 3 held, 17 partial, 22 absent) is
+   a published File, not a file on disk, so it is not in this workspace. It is the
+   map this library was meant to be built against; the rows that bear on a class
+   are requested from the parent rather than reconstructed from memory.
 2. Acceptance likelihood is per-program, not per-class: the same CORS record is
    informative at one program and accepted at another. `engine/program_intel.py`
    supplies the per-program half; the library holds the class half.

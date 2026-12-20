@@ -150,3 +150,17 @@ def library_view(records: Optional[Iterable[Dict[str, Any]]] = None) -> List[Dic
             "state": check["state"],
         })
     return view
+
+CLASSES.append({
+    "id": "source_authorization_gap",
+    "name": "Nested-resource authorization gap (source review)",
+    "taxonomy": {"h1_weakness": "Insecure Direct Object Reference (IDOR)", "owasp_wstg": "WSTG-ATHZ-04"},
+    "mapping_verified": False,
+    "detection": {"module": "engine.source_review", "proof": "tests/test_source_review.py"},
+    "proof_requirements": "the dangerous line with its file and line, the route that reaches the action, and a second account's session returning the first account's object",
+    "exploitation": None,
+    "exploitation_note": "demonstrated when account B's session reads account A's object by ID and the response carries A's marker in a 200; a 403 or 404 is a clean negative for that object only",
+    "remediation": "resolve the child through the parent association, or load it and then authorize the loaded object",
+    "acceptance_note": "accepted where the policy names IDOR or object-level authorization; the reachability argument is what separates it from a style complaint",
+    "known_limitations": "the check is static: it cannot see authorization that lives in a concern, in a parent controller's before_action, or inside a policy scope, so every record it produces is a lead by construction and a count of hits is not a result",
+})

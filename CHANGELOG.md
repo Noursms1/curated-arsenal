@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Source review: one pattern, four controls, and no result until a route is matched
+`PENDING` - `engine/source_review.py` finds the nested-resource authorization gap: a
+global model finder such as `Issue.find(params[:id])` in a child action whose only
+authorization covers the parent project. The check is proven by four controls before
+any real tree is scanned - it fires on `find(params[:id])` and on
+`find_by(id: params[:id])`, and stays silent on `@project.issues.find(params[:id])`
+and on load-then-`authorize!`, which is the codebase's own safe idiom. It makes zero
+network requests, asserted by a test. Every record is a **lead by construction**: a
+static check cannot see authorization in a concern, a parent `before_action` or a
+policy scope, so a hit without a route that reaches the action is not a finding and a
+count of hits is not a result. `docs/CLASS-LIBRARY.md` gains the class with that
+limitation written into it before the first run.
+
 ### The class library: six elements, and every class is a lead until exploitation is shown
 `dc81512` - `engine/class_library.py` and `docs/CLASS-LIBRARY.md` hold six classes
 (subdomain takeover, CORS misconfiguration, exposed file, open redirect, two-account
