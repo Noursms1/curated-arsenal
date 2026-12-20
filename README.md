@@ -123,7 +123,9 @@ left for a reader to discover:
   private working directory, with its arguments checked against a sandbox - but
   on public hosting that is not the same as a container per run with no network
   but the target's. A tool that is malicious, or one that is merely badly written,
-  is bounded in time and arguments, not in reach.
+  is bounded in time and arguments, not in reach. This is a known limit and not an
+  oversight: a container per run needs a different host surface, so it is a project
+  of its own rather than a change to this one.
 - **The `attested` scope path records a claim, not permission.** When a caller
   opts into it, the server writes down what they said about authorisation; it does
   not verify it against the program. The response always names which scope path

@@ -41,6 +41,22 @@ account (docs.superhuman.com and mail.superhuman.com), a form the policy allows 
 submit to (stored input), or a redirect-style parameter the application actually reads
 (open redirect on the apex). Those are the next questions, not a reason to leave.
 
+### discourse (1 in-scope asset: `try.discourse.org`; source-code asset not a host)
+
+Policy, read before the first request: **only `try.discourse.org` may be tested**, reports against any
+other URL are ineligible; no testing window and no rate limit are stated; no DoS, no spam, no social
+engineering; accounts you own only. **Bounties are suspended as of 2026-02-09** while they work the
+backlog, and reports are still invited - recorded here because it changes what an hour on this target
+is worth, not because it changes what may be tested.
+
+| when | host | what was asked | what answered | still unknown |
+| --- | --- | --- | --- | --- |
+| 01:14 21 Dec | try.discourse.org | reflected input through the search parameter `q` | **clean, application surface, 4 requests** | whether a stored payload survives in a post - needs an account, which the policy allows us to create |
+| 01:14 21 Dec | try.discourse.org | SQL injection through `q`, error- and time-based | **clean, application surface, 7 requests, 0 failures** | the same, authenticated; the search backend is Postgres behind parameterised queries, so the unauthenticated answer is the expected one |
+
+**Where it stopped:** the unauthenticated search surface is answered. The next question needs an
+account on a demo instance the policy explicitly permits, and that is a browser step, not a loop step.
+
 ## Other targets visited
 
 | when | target | outcome |
