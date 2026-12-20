@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Two of the three blockers stand, and the reasons are recorded
+`PENDING` - there is no action in the browser layer that creates a clean profile,
+and none of the four fixed configs can be confirmed free of his sessions, so
+`cloudflare`, `ui` and `urbancompany` were not run rather than run on his identity.
+`/v1/hackers/me` exposes no alias or forwarding field, so the `@wearehackerone.com`
+delivery question cannot be answered from the API; the magic link had not arrived
+in either inbox. `omise` stays under maintenance for the next pass.
+
 ### Execution started: omise closed by the provider, cloudflare by identity, superhuman awaiting mail
 `fbba27b` - controls passed first (11 tests). `omise`'s signup answers "Under
 maintenance"; `cloudflare`'s only authorised profile is signed in to his Cloudflare

@@ -853,3 +853,24 @@ tests, all passing before any live request.
 No live request was made against any target, so there is no three-answer table and
 no claim word for any of the five. Nothing was worked around: no second profile was
 used, no session was touched, no signup was retried past a wall.
+
+### 2026-12-20 - clearing the three blockers: one cleared, two stand
+
+**cloudflare - no clean profile exists to run it on.** The browser layer offers four
+fixed configs and no action that creates a new one. Guidance reports config-h signed
+in to `cloudflare.com`; config-b and config-c carry no signed-in record for
+`cloudflare.com`, `accounts.google.com` or `hackerone.com`, so neither can be
+confirmed clean; config-r is a partner route and may not be used here. The test was
+not run rather than run on a profile carrying his identity.
+
+**superhuman - the API cannot answer the alias question.** `/v1/hackers/me` returns
+username `nsmso`, reputation 95, `signal: None`, rank 335195, and no alias or
+forwarding field at all. So the alias configuration and its forwarding target are
+not readable from here. The magic link requested at 08:58 had not arrived in either
+connected inbox by 09:03, checked with `in:anywhere`. That is a delivery delay or an
+alias that does not forward; the evidence available does not distinguish them.
+
+**omise** - unchanged, still "Under maintenance"; a single retry belongs to the next
+pass, not a loop.
+
+**ui, urbancompany** - blocked on the same missing clean profile as cloudflare.

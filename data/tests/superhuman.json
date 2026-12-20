@@ -61,6 +61,10 @@
     {
       "state": "AUTHORIZED",
       "note": "execution: awaiting_email_delivery"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "execution: still awaiting delivery"
     }
   ],
   "owner_approval": {
@@ -73,8 +77,8 @@
   },
   "execution": {
     "kind": "awaiting_email_delivery",
-    "evidence": "magic link requested for hackeronetest_nsmso@wearehackerone.com at 08:58; nothing delivered to either connected Gmail inbox after four minutes",
-    "seen_at": "2026-12-20T09:02:00+02:00",
-    "state_note": "if the forwarding address does not deliver, this door is blocked on the address rather than on the program"
+    "evidence": "magic link requested at 08:58 for hackeronetest_nsmso@wearehackerone.com; nothing in either connected inbox at 09:03, checked in:anywhere. The HackerOne API (/v1/hackers/me) exposes username, reputation, signal, rank and percentiles, and no alias or forwarding field, so the alias configuration cannot be read from the API.",
+    "seen_at": "2026-12-20T09:03:00+02:00",
+    "state_note": "delivery delay or alias misconfiguration; the API cannot tell which"
   }
 }
