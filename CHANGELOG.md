@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### network: 3 of 6 green, and the port scanner can finally be limited
+`PENDING` - `data/scripts/port_scanner_v41_final.py`, `docs/TOOL-MATRIX.md`. `port_scanner_v41_final`
+had no way to narrow its port list, so it always walked its common ports: on a host we do not own that
+sweeps beyond what we are allowed to touch, and on a control it leaves no closed port to test.
+`--ports` now takes the table the scanner already used. Both sides proven - the open port is found and
+the closed one is not - and the same pair holds for `tcp_connect_scanner`. `ipv6_range_port_scanner`
+finds an open port on `::1`. Three stay `cannot_determine`: the IPv6 HTTP scanner probes port 80,
+which an unprivileged process cannot bind; the PE analyser has no sample; the SNMP tester has no agent.
+
 ### A DNS control, and two dns_recon verdicts that changed with it
 `PENDING` - `scripts/dns_control.py`, `data/scripts/dns_axfr_tester.py`,
 `data/scripts/subdomain_takeover_dangling_cname_s3_her.py`,

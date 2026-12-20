@@ -443,9 +443,9 @@ def fetch_subdomains(domain, timeout=20, limit=50):
         return []
 
 
-def scan(target, multi_target=False, limit_subdomains=20):
+def scan(target, multi_target=False, limit_subdomains=20, ports=None):
     if not multi_target:
-        result = scan_host(target)
+        result = scan_host(target, ports=ports)
         if result.get("error"):
             # The check did not run. That is not a clean result and must never be
             # reported as one.
@@ -517,5 +517,20 @@ def scan(target, multi_target=False, limit_subdomains=20):
 if __name__ == "__main__":
     target = sys.argv[1] if len(sys.argv) > 1 else input("Host/Domain: ")
     multi = "--multi" in sys.argv
-    print(json.dumps(_contract.add_requests_sent(scan(target, multi_target=multi)),
-                     indent=2, ensure_ascii=False))
+    # `--ports 80,443` narrows the sweep. Without it the tool always walks its
+    # common-port list, which means a check against a host we do not own cannot
+    # be limited to the ports the owner published, and a control cannot choose
+    # one open port and one closed one.
+    chosen = None
+    if "--ports" in sys.argv:
+        index = sys.argv.index("--ports")
+        if index + 1 < len(sys.argv):
+            # The scan table is port -> (service, risk); a port we were given
+            # explicitly has no entry there, so it is named as unknown rather
+            # than silently dropped.
+            chosen = {
+                int(part): COMMON_PORTS.get(int(part), ("unknown", "unknown"))
+                for part in sys.argv[index + 1].split(",") if part.strip()
+            }
+    print(json.dumps(_contract.add_requests_sent(
+        scan(target, multi_target=multi, ports=chosen)), indent=2, ensure_ascii=False))

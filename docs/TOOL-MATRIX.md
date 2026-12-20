@@ -20,7 +20,7 @@ before it runs rather than finding out in production.
 | chain | 8 | 0 | 0 | 0 |
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 0 | 0 | 0 |
-| network | 6 | 0 | 0 | 0 |
+| network | 6 | 3 | 3 | 3 |
 | auth_jwt | 5 | 0 | 1 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 5 | 5 | 5 |
@@ -82,12 +82,12 @@ before it runs rather than finding out in production.
 | `macro_extraction_v533` | malware | none | no control yet | not read yet | Extracts and summarises VBA macros from an Office document. It needs network access. Verif | **unmeasured** |
 | `malware_analyzer` | malware | none | no control yet | not read yet | Static triage of a file: hashes, strings, embedded URLs and packing signs. It runs offline | **unmeasured** |
 | `yara_rule_tester_validate_rules_against` | malware | none | no control yet | not read yet | Validates YARA rules and scans sample files with them. It needs network access. Verified: | **unmeasured** |
-| `ipv6_http_range_scanner` | network | none | no control yet | not read yet | Scans an IPv6 network for hosts that answer HTTP (this id used to be called `ipv6_range_sc | **unmeasured** |
-| `ipv6_range_port_scanner` | network | none | no control yet | not read yet | TCP-connects one port across every host in an IPv6 range (this id used to be called `ipv6_ | **unmeasured** |
-| `pe_file_analyzer_imports_exports_section` | network | none | no control yet | not read yet | Parses a PE file's imports, exports and section table. It runs offline. Verified: starts a | **unmeasured** |
-| `port_scanner_v41_final` | network | none | no control yet | not read yet | Scans a host for open TCP ports and service banners. It needs network access. Verified: st | **unmeasured** |
-| `snmp_community_tester` | network | none | no control yet | not read yet | Tries SNMP community strings against an agent. It runs offline. Verified: starts and runs | **unmeasured** |
-| `tcp_connect_scanner` | network | none | no control yet | not read yet | TCP-connects a port list against one host. It needs network access. Verified: starts and r | **unmeasured** |
+| `ipv6_http_range_scanner` | network | `::1/128` with a listener on an ephemeral port | `completed`, 0 findings, 1 silent | read: it probes the HTTP port, not ours, so the listener never answered. Proving it needs a listener on port 80, which an unprivileged process cannot bind | **cannot_determine** |
+| `ipv6_range_port_scanner` | network | an IPv6 listener on `::1` | `completed`, 1 finding, 1 host x 1 port, 1 open | read: finds the open port on an address family that is easy to get wrong | **green** |
+| `pe_file_analyzer_imports_exports_section` | network | none - no PE sample | not tested | read: parsing imports and sections needs a real PE file; we have none, and a hand-built stub would prove the parser reads our stub, not a binary | **cannot_determine** |
+| `port_scanner_v41_final` | network | a local server on one port, then a closed port | open port found; closed port absent | read: it had no way to narrow its port list, so it always walked the common ports - which cannot be limited on a host we do not own and gives a control no closed port to test. `--ports` now takes the table it already used | **green** |
+| `snmp_community_tester` | network | none - no SNMP agent | not tested | read: a community-string test needs an agent to answer; running one is a fixture we have not built | **cannot_determine** |
+| `tcp_connect_scanner` | network | a local server on one port, then a closed port | open port listed; closed port absent | read: connects, reads state and service, both sides | **green** |
 | `email_breach` | osint | none | no control yet | not read yet | Checks an email against HIBP, Gravatar and reputation APIs. It needs network access. Verif | **unmeasured** |
 | `ip_geolocation_lookup` | osint | none | no control yet | not read yet | Looks up an IP's geolocation on a public API. It runs offline. Verified: stops when it can | **unmeasured** |
 | `social_media_osint_username_enumeration` | osint | none | no control yet | not read yet | Checks 30+ platforms for a given username. It needs network access. Verified: stops when i | **unmeasured** |
