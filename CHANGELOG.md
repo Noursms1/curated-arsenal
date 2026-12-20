@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### malware: 1 of 6 measured, and the signature verifier stopped missing the quiet case
+`PENDING` - `data/scripts/file_signature_verifier.py`, `docs/TOOL-MATRIX.md`. The verifier flagged a
+mismatch only when the bytes were an executable or an archive, so a text file named `.png` was reported
+as `unknown` with **no finding** - the same lie in a quieter form. It now reports an extension that
+promises a format the bytes do not match, at low severity, beside the high-severity case it already
+caught. Control: a real PNG and PDF stay clean, a text file named `.png` is reported. `malware_analyzer`
+reads a synthetic file and extracts its URL without raising a finding, which matches its stated role
+(triage, not detection) but has not been controlled yet.
+
 ### chain: 1 of 8 green, and two tools do not detect what they are named after
 `PENDING` - `docs/TOOL-MATRIX.md`, `tests/test_contract_scanner_controls.py`,
 `tests/fixtures/solidity/`. `wallet_address_validator` is proven three ways: a correct EIP-55 checksum,

@@ -19,7 +19,7 @@ before it runs rather than finding out in production.
 | --- | --- | --- | --- | --- |
 | chain | 8 | 1 | 1 | 4 |
 | dns_recon | 8 | 6 | 6 | 6 |
-| malware | 6 | 0 | 0 | 0 |
+| malware | 6 | 1 | 1 | 2 |
 | network | 6 | 6 | 6 | 6 |
 | auth_jwt | 5 | 0 | 1 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
@@ -77,7 +77,7 @@ before it runs rather than finding out in production.
 | `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 7 with a pair | read, 2 defects left: `verify=False` (now in diagnostics); still flags the absence of the deprecated `X-XSS-Protection`. The 403/302 guard and the pair are fixed | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **green** |
 | `websecscanner` | headers_cors | none | ok, 2 finding(s), 2 with a pair | read: one pass over CORS, methods and headers; findings now carry request and status lines | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **green** |
 | `android_manifest_audit` | malware | none | no control yet | not read yet | Reviews the merged Android manifest inside an APK you maintain: package, declared SDK leve | **unmeasured** |
-| `file_signature_verifier` | malware | none | no control yet | not read yet | Reads a file's magic bytes and reports the file type it claims to be. It runs offline. Ver | **unmeasured** |
+| `file_signature_verifier` | malware | a real PNG and PDF, a text file named `.png`, a real text file | "1 with a type that contradicts the extension", the genuine files clean | read: it only flagged a mismatch when the bytes were an executable or archive, so a text file named `.png` was reported as `unknown` with **no finding**. It now reports an extension that promises a format the bytes do not match | **green** |
 | `ios_app_plist_audit` | malware | none | no control yet | not read yet | Reviews the main app Info.plist inside an iOS IPA you maintain: bundle id, App Transport S | **unmeasured** |
 | `macro_extraction_v533` | malware | none | no control yet | not read yet | Extracts and summarises VBA macros from an Office document. It needs network access. Verif | **unmeasured** |
 | `malware_analyzer` | malware | none | no control yet | not read yet | Static triage of a file: hashes, strings, embedded URLs and packing signs. It runs offline | **unmeasured** |

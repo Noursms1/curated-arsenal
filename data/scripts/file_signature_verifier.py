@@ -79,6 +79,25 @@ def main():
         ext = os.path.splitext(path)[1].lower()
         detected = item.get("type")
         promised = EXPECTED.get(ext)
+        if promised and (not detected or detected == "unknown"):
+            # The extension promises a format and the bytes match no known
+            # signature at all. That is the same lie as an executable behind a
+            # document name, only weaker, and it used to be reported as nothing.
+            findings.append(_contract.finding(
+                title="%s claims to be a %s but matches no known signature"
+                      % (os.path.basename(path), promised),
+                severity="low",
+                kind="file_type_unrecognised",
+                detail="the extension says %s and the first 12 bytes match no signature "
+                       "the tool knows" % ext,
+                checked="read the first 12 bytes of %s and compared them with the "
+                        "signature table" % path,
+                evidence_items=[_contract.evidence("file", path, "no signature matched")],
+                why_it_matters="A file whose bytes match nothing the reader knows is either "
+                               "corrupt or deliberately unlabelled.",
+                remediation="Open it with the type the bytes suggest, or treat it as "
+                            "untrusted until its origin is known.",
+            ))
         if promised and detected and detected != promised and detected in EXECUTABLE_TYPES:
             findings.append(_contract.finding(
                 title="%s is %s, not a %s" % (os.path.basename(path), detected, promised),
