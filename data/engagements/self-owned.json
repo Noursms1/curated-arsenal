@@ -1,0 +1,15 @@
+{
+  "program": "self-owned",
+  "program_name": "Owned host: the Arsenal deployment itself (pct-nsm.vercel.app)",
+  "program_url": "https://pct-nsm.vercel.app/",
+  "source": {
+    "kind": "owned",
+    "note": "The owner's own deployment. Nothing here belongs to a third party, which is what makes it the one host where the whole session chain - proof, seal, attach, run, history - can be exercised without spending a program's time or a third party's traffic."
+  },
+  "stored_at": "2026-12-20T12:40:00.000Z",
+  "rate_limit_per_minute": 6,
+  "assets": [
+    {"type": "exact", "value": "pct-nsm.vercel.app"}
+  ],
+  "out_of_scope": []
+}

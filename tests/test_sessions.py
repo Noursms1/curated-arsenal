@@ -346,8 +346,43 @@ def _auth(auth):
     return auth
 
 
+def _stub_proof(monkeypatch):
+    """Stand in for the server-side fetch: the proof itself is tested separately.
+
+    The route performs the proof before it stores anything, so an API test that
+    wants a saved session has to supply one. What is exercised here is saving,
+    listing and deleting, not the fetch - tests/test_session_verification.py
+    owns that, against a real page that answers differently to a visitor.
+    """
+    def _proof(payload, verify, timeout=None):
+        if not (isinstance(verify, dict) and str(verify.get("url") or "").strip()):
+            raise sessions.SessionError(
+                "unverified_session",
+                "A session is stored only once a request proved it is authenticated.",
+            )
+        return {"authenticated": True, "url": verify["url"], "status": 200,
+                "anonymous_status": 401}
+    monkeypatch.setattr(sessions, "prove_material", _proof)
+
+
+def test_the_api_refuses_a_caller_that_asserts_its_own_authentication(client, auth, monkeypatch):
+    """The proof is observed by the server, so a claimed one saves nothing."""
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    from conftest import PROGRAM, SCOPE_HOST
+
+    response = client.post("/api/sessions", json={
+        "label": "asserted", "program": PROGRAM, "host": SCOPE_HOST,
+        "cookies": {"session": "abc"}, "account_owned": True,
+        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
+    }, headers=auth)
+    assert response.status_code == 400
+    assert response.get_json()["error"]["detail"]["reason"] == "unverified_session"
+    assert client.get("/api/sessions", headers=auth).get_json()["result"]["sessions"] == []
+
+
 def test_a_session_can_be_saved_listed_and_deleted_from_the_api(client, auth, monkeypatch):
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    _stub_proof(monkeypatch)
     from conftest import PROGRAM, SCOPE_HOST
 
     saved = client.post("/api/sessions", json={
@@ -355,7 +390,7 @@ def test_a_session_can_be_saved_listed_and_deleted_from_the_api(client, auth, mo
         "cookies": {"session": "ZZTOPSECRET-9f3c1d7a44b8-never-leak"},
         "headers": {"Authorization": "Bearer ZZTOPSECRET-bearer-4d2e"},
         "account_owned": True,
-        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
+        "verify": {"url": "https://in-scope.test/account"},
     }, headers=auth)
     assert saved.status_code == 200, saved.get_data(as_text=True)
     assert "ZZTOPSECRET" not in saved.get_data(as_text=True)
@@ -594,7 +629,7 @@ def _save_one(client, auth, label="session key check"):
     saved = client.post("/api/sessions", json={
         "label": label, "program": PROGRAM, "host": SCOPE_HOST,
         "cookies": {"session": "abc123"}, "account_owned": True,
-        "verified": {"authenticated": True, "url": "https://in-scope.test/account", "status": 200},
+        "verify": {"url": "https://in-scope.test/account"},
     }, headers=auth)
     assert saved.status_code == 200, saved.get_data(as_text=True)
     return label
@@ -603,6 +638,7 @@ def _save_one(client, auth, label="session key check"):
 def test_a_session_with_spaces_in_its_label_is_deleted_by_query(client, auth, monkeypatch):
     """The label as the page sends it now: a query parameter, not a path segment."""
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    _stub_proof(monkeypatch)
     label = _save_one(client, auth)
     removed = client.delete("/api/sessions", query_string={"label": label}, headers=auth)
     assert removed.status_code == 200, removed.get_data(as_text=True)
@@ -613,6 +649,7 @@ def test_a_session_with_spaces_in_its_label_is_deleted_by_query(client, auth, mo
 def test_a_percent_encoded_path_label_still_deletes(client, auth, monkeypatch):
     """A proxy that does not decode a path segment must not make a row undeletable."""
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    _stub_proof(monkeypatch)
     label = _save_one(client, auth)
     removed = client.delete("/api/sessions/session%20key%20check", headers=auth)
     assert removed.status_code == 200, removed.get_data(as_text=True)

@@ -448,6 +448,9 @@ counted per address. Every admin response is `Cache-Control: no-store`.
 | route | what it does |
 | --- | --- |
 | `GET /api/admin/session` | the plans this build knows, and which store is in use |
+| `GET /api/sessions` | the sessions this deployment holds: label, program, host and proof, never the material |
+| `POST /api/sessions` | save one: the server fetches the verification URL with the material and once without it before anything is sealed (see docs/SESSIONS.md) |
+| `DELETE /api/sessions?label=` | delete one by its label as listed; a query parameter, because a label may contain spaces |
 | `GET /api/admin/requests` | pending first, newest first, with counts |
 | `GET /api/admin/callers` | label, plan, status, created, last used, origin. Never a hash |
 | `POST /api/admin/requests/<id>/approve` | `{"label", "plan"}`: creates the caller, returns the key once |

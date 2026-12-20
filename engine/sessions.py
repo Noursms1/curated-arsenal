@@ -32,6 +32,9 @@ import base64
 import json
 import os
 import re
+from urllib.parse import urlsplit
+import urllib.error
+import urllib.request
 from typing import Any, Dict, Iterable, List, Optional
 
 from engine import access, engagements, program_rules, scope
@@ -224,14 +227,22 @@ def _verified(block: Any) -> Dict[str, Any]:
     status = block.get("status")
     if isinstance(status, int):
         out["status"] = status
+    anonymous = block.get("anonymous_status")
+    if isinstance(anonymous, int):
+        out["anonymous_status"] = anonymous
     marker = str(block.get("marker") or "").strip()
     if marker:
         out["marker"] = marker[:200]
     return out
 
 
-def normalise(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """One session, checked, with the material kept separate from its labels."""
+def _core(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """The session's own fields, checked, before anything proved who it is.
+
+    Split from normalise so the proof can be performed on checked fields: the
+    host and the material have to be validated before they are used to fetch
+    anything, and the proof is what normalise then records.
+    """
     if not isinstance(payload, dict):
         raise SessionError("invalid_session", "A session must be an object.")
     label = _text(payload.get("label"), "label", MAX_LABEL)
@@ -275,9 +286,162 @@ def normalise(payload: Dict[str, Any]) -> Dict[str, Any]:
         "cookies": cookies,
         "headers": headers,
         "account_owned": True,
-        "verified": _verified(payload.get("verified")),
         "created_at": str(payload.get("created_at") or _now()),
     }
+
+
+def normalise(payload: Dict[str, Any], verified: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """One session, checked, with the material kept separate from its labels.
+
+    ``verified`` is the proof the server observed for this session. It is passed
+    in rather than read from the payload because a caller asserting its own
+    session is authenticated is not a proof; the only block accepted from the
+    payload is one a caller stored before this check existed, and the route
+    supplies the observed one.
+    """
+    session = _core(payload)
+    session["verified"] = _verified(
+        verified if verified is not None else payload.get("verified")
+    )
+    return session
+
+
+# ------------------------------------------------------------- the proof
+# A session is stored only once a request proved it is authenticated, and the
+# proof has to be something this server observed rather than something the
+# caller asserts. Two GETs go to the session's own host: one without the
+# material, one with it. The page has to tell them apart, or it proves nothing -
+# a page that answers the same to an anonymous visitor hands cookies to anyone
+# and says nothing about who is signed in.
+
+VERIFY_MAX_BYTES = 64 * 1024
+VERIFY_TIMEOUT_SECONDS = 10.0
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is not an answer.
+
+    Following one would let the proof land on a different page - often a login
+    page that answers 200 to everybody - so a redirect is refused and reported.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        return None
+
+
+def _fetch(url: str, session: Optional[Dict[str, Any]], timeout: float):
+    """One GET, with the session's material or without it. Returns (status, text)."""
+    headers: Dict[str, str] = {}
+    if session:
+        headers.update(session.get("headers") or {})
+        cookies = "; ".join("%s=%s" % (name, value)
+                            for name, value in (session.get("cookies") or {}).items())
+        if cookies and not any(name.lower() == "cookie" for name in headers):
+            headers["Cookie"] = cookies
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            status = int(getattr(response, "status", 0) or response.getcode() or 0)
+            body = response.read(VERIFY_MAX_BYTES)
+    except urllib.error.HTTPError as exc:
+        status = int(exc.code)
+        try:
+            body = exc.read(VERIFY_MAX_BYTES)
+        except Exception:  # noqa: BLE001 - a refused page has no body we need
+            body = b""
+    except Exception as exc:  # noqa: BLE001 - a fetch that failed is a refusal
+        raise SessionError(
+            "unverified_session",
+            "The verification page could not be fetched (%s). Nothing was stored."
+            % exc.__class__.__name__,
+        )
+    return status, body.decode("utf-8", "replace")
+
+
+def verify_url(session: Dict[str, Any], url: str, marker: Optional[str] = None,
+               timeout: float = VERIFY_TIMEOUT_SECONDS) -> Dict[str, Any]:
+    """Fetch a page only this account can see, twice, and record what it answered.
+
+    The URL must be on the session's own host: the proof may not reach anywhere
+    the session could not be used.
+    """
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise SessionError("unverified_session", "The verification URL must be an http or https URL.")
+    try:
+        host = scope.normalise_host(parts.hostname)
+    except Exception:  # noqa: BLE001 - a host we cannot read is a refusal
+        raise SessionError("unverified_session", "The verification URL has no usable host.")
+    if host != str(session.get("host") or ""):
+        raise SessionError(
+            "unverified_session",
+            "The verification URL must be on %s, the host this session belongs to."
+            % (session.get("host") or "the session's host"),
+        )
+    marker = (marker or "").strip()[:200]
+
+    anonymous_status, anonymous_text = _fetch(url, None, timeout)
+    signed_in_status, signed_in_text = _fetch(url, session, timeout)
+
+    if 300 <= signed_in_status < 400:
+        raise SessionError(
+            "unverified_session",
+            "The verification page redirected (HTTP %d) instead of answering, which means it "
+            "is not a page this account can see. Nothing was stored." % signed_in_status,
+        )
+    if signed_in_status >= 400:
+        raise SessionError(
+            "unverified_session",
+            "The verification page answered HTTP %d with this session's material, so "
+            "the account is not signed in. Nothing was stored." % signed_in_status,
+        )
+    if marker:
+        if marker not in signed_in_text:
+            raise SessionError(
+                "unverified_session",
+                "The verification page answered HTTP %d but did not contain the marker, "
+                "so it is not the page that was meant to prove the account." % signed_in_status,
+            )
+        if anonymous_status < 400 and marker in anonymous_text:
+            raise SessionError(
+                "unverified_session",
+                "The same page answers with the same marker to an anonymous request, so it "
+                "proves nothing about the account. Pick a page only the account can see.",
+            )
+    elif anonymous_status < 400:
+        raise SessionError(
+            "unverified_session",
+            "The verification page answers HTTP %d to an anonymous request too, so it proves "
+            "nothing about the account. Give a page that refuses an anonymous visitor, or a "
+            "marker only the account can see." % anonymous_status,
+        )
+
+    out: Dict[str, Any] = {"authenticated": True, "url": url, "status": signed_in_status}
+    if marker:
+        out["marker"] = marker
+    out["anonymous_status"] = anonymous_status
+    return out
+
+
+def prove_material(payload: Dict[str, Any], verify: Any,
+                   timeout: float = VERIFY_TIMEOUT_SECONDS) -> Dict[str, Any]:
+    """The proof for the session described by ``payload``, or a refusal.
+
+    The fields are checked first, so the material is never used to fetch
+    anything before its host and its shape are known to be valid.
+    """
+    core = _core(payload)
+    block = verify if isinstance(verify, dict) else {}
+    url = str(block.get("url") or "").strip()
+    if not url:
+        raise SessionError(
+            "unverified_session",
+            "A session is stored only once a request proved it is authenticated. Give the "
+            "URL of a page only this account can see: the server fetches it with this "
+            "material before anything is stored.",
+        )
+    return verify_url(core, url, str(block.get("marker") or "").strip() or None, timeout=timeout)
 
 
 def material_of(session: Dict[str, Any]) -> Dict[str, Any]:
@@ -322,8 +486,9 @@ class SessionStore:
         except access.StateUnavailable as exc:
             raise SessionError("sessions_unavailable", "Sessions could not be written: %s" % exc)
 
-    def save(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        session = normalise(payload)
+    def save(self, payload: Dict[str, Any],
+             verified: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        session = normalise(payload, verified=verified)
         doc = self._load()
         existing = doc["sessions"].get(session["label"])
         if existing and (existing.get("program") != session["program"]

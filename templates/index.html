@@ -51,6 +51,12 @@
                 come back. It is used only on the program and host it is saved for, and
                 only where the program allows authenticated testing.
             </p>
+            <p style="font-size:12px; color:#8b949e;">
+                Nothing is stored until the session proves it is signed in. Give a URL on
+                this host that only the account can see: the server fetches it with this
+                material, and once without it, and refuses the session if the page answers
+                the same to a visitor who is not signed in.
+            </p>
             <div class="workflow-input">
                 <input type="text" id="sessionLabel" placeholder="Label (e.g. acme test account)">
                 <input type="text" id="sessionProgram" placeholder="Program" style="max-width: 200px;">
@@ -62,6 +68,12 @@
             <label class="session-field-label" for="sessionHeaders">Headers, one per line, as Name: value</label>
             <textarea id="sessionHeaders" class="session-input" rows="2"
                       placeholder="Authorization: Bearer ..."></textarea>
+            <label class="session-field-label" for="sessionVerify">Verification URL: a page on this host only the account can see</label>
+            <input type="text" id="sessionVerify" class="session-input" style="width:100%;"
+                   placeholder="https://app.example.com/account">
+            <label class="session-field-label" for="sessionMarker">Text that page contains only when signed in (optional, recommended)</label>
+            <input type="text" id="sessionMarker" class="session-input" style="width:100%;"
+                   placeholder="Signed in as">
             <div class="workflow-input">
                 <label class="session-owned">
                     <input type="checkbox" id="sessionOwned"> This is an account I own
@@ -529,6 +541,8 @@
             const cookies = parseCookies(document.getElementById('sessionCookies').value);
             const headers = parseHeaders(document.getElementById('sessionHeaders').value);
             const owned = document.getElementById('sessionOwned').checked;
+            const verifyUrl = document.getElementById('sessionVerify').value.trim();
+            const marker = document.getElementById('sessionMarker').value.trim();
             if (!label || !program || !host) {
                 sessionStatus("A session needs a label, a program and a host.", true);
                 return;
@@ -539,6 +553,11 @@
             }
             if (!owned) {
                 sessionStatus("A session is only for an account you own.", true);
+                return;
+            }
+            if (!verifyUrl) {
+                sessionStatus("A session needs a verification URL: a page on this host only " +
+                    "the account can see. The server fetches it before anything is stored.", true);
                 return;
             }
             if (!arsenal.hasKey()) {
@@ -553,7 +572,8 @@
                     method: "POST",
                     body: JSON.stringify({label: label, program: program, host: host,
                                           cookies: cookies, headers: headers,
-                                          account_owned: owned})
+                                          account_owned: owned,
+                                          verify: {url: verifyUrl, marker: marker}})
                 });
                 if (!res.ok) {
                     sessionStatus("Could not save: " +

@@ -2494,16 +2494,20 @@ def api_sessions():
             raise _session_failure(exc)
         return call.respond(result={"sessions": rows, "sealed": True})
     body = _json_body()
+    payload = {
+        "label": body.get("label"),
+        "program": body.get("program"),
+        "host": body.get("host"),
+        "cookies": body.get("cookies") or {},
+        "headers": body.get("headers") or {},
+        "account_owned": bool(body.get("account_owned")),
+    }
     try:
-        saved = store.save({
-            "label": body.get("label"),
-            "program": body.get("program"),
-            "host": body.get("host"),
-            "cookies": body.get("cookies") or {},
-            "headers": body.get("headers") or {},
-            "account_owned": bool(body.get("account_owned")),
-            "verified": body.get("verified"),
-        })
+        # The proof is observed here, not accepted from the caller: the page is
+        # fetched with the material, and once without it, before anything is
+        # sealed. A caller that asserts "this is authenticated" stores nothing.
+        proof = sessions.prove_material(payload, body.get("verify"))
+        saved = store.save(payload, verified=proof)
     except sessions.SessionError as exc:
         raise _session_failure(exc)
     # What comes back is the label and where it is bound, never the material.

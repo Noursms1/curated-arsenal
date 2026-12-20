@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A session is stored only once a page proved the account
+`PENDING` - `POST /api/sessions` no longer takes a caller's word that a session is
+authenticated. It fetches the URL the caller names, once with the session's material
+and once without it, and stores the session only when the page tells the two apart: a
+page that answers a visitor the same way, a redirect, or a page that refuses the
+material is refused as proof. The form asks for that URL, and a caller that asserts its
+own `verified` block now stores nothing. This is what was missing on the live
+deployment: the key was set and sealing worked, but the form had no way to produce the
+proof, so every save was refused.
+
+`data/engagements/self-owned.json` adds the owner's own deployment
+(`pct-nsm.vercel.app`) as an engagement, so the whole chain - proof, seal, attach to a
+run, run history - can be exercised where nothing belongs to a third party.
+`docs/SESSIONS.md` documents the proof, the refusals and where a session may be used.
+
 ### The program matrix: 65 programs, 2 testable, and the count reconciled
 `9d3984f` - `engine/program_matrix.py` and `docs/PROGRAM-MATRIX.md` put every approved
 program against one criterion: a program is testable only when a real, permitted test
