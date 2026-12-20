@@ -142,6 +142,16 @@ class _Handler(BaseHTTPRequestHandler):
                     "<input name=\"q\"></form></body></html>" % self.server.stored_value)
         elif parts.path == "/reflect":
             body = BODIES["/reflect"](value)
+        elif parts.path == "/deny":
+            # Not a control: a page that refuses, so a test can prove the loop
+            # records "cannot determine" instead of rounding a refusal to clean.
+            self.send_response(403)
+            self.send_header("Content-Type", "text/html")
+            body_bytes = b"<html><body>forbidden</body></html>"
+            self.send_header("Content-Length", str(len(body_bytes)))
+            self.end_headers()
+            self.wfile.write(body_bytes)
+            return
         elif parts.path == "/clean":
             body = BODIES["/clean"](value)
         elif parts.path == "/authorize":

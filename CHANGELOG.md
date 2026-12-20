@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The hunt is a loop, not a list
+`PENDING` - `engine/investigation.py`, `scripts/investigate.py`. A case file per target records
+every attempt, its angle and its outcome, and survives across runs so a second pass does not repeat
+the first. The verdict is three-valued - `vulnerable`, `clean`, `cannot_determine` - and a question
+closes on the first proven answer: a finding with a wire pair, or a finding-free answer from a check
+that actually ran. A refusal, a check with no control, findings without a pair, or running out of
+angles are all `cannot_determine`, never rounded to clean. Seven tests, including one that drives
+the loop end to end against the stored-XSS control.
+
+### A rejected credential is a rejection, not an empty result
+`PENDING` - `engine/credential_check.py`, `app.py`. A run with credentials now makes one
+authenticated request before it spends anything. 401/403 becomes `502 credential_rejected` with the
+token page in the detail; an absent credential is attested mode, its own state; a network failure is
+`unverified`; and a stored rotation date older than `ARSENAL_HACKERONE_ROTATION_DAYS` (30) reports
+rotation due. The probe is injectable so tests never reach the API.
+
 ### The stored-XSS control, and the xss family closes
 `ada38bc` - `engine/controls.py`, `data/scripts/xss_stored.py`. The control server now serves
 `/stored`: a page with a form that stores what it is given and writes it back unencoded on the next

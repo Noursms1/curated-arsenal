@@ -349,3 +349,18 @@ def patch_recon_run(monkeypatch, built):
 
     monkeypatch.setattr(recon_module, "run", fake_run)
     return calls
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_network_credential_probe():
+    """Tests never reach the HackerOne API.
+
+    The credential preflight makes one authenticated request at the start of a
+    run. In tests the credentials are fixtures, so the probe answers as if they
+    were accepted; a test that wants the rejected path sets its own probe.
+    """
+    import app as A
+
+    A.app.config["HACKERONE_CREDENTIAL_PROBE"] = lambda username, token: 200
+    yield
+    A.app.config.pop("HACKERONE_CREDENTIAL_PROBE", None)

@@ -258,6 +258,36 @@ def _hackerone_headers():
     return (hackerone_api.USERNAME_HEADER, hackerone_api.TOKEN_HEADER)
 
 
+def _preflight_hackerone_credentials():
+    """Is the credential alive, before a run spends anything on it?
+
+    A rejected token and a clean target both come back with nothing, and the run
+    would read as "no findings" when the truth is "we were not allowed to ask".
+    One cheap authenticated request at the start separates them.
+    """
+    from engine import credential_check
+
+    pair = _hackerone_credentials()
+    if not pair:
+        return None
+    username, token = pair
+    # A test sets a probe so no test reaches the network; the deployment uses the
+    # real one. `False` skips the preflight outright.
+    probe = app.config.get("HACKERONE_CREDENTIAL_PROBE")
+    if probe is False:
+        return None
+    state = credential_check.check(username, token, probe=probe)
+    if state.get("state") == credential_check.REJECTED:
+        raise ApiDenied(
+            "upstream_unavailable",
+            state.get("detail") or "the HackerOne credential was rejected",
+            502,
+            {"reason": "hackerone_credentials_rejected",
+             "token_page": state.get("token_page")},
+        )
+    return state
+
+
 def _require_hackerone_credentials():
     credentials = _hackerone_credentials()
     if credentials is None:
@@ -2030,6 +2060,7 @@ def api_smart_scan():
     strict = _scope_mode(body) == "program"
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
 
+    call.fields["credential"] = _preflight_hackerone_credentials()
     plans = scan_planner.plan_for_target(target, registry().public_tools())
     if not plans:
         raise ApiDenied(
