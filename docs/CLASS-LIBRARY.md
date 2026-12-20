@@ -53,3 +53,19 @@ not one, which is the same error as a finding asserted from a match.
    informative at one program and accepted at another. `engine/program_intel.py`
    supplies the per-program half; the library holds the class half.
 
+## The environment limit, stated once
+
+Stage three of the source-review path - demonstrate an acceptable security impact -
+**requires a target to demonstrate it on.** This environment has none:
+
+- no Docker daemon and no `/var/run/docker.sock`; the `docker` binary is present but not executable
+- `sudo` is blocked by the "no new privileges" flag, so nothing can be installed
+- no PHP, no database server, no web server; only the `mysql` client and `sqlite3`
+- 1.9 GB RAM, 1 CPU, 496 GB disk
+
+Therefore **every code lead from the source-review path closes as
+`SECURITY_IMPACT_UNPROVEN` until an instance exists somewhere we can reach.** The two
+checks are real and proven - they fire on planted cases and read the codebase's own
+idioms - and they stay exactly as they are, waiting for a target. A third pattern
+against a tree nothing can be proven on would produce a third zero, which is why there
+is no third pattern.

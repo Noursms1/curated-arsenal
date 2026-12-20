@@ -39,3 +39,30 @@ researcher with two accounts. That is a property of the policy text, readable be
 any account is created, and it is a better filter than asset count or crowding: three
 doors in this batch failed because nobody wrote the two-account case down, and one
 succeeded because the product let anyone sign up twice.
+
+## The object requirement, made explicit
+
+Two accounts are necessary and not sufficient. The isolation test also needs an object
+that carries a marker, and today that requirement blocked every door that got past
+registration: Hyatt gave two memberships and nothing markable without a card, Cloudflare
+gave one account, and Credit Karma hands over the object but not the policy sentence.
+
+Searching the 65 policies again, this time for a **hosted test environment, a sandbox,
+or provisioned credentials** - the shape where the object comes with the access:
+
+| program | what the policy provides | two accounts | objects |
+| --- | --- | --- | --- |
+| **affirm** | "Web application at https://sandbox.affirm.com/", with a documented sign-up: any first/last name, any email, any phone, and "Last 4-digits of SSN (any value between 9500 and 9850, and the last 3 digits of the number sets the FICO credit score of the testing account)" | **yes** - self-signup, documented field by field | **yes** - the sandbox creates loan and payment objects the researcher owns |
+| **bumble** | "Geneva staging credentials (OTP `000000` for both): Member: `+1 880 999 0001`, Owner: `+1 880 999 0009`" | **yes, provided** - two roles, fixed OTP | **yes** - a staging app with conversations and matches, though the policy notes the web interface is limited and the mobile apps are where the impact is |
+| **creditkarma** | claim credentials for a test account with "the full feature set which is available to consumers" | **yes, provisioned** | **yes** - but gated by the missing sentence |
+| **kiwicom** | sandbox mode via `&sandbox=true` and a `sandbox_payment=true` cookie | self-signup | payments objects in sandbox mode |
+| **omise** | test mode: "You can create test account without email (anonymous mode)" | yes | **yes** - charges and customers, no card |
+
+The two that were not on the earlier list and belong on it: **affirm** and **bumble**.
+Both hand over the object with the access, both sanction the accounts, and neither
+requires a payment card or a policy interpretation.
+
+What stops them today is not policy and not the object: affirm's sandbox asks for a
+phone number (any value, per the policy) and bumble's staging accounts are phone
+logins with a fixed OTP, and this pipeline does not enter phone numbers. That is a
+constraint to state rather than a wall to work around.

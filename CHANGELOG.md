@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The environment limit, and the programs that hand over an object with the access
+`PENDING` - `docs/CLASS-LIBRARY.md` now states the constraint that governs the whole
+source-review path: stage three needs a target, this environment has none (no Docker
+daemon, no privilege to install, no PHP or database server), so code leads close as
+`SECURITY_IMPACT_UNPROVEN` until an instance exists. `docs/TEST-CREDENTIAL-PROGRAMS.md`
+re-searches the 65 policies for a hosted test environment rather than an account, and
+adds **affirm** (a documented sandbox sign-up where the last four digits of the SSN set
+the credit score) and **bumble** (two staging credentials with a fixed OTP) - both
+hand over objects with the access, and both are stopped only by the phone-number
+constraint rather than by policy or supply.
+
 ### Second source pattern: policy rules, and a marker that learned how the codebase spells a gate
 `aded7d4` - `engine/policy_review.py` finds a `rule { ... }.enable :read_*` whose rule
 body references no parent ability, membership condition, `can_<something>` predicate or
