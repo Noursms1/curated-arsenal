@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A CDN in the CNAME is clean with a reason, not "unproven"
+`dd21985` - the takeover check now tells a claimable service from the
+infrastructure that owns a name. A CNAME into Akamai, Cloudflare, Fastly, an AWS
+load balancer, Imperva, StackPath, Azure CDN or Google infrastructure, or a CNAME
+that stays inside the host's own domain, reads `clean` with the reason recorded
+instead of `unproven`. Google-hosted names (`ghs.googlehosted.com`) stay in the
+claimable list and are report-only, since claiming one would mean creating a site.
+Re-run over the same 117 hosts: 71 with no CNAME, 34 clean with a reason, 12
+unproven, still no candidate.
+
 ### The first live takeover run is written down
 `be05219` - `docs/RUN_HISTORY.md` records the first live run of the host-level
 takeover check: 117 hosts across the 66 allowed programs, 72 with no CNAME to
