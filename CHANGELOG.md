@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Programs built to be tested: the two-account question asked of all 65 policies
+`PENDING` - `docs/TEST-CREDENTIAL-PROGRAMS.md` ranks the programs by whether their
+policy provisions, sanctions or expects two separate test accounts, which is what the
+isolation test needs and what the last three doors could not get. hyatt is first
+because its policy writes the multiple-account case down and gives the naming
+convention; airbnb next for a stated test environment; instacart for self-signup with
+multiple accounts expected; creditkarma provisioned but waiting on one sentence;
+wealthsimple perfect by design and unreachable until the alias delivers. uber and
+starbucks say outright that they provide none, and urbancompany's shared account
+cannot answer an isolation question.
+
 ### First source scan: the marker was blind, then it found one lead and closed it
 `6808882` - the nested-resource check first reported zero leads over 983 GitLab
 controller files. That zero was wrong: the marker knew `params[:id]` while the
