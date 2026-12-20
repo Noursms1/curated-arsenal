@@ -154,12 +154,32 @@ def _result(answer, url):
         return {"error": str(exc)}
 
 
+
+def _request_line(url: str) -> str:
+    """The POST as it went out, in the shape a pair needs."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url or "")
+    path = parts.path or "/"
+    if parts.query:
+        path = path + "?" + parts.query
+    return ("POST %s HTTP/1.1\nHost: %s\nContent-Type: application/json\n\n"
+            % (path, parts.netloc))
+
+
+LAST_EXCHANGE = {}
+
+
 def _request(url, payload):
     """Send a POST request to a GraphQL endpoint with basic error handling."""
     headers = {**_session_headers(), "Content-Type": "application/json",
                "Accept": "application/json"}
     try:
         resp = requests.post(url, json=payload, headers=headers, timeout=10)
+        # Keep the exchange: a finding needs the request line and the status line,
+        # and this is the only place either of them exists.
+        LAST_EXCHANGE.clear()
+        LAST_EXCHANGE.update({"url": url, "status": resp.status_code,
+                              "body": (resp.text or "")[:2000]})
         time.sleep(0.5)  # polite delay
         resp.raise_for_status()
         return resp.json()
@@ -290,9 +310,12 @@ def generate_report(target, endpoints, introspection, idor_findings):
             detail="the full schema was returned to an unauthenticated introspection query",
             checked="posted the standard introspection query to %s" % endpoints[0],
             evidence_items=[
-                _contract.evidence("response", "schema types",
-                                   "%d type(s): %s %s"
-                                   % (len(types), ", ".join(names), note)),
+                _contract.evidence("request", "the introspection request",
+                                   _request_line(LAST_EXCHANGE.get("url") or endpoints[0])),
+                _contract.evidence("response", "the answer",
+                                   "HTTP/1.1 %s\n\n%d type(s): %s %s"
+                                   % (LAST_EXCHANGE.get("status") or 0,
+                                      len(types), ", ".join(names), note)),
             ],
             why_it_matters="The schema is the map of every query and mutation, so an "
                            "attacker skips the guessing that would otherwise show up "
