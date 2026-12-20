@@ -314,3 +314,56 @@ each was empty for both accounts at the time, so the class could not be asked of
 them. A second pass with a populated wishlist and an alert would ask the same
 three questions of two more objects, which is the "two objects with two ids" rule
 and is not yet done here.
+
+## Run record: the least crowded programs are the gated ones
+
+Recorded 2026-12-20, working the crowding order after lyst. Three programs
+checked in order, none attempted, each stopped by its own entry requirement
+rather than by a rule of ours.
+
+### clear - identity enrollment, so KYC
+
+Its policy requires that "CLEAR accounts that you create solely for testing with
+this program must follow the enrollment instructions", and its enrollment page
+(`enroll.clearme.com/enroll/`) asks for first name, last name, email, zip code and
+date of birth, and states the requirement in its own words: available to "U.S.
+citizens and legal permanent residents 18 and older with a valid
+government-issued photo ID, as well as citizens of select international countries
+who have a valid passport". A CLEAR account is a verified identity, which is the
+one thing the user's limits exclude. Stopped before creating anything.
+
+Its testing rules are worth keeping for the day it is reachable: the header is
+`X-Bug-Bounty: HackerOne-nsmso`, and their documented bootstrap is to visit
+`https://www.clearme.com/?bug-bounty-program=HackerOne&bug-bounty-username=nsmso`
+once, which sets that header on browser requests for a week and marks the lead
+source on any enrollment. "Do not mass create accounts" and "creating over a
+dozen accounts is most likely unnecessary" set the ceiling for a two-account
+check.
+
+### creditkarma - full SSN at signup
+
+Its own support article for signup problems ("I'm having trouble signing up for
+Credit Karma", reached from the signup URL) says the flow asks the applicant to
+"Enter your full SSN" to verify the information on file. A credit-data account is
+built on identity verification, so this is the same wall as clear. Not attempted.
+
+### fronthq - a company name is required at signup
+
+`front.com/signup` asks for email, first name, last name, company name, role, and
+a phone number. A company name is a hard stop in the user's limits, so this one
+goes to him rather than being filled with an invention.
+
+## The pattern, and what it means for the order
+
+The three least crowded programs after lyst are the three whose entry is gated:
+an identity enrollment, an SSN, and a business trial. Crowding and accessibility
+pull in opposite directions - a program is often quiet because few researchers
+can get in, not because there is nothing to find. The crowding order is still the
+right order, but it has to be walked with the entry check first, and each stop
+recorded, or the queue reads as progress when it is a list of walls.
+
+The programs after these three in the crowding order are urbancompany (224
+resolved, phone-based consumer signup in India), wealthsimple (286, Canadian
+financial, likely identity), omise (296, payments, business signup) and fetlife
+(298, consumer signup, email). Each needs its entry checked before it is called
+next.
