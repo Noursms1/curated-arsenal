@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Four different things a door can be
-`PENDING` - `docs/ENTRY.md` now separates what the register had been conflating: a door
+`2cc55bc` - `docs/ENTRY.md` now separates what the register had been conflating: a door
 that does not exist (no documented access at all), a door that will not open (entry
 refused: cloudflare's one-account rule, ui's failing Create Account, urbancompany's 404,
 omise's maintenance), a door that opens but holds nothing testable (hyatt's missing
