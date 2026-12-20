@@ -275,9 +275,11 @@ def main():
         rows = results["idor_tests"] if item["type"] == "enumerated_idor" \
             else results["brute_force"]
         first_url = ""
+        first_status = None
         for row in rows or []:
             if ids and str(row.get("id")) == str(ids[0]):
                 first_url = row.get("url") or ""
+                first_status = row.get("status_code")
                 break
         if not first_url and ids:
             first_url = "%s/%s" % (urljoin(args.target, args.resource).rstrip("/"), ids[0])
@@ -293,10 +295,15 @@ def main():
             evidence_items=[
                 _contract.evidence("request", "GET %s" % first_url,
                                    request_evidence(first_url)),
+                # The pair is the wire: the status line that answered, and the
+                # ids that came back in it. A list of ids on its own cannot be
+                # re-issued, so the row could never be judged.
                 _contract.evidence(
                     "response",
                     route,
-                    ", ".join(str(i) for i in shown) + ((" " + note) if note else ""),
+                    "HTTP/1.1 %s\n\n%s"
+                    % (first_status if isinstance(first_status, int) else 0,
+                       ", ".join(str(i) for i in shown) + ((" " + note) if note else "")),
                 ),
             ],
             why_it_matters="Anyone who can guess an id can read or change another "

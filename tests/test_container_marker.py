@@ -84,18 +84,19 @@ def test_a_real_idor_marker_arrives_as_its_own_finding(server):
     with_pair = container.attach_pairs(
         found, scan_id="scan_marker", tool_id="idor_test", tool_version="1",
         captured_at="2026-12-20T00:00:00Z")
-    # What this tool kept is half an exchange: the request as it went out, and a
-    # list of ids where the response should be. A pair built from that would put a
-    # summary where the answer belongs, so none is built - and the finding is not
-    # demoted for a proof the tool never kept.
+    # This tool now keeps the whole exchange: the request as it went out and the
+    # status line that answered it, with the ids in the body. It used to keep a
+    # list of ids where the status line belongs, and no pair could be built from
+    # that - which is why the row could never be judged. The pair is built, and it
+    # is built from the wire rather than from a summary.
     request_evidence = [item for item in with_pair[0]["evidence"]
                         if item.get("kind") == "request"]
     response_evidence = [item for item in with_pair[0]["evidence"]
                          if item.get("kind") == "response"]
     assert container.looks_like_request_line(request_evidence[0])
-    assert not container.looks_like_status_line(response_evidence[0])
-    assert container.has_exchange(with_pair[0]["evidence"]) is False
-    assert with_pair[0].get("pair") is None
+    assert container.looks_like_status_line(response_evidence[0])
+    assert container.has_exchange(with_pair[0]["evidence"]) is True
+    assert (with_pair[0].get("pair") or {}).get("response", {}).get("raw")
     assert container.is_promotable(with_pair[0]) is True
 
     split = container.split(with_pair)
