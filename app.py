@@ -630,6 +630,15 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         payload["stderr_truncated"] = True
     if result.get("message"):
         payload["message"] = result["message"]
+    # What the tool said about its own traffic and its own doubts travels with
+    # the payload. Without these two the hunt loop could not tell a proven
+    # finding-free answer from silence: it asks for `requests_sent`, and a tool
+    # that reports it had it dropped here, so every clean verdict was
+    # unreachable through the pipeline while the tool itself was fine.
+    if isinstance(parsed, dict):
+        for key in ("requests_sent", "diagnostics"):
+            if key in parsed:
+                payload[key] = parsed[key]
     payload["findings"] = findings_model.from_tool_output(
         {"id": tool.get("id"), "version": payload.get("tool_version")},
         target or "",
