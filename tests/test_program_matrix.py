@@ -38,3 +38,38 @@ def test_an_unworked_program_is_unknown_not_conditional():
     if row["verdict"]["value"] == "conditional":
         assert row["verdict"]["source"] == "policy-only"
         assert pm.is_provision(row["object_or_sandbox"]["value"]) or pm.is_provision(row["provided_credentials"]["value"])
+
+
+def test_a_program_with_published_assets_has_a_target_even_with_a_silent_policy():
+    """The target question is answered by the structured scope, not by the prose.
+
+    A program whose policy says nothing usable can still publish forty
+    submit-enabled assets. Calling that program unknown is the reader's failure,
+    not the program's silence.
+    """
+    scopes = {"quiet": [
+        {"handle": "quiet", "asset": "app.quiet.test", "type": "URL", "submit": True, "bounty": True},
+        {"handle": "quiet", "asset": "*.quiet.test", "type": "WILDCARD", "submit": True, "bounty": False},
+        {"handle": "quiet", "asset": "notes.quiet.test", "type": "URL", "submit": False, "bounty": False},
+    ]}
+    row = pm.matrix_row("quiet", {"offers_bounties": True, "triage_active": True},
+                        policy_dir="/tmp/does-not-exist", scopes=scopes)
+    assert row["verdict"]["value"] == "target_known"
+    assert row["verdict"]["source"] == "api:scope"
+    assert "2 submit-enabled assets" in row["test_target"]["value"]
+    assert "notes.quiet.test" not in row["test_target"]["value"]   # no-submit does not count
+
+
+def test_an_exclusion_that_says_sandbox_does_not_create_a_target():
+    """grab's policy: "Most vulnerabilities within our sandbox, uat, or staging
+    environments." A word in an exclusion is not a provision and not a target."""
+    row = pm.matrix_row("grab", {"offers_bounties": True, "triage_active": True},
+                        policy_dir="/tmp/policies", scopes={})
+    assert row["verdict"]["value"] == "unknown"
+    assert row["test_target"]["value"].startswith("not established")
+
+
+def test_only_assets_a_program_accepts_reports_for_count_as_a_target():
+    scopes = {"quiet": [{"handle": "quiet", "asset": "x.quiet.test", "type": "URL", "submit": False}]}
+    row = pm.matrix_row("quiet", {}, policy_dir="/tmp/does-not-exist", scopes=scopes)
+    assert row["verdict"]["value"] == "unknown"

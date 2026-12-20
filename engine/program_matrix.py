@@ -152,8 +152,57 @@ def first_match(pattern: re.Pattern, text: str) -> Optional[str]:
     return None
 
 
-def matrix_row(handle: str, intel_entry: Dict[str, Any], policy_dir: str = "/tmp/policies") -> Dict[str, Any]:
+def read_scopes(path: str = "/tmp/full_scopes.json") -> Dict[str, List[Dict[str, Any]]]:
+    """The structured scope HackerOne publishes, by handle.
+
+    This is the input for "does a target exist", and it is not the policy prose.
+    A program can say nothing usable in its policy and still publish forty
+    submit-enabled assets, and a program can use the word "sandbox" in an
+    exclusion and offer nothing. Reading the scope answers the target question;
+    the policy answers the permission question, which is a different gate.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            rows = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        handle = str(row.get("handle") or "").lower()
+        if handle:
+            out.setdefault(handle, []).append(row)
+    return out
+
+
+def target_evidence(assets: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What the structured scope says about a real, permitted target.
+
+    Only assets the program accepts submissions for count: an asset marked
+    no-submit is listed for information, and a run against it could not become
+    a report.
+    """
+    submittable = [a for a in assets if a.get("submit")]
+    if not submittable:
+        return None
+    kinds: Dict[str, int] = {}
+    for asset in submittable:
+        kinds[str(asset.get("type") or "OTHER")] = kinds.get(str(asset.get("type") or "OTHER"), 0) + 1
+    bountied = sum(1 for a in submittable if a.get("bounty"))
+    return {
+        "count": len(submittable),
+        "bountied": bountied,
+        "kinds": dict(sorted(kinds.items(), key=lambda item: -item[1])),
+        "sample": [str(a.get("asset") or "") for a in submittable[:3]],
+    }
+
+
+def matrix_row(handle: str, intel_entry: Dict[str, Any], policy_dir: str = "/tmp/policies",
+               scopes: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
     text = read_policy(handle, policy_dir)
+    scope_rows = (scopes or {}).get(handle.lower(), [])
+    target = target_evidence(scope_rows)
     ev = EVIDENCE.get(handle, {})
     row: Dict[str, Any] = {
         "program": handle,
@@ -184,19 +233,34 @@ def matrix_row(handle: str, intel_entry: Dict[str, Any], policy_dir: str = "/tmp
     else:
         has_sandbox = is_provision(row["object_or_sandbox"]["value"])
         has_creds = is_provision(row["provided_credentials"]["value"])
-        if has_sandbox or has_creds:
+        if target:
+            # A real, permitted target exists. No door has been worked, so it is
+            # not testable yet, but it is not unknown either: the thing that was
+            # missing is the door work, not a target.
+            row["verdict"] = {"value": "target_known", "source": "api:scope"}
+            row["test_target"] = {
+                "value": "%d submit-enabled assets (%s), e.g. %s"
+                % (target["count"],
+                   ", ".join("%s %d" % (kind, count) for kind, count in list(target["kinds"].items())[:3]),
+                   ", ".join(target["sample"])),
+                "source": "api:scope",
+            }
+        elif has_sandbox or has_creds:
             row["verdict"] = {"value": "conditional", "source": "policy-only"}
+            row["test_target"] = {"value": "not established - the policy names a provision, no door worked", "source": "policy-only"}
         else:
             row["verdict"] = {"value": "unknown", "source": "none"}
-        row["test_target"] = {"value": "not established - no door has been worked on this program", "source": "none"}
+            row["test_target"] = {"value": "not established - no door has been worked and the scope is empty", "source": "none"}
         row["two_accounts_obtainable"] = {"value": "unknown", "source": "none"}
         row["markable_object"] = {"value": "unknown", "source": "none"}
     return row
 
 
-def build(intel_path: str = "/tmp/intel.json", policy_dir: str = "/tmp/policies") -> List[Dict[str, Any]]:
+def build(intel_path: str = "/tmp/intel.json", policy_dir: str = "/tmp/policies",
+          scope_path: str = "/tmp/full_scopes.json") -> List[Dict[str, Any]]:
     intel = json.load(open(intel_path))["ranked"]
-    rows = [matrix_row(p["handle"], p, policy_dir) for p in intel]
-    order = {"testable": 0, "conditional": 1, "not_testable": 2, "unknown": 3}
+    scopes = read_scopes(scope_path)
+    rows = [matrix_row(p["handle"], p, policy_dir, scopes) for p in intel]
+    order = {"testable": 0, "conditional": 1, "target_known": 2, "not_testable": 3, "unknown": 4}
     rows.sort(key=lambda r: (order.get(r["verdict"]["value"], 9), r["program"]))
     return rows

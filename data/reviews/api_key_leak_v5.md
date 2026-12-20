@@ -1,6 +1,6 @@
 # Api Key Leak V5
 
-Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs an API key and needs network access. Verified: starts and runs against a local target.
+Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs an API key and needs network access. Unmeasured: the negative control fires, so a clean run is not evidence. Verified: starts and runs against a local target.
 
 - **Group:** `api_security`
 - **Verified:** unmeasured - the negative control fires, so a clean run means nothing

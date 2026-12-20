@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The matrix asks the scope for a target and the policy for permission
+`PENDING` - the matrix decided whether a target existed by reading the policy prose, which
+is the wrong input: it turned 55 programs into `unknown` while every one of them publishes
+submit-enabled assets in the structured scope. The structured scope now answers the target
+question (`target_known`, with the asset count, families and samples as evidence) and the
+policy stays the gate for whether the program permits a run. `tests/test_program_matrix.py`
+holds the controls: assets a program does not accept reports for are not a target, and an
+exclusion that says "sandbox" creates nothing.
+
 ### The run route applies the policy gate, and the key-leak tool is recorded unmeasured
 `a3bd70d` - `/api/run_tool` now applies the same program-rule check the panel applies, so a
 direct call cannot start a run the panel would refuse. The panel's promise is that a row
