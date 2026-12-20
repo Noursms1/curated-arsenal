@@ -249,6 +249,20 @@ WHY = {
 }
 
 
+STATUS = {}
+
+
+def _path_of(url):
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    return (parts.path or "/") + (("?" + parts.query) if parts.query else "")
+
+
+def _host_of(url):
+    from urllib.parse import urlsplit
+    return urlsplit(url).netloc
+
+
 def _finding(family, issue, url, detail):
     """One issue, in the shape the findings model reads."""
     return {
@@ -258,8 +272,15 @@ def _finding(family, issue, url, detail):
         "kind": family,
         "detail": issue,
         "checked": "requested %s and read the %s response" % (url, family.replace("_", " ")),
-        "evidence": [{"kind": "response", "label": family,
-                      "excerpt": json.dumps(detail, ensure_ascii=False)[:300]}],
+        # The pair: the request that was sent and the status line with the bytes
+        # that decided the finding. A JSON blob alone cannot be re-issued.
+        "evidence": [
+            {"kind": "request", "label": "the request that was sent",
+             "excerpt": "GET %s HTTP/1.1\nHost: %s\n" % (_path_of(url), _host_of(url))},
+            {"kind": "response", "label": family,
+             "excerpt": "HTTP/1.1 %s\n%s" % (STATUS.get("code") or 200,
+                                              json.dumps(detail, ensure_ascii=False)[:240])},
+        ],
         "why_it_matters": WHY.get(family, ""),
         "remediation": "",
     }

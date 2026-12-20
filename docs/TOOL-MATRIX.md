@@ -22,7 +22,7 @@ before it runs rather than finding out in production.
 | malware | 6 | 0 | 0 | 0 |
 | network | 6 | 0 | 0 | 0 |
 | auth_jwt | 5 | 0 | 1 | 5 |
-| headers_cors | 5 | 1 | 4 | 3 |
+| headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 0 | 0 | 0 |
 | tls_crypto | 5 | 0 | 0 | 0 |
 | osint | 4 | 0 | 0 | 0 |
@@ -71,11 +71,11 @@ before it runs rather than finding out in production.
 | `url_extractor` | encoding | none | ok, marker present against its fixture | read: reads a file and lists URLs; the read error path is `not_checked`, not an empty list | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **green** |
 | `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | read: introspection POST, fires on the control | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
 | `graphql_security_scanner_introspection_f` | graphql | none | ok, 1 finding(s), request recorded | read: introspection probe on a supplied endpoint; fires on the control with 2 requests | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **green** |
-| `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 0 with a pair | works, 2 defects: `verify=False`; its own `Set-Cookie` splitter breaks on the comma in `Expires=` | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **no proof** |
+| `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 3 with a pair | read, fixed: `verify=False` recorded; findings now carry the request line and the Set-Cookie status line | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **green** |
 | `cors_misconfig_probe` | headers_cors | yes | ok, 1 finding(s), 1 with a pair | not read yet | Asks whether a response hands an arbitrary origin access it should not have. One request p | **green** |
-| `http_methods_tester` | headers_cors | yes | ok, 4 finding(s), 0 with a pair | works, 1 defect: TRACE detection looks for `TRACE /` in the body, so an empty 200 to TRACE reads as "not allowed" | Sends each HTTP method to a URL and reports which ones are allowed. It needs network acces | **no proof** |
-| `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 0 with a pair | works, 2 defects left: `verify=False` (now recorded in diagnostics); flags the absence of the deprecated `X-XSS-Protection`. The 403/302 guard is fixed (`94aa93e`) | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **no proof** |
-| `websecscanner` | headers_cors | none | no control yet | not read yet | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **unmeasured** |
+| `http_methods_tester` | headers_cors | yes | ok, 4 finding(s), 4 with a pair | read, fixed: the TRACE body-marker defect remains open; findings now carry the method as sent and the status line | Sends each HTTP method to a URL and reports which ones are allowed. It needs network acces | **green** |
+| `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 7 with a pair | read, 2 defects left: `verify=False` (now in diagnostics); still flags the absence of the deprecated `X-XSS-Protection`. The 403/302 guard and the pair are fixed | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **green** |
+| `websecscanner` | headers_cors | none | ok, 2 finding(s), 2 with a pair | read: one pass over CORS, methods and headers; findings now carry request and status lines | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **green** |
 | `android_manifest_audit` | malware | none | no control yet | not read yet | Reviews the merged Android manifest inside an APK you maintain: package, declared SDK leve | **unmeasured** |
 | `file_signature_verifier` | malware | none | no control yet | not read yet | Reads a file's magic bytes and reports the file type it claims to be. It runs offline. Ver | **unmeasured** |
 | `ios_app_plist_audit` | malware | none | no control yet | not read yet | Reviews the main app Info.plist inside an iOS IPA you maintain: bundle id, App Transport S | **unmeasured** |

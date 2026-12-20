@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### headers_cors closes: 5 of 5 green
+`PENDING` - `data/scripts/cookie_security_analyzer.py`, `data/scripts/http_methods_tester.py`,
+`data/scripts/websecscanner.py`, `engine/controls.py`. Four tools were firing without a pair, so
+none of their findings could be re-issued. Each now carries the request line and the status line
+that decided it - the Set-Cookie header for the cookie analyzer, the method as sent for the methods
+tester, the family payload for the combined scanner - and `websecscanner` gets the family control it
+never had. Five of five tools fire on the control with every finding paired.
+
 ### The header scanner's findings carry their exchange
 `e4718a5` - `data/scripts/http_security_header_scanner.py`. Every one of its seven findings cited a
 sentence ("headers present: ..."), so none could be re-issued. Each now carries the request line

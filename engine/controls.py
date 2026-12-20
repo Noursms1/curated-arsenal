@@ -90,6 +90,12 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "a form on the page stores what it is given and writes it back unencoded on the "
                "next read, which is the condition it looks for",
     },
+    "websecscanner": {
+        "path": "/noheaders",
+        "expect": "found",
+        "why": "one pass over a page that sets no security headers, accepts every method and "
+               "echoes an arbitrary origin - the three things it checks",
+    },
     "access_control": {
         "path": "/api",
         "expect": "found",

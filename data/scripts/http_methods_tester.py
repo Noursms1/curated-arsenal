@@ -251,11 +251,19 @@ def test_methods(url):
                 "detail": "%s answered %s" % (method, record.get("status")),
                 "checked": ("sent %s to %s and compared the answer with the methods the "
                             "endpoint allows" % (method, url)),
-                "evidence": [{"kind": "response",
-                              "label": "%s %s" % (method, url),
-                              "excerpt": "HTTP %s, %s bytes"
-                                         % (record.get("status"),
-                                            record.get("content_length"))}],
+                # The pair: the method as it was sent, then the status line that
+                # decided the finding. "HTTP 200, 412 bytes" is a sentence about
+                # the answer, not the answer.
+                "evidence": [
+                    {"kind": "request", "label": "the method that was sent",
+                     "excerpt": "%s %s HTTP/1.1\nHost: %s\n"
+                                % (method, _path_of(url), _host_of(url))},
+                    {"kind": "response", "label": "the answer",
+                     "excerpt": "HTTP/1.1 %s\nAllow: %s\nContent-Length: %s"
+                                % (record.get("status"),
+                                   record.get("allow") or "(not sent)",
+                                   record.get("content_length"))},
+                ],
                 "why_it_matters": ("A verb the edge passes through reaches the application, "
                                    "so the application has to refuse it rather than relying "
                                    "on the edge."),
@@ -284,6 +292,17 @@ def _summary_line(url, findings, enabled, diagnostics, status):
                 % (url, len(findings), len(enabled), len(diagnostics)))
     return ("%s: %d method(s) answered and none was an unsafe verb; %d request(s) failed."
             % (url, len(enabled), len(diagnostics)))
+
+
+def _path_of(url):
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    return (parts.path or "/") + (("?" + parts.query) if parts.query else "")
+
+
+def _host_of(url):
+    from urllib.parse import urlsplit
+    return urlsplit(url).netloc
 
 
 if __name__ == "__main__":

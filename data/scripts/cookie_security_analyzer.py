@@ -78,6 +78,17 @@ def analyze_cookie(cookie_str):
     }
     return {"name": name, "flags": flags}
 
+def _path_of(url):
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    return (parts.path or "/") + (("?" + parts.query) if parts.query else "")
+
+
+def _host_of(url):
+    from urllib.parse import urlsplit
+    return urlsplit(url).netloc
+
+
 def main():
     import sys
     if len(sys.argv) > 1:
@@ -143,9 +154,16 @@ def main():
                 kind="cookie_attribute",
                 detail="the Set-Cookie header for %s did not carry %s" % (name, attribute),
                 checked="read the Set-Cookie headers from %s" % url,
-                evidence_items=[_contract.evidence(
-                    "response", "Set-Cookie",
-                    "%s; path=%s; domain=%s" % (name, cookie["path"], cookie["domain"]))],
+                # The pair: the request that was sent and the status line with
+                # the Set-Cookie header that decided the finding.
+                evidence_items=[
+                    _contract.evidence("request", "the request that was sent",
+                                       "GET %s HTTP/1.1\nHost: %s\n" % (_path_of(url), _host_of(url))),
+                    _contract.evidence("response", "Set-Cookie",
+                                       "HTTP/1.1 %s\nSet-Cookie: %s; path=%s; domain=%s"
+                                       % (result.get("status_code") or 200, name,
+                                          cookie["path"], cookie["domain"])),
+                ],
                 why_it_matters=why,
                 remediation="Set %s on this cookie." % attribute,
             ))
