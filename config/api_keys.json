@@ -63,6 +63,14 @@
       "created_at": "2026-12-16T12:58:39.805Z",
       "revoked": true,
       "note": "temporary: live header check, revoked next commit"
+    },
+    {
+      "label": "arsenal-own-hunt",
+      "sha256": "deadda61cfd2ec539bdfbc0a6df68f079fd2ac991bb31e260419a8e2df8a10f4",
+      "created_at": "2026-12-20T18:02:16.683Z",
+      "revoked": false,
+      "note": "the arsenal's own smart_scan key, issued 2026-12-20",
+      "plan": "free"
     }
   ]
 }
