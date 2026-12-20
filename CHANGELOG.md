@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Two new gates, an invalidation rule, and five more contracts
-`PLACEHOLDER` - `engine/test_governance.py` carries POLICY_VERIFIED and OWNER_APPROVAL
+`2800460` - `engine/test_governance.py` carries POLICY_VERIFIED and OWNER_APPROVAL
 between the contract and AUTHORIZED, so a passing policy check is not permission to
 run: approving the plan is not authorisation to execute new tests. A stored
 fingerprint of the policy text, the account set and the scope is compared before
