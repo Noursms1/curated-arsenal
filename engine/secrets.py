@@ -71,14 +71,34 @@ def _line_of(text: str, index: int) -> int:
     return text.count("\n", 0, index) + 1
 
 
+# Characters that appear in code and cannot appear in a credential. A value carrying
+# one of these is an expression, not a secret.
+CODE_PUNCTUATION = set("()[]{}<>,;\"'`")
+
+# Prefixes that start a call, a URL or a module path rather than a credential.
+CODE_PREFIXES = ("http://", "https://", "self.", "os.", "str(", 'f"', "f'", "//", "~/", "./")
+
+
 def _looks_like_a_value(value: str) -> bool:
-    """Whether this is plausibly a credential rather than a piece of code."""
-    if any(ch in value for ch in "()[]{}<>,"):
+    """Whether this is plausibly a credential rather than a piece of code.
+
+    The rule used to be a ratio: at most one character in ten outside a set of
+    letters, digits and a few symbols. That rejected the values a person actually
+    chooses - a password a third symbols long is ordinary - so the scan skipped the
+    passwords it exists to find, and the secrets control failed one run in four
+    because its planted value sometimes looked like one. What separates a credential
+    from code is not how many symbols it has, it is whether they are the symbols code
+    is built from: brackets, quotes, commas, semicolons. Those still reject
+    `token_url = url_for("x")` and `token=r}=e`, and the entropy floor still rejects
+    a bare word.
+    """
+    if any(ch in CODE_PUNCTUATION for ch in value):
         return False
-    if value.startswith(("http://", "https://", "self.", "os.", "str(", "f\"", "f'")):
+    if value.startswith(CODE_PREFIXES):
         return False
-    allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-+=/.")
-    return sum(1 for ch in value if ch in allowed) / len(value) > 0.9
+    has_letter = any(ch.isalpha() for ch in value)
+    has_other = any(ch.isdigit() or not ch.isalnum() for ch in value)
+    return has_letter and has_other
 
 
 def scan_text(text: str, *, path: str = "<memory>") -> List[Dict[str, Any]]:

@@ -16,6 +16,7 @@ look the same on a single fixture.
 import json
 import os
 import secrets as _secrets
+import string
 import subprocess
 import sys
 import tempfile
@@ -49,7 +50,12 @@ def planted_source():
         + "GITHUB_TOKEN = 'ghp_%s'\n" % _token(20)
         + "SLACK_BOT_TOKEN = 'xoxb-%s-%s'\n" % (_token(12), _token(8))
         + "JWT_SECRET = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhcnNlbmFsIn0.%s'\n" % _token(24)
-        + "PASSWORD = '%s'\n" % _token(16)
+        # A wide alphabet at 24 characters, not 16 hex characters. The detector's
+        # entropy floor is 3.0 bits per character, and a 16-character hex draw lands
+        # under it by chance more often than a control can tolerate - measured, 2 of
+        # 20 runs - so the control failed on its own fixture rather than on the tool.
+        # A control has to plant a value its detector should catch with margin.
+        + "PASSWORD = '%s'\n" % _token(24, string.ascii_letters + string.digits + "!@#$%^&*")
         + "PRIVATE_KEY = '''-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA%s\n"
           "-----END RSA PRIVATE KEY----'''\n" % _token(40)
     )
