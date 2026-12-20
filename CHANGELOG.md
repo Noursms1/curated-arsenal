@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The environment limit, and the programs that hand over an object with the access
-`PENDING` - `docs/CLASS-LIBRARY.md` now states the constraint that governs the whole
+`d3f8553` - `docs/CLASS-LIBRARY.md` now states the constraint that governs the whole
 source-review path: stage three needs a target, this environment has none (no Docker
 daemon, no privilege to install, no PHP or database server), so code leads close as
 `SECURITY_IMPACT_UNPROVEN` until an instance exists. `docs/TEST-CREDENTIAL-PROGRAMS.md`
