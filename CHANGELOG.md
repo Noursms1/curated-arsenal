@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The counter-marker: a real `idor_test` finding survives the container
-`PENDING` - `tests/test_container_marker.py` runs the real `idor_test` against a local
+`00294a7` - `tests/test_container_marker.py` runs the real `idor_test` against a local
 fixture that answers a genuine cross-account object, takes the tool's actual stdout, and
 requires the marker to arrive as its own finding: `kind: "finding"`, the class kept in
 `finding_kind`, and nothing from the tool's 404 noise promoted beside it. The four tools
