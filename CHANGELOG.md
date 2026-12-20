@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The username finder: one fix kept, one reverted
+`PENDING` - `docs/TOOL-MATRIX.md`. Requiring a positive signal cut the false positives from seven
+platforms to three and is kept. A differential probe was built next - ask each platform for the name and
+for a name that cannot exist, and treat two identical answers as no answer - and then **reverted**: it
+doubled the requests to the 40-request budget, cut coverage from 20 platforms to 12, and the three
+platforms still differ because their not-found page echoes the name. A change that costs coverage and
+does not fix the defect is not an improvement, so the tool stays `broken` until each of those three gets
+a marker that means "this is a profile" rather than "the name appears somewhere".
+
 ### The CSRF tester, finished: three defects, one control
 `PENDING` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `engine/controls.py`,
 `docs/TOOL-MATRIX.md`. Beyond the sentence-is-not-a-finding fix: the validation step posted to the page
