@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Class selection and the duplicate check, with their limits stated
+`PENDING` - `engine/class_selection.py` builds the first two pieces of the
+duplicate-prevention work. Class selection returns the classes a program's own policy
+names, labelled `policy_named_class` and grounded, and drops the ones the same policy
+excludes; where a policy names no classes it returns a single entry marked `estimate`
+carrying the policy's saturation language as a signal rather than a fact. The duplicate
+check answers `duplicate_of_our_own` from our own ledger, or `unknown_from_api` with the
+eight API gaps named - **the API cannot say whether another researcher already had this
+class closed on this asset**, and `docs/DUPLICATE-PREVENTION.md` says so plainly instead
+of implying coverage it does not have.
+
 ### Four different things a door can be
 `2cc55bc` - `docs/ENTRY.md` now separates what the register had been conflating: a door
 that does not exist (no documented access at all), a door that will not open (entry
