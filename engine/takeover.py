@@ -54,6 +54,36 @@ CLAIMABLE_SUFFIXES: Dict[str, str] = {
     "bitbucket.io": "Bitbucket",
     "trafficmanager.net": "Azure Traffic Manager",
     "elasticbeanstalk.com": "AWS Elastic Beanstalk",
+    "googlehosted.com": "Google Sites (ghs)",
+}
+
+# Suffixes that name infrastructure rather than a resource someone could claim:
+# a CDN or load balancer owns the name, so a CNAME into one is not a takeover
+# candidate. Kept separate from CLAIMABLE_SUFFIXES on purpose - a suffix in this
+# map makes the check say clean *with a reason*, which is different from saying
+# nothing. Checked after the claimable map, so s3.amazonaws.com stays claimable
+# even though amazonaws.com appears here.
+INFRASTRUCTURE_SUFFIXES: Dict[str, str] = {
+    "edgekey.net": "Akamai edge",
+    "edgesuite.net": "Akamai edge",
+    "edgekey-staging.net": "Akamai edge (staging)",
+    "akamaiedge.net": "Akamai edge",
+    "akamai.net": "Akamai",
+    "akamaitechnologies.com": "Akamai",
+    "cloudflare.net": "Cloudflare",
+    "cloudflare.com": "Cloudflare",
+    "fastly.net": "Fastly",
+    "fastlylb.net": "Fastly",
+    "elb.amazonaws.com": "AWS load balancer",
+    "amazonaws.com": "AWS infrastructure",
+    "azureedge.net": "Azure CDN",
+    "trafficmanager.net": "Azure Traffic Manager",
+    "incapdns.net": "Imperva",
+    "stackpathdns.com": "StackPath",
+    "cdn77.org": "CDN77",
+    "llnwd.net": "Limelight",
+    "hwcdn.net": "Highwinds",
+    "googleusercontent.com": "Google infrastructure",
 }
 
 # Page text a provider serves for a name it no longer has. A match alone is not a
@@ -103,6 +133,20 @@ def target_resolves(target: str, resolver: Any = None) -> Dict[str, Any]:
         return {"resolves": True, "error": None}
     except Exception as exc:
         return {"resolves": False, "error": type(exc).__name__}
+
+
+def _family(host: str) -> str:
+    """The last two labels - enough to tell a name's own domain from a vendor's."""
+    labels = [label for label in (host or "").lower().rstrip(".").split(".") if label]
+    return ".".join(labels[-2:]) if len(labels) >= 2 else ""
+
+
+def infrastructure_for(target: str) -> Optional[str]:
+    target = (target or "").lower().rstrip(".")
+    for suffix, label in INFRASTRUCTURE_SUFFIXES.items():
+        if target == suffix or target.endswith("." + suffix):
+            return label
+    return None
 
 
 def service_for(target: str) -> Optional[str]:
@@ -164,6 +208,19 @@ def check_host(host: str, *, resolver: Any = None,
     services = {target: service_for(target) for target in record["cnames"]}
     known = {target: service for target, service in services.items() if service}
     if not known:
+        # A CNAME into a CDN or load balancer, or back into the host's own domain,
+        # is not a takeover question: the name is not the thing that could be
+        # claimed. Said with its reason, so a clean verdict is never silence.
+        for target in record["cnames"]:
+            label = infrastructure_for(target)
+            if label:
+                record["verdict"] = "clean"
+                record["note"] = "CNAME points at %s, which owns the name rather than a claimable resource" % label
+                return record
+            if _family(target) and _family(target) == _family(host):
+                record["verdict"] = "clean"
+                record["note"] = "CNAME stays inside the host's own domain (%s)" % target
+                return record
         record["verdict"] = "unproven"
         record["claim"] = "unproven"
         record["note"] = "CNAME leaves the host but points at no service this check knows"

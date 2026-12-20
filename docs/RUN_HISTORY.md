@@ -388,3 +388,23 @@ so those read `clean` with a reason is the next pass, together with pulling full
 `structured_scopes` per program so the run covers the real host list.
 
 Nothing was claimed, registered or created. No captcha was touched.
+
+### 2026-12-20 - takeover again, with the infrastructure names classified
+
+Same 66 programs and the same 117 hosts, after `engine/takeover.py` learned the
+difference between a claimable service and the infrastructure that owns a name:
+Akamai, Cloudflare, Fastly, ELB, Imperva, StackPath, Azure CDN, Google
+infrastructure, and a CNAME that stays inside the host's own domain.
+
+- Result: 71 `no_cname`, 34 `clean`, 12 `unproven`, 0 `candidate`.
+- The 34 `clean` are not silence: each carries the reason - the CDN or load
+  balancer that owns the name, or a CNAME that never left the host's own domain.
+- The 12 `unproven` are first-party vendor names this check does not classify:
+  `bydiscourse.com`, `lnkdns.net` (LinkedIn x2), `bitmex.network`, `avr53.com`
+  (Files x2), `adobeaemcloud.com`, `redirect.valve.net`, `lnkdns.net` again for
+  business.linkedin.com, and the provider-internal targets behind airbnb,
+  spotify and greenhouse.
+
+One host that answered with no CNAME in the first pass answered with one in the
+second (`no_cname` 72 -> 71), which is the resolver's business, not the check's:
+a single lookup per host is a sample, not a settled fact.

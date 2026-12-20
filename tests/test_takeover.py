@@ -156,3 +156,48 @@ def test_nothing_in_the_module_can_register_or_claim_a_name():
                                "engine", "takeover.py")).read()
     for forbidden in ("requests.post", "requests.put", "requests.delete", "boto3", "create_"):
         assert forbidden not in source
+
+
+def test_a_cname_into_a_cdn_is_clean_with_its_reason_not_unproven():
+    resolver = StubResolver(answers={("www.shop.com", "CNAME"): ["www.shop.com.cdn.cloudflare.net."]})
+    record = takeover.check_host("www.shop.com", resolver=resolver, get=StubGet())
+    assert record["verdict"] == "clean"
+    assert "Cloudflare" in record["note"]
+    assert record["claim"] == "observed"
+
+
+def test_an_akamai_edge_target_is_recognised_by_suffix():
+    resolver = StubResolver(answers={("a.example.com", "CNAME"): ["example.com.edgekey.net."]})
+    record = takeover.check_host("a.example.com", resolver=resolver, get=StubGet())
+    assert record["verdict"] == "clean"
+    assert "Akamai" in record["note"]
+
+
+def test_a_cname_back_into_the_hosts_own_domain_is_clean():
+    resolver = StubResolver(answers={("www.bumble.com", "CNAME"): ["bumble.com."]})
+    record = takeover.check_host("www.bumble.com", resolver=resolver, get=StubGet())
+    assert record["verdict"] == "clean"
+    assert "own domain" in record["note"]
+
+
+def test_a_claimable_suffix_wins_over_the_infrastructure_map():
+    resolver = StubResolver(
+        answers={("dev.example.com", "CNAME"): ["gone.s3.amazonaws.com."]},
+        missing=[("gone.s3.amazonaws.com", "A")],
+    )
+    get = StubGet({"https://dev.example.com": (404, "NoSuchBucket")})
+    record = takeover.check_host("dev.example.com", resolver=resolver, get=get)
+    assert record["verdict"] == "candidate"
+    assert record["service"] == "AWS S3 bucket"
+
+
+def test_a_google_sites_cname_that_dangles_is_a_candidate_and_still_not_claimed():
+    resolver = StubResolver(
+        answers={("old.example.com", "CNAME"): ["ghs.googlehosted.com."]},
+        missing=[("ghs.googlehosted.com", "A")],
+    )
+    get = StubGet({"https://old.example.com": (404, "not found")})
+    record = takeover.check_host("old.example.com", resolver=resolver, get=get)
+    assert record["verdict"] == "candidate"
+    assert record["service"] == "Google Sites (ghs)"
+    assert record["not_claimed"]
