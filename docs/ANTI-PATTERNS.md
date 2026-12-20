@@ -127,3 +127,28 @@ test that "failed" could never have passed.
 - The cost of this error was concrete: an address strategy was changed for every
   door, a plus-address fallback was adopted, and Cloudflare was narrowed on a
   conclusion that was wrong.
+
+## 10. An authorization test needs an object that carries a marker, and the markable objects cost money or are policy-gated
+
+This is the wall the doors actually hit, and it explains a day of work better than any
+door count.
+
+An isolation test asks one question: can account B read an object that account A owns
+and marked? That question needs three things - two accounts, an object, and a marker
+inside the object. Registration failures kill the first. What killed the rest is the
+third:
+
+- **Hyatt** gave two accounts in ten minutes, per its own written convention, and then
+  had nothing to mark: the only marker-bearing objects are reservations, and a
+  reservation needs a payment card.
+- **Cloudflare** cannot give two accounts at all, because one base address yields one
+  account.
+- **Credit Karma** hands over the object ready-made - two test accounts with the full
+  consumer feature set - and is gated only by a sentence in its policy that does not
+  exist.
+- **omise** would be ideal: test mode gives charges and customers, no card, no phone,
+  no email. It has been under maintenance on every attempt.
+
+The rule that follows: **do not open another self-signup door hoping to find a
+markable object.** Three doors ended the same way. Choose doors by whether an object
+comes with the access, not by whether the front page looks approachable.
