@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The findings container: a kind on every row, and a pair that can be replayed
+`PENDING` - `engine/container.py` holds the one definition of what a row is. Every row
+carries a `kind` - `finding`, `not_result`, `no_target`, `diagnostic` - normalised at the
+wrapper boundary and nowhere else; an absent, unknown or wrong-case kind becomes
+`not_result`, and a non-dict row becomes a diagnostic string, so a tool's own error text
+can never be counted as a finding. Promotion to Run History is a separate gate applied
+after the pair is attached: the kind must be `finding` and the row must carry a
+`request_ref` or evidence. A finding that cannot be promoted is kept as a labelled
+diagnostic rather than dropped.
+
+The proof pair keeps the raw request and response bytes as received, binds to the run by
+`scan_id`, and takes its `pair_id` from the scan and the finding's fingerprint, never from
+a row index, so grouping cannot change a finding's identity. A scan id already in use
+raises and refuses the run instead of being renamed. A pair leaves `unverified` only when
+both halves are present and a replay matches on the asserted field and the status exactly.
+
 ### A mention resolves to a class, and an automation verdict is one of three
 `330966b` - the keyword reader that called any line with a URL a "provision" is replaced by
 `classify_mention()`, which resolves each mention to `provisioned_target`, `exclusion`,
