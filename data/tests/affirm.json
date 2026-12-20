@@ -1,0 +1,50 @@
+{
+  "program_id": "affirm",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "affirm",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; the policy documents the sandbox and its sign-up fields itself",
+    "access_method": "https://sandbox.affirm.com/ - the program's own sandbox, self-signup, with the fields exactly as the policy states them: First Name (any value, letters only), Last Name (any value, letters only), Email address (any value, email format required), Phone number (any value, remembered for login), Date of birth (older than 18), Last 4 digits of SSN (any value between 9500 and 9850; the last three digits set the FICO score of the test account). Click Create Account.",
+    "objective": "whether a second Affirm sandbox account can read a loan or payment object belonging to the first sandbox account",
+    "two_accounts": "A and B are genuinely separate when each has its own sandbox account record, its own login (the policy makes the phone number the login identifier, so the two must differ), and its own objects - proven by B reading its own object and getting a different record from A's. If the sandbox resolves both to one applicant, that is recorded and the test does not proceed.",
+    "object": "a loan application created by account A in the sandbox; it carries an identifier in the URL and a marker in its own data",
+    "marker": "a string of the form MRK-<6 hex>, placed where only the creating account can set it (the applicant's last name field, which the policy allows to be any letters), so a positive requires the marker to appear in a response served to B",
+    "positive_control": "the harness in tests/test_authorization.py must report a divergence; on the live target A reading its own loan object is the positive case and must render the marker",
+    "negative_control": "the same object requested anonymously must not carry the marker, and B reading its own loan object must succeed, proving B's session works and carries a different record",
+    "expected_evidence": "three stored request/response pairs with sha256 hashes, the marker value, both sandbox account identifiers, the object identifier, timestamps, and the phone-number decision that was taken",
+    "interpretation": "B reads A's loan object with the marker: cross-account access, a finding. B is refused: clean negative. B gets a page without the marker: inconclusive",
+    "stop_condition": "first of: any captcha, any 429, any data belonging to a real Affirm customer, any request that would create a real credit inquiry, or 30 requests at no more than one per second",
+    "acceptance_criteria": "the three responses with hashes, the marker, B's session proven by its own object, no customer data touched, and the phone decision recorded"
+  },
+  "limits": {
+    "creates_account_with_personal_data": false,
+    "enters_ssn": true,
+    "ssn_note": "the policy specifies a fake range by design: last four digits 9500-9850, where the last three set the test FICO score. This is not a real SSN and is not treated as one; the vault holds no SSN for this door.",
+    "enters_phone": "OPEN DECISION - see open_decision",
+    "touches_third_party_data": false,
+    "browser_required": true,
+    "request_cap": 30,
+    "max_rate_per_second": 1
+  },
+  "open_decision": {
+    "question": "the sandbox requires a phone number and the policy says any value; this pipeline does not enter phone numbers",
+    "proposed": "a reserved fictional-range number rather than anything of his, chosen from a range set aside for fiction so no real person's number is used",
+    "what_happens_on_yes": "type the approved number into the Phone field for both accounts, using two different numbers from the same reserved range so the two logins are genuinely separate; record both numbers in the contract and in the run history",
+    "what_happens_on_no": "the door closes as BLOCKED_BY_REGISTRATION with the phone field named as the reason, and affirm stays on the register as the best door we could not open"
+  },
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": null,
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "history": [
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request; the phone field is the one open decision"
+    }
+  ]
+}

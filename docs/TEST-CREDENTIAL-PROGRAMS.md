@@ -66,3 +66,26 @@ What stops them today is not policy and not the object: affirm's sandbox asks fo
 phone number (any value, per the policy) and bumble's staging accounts are phone
 logins with a fixed OTP, and this pipeline does not enter phone numbers. That is a
 constraint to state rather than a wall to work around.
+
+## bumble: the cleanest access in the register, and this environment cannot use it
+
+Bumble provides both accounts and the OTP: `+1 880 999 0001` (Member) and
+`+1 880 999 0009` (Owner), OTP `000000` for both. Nothing is left to obtain - the
+access is the best in the whole register, better than Credit Karma's, because it comes
+with two roles rather than one account and a claim step.
+
+Two things stand between it and a test, and only one of them is ours:
+
+- **The impact lives in the mobile applications.** The policy says so directly: "Geneva
+  Web is a limited interface. Most impactful findings are in the mobile applications."
+  This environment has a browser and no device or emulator, so a web-surface isolation
+  test would be a weakened version of the test the policy describes, and reporting its
+  result as if it covered the app would be exactly the dressing-up this pipeline
+  refuses.
+- **Both logins are phone numbers.** The numbers are the program's, not his, which is a
+  different thing from entering a personal number - but they are still phone logins and
+  the OTP is fixed rather than delivered, so the login path itself needs a decision
+  before it is used.
+
+Recorded as `ACCESS_DOCUMENTED` with the web surface named as insufficient for the
+impact the policy points at.

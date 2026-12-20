@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Affirm contract ready, Bumble's access documented and its limit named
+`PENDING` - `data/tests/affirm.json` carries the full ten-field contract for the best
+door in the register: the program's own sandbox, self-signup documented field by field,
+two accounts, a loan object A creates and marks with `MRK-<hex>` in the applicant's
+last name, three stored pairs with hashes, and a 30-request cap at one per second. The
+fake SSN range is recorded as fake by design. **One open decision: the sandbox requires
+a phone number** and this pipeline does not enter phone numbers; the contract states
+what will be typed on a yes and that the door closes on a no. `docs/TEST-CREDENTIAL-PROGRAMS.md`
+records bumble's position - the cleanest access in the register, two provided accounts
+with a fixed OTP - and why the web surface cannot carry the test its policy points at.
+
 ### The environment limit, and the programs that hand over an object with the access
 `d3f8553` - `docs/CLASS-LIBRARY.md` now states the constraint that governs the whole
 source-review path: stage three needs a target, this environment has none (no Docker
