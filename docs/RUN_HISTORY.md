@@ -764,3 +764,29 @@ provably B's, no third party's data touched, and one report.
 Limits recorded in the file: no account created, no SSN or personal detail, no
 third-party data, two accounts treated as two accounts and not as an authorisation
 to cross the isolation between them.
+
+### 2026-12-20 - Credit Karma: the policy question, answered honestly
+
+Before any request, the policy was read for one question: does it explicitly permit
+testing account isolation with the two accounts it provides?
+
+What it says, quoted: the program hands a researcher two sets of credentials
+through the claim-credentials feature; test accounts carry the full consumer
+feature set; a researcher may "only interact with accounts you own or with explicit
+permission of the account holder"; and the program's focus is "Auth, Session,
+Horizontal privilege escalation and Critically Sensitive data exposure", which it
+calls Critical findings.
+
+So the class is explicit and the means are explicit, and no sentence joins them:
+nothing says the two provided accounts may be pointed at each other. That is one
+inference, and it is the user's to make, not the run's. The state stays
+`TEST_CONTRACT_READY`; `can_start` still answers "the test is not AUTHORIZED".
+
+A second blocker stands in front of it anyway: the two accounts have not been
+claimed, and claiming them is a web action on hackerone.com, where every profile is
+`SESSION_UNKNOWN` and automation is therefore forbidden.
+
+Two of the user's conditions are recorded in the contract: a passing harness proves
+the check fires, not that the live test is sound, so both controls must pass and
+both accounts' validity must be documented first; and a 403 or 404 is evidence
+about the case tested, not a general statement that the system is sound.

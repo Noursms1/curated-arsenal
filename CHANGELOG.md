@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Credit Karma: the permission is one inference away, so it does not start
+`PENDING` - the policy was read for one question and the answer is recorded in
+`data/tests/creditkarma.json`. The class is explicit ("Horizontal privilege
+escalation", named as a focus and a Critical finding) and the means are explicit
+(two sets of credentials, accounts you own, full consumer feature set), but no
+sentence says the two provided accounts may be pointed at each other. That
+inference belongs to the user, so the contract stays at `TEST_CONTRACT_READY` and
+nothing runs. A second blocker: the accounts are unclaimed, and claiming them is a
+web action on a profile whose HackerOne session state is unknown.
+
 ### The three transition conditions, and the first written test contract
 `a4f77b6` - `engine/test_governance.py` now checks at the edge what the lifecycle
 claims: REGISTERED to AUTHORIZED only with a complete ten-field contract, TESTED to

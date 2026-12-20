@@ -36,6 +36,37 @@
     "The program forbids recurring or scheduled scans, and enumerating or brute forcing login, registration or account recovery. This test does none of those.",
     "Any member data seen outside the test accounts is deleted on access and never stored."
   ],
-  "history": [{"state": "REGISTERED", "note": "door in the register"},
-              {"state": "TEST_CONTRACT_READY", "note": "ten fields written before any request"}]
+  "history": [
+    {
+      "state": "REGISTERED",
+      "note": "door in the register"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "authorization reviewed: class explicit, means one inference away, not authorized"
+    }
+  ],
+  "authorization_review": {
+    "reviewed_at": "2026-12-20",
+    "source": "HackerOne program policy, creditkarma, read via the HackerOne API on 2026-12-20",
+    "question": "does the policy explicitly permit testing account isolation using the two test accounts it provides?",
+    "quotes": [
+      "Please use the claim credentials feature in order to receive your test account. Please see",
+      "You will be provided with two sets of credentials, we cannot provide more at this time.",
+      "Test accounts contain the full feature set which is available to consumers on our site.",
+      "Only interact with accounts you own or with explicit permission of the account holder.",
+      "Focus on Auth, Session, Horizontal privilege escalation and Critically Sensitive data exposure. We consider these type of findings as Critical findings",
+      "Any access to member data outside of test accounts must be deleted upon access"
+    ],
+    "reading": "the vulnerability class is named explicitly - horizontal privilege escalation, as a focus area and a Critical finding - and the means are explicit - two sets of credentials, accounts you own, full consumer feature set. No sentence joins the two: nothing says in so many words that the two provided accounts may be pointed at each other.",
+    "decision": "NOT_AUTHORIZED_YET",
+    "reason": "the permission the class needs is explicit; the permission for the means is one inference away. That inference is the user's to make, not the run's, so the state stays TEST_CONTRACT_READY.",
+    "second_blocker": "the two accounts have not been claimed, and claiming them is a web action on hackerone.com, where every profile is SESSION_UNKNOWN and automation is therefore forbidden.",
+    "what_would_settle_it": "one sentence from the program, or the user's decision that 'horizontal privilege escalation' plus 'accounts you own' is sufficient for the two provided accounts to be pointed at each other."
+  },
+  "controls_note": "a passing harness proves the check fires; it does not prove the live test is sound. Both controls must pass and both accounts' validity must be documented before the first live request. A 403 or 404 is evidence about the case tested, not a statement that the system is sound."
 }
