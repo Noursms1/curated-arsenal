@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The pair audit: 10 tools raise a finding, 5 of them can prove it
+`81c79bf` - `docs/PAIR-AUDIT.md`. Every tool in the registry that has a control was run
+against that control and its findings checked for a pair whose two halves decode to a
+request line and a status line. Of 72 live tools, 11 have a control, 10 raise a finding,
+**5 carry a wire pair**, 5 raise without one, 1 could not run, and **61 have never been
+exercised at all**. The file also records the fix order that follows from the numbers, the
+family breakdown of the 61, and how to re-run the sweep.
+
 ### The access-control finding carries the answer, not a list of ids
 `01dbaab` - `data/scripts/idor_test.py`. The finding kept the request as it went out but
 put a comma-separated list of ids where the response belongs, so `attach_pair` refused to
