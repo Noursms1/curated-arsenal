@@ -1,13 +1,12 @@
 # The tool matrix
 
 One row per live tool: its family, whether it has a control, what that control measured, the
-role it is meant to play, and its status. A control is built **per family**, not per tool -
-families are fewer than tools, and every tool in a family runs against that family's control.
+role it is meant to play, and its status. A control is built **per family**, not per tool.
 
 Status: **green** (fires and proves it with a wire pair), **no proof** (fires without one),
 **works, no finding** (runs, raises nothing on its control), **broken** (could not run),
-**unmeasured** (no control exists yet). A tool retired for having no distinct role is a
-correct outcome, not a shortfall.
+**unmeasured** (no control yet). A tool retired for having no distinct role is a correct
+outcome, not a shortfall.
 
 | family | tools | green | measured |
 | --- | --- | --- | --- |
@@ -24,7 +23,7 @@ correct outcome, not a shortfall.
 | cloud | 3 | 0 | 0 |
 | access_control | 2 | 1 | 1 |
 | encoding | 2 | 0 | 0 |
-| graphql | 2 | 0 | 1 |
+| graphql | 2 | 1 | 1 |
 | ssrf | 2 | 1 | 1 |
 | xss | 2 | 1 | 1 |
 | other | 1 | 0 | 0 |
@@ -63,7 +62,7 @@ correct outcome, not a shortfall.
 | `subenum1` | dns_recon | none | no control yet | Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API | **unmeasured** |
 | `multi_decoder_v2` | encoding | none | no control yet | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified:  | **unmeasured** |
 | `url_extractor` | encoding | none | no control yet | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **unmeasured** |
-| `gql_assessor` | graphql | yes | ok, 1 finding(s), 0 with a pair | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **no proof** |
+| `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
 | `graphql_security_scanner_introspection_f` | graphql | none | no control yet | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **unmeasured** |
 | `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 0 with a pair | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **no proof** |
 | `cors_misconfig_probe` | headers_cors | yes | ok, 1 finding(s), 1 with a pair | Asks whether a response hands an arbitrary origin access it should not have. One request p | **green** |
@@ -113,7 +112,7 @@ correct outcome, not a shortfall.
 | status | tools |
 | --- | --- |
 | unmeasured | 61 |
-| green | 6 |
-| no proof | 4 |
+| green | 7 |
+| no proof | 3 |
 | broken | 1 |
 | **total** | **72** |
