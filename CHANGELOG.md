@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### dns_recon: 5 of 8 green, three blocked on infrastructure we do not have
+`PENDING` - `docs/TOOL-MATRIX.md`. `crtsh` returns five hosts for example.com and answers "crt.sh
+answered ... with no host under it" for a domain that does not exist, so its silence is a real answer;
+`subenum1` returns the same five from two sources and names every source that failed and why;
+`asn_ip_range_mapper` maps example.com to one Cloudflare range in four requests; the CIDR calculator is
+right on both sides. Three stay `cannot_determine` for reasons that are not the tools' fault: the AXFR
+tester has no nameserver that permits a transfer, the archive fetcher's source timed out, and the
+takeover finder needs a dangling CNAME, which means owning DNS records. `dns_records_enumerator` reads
+real records and reports zero for a nonexistent domain, but calls that `completed` rather than
+`not_checked` - recorded, not fixed.
+
 ### recon_web closes at 5 of 5: a public host for one check, then gone
 `PENDING` - `data/scripts/advanced_scanner.py`, `scripts/tunnel_control.py`, `docs/TOOL-MATRIX.md`.
 `advanced_scanner` refuses loopback and private targets, which is right - a port scan belongs to the
