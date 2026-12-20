@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### jwt_tester: the algorithm-confusion branch could never run
+`3bc7232` - `data/scripts/jwt_tester.py`. The HS256-with-public-key check called
+`public_bytes(encoding=jwt.utils.base64url_decode, format=jwt.utils.base64url_decode)` - a decoder
+where the serialisation format belongs - so it raised `TypeError` on every token, and a bare
+`except (InvalidSignatureError, DecodeError, Exception): pass` turned that into "No algorithm
+confusion detected". A defect was producing the clean negative. It now asks for PEM and
+SubjectPublicKeyInfo. Separately, the installed PyJWT refuses to use an asymmetric key as an HMAC
+secret, so on this dependency the vector cannot be tested at all: the tool now says so
+(`skipped`, with the reason) instead of reporting a negative. Tests:
+`tests/test_jwt_algorithm_confusion_branch.py` (a hand-built HS256 token signed with the public key
+must never read as clean; an unrelated secret must still be a negative).
+
 ### CSRF: the page's own noise is measured before the token is judged
 `94aa93e` - `data/scripts/csrf_tester_token_presence_token_validat.py`. Both comparisons (form and
 JSON) sent the with-token request against a single without-token request and called any
