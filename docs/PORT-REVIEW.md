@@ -26,9 +26,10 @@ outside what the operator authorised.
 | `ssrf_*`, `cloud_metadata_*` | `169.254.169.254` | this is the payload sent to the target the caller named, not a destination of the tool's own |
 | `tls_analysis`, `dns_records_enumerator` and others | `example.com`, `127.0.0.1`, `x.ai`, `httpbin.org` | fixtures inside self-tests and documentation strings |
 
+`advanced_domain_scanner_v2` had the same defect - it walked its own common-port
+table - and is now fixed the same way, through `ARSENAL_SCAN_PORTS`.
+
 ## Not finished
 
-`advanced_domain_scanner_v2` still scans its own common-port table
-(`COMMON_PORTS` at line 63, used at line 162). It is the same defect as
-`port_scanner_v41_final` and gets the same fix; it is listed here rather than
-left silent.
+None known in `data/scripts`. A new tool that opens a socket to a host the caller
+did not name belongs in the table above.

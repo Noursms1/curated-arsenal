@@ -159,7 +159,12 @@ def scan_port(host, port, timeout=1.0):
 def scan_ports(host, ports=None, max_workers=20):
     """فحص المنافذ بالتوازي (Concurrent)"""
     if ports is None:
-        ports = list(COMMON_PORTS.keys())
+        # The sweep can be narrowed. Without this the tool always walks its own
+        # port table, which on a host we do not own reaches past what we may
+        # touch, and a control cannot choose one open port and one closed one.
+        raw = os.environ.get("ARSENAL_SCAN_PORTS", "").strip()
+        ports = ([int(part) for part in raw.split(",") if part.strip()]
+                 if raw else list(COMMON_PORTS.keys()))
 
     open_ports = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
