@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### First live CORS, exposure and header pass: 34 hosts, no finding
+`PENDING` - `docs/RUN_HISTORY.md` records the first run of the three response
+checks over 34 in-scope hostnames: no exposed path, no reflected origin, and 18
+hosts whose root does not answer at all, recorded as unproven rather than clean.
+The run also records the pacing - about 7.7 seconds a host - so the remaining 633
+hosts are planned as a scheduled pass rather than squeezed into one.
+
 ### CORS, exposure and header checks exist, each with the response that proves it
 `bd07cbc` - `engine/exposure.py` adds the three no-account checks that only read a
 response. A CORS check fires when the response reflects the caller's `Origin`,

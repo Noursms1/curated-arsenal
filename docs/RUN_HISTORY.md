@@ -472,3 +472,24 @@ not worked in any class.
   of the program. Read slowly, the same API answers everything.
 
 Corpus after this pass: 667 hosts, 60 programs, still no candidate.
+
+### 2026-12-20 - first CORS, exposure and header pass, 34 hosts
+
+The first live run of `engine/exposure.py`, over the first 34 in-scope hostnames
+in the corpus (68 URLs counting the base URL each exposure check derives), header
+`X-HackerOne-Research: nsmso`, GET only, no redirects followed.
+
+- 34 hosts: `exposed_file` clean on all 34, `cors_misconfiguration` clean on 16
+  and unproven on 18, `missing_security_header` informational on 16 and clean
+  (request failed) on 18.
+- No finding in any class.
+- The 18 `unproven` are requests that did not complete - TLS or connection
+  failures on hosts that do not serve a page at the root (`app.rewire.to`,
+  `access.remitly.com`, `access-sandbox.remitly.com` and others). Unproven is the
+  right answer: nothing was read, so nothing is clean.
+
+Pacing, recorded so the next pass can be planned: about 7.7 seconds per host,
+because the exposure check reads five paths and several hosts take the full
+ten-second timeout before failing. Covering all 667 hosts at this pace is roughly
+85 minutes of wall clock, so the rest belongs in a scheduled pass rather than one
+run.
