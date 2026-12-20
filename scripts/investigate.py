@@ -15,7 +15,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from engine import controls, investigation  # noqa: E402
+from engine import controls, investigation, runtrace  # noqa: E402
 
 # Each question, with the angles that ask it in genuinely different ways: a
 # different request, not the same request under another tool's name.
@@ -82,6 +82,11 @@ def main():
     parser.add_argument("--program", default=None)
     parser.add_argument("--case", default=None)
     parser.add_argument("--max-attempts", type=int, default=None)
+    parser.add_argument("--source", default="", help="where the questions came from")
+    parser.add_argument("--surface", choices=investigation.SURFACES, default=None,
+                        help="is the parameter (or path) the application's own, or one we "
+                             "assembled to have something to send? A clean on the second is "
+                             "not a clean on the first.")
     args = parser.parse_args()
 
     case = investigation.CaseFile(args.case or _default_case_path(args.target),
@@ -93,8 +98,14 @@ def main():
         case=case,
         run_one=_runner(args.target),
         max_attempts=args.max_attempts,
+        surface=args.surface,
     )
     report["case"] = case.path
+    trace = os.environ.get("ARSENAL_TRACE") or os.path.join(
+        os.path.dirname(os.path.abspath(case.path)), "runs.txt")
+    line = runtrace.run_line(case.data, source=args.source)
+    runtrace.append(trace, line)
+    report["trace"] = {"path": trace, "line": line}
     print(json.dumps(report, indent=2))
     return 0
 

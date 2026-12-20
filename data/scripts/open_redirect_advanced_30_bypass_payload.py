@@ -32,7 +32,7 @@ import os
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from engine import replay  # noqa: E402
+from engine import redirects, replay  # noqa: E402
 
 
 def _request_line(url: str, payload: str) -> str:
@@ -73,21 +73,13 @@ def _session_headers():
 VERSION = "1.0.0"
 RATE_LIMIT = 0.5  # seconds
 REQUEST_TIMEOUT = 10  # seconds
-COMMON_REDIRECT_PARAMS = [
-    "redirect",
-    "url",
-    "next",
-    "dest",
-    "destination",
-    "uri",
-    "goto",
-    "forward",
-    "target",
-    "return",
-    "rurl",
-    "returnUrl",
-    "callback",
-]
+# One list, shared with the rest of the arsenal. This tool used to carry its own
+# thirteen names, which left `redirect_uri` - the parameter an OAuth flow hands a
+# destination to - untestable, and made the tool and the planner disagree about
+# what a redirect parameter is. `engine.redirects.PARAMS` is the canonical list,
+# lowercased here because the comparison is against a lowercased key (the old
+# mixed-case `returnUrl` could never match).
+COMMON_REDIRECT_PARAMS = sorted({name.lower() for name in redirects.PARAMS})
 
 
 def generate_payloads() -> List[str]:

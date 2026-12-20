@@ -98,6 +98,41 @@ def test_the_case_file_survives_and_skips_what_was_tried(tmp_path):
     assert calls == ["a", "b"], calls
 
 
+def test_the_same_tool_against_a_parameterised_url_is_a_new_attempt(tmp_path):
+    """A bare host that had nothing to test must not close the question.
+
+    The first pass asked the injection tool a URL with no query string and was told
+    "No query parameters to test". That refusal is a fact about the URL, not about
+    the target, so the same tool asked a URL that carries a parameter has to run.
+    """
+    path = str(tmp_path / "case.json")
+
+    def refused(tool, angle):
+        return {"status": "not_checked", "error": "No query parameters to test.",
+                "findings": [], "requests_sent": 0}
+
+    first = investigation.CaseFile(path, "https://target.example/")
+    investigation.investigate(target="https://target.example/", question="injection",
+                              angles=[{"tool": "sql", "angle": "quote"}],
+                              case=first, run_one=refused)
+    assert first.verdict("injection") == investigation.CANNOT_DETERMINE
+
+    second = investigation.CaseFile(path, "https://target.example/")
+    seen = []
+
+    def clean(tool, angle):
+        seen.append((tool, angle))
+        return {"status": "completed", "findings": [], "requests_sent": 3}
+
+    investigation.investigate(target="https://target.example/?q=probe", question="injection",
+                              angles=[{"tool": "sql", "angle": "quote"}],
+                              case=second, run_one=clean)
+    assert seen == [("sql", "quote")], "a different URL is a different request"
+    assert second.verdict("injection") == investigation.CLEAN
+    targets = [a["target"] for a in second.question("injection")["attempts"]]
+    assert targets == ["https://target.example/", "https://target.example/?q=probe"], targets
+
+
 def test_findings_without_a_pair_are_cannot_determine(tmp_path):
     case = _case(tmp_path)
 
@@ -135,3 +170,27 @@ def test_end_to_end_against_the_control_the_loop_says_vulnerable(tmp_path):
                                                 "angle": "submit and re-read"}],
                                        case=case, run_one=run_one)
     assert report["questions"][0]["verdict"] == investigation.VULNERABLE, report
+
+
+def test_every_attempt_says_whether_the_surface_was_the_app_or_ours(tmp_path):
+    """A clean on a parameter we invented is not a clean on the application."""
+    case = _case(tmp_path)
+
+    def run_one(tool, angle):
+        return _payload()
+
+    investigation.investigate(target="http://t/?probe=1", question="q",
+                              angles=[{"tool": "a", "angle": "one"}],
+                              case=case, run_one=run_one, surface="manufactured")
+    attempt = case.question("q")["attempts"][0]
+    assert attempt["surface"] == "manufactured"
+    assert case.question("q")["surface"] == "manufactured"
+    assert case.report()["questions"][0]["surface"] == "manufactured"
+
+
+def test_an_attempt_recorded_before_the_field_stays_unlabelled(tmp_path):
+    case = _case(tmp_path)
+    case.record("q", tool="a", angle="one", outcome="clean", pair=True,
+                detail="no finding, and the check ran", requests_sent=2)
+    assert case.question("q")["attempts"][0]["surface"] is None
+    assert case.question("q")["surface"] is None

@@ -62,9 +62,9 @@ def _validate(server):
 def test_a_page_that_changes_on_every_request_is_not_judged():
     findings = _validate(_serve(dynamic=True))
     assert any("could not be evaluated" in f for f in findings), findings
-    assert not any("possible CSRF protection missing" in f for f in findings), findings
+    assert not any("CSRF protection missing" in f for f in findings), findings
 
 
 def test_a_stable_page_with_no_difference_is_still_reported():
     findings = _validate(_serve(dynamic=False))
-    assert any("possible CSRF protection missing" in f for f in findings), findings
+    assert any("CSRF protection missing" in f for f in findings), findings

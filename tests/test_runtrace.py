@@ -23,7 +23,8 @@ def test_the_line_carries_the_numbers_and_nothing_else():
     line = runtrace.run_line(CASE, source="blackbox", at="2026-12-20T21:58:12Z")
     assert line == (
         "2026-12-20T21:58:12Z target=wolt.com program=wolt source=blackbox "
-        "questions=3 vulnerable=1 clean=1 cannot_determine=1 proven=1"
+        "questions=3 vulnerable=1 clean=1 cannot_determine=1 proven=1 "
+        "clean_on_application=0 clean_on_manufactured=0 clean_on_unlabelled=1"
     )
 
 
@@ -40,3 +41,25 @@ def test_appending_keeps_one_line_per_run(tmp_path):
     lines = open(path, encoding="utf-8").read().splitlines()
     assert len(lines) == 2
     assert all(line.startswith("2026-12-20T") for line in lines)
+
+
+def test_a_clean_on_a_manufactured_probe_is_not_counted_as_a_clean_on_the_app():
+    case = {"target": "t", "questions": {
+        "real": {"verdict": "clean", "surface": "application"},
+        "invented": {"verdict": "clean", "surface": "manufactured"},
+        "old": {"verdict": "clean"},
+        "unknown": {"verdict": "cannot_determine", "surface": "application"},
+    }}
+    line = runtrace.run_line(case, at="2026-12-20T00:00:00Z")
+    assert "clean=3" in line
+    assert "clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=1" in line
+
+
+def test_the_line_names_the_parameter_it_asked_and_never_its_value():
+    case = {"target": "https://id.example.com/oauth/authorize?client_id=abc&secret=deadbeef&state=",
+            "questions": {}}
+    line = runtrace.run_line(case, at="2026-12-20T00:00:00Z")
+    assert "target=id.example.com" in line
+    assert "path=/oauth/authorize" in line
+    assert "params=client_id,secret,state" in line
+    assert "deadbeef" not in line, "a query value is not a count or an identifier"

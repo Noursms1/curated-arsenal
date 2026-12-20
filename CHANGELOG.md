@@ -9,6 +9,43 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The hunt records whether it asked the application or itself
+`PENDING` - `engine/investigation.py`, `engine/runtrace.py`, `scripts/investigate.py`. Every attempt
+now carries `surface`: `application` when the parameter or path is one the target publishes,
+`manufactured` when we assembled it to have something to send. A clean on the second is not a clean
+on the first, so the trace line counts them apart - `clean_on_application`, `clean_on_manufactured`,
+`clean_on_unlabelled` for attempts recorded before the field existed, which are never guessed at.
+The line also names the surface without printing a query value: `target=id.superhuman.com
+path=/oauth/authorize params=client_id,redirect_uri`.
+
+### A case file keys an attempt on its target, and a refusal to run is not an open question
+`PENDING` - `engine/investigation.py`. The loop skipped a (tool, angle) it had already tried, so a
+bare host that answered "no query parameters to test" closed the question for good and the
+parameterised URL was never asked. The key now includes the target. An attempt that sent no request
+learned nothing about the target, so a proven answer from another angle closes the question and the
+superseded attempt is listed in the case file and the report instead of being deleted or counted.
+
+### One list of redirect parameters, and `redirect_uri` becomes testable
+`PENDING` - `engine/redirects.py`, `engine/surface.py`,
+`data/scripts/open_redirect_advanced_30_bypass_payload.py`. The tool carried its own thirteen names,
+the planner another sixteen and the checker a third; `redirect_uri` - the parameter an OAuth flow
+hands a destination to - was in two of them and not in the tool, so the one redirect question that
+matters on an identity host could not be asked. `engine.redirects.PARAMS` is now the single list (25
+names) and both the planner and the tool read it. The tool's old mixed-case `returnUrl` could never
+match a lowercased key; it is lowercased now.
+
+### The SQL injection tool answers on a large page, and its own control can pass
+`PENDING` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sql_injection_self_test.py`.
+Its noise floor ran a sequence match over the whole body: on a 1.1 MB page that is more than 100
+seconds of CPU, longer than any run budget, so the tool timed out before sending a payload and
+answered nothing on any real target. The comparison is now bounded to a head-and-tail window of
+80,000 characters, reported in the result as `comparison_window`; superhuman.com went from >105s to
+7.9s and from `cannot_determine` to a measured answer. Its `--self-test` also asserted a boolean
+signal its own handler could not produce - both payloads answered with the same page - and nothing
+ran the self-test, so the control had been failing unnoticed; the handler now answers the true and
+false payloads differently, and a test runs the self-test.
+
+
 ### chain: 7 of 8, and the gas analyser reports what it was served
 `PENDING` - `data/scripts/gas_price_analyzer.py`, `docs/TOOL-MATRIX.md`. A gas oracle is a public
 service that cannot be asked for a specific value, so `ARSENAL_GAS_API` redirects it at a fixture

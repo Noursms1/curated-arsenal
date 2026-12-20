@@ -25,6 +25,8 @@ without the network and paid for by whoever calls it.
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+
+from engine import redirects
 from urllib.parse import parse_qsl, urlsplit
 
 ROLES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
@@ -163,9 +165,9 @@ def surface(assets: Iterable[str], *, fetch: Optional[Callable[[str], List[str]]
 
 # A parameter whose name says it carries a destination is where an open redirect
 # has something to bite. Everything else is asked the reflected-value question.
-REDIRECT_PARAMETERS = ("url", "uri", "next", "redirect", "return", "returnurl",
-                       "returnto", "continue", "to", "target", "dest", "destination",
-                       "callback", "goto", "out", "link")
+# The same list the redirect checker and the redirect tool use, so the planner
+# never offers a parameter the check cannot ask, or hides one it can.
+REDIRECT_PARAMETERS = redirects.PARAMS
 
 
 def entries_for(result: Dict[str, Any], *, per_host: int = 2) -> List[Dict[str, Any]]:

@@ -7,7 +7,10 @@ or runs out of angles. Three-valued, always:
 
   vulnerable         an attempt produced a finding with a wire pair
   clean              an attempt produced a finding-free answer from a check that
-                     was proven capable, and nothing is left unknown
+                     was proven capable, and nothing is left unknown. An attempt
+                     that sent no request is not unknown about the target - it
+                     never asked it anything - so it is listed as superseded
+                     rather than keeping the question open
   cannot_determine   everything else - including a refusal, a block, a check with
                      no control, and running out of angles
 
@@ -35,6 +38,14 @@ CLEAN = "clean"
 CANNOT_DETERMINE = "cannot_determine"
 
 CASE_VERSION = 1
+
+# What kind of surface an attempt asked. A parameter the application itself
+# publishes is one claim; a parameter (or a path) we assembled to have something
+# to send is another, and a clean on the second must never read as a clean on the
+# first. `None` marks an attempt recorded before the field existed.
+APPLICATION = "application"
+MANUFACTURED = "manufactured"
+SURFACES = (APPLICATION, MANUFACTURED)
 
 
 class CaseFile:
@@ -78,19 +89,23 @@ class CaseFile:
                    "unknown": ["nothing has been tried yet"]})
 
     def tried(self, name: str) -> List[Dict[str, str]]:
-        """What was already attempted, as (tool, angle) pairs.
+        """What was already attempted, as (tool, angle, target) triples.
 
-        Keyed on both, not on the tool alone: the same tool asked a different
+        Keyed on all three, not on the tool alone: the same tool asked a different
         question - a parameterised URL after a bare one had nothing to test - is a
         new attempt, and skipping it would leave the question closed on a failure.
+        The target is part of the key for the same reason: the first pass against a
+        bare host recorded `no query parameters to test`, and that refusal says
+        nothing about the same tool asked a URL that carries one.
         """
-        return [{"tool": a.get("tool"), "angle": a.get("angle")}
+        return [{"tool": a.get("tool"), "angle": a.get("angle"),
+                 "target": a.get("target") or self.data.get("target")}
                 for a in self.question(name).get("attempts") or []]
 
     def record(self, name: str, *, tool: str, angle: str, outcome: str,
                pair: bool, detail: str, target: Optional[str] = None,
                requests_sent: Optional[int] = None, proof: Optional[str] = None,
-               kind: Optional[str] = None) -> None:
+               kind: Optional[str] = None, surface: Optional[str] = None) -> None:
         entry = self.question(name)
         entry["attempts"].append({
             "tool": tool,
@@ -99,6 +114,9 @@ class CaseFile:
             "pair": bool(pair),
             "requests_sent": requests_sent,
             "kind": kind or None,
+            # application parameter or a probe we manufactured: a clean on one is
+            # not a clean on the other.
+            "surface": surface if surface in SURFACES else None,
             # A vulnerable attempt is a *candidate*: detection is proven, the
             # effect is not. `proof` says which of the two the finding stands on.
             "proof": proof,
@@ -115,14 +133,26 @@ class CaseFile:
         if any(a["outcome"] == VULNERABLE and a["pair"] for a in attempts):
             entry["verdict"] = VULNERABLE
             entry["unknown"] = []
+            entry["surface"] = next(a.get("surface") for a in attempts
+                                    if a["outcome"] == VULNERABLE and a["pair"])
             return
         unresolved = [a for a in attempts if a["outcome"] == CANNOT_DETERMINE]
         proven_clean = [a for a in attempts if a["outcome"] == CLEAN and a["pair"]]
-        if proven_clean and not unresolved:
+        # An attempt that made no request learned nothing about the target: the tool
+        # refused the URL it was given ("no query parameters to test"), or was never
+        # started. That is a fact about the angle, not an open question about the
+        # target, so a proven answer from another angle closes the question - and the
+        # superseded attempt is listed, not deleted, so the count cannot hide it.
+        informative = [a for a in unresolved if a.get("requests_sent")]
+        if proven_clean and not informative:
             entry["verdict"] = CLEAN
             entry["unknown"] = []
+            entry["surface"] = proven_clean[0].get("surface")
+            entry["superseded"] = ["%s (%s): %s" % (a["tool"], a["angle"], a["detail"])
+                                   for a in unresolved]
             return
         entry["verdict"] = CANNOT_DETERMINE
+        entry["superseded"] = []
         unknown = []
         for a in unresolved:
             unknown.append("%s (%s): %s" % (a["tool"], a["angle"], a["detail"]))
@@ -139,7 +169,10 @@ class CaseFile:
             "program": self.data.get("program"),
             "questions": [
                 {"name": q["name"], "verdict": q["verdict"],
-                 "attempts": len(q.get("attempts") or []), "unknown": q.get("unknown") or []}
+                 "attempts": len(q.get("attempts") or []),
+                 "unknown": q.get("unknown") or [],
+                 "superseded": q.get("superseded") or [],
+                 "surface": q.get("surface")}
                 for q in self.data["questions"].values()
             ],
         }
@@ -183,6 +216,7 @@ def investigate(
     case: CaseFile,
     run_one: Callable[[str, str], Dict[str, Any]],
     max_attempts: Optional[int] = None,
+    surface: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Ask one question until a verdict, or until the angles run out.
 
@@ -191,11 +225,12 @@ def investigate(
     already tried for this question is skipped, which is what makes a second
     pass cheap and a repeat impossible.
     """
-    already = {(a.get("tool"), a.get("angle")) for a in case.tried(question)}
+    already = {(a.get("tool"), a.get("angle"), a.get("target"))
+               for a in case.tried(question)}
     tried = 0
     for item in angles:
         tool, angle = item["tool"], item.get("angle") or ""
-        if (tool, angle) in already:
+        if (tool, angle, target) in already:
             continue
         if max_attempts is not None and tried >= max_attempts:
             break
@@ -204,13 +239,15 @@ def investigate(
             payload = run_one(tool, angle)
         except Exception as exc:  # a tool that cannot be run is an unknown, not a clean
             case.record(question, tool=tool, angle=angle, outcome=CANNOT_DETERMINE,
-                        pair=False, detail="the run raised: %s" % exc)
+                        pair=False, detail="the run raised: %s" % exc, target=target,
+                        surface=surface)
         else:
             meaning = _outcome_from_payload(payload)
             if meaning.get("outcome") == VULNERABLE:
                 judged = proof_stage.judge(kind=meaning.get("kind") or "", pair=meaning.get("pair"))
                 meaning["proof"] = judged["state"]
-            case.record(question, tool=tool, angle=angle, **meaning)
+            case.record(question, tool=tool, angle=angle, target=target,
+                        surface=surface, **meaning)
         case.save()
         if case.verdict(question) in (VULNERABLE, CLEAN):
             break

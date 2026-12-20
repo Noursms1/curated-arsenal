@@ -31,8 +31,9 @@ PROBE_HOST = "arsenal-redirect-probe.example"
 # Parameter names that carry a destination, most common first.
 PARAMS = (
     "url", "next", "redirect", "redirect_uri", "return", "return_to",
-    "returnurl", "return_url", "continue", "dest", "destination", "target",
-    "r", "u", "to", "callback", "goto", "out", "link",
+    "returnurl", "return_url", "returnto", "continue", "continueto",
+    "dest", "destination", "target", "uri", "r", "u", "to", "callback", "goto",
+    "out", "link", "gonext", "forward", "rurl",
 )
 
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)

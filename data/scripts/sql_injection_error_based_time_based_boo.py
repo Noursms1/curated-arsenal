@@ -83,6 +83,24 @@ def _normalise(text: str, url: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# The comparison window. A real page is often megabytes - superhuman.com is 1.1 MB -
+# and SequenceMatcher over the whole body cost more than 100 seconds of CPU on it,
+# which is longer than any run budget. The tool then answered nothing on any large
+# target: the noise floor alone outran the clock. The window keeps the metric (the
+# share of the page that changed) on a bounded sample: the head and the tail, where
+# a page's title, its frame, its forms and its scripts live. A change confined to the
+# middle of a page bigger than the window reads as no change, which errs towards
+# saying nothing rather than towards a finding.
+DIFF_WINDOW = 64_000
+DIFF_TAIL = 16_000
+
+
+def _bounded(text: str) -> str:
+    if len(text) <= DIFF_WINDOW + DIFF_TAIL:
+        return text
+    return text[:DIFF_WINDOW] + text[-DIFF_TAIL:]
+
+
 def _difference(left: str, right: str) -> float:
     """How much two pages differ, from 0 (identical) to 1 (nothing in common)."""
     if left == right:
@@ -90,7 +108,7 @@ def _difference(left: str, right: str) -> float:
     if not left or not right:
         return 1.0
     from difflib import SequenceMatcher
-    return 1.0 - SequenceMatcher(None, left, right).ratio()
+    return 1.0 - SequenceMatcher(None, _bounded(left), _bounded(right)).ratio()
 
 
 def _session_headers():
@@ -169,6 +187,10 @@ class SQLiScanner:
         self.session = session or requests.Session()
         self.session.headers.update(self.headers)
         self.diagnostics = []
+        # A diagnostic is a note about a comparison; a failure is a request that
+        # never completed. They were one list, so a boolean-floor note was reported
+        # as a failed request.
+        self.failures = []
 
     def _request(self, url, method="GET", data=None):
         """One request. A failure is returned, never silently skipped."""
@@ -294,6 +316,7 @@ class SQLiScanner:
                             "check": "%s:%s" % (technique, param),
                             "message": "the request for %s failed: %s" % (param, error),
                         })
+                        self.failures.append(error)
                         tried.append({"parameter": param, "technique": technique,
                                       "payload": payload, "result": "not_checked"})
                         continue
@@ -403,6 +426,8 @@ class SQLiScanner:
             "findings": findings,
             "diagnostics": self.diagnostics,
             "results": {"tested_parameters": list(query.keys()),
+                        "comparison_window": DIFF_WINDOW + DIFF_TAIL,
+                        "failures": len(self.failures),
                         "requests": tried,
                         "counts": {"requests": len(tried), "completed": completed,
                                    "findings": len(findings)}},
@@ -441,14 +466,14 @@ class SQLiScanner:
     def _summary(self, findings, tried, completed):
         if not completed:
             return ("Not checked: none of the %d request(s) completed (%d failed), so no "
-                    "parameter was tested." % (len(tried), len(self.diagnostics)))
+                    "parameter was tested." % (len(tried), len(self.failures)))
         if findings:
             return ("%d injection signal(s) across %d request(s) on %s; %d request(s) "
                     "completed, %d failed."
                     % (len(findings), len(tried), self.target, completed,
-                       len(self.diagnostics)))
+                       len(self.failures)))
         return ("%d request(s) on %s completed and none produced a signal; %d failed and are "
-                "named below." % (completed, self.target, len(self.diagnostics)))
+                "named below." % (completed, self.target, len(self.failures)))
 
     def run(self):
         report = self.detect()
@@ -496,10 +521,15 @@ def self_test():
     assert report["findings"] == [], report["findings"]
 
     # 3. a difference the payload causes and the control does not is a signal.
+    #    The true and false payloads must return *different* pages: the boolean
+    #    check compares the pair as well as the baseline, and a handler that answers
+    #    both with the same page cannot produce the signal this case asserts. That
+    #    is what the handler used to do, and nothing ran this self-test, so the tool
+    #    carried a control that could not fail its own case.
     def boolean_handler(url):
         tail = url.split("q=")[-1]
-        if tail.startswith("1%27") or tail.startswith("1'"):
-            return _Resp("page changed")
+        if "1%3D1" in tail or "1=1" in tail:
+            return _Resp("page row")
         return _Resp("page")
 
     report = SQLiScanner(target, session=_Session(boolean_handler)).detect()
