@@ -35,9 +35,19 @@ Checked 2026-12-20.
 | urbancompany | gated: app first (provisional) | no web signup found: the homepage offers "Login / Sign Up" but `/login` renders no form and the service is app-based. Not conclusive; would need a second pass. |
 | omise | gated: business (provisional) | `omise.co/signup` is a 404 and the site offers only "Sign in"; payments onboarding appears to be through sales. |
 | wealthsimple | unknown | `wealthsimple.com/en-ca/signup` timed out during navigation; not yet read. |
+| basecamp | gated: organization name and a captcha | `app.basecamp.com/signup/account/new` asks full name, email, "Your organization's name", a terms checkbox and a password, and carries a hidden `h-captcha-response` field, so an hCaptcha guards submission. |
+| gitlab | gated: captcha | `gitlab.com/users/sign_up` asks first name, last name, username, email and password, and carries a hidden `arkose_labs_token`, which is Arkose Labs' bot challenge. |
+| files | unknown | `files.com/signup` rendered no form (page text was a single line); config-b is sometimes blocked there, so this needs a second read rather than a conclusion. |
+| kayak | unknown, likely no account needed | `kayak.com` redirected to the country site (`kayak.ae`) and showed search, not a signup form; accounts appear optional for the surface. |
+| roblox | unread | the browser's proxy timed out reaching `roblox.com/create-account`; the site was not reached, so nothing was concluded. |
 
 ## What this changes about the order
 
-The run order is crowding within the **open** list. The gated list waits on one
+The run order is crowding within the **open** list. After the checks on 20 Dec the
+open list is agoda and lyst (both proven end to end) plus fetlife, which is
+waiting on the user because it is an adult platform. Everything else checked so
+far is gated: a phone (twilio, doordash, rabbit, urbancompany), an identity
+document (clear), an SSN (creditkarma), a company (hubspot, fronthq, basecamp) or
+a captcha (gitlab, basecamp). The gated list waits on one
 decision from the user covering identity, phone and company details across
 programs, rather than a separate negotiation per program.
