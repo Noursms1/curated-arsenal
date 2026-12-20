@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### First source scan: the marker was blind, then it found one lead and closed it
-`PENDING` - the nested-resource check first reported zero leads over 983 GitLab
+`6808882` - the nested-resource check first reported zero leads over 983 GitLab
 controller files. That zero was wrong: the marker knew `params[:id]` while the
 codebase writes `params.permit(:id)[:id]` and `permitted_params[:id]`, and a grep found
 85 occurrences the marker could not see. The marker now covers the real forms and a
