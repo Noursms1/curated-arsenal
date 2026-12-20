@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The container is wired into the run path, once
-`PENDING` - every tool payload now passes through `container.split()` in `_tool_payload`,
+`ab6d6b3` - every tool payload now passes through `container.split()` in `_tool_payload`,
 so the kind is normalised at the boundary and the rows that cannot be promoted are kept as
 labelled diagnostics. Both destinations - the response the panel renders and the run
 record - read that one split, so a row cannot be filtered in one and kept in the other.
