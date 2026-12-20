@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The reflected-XSS finding carries the wire
+`1339986` - `data/scripts/xss_reflected.py`. Its evidence was "parameter q = <payload>" and
+a body snippet, so no pair could be built and the row was unjudgeable. It now records the
+request line with its `Host` and the status line with the reflected bytes, which is the pair.
+Against the repository's reflection control the finding goes from no pair to a pair whose two
+halves decode to `GET /reflect?...` and `HTTP/1.1 200` with the payload in the body.
+
+Batch count so far, measured against the controls: of the 11 tools that raise a finding,
+**4 now keep a pair** (`ssrf_fetch_probe`, `cors_misconfig_probe`,
+`open_redirect_advanced_30_bypass_payload`, `xss_reflected`).
+
 ### The open-redirect finding now carries the exchange that proves it
 `699ca0c` - `data/scripts/open_redirect_advanced_30_bypass_payload.py`. Its evidence was
 a payload string and a sentence ("ended at ..."), so `container.attach_pair` had no request
