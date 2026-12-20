@@ -40,7 +40,7 @@ One row per trip. `docs/TRIPS.md` is the log; a run appends to it and never rewr
 | 2026-12-20 | `http_security_header_scanner` | our control | 1 | read a 403/302 page as if it were the application and reported seven missing headers about a page nobody saw | the code: status >= 300 is `not_checked` | `94aa93e` |
 
 | 2026-12-20 | `xss_reflected` | `wolt.com` (program `wolt`, automation allowed) | 1 | `Target URL has no query parameters to test.` - the tool needs a parameterised URL and the loop handed it the bare host, so the question closed as `cannot_determine` with that reason | nothing yet: the tool should probe a parameter it is given or name the one it needs instead of refusing the target | - |
-| 2026-12-20 | `xss_reflected` | `wolt.com/?q=arsenalprobe` | 1 | the run recorded **no request count**, so a finding-free answer could not be proven clean and the loop said `cannot_determine` | nothing yet: the tool must report `requests_sent`, or its silence stays unprovable | - |
+| 2026-12-20 | `xss_reflected` | `wolt.com/?q=arsenalprobe` | 1 | the run recorded **no request count**, so a finding-free answer could not be proven clean and the loop said `cannot_determine` | the code (`40d61a8`): `_tool_payload` now carries `requests_sent` and `diagnostics`, so the same question on the same target closed **clean** - 4 requests, pair kept, nothing unknown | `40d61a8` |
 
 Cause 2 and cause 3 have no rows yet: no hunt run has been made since this log was opened, so
 nothing has tripped on a real program. The first entries of each kind will be the first real ones,

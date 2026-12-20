@@ -86,13 +86,15 @@ class CaseFile:
                 for a in self.question(name).get("attempts") or []]
 
     def record(self, name: str, *, tool: str, angle: str, outcome: str,
-               pair: bool, detail: str, target: Optional[str] = None) -> None:
+               pair: bool, detail: str, target: Optional[str] = None,
+               requests_sent: Optional[int] = None) -> None:
         entry = self.question(name)
         entry["attempts"].append({
             "tool": tool,
             "angle": angle,
             "outcome": outcome,
             "pair": bool(pair),
+            "requests_sent": requests_sent,
             "detail": detail,
             "target": target or self.data.get("target"),
             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -140,27 +142,29 @@ def _outcome_from_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     """What one tool's answer means, in the three-valued terms."""
     findings = payload.get("findings") or []
     with_pair = [f for f in findings if f.get("pair")]
+    sent = payload.get("requests_sent")
     if with_pair:
         first = with_pair[0]
-        return {"outcome": VULNERABLE, "pair": True,
+        return {"outcome": VULNERABLE, "pair": True, "requests_sent": sent,
                 "detail": str(first.get("title") or "a finding with a pair")}
     status = str(payload.get("status") or "")
     diagnostics = payload.get("diagnostics") or []
     if status in ("not_checked", "error") or payload.get("error"):
         reason = payload.get("error") or (diagnostics[0].get("message")
                                           if diagnostics else "the check did not run")
-        return {"outcome": CANNOT_DETERMINE, "pair": False,
+        return {"outcome": CANNOT_DETERMINE, "pair": False, "requests_sent": sent,
                 "detail": "the check did not run: %s" % reason}
     # A finding-free answer is only clean when the check was proven able to fire
     # and it actually made its request. Otherwise it is unknown, not clean.
     if findings and not with_pair:
-        return {"outcome": CANNOT_DETERMINE, "pair": False,
+        return {"outcome": CANNOT_DETERMINE, "pair": False, "requests_sent": sent,
                 "detail": "%d finding(s) without a pair: nothing can be re-issued"
                           % len(findings)}
     if not payload.get("requests_sent"):
-        return {"outcome": CANNOT_DETERMINE, "pair": False,
+        return {"outcome": CANNOT_DETERMINE, "pair": False, "requests_sent": sent,
                 "detail": "no request was recorded, so the silence proves nothing"}
-    return {"outcome": CLEAN, "pair": True, "detail": "no finding, and the check ran"}
+    return {"outcome": CLEAN, "pair": True, "requests_sent": sent,
+            "detail": "no finding, and the check ran"}
 
 
 def investigate(
