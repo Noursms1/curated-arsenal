@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Programs built to be tested: the two-account question asked of all 65 policies
-`PENDING` - `docs/TEST-CREDENTIAL-PROGRAMS.md` ranks the programs by whether their
+`506f1fd` - `docs/TEST-CREDENTIAL-PROGRAMS.md` ranks the programs by whether their
 policy provisions, sanctions or expects two separate test accounts, which is what the
 isolation test needs and what the last three doors could not get. hyatt is first
 because its policy writes the multiple-account case down and gives the naming
