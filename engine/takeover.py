@@ -84,6 +84,16 @@ INFRASTRUCTURE_SUFFIXES: Dict[str, str] = {
     "llnwd.net": "Limelight",
     "hwcdn.net": "Highwinds",
     "googleusercontent.com": "Google infrastructure",
+    "azurefd.net": "Azure Front Door",
+    "trafficmanager.net.azurefd.net": "Azure Front Door",
+    # GitLab's own pages service is listed as "Not vulnerable" by the public
+    # reference this table is checked against (EdOverflow/can-i-take-over-xyz,
+    # fingerprints.json, read 2026-12-20), so a CNAME into it is not a takeover
+    # question. Webflow is listed there as an "Edge case" with a fingerprint
+    # ("The page you are looking for doesn't exist or has been moved.") that
+    # matches too many ordinary 404 pages to be a signal, so it is deliberately
+    # left unclassified rather than guessed at.
+    "gitlab.io": "GitLab Pages (reference: not vulnerable)",
 }
 
 # Page text a provider serves for a name it no longer has. A match alone is not a

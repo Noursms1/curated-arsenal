@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The takeover vendor table is grounded in a public reference
+`PENDING` - `engine/takeover.py` now classifies Azure Front Door (`azurefd.net`)
+as infrastructure and GitLab Pages (`gitlab.io`) as not vulnerable, both checked
+against EdOverflow/can-i-take-over-xyz rather than recalled. Webflow is left
+unclassified on purpose: the reference calls it an edge case and its fingerprint
+matches ordinary 404 pages, so it would fire on everything. `siteforce.com`,
+`wpenginepowered.com` and the first-party names stay unproven.
+
 ### The takeover pass now covers the real host list
 `241198d` - `docs/RUN_HISTORY.md` records the run over every in-scope hostname
 instead of three samples per program: 640 hosts across 45 programs, 362 with no

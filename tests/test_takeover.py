@@ -201,3 +201,12 @@ def test_a_google_sites_cname_that_dangles_is_a_candidate_and_still_not_claimed(
     assert record["verdict"] == "candidate"
     assert record["service"] == "Google Sites (ghs)"
     assert record["not_claimed"]
+
+
+def test_azure_front_door_and_gitlab_pages_are_classified_not_guessed():
+    assert takeover.infrastructure_for("x.azurefd.net") == "Azure Front Door"
+    assert takeover.infrastructure_for("team.gitlab.io").startswith("GitLab Pages")
+    # Webflow is an edge case in the public reference and its fingerprint is too
+    # generic to be a signal, so it stays unknown on purpose.
+    assert takeover.infrastructure_for("x.webflow.com") is None
+    assert takeover.service_for("x.webflow.com") is None

@@ -434,3 +434,22 @@ for a later pass rather than pushed through.
 
 No candidate in 640 hosts, so nothing to report to a program. Nothing claimed,
 registered or created; no captcha touched; no throttle pushed through.
+
+### The vendor table is checked against a public reference, not memory
+
+The suffixes `engine/takeover.py` treats as claimable, as infrastructure, or as
+unknown are checked against EdOverflow/can-i-take-over-xyz (`fingerprints.json`,
+read 2026-12-20) rather than recalled. Two entries changed as a result:
+
+- `azurefd.net` is Azure Front Door, so a CNAME into it is not a takeover
+  question. Added to the infrastructure table.
+- GitLab Pages (`gitlab.io`) is listed there as "Not vulnerable". Added to the
+  infrastructure table with the reference named in the label.
+- Webflow (`webflow.com`) is listed as an "Edge case" whose fingerprint ("The
+  page you are looking for doesn't exist or has been moved.") also matches
+  ordinary 404 pages. It is deliberately left unclassified: a signal that fires
+  on every soft 404 is worse than no signal.
+
+`siteforce.com`, `wpenginepowered.com` and the first-party names stay `unproven`.
+That is the check saying it does not know, which is the correct answer until one
+of them is grounded the same way.
