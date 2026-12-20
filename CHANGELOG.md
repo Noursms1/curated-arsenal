@@ -9,6 +9,12 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### access_control closes: 2 of 2 green
+`PENDING` - `engine/controls.py`, `tests/test_access_control_family_control.py`. The control server now
+answers `/api` the way Etherscan does for an unverified contract and `/blacklist/<address>` the way
+the public blacklist does, and `env_for()` hands a tool the environment that points its sources at
+the control. The contract-audit check fires with both facts; the family moves from 1 of 2 to 2 of 2.
+
 ### The contract-audit check can be pointed at a control
 `e8ab9b1` - `data/scripts/access_control.py`. Both sources it reads were hard-coded, so the check could
 only ever talk to the internet and had no control at all. `ARSENAL_ETHERSCAN_URL` and

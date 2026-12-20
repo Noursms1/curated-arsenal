@@ -90,6 +90,14 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "a form on the page stores what it is given and writes it back unencoded on the "
                "next read, which is the condition it looks for",
     },
+    "access_control": {
+        "path": "/api",
+        "expect": "found",
+        "env": {"ARSENAL_ETHERSCAN_URL": "{base}/api",
+                "ARSENAL_BLACKLIST_URL": "{base}/blacklist/%s"},
+        "why": "the source answers that the contract is unverified, and the blacklist answers "
+               "that the address is flagged - both facts this check exists to report",
+    },
     "graphql_security_scanner_introspection_f": {
         "path": "/graphql",
         "expect": "found",
@@ -168,6 +176,12 @@ class _Handler(BaseHTTPRequestHandler):
                     "<input name=\"q\"></form></body></html>" % self.server.stored_value)
         elif parts.path == "/reflect":
             body = BODIES["/reflect"](value)
+        elif parts.path == "/api":
+            # An Etherscan-shaped answer: the contract exists but its source is
+            # not verified, which is one of the two facts this check can report.
+            body = '{"status":"0","message":"NOTOK","result":"Contract source code not verified"}'
+        elif parts.path.startswith("/blacklist/"):
+            body = '{"blacklisted": true}'
         elif parts.path.startswith("/latest/meta-data"):
             # A cloud metadata service, as the SSRF check looks for it: the paths
             # it probes answer with the shape a real one answers with.
@@ -458,6 +472,16 @@ def url_for(tool_id: str) -> Optional[str]:
 def expected(tool_id: str) -> Optional[str]:
     spec = CONTROLS.get(tool_id)
     return spec["expect"] if spec else None
+
+
+def env_for(tool_id: str) -> Dict[str, str]:
+    """Environment a tool needs so its hard-coded sources point at the control."""
+    spec = CONTROLS.get(tool_id) or {}
+    template = spec.get("env") or {}
+    if not template:
+        return {}
+    base = _Server.get().url("")
+    return {name: value.replace("{base}", base) for name, value in template.items()}
 
 
 def marker_for(tool_id: str) -> Optional[str]:

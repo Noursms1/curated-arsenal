@@ -28,7 +28,7 @@ before it runs rather than finding out in production.
 | osint | 4 | 0 | 0 | 0 |
 | secrets | 4 | 0 | 0 | 0 |
 | cloud | 3 | 0 | 0 | 0 |
-| access_control | 2 | 1 | 1 | 0 |
+| access_control | 2 | 2 | 2 | 2 |
 | encoding | 2 | 2 | 2 | 2 |
 | graphql | 2 | 2 | 2 | 2 |
 | ssrf | 2 | 2 | 2 | 2 |
@@ -41,8 +41,8 @@ before it runs rather than finding out in production.
 
 | tool | family | control | measured | read | role | status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `access_control` | access_control | none | no control yet | not read yet | Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an | **unmeasured** |
-| `idor_test` | access_control | yes | ok, 2 finding(s), 2 with a pair | not read yet | Walks object ids under an API base URL and reports ones that return other users' data. It | **green** |
+| `access_control` | access_control | none | ok, 2 finding(s), request recorded | read: both sources were hard-coded, so it had no control; now overridable and fires on a control that answers like Etherscan and like the blacklist | Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an | **green** |
+| `idor_test` | access_control | yes | ok, 2 finding(s), 2 with a pair | read: walks object ids and keeps a pair per finding | Walks object ids under an API base URL and reports ones that return other users' data. It | **green** |
 | `csrf_tester_token_presence_token_validat` | auth_jwt | none | no control yet | read, fixed: compared status **and** full body against a single baseline, so a per-response nonce read as "no CSRF"; a two-request noise floor now reports "could not be evaluated" instead (`94aa93e`) | Checks for CSRF tokens and whether the server validates them. It needs network access. Ver | **unmeasured** |
 | `jwt_decoder` | auth_jwt | none | no control yet | read only: offline decode, needs a fixture not a server | Decodes a JWT header and payload, and checks an HS256 signature when a secret is given. It | **unmeasured** |
 | `jwt_forge` | auth_jwt | none | no control yet | read, one defect fixed (`0379a46`): an unreadable wordlist read as "no weak secret"; now `not_checked` with the reason | Re-signs and forges JWTs to test signature checking, with a wordlist mode. It needs networ | **unmeasured** |
