@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### recon_web: 4 of 5 green, with the controls the family never had
+`PENDING` - `engine/controls.py`, `data/scripts/advanced_domain_scanner_v2.py`, `docs/TOOL-MATRIX.md`.
+Two new control routes: `/deny-bypassable` refuses a 403 except to a request carrying a header a
+misconfigured proxy would trust, and `/api-writable` answers a write method. `bypass_403` now has both
+sides - **0 bypasses on `/deny`, 1 on `/deny-bypassable`** over 44 techniques - where before a 403 that
+could not be bypassed was the only fixture, proving only that the tool invents nothing. `wprecon` finds
+a planted WordPress version and reports nothing on a non-WordPress page that still answers twelve
+requests. `rest_api_fuzzer` discovers two endpoints and records their methods. In
+`advanced_domain_scanner_v2`, `status` carried the HTTP code, so a 200 read as a finished scan and a
+403 as a broken one, and its direct-URL path never counted its requests; `status` is now the verdict
+and `http_status` the code. `advanced_scanner` refuses loopback and private targets - correctly - which
+leaves it `cannot_determine` until there is a public host we own.
+
 ### secrets closes at 4 of 4: the org scanner had a control-shaped defect
 `PENDING` - `data/scripts/github_secret_scanner_search_org_repos_f.py`,
 `scripts/github_control.py`, `tests/test_github_secret_control.py`, `docs/TOOL-MATRIX.md`. The tool

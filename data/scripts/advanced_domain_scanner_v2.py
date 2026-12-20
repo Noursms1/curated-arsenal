@@ -572,7 +572,11 @@ def main():
             "target": target,
             "domain": domain,
             "scan_type": "direct_url",
-            "status": result.get("status"),
+            # `status` is this tool's verdict; the HTTP code is its own field.
+            # The two were the same key, so a 200 response read as a completed
+            # scan and a 403 read as a broken one.
+            "status": "completed",
+            "http_status": result.get("status"),
             "final_url": result.get("final_url", url),
             "followed_redirects": False,
             "redirects": result.get("redirects", []),
@@ -592,6 +596,7 @@ def main():
         except Exception:
             output["ssl"] = {"info": "SSL check skipped"}
         
+        _contract.add_requests_sent(output)
         print(json.dumps(_cap(output), indent=2, ensure_ascii=False))
         return
     

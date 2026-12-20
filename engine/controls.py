@@ -182,6 +182,11 @@ class _Handler(BaseHTTPRequestHandler):
                     "<input name=\"q\"></form></body></html>" % self.server.stored_value)
         elif parts.path == "/reflect":
             body = BODIES["/reflect"](value)
+        elif parts.path == "/api-writable":
+            # The positive control for endpoint method exposure: the endpoint
+            # answers a write method, which is what the fuzzer's finding is
+            # about. `/api` beside it answers reads only.
+            body = '{"ok": true}'
         elif parts.path == "/api":
             # An Etherscan-shaped answer: the contract exists but its source is
             # not verified, which is one of the two facts this check can report.
@@ -194,6 +199,22 @@ class _Handler(BaseHTTPRequestHandler):
             body = ("ami-id\ninstance-id\niam/\n"
                     if "security-credentials" not in parts.path
                     else "control-role")
+        elif parts.path == "/deny-bypassable":
+            # The positive control for a 403 bypass: the page refuses, except to
+            # a request that carries the header a misconfigured proxy trusts. A
+            # tool that cannot find this cannot find a real bypass either, and a
+            # tool that reports a bypass on `/deny` is inventing one.
+            trusted = (
+                self.headers.get("X-Forwarded-For", "").strip() == "127.0.0.1"
+                or self.headers.get("X-Original-URL", "").strip() == "/"
+                or self.headers.get("X-Rewrite-URL", "").strip() == "/"
+            )
+            if not trusted:
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            body = "<html><body>internal service behind the proxy</body></html>"
         elif parts.path == "/deny":
             # Not a control: a page that refuses, so a test can prove the loop
             # records "cannot determine" instead of rounding a refusal to clean.
