@@ -3092,4 +3092,7 @@ def handle_500(_error):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")
+    # A platform hands the port in the environment and routes to it; a local run
+    # has no PORT and keeps the old default.
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT") or 5000),
+            debug=os.environ.get("FLASK_DEBUG") == "1")
