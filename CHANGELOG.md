@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Program intelligence from the API, with the blind spots named
+`PENDING` - `engine/program_intel.py` and `docs/PROGRAM-INTELLIGENCE.md` build a
+program-intelligence layer from the HackerOne API only: what each program exposes
+(pays, triage, signal requirement, remaining trial reports, credentials, scopes,
+policy), what it does not (bounty table by severity, response times, resolved and
+received counts, accepted and informative classes, disclosed reports), a reach
+score from the exposed fields, and the class worth running per program. The gap
+list is part of the output: the platform does not say what a program pays for, so
+no figure here is invented. It also inventories the 64 source-code assets across 14
+allowed programs, with the licence and the runs-the-target question recorded as
+unavailable.
+
 ### Four doors run, none opened, and each stopped before its first request
 `945ce1a` - omise is still under maintenance, superhuman's verification mail never
 arrived in either inbox, ui's signup is guarded by reCAPTCHA, and urbancompany has no
