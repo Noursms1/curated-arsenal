@@ -9,6 +9,23 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The re-issue is the pair and the first replay, in two requests
+`PENDING` - a tool that keeps no bytes of its own exchange cannot hand the container a
+pair, so the engine makes one: `engine/validation.py` re-issues the recorded request once
+and keeps what went out and what came back as the pair, recording that same execution as
+replay 1. One extra request per finding, not two.
+
+Three rules come with it. A method outside GET and HEAD is never re-issued on its own: it
+records `replay_mode: manual` and waits for confirmation, so the re-issue path cannot
+become the way a destructive request goes out twice. A request rebuilt from method, URL
+and headers carries `synthetic: true` on the pair, because a reconstruction passed off as
+the wire is the same failure as a summary passed off as a response. And a finding the
+re-issue does not confirm still carries the exchange, with state `unverified`: "we have
+it and it no longer shows the thing" is a different fact from "we have nothing".
+
+`docs/DEPLOY.md` records the manual deploy route for when the Git integration is not
+delivering, including what it needs and what it does not fix.
+
 ### A finding now carries the exchange that produced it
 `12edc87` - every tool payload builds a proof pair before the container splits it, from
 the request and the response the tool wrote as evidence. Only real wire is accepted: a

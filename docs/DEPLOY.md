@@ -1,0 +1,71 @@
+# Deploying by hand, when the Git integration is not delivering
+
+The project is `pct-nsm`, team `nours-projects-05cd1450`, production at
+`https://pct-nsm.vercel.app/`. Normally a push to `main` deploys. This page is the
+route that does **not** depend on the GitHub app, for when it is not delivering.
+
+Nothing here has been run. The token it needs does not exist in the vault.
+
+## How to tell whether a deploy happened
+
+Read the live site, not the dashboard:
+
+```
+curl -s https://pct-nsm.vercel.app/ | grep -oE 'v=[a-f0-9]{12}' | head -1
+```
+
+That value is `static_version()` (`app.py`), which returns
+`VERCEL_GIT_COMMIT_SHA[:12]` when the host provides one. It is set at build time from
+the commit being built, so it identifies the running build and cannot drift like a
+static file. Compare it with the first 12 characters of the commit you expect.
+
+## The CLI path
+
+Runs from the workspace box, in a checkout at the commit to deploy. Node is available
+there; `vercel` is not installed and nothing in the vault covers it.
+
+```
+cd /downloads/curated-arsenal
+git fetch origin main && git checkout -B deploy-main origin/main
+git rev-parse --short=12 HEAD          # this is the token the site should serve after
+
+npx vercel@latest pull --yes --environment=production   # writes .vercel/project.json
+npx vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+```
+
+What each step needs:
+
+| step | needs |
+| --- | --- |
+| `vercel pull` | the token, and the project linked (`--yes` links by the team and project name in `.vercel/`) |
+| `vercel deploy --prod` | the same token; it uploads the working tree, not a git ref, so the checkout must already be at the commit |
+
+Token scope: a Vercel **access token** created at
+`https://vercel.com/account/tokens`, scoped to the `nours-projects-05cd1450` team,
+with deploy rights on `pct-nsm`. A personal token with access to that team is enough;
+no team-wide "owner" scope is needed and none should be asked for.
+
+Credential: **not in the vault today.** The two Vercel entries there are runtime
+environment variables for the app (`ARSENAL_SESSION_KEY`, `curated-arsenal admin
+secret`), not deploy credentials. A token has to be created and stored as a new login
+before this path can be used.
+
+## What this path does not do
+
+- It does not fix the integration. The next push still would not deploy.
+- It deploys the working tree, so an uncommitted file in the checkout goes out with
+  it. Check `git status --short` is empty first, and that `HEAD` is the commit whose
+  token you expect.
+- It does not touch project settings, and it creates no deploy hook.
+
+## The routes that were tried and did not work
+
+- **Deployments -> "..." -> Create Deployment**: the dialog accepts a branch, commit
+  or URL, but its only submit button is "Create Preview Deployment". It makes a
+  preview, not a production deployment, so it was cancelled rather than used.
+- **Per-row "Deployment Actions"**: the menu did not open on this browser in several
+  attempts; the click lands on an element the page reports as obscured.
+- **Disconnect / reconnect on Settings -> Git**: the Disconnect button accepts the
+  click and opens no confirmation, which is a flow gated behind a fresh
+  authentication. Not forced: disconnecting is the destructive half, and the
+  reconnect half is the control that was not working.

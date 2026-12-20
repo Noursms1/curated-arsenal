@@ -29,7 +29,7 @@ import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from engine import program_rules
+from engine import container, program_rules
 from engine.findings import report_block, report_fields, sort_findings
 
 VALIDATED = "validated"
@@ -42,8 +42,14 @@ TARGET_REFUSED = "target_refused"
 PROGRAM_PROHIBITS = "program_prohibits"
 CLASS_NOT_CONFIRMABLE = "class_not_confirmable"
 CAP_REACHED = "cap_reached"
+MANUAL_REPLAY = "manual_replay"
 
-REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, CLASS_NOT_CONFIRMABLE, CAP_REACHED)
+REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, CLASS_NOT_CONFIRMABLE,
+           CAP_REACHED, MANUAL_REPLAY)
+
+# A re-issue is a second send of the same request, so it obeys the same method rule as
+# a replay: a read-only method goes on its own, anything else waits for a person.
+READ_ONLY_METHODS = ("GET", "HEAD")
 
 # A finding whose tool records no request at all, and whose whole claim is about
 # the one response to a GET of the target it names: a missing header, a cookie
@@ -336,11 +342,54 @@ def _default_send(request: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _pair_for(finding: Dict[str, Any], proof: Dict[str, Any],
+              request: Dict[str, Any], response: Dict[str, Any],
+              state: str) -> Dict[str, Any]:
+    """The pair a re-issued finding carries, and its first replay.
+
+    The bytes are the ones the re-issue actually used. When the request had to be
+    rebuilt from method, URL and headers because the tool recorded no bytes, the
+    pair says so: a reconstruction passed off as the wire is the same failure as a
+    summary passed off as a response.
+
+    The re-issue is replay 1 when the assertion can be read from it. It is the same
+    execution that produced the pair, and it is recorded as a replay rather than
+    assumed to match: `attach_replay` decides, and it does not call a value it
+    cannot read a mismatch.
+    """
+    status = proof.get("status_code")
+    pair = container.new_pair(
+        str(finding.get("scan_id") or ""),
+        finding,
+        tool_id=str((finding.get("tool") or {}).get("id") or ""),
+        tool_version=str((finding.get("tool") or {}).get("version") or ""),
+        captured_at=str(finding.get("last_seen") or ""),
+        request_bytes=str(proof.get("request_bytes") or "").encode("utf-8"),
+        response_bytes=str(proof.get("response_bytes") or "").encode("utf-8"),
+        response_status=status,
+        assertion_field="status_code",
+    )
+    pair["source"] = "validation_reissue"
+    # A label like "GET https://app/" is a reconstruction, not the wire: the tool
+    # never kept the bytes. Only a real request line counts as recorded.
+    recorded = str(request.get("recorded") or "").strip()
+    pair["request"]["synthetic"] = not container.looks_like_request_line(
+        {"excerpt": recorded})
+    pair["assertion"]["observed"] = status
+    pair["assertion"]["kind"] = str(finding.get("finding_kind") or "").strip() or None
+    if state == VALIDATED and status is not None:
+        pair = container.attach_replay(
+            pair, {"status": status, "status_code": status})
+    return pair
+
+
 def _apply(finding: Dict[str, Any], state: str, *, reason: Optional[str] = None,
            detail: str = "", request: Optional[Dict[str, Any]] = None,
-           response: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+           response: Optional[Dict[str, Any]] = None,
+           replay_mode: str = "auto") -> Dict[str, Any]:
     """Attach the validation state, the evidence and the rebuilt report block."""
     result = dict(finding)
+    result["replay_mode"] = replay_mode
     result["validation"] = {
         "state": state,
         "reason": reason,
@@ -360,10 +409,16 @@ def _apply(finding: Dict[str, Any], state: str, *, reason: Optional[str] = None,
     elif state == NOT_VALIDATED and response:
         evidence.append({"kind": "response", "label": "validation response",
                          "excerpt": str(response.get("excerpt") or "")[:1500]})
-    if state == VALIDATED and request and response:
-        # The proof pair: what was sent and what came back, byte for byte, kept on
-        # the finding so a report carries the evidence rather than a claim about it.
-        result["proof"] = proof_pair(request, response)
+    if request and response:
+        # The proof pair: what was sent and what came back, kept on the finding so a
+        # report carries the evidence rather than a claim about it. Built for a
+        # finding that did not survive the re-issue too - "we have the exchange and
+        # it no longer shows the thing" is a different state from "we have nothing".
+        proof = proof_pair(request, response)
+        result["proof"] = proof
+        result["pair"] = _pair_for(result, proof, request, response, state)
+        result["pair_id"] = result["pair"]["pair_id"]
+        result["request_ref"] = result["pair_id"]
     result["evidence"] = evidence
     result["report"] = report_fields(result)
     result["report_block"] = report_block(result)
@@ -427,6 +482,18 @@ def validate_findings(
         if request is None:
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=NO_REQUEST,
                                   detail="Its evidence holds no exact request to re-issue."))
+            could_not += 1
+            continue
+        method = str(request.get("method") or "GET").strip().upper()
+        if method not in READ_ONLY_METHODS:
+            # Not sent. A re-issue that repeats a write is not a verification, and
+            # it would also spend the program's rate limit on the destructive half
+            # of a batch. It waits for explicit confirmation.
+            results.append(_apply(finding, COULD_NOT_VALIDATE, reason=MANUAL_REPLAY,
+                                  detail=("A %s is not re-issued automatically; it records "
+                                          "replay_mode: manual and waits for confirmation."
+                                          % method),
+                                  request=request, replay_mode="manual"))
             could_not += 1
             continue
         if used >= max_requests:
