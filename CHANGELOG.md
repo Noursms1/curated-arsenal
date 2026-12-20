@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### chain: 1 of 8 green, and two tools do not detect what they are named after
+`PENDING` - `docs/TOOL-MATRIX.md`, `tests/test_contract_scanner_controls.py`,
+`tests/fixtures/solidity/`. `wallet_address_validator` is proven three ways: a correct EIP-55 checksum,
+the same address with one letter re-cased, and a non-address that is refused. The two static analysers
+are **broken**: on a canonical reentrant contract - a state write after an external call, both files
+carrying an access modifier - `smart_contract_scanner` reports no findings at all, and it reported only
+the missing modifier when there was one to miss; `integer_overflow_v62` reports nothing for unchecked
+arithmetic in a 0.7 contract while noting the 0.8 file's checked arithmetic. Both gaps are recorded as
+expected failures in the suite rather than left in prose. The other five chain tools need a JSON-RPC or
+Etherscan endpoint and are not yet measured.
+
 ### cloud: 1 of 3 green, two blocked on accounts we do not have
 `PENDING` - `docs/TOOL-MATRIX.md`. `cloud_assets_v66` is proven against public data with no account:
 a real public bucket name answers anonymously and a name that matches nothing does not, and the

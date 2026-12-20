@@ -17,7 +17,7 @@ before it runs rather than finding out in production.
 
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
-| chain | 8 | 0 | 0 | 0 |
+| chain | 8 | 1 | 1 | 4 |
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 0 | 0 | 0 |
 | network | 6 | 6 | 6 | 6 |
@@ -51,11 +51,11 @@ before it runs rather than finding out in production.
 | `erc20_allowance_checker` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network a | **unmeasured** |
 | `erc20_allowance_reader` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance through eth_call; refuses loopback and plain-http RPC endpoints. | **unmeasured** |
 | `gas_price_analyzer` | chain | none | no control yet | not read yet | Reports current gas prices from a public gas API. It needs network access. Verified: stops | **unmeasured** |
-| `integer_overflow_v62` | chain | none | no control yet | not read yet | Scans Solidity source for unchecked arithmetic. It needs an API key and needs network acce | **unmeasured** |
+| `integer_overflow_v62` | chain | unchecked arithmetic in a 0.7 contract against the same code under 0.8 | **0 findings on both**; the 0.8 file notes checked arithmetic lowers severity | read: it reads the pragma and reports nothing on the vulnerable pattern. `tests/test_contract_scanner_controls.py` marks the missing detection as an expected failure so it stays visible | **broken** |
 | `is_contract_checker` | chain | none | no control yet | not read yet | Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. V | **unmeasured** |
-| `smart_contract_scanner_reentrancy_intege` | chain | none | no control yet | not read yet | Scans Solidity source for reentrancy and missing access control. It needs network access. | **unmeasured** |
+| `smart_contract_scanner_reentrancy_intege` | chain | a canonical reentrant contract (state written after an external call) against its fixed form, both with an access modifier | **no findings on either**; without the modifier it reports only the missing modifier | read: the reentrancy half of its name is unproven and appears absent. Expected failure recorded in `tests/test_contract_scanner_controls.py` | **broken** |
 | `wallet_activity_tracker_transactions_tok` | chain | none | no control yet | not read yet | Lists a wallet's transactions and token transfers through Etherscan. It needs an API key a | **unmeasured** |
-| `wallet_address_validator` | chain | none | no control yet | not read yet | Validates an EVM address, including a real keccak256 EIP-55 checksum. It runs offline. Ver | **unmeasured** |
+| `wallet_address_validator` | chain | a correct EIP-55 checksum, the same address with one letter re-cased, and a non-address | "checksum matches" / "checksum does not match" / `not_checked` | read: three-way, offline, and the checksum is computed rather than pattern-matched | **green** |
 | `azure_blob_v100` | cloud | none - needs an Azure account or SAS token | `not_checked`: "SAS token required when using account URL" | read: the refusal is correct and names the reason, but a positive control needs a container we own, which means an Azure account | **cannot_determine** |
 | `cloud_assets_v66` | cloud | a real public bucket name (`noaa-goes16`) and a name that matches nothing | 1 of 6 candidates answered anonymously vs none answered | read: two-sided against public data, no account needed. The three candidates it could not ask are counted separately rather than folded into the silence | **green** |
 | `s3_buckets_v84` | cloud | none - needs AWS credentials | `not_checked`: "Unable to locate credentials" | read: honest refusal, but a positive control needs an AWS account, which is the user's account and money | **cannot_determine** |
