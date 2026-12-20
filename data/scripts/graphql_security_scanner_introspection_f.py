@@ -102,10 +102,23 @@ def _fetch(req: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _answer_json(answer: Dict[str, Any]) -> Dict[str, Any]:
-    """The answer as send_graphql returns it: the JSON document, or the error."""
+    """The answer as send_graphql returns it: the JSON document, or the error.
+
+    A target that is not a GraphQL endpoint answers with HTML, a redirect body or
+    nothing at all. That used to escape as a JSONDecodeError and kill the process,
+    which reaches the caller as a tool that crashed rather than as a check that
+    could not run. It now arrives as an error the scan can report as not_checked.
+    """
     if answer.get("error"):
         return {"error": answer["error"]}
-    return json.loads(answer.get("body") or "")
+    body = answer.get("body") or ""
+    try:
+        parsed = json.loads(body)
+    except (ValueError, TypeError):
+        return {"error": "the response was not JSON"}
+    if not isinstance(parsed, dict):
+        return {"error": "the response was not a JSON object"}
+    return parsed
 
 
 def send_graphql(url: str, query: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
