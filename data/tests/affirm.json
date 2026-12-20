@@ -49,6 +49,10 @@
     {
       "state": "TESTED",
       "note": "three-answer table: owner sees the marker, second account refused, anonymous refused - clean negative"
+    },
+    {
+      "state": "TESTED",
+      "note": "second pass attempted on a loan object: not reachable without a merchant checkout; card class remains the tested one"
     }
   ],
   "execution": {
@@ -74,5 +78,12 @@
     "claim": "clean negative: the second account and an anonymous request are both refused; no cross-account read of the marker",
     "requests_made": 24,
     "notes": "sandbox only - the checkout states 'This checkout does not create real loans'. No real credit inquiry, no customer data, no captcha encountered, no SSN typed (the flow never asked for one at signup)."
+  },
+  "second_pass": {
+    "attempted_at": "2026-12-20T10:23:40+02:00",
+    "object_class": "a loan rather than a one-time card",
+    "outcome": "not reached",
+    "what_happened": "/u/loans on account A still says 'Haven't paid with Affirm yet?' - the one-time card created in the first pass was never charged, so no loan exists. Creating one needs a completed merchant checkout: a store, a cart, and an Affirm plan at the point of sale. The sandbox shop page in this session exposes no purchasable storefront (the store search returns only 'Can't find your store?', which is what produced the Amazon one-time card), and the gift-guide page links out to merchants rather than into a sandbox checkout.",
+    "state_note": "the card class was tested and answered clean; the loan class was not reached, and that is recorded rather than inferred from the card result. A loan is still the better object - it carries the applicant's data, the payment schedule and a payment method - so it stays on the list for a pass that starts from a merchant checkout rather than from the account pages."
   }
 }
