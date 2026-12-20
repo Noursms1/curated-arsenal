@@ -9,6 +9,12 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### One visible line per run
+`PENDING` - `engine/runtrace.py`, `tests/test_runtrace.py`. Every run writes one line in the same
+shape - timestamp, target, program, source, then the count of questions by verdict - so a deployment
+can show movement without anyone opening a log. Counts and identifiers only: no header, body or
+credential value reaches the line, and the evidence stays in the case file where it was measured.
+
 ### Secrets: shape, score, and a redacted value
 `PENDING` - `engine/secrets.py`, `docs/SECRETS.md`, `tests/test_secrets_extraction.py`. Known provider
 shapes plus Shannon entropy for what has none, with a value filter so a variable named "token" assigned
