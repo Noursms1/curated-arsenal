@@ -90,8 +90,10 @@ def _lower(text: Any) -> str:
 
 def kind_of(finding: Dict[str, Any]) -> str:
     """The finding's kind, from the field or from the front of its fingerprint."""
-    kind = _lower(finding.get("kind")).strip()
-    if kind:
+    # The class, not the container kind: a finding's container kind is always
+    # "finding" now, and reading it here would make every class look the same.
+    kind = _lower(finding.get("finding_kind") or finding.get("kind")).strip()
+    if kind and kind != "finding":
         return kind
     parts = str(finding.get("fingerprint") or "").split(":")
     return _lower(parts[0]) if parts and parts[0] else ""
@@ -105,7 +107,7 @@ def mode_of(finding: Dict[str, Any]) -> str:
     """
     haystack = " ".join([
         _lower(finding.get("title")), _lower(finding.get("checked")),
-        _lower(finding.get("kind")),
+        _lower(finding.get("finding_kind") or finding.get("kind")),
     ])
     return "absent" if any(word in haystack for word in _ABSENT_WORDS) else "present"
 

@@ -371,5 +371,6 @@ def test_one_callback_is_one_finding_even_when_the_tool_reports_it_too(monkeypat
     with app_module.app.app_context():
         payload = app_module._tool_payload({"id": "ssrf_v7"}, result, target="example.test")
     assert len(payload["findings"]) == 1
-    assert payload["findings"][0]["kind"] == "blind_ssrf"
+    assert payload["findings"][0]["kind"] == "finding"
+    assert payload["findings"][0]["finding_kind"] == "blind_ssrf"
     assert any(item["kind"] == "callback" for item in payload["findings"][0]["evidence"])

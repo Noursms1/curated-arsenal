@@ -238,7 +238,13 @@ def make_finding(*, title: str, target: str, asset: Optional[Dict[str, Any]] = N
     finding = {
         "id": finding_id(fp),
         "fingerprint": fp,
-        "kind": str(kind or title).strip().lower().replace(" ", "_"),
+        # Two different things share the word "kind" here. The container kind says
+        # what a row is - a finding, a not-result, a diagnostic - and the class says
+        # what the finding is about. Both are kept, under names that cannot be
+        # confused: `kind` belongs to the container, `finding_kind` to the finding,
+        # and the fingerprint is built from the class.
+        "kind": "finding",
+        "finding_kind": str(kind or title).strip().lower().replace(" ", "_"),
         "title": str(title).strip(),
         "severity": normalise_severity(severity),
         "confidence": normalise_confidence(confidence),
@@ -429,7 +435,7 @@ def adopt(entry: Dict[str, Any], tool: Dict[str, Any], target: str,
     """
     finding = dict(entry)
     fp = finding.get("fingerprint") or fingerprint(
-        finding.get("kind") or finding.get("title") or "finding",
+        finding.get("finding_kind") or finding.get("kind") or finding.get("title") or "finding",
         finding.get("target") or target,
         finding.get("detail") or "",
     )

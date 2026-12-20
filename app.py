@@ -30,7 +30,7 @@ from flask import Flask, abort, current_app, render_template, request, send_from
 
 from engine import (audit, contract, failures, findings as findings_model, history,
                     pipeline, program_profiles, program_rules, recon, runner,
-                    scan_planner, sessions, validation)
+                    scan_planner, sessions, validation, container)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -569,6 +569,15 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         "missing_dependency": result.get("missing_dependency"),
         "duration_ms": result.get("duration_ms", 0),
     }
+    # The container's rules are applied once, here, where every payload passes:
+    # the kind is normalised at the boundary and the rows that cannot be
+    # promoted are kept as labelled diagnostics. Both destinations downstream -
+    # the response and the run record - read the same split, so a row cannot be
+    # filtered in one and kept in the other.
+    parts = container.split(payload.get("findings"))
+    payload["findings"] = parts["findings"]
+    if parts["diagnostics"]:
+        payload["diagnostics"] = parts["diagnostics"]
     if result.get("stdout_truncated"):
         payload["stdout_truncated"] = True
     if result.get("stderr_truncated"):

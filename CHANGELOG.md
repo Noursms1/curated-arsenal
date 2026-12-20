@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The container is wired into the run path, once
+`PENDING` - every tool payload now passes through `container.split()` in `_tool_payload`,
+so the kind is normalised at the boundary and the rows that cannot be promoted are kept as
+labelled diagnostics. Both destinations - the response the panel renders and the run
+record - read that one split, so a row cannot be filtered in one and kept in the other.
+
+The adapter sets the container kind in the same change: `make_finding` now emits
+`kind: "finding"` and keeps the finding's class in `finding_kind`, and the fingerprint,
+the validation reader and the dedupe all read the class from there. Two different things
+had shared the word "kind" - the container's answer to "what is this row" and the
+finding's answer to "what is it about" - and without the split the boundary would have
+overwritten one with the other and zeroed the pipeline the way the earlier adapter did.
+
 ### The findings container: a kind on every row, and a pair that can be replayed
 `492a926` - `engine/container.py` holds the one definition of what a row is. Every row
 carries a `kind` - `finding`, `not_result`, `no_target`, `diagnostic` - normalised at the
