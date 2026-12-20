@@ -895,3 +895,42 @@ No three-answer table exists for any of the four because no live request was mad
 every one of them stopped before the first request, at a maintenance page, an
 undelivered email, a captcha, or a missing web surface. Cloudflare stayed stopped as
 instructed - the profile carries his Cloudflare session.
+
+### 2026-12-20 - four door states recorded, and the first source scan
+
+The four doors now carry the owner's decisions as states, not as pending questions:
+
+| door | state | what it means |
+| --- | --- | --- |
+| superhuman | `BLOCKED_EMAIL_ALIAS_UNAVAILABLE` | no alternative address, no magic-link workaround; reopens only when he has confirmed the alias is configured on his HackerOne account |
+| cloudflare | `BLOCKED_PERSONAL_SESSION` | the personal session is separated from the test profile; his account is not used for automated testing and no substitute session is created without an authorised means |
+| creditkarma | `WAITING_FOR_POLICY_VERIFICATION` | the accounts are not claimed and the test is not run; the policy names horizontal privilege escalation as a Critical class and provides two accounts with the full consumer feature set, and says to interact only with accounts you own, but contains no sentence permitting the two provided accounts to be pointed at each other - so the earlier conditional approval does not cover it |
+| gitlab | three stages | (1) scan and pattern analysis, leads with route evidence; (2) prove the problem exists in the code the policy covers; (3) demonstrate an acceptable security impact. Stage one cannot borrow credibility from stage three. |
+
+**First scan, `gitlab-org/gitlab` at `c7e35d2c1492cab3c925e55cfae5e295f6193fc2`
+(2026-12-20 06:57:30 UTC), 983 controller files, 1918 actions.** One lead.
+
+The first run of the check returned **zero** leads, and that zero was the marker's
+blindness rather than a clean tree: the marker knew `params[:id]`, while this codebase
+writes `params.permit(:id)[:id]` and `permitted_params[:id]`. A grep found 85
+`params[:id]` occurrences in the same tree that the marker could not see, and the
+permitted forms besides. The marker now covers `params[...]`, `params.permit(...)[...]`,
+`permitted_params[...]`, `params.fetch(...)` and the `||=` assignment form, and a
+sensitivity test asserts it fires on each - a marker that cannot fire on the real
+idiom produces a silence that means nothing.
+
+The one lead: `app/controllers/admin/topics/avatars_controller.rb`, action `destroy`,
+`@topic = Projects::Topic.find(params.permit(:topic_id)[:topic_id])`.
+
+- **Route:** yes - `config/routes/instance_admin.rb:92`,
+  `resource :avatar, controller: 'topics/avatars', only: [:destroy]`, nested inside the
+  instance-admin namespace.
+- **Authorization:** present, in the parent controller. `Admin::ApplicationController`
+  includes `EnforcesAdminAuthentication` and `EnforcesStepUpAuthentication`. The action
+  is admin-only, so a second account without admin cannot reach it.
+- **Verdict:** not a finding. It is the recorded blind spot demonstrating itself: a
+  static check cannot see authorization that lives in a parent controller's includes,
+  which is exactly why the class library calls every record a lead by construction.
+
+So stage one's honest output is: 983 files, 1918 actions, 1 lead, 1 route, 1 closed by
+the parent controller, 0 findings.

@@ -85,3 +85,21 @@ def test_the_module_makes_no_network_requests(tmp_path):
         assert banned not in src, banned
     out = sr.scan(str(tmp_path))
     assert out["requests"] == 0 and out["leads"] == []
+
+
+def test_marker_sensitivity_real_idioms_fire(tmp_path):
+    """The marker must fire on the forms this codebase writes, not just the textbook one.
+
+    The first version knew only `params[:id]` and reported zero leads over 983
+    controller files while 85 `params[:id]` occurrences sat in the same tree. A marker
+    that cannot fire on the real idiom produces a silence that means nothing.
+    """
+    for body, model in (
+        ("@topic = Projects::Topic.find(params.permit(:topic_id)[:topic_id])", "Projects::Topic"),
+        ("@snippet ||= PersonalSnippet.find_by(id: permitted_params[:snippet_id])", "PersonalSnippet"),
+        ("@email = Email.find(params.fetch(:id))", "Email"),
+    ):
+        path = write(tmp_path, "app/controllers/x_controller.rb", PARENT_ONLY % body)
+        leads = sr.scan_file(path)
+        assert len(leads) == 1, body
+        assert leads[0]["model"] == model

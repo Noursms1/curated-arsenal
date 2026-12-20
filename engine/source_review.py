@@ -36,14 +36,25 @@ REQUESTS = 0
 # finder with `params[...]` as the id. An association receiver (`@project.issues`)
 # or a policy scope cannot match, because the receiver there does not start with a
 # capital letter.
+# The id expression has to cover the forms this codebase actually writes, not the
+# form a textbook writes. GitLab controllers overwhelmingly use
+# `params.permit(:id)[:id]` and `permitted_params[:id]`, and the first version of
+# this marker knew only `params[:id]`: it reported zero leads over 983 controller
+# files, and a direct grep showed 85 `params[:id]` occurrences plus the permitted
+# forms, so the zero was the marker's blindness and not a clean tree. That is the
+# sensitivity control's whole purpose.
+ID_EXPR = (
+    r"(?:params(?:\.permit\([^)]*\))?|permitted_params)\s*"
+    r"(?:\[[^\]]+\]|\.fetch\([^)]*\))"
+)
+
 DANGEROUS = re.compile(
     r"""^\s*
-        (?:(?P<assign>@[a-z_][a-z0-9_]*)\s*=\s*)?
+        (?:(?P<assign>@[a-z_][a-z0-9_]*)\s*(?:=|\|\|=)\s*)?
         (?P<model>[A-Z][A-Za-z0-9_:]*)\s*\.\s*
         (?P<finder>find|find_by|find_by!|where)\s*\(\s*
         (?:id:\s*)?
-        params\[
-    """,
+    """ + ID_EXPR,
     re.VERBOSE,
 )
 

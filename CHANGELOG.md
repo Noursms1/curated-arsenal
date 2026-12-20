@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### First source scan: the marker was blind, then it found one lead and closed it
+`PENDING` - the nested-resource check first reported zero leads over 983 GitLab
+controller files. That zero was wrong: the marker knew `params[:id]` while the
+codebase writes `params.permit(:id)[:id]` and `permitted_params[:id]`, and a grep found
+85 occurrences the marker could not see. The marker now covers the real forms and a
+sensitivity test proves it fires on each. Rescanned: 1918 actions, 1 lead,
+`admin/topics/avatars_controller.rb#destroy`, which has a route
+(`config/routes/instance_admin.rb:92`) and is closed by
+`Admin::ApplicationController`'s admin and step-up enforcement. 0 findings. The four
+door states (superhuman `BLOCKED_EMAIL_ALIAS_UNAVAILABLE`, cloudflare
+`BLOCKED_PERSONAL_SESSION`, creditkarma `WAITING_FOR_POLICY_VERIFICATION`, gitlab three
+stages) are recorded in `docs/RUN_HISTORY.md`.
+
 ### Source review: one pattern, four controls, and no result until a route is matched
 `e7c4999` - `engine/source_review.py` finds the nested-resource authorization gap: a
 global model finder such as `Issue.find(params[:id])` in a child action whose only
