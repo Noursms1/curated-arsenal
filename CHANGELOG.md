@@ -9,6 +9,20 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### One live table for every tool, grouped by family
+`6555079` - `docs/TOOL-MATRIX.md`. Every live tool is assigned to a family and carries one row:
+its control, what that control measured, the role it is meant to play and its status. A control
+is built per family rather than per tool, because there are 19 families and 72 tools, and every
+tool in a family runs against the same control.
+
+Today's counts: **6 green** (fires and proves it with a wire pair), **4 fire without a pair**,
+**1 broken** (cannot run at all), **61 unmeasured**. The table is the thing to open rather than
+a report: it says, per tool, whether anything has ever seen it work.
+
+Also in this pass, `tests/test_offline_tool_controls.py`: five tools that had never been fired -
+password strength (two of them), hash identification, CIDR arithmetic and EVM address checksum -
+now run against inputs whose answers are known.
+
 ### SQL injection needs a difference bigger than the page's own noise
 `679b2e2` - `data/scripts/sql_injection_error_based_time_based_boo.py` and
 `engine/container.py`. The boolean test fired whenever a payload's page differed from the
