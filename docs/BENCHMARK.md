@@ -3,11 +3,11 @@
 | field | value |
 | --- | --- |
 | project | `curated-arsenal` |
-| commit | `ac1605c` |
+| commit | `ece785e` |
 | measured | 2026-12-21 |
 | dataset | `controls-v2` (the fixtures in `engine/controls.py`) |
 | positives | 16 |
-| negatives | 10 |
+| negatives | 13 |
 | two-sided tools | 13 |
 | one-sided tools | 5 |
 | tools with no fixture | 55 |
@@ -18,21 +18,21 @@
 | --- | --- | --- |
 | true positives | 16 | 16 positives |
 | false negatives | 0 | 16 positives |
-| true negatives | 9 | 10 negatives |
-| false positives | 1 | 10 negatives |
+| true negatives | 12 | 13 negatives |
+| false positives | 1 | 13 negatives |
 | test run failures | 1 | not a classification |
 | cannot_determine | 4 | not a classification |
 | precision | 0.941 | 17 |
 | recall | 1.000 | 16 |
-| false positive rate | 10.0% | 10 |
+| false positive rate | 7.7% | 13 |
 
-**Zero errors in 10 negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **28.0%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
+**Zero errors in 13 negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **21.5%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
 
 ## Per tool
 
 | tool | version | matrix status | sides | positive | negative | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `access_control` | 1.0.0 | green | 2 | cannot_determine | cannot_determine | positive: You are using a deprecated V1 endpoint, switch to Etherscan API V2 using https://docs.etherscan.io/v2-migration; negative: You are using a deprecated V1 endpoint, switch to Etherscan API V2 using https://docs.e |
+| `access_control` | 1.0.0 | green | 1 | cannot_determine | 0 of 1 silent | positive: You are using a deprecated V1 endpoint, switch to Etherscan API V2 using https://docs.etherscan.io/v2-migration; negative: You are using a deprecated V1 endpoint, switch to Etherscan API V2 using https://docs.e |
 | `advanced_domain_scanner_v2` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `advanced_scanner` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `android_manifest_audit` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -42,9 +42,9 @@
 | `bypass_403` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `cidr_subnet_calculator` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `cloud_assets_v66` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | 1.0.0 | green | 1 | true positive | - |  |
-| `cookie_security_analyzer` | 1.0.0 | green | 2 | true positive | true negative |  |
-| `cors_misconfig_probe` | 1.0.0 | green | 2 | true positive | true negative |  |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | 1.0.0 | green | 0 | true positive | - |  |
+| `cookie_security_analyzer` | 1.0.0 | green | 2 | true positive | 2 of 2 silent |  |
+| `cors_misconfig_probe` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
 | `crtsh` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `csrf_tester_token_presence_token_validat` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `dns_axfr_tester` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -55,12 +55,12 @@
 | `file_signature_verifier` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `gas_price_analyzer` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `github_secret_scanner_search_org_repos_f` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `gql_assessor` | 1.0.0 | green | 1 | true positive | - |  |
-| `graphql_security_scanner_introspection_f` | 1.0.0 | green | 2 | true positive | cannot_determine | negative: the introspection query returned no schema, so none of the checks could run |
+| `gql_assessor` | 1.0.0 | green | 0 | true positive | - |  |
+| `graphql_security_scanner_introspection_f` | 1.0.0 | green | 1 | true positive | 0 of 1 silent | negative: the introspection query returned no schema, so none of the checks could run |
 | `hardcoded_keys` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `http_methods_tester` | 1.0.0 | green | 2 | true positive | true negative |  |
-| `http_security_header_scanner` | 1.0.0 | green | 2 | true positive | true negative |  |
-| `idor_test` | 1.0.0 | green | 2 | true positive | cannot_determine | negative: no object ids could be enumerated |
+| `http_methods_tester` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
+| `http_security_header_scanner` | 1.0.0 | green | 2 | true positive | 2 of 2 silent |  |
+| `idor_test` | 1.0.0 | green | 1 | true positive | 0 of 1 silent | negative: no object ids could be enumerated |
 | `integer_overflow_v62` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `ios_app_plist_audit` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `ip_geolocation_lookup` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -73,9 +73,9 @@
 | `leak_monitor_v2` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `macro_extraction_v533` | 1.0.0 | cannot_determine | 0 | - | - | no fixture is declared for this tool |
 | `malware_analyzer` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `multi_decoder_v2` | 1.0.0 | green | 1 | true positive | - |  |
-| `oauth_2_0_misconfig_tester_redirect_uri` | 1.0.0 | green | 2 | true positive | true negative |  |
-| `open_redirect_advanced_30_bypass_payload` | 1.0.0 | green | 2 | true positive | true negative |  |
+| `multi_decoder_v2` | 1.0.0 | green | 0 | true positive | - |  |
+| `oauth_2_0_misconfig_tester_redirect_uri` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
+| `open_redirect_advanced_30_bypass_payload` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
 | `password_hash_identifier_hashcat_hash_mo` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `password_strength_analyzer` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `pe_file_analyzer_imports_exports_section` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -87,23 +87,23 @@
 | `snmp_community_tester` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `social_media_osint_username_enumeration` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `source_tree_audit` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `sql_injection_error_based_time_based_boo` | 1.0.0 | green | 2 | true positive | true negative |  |
-| `ssrf_fetch_probe` | 1.0.0 | green | 1 | true positive | - |  |
+| `sql_injection_error_based_time_based_boo` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
+| `ssrf_fetch_probe` | 1.0.0 | green | 0 | true positive | - |  |
 | `subdomain_archive_fetcher` | 1.0.0 | cannot_determine | 0 | - | - | no fixture is declared for this tool |
 | `subdomain_takeover_dangling_cname_s3_her` | 1.0.0 | cannot_determine | 0 | - | - | no fixture is declared for this tool |
 | `subenum1` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `target_secret_exposure` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `tcp_connect_scanner` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `tls_ssl_analyzer_cert_chain_cipher_suite` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `url_extractor` | 1.0.0 | green | 1 | test run failure | - | positive: the run raised ArgError: Path arguments must stay inside the tool sandbox directory. |
+| `url_extractor` | 1.0.0 | green | 0 | test run failure | - | positive: the run raised ArgError: Path arguments must stay inside the tool sandbox directory. |
 | `wallet_activity_tracker_transactions_tok` | 1.0.0 | unmeasured | 0 | - | - | no fixture is declared for this tool |
 | `wallet_address_validator` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `wayback_machine_url_extractor_js_files_f` | 1.0.0 | unmeasured | 0 | - | - | no fixture is declared for this tool |
 | `weak_crypto_detector_md5_sha1_des_usage` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `websecscanner` | 1.0.0 | green | 2 | true positive | true negative |  |
+| `websecscanner` | 1.0.0 | green | 2 | true positive | 2 of 2 silent |  |
 | `wprecon` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `xss_reflected` | 1.0.0 | green | 2 | true positive | false positive |  |
-| `xss_stored` | 1.0.0 | green | 2 | true positive | true negative |  |
+| `xss_reflected` | 1.0.0 | green | 1 | true positive | 0 of 1 silent |  |
+| `xss_stored` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
 | `yara_rule_tester_validate_rules_against` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 
 ## What is not measured, and why
@@ -115,7 +115,7 @@
 
 ## Previous run
 
-The report this one replaced recorded: | false positives | 6 | 13 negatives |. It was measured on a different commit and is not comparable row by row; the aggregate is what moves.
+The report this one replaced recorded: | false positives | 1 | 10 negatives |. It was measured on a different commit and is not comparable row by row; the aggregate is what moves.
 
 ## Reproduce
 

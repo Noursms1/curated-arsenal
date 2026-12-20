@@ -106,15 +106,15 @@ def measure(timeout=45):
     results = {}
     for tool_id, status in sorted(rows.items()):
         positive = controls.url_for(tool_id)
-        negative = controls.negative_for(tool_id)
+        negatives = controls.negatives_for(tool_id)
         if not positive:
             results[tool_id] = {"status": status, "version": ver.get(tool_id, "?"),
                                 "sides": 0, "state": ONE_SIDED,
                                 "reason": "no fixture is declared for this tool"}
             continue
         entry = {"status": status, "version": ver.get(tool_id, "?"),
-                 "positive": positive, "negative": negative,
-                 "sides": 2 if negative else 1}
+                 "positive": positive, "negatives": negatives,
+                 "sides": 2 if negatives else 1}
         pos = run_one(tool_id, positive, timeout)
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
@@ -122,14 +122,19 @@ def measure(timeout=45):
         else:
             entry["positive_state"] = pos["state"]
             entry["positive_reason"] = pos.get("reason")
-        if negative:
+        # Every negative is a sample: two twins are two chances to be wrong, and a
+        # rate needs samples rather than a verdict per tool.
+        entry["negative_states"] = []
+        for negative in negatives:
             neg = run_one(tool_id, negative, timeout)
             if neg["state"] == "reported":
-                entry["negative_state"] = FP if neg["fired"] else TN
-                entry["negative_findings"] = neg["findings"]
+                entry["negative_states"].append(FP if neg["fired"] else TN)
             else:
-                entry["negative_state"] = neg["state"]
-                entry["negative_reason"] = neg.get("reason")
+                entry["negative_states"].append(neg["state"])
+                entry.setdefault("negative_reason", neg.get("reason"))
+        if entry["negative_states"]:
+            fired = [state for state in entry["negative_states"] if state == FP]
+            entry["negative_state"] = fired[0] if fired else entry["negative_states"][0]
         results[tool_id] = entry
     return results
 
@@ -137,8 +142,10 @@ def measure(timeout=45):
 def summarise(results):
     counts = {key: 0 for key in (TP, FN, TN, FP, FAILED, CANNOT, ONE_SIDED)}
     for entry in results.values():
-        for side in ("positive_state", "negative_state"):
-            state = entry.get(side)
+        state = entry.get("positive_state")
+        if state in counts:
+            counts[state] += 1
+        for state in entry.get("negative_states") or ():
             if state in counts:
                 counts[state] += 1
     return counts
@@ -208,9 +215,12 @@ def write_report(results, path=REPORT):
             notes.append("positive: %s" % e["positive_reason"])
         if e.get("negative_reason"):
             notes.append("negative: %s" % e["negative_reason"])
+        negatives = e.get("negative_states") or []
+        negative_cell = ("%d of %d silent" % (negatives.count(TN), len(negatives))
+                         if negatives else "-")
         L.append("| `%s` | %s | %s | %d | %s | %s | %s |\n" % (
-            tool_id, e.get("version", "?"), e.get("status", "?"), e.get("sides", 0),
-            e.get("positive_state", "-"), e.get("negative_state", "-"),
+            tool_id, e.get("version", "?"), e.get("status", "?"), len(negatives),
+            e.get("positive_state", "-"), negative_cell,
             "; ".join(notes).replace("|", "/")[:220]))
     L.append("\n## What is not measured, and why\n\n")
     L.append("- **Precision and the false positive rate cover %d tools**, the ones with a negative "

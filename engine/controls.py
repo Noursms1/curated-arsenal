@@ -271,6 +271,10 @@ class _Handler(BaseHTTPRequestHandler):
             body = "<html><body>all security headers set</body></html>"
         elif parts.path == "/cookie-bare":
             body = "<html><body>a cookie with no flags</body></html>"
+        elif parts.path == "/headers-json":
+            body = '{"ok": true}'
+        elif parts.path == "/cookie-two":
+            body = "<html><body>two cookies, both flagged</body></html>"
         elif parts.path == "/cookie-ok":
             body = "<html><body>a cookie with every flag</body></html>"
         elif parts.path == "/sqli":
@@ -361,11 +365,12 @@ class _Handler(BaseHTTPRequestHandler):
         payload = body.encode("utf-8")
         self.send_response(status)
         content_type = ("application/json"
-                        if parts.path == "/graphql" or parts.path.startswith("/api/items")
+                        if parts.path in ("/graphql", "/headers-json")
+                        or parts.path.startswith("/api/items")
                         else "text/html; charset=utf-8")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
-        if parts.path == "/headers":
+        if parts.path in ("/headers", "/headers-json"):
             for name, header_value in (
                 ("Content-Security-Policy", "default-src 'self'"),
                 ("Strict-Transport-Security", "max-age=31536000"),
@@ -383,6 +388,9 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", "https://www.example.test")
         if parts.path == "/cookie-bare":
             self.send_header("Set-Cookie", "session=abc123; Path=/")
+        if parts.path == "/cookie-two":
+            self.send_header("Set-Cookie", "session=abc123; Path=/; Secure; HttpOnly; SameSite=Lax")
+            self.send_header("Set-Cookie", "theme=dark; Path=/; Secure; HttpOnly; SameSite=Strict")
         if parts.path == "/cookie-ok":
             self.send_header("Set-Cookie", "session=abc123; Path=/; Secure; HttpOnly; SameSite=Strict")
         self.end_headers()
@@ -587,9 +595,9 @@ def url_for(tool_id: str) -> Optional[str]:
 NEGATIVE_TWINS: Dict[str, str] = {
     "xss_reflected": "/clean?q=1",
     "xss_stored": "/stored-safe",
-    "http_security_header_scanner": "/headers",
-    "websecscanner": "/headers",
-    "cookie_security_analyzer": "/cookie-ok",
+    "http_security_header_scanner": ("/headers", "/headers-json"),
+    "websecscanner": ("/headers", "/headers-json"),
+    "cookie_security_analyzer": ("/cookie-ok", "/cookie-two"),
     "open_redirect_advanced_30_bypass_payload": "/redirect-safe?url=1",
     "cors_misconfig_probe": "/cors-safe",
     # No negative twin yet for the three below: the control server IS the positive
@@ -610,16 +618,28 @@ NEGATIVE_TWINS: Dict[str, str] = {
 }
 
 
-def negative_for(tool_id: str) -> Optional[str]:
-    """The control with the condition absent, or None when the tool has one side only."""
-    path = NEGATIVE_TWINS.get(tool_id)
-    if not path:
-        return None
+def negatives_for(tool_id: str) -> List[str]:
+    """Every control with the condition absent: one is a sample, several are a rate.
+
+    Each entry is a different way of being clean, not the same page twice: a
+    well-configured HTML page, the same headers on a JSON answer, two cookies that
+    are both flagged. A twin that repeats the first adds a row to the count and
+    nothing to what the count can support.
+    """
+    paths = NEGATIVE_TWINS.get(tool_id) or ()
+    if isinstance(paths, str):
+        paths = (paths,)
     base = url_for(tool_id)
-    if not base:
-        return None
+    if not base or not paths:
+        return []
     parts = urlsplit(base)
-    return "%s://%s%s" % (parts.scheme, parts.netloc, path)
+    return ["%s://%s%s" % (parts.scheme, parts.netloc, path) for path in paths]
+
+
+def negative_for(tool_id: str) -> Optional[str]:
+    """The first control with the condition absent, or None when the tool has one side only."""
+    targets = negatives_for(tool_id)
+    return targets[0] if targets else None
 
 
 def expected(tool_id: str) -> Optional[str]:
