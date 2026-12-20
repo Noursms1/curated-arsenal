@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The entry boundary has one definition, and a mapping bug stays visible
-`PENDING` - Stage 1 of `docs/PIPELINE-SPEC.md`. `engine/entry.py` decides what a row is
+`b71f681` - Stage 1 of `docs/PIPELINE-SPEC.md`. `engine/entry.py` decides what a row is
 and nothing else: a missing or unrecognised kind becomes `not_result`, a row that is not
 a dict becomes a `not_result` with its text kept as a summary, and a kind that was present
 but unrecognised is kept under `kind_original` before it is replaced. The container's own
