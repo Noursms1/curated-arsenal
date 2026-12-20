@@ -813,3 +813,21 @@ Two limits are written into the contracts rather than left to judgement:
   question, which is what one account can answer.
 - `ui` stays on cloud account and site objects; the policy puts local-network
   devices out of scope and the contract does not go near them.
+
+### 2026-12-20 - the batch approved, five contracts AUTHORIZED
+
+The user approved the batch in the ranked order, cited as
+`chatevent-01MA93NFEN0000000000000000`. Each of `omise`, `cloudflare`,
+`superhuman`, `ui` and `urbancompany` was moved POLICY_VERIFIED -> OWNER_APPROVAL
+-> AUTHORIZED through `engine.test_governance.advance`, not by editing the state
+field: the code refused nothing because every condition was met, which is the
+point of doing it that way.
+
+`creditkarma` keeps its approval but stays POLICY_VERIFIED: the batch covers the
+five, and execution there waits on the credential claim, which is the user's to
+make.
+
+Execution order: omise, cloudflare, superhuman, ui, urbancompany. Per test, both
+controls pass before the first live request; the stop conditions hold exactly as
+written; three request/response pairs stored with hashes; the marker is one only
+the owner could set.

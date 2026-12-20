@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The batch approved, five contracts AUTHORIZED, one waiting on the user
+`PENDING` - the user approved the batch in the ranked order. `omise`, `cloudflare`,
+`superhuman`, `ui` and `urbancompany` were advanced POLICY_VERIFIED ->
+OWNER_APPROVAL -> AUTHORIZED through the governance code with the approval cited;
+`creditkarma` keeps its approval and stays POLICY_VERIFIED until the credential
+claim, which is the user's to make.
+
 ### Two new gates, an invalidation rule, and five more contracts
 `2800460` - `engine/test_governance.py` carries POLICY_VERIFIED and OWNER_APPROVAL
 between the contract and AUTHORIZED, so a passing policy check is not permission to

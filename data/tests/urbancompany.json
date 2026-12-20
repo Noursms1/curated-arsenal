@@ -1,6 +1,6 @@
 {
   "program_id": "urbancompany",
-  "state": "TEST_CONTRACT_READY",
+  "state": "AUTHORIZED",
   "contract": {
     "program_id": "urbancompany",
     "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
@@ -50,6 +50,22 @@
     {
       "state": "TEST_CONTRACT_READY",
       "note": "ten fields written before any request"
+    },
+    {
+      "state": "OWNER_APPROVAL",
+      "note": "owner approved the batch"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "authorized for execution in the approved order"
     }
-  ]
+  ],
+  "owner_approval": {
+    "asked": true,
+    "approved": true,
+    "by": "user",
+    "at": "2026-12-20T08:54:00+02:00",
+    "citation": "chatevent-01MA93NFEN0000000000000000",
+    "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
+  }
 }
