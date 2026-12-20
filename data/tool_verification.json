@@ -1982,6 +1982,19 @@
    "stdin": "",
    "stdout_tail": "Report written to yara_report.json\n",
    "tool_id": "yara_rule_tester_validate_rules_against"
+  },
+  {
+   "argv": [
+    "--self-test"
+   ],
+   "duration_ms": 0,
+   "evidence": "self-test passed: planted served value found with a pair, clean tree silent, third-party bytes not claimed",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "Self-test passed",
+   "stdin": "",
+   "stdout_tail": "{\"status\": \"self-test\"}",
+   "tool_id": "target_secret_exposure"
   }
  ]
 }

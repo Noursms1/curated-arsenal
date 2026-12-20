@@ -68,7 +68,7 @@ GROUP_MAP = {
         "rest_api_fuzzer_endpoint_discovery_metho",
     ],
     "api_security": [
-        "api_key_leak", "api_key_leak_v5", "graphql_introspection",
+        "api_key_leak", "api_key_leak_v5", "target_secret_exposure", "graphql_introspection",
         "graphql_introspection_v92", "graphql_security_scanner_introspection_f",
         "gql_assessor", "jwt_analysis", "jwt_analysis_v58", "jwt_decoder",
         "jwt_forge", "jwt_tester", "oauth_2_0_misconfig_tester_redirect_uri",
@@ -153,7 +153,7 @@ DEPRECATIONS = {
         "wallet_validator", "eth_address_validator",
     ],
     "password_hash_identifier_hashcat_hash_mo": ["hash_identifier"],
-    "password_strength_analyzer": ["pwd_strength_analyzer"],
+    "password_strength_analyzer": ["pwd_strength_analyzer", "pwd_strength_analyzer1"],
     "cidr_subnet_calculator": ["cidr_subnet_calc"],
     "multi_decoder_v2": ["base64_payload_extractor"],
     # Added when the catalogue was verified: the older tool crashes on its own

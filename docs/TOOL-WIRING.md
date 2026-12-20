@@ -83,3 +83,36 @@ the pipeline has no way to ask for them.
    refuses what a target cannot answer.
 3. The duplicates go first: `password_strength_analyzer` and `pwd_strength_analyzer1` are two tools
    for one job and both are unwired, which makes the choice free rather than a trade.
+
+## After the wiring, same measurement
+
+Measured again on the same 72 rows after the work, with the same rule.
+
+| state | before | after |
+| --- | --- | --- |
+| wired | 45 | **68** |
+| green, unwired | 24 | **0** |
+| retired | 0 | **1** |
+| manual utility, by design | 0 | **1** |
+| still blocked, reason named | 3 | **2** |
+| total | 72 | 72 |
+
+- **Wired: 68.** `secrets` now names five tools instead of one and `target_secret_exposure` is the
+  first caller `engine/secrets.py` has ever had; `jwt_decoder`, `jwt_forge`, `dns_axfr_tester` and
+  `cidr_subnet_calculator` joined the capabilities they belong to; and five new capabilities reach the
+  families that had no route at all - `chain` (8 tools), `malware` (6), `password_hash` (2), `osint`
+  (1), `access_control` (1). Each states what it can ask and what it cannot: a chain capability on a
+  web target refuses with "a web target carries no chain endpoint", which is a named reason and not a
+  silent skip.
+- **Retired: 1.** `pwd_strength_analyzer1`, replaced by `password_strength_analyzer`. Both were
+  unwired, so the duplicate went for free rather than being wired twice.
+- **Manual utility: 1.** `multi_decoder_v2` decodes a value a person already holds and takes no
+  target. It is marked `is_manual` rather than retired: it has no scan role by design, which is a
+  different thing from a missing one.
+- **Still blocked: 2.** `email_breach` needs a breach-index key the run does not have;
+  `macro_extraction_v533` is deliberately unbuilt. Both keep their reason here and in the matrix
+  rather than disappearing from the count.
+
+A tool added to a capability list is not wired until the pipeline can build a check for it. The
+capability entries say what each tool takes, and `engine/pipeline.py` refuses a check it cannot fill,
+so a wired tool with no target still reports a named reason instead of running against nothing.

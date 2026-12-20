@@ -9,6 +9,24 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Wiring: 24 green and unreachable became 0, and `engine/secrets.py` got its first caller
+`PENDING` - `data/scripts/target_secret_exposure.py`, `engine/sources/whattotest.py`, `data/tools.json`,
+`docs/TOOL-WIRING.md`, `docs/TOOL-MATRIX.md`, `tests/test_target_secret_exposure.py`. Same measurement
+as the table before it: **wired 45 to 68, green and unwired 24 to 0, retired 1, manual by design 1,
+still blocked 2 (named)**, 72 rows either way. The new tool is the first consumer of
+`engine/secrets.py` and adds only what that module cannot do alone - **provenance**: a
+credential-shaped value is a finding only when the target itself served the bytes, and a value in a
+third-party script is reported apart with the reason. It reuses the engine's shapes, assignment rule,
+entropy and redaction (a test fails if a shape table reappears in the tool), redacts the value
+everywhere including its own self-test, records `surface` per finding, and never uses a discovered
+credential. `secrets` now names five tools instead of one; `jwt_decoder`, `jwt_forge`, `dns_axfr_tester`
+and `cidr_subnet_calculator` joined the capabilities they belong to; five new capabilities
+(`chain`, `malware`, `password_hash`, `osint`, `access_control`) each state what they can ask and what
+they cannot. `pwd_strength_analyzer1` retired in favour of `password_strength_analyzer` - both were
+unwired, so the duplicate went for free. `multi_decoder_v2` is marked manual rather than retired: it
+takes no target.
+
+
 ### 24 of 72 tools are green and nothing in the pipeline can reach them
 `PENDING` - `docs/TOOL-WIRING.md`. Measured from the code: the what-to-test map the plan is built
 from, the target-type planner and the surface planner. **40 tools are wired and green, 24 are green

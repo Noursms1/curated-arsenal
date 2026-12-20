@@ -44,7 +44,10 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "limit": "it lists names; it does not prove any of them is alive",
     },
     "dns": {
-        "ids": (("dns_records_enumerator_a_aaaa_mx_txt_ns", None), ("dns_records", None), ("dns_records_v3", None)),
+        "ids": (("dns_records_enumerator_a_aaaa_mx_txt_ns", None),
+                ("dns_axfr_tester", "it asks the nameserver to transfer the whole zone, which a "
+                 "record-by-record read cannot do"),
+                ("dns_records", None), ("dns_records_v3", None)),
         "why": "which network each host sits in, and which provider runs its zone",
         "can_say": "A, AAAA, CNAME, MX, TXT and NS records, with wildcard detection",
         "limit": "a record is a pointer, not a service: it says where to look next",
@@ -62,7 +65,9 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "limit": "an archived path may be gone; it is a lead, not a live route",
     },
     "asn": {
-        "ids": (("asn_ip_range_mapper_given_domain_find_al", None),),
+        "ids": (("asn_ip_range_mapper_given_domain_find_al", None),
+                ("cidr_subnet_calculator", "it says what a returned range actually covers - mask, "
+                 "broadcast, host count - which a prefix string does not")),
         "why": "the address ranges a program owns, which is what a CIDR scope entry actually covers",
         "can_say": "ASN, prefix and holder for each resolved address",
         "limit": "a shared CDN prefix is not the program's own network",
@@ -176,16 +181,95 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "limit": "it needs a flow it can reach; a login the program does not list is out of scope",
     },
     "jwt": {
-        "ids": (("jwt_tester", None),),
+        "ids": (("jwt_tester", None),
+                ("jwt_decoder", "it reads what a token claims without verifying it, which is how "
+                 "a claim the application trusts without checking gets noticed"),
+                ("jwt_forge", "it signs a token with a guessed secret, which turns a weak secret "
+                 "into a token the site accepts")),
         "why": "a token the site issues can be analysed, and a JWKS endpoint names how it is signed",
         "can_say": "weak signing, algorithm confusion, and what the JWKS endpoint publishes",
         "limit": "it needs a token from the target or a JWKS endpoint to discover; with neither it has nothing to analyse",
     },
     "secrets": {
-        "ids": (("hardcoded_keys", None),),
+        "ids": (("hardcoded_keys", None),
+                ("target_secret_exposure", "it tests provenance: a value counts only when the "
+                 "target itself served the bytes, so a key in a third-party script is reported "
+                 "apart instead of as the target's secret"),
+                ("api_key_leak_v5", "it reads a GitHub repository's history rather than a live "
+                 "response, which is where a key that was removed is still readable"),
+                ("github_secret_scanner_search_org_repos_f", "it sweeps every repository an "
+                 "organisation publishes, which one repository at a time does not"),
+                ("leak_monitor_v2", "it asks a public leak index whether an address appears in a "
+                 "breach, which no amount of reading the target's own bytes can answer")),
         "why": "a key committed into a served file is readable through the edge",
-        "can_say": "hardcoded key patterns in a URL, a file or a directory",
-        "limit": "a match is a candidate: a key-shaped string is not a working credential until it is used",
+        "can_say": "hardcoded key patterns in a URL, a file or a directory, and whether the bytes "
+                   "carrying them came from the target",
+        "limit": "a match is a candidate: a key-shaped string is not a working credential until it "
+                 "is used, and this family never uses one beyond an identity check",
+    },
+    "chain": {
+        "ids": (("is_contract_checker", None),
+                ("smart_contract_scanner_reentrancy_intege", "it reads the source for the "
+                 "reentrancy pattern rather than asking the chain whether code exists"),
+                ("integer_overflow_v62", "it compares the same arithmetic under 0.7 and 0.8, "
+                 "which is a compiler-version question rather than a chain question"),
+                ("erc20_allowance_reader", "it reads an allowance a token holder granted, which "
+                 "the source alone cannot show"),
+                ("erc20_allowance_checker", "it asks the same question and names an unlimited "
+                 "approval, which the reader reports as a number"),
+                ("wallet_address_validator", "it checks the address itself, offline, before any "
+                 "of the above has something to ask"),
+                ("gas_price_analyzer", "it reads the oracle, which is the only live figure here"),
+                ("wallet_activity_tracker_transactions_tok", "it lists a wallet's transfers "
+                 "through an indexer, which needs a key")),
+        "why": "a contract's behaviour is public, so what it does with other people's money can be "
+               "read without an account",
+        "can_say": "whether an address holds code, what the source does with balances, and what a "
+                   "wallet or an allowance actually did on chain",
+        "limit": "a web target carries no chain endpoint: this capability needs an RPC URL or a "
+                 "contract address the run supplies, and refuses with that reason when it has none",
+    },
+    "malware": {
+        "ids": (("malware_analyzer", None),
+                ("yara_rule_tester_validate_rules_against", "it proves a rule fires on the sample "
+                 "it was written for, which a score alone does not"),
+                ("pe_file_analyzer_imports_exports_section", "it reads the PE headers, imports and "
+                 "sections, which a family name cannot show"),
+                ("file_signature_verifier", "it checks the signature the sample carries, which is "
+                 "an authenticity claim rather than a behaviour")),
+        "why": "a program a target distributes is a surface, and the store entry is not the binary",
+        "can_say": "what a sample is, what it imports, whether its signature holds, and whether a "
+                   "rule fires on it. The APK and IPA audits are routed by asset type instead "
+                   "(engine/scan_planner.py), because they can name the artefact they need",
+        "limit": "a web target carries no binary: this capability needs a sample or an installer "
+                 "the run supplies, and the triage is static - it never runs the sample",
+    },
+    "password_hash": {
+        "ids": (("password_hash_identifier_hashcat_hash_mo", None),
+                ("password_strength_analyzer", "it measures a password's strength rather than "
+                 "identifying a hash, which is the other half of the same question")),
+        "why": "a hash or a password policy that is visible is a fact about how the site stores "
+               "what it is given",
+        "can_say": "which algorithm a hash is, and how strong a password is",
+        "limit": "offline and arithmetic only: it says nothing about the target unless the target "
+                 "hands it a hash, and a hash on a page is not a break",
+    },
+    "osint": {
+        "ids": (("social_media_osint_username_enumeration", None),),
+        "why": "an organisation's people and accounts are public, and they are the addresses that "
+               "phishing and credential reuse start from",
+        "can_say": "which platforms hold an account under a given username, with the basis for "
+                   "each answer",
+        "limit": "existence is not ownership and not employment: a hit names a username on a "
+                 "platform, nothing more, and three platforms refuse to answer without their API",
+    },
+    "access_control": {
+        "ids": (("access_control", None),),
+        "why": "the same object requested as two different identities is the whole question",
+        "can_say": "whether an object is served to an identity that should not see it, with the "
+                   "pair for each finding",
+        "limit": "needs two identities the run holds; with one account it can only report that the "
+                 "comparison was not made",
     },
     "bundle_hygiene": {
         "ids": (("weak_crypto_detector_md5_sha1_des_usage", None),),
@@ -369,6 +453,30 @@ def _pick(by_id: Dict[str, Dict[str, Any]], ids: Iterable[Any]) -> Optional[Dict
     return None
 
 
+# A tool whose input is an artefact rather than a host. The refusal has to name the
+# artefact, because "its only inputs are --source" tells a person what the tool
+# reads and not what to give it.
+ARTEFACT_NEEDS: Dict[str, str] = {
+    "android_manifest_audit": "an APK",
+    "ios_app_plist_audit": "an IPA",
+    "smart_contract_scanner_reentrancy_intege": "a contract source file",
+    "integer_overflow_v62": "a contract source file",
+    "is_contract_checker": "a contract address and a chain endpoint",
+    "erc20_allowance_reader": "a token address and a chain endpoint",
+    "erc20_allowance_checker": "a token address and a chain endpoint",
+    "malware_analyzer": "a sample",
+    "yara_rule_tester_validate_rules_against": "a rule file and a sample",
+    "pe_file_analyzer_imports_exports_section": "a PE file",
+    "file_signature_verifier": "a signed file",
+    "macro_extraction_v533": "an Office document",
+    "password_hash_identifier_hashcat_hash_mo": "a hash",
+    "password_strength_analyzer": "a password",
+    "cidr_subnet_calculator": "a CIDR range",
+    "multi_decoder_v2": "an encoded value",
+    "jwt_forge": "a token and a wordlist",
+}
+
+
 def _cannot_take_target(tool_id: str, url: str,
                         contracts: Optional[Dict[str, Any]]) -> Optional[str]:
     """The reason this run cannot hand the tool its target, or None when it can.
@@ -384,6 +492,10 @@ def _cannot_take_target(tool_id: str, url: str,
     missing = built.get("missing")
     if not missing:
         return None
+    needs = ARTEFACT_NEEDS.get(tool_id)
+    if needs:
+        return ("this run cannot hand it the target: %s. It needs %s, and a scan of a host "
+                "does not carry one" % (missing, needs))
     return "this run cannot hand it the target: %s" % missing
 
 
