@@ -85,6 +85,10 @@
     {
       "state": "BLOCKED_BY_REGISTRATION",
       "note": "plus-address refused: a variation of this address is already registered"
+    },
+    {
+      "state": "BLOCKED_BY_REGISTRATION",
+      "note": "alias created account A; plus-variant refused for account B, so two accounts are impossible here"
     }
   ],
   "owner_approval": {
@@ -96,9 +100,10 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "plus_address_refused_at_signup",
-    "evidence": "dash.cloudflare.com/sign-up, 2026-12-20 09:32 +02:00: email nsmsos123+cloudflare@gmail.com, generated password meeting all four stated rules, Turnstile auto-passed (green Success), Sign up clicked. The form answered: 'A variation of this email address is already taken in our system. Only one variation is allowed. For example, cloud.flare+alias@gmail.com and cloudflare@gmail.com are both the same email address.' Screenshot: /downloads/cloud-browser-20261220-073249.png",
-    "seen_at": "2026-12-20T09:32:49+02:00",
-    "state_note": "Cloudflare normalises Gmail plus-addresses, so a plus-address cannot create a second account while any variation of the base address is registered; the contract needs two independent accounts. The @wearehackerone.com address the policy asks for does not deliver. No account was created and no request was made to any Cloudflare customer."
+    "kind": "cannot_hold_two_accounts",
+    "evidence": "With the alias, sign-up SUCCEEDED: nsmso@wearehackerone.com created a Cloudflare account and landed on its own account home (account id ab019fb4e833d43bc465a62ff7027d4c) at 2026-12-20 09:43:10 +02:00, with no email verification step. The second account was then refused: nsmso+cfb@wearehackerone.com answered 'A variation of this email address is already taken in our system. Only one variation is allowed.' So Cloudflare normalises plus-variants on the wearehackerone domain exactly as it does on Gmail, and one base address yields exactly one account.",
+    "seen_at": "2026-12-20T09:44:07+02:00",
+    "state_note": "the isolation test needs two independent accounts. Cloudflare permits one per base address and the alias is a single base address, so the door cannot host this test at all. Recorded as blocked by the provider's own account rule, not by our identity and not by a captcha.",
+    "alias_finding": "the alias IS a real identity at Cloudflare - the account was created and usable - which separates 'the alias is accepted as an address' from 'the alias receives mail'. Delivery is still unproven: Cloudflare sent no verification mail, and no message to the alias has arrived in either connected inbox."
   }
 }

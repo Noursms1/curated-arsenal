@@ -66,6 +66,10 @@
     {
       "state": "AUTHORIZED",
       "note": "execution: provider_signup_unavailable"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "retry: still under maintenance"
     }
   ],
   "owner_approval": {
@@ -77,8 +81,9 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "provider_signup_unavailable",
-    "evidence": "retried 09:06 on the profile in use: dashboard.omise.co/v2/signup still answers 'Under maintenance - Sign-up is temporarily unavailable due to maintenance.'",
-    "seen_at": "2026-12-20T09:06:00+02:00"
+    "kind": "maintenance",
+    "evidence": "dashboard.omise.co/v2/signup, 2026-12-20 09:43:41 +02:00: 'Under maintenance - Sign-up is temporarily unavailable due to maintenance. Try again later.'",
+    "seen_at": "2026-12-20T09:43:41+02:00",
+    "state_note": "unchanged from the last pass; not retried in a loop"
   }
 }
