@@ -13,7 +13,9 @@ Absence of evidence is not evidence of absence.
 A silent tool is not a clean target.
 
 Each line was earned from a defect found in this repository, not adopted from a
-style guide. The fifth costs the most to hold: a tool's silence is only worth
+style guide, and each is enforced by a test named after it
+(`tests/test_contract_principles.py`). **Breaking the contract breaks the build**:
+CI runs the suite on every push and pull request. The fifth costs the most to hold: a tool's silence is only worth
 reading when it recorded that it ran, which is why every attempt carries its
 request count and its wire pair, and why a check that never fired says so instead
 of reporting a clean target.

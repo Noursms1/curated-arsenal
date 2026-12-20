@@ -9,6 +9,28 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The benchmark's six false positives were one tool defect and five control defects
+`PENDING` - `engine/controls.py`, `docs/BENCHMARK.md`. The first measurement recorded 6 false
+positives in 13 negatives. Triaged by checking the twin before the tool, as the rule says:
+**one was the tool** - `xss_reflected` fires when the raw payload appears in the response, and a
+payload made of letters, digits and brackets survives any escaping, so its condition is reflection
+rather than executable context. **Five were the control**: `/clean` escaped three characters and not
+five; the write verbs were answered by handlers that never looked at the path, so `/methods-safe`
+accepted PUT and DELETE; and `/fetch`, `/latest/meta-data` and `/graphql` are positive services on
+every path of that server, so no path on it is a valid negative for the three tools that ask about
+them. Those three now record one side only, with that reason, instead of a rate from an invalid
+negative. Re-measured: **16 true positives, 0 false negatives, 9 true negatives, 1 false positive**
+(precision 0.941 over 17, recall 1.000 over 16, 1 error in 10 negatives).
+
+### The contract is enforced by the build
+`PENDING` - `README.md`, `CONTRIBUTING.md`, `.github/workflows/ci.yml`. The five principles now sit at
+the top of the README with the sentence that makes them more than decoration: breaking the contract
+breaks the build, because CI runs the suite on every push and pull request. The workflow already
+existed and had already run green on the two pushes before this one; what was missing was the link
+between the contract and the build. `CONTRIBUTING.md` states the rule that keeps it honest: a new
+principle requires a new test, and a test that can never fail is not protection.
+
+
 ### Wiring: 24 green and unreachable became 0, and `engine/secrets.py` got its first caller
 `PENDING` - `data/scripts/target_secret_exposure.py`, `engine/sources/whattotest.py`, `data/tools.json`,
 `docs/TOOL-WIRING.md`, `docs/TOOL-MATRIX.md`, `tests/test_target_secret_exposure.py`. Same measurement

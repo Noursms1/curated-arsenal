@@ -3,13 +3,13 @@
 | field | value |
 | --- | --- |
 | project | `curated-arsenal` |
-| commit | `6f8b918` |
+| commit | `ac1605c` |
 | measured | 2026-12-21 |
 | dataset | `controls-v2` (the fixtures in `engine/controls.py`) |
 | positives | 16 |
-| negatives | 13 |
-| two-sided tools | 16 |
-| one-sided tools | 2 |
+| negatives | 10 |
+| two-sided tools | 13 |
+| one-sided tools | 5 |
 | tools with no fixture | 55 |
 
 ## Aggregate
@@ -18,15 +18,15 @@
 | --- | --- | --- |
 | true positives | 16 | 16 positives |
 | false negatives | 0 | 16 positives |
-| true negatives | 7 | 13 negatives |
-| false positives | 6 | 13 negatives |
+| true negatives | 9 | 10 negatives |
+| false positives | 1 | 10 negatives |
 | test run failures | 1 | not a classification |
 | cannot_determine | 4 | not a classification |
-| precision | 0.727 | 22 |
+| precision | 0.941 | 17 |
 | recall | 1.000 | 16 |
-| false positive rate | 46.2% | 13 |
+| false positive rate | 10.0% | 10 |
 
-**Zero errors in 13 negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **60.0%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
+**Zero errors in 10 negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **28.0%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
 
 ## Per tool
 
@@ -42,7 +42,7 @@
 | `bypass_403` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `cidr_subnet_calculator` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `cloud_assets_v66` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | 1.0.0 | green | 2 | true positive | false positive |  |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | 1.0.0 | green | 1 | true positive | - |  |
 | `cookie_security_analyzer` | 1.0.0 | green | 2 | true positive | true negative |  |
 | `cors_misconfig_probe` | 1.0.0 | green | 2 | true positive | true negative |  |
 | `crtsh` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -55,10 +55,10 @@
 | `file_signature_verifier` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `gas_price_analyzer` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `github_secret_scanner_search_org_repos_f` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `gql_assessor` | 1.0.0 | green | 2 | true positive | false positive |  |
+| `gql_assessor` | 1.0.0 | green | 1 | true positive | - |  |
 | `graphql_security_scanner_introspection_f` | 1.0.0 | green | 2 | true positive | cannot_determine | negative: the introspection query returned no schema, so none of the checks could run |
 | `hardcoded_keys` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `http_methods_tester` | 1.0.0 | green | 2 | true positive | false positive |  |
+| `http_methods_tester` | 1.0.0 | green | 2 | true positive | true negative |  |
 | `http_security_header_scanner` | 1.0.0 | green | 2 | true positive | true negative |  |
 | `idor_test` | 1.0.0 | green | 2 | true positive | cannot_determine | negative: no object ids could be enumerated |
 | `integer_overflow_v62` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -88,7 +88,7 @@
 | `social_media_osint_username_enumeration` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `source_tree_audit` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `sql_injection_error_based_time_based_boo` | 1.0.0 | green | 2 | true positive | true negative |  |
-| `ssrf_fetch_probe` | 1.0.0 | green | 2 | true positive | false positive |  |
+| `ssrf_fetch_probe` | 1.0.0 | green | 1 | true positive | - |  |
 | `subdomain_archive_fetcher` | 1.0.0 | cannot_determine | 0 | - | - | no fixture is declared for this tool |
 | `subdomain_takeover_dangling_cname_s3_her` | 1.0.0 | cannot_determine | 0 | - | - | no fixture is declared for this tool |
 | `subenum1` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
@@ -100,7 +100,7 @@
 | `wallet_address_validator` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `wayback_machine_url_extractor_js_files_f` | 1.0.0 | unmeasured | 0 | - | - | no fixture is declared for this tool |
 | `weak_crypto_detector_md5_sha1_des_usage` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `websecscanner` | 1.0.0 | green | 2 | true positive | false positive |  |
+| `websecscanner` | 1.0.0 | green | 2 | true positive | true negative |  |
 | `wprecon` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `xss_reflected` | 1.0.0 | green | 2 | true positive | false positive |  |
 | `xss_stored` | 1.0.0 | green | 2 | true positive | true negative |  |
@@ -108,7 +108,7 @@
 
 ## What is not measured, and why
 
-- **Precision and the false positive rate cover 16 tools**, the ones with a negative twin. The other 57 have a positive fixture only or none, so their silence on a clean target is still unproven and no rate is computed for them.
+- **Precision and the false positive rate cover 13 tools**, the ones with a negative twin. The other 60 have a positive fixture only or none, so their silence on a clean target is still unproven and no rate is computed for them.
 - **Per-capability rates are not claimed.** One negative per capability estimates nothing about that capability; the aggregate is the only number with enough samples to state a bound.
 - **Detection is not proof.** A tool that fires on its positive fixture has detected the condition it was built for. Whether that condition is exploitable on a real target is a different measurement, and this report does not make it.
 - **The fixtures are ours.** They are built to be found; a real target is not. Recall here is a floor on the tool's behaviour, not a prediction of its yield.

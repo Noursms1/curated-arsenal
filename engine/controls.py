@@ -391,6 +391,19 @@ class _Handler(BaseHTTPRequestHandler):
     ALLOWED = "GET, HEAD, POST, PUT, DELETE, PATCH, TRACE, OPTIONS"
 
     def _method_answer(self):
+        # The write verbs are answered by their own handlers, which never looked at
+        # the path: every path accepted PUT, including the one built to refuse it.
+        # The benchmark caught this as a false positive in two tools that were right.
+        if urlsplit(self.path).path != "/methods":
+            # Every path except the one built to accept them refuses the write
+            # verbs. A page with all its headers set and PUT open is not a safe
+            # page, and treating it as one made a correct tool look wrong.
+            body = b""
+            self.send_response(405)
+            self.send_header("Allow", "GET, HEAD, OPTIONS")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         body = "<html><body>accepted</body></html>".encode()
         self.send_response(200)
         self.send_header("Allow", self.ALLOWED)
@@ -579,16 +592,20 @@ NEGATIVE_TWINS: Dict[str, str] = {
     "cookie_security_analyzer": "/cookie-ok",
     "open_redirect_advanced_30_bypass_payload": "/redirect-safe?url=1",
     "cors_misconfig_probe": "/cors-safe",
-    "ssrf_fetch_probe": "/fetch?url=http://control.invalid/",
-    "ssrf_v7": "/fetch?url=http://control.invalid/",
-    "cloud_metadata_ssrf_tester_aws_gcp_azure": "/clean",
+    # No negative twin yet for the three below: the control server IS the positive
+    # service host-wide - /fetch fetches whatever it is handed, /latest/meta-data
+    # answers on every path, and /graphql answers introspection. A path twin on the
+    # same server is still positive, so these are one-sided until a second server
+    # without the condition exists. The benchmark records them as one side only
+    # rather than computing a false positive rate from an invalid negative.
+    #   ssrf_fetch_probe, ssrf_v7, cloud_metadata_ssrf_tester_aws_gcp_azure,
+    #   gql_assessor
     "oauth_2_0_misconfig_tester_redirect_uri":
         "/authorize-safe?client_id=control&redirect_uri=https://client.example/cb",
     "http_methods_tester": "/methods-safe",
     "access_control": "/deny",
     "idor_test": "/deny",
     "graphql_security_scanner_introspection_f": "/graphql-closed",
-    "gql_assessor": "/clean",
     "sql_injection_error_based_time_based_boo": "/clean?q=1",
 }
 
