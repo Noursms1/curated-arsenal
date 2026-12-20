@@ -25,7 +25,7 @@ import json
 import os
 import sys
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 import requests
 
@@ -116,6 +116,29 @@ def exchange(url: str, timeout: int) -> Dict[str, Any]:
     return record
 
 
+def _echo_free(body: str, url: str) -> str:
+    """The body with the parameter's own value taken out.
+
+    A page that echoes the query string is longer by exactly the value it echoes,
+    so a length difference between a candidate and its control can be the
+    reflection rather than a fetch. Both forms are removed - raw and
+    percent-encoded - before anything is compared.
+    """
+    try:
+        values = parse_qs(urlsplit(url or "").query)
+    except ValueError:
+        return body
+    for group in values.values():
+        for value in group:
+            if not value or len(value) < 4:
+                continue
+            once = quote(value, safe="")
+            for form in (value, quote(value), once, quote(once, safe="")):
+                if form:
+                    body = body.replace(form, "<value>")
+    return body
+
+
 def judge(candidate: Dict[str, Any], control: Dict[str, Any]) -> Dict[str, Any]:
     """Whether the candidate caused something the control did not."""
     if not candidate.get("completed") and not control.get("completed"):
@@ -125,14 +148,28 @@ def judge(candidate: Dict[str, Any], control: Dict[str, Any]) -> Dict[str, Any]:
     if not control.get("completed"):
         return {"signal": True, "confidence": "tentative",
                 "why": "the candidate answered while its control could not be fetched"}
-    if candidate["status_code"] // 100 != control["status_code"] // 100:
+    # A refusal is not a fetch. When the candidate is refused (403, 406, 429, 503,
+    # or any error status) while the control is served, the difference is the
+    # target declining to answer, not evidence that it made the request. Reading
+    # a WAF block page as a successful server-side fetch is how a status
+    # comparison turns into a false high.
+    cand_status = candidate["status_code"]
+    ctrl_status = control["status_code"]
+    if cand_status >= 400 and ctrl_status < 400:
+        return {"signal": False,
+                "why": "the candidate was refused with %s while the control was served %s; "
+                       "a refusal is not a fetch" % (cand_status, ctrl_status)}
+    if cand_status // 100 != ctrl_status // 100:
         return {"signal": True, "why": "status %s against a control of %s"
-                % (candidate["status_code"], control["status_code"])}
-    gap = abs(candidate["response_length"] - control["response_length"])
+                % (cand_status, ctrl_status)}
+    candidate_body = _echo_free(candidate.get("body") or "", candidate.get("request_url") or "")
+    control_body = _echo_free(control.get("body") or "", control.get("request_url") or "")
+    gap = abs(len(candidate_body) - len(control_body))
     if gap > LENGTH_TOLERANCE:
-        return {"signal": True, "why": "body length differs from the control by %d bytes" % gap}
-    control_body = control.get("body") or ""
-    new = [m for m in MARKERS if m in (candidate.get("body") or "") and m not in control_body]
+        return {"signal": True,
+                "why": "body length differs from the control by %d bytes once the echoed "
+                       "value is removed" % gap}
+    new = [m for m in MARKERS if m in candidate_body and m not in control_body]
     if new:
         return {"signal": True, "why": "the body carries markers the control does not: %s"
                 % ", ".join(new)}
