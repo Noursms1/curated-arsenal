@@ -1,0 +1,23 @@
+{
+  "program_id": "hyatt",
+  "state": "OPEN_NO_TEST_OBJECT",
+  "contract": {},
+  "history": [
+    {
+      "state": "OPEN_NO_TEST_OBJECT",
+      "note": "two accounts created per the policy; no marker-bearing object without a payment card"
+    }
+  ],
+  "execution": {
+    "kind": "two_accounts_created",
+    "tested_at": "2026-12-20T09:45:38+02:00",
+    "accounts": {
+      "owner": "nsmsoone / Test / nsmso@wearehackerone.com - enrolled, membership created, confirmation mail delivered",
+      "second": "nsmsotwo / Test / nsmso+two@wearehackerone.com - enrolled, membership created"
+    },
+    "policy_compliance": "the policy's own specification was followed: first name is the HackerOne handle with 'one' and 'two' appended, last name 'Test'. The plus-variant on the alias was accepted, so these are two separate memberships rather than two logins into one account.",
+    "country_note": "country set to Egypt rather than the form's United States default, because the US default makes a State field mandatory and inventing a US address would be fabricating one; the policy does not specify a country and Egypt is where the researcher is",
+    "object_gap": "the isolation test needs an account-scoped object A creates and can mark. On Hyatt the only marker-bearing account objects are reservations, and creating one requires a payment card - a test booking with a fabricated card is not something this pipeline does. The profile pages carry no object identifier in the URL, so pointing B at A's profile URL would test session binding, not object isolation.",
+    "state_note": "the door is open - two accounts exist and the policy sanctions them - but it holds no object this test can use without payment. Recorded as open with no test object rather than as a clean negative or a block."
+  }
+}

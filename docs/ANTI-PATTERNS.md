@@ -104,3 +104,26 @@ wrong was the tab.
 - The cost of getting this wrong is a door recorded as blocked when it was merely
   stuck, which is a false negative in the register and hides a test that could have
   run.
+
+## 9. A test that cannot pass is not evidence that the thing is broken
+
+A message sent from his own mailbox to his own `@wearehackerone.com` alias on
+19 December never arrived, and a search for `wearehackerone` in his inbox returned
+nothing. On that evidence the alias was recorded as not configured, and three doors
+were closed or narrowed on the strength of it.
+
+On 20 December a Hyatt enrolment confirmation from `mail-forwarder@wearehackerone.com`
+to `nsmso@wearehackerone.com` arrived in the registered inbox about thirty seconds
+after the form was submitted. **The alias was configured the whole time.** A message
+from his own mailbox to his own alias is exactly the case a forwarder drops, so the
+test that "failed" could never have passed.
+
+- Before recording a negative, ask what the test would have looked like if the thing
+  worked. If that shape is impossible - a self-addressed mail, a check run on the
+  wrong profile, a control built from the same assumption as the code - the negative
+  is unproven, not established.
+- The cheapest real test is the one an outside party performs for you: a third-party
+  verification mail, a fresh account, a request from a different session.
+- The cost of this error was concrete: an address strategy was changed for every
+  door, a plus-address fallback was adopted, and Cloudflare was narrowed on a
+  conclusion that was wrong.
