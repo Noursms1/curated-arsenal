@@ -80,18 +80,29 @@ def verify_hs256(token: str, secret: str) -> bool:
         return False
 
 
+class WordlistUnreadable(Exception):
+    """The wordlist could not be read, so the search never ran."""
+
+
 def brute_force_secret(token: str, wordlist_path: str) -> Optional[str]:
-    """Attempt to brute‑force HS256 secret using a wordlist."""
+    """Attempt to brute-force HS256 secret using a wordlist.
+
+    A wordlist that cannot be opened used to fall into `except Exception: pass`
+    and return None, which the caller reported as "no weak secret" - an answer
+    about the target produced by a missing file. It raises instead, and the
+    caller says the search did not run.
+    """
     try:
-        with open(wordlist_path, "r", encoding="utf-8") as f:
-            for line in f:
-                secret = line.strip()
-                if not secret:
-                    continue
-                if verify_hs256(token, secret):
-                    return secret
-    except Exception:
-        pass
+        handle = open(wordlist_path, "r", encoding="utf-8")
+    except OSError as exc:
+        raise WordlistUnreadable(str(exc))
+    with handle as f:
+        for line in f:
+            secret = line.strip()
+            if not secret:
+                continue
+            if verify_hs256(token, secret):
+                return secret
     return None
 
 
@@ -163,7 +174,8 @@ def build_output(target: str,
                  status: str,
                  technologies: List[str],
                  findings: List[str],
-                 results: Dict[str, Any]) -> str:
+                 results: Dict[str, Any],
+                 diagnostics: Optional[List[Dict[str, Any]]] = None) -> str:
     """Construct standardized JSON output.
 
     `findings` here is the list of verdicts the analysis produced as sentences;
@@ -218,11 +230,14 @@ def build_output(target: str,
         "status": status,
         "summary": ("%s: %d finding(s) in the supplied token." % (target, len(described))
                     if described else
-                    "%s: the token showed none of the three weaknesses this checks."
-                    % target),
+                    ("%s: the token showed none of the three weaknesses this checks, but a "
+                     "check did not run (see diagnostics)." % target
+                     if diagnostics else
+                     "%s: the token showed none of the three weaknesses this checks."
+                     % target)),
         "technologies": technologies,
         "findings": described,
-        "diagnostics": [],
+        "diagnostics": list(diagnostics or []),
         "results": results
     }
     return json.dumps(output, indent=2)
@@ -230,6 +245,7 @@ def build_output(target: str,
 
 def run_analysis(args: argparse.Namespace) -> str:
     findings = []
+    diagnostics = []
     results = {}
     technologies = ["JWT", "OAuth2", "OpenID Connect"]
 
@@ -245,12 +261,20 @@ def run_analysis(args: argparse.Namespace) -> str:
 
     # 2. Weak secret brute‑force
     if args.wordlist:
-        secret = brute_force_secret(token, args.wordlist)
-        if secret:
-            findings.append(f"Weak secret discovered: '{secret}'.")
-            results["brute_force_secret"] = secret
+        try:
+            secret = brute_force_secret(token, args.wordlist)
+        except WordlistUnreadable as exc:
+            diagnostics.append({"check": "brute force",
+                                "message": "the wordlist could not be read (%s), so the "
+                                           "search did not run" % exc})
+            results["brute_force_secret"] = "not_checked"
+            secret = None
         else:
-            results["brute_force_secret"] = None
+            if secret:
+                findings.append(f"Weak secret discovered: '{secret}'.")
+                results["brute_force_secret"] = secret
+            else:
+                results["brute_force_secret"] = None
 
     # 3. Algorithm confusion test
     if args.jwks:
@@ -262,7 +286,7 @@ def run_analysis(args: argparse.Namespace) -> str:
             results["alg_confusion"] = False
 
     status = "completed"
-    return build_output(target, status, technologies, findings, results)
+    return build_output(target, status, technologies, findings, results, diagnostics)
 
 
 def self_test() -> int:
