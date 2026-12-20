@@ -160,13 +160,22 @@ def build_output(tool: str, version: str, target: str,
         diagnostics.append({"check": "zone transfer",
                             "message": "AXFR was refused, which is the expected answer"})
 
+    answered = [k for k, v in records.items() if v]
+    # A domain that answered nothing is not a completed enumeration: it is a
+    # domain that does not exist or a resolver that did not answer, and calling
+    # that "completed" makes an empty result look like a clean one.
+    status = "completed" if answered else "not_checked"
+    summary = ("%s: %d record type(s), %d finding(s)." % (
+        target, len(answered), len(findings)) if answered else
+        "Not checked: %s answered no record type (the name does not exist, or "
+        "no resolver answered)." % target)
+
     return {
         "tool": tool,
         "version": version,
         "target": target,
-        "status": "completed",
-        "summary": "%s: %d record type(s), %d finding(s)." % (
-            target, len([k for k, v in records.items() if v]), len(findings)),
+        "status": status,
+        "summary": summary,
         "technologies": ["DNS"],
         "findings": findings,
         "diagnostics": diagnostics,

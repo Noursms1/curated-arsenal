@@ -7,12 +7,25 @@ CHAIN_CONTRIBUTIONS: Integrates DNS resolution (dnspython), HTTP probing (reques
 
 import argparse
 import json
+import os
 import socket
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import dns.resolver
+
+# A control needs the same code pointed at a nameserver we own. Without this the
+# tool could only be tested against real DNS, which means it could not be tested
+# at all: a dangling CNAME is not something a stranger's zone hands you.
+_DNS_SERVER = os.environ.get("ARSENAL_DNS_SERVER", "").strip()
+if _DNS_SERVER:
+    _host, _, _port = _DNS_SERVER.partition(":")
+    _resolver = dns.resolver.Resolver(configure=False)
+    _resolver.nameservers = [_host]
+    if _port:
+        _resolver.port = int(_port)
+    dns.resolver.default_resolver = _resolver
 import requests
 
 # The runner starts a tool with its own directory on sys.path, so a sibling
@@ -139,13 +152,18 @@ def enumerate_subdomains(base_domain, wordlist=None):
     candidates = set()
     for prefix in wordlist:
         sub = f"{prefix}.{base_domain}"
-        try:
-            # Quick A record check to filter non‑existent names
-            rate_limited()
-            dns.resolver.resolve(sub, "A", lifetime=TIMEOUT)
-            candidates.add(sub)
-        except Exception:
-            continue
+        # A candidate is a name that exists. An A record proves that, and so
+        # does a CNAME - which is the case this tool exists for: a name whose
+        # only record points somewhere else. Filtering on A alone discarded
+        # exactly the names worth looking at.
+        for record_type in ("A", "CNAME"):
+            try:
+                rate_limited()
+                dns.resolver.resolve(sub, record_type, lifetime=TIMEOUT)
+                candidates.add(sub)
+                break
+            except Exception:
+                continue
     return candidates
 
 

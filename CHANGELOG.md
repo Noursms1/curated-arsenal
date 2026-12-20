@@ -9,6 +9,20 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A DNS control, and two dns_recon verdicts that changed with it
+`PENDING` - `scripts/dns_control.py`, `data/scripts/dns_axfr_tester.py`,
+`data/scripts/subdomain_takeover_dangling_cname_s3_her.py`,
+`data/scripts/dns_records_enumerator_a_aaaa_mx_txt_ns.py`, `docs/TOOL-MATRIX.md`. A hand-written
+authoritative nameserver on an unprivileged port serves one zone, five record types, AXFR over TCP,
+and a CNAME pointing at a bucket nobody owns. `dns_axfr_tester` now takes an optional port and is
+**green on both sides**: the transfer that is allowed produces a finding, the one that is refused
+produces none. The takeover finder gained `ARSENAL_DNS_SERVER` so the same code can be pointed at that
+zone, and the control found a real defect: candidates were filtered on an A record, which discarded
+every CNAME-only name - the exact case the tool exists for. Fixed; the dangling verdict is still
+unproven, so it stays `cannot_determine`. `dns_records_enumerator` no longer calls a domain that
+answered nothing `completed`: it is `not_checked`, because a count of zero and a word that says the
+check ran are two different claims.
+
 ### dns_recon: 5 of 8 green, three blocked on infrastructure we do not have
 `PENDING` - `docs/TOOL-MATRIX.md`. `crtsh` returns five hosts for example.com and answers "crt.sh
 answered ... with no host under it" for a domain that does not exist, so its silence is a real answer;

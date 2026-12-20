@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 '''DNS zone transfer (AXFR) tester.
 
-Usage: python3 dns_axfr_tester.py <nameserver_ip> <domain>
+Usage: python3 dns_axfr_tester.py <nameserver_ip> <domain> [port]
 
 Asks a nameserver for the whole zone over TCP. An answer that contains records
 is the finding: the server hands its zone to anyone who asks. A refusal is a
@@ -53,11 +53,11 @@ def build_axfr_query(domain):
     return tx_id, header + qname + struct.pack('!HH', QTYPE_AXFR, 1)
 
 
-def send_axfr(nameserver, domain, timeout=TIMEOUT):
+def send_axfr(nameserver, domain, timeout=TIMEOUT, port=53):
     """Returns (messages, bytes_read). Each message is one DNS message."""
     tx_id, query = build_axfr_query(domain)
     messages, total = [], 0
-    with socket.create_connection((nameserver, 53), timeout=timeout) as sock:
+    with socket.create_connection((nameserver, port), timeout=timeout) as sock:
         sock.sendall(struct.pack('!H', len(query)) + query)
         while len(messages) < MAX_MESSAGES and total < MAX_BYTES:
             length_bytes = sock.recv(2)
@@ -171,13 +171,14 @@ def as_findings(records, domain, nameserver):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         _contract.emit(_contract.not_checked(
             tool='dns_axfr_tester', target=None,
             reason='usage: <nameserver_ip> <domain>', check='request'))
     nameserver, domain = sys.argv[1], sys.argv[2]
+    port = int(sys.argv[3]) if len(sys.argv) == 4 else 53
     try:
-        messages, total = send_axfr(nameserver, domain)
+        messages, total = send_axfr(nameserver, domain, port=port)
     except (OSError, socket.timeout) as failure:
         _contract.emit(_contract.not_checked(
             tool='dns_axfr_tester', target='%s:%s' % (nameserver, domain),

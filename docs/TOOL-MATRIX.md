@@ -18,7 +18,7 @@ before it runs rather than finding out in production.
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
 | chain | 8 | 0 | 0 | 0 |
-| dns_recon | 8 | 5 | 5 | 5 |
+| dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 0 | 0 | 0 |
 | network | 6 | 0 | 0 | 0 |
 | auth_jwt | 5 | 0 | 1 | 5 |
@@ -62,10 +62,10 @@ before it runs rather than finding out in production.
 | `asn_ip_range_mapper_given_domain_find_al` | dns_recon | example.com | 1 range across 1 ASN (Cloudflare), 4 requests | read: resolves, then maps to the ASN and its ranges; the control answer matches the published records | **green** |
 | `cidr_subnet_calculator` | dns_recon | 10.20.30.0/26 and a non-CIDR string | mask 255.255.255.192, broadcast .63, 62 hosts; invalid input gives an explicit error | read: offline arithmetic, both sides. A wrong mask would be visible immediately, which is why this one needed no fixture | **green** |
 | `crtsh` | dns_recon | example.com and a domain that does not exist | 5 hosts vs 0, with "crt.sh answered ... with no host under it" | read: the negative is a real answer from the source rather than a timeout, so the silence is meaningful | **green** |
-| `dns_axfr_tester` | dns_recon | none - no nameserver that allows AXFR is available | `not_checked`: the nameserver did not answer on port 53 | read: it asks properly and reports the timeout. A positive control needs a nameserver that permits a zone transfer, which we do not have | **cannot_determine** |
+| `dns_axfr_tester` | dns_recon | `scripts/dns_control.py`: a local authoritative nameserver that permits AXFR, and the same server refusing | allowed: "Nameserver transfers the control.test zone to anyone who asks"; refused: 0 findings | read: the control is a fixture, not missing infrastructure - a hand-written DNS server on an unprivileged port, with the tool now taking an optional port. Both sides proven | **green** |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_recon | example.com and a domain that does not exist | real NS/SOA/CAA read; nonexistent domain gives 0 record types, 0 findings | read: reads the records and reports wildcard and zone-transfer state. Its negative says `completed` with zero records rather than `not_checked`; the count is right and the status word is generous, noted here rather than fixed tonight | **green** |
 | `subdomain_archive_fetcher` | dns_recon | example.com (Wayback) | `not_checked`: wayback-cdx ReadTimeout, 1 request | read: the failure is the archive, not the tool, and it says so instead of reporting no hosts | **cannot_determine** |
-| `subdomain_takeover_dangling_cname_s3_her` | dns_recon | example.com | `not_checked`: no candidate subdomain resolved, 0 requests | read: a positive control needs a dangling CNAME, which means owning DNS records; without one this tool cannot be proven | **cannot_determine** |
+| `subdomain_takeover_dangling_cname_s3_her` | dns_recon | `scripts/dns_control.py` with a CNAME pointing at a bucket that does not exist | 1 subdomain resolved, 0 dangling found | read: the control exposed a real defect - candidates were filtered on an A record, which discarded every CNAME-only name, the exact case the tool exists for. That is fixed and the name now resolves; the dangling verdict itself is still unproven, so the tool stays cannot_determine | **cannot_determine** |
 | `subenum1` | dns_recon | example.com and a domain that does not exist | 5 hosts from crt+urlscan; 0 for the nonexistent domain | read: names every source that failed and why - hackertarget quota, wayback timeout, OTX needs a key - so a partial answer is never presented as a full one | **green** |
 | `multi_decoder_v2` | encoding | none | ok, 1 finding(s) against its fixture | read: its hex decoder returns None for "not hex", which is the right answer for a decoder; no clean-negative defect | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified: | **green** |
 | `url_extractor` | encoding | none | ok, marker present against its fixture | read: reads a file and lists URLs; the read error path is `not_checked`, not an empty list | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **green** |
