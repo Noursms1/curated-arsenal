@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The run route applies the policy gate, and the key-leak tool is recorded unmeasured
-`PENDING` - `/api/run_tool` now applies the same program-rule check the panel applies, so a
+`a3bd70d` - `/api/run_tool` now applies the same program-rule check the panel applies, so a
 direct call cannot start a run the panel would refuse. The panel's promise is that a row
 it offers is a row the gate accepts; the other direction was unguarded, which is the one
 that matters. A refusal there is `scope_denied` with `policy_blocked` or `policy_unknown`
