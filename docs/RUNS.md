@@ -15,6 +15,8 @@ verdict but no run record.
 
 | time (UTC) | program | host | tool | requests | verdict | state |
 | --- | --- | --- | --- | --- | --- | --- |
+| 16:20:46 | superhuman | coda.io/login?continueTo=/ | smart_scan (`gql_assessor`, `open_redirect_advanced_30_bypass_payload`, `sql_injection_error_based_time_based_boo`, `ssrf_fetch_probe`, `xss_reflected`) | 5 tools | 3 "high" SSRF markers, **false, fixed** in `785398a` (re-run: refuses); 1 "high" SQL injection marker **still open** - the boolean judge compares responses of a page that varies per request | run `r_b48ea8143d2342`, attested |
+| 16:20:46 | superhuman | docs.superhuman.com/docs?q=arsenal | smart_scan (same five) | 5 tools | 4 "high" SSRF markers, **false, fixed** in `785398a`: a CDN 403 read as a fetch, and a length difference from the echoed value. Re-run after the fix: **refuses**, 0 findings | run `r_5b3e518e245e12`, attested |
 | 16:20:07 | superhuman | docs.superhuman.com | smart_scan (`gql_assessor`, `open_redirect_advanced_30_bypass_payload`, `sql_injection_error_based_time_based_boo`, `ssrf_fetch_probe`, `xss_reflected`) | 5 tools | **not tested** for four of the five (each says why: no GraphQL endpoint, no parameter to inject, no URL parameter to fetch); **refuses** for open redirect | run `r_fc19e195f49d13`, scope attested, 0 findings |
 | ~15:30 | superhuman | coda.io/login | open redirect (`continueTo`) | 3 | **not tested** at the hop that matters - the first hop carries the value URL-encoded to `/signin`, and the post-sign-in hop needs a completed sign-in with the crafted parameter | manual, control + payload |
 | ~15:30 | superhuman | docs.superhuman.com | xss_reflected on `?q=` | 4 | **refuses** - 4 payloads, none reflected unencoded, 0 requests failed | catalogue tool |
