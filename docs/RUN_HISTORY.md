@@ -664,3 +664,26 @@ Some of those entries point at third-party platforms (`apps.apple.com`,
 `play.google.com`, `github.com/cloudflare`) - they are in the programs' scope as
 assets, and asking them to redirect costs them nothing, but a redirect there would
 be the platform's behaviour rather than the program's.
+
+### 2026-12-20 - paused on the user's decision
+
+The user stopped the autonomous loop. Nothing was deleted, nothing rewritten, no
+result removed. What stands, exactly as it was produced:
+
+- the takeover pass over 667 hosts in 60 programs, 0 candidates;
+- 2,001 response-check records over the same 667 hosts: 0 findings, 9 CORS
+  informational, 2 candidates (`https://tequila.kiwi.com/`,
+  `https://one.airbnb.com/`) - recorded as candidates and never as confirmed
+  findings, because a reflected origin with credentials does not by itself prove
+  that sensitive data is exposed;
+- the unproven classification: 81 dead names, 35 hosts with no HTTPS service;
+- the open-redirect pass: 30 redirect-shaped hosts and 25 scoped paths, 0
+  findings;
+- the stopped-program register in `docs/ENTRY.md` with each gate named, now
+  carrying the new `BLOCKED_BY_REGISTRATION` rule and `fetlife` removed;
+- the false-positive rules in `docs/VERIFICATION.md` and every changelog entry
+  with its commit.
+
+What stopped: the 30-minute loop, every live request, every account flow, and any
+use of a browser profile. The loop resumes only when he says so, and then on
+authorized targets with stated request caps and a stated rate.

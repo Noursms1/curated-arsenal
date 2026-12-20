@@ -51,3 +51,33 @@ document (clear), an SSN (creditkarma), a company (hubspot, fronthq, basecamp) o
 a captcha (gitlab, basecamp). The gated list waits on one
 decision from the user covering identity, phone and company details across
 programs, rather than a separate negotiation per program.
+
+## 2026-12-20 - the pause, and the gate that replaces negotiation
+
+The user stopped the autonomous loop. These rules bind from that message until he
+says go, and they are recorded here because the register is where the gates live.
+
+- **No new accounts.** Not on any program, in any class.
+- **No personal data.** His phone number, identity document, SSN, and no invented
+  company name or business identity. A program whose test account would need any
+  of those is `BLOCKED_BY_REGISTRATION` from now on: not "gated, waiting on a
+  decision", not a question to ask again - blocked, with the gate named.
+- **`fetlife` is excluded from the list entirely**, in every class. It is no
+  longer "waiting on the user"; it is out.
+- **No browser profile.** The cloud browser profile that saves cookies is signed
+  into Google as his personal identity, so it is not an operating identity for
+  testing. Nothing touches a browser profile until he says a separate test
+  identity exists, and no Google sign-in prompt is interacted with.
+- **Resume only on his word**, and then limited testing on authorized targets with
+  explicit request caps, a stated rate, and a review of results.
+
+Reading of his reasoning, kept because it changes what a result is: a reflected
+`Origin` with `Allow-Credentials` does not by itself prove sensitive data
+exposure. A configuration is not a vulnerability. Zero findings is a real result
+when the evidence says zero, and a configuration is never dressed up as a finding
+to show progress.
+
+Everything already produced stays as it stands: the 667-host takeover pass, the
+2,001 response records, the two candidates recorded as candidates, this register,
+the false-positive rules in `docs/VERIFICATION.md`, and the changelog with its
+evidence.

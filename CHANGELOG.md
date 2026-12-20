@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Paused on the user's decision
+`PENDING` - the autonomous loop is stopped at the user's instruction and the work
+is kept as it stands: 667-host takeover pass with 0 candidates, 2,001 response
+records with 0 findings and 2 candidates recorded as candidates, the unproven
+classification, the open-redirect passes, and the stopped-program register. New
+rules recorded in `docs/ENTRY.md`: no new accounts, no phone, identity document,
+SSN or invented company name, `BLOCKED_BY_REGISTRATION` for any program whose test
+account would need personal data, `fetlife` out of the list entirely, and no
+browser profile until a separate test identity exists. Resume only on his word,
+with request caps and a stated rate.
+
 ### Open redirect widened to the scoped paths
 `f60776a` - the 25 in-scope assets that are URLs with a path were each asked once
 per parameter: 19 clean, 6 unproven (service endpoints that do not answer), no
