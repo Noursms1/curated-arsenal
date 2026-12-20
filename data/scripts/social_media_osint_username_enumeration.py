@@ -65,6 +65,13 @@ NOT_FOUND_MARKERS = (
 )
 
 
+# Platforms whose pages answer the same way for a name that exists and one that
+# does not, when fetched without their API. Measured: instagram, facebook and
+# reddit all return 200 for a name that cannot exist, with no marker that
+# separates the two, so the only honest answer from HTML is "not determinable".
+UNREADABLE_WITHOUT_API = {"instagram", "facebook", "reddit"}
+
+
 def _exists(cfg, resp, username=""):
     """Whether this answer shows an account, and what that judgement rests on."""
 
@@ -254,7 +261,11 @@ class SocialMediaOSINT:
                 })
                 continue
             resp = _Answer(answer)
-            exists, basis = _exists(cfg, resp, self.username)
+            if platform in UNREADABLE_WITHOUT_API:
+                exists, basis = None, ("this platform answers the same way for any name "
+                                       "without its API, so the page proves nothing")
+            else:
+                exists, basis = _exists(cfg, resp, self.username)
             profile_pic = None
             if exists and cfg.get("profile_pic_selector"):
                 try:

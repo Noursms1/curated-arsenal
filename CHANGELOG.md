@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The username finder stops inventing people
+`PENDING` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`. A name that
+cannot exist came back found on seven platforms because existence was `status_code == 200`. Two changes
+fix it: existence now needs a positive signal (a 404, a not-found phrase, a profile picture, or the page
+naming the username) and every finding records its basis; and instagram, facebook and reddit are
+declared **unreadable without their API**, because they were measured to answer the same way for a name
+that exists and one that does not. Result: **no findings for the impossible name, 8 for a real one.**
+A differential probe - fetch each name and a control name, treat identical answers as no answer - was
+built and reverted: it halved platform coverage and fixed none of the three.
+
 ### Both contract analysers now detect what they are named after
 `PENDING` - `data/scripts/smart_contract_scanner_reentrancy_intege.py`,
 `data/scripts/integer_overflow_v62.py`, `tests/test_contract_scanner_controls.py`,
