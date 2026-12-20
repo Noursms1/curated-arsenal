@@ -9,6 +9,23 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### SQL injection needs a difference bigger than the page's own noise
+`679b2e2` - `data/scripts/sql_injection_error_based_time_based_boo.py` and
+`engine/container.py`. The boolean test fired whenever a payload's page differed from the
+baseline, which on a page that varies per request is always. It now measures the floor first -
+two identical requests, the difference between them - and requires the payload to clear it and
+to differ from the other payload by the same margin. It also requires the change to be local:
+a 77% difference means two different documents, which is a redirect or a block page, not a
+database answering. On `coda.io/login?continueTo=` the finding disappears; the measured
+numbers were a floor of 0.000, a movement of 0.770, and the payloads landing on different
+pages.
+
+The tool's evidence is now the wire too - `GET /sqli?... HTTP/1.1` and `HTTP/1.1 200` with the
+error text - which exposed a second defect in the container: `exchange_from_evidence` took the
+last request and looked for an answer after it, so a tool that lists further probes after the
+answer that matters lost its pair. It now returns the last **complete** exchange. With both
+changes the SQL injection finding carries a pair, and the family count is **6 of 11**.
+
 ### The pair audit: 10 tools raise a finding, 5 of them can prove it
 `81c79bf` - `docs/PAIR-AUDIT.md`. Every tool in the registry that has a control was run
 against that control and its findings checked for a pair whose two halves decode to a
