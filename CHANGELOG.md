@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Subdomain takeover is checked on the hosts the scope API gives us, and says only what it observed
+`ba42fa1` - `engine/takeover.py` resolves each in-scope hostname's CNAME through
+`dns.resolver.resolve`, checks whether that target still has an address, and reads
+the host's page for a provider's missing-site text. A host is a `candidate` only
+when a known claimable service is behind a dangling target, and every record keeps
+the DNS answer, the HTTP status and the fingerprint that produced it. The claim
+word is `observed` for those answers; that the name can be claimed is explicitly
+not claimed, because claiming it would register a service against someone else's
+infrastructure. A CNAME to a service the check does not know is `unproven`, and a
+host with no CNAME is `no_cname` - not a pass. Eight tests stub the resolver and
+the page read, so the check is shown to fire on a control built to be found before
+it goes near a live host.
+
 ### A finding now carries the word its evidence earns
 `a49f705` - every finding gets a verification record: a claim stated as
 `observed`, `inferred` or `unproven`, evidence items that each carry a location

@@ -192,3 +192,17 @@ Two rules follow from the same reasoning, and both are absolute:
   stops. Nothing is claimed, no service is registered, no resource is created.
 - a tool whose lookup does not go through something a test can replace is
   unproven at the resolver, and it does not go near a live host.
+
+### The host-level takeover check
+
+`engine/takeover.py` applies the resolver proof above to the hostnames the scope
+API returns. Its tests (`tests/test_takeover.py`) swap both the resolver and the
+page read, so the check is shown to fire on a dangling CNAME into a known
+claimable service and to stay silent on a name whose target is alive.
+
+Each record carries the CNAME targets, whether the target resolves, the HTTP
+status, the fingerprint that matched and a verdict: `candidate`, `clean`,
+`unproven` (a CNAME to a service the check does not know) or `no_cname` (not a
+pass - the name may be an A record, which this check does not judge). The claim
+word covers the answers a server gave. The one thing a record may never say is
+that the name is claimable.
