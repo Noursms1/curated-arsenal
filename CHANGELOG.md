@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### tls_crypto closes at 5 of 5: the TLS analyser had two defects the control found
+`PENDING` - `data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py`, `scripts/tls_control.py`,
+`tests/test_tls_control.py`, `docs/TOOL-MATRIX.md`. The analyser probed TLS 1.0 as `SSLv3`, a
+placeholder in its version table that was never filtered, so a server offering only TLS 1.0 reported
+**no protocols at all** and the weakness was invisible. Its protocol probe also required a trusted
+certificate, so an untrusted chain read as "protocol unsupported" and hid whatever sat behind it. The
+probe now asks only which versions the server will speak, with trust left to the chain check.
+Control: a throwaway CA signs a certificate for 127.0.0.1 and `SSL_CERT_FILE` is set for the analyser
+only, so the chain verifies while the protocol stays deliberately weak - a TLS 1.0-only server is
+reported `["TLSv1"]` with "TLSv1 is offered", and a TLS 1.2/1.3 server reports neither.
+
 ### The tls_crypto family: 4 of 5 green
 `PENDING` - `docs/TOOL-MATRIX.md`. The hash identifier names MD5, SHA1, bcrypt and Argon2id with the
 right Hashcat mode and returns `Unknown` for text that is not a hash; both password scorers separate

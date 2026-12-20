@@ -76,7 +76,10 @@ def test_protocol(host: str, port: int, protocol: int) -> bool:
 def detect_supported_protocols(host: str, port: int) -> List[str]:
     """Detect which TLS protocol versions are supported by the server."""
     protocols = {
-        "TLSv1": ssl.TLSVersion.SSLv3,  # placeholder, will be filtered
+        # TLS 1.0 was probed as SSLv3, which no server has offered in twenty
+        # years: a TLS 1.0-only endpoint therefore reported no protocols at all
+        # and the weakness was invisible.
+        "TLSv1": ssl.TLSVersion.TLSv1,
         "TLSv1.1": ssl.TLSVersion.TLSv1_1,
         "TLSv1.2": ssl.TLSVersion.TLSv1_2,
         "TLSv1.3": ssl.TLSVersion.TLSv1_3,
@@ -87,9 +90,16 @@ def detect_supported_protocols(host: str, port: int) -> List[str]:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             ctx.minimum_version = version
             ctx.maximum_version = version
-            ctx.check_hostname = True
-            ctx.verify_mode = ssl.CERT_REQUIRED
-            ctx.load_default_certs()
+            # This probe asks which versions the server will speak, not whether
+            # its certificate is trusted: requiring a valid chain here reported
+            # an untrusted certificate as "protocol unsupported" and hid the
+            # weak protocol behind it. The chain check answers trust separately.
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            try:
+                ctx.set_ciphers("DEFAULT@SECLEVEL=0")
+            except ssl.SSLError:
+                pass
             with socket.create_connection((host, port), timeout=DEFAULT_TIMEOUT) as sock:
                 with ctx.wrap_socket(sock, server_hostname=host):
                     supported.append(name)
