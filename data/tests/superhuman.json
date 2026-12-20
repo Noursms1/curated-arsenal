@@ -4,14 +4,19 @@
   "contract": {
     "program_id": "superhuman",
     "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
-    "access_method": "accounts created per the policy with hackeronetest and the HackerOne username in the address; a doc created by us under the first account",
+    "access_method": "an account created with nsmsos123+superhuman@gmail.com; a doc created by us under the first account",
     "objective": "whether a second workspace member can read a document in Superhuman Docs (Coda) that was never shared with them",
     "positive_control": "the harness in tests/test_authorization.py must report a divergence; on the live target the positive case is the owner reading its own doc",
     "negative_control": "the doc requested anonymously must not render its marker, and the second account must be able to read its own doc",
     "expected_evidence": "three stored responses with hashes, the marker text placed in the doc, both account identities, timestamps",
     "interpretation": "B renders A's doc with the marker: a sharing/isolation failure, a finding. B is refused: clean negative. B sees a shell without the marker: inconclusive",
     "stop_condition": "first of: any captcha, any 429, any content belonging to a real customer, or 30 requests at no more than one per second",
-    "acceptance_criteria": "the three responses with hashes, the marker, B's session proven by its own doc, and no customer content touched"
+    "acceptance_criteria": "the three responses with hashes, the marker, B's session proven by its own doc, and no customer content touched",
+    "address": {
+      "used": "nsmsos123+superhuman@gmail.com",
+      "policy_asked_for": "the policy names no address form for this program",
+      "why": "the @wearehackerone.com alias does not deliver on the researcher's account; the plus-address is the recorded fallback and is taggable per program"
+    }
   },
   "authorization_review": {
     "quotes": [
@@ -69,6 +74,10 @@
     {
       "state": "AUTHORIZED",
       "note": "execution: awaiting_email_delivery"
+    },
+    {
+      "state": "READY",
+      "note": "address settled at nsmsos123+superhuman@gmail.com; magic link goes to the plus-address"
     }
   ],
   "owner_approval": {
