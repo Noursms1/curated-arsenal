@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The three transition conditions, and the first written test contract
-`PENDING` - `engine/test_governance.py` now checks at the edge what the lifecycle
+`a4f77b6` - `engine/test_governance.py` now checks at the edge what the lifecycle
 claims: REGISTERED to AUTHORIZED only with a complete ten-field contract, TESTED to
 VALIDATED only with evidence and both controls passed, ACCEPTED only after
 reproducibility and scope are verified. A fixed false positive is counted as a
