@@ -30,8 +30,8 @@ before it runs rather than finding out in production.
 | cloud | 3 | 0 | 0 | 0 |
 | access_control | 2 | 1 | 1 | 0 |
 | encoding | 2 | 2 | 2 | 2 |
-| graphql | 2 | 1 | 1 | 0 |
-| ssrf | 2 | 1 | 1 | 0 |
+| graphql | 2 | 2 | 2 | 2 |
+| ssrf | 2 | 2 | 2 | 2 |
 | xss | 2 | 2 | 2 | 1 |
 | other | 1 | 0 | 0 | 0 |
 | redirect | 1 | 1 | 1 | 0 |
@@ -69,8 +69,8 @@ before it runs rather than finding out in production.
 | `subenum1` | dns_recon | none | no control yet | not read yet | Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API | **unmeasured** |
 | `multi_decoder_v2` | encoding | none | ok, 1 finding(s) against its fixture | read: its hex decoder returns None for "not hex", which is the right answer for a decoder; no clean-negative defect | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified: | **green** |
 | `url_extractor` | encoding | none | ok, marker present against its fixture | read: reads a file and lists URLs; the read error path is `not_checked`, not an empty list | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **green** |
-| `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | not read yet | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
-| `graphql_security_scanner_introspection_f` | graphql | none | no control yet | not read yet | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **unmeasured** |
+| `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | read: introspection POST, fires on the control | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
+| `graphql_security_scanner_introspection_f` | graphql | none | ok, 1 finding(s), request recorded | read: introspection probe on a supplied endpoint; fires on the control with 2 requests | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **green** |
 | `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 0 with a pair | works, 2 defects: `verify=False`; its own `Set-Cookie` splitter breaks on the comma in `Expires=` | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **no proof** |
 | `cors_misconfig_probe` | headers_cors | yes | ok, 1 finding(s), 1 with a pair | not read yet | Asks whether a response hands an arbitrary origin access it should not have. One request p | **green** |
 | `http_methods_tester` | headers_cors | yes | ok, 4 finding(s), 0 with a pair | works, 1 defect: TRACE detection looks for `TRACE /` in the body, so an empty 200 to TRACE reads as "not allowed" | Sends each HTTP method to a URL and reports which ones are allowed. It needs network acces | **no proof** |
@@ -104,8 +104,8 @@ before it runs rather than finding out in production.
 | `hardcoded_keys` | secrets | none | no control yet | not read yet | Hardcoded Keys. It needs an API key and needs network access. Verified: starts and runs ag | **unmeasured** |
 | `leak_monitor_v2` | secrets | none | no control yet | not read yet | Checks a password, email or hash against public breach APIs. It needs network access. Veri | **unmeasured** |
 | `sql_injection_error_based_time_based_boo` | sqli | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends SQL injection payloads and looks for error, boolean and time based signals. It needs | **green** |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | ssrf | none | no control yet | not read yet | Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network acce | **unmeasured** |
-| `ssrf_fetch_probe` | ssrf | yes | ok, 4 finding(s), 4 with a pair | not read yet | Asks whether a URL parameter makes the server fetch an address it was not given. One GET p | **green** |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | ssrf | none | ok, 3 finding(s), request recorded | read: probes the metadata paths directly; the control now answers them the way a metadata service does | Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network acce | **green** |
+| `ssrf_fetch_probe` | ssrf | yes | ok, 1 finding(s), 1 with a pair | read: fetches a supplied URL and compares the body; fires on the control | Asks whether a URL parameter makes the server fetch an address it was not given. One GET p | **green** |
 | `password_hash_identifier_hashcat_hash_mo` | tls_crypto | none | no control yet | not read yet | Identifies a hash format and names the matching Hashcat mode. It runs offline. Verified: s | **unmeasured** |
 | `password_strength_analyzer` | tls_crypto | none | no control yet | not read yet | Scores a password with zxcvbn and entropy. It runs offline. Verified: starts and runs agai | **unmeasured** |
 | `pwd_strength_analyzer1` | tls_crypto | none | no control yet | not read yet | Scores a password on entropy, character classes and a common-password list. It runs offlin | **unmeasured** |

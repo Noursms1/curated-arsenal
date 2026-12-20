@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### graphql and ssrf families close: 2 of 2 each
+`PENDING` - `engine/controls.py`, `tests/test_graphql_and_ssrf_family_controls.py`. Two controls were
+missing and one was the wrong shape. `graphql_security_scanner_introspection_f` now points at the
+same introspection control as `gql_assessor` and fires on it. The cloud-metadata check needed a
+control that *looks like a metadata service*: the control server now answers
+`/latest/meta-data/` and `/latest/meta-data/iam/security-credentials/` the way a real one does, and
+the tool finds three documents there. Both families move to 2 of 2 green.
+
 ### The encoding family closes: 2 of 2 green
 `a1d542c` - `engine/controls.py`, `tests/test_encoding_family_control.py`. Offline tools take a
 value, not a URL, so their control is a fixture whose answer is known: a base64 string for

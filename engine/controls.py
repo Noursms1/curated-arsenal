@@ -90,6 +90,17 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "a form on the page stores what it is given and writes it back unencoded on the "
                "next read, which is the condition it looks for",
     },
+    "graphql_security_scanner_introspection_f": {
+        "path": "/graphql",
+        "expect": "found",
+        "why": "introspection is answered with the schema it asks for",
+    },
+    "cloud_metadata_ssrf_tester_aws_gcp_azure": {
+        "path": "/",
+        "expect": "found",
+        "why": "the control answers /latest/meta-data/ the way a metadata service does, so a "
+               "working check finds the document it looks for",
+    },
     # Offline tools take a value, not a URL: their control is a fixture whose
     # answer is known, and the marker says what a working tool must print.
     "multi_decoder_v2": {
@@ -157,6 +168,12 @@ class _Handler(BaseHTTPRequestHandler):
                     "<input name=\"q\"></form></body></html>" % self.server.stored_value)
         elif parts.path == "/reflect":
             body = BODIES["/reflect"](value)
+        elif parts.path.startswith("/latest/meta-data"):
+            # A cloud metadata service, as the SSRF check looks for it: the paths
+            # it probes answer with the shape a real one answers with.
+            body = ("ami-id\ninstance-id\niam/\n"
+                    if "security-credentials" not in parts.path
+                    else "control-role")
         elif parts.path == "/deny":
             # Not a control: a page that refuses, so a test can prove the loop
             # records "cannot determine" instead of rounding a refusal to clean.
