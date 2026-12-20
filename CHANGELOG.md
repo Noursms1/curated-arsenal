@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### headers_cors closes: 5 of 5 green
-`PENDING` - `data/scripts/cookie_security_analyzer.py`, `data/scripts/http_methods_tester.py`,
+`c976a60` - `data/scripts/cookie_security_analyzer.py`, `data/scripts/http_methods_tester.py`,
 `data/scripts/websecscanner.py`, `engine/controls.py`. Four tools were firing without a pair, so
 none of their findings could be re-issued. Each now carries the request line and the status line
 that decided it - the Set-Cookie header for the cookie analyzer, the method as sent for the methods
