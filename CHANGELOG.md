@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### History compares a target as a host, keeps the raw string, and cannot overwrite a run
-`PENDING` - `/api/history/target` compared the query against the stored target as a
+`02fa5d0` - `/api/history/target` compared the query against the stored target as a
 literal string, so `https://pct-nsm.vercel.app/` and `pct-nsm.vercel.app` were different
 rows: the lookup came back empty and the diff between two runs of one target silently
 disappeared. The target is now stored as a bare host with the string the caller sent kept
