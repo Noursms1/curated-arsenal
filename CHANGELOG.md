@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A wildcard origin with credentials is no longer reported as a finding
+`0698c15` - `data/scripts/cors_misconfig_probe.py`. The CORS probe raised a tentative
+finding for `Access-Control-Allow-Origin: *` together with
+`Access-Control-Allow-Credentials: true`, and summarised it as "the response allows any
+origin together with credentials". A browser refuses that combination, so nothing is
+readable under it, and on the run that exposed this the captured bytes did not carry
+`Access-Control-Allow-Credentials` at all: the summary claimed more than the pair
+supported. That shape is now not a finding. The only shape the probe may call credentials
+access is a reflected origin plus the header, and a test now holds both shapes still. The
+correction is recorded in `data/reviews/cors_misconfig_probe.md`, which is what the
+catalogue points at, so an older run carrying that summary is not read as a finding.
+
 ### Clean negatives are written down, with the control that proves them
 `6b0548f` - `docs/NEGATIVES.md`. Two checks came back clean and are now recorded with
 their request lines so no later run spends the same requests: the Coda API token with
