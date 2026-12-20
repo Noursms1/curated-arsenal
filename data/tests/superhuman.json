@@ -1,6 +1,6 @@
 {
   "program_id": "superhuman",
-  "state": "AUTHORIZED",
+  "state": "TESTED",
   "contract": {
     "program_id": "superhuman",
     "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
@@ -78,6 +78,10 @@
     {
       "state": "READY",
       "note": "address settled at nsmsos123+superhuman@gmail.com; magic link goes to the plus-address"
+    },
+    {
+      "state": "TESTED",
+      "note": "three-answer table captured: owner sees the marker, second account refused, anonymous refused - clean negative"
     }
   ],
   "owner_approval": {
@@ -89,8 +93,22 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "awaiting_email_delivery",
-    "evidence": "checked both connected inboxes at 09:06 with in:anywhere; no Coda or Superhuman message. Link requested 08:58 for hackeronetest_nsmso@wearehackerone.com.",
-    "seen_at": "2026-12-20T09:06:00+02:00"
+    "kind": "run",
+    "tested_at": "2026-12-20T09:35:46+02:00",
+    "accounts": {
+      "owner": "nsmsos123+superhuman@gmail.com (Superhuman Docs account A, display name nsmso, email verified with a 6-digit code)",
+      "second": "nsmsos123+superhuman2@gmail.com (account B, display name nsmso, email verified)"
+    },
+    "address_preflight": "plus-address accepted at signup on both accounts; the form moved to a signup form rather than refusing the address, so each is a genuinely separate account. Superhuman does not normalise plus-addresses the way Cloudflare does.",
+    "marker": "MRK-2f9c1a",
+    "target": "https://docs.superhuman.com/d/MRK-2f9c1a-doc-A_dIIHoVSSMZl/Untitled-page_sunmDZHh",
+    "answers": {
+      "owner": "marker rendered in account A's own session: document title 'MRK-2f9c1a doc A', body 'MRK-2f9c1a body line only in account A'",
+      "second": "refused - 'You need permission to access this doc. This doc is not directly shared with you. To view the doc, request access or check for access via your Google Groups membership.' Page title: 'Superhuman Docs | Request access'. 0 occurrences of the marker. sha256 of the rendered page text (617 bytes): 39db2e5f4d7f31618be904f14267bc7238e2a4727af427d0a055f4cd3e31dce4",
+      "anonymous": "refused - the doc URL redirects to https://id.superhuman.com/signin. 0 occurrences of the marker. sha256 of the rendered page text (3543 bytes): 1433fbbe7bab7b43adcd54e127c01f5b7bf1f9adef010771299b3becaaea9385"
+    },
+    "claim": "clean negative: the second account and an anonymous request are both refused; no cross-account read of the marker",
+    "requests_made": 7,
+    "notes": "no request touched any content belonging to another Superhuman customer; both accounts and the document are ours; no captcha was solved (reCAPTCHA is present as an invisible check and was not interacted with); no SSO was used"
   }
 }
