@@ -10,6 +10,14 @@ Layout: one committed JSON file per program under data/engagements/. Program
 scopes are public information, so the file lives in the repository and the
 deployment needs no writable store. The file name is the program handle.
 
+Who may use them: every caller. An engagement is a committed, public record of a
+program's published scope, not a private note, so a key does not own the engagement
+it wrote: any caller with a valid key can run against a stored program, and the run
+records the program, the entry and the engagement it stood on. That is a deliberate
+decision rather than an omission. If a future program needs a scope that is not
+public - a private engagement, a per-researcher invitation - it does not belong in
+this directory and needs its own store keyed by caller.
+
 The server only reads these files. `scripts/sync_scope.py` writes one from the
 HackerOne API on your machine, and you commit it.
 
@@ -497,7 +505,12 @@ class EngagementStore:
             scope_entry=entry,
             scope_entry_type=entry_type,
             verification="verified",
-            source=engagement.source,
+            # What authorised this target is the engagement the server holds,
+            # not a claim the caller made, so the record says so plainly. What
+            # the file itself says about where it came from is kept beside it
+            # rather than standing in for the source.
+            source="engagement",
+            source_detail=engagement.source,
             scope_stored_at=engagement.stored_at,
             verified_against=os.path.basename(self.path_for(engagement.program)),
             rate_limit_per_minute=engagement.rate_limit_per_minute,

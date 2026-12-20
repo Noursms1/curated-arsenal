@@ -409,3 +409,32 @@ def test_a_run_with_no_target_and_no_findings_is_counted_not_kept(client, auth, 
     storage = history_module.History().storage()
     assert storage["skipped_runs"] >= 1
     assert storage["runs_kept"] == 0
+
+
+def test_a_second_run_that_would_collide_is_kept_not_replaced(tmp_path):
+    """Two runs can share an id; the second must not overwrite the first."""
+    from engine import history as history_module
+
+    book = history_module.History(_Store())
+    entry = history_module.make_run(program="p", target="https://example.test/",
+                                    route="run_tool", at="2026-12-20T12:00:00Z",
+                                    findings=[{"id": "f1", "fingerprint": "x", "severity": "low"}])
+    first = book.append(dict(entry))
+    second = book.append(dict(entry))
+    assert first["run_id"] != second["run_id"]
+    assert second["run_id"].startswith(first["run_id"] + "-")
+    assert len(book._load()["runs"]) == 2
+
+
+def test_the_target_is_compared_as_a_host_and_the_raw_string_is_kept(tmp_path):
+    """Two spellings of one target are one target, and the original is not lost."""
+    from engine import history as history_module
+
+    book = history_module.History(_Store())
+    book.append(history_module.make_run(program="p", target="https://example.test/",
+                                        route="run_tool", at="2026-12-20T12:00:00Z",
+                                        findings=[{"id": "f1", "fingerprint": "x", "severity": "low"}]))
+    rows = book.runs(program="p", target="example.test")
+    assert len(rows) == 1
+    assert rows[0]["target"] == "example.test"
+    assert rows[0]["target_raw"] == "https://example.test/"

@@ -226,6 +226,8 @@ def test_a_stored_engagement_satisfies_strict_mode(tmp_path):
     auth = store.authorize("owned", "https://pct-nsm.vercel.app/api/whoami",
                            strict=True)
     assert auth.verification == "verified"
+    assert auth.source == "engagement"
+    assert "owned" in str(auth.source_detail)
     assert auth.scope_entry == "pct-nsm.vercel.app"
     assert auth.rate_limit_per_minute == 6
 

@@ -19,6 +19,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from engine import access
 from engine.findings import SEVERITIES, SEVERITY_RANK, report_block, sort_findings
+from engine.scope import extract_host
 
 DOC_VERSION = 1
 # Two limits, both enforced on every write. Runs are dropped oldest-first, so a
@@ -51,7 +52,30 @@ def counts(findings: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     return {"total": total, "by_severity": by_severity}
 
 
+def _comparison_target(target: Any) -> str:
+    """The target as history compares it: a bare host, with the raw string kept.
+
+    Two runs on one target can spell it differently - "pct-nsm.vercel.app" and
+    "https://pct-nsm.vercel.app/" - and a literal comparison then reports that
+    the target has no history and that nothing changed between two runs that
+    were the same target. The host is what a target is compared on; the string
+    the caller sent is kept beside it in target_raw so nothing is lost.
+    """
+    try:
+        return extract_host(str(target or ""))
+    except Exception:  # noqa: BLE001 - an unreadable target is compared as it came
+        return str(target or "")
+
+
 def _run_id(program: str, target: str, at: str, findings: List[Dict[str, Any]]) -> str:
+    """A run's identity: what was run, where, when, and what it found.
+
+    The four together can repeat - two runs in the same second on the same
+    target that found the same things. The id stays reproducible from the run
+    for anyone reading it back, and a second run that would collide gets a
+    numbered suffix at append time instead of replacing the first, because a run
+    silently disappearing is the one failure a run history cannot have.
+    """
     seed = "|".join([
         str(program or ""), str(target or ""), str(at or ""),
         ",".join(sorted(str(item.get("fingerprint") or item.get("id") or "")
@@ -101,7 +125,8 @@ def make_run(*, program: Optional[str], target: str, route: str,
         "at": at,
         "route": route,
         "program": program or None,
-        "target": target,
+        "target": _comparison_target(target),
+        "target_raw": target,
         "status": status,
         "scope": dict(scope or {}),
         "tools": [dict(tool) for tool in tools or []],
@@ -325,6 +350,13 @@ class History:
                 "source": ref["source"],
                 "read_at": ref["read_at"],
             }
+        taken = {str(row.get("run_id") or "") for row in doc["runs"]}
+        if entry.get("run_id") in taken:
+            base = str(entry["run_id"])
+            index = 2
+            while "%s-%d" % (base, index) in taken:
+                index += 1
+            entry = dict(entry, run_id="%s-%d" % (base, index))
         doc["runs"].append(entry)
         dropped = _prune(doc)
         if dropped:
@@ -384,7 +416,9 @@ class History:
         if program is not None:
             rows = [row for row in rows if (row.get("program") or None) == (program or None)]
         if target is not None:
-            rows = [row for row in rows if (row.get("target") or "") == target]
+            wanted = _comparison_target(target)
+            rows = [row for row in rows
+                    if _comparison_target(row.get("target_raw") or row.get("target")) == wanted]
         rows = list(reversed(rows))
         return rows[:max(1, int(limit))]
 

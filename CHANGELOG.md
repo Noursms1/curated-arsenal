@@ -9,6 +9,20 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### History compares a target as a host, keeps the raw string, and cannot overwrite a run
+`PENDING` - `/api/history/target` compared the query against the stored target as a
+literal string, so `https://pct-nsm.vercel.app/` and `pct-nsm.vercel.app` were different
+rows: the lookup came back empty and the diff between two runs of one target silently
+disappeared. The target is now stored as a bare host with the string the caller sent kept
+beside it in `target_raw`, and `runs()` compares hosts on both sides, so
+`latest_with_diff` sees both runs. A second run whose id would collide with one already
+kept is now appended with a numbered suffix instead of replacing it.
+
+An engagement-based authorization now reports `source: "engagement"` with what the file
+says about its own origin in `source_detail`, rather than passing the file's provenance
+off as the source. Who may use a stored engagement is stated in `engine/engagements.py`:
+every caller, because an engagement is a public scope record, not a private note.
+
 ### A stored engagement satisfies a program-scoped run
 `0f50096` - with a program selected the site sent `scope_mode: "program"`, and strict
 mode demanded HackerOne's scope for that handle, so no stored engagement could ever be

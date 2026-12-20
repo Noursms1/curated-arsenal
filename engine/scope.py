@@ -84,6 +84,10 @@ class Authorization:
     scope_stored_at: str
     attested_by: Optional[str] = None
     verified_against: Optional[str] = None
+    # What the engagement file itself says about where it came from, kept beside
+    # the source rather than standing in for it: source says the server held the
+    # record, this says who wrote it down.
+    source_detail: Optional[Any] = None
     # Set when the run stood on a last-known permission rather than a current
     # reading of the policy: the sentence the caller accepted, in the policy's own
     # terms. Scope verification and this are separate facts and are recorded
@@ -106,6 +110,7 @@ class Authorization:
             "verification": self.verification,
             "verified_against": self.verified_against,
             "source": self.source,
+            "source_detail": self.source_detail,
             "scope_stored_at": self.scope_stored_at,
             "attested_by": self.attested_by,
             "rule_attestation": self.rule_attestation,
