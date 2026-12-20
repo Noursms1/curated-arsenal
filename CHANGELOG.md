@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A door is not an authorisation: the test contract and the eight-state lifecycle
-`PENDING` - `engine/test_governance.py` requires ten fields before a test starts -
+`33c2998` - `engine/test_governance.py` requires ten fields before a test starts -
 program, authorization source, access method, objective, positive control, negative
 control, expected evidence, interpretation, stop condition, acceptance criteria -
 and refuses to run while any is empty. The lifecycle runs REGISTERED through
