@@ -206,3 +206,24 @@ status, the fingerprint that matched and a verdict: `candidate`, `clean`,
 pass - the name may be an A record, which this check does not judge). The claim
 word covers the answers a server gave. The one thing a record may never say is
 that the name is claimable.
+
+### CORS, exposure and headers: three checks, one proof shape
+
+`engine/exposure.py` holds the three no-account checks that only read a response.
+
+| Check | Fires when | Proved by |
+| --- | --- | --- |
+| `cors_misconfiguration` | the response reflects the caller's `Origin`, with or without credentials | a stubbed response whose `Access-Control-Allow-Origin` echoes the probe origin |
+| `exposed_file` | `/.git/HEAD`, `/.svn/entries`, `/.env`, `/.DS_Store` or `/server-status` answers 200 *and* the body carries that file's marker | a stubbed `/.git/HEAD` that really is a git ref, and a soft-404 page that must not count |
+| `missing_security_header` | never a finding - it reports which of six headers are present and which are absent | the report itself is the evidence; absence alone is not a vulnerability |
+
+The record keeps the distinction the pipeline requires. The header, the status and
+the bytes are `observed`. What the flaw would let an attacker do is `inferred`,
+written as such: a reflected origin says a page on that origin could read the
+response, and nothing here exercises that. A request that did not complete is
+`unproven`, never clean. The header check reports absence and claims nothing
+more, because a missing `Content-Security-Policy` on a static page is not a bug.
+
+A soft 404 is the failure mode these checks are built to avoid: a site that
+answers 200 with "the page you are looking for doesn't exist" would otherwise
+produce a finding on every path. The stub tests keep that case.

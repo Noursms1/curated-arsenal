@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### CORS, exposure and header checks exist, each with the response that proves it
+`PENDING` - `engine/exposure.py` adds the three no-account checks that only read a
+response. A CORS check fires when the response reflects the caller's `Origin`,
+with credentials or without, and says in the record that what an attacker could
+read is inferred, not exercised. An exposure check fires only when a path like
+`/.git/HEAD` answers 200 *and* the body carries that file's marker, so a soft 404
+cannot produce a finding. A header check reports which of six security headers are
+absent and claims nothing more, because absence alone is not a vulnerability.
+Twelve tests hand each check a response built to contain the flaw.
+
 ### Every allowed program's scope is read, and the throttle turns out to be a burst limit
 `2826951` - the 19 programs that throttled were re-read one at a time with an
 eight-second gap; 18 answered first time and `fetlife` stays parked. Scope now
