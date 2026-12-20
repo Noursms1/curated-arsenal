@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Third source pattern: API authorization, 10 leads in 1517 GraphQL files
-`PENDING` - `engine/api_authorization.py` finds a GraphQL method that locates an object by
+`cb520df` - `engine/api_authorization.py` finds a GraphQL method that locates an object by
 global id (`GlobalID::Locator.locate` or `GitlabSchema.object_from_id`) with no
 authorization call anywhere in the same method. The sensitivity check proved the marker
 fires on both spellings before any real file was read. 1517 files under `app/graphql`, 10
