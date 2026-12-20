@@ -197,6 +197,7 @@ def run_assessment(target):
     session = requests.Session()
     session.headers.update({'User-Agent': USER_AGENT})
     overall_findings = []
+    diagnostics = []
     technologies = set()
 
     # 1. Token detection
@@ -234,9 +235,26 @@ def run_assessment(target):
                           "A state-changing endpoint that does not differentiate token "
                           "presence is reachable cross-site."),
     }
+    # A sentence is not a finding. "Found CSRF token field 'csrf_token'" is an
+    # observation, and "could not be evaluated" is an absence of a result - both
+    # used to be reported as issues, which is why a form with a token and a form
+    # without one produced the same four findings.
+    WEAKNESS = (
+        "no csrf token detected", "missing samesite", "possible csrf",
+        "does not differentiate", "no observable difference",
+        "failed to fetch page", "post requests failed",
+    )
+
+    def _is_weakness(message):
+        lowered = str(message).lower()
+        return any(marker in lowered for marker in WEAKNESS)
+
     findings = []
     for family, (messages, severity, why) in families.items():
         for message in messages:
+            if not _is_weakness(message):
+                diagnostics.append({"check": family, "message": str(message)})
+                continue
             findings.append({
                 "title": "%s: %s" % (family.replace("_", " "), message),
                 "severity": severity,
@@ -260,7 +278,7 @@ def run_assessment(target):
                     % target),
         "technologies": list(technologies),
         "findings": findings,
-        "diagnostics": [],
+        "diagnostics": diagnostics,
         "results": {
             "token_detection": token_findings,
             "token_validation": validation_findings,

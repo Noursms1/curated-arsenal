@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### auth_jwt closes at 5 of 5: the CSRF tester can tell a protected form from an unprotected one
+`PENDING` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `docs/TOOL-MATRIX.md`. It reported
+**four issues on a form with a token and four on a form without one**, because every sentence a check
+produced became a finding: "Found CSRF token field 'csrf_token'" is an observation, and "could not be
+evaluated" is the absence of a result. Findings now require a weakness marker and everything else is a
+diagnostic, so the control pair reads **1 finding on the form with no token, 0 on the form whose token
+the server checks**. The other half of the defect was invisible until then: the validation step posted
+to the page rather than the form's action, so its comparison was between two 404s.
+
 ### auth_jwt: 4 of 5 green, and the CSRF tester fails its negative control
 `PENDING` - `engine/controls.py`, `docs/TOOL-MATRIX.md`. `oauth_2_0_misconfig` verifies as
 `state: proven` once `SPECIAL_ARGV` passes `-e/-c/-r` - the "no proof" row was stale, and a caller that

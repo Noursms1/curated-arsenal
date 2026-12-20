@@ -21,7 +21,7 @@ before it runs rather than finding out in production.
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 5 | 5 | 6 |
 | network | 6 | 6 | 6 | 6 |
-| auth_jwt | 5 | 4 | 4 | 5 |
+| auth_jwt | 5 | 5 | 5 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 5 | 5 | 5 |
 | tls_crypto | 5 | 5 | 5 | 5 |
@@ -43,7 +43,7 @@ before it runs rather than finding out in production.
 | --- | --- | --- | --- | --- | --- | --- |
 | `access_control` | access_control | none | ok, 2 finding(s), request recorded | read: both sources were hard-coded, so it had no control; now overridable and fires on a control that answers like Etherscan and like the blacklist | Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an | **green** |
 | `idor_test` | access_control | yes | ok, 2 finding(s), 2 with a pair | read: walks object ids and keeps a pair per finding | Walks object ids under an API base URL and reports ones that return other users' data. It | **green** |
-| `csrf_tester_token_presence_token_validat` | auth_jwt | `/stored` (a form with no token) and `/form-token` (a form with a token the server checks) | **4 issues on both**, 6 requests each | read: a correct form and an incorrect one produce the same four issues, so the tool does not separate them. The negative control was built for this row (`/form-token` and `/submit-token` in `engine/controls.py`) and it failed it | **broken** |
+| `csrf_tester_token_presence_token_validat` | auth_jwt | `/stored` (form with no token) and `/form-token` (form with a token the server checks) | **1 finding vs 0 findings**, the rest recorded as diagnostics | read: it reported four issues on both, because every sentence a check produced became a finding - "Found CSRF token field 'csrf_token'" is an observation and "could not be evaluated" is the absence of a result. Findings now need a weakness marker and the rest go to `diagnostics`. Two-sided after the fix | **green** |
 | `jwt_decoder` | auth_jwt | a token we signed with a known secret, read with the right secret and with a wrong one | `signature_valid: true` / `false`, header and payload decoded both times | read: both sides. The secret is a positional argument, not a flag - my first call used `--secret`, the tool ignored it and answered `false`, and I nearly recorded a defect in a tool that was right | **green** |
 | `jwt_forge` | auth_jwt | the same token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs "none of the three weaknesses" | read: recovers the secret from the list and says nothing when the list misses it | **green** |
 | `jwt_tester` | auth_jwt | the signed token against a wordlist containing its secret and one that does not | "JWT signed with a guessable secret" vs no finding | read: same two-sided shape as the forge, through a different code path | **green** |
