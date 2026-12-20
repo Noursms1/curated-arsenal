@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The program matrix: 65 programs, 2 testable, and the count reconciled
+`PENDING` - `engine/program_matrix.py` and `docs/PROGRAM-MATRIX.md` put every approved
+program against one criterion: a program is testable only when a real, permitted test
+target exists - an object the researcher can own and mark, through access the program
+permits. **2 testable (superhuman, affirm), 5 conditional with a named blocker, 3 not
+testable, 55 unknown.** The count is reconciled rather than averaged: 84 classified, 66
+allowed, **65 worked** (66 minus the excluded `fetlife`); the working figure of 72 has no
+derivation in the data and is retired. A policy line that only uses the word "sandbox"
+in an exclusion is not a provision, and a test asserts that - counting those would have
+manufactured fifteen conditional verdicts out of a word.
+
 ### Third source pattern: API authorization, 10 leads in 1517 GraphQL files
 `cb520df` - `engine/api_authorization.py` finds a GraphQL method that locates an object by
 global id (`GlobalID::Locator.locate` or `GitlabSchema.object_from_id`) with no
