@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Credentials plus a reflected origin is a candidate until an authenticated path says otherwise
-`PENDING` - the CORS check now compares the body with and without an `Origin`
+`40db1a5` - the CORS check now compares the body with and without an `Origin`
 header before calling a reflected-origin-with-credentials a finding. `https://
 tequila.kiwi.com/` reflects any origin with credentials and serves the same public
 page either way, so it is recorded as a `candidate`: the configuration is there,
