@@ -493,3 +493,31 @@ because the exposure check reads five paths and several hosts take the full
 ten-second timeout before failing. Covering all 667 hosts at this pace is roughly
 85 minutes of wall clock, so the rest belongs in a scheduled pass rather than one
 run.
+
+### 2026-12-20 - response checks over 340 hosts, and four false positives that were mine
+
+Continued the CORS / exposure / header pass to 340 in-scope hostnames (1,020
+records: three checks each, GET only, header `X-HackerOne-Research: nsmso`).
+
+- `cors_misconfiguration`: 258 clean, 82 unproven (the root does not answer).
+- `exposed_file`: 275 clean, 65 unproven.
+- `missing_security_header`: 258 informational, 82 unproven.
+- No finding survives.
+
+**The four that did not survive.** The first pass flagged `/.env` as exposed on
+`app.geneva-staging.com` (bumble) and on `ads.`, `business.` and `store.snapchat.com`.
+All four were my error, not the sites': the check counted any body containing an
+`=` as a dotenv file, and a single-page app's `index.html` is full of them. The
+marker is now a real one - a line starting `KEY=` at the beginning of a line, and
+no markup at all - so an app shell cannot match. The four URLs were re-read after
+the change and all four are clean. Two tests hold it: the app shell that fooled
+the check, and a real dotenv file that must still be caught.
+
+That is the control doing its job late rather than never: the stub tests passed
+because the stub was written by the same hand that wrote the marker. The live
+page is what showed the marker was too weak.
+
+Also changed: the exposure check now stops reading paths after the first refused
+connection instead of spending five timeouts on a host that is not answering, and
+the request timeout is six seconds. The pacing went from about 7.7s a host to
+about 2.9s.

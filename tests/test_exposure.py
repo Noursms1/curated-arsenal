@@ -123,3 +123,44 @@ def test_no_check_in_the_module_can_write():
     for forbidden in ("requests.post", "requests.put", "requests.patch", "requests.delete"):
         assert forbidden not in source
     assert "allow_redirects=False" in source
+
+
+def test_a_host_that_refuses_the_connection_is_unproven_and_reads_only_one_path():
+    class Dead:
+        def __init__(self):
+            self.calls = []
+
+        def __call__(self, url, **kwargs):
+            self.calls.append(url)
+            raise ConnectionError("refused")
+
+    get = Dead()
+    record = exposure.check_exposure("https://dead.example", get=get)
+    assert record["verdict"] == "unproven"
+    assert record["claim"] == "unproven"
+    assert len(get.calls) == 1
+    assert len(record["checked"]) == len(exposure.EXPOSURE_PATHS)
+
+
+def test_a_single_page_app_answering_at_dot_env_is_not_an_exposure():
+    # The exact false positive seen live on 2026-12-20: /.env answered 200 with
+    # the app shell, and an "=" anywhere in the body matched the old marker.
+    shell = ('<!doctype html><html lang="en"><head><meta charset="utf-8"/>'
+             '<link rel="icon" href="/assets/favicon.png"/><script src="/app.js?v=1"></script>')
+    pages = {"https://a.example/.env": (200, {}, shell)}
+    for path, _ in exposure.EXPOSURE_PATHS:
+        if path != "/.env":
+            pages["https://a.example" + path] = (404, {}, "not found")
+    record = exposure.check_exposure("https://a.example", get=StubGet(pages))
+    assert record["verdict"] == "clean"
+
+
+def test_a_real_dotenv_file_is_still_an_exposure():
+    body = "APP_ENV=production\nDB_HOST=db.internal\nSECRET_KEY=abc123\n"
+    pages = {"https://a.example/.env": (200, {}, body)}
+    for path, _ in exposure.EXPOSURE_PATHS:
+        if path != "/.env":
+            pages["https://a.example" + path] = (404, {}, "not found")
+    record = exposure.check_exposure("https://a.example", get=StubGet(pages))
+    assert record["verdict"] == "finding"
+    assert record["hits"][0]["path"] == "/.env"

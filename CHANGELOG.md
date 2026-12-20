@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The `/.env` marker was too weak, four live false positives, and it is fixed
+`PENDING` - the exposure check counted any body containing an `=` as a dotenv
+file, so four single-page apps (`app.geneva-staging.com`, and `ads.`, `business.`
+and `store.snapchat.com`) came back as exposed when they were serving their app
+shell. The marker is now a line that starts `KEY=` with no markup in the body, the
+four URLs were re-read and are clean, and two tests hold the case in both
+directions. The check also stops after the first refused connection, which takes
+the pass from about 7.7s a host to about 2.9s.
+
 ### First live CORS, exposure and header pass: 34 hosts, no finding
 `4800918` - `docs/RUN_HISTORY.md` records the first run of the three response
 checks over 34 in-scope hostnames: no exposed path, no reflected origin, and 18

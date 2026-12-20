@@ -227,3 +227,13 @@ more, because a missing `Content-Security-Policy` on a static page is not a bug.
 A soft 404 is the failure mode these checks are built to avoid: a site that
 answers 200 with "the page you are looking for doesn't exist" would otherwise
 produce a finding on every path. The stub tests keep that case.
+
+#### The marker has to be the file, not a character in the file
+
+`/.env` was first matched by any body containing an `=`, and four live hosts came
+back "exposed" because a single-page app's `index.html` is full of them. The
+marker is now a line that starts `KEY=` at the beginning of a line with no markup
+in the body at all. The lesson generalises: a marker is only a control if a page
+that is not the file cannot satisfy it, and the stub tests will not tell you -
+they are written by the same hand as the marker. A live false positive is the
+cheapest way to find out, and it has to be reported as one.

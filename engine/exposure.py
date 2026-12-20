@@ -19,6 +19,7 @@ Two rules the records keep:
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, Callable, Dict, Iterable, List, Optional
 from urllib.parse import urljoin, urlsplit
 
@@ -49,7 +50,7 @@ SECURITY_HEADERS = (
 EXPOSURE_PATHS = (
     ("/.git/HEAD", ("ref: refs/", "refs/heads/")),
     ("/.svn/entries", ("dir", "svn")),
-    ("/.env", ("APP_", "DB_", "SECRET", "=")),
+    ("/.env", ("APP_", "DB_", "SECRET")),
     ("/.DS_Store", ("Bud1",)),
     ("/server-status", ("Apache Server Status", "Server Status")),
 )
@@ -70,7 +71,7 @@ def read(url: str, get: Optional[Callable[..., Any]] = None,
     if get is None:
         return {"status": None, "headers": {}, "body": "", "error": "no http client available"}
     try:
-        resp = get(url, timeout=10, allow_redirects=False,
+        resp = get(url, timeout=6, allow_redirects=False,
                    headers=dict(headers or {}), verify=True)
         return {
             "status": resp.status_code,
@@ -80,6 +81,16 @@ def read(url: str, get: Optional[Callable[..., Any]] = None,
         }
     except Exception as exc:
         return {"status": None, "headers": {}, "body": "", "error": type(exc).__name__}
+
+
+DOTENV_LINE = re.compile(r"^[A-Z][A-Z0-9_]{2,}\s*=", re.MULTILINE)
+
+
+def looks_like_dotenv(body: str) -> bool:
+    """Lines of KEY=value and no markup. An HTML shell is not a dotenv file."""
+    if not body or body.lstrip()[:1] == "<":
+        return False
+    return bool(DOTENV_LINE.search(body))
 
 
 def sha256_of(text: str) -> str:
@@ -142,14 +153,24 @@ def check_exposure(url: str, get: Optional[Callable[..., Any]] = None,
     parts = urlsplit(url)
     base = "%s://%s" % (parts.scheme or "https", parts.netloc or parts.path)
     hits, misses = [], []
+    unreachable = None
     for path, markers in paths:
+        if unreachable:
+            misses.append({"path": path, "status": None, "why": "host unreachable: %s" % unreachable})
+            continue
         target = urljoin(base + "/", path.lstrip("/"))
         page = read(target, get=get, headers=headers)
         if page["error"] or page["status"] is None:
+            # One refused connection is the host's answer; reading four more paths
+            # through the same failure only spends time.
+            unreachable = page["error"] or "no response"
             misses.append({"path": path, "status": None, "why": page["error"]})
             continue
         body = page["body"] or ""
-        matched = [m for m in markers if m.lower() in body.lower()]
+        if path == "/.env":
+            matched = ["KEY=value line"] if looks_like_dotenv(body) else []
+        else:
+            matched = [m for m in markers if m.lower() in body.lower()]
         looks_soft = any(s in body[:400].lower() for s in SOFT_404_MARKERS)
         if page["status"] == 200 and matched and not (path == "/.env" and looks_soft):
             hits.append({"path": path, "status": page["status"], "markers": matched,
@@ -161,7 +182,7 @@ def check_exposure(url: str, get: Optional[Callable[..., Any]] = None,
     record = {
         "class": CLASS_EXPOSURE,
         "url": base,
-        "verdict": "finding" if hits else "clean",
+        "verdict": "finding" if hits else ("unproven" if unreachable and not hits else "clean"),
         "claim": "observed",
         "hits": hits,
         "checked": [m["path"] for m in misses],
@@ -173,6 +194,9 @@ def check_exposure(url: str, get: Optional[Callable[..., Any]] = None,
         record["note"] = "%d path(s) answered with content that only exists when it is exposed" % len(hits)
         record["inferred"] = ("the file is readable without a session; what it grants depends on its "
                               "contents, which are kept as the evidence rather than summarised")
+    elif unreachable:
+        record["claim"] = "unproven"
+        record["note"] = "the host did not answer (%s), so no path was read" % unreachable
     else:
         record["note"] = "no exposed path answered with its marker"
     return record
