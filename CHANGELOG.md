@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Affirm contract ready, Bumble's access documented and its limit named
-`PENDING` - `data/tests/affirm.json` carries the full ten-field contract for the best
+`c7e01e3` - `data/tests/affirm.json` carries the full ten-field contract for the best
 door in the register: the program's own sandbox, self-signup documented field by field,
 two accounts, a loan object A creates and marks with `MRK-<hex>` in the applicant's
 last name, three stored pairs with hashes, and a 30-request cap at one per second. The
