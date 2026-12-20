@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The class library: six elements, and every class is a lead until exploitation is shown
-`PENDING` - `engine/class_library.py` and `docs/CLASS-LIBRARY.md` hold six classes
+`dc81512` - `engine/class_library.py` and `docs/CLASS-LIBRARY.md` hold six classes
 (subdomain takeover, CORS misconfiguration, exposed file, open redirect, two-account
 authorization failure, missing security header), each with its taxonomy mapping,
 detection module, proof requirements, remediation and acceptance note. Every one has
