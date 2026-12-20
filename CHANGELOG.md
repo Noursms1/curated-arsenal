@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Open redirect widened to the scoped paths
-`PENDING` - the 25 in-scope assets that are URLs with a path were each asked once
+`f60776a` - the 25 in-scope assets that are URLs with a path were each asked once
 per parameter: 19 clean, 6 unproven (service endpoints that do not answer), no
 finding. A redirect parameter lives on a path, so the roots were the wrong place
 to look.
