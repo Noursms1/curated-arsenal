@@ -404,6 +404,7 @@ def exchange_from_evidence(evidence_items: Any):
     """
     request = None
     response = None
+    last_complete = None
     for item in evidence_items or []:
         if not isinstance(item, dict):
             continue
@@ -413,6 +414,13 @@ def exchange_from_evidence(evidence_items: Any):
         elif kind == "response" and request is not None and response is None \
                 and looks_like_status_line(item):
             response = item
+            # A tool that probes several times lists several requests. The pair
+            # is the last exchange that has both halves: taking the last request
+            # on its own threw away a pair that a later probe had already
+            # completed, which is how a real finding ended up with no proof.
+            last_complete = (request, response)
+    if last_complete is not None:
+        return last_complete
     return request, response
 
 

@@ -50,6 +50,49 @@ if BASE_DIR not in sys.path:
 from engine import replay  # noqa: E402
 
 
+
+def _request_line(url: str) -> str:
+    """The request as it went out, in the shape a pair needs."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    if parts.query:
+        path = path + "?" + parts.query
+    return "GET %s HTTP/1.1\nHost: %s\n\n" % (path, parts.netloc)
+
+
+MIN_DIFFERENCE = 0.02
+MAX_DIFFERENCE = 0.5
+
+
+def _normalise(text: str, url: str) -> str:
+    """The page with everything that changes between two identical requests gone."""
+    import re
+    from urllib.parse import parse_qs, quote, urlsplit
+    for group in (parse_qs(urlsplit(url or "").query) or {}).values():
+        for value in group:
+            if not value or len(value) < 4:
+                continue
+            once = quote(value, safe="")
+            for form in (value, quote(value), once, quote(once, safe="")):
+                if form:
+                    text = text.replace(form, "<value>")
+    text = re.sub(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "<t>", text)
+    text = re.sub(r"\b[0-9a-fA-F]{16,}\b", "<t>", text)
+    text = re.sub(r"\b\d{10,13}\b", "<t>", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _difference(left: str, right: str) -> float:
+    """How much two pages differ, from 0 (identical) to 1 (nothing in common)."""
+    if left == right:
+        return 0.0
+    if not left or not right:
+        return 1.0
+    from difflib import SequenceMatcher
+    return 1.0 - SequenceMatcher(None, left, right).ratio()
+
+
 def _session_headers():
     """The test-account session this run was given, if any.
 
@@ -148,6 +191,8 @@ class SQLiScanner:
              urlencode(query, doseq=True), parsed.fragment)
         )
 
+    _status = None
+
     def _elapsed(self, resp):
         return resp.elapsed.total_seconds() if resp is not None else None
 
@@ -178,6 +223,14 @@ class SQLiScanner:
             }
         baseline_text = baseline.text or ""
         baseline_len = len(baseline_text)
+        # The page varies between two identical requests: a CSRF value, a nonce, a
+        # timestamp. That variation is the floor, and a payload's difference has to
+        # clear it before it means anything. One extra request buys the floor.
+        second, _second_error = self._request(self.target)
+        noise = 0.0
+        if second is not None:
+            noise = _difference(_normalise(baseline_text, self.target),
+                                _normalise(second.text or "", self.target))
         baseline_time = self._elapsed(baseline) or 0.0
         baseline_signature = looks_like_sql_error(baseline_text)
 
@@ -245,6 +298,7 @@ class SQLiScanner:
                                       "payload": payload, "result": "not_checked"})
                         continue
                     body = answer.get("body") or ""
+                    self._status = answer.get("status") or answer.get("status_code")
                     verdict = "no_signal"
 
                     if technique == "error":
@@ -268,7 +322,41 @@ class SQLiScanner:
                                 excerpt="elapsed %.1fs" % elapsed))
 
                     elif technique == "boolean":
-                        differs = len(body) != baseline_len or body != baseline_text
+                        # Two things must be true before a difference is a signal.
+                        # The payload's page must differ from the baseline by more
+                        # than two identical requests differ from each other, and the
+                        # true and false conditions must differ from each other by
+                        # more than that same floor. A page that varies per request
+                        # fails the first; a payload the app merely echoes fails the
+                        # second.
+                        seen = _normalise(body, test_url)
+                        base = _normalise(baseline_text, self.target)
+                        moved = _difference(seen, base)
+                        sibling = [p for p in payloads if p != payload]
+                        sibling_body = None
+                        if sibling:
+                            sib_url = self._rebuild_url(
+                                parsed, dict(query, **{param: original_value + sibling[0]}))
+                            sib_resp, _sib_err = self._request(sib_url)
+                            if sib_resp is not None:
+                                sibling_body = _normalise(sib_resp.text or "", sib_url)
+                        separated = (_difference(seen, sibling_body)
+                                     if sibling_body is not None else 0.0)
+                        floor = max(noise * 2.0, MIN_DIFFERENCE)
+                        # And the change has to be local. A boolean inference shows
+                        # as a row missing or a message changed inside an otherwise
+                        # identical page; a difference this large means the two
+                        # payloads landed on different documents entirely - a
+                        # redirect, a block page, an error - which is not a database
+                        # answering.
+                        differs = (floor < moved < MAX_DIFFERENCE
+                                   and floor < separated < MAX_DIFFERENCE)
+                        self.diagnostics.append({
+                            "check": "boolean-floor:%s" % param,
+                            "message": ("%r moved the page %.3f, the true/false pair %.3f, "
+                                        "two identical requests differ %.3f (floor %.3f)"
+                                        % (payload, moved, separated, noise, floor)),
+                        })
                         if differs:
                             # The control: the same parameter, a benign value of the
                             # same length. If the control also changes the response,
@@ -333,10 +421,16 @@ class SQLiScanner:
             "detail": "%s: parameter %s" % (technique, param),
             "checked": ("sent %r in parameter %s and compared the response with the "
                         "baseline" % (payload, param)),
+            # The pair is the wire: the request line as it went out and the status
+            # line that answered, with the deciding bytes in the body. A sentence
+            # ("parameter q = ...") cannot be re-issued, so the row could not be
+            # judged.
             "evidence": [
-                {"kind": "request", "label": "GET %s" % url,
-                 "excerpt": "parameter %s = %s" % (param, payload)},
-                {"kind": "response", "label": detail, "excerpt": excerpt},
+                {"kind": "request", "label": "the payload request",
+                 "excerpt": _request_line(url)},
+                {"kind": "response", "label": "the answer",
+                 "excerpt": "HTTP/1.1 %s\n\n%s"
+                            % (self._status or 0, excerpt)},
             ],
             "why_it_matters": ("The parameter reaches a query: the response changes with the "
                                "payload in a way the baseline and a control value do not."),
