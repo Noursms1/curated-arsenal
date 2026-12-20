@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The program matrix: 65 programs, 2 testable, and the count reconciled
-`PENDING` - `engine/program_matrix.py` and `docs/PROGRAM-MATRIX.md` put every approved
+`9d3984f` - `engine/program_matrix.py` and `docs/PROGRAM-MATRIX.md` put every approved
 program against one criterion: a program is testable only when a real, permitted test
 target exists - an object the researcher can own and mark, through access the program
 permits. **2 testable (superhuman, affirm), 5 conditional with a named blocker, 3 not
