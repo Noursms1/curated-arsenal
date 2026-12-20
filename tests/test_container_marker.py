@@ -6,6 +6,7 @@ fixture that answers a genuine cross-account object, takes the tool's actual std
 and requires the marker to arrive as its own finding rather than as noise.
 """
 
+import base64
 import http.server
 import json
 import os
@@ -77,7 +78,27 @@ def test_a_real_idor_marker_arrives_as_its_own_finding(server):
     assert marker["finding_kind"] == "brute_force_idor"
     assert marker["severity"] == "high"
 
-    split = container.split(found)
+    # The run path, in order: the pair is attached to what the tool recorded, and
+    # only then does the gate decide. Splitting first would demote the marker for
+    # lacking a pair that had not been built yet.
+    with_pair = container.attach_pairs(
+        found, scan_id="scan_marker", tool_id="idor_test", tool_version="1",
+        captured_at="2026-12-20T00:00:00Z")
+    # What this tool kept is half an exchange: the request as it went out, and a
+    # list of ids where the response should be. A pair built from that would put a
+    # summary where the answer belongs, so none is built - and the finding is not
+    # demoted for a proof the tool never kept.
+    request_evidence = [item for item in with_pair[0]["evidence"]
+                        if item.get("kind") == "request"]
+    response_evidence = [item for item in with_pair[0]["evidence"]
+                         if item.get("kind") == "response"]
+    assert container.looks_like_request_line(request_evidence[0])
+    assert not container.looks_like_status_line(response_evidence[0])
+    assert container.has_exchange(with_pair[0]["evidence"]) is False
+    assert with_pair[0].get("pair") is None
+    assert container.is_promotable(with_pair[0]) is True
+
+    split = container.split(with_pair)
     assert len(split["findings"]) == 1
     assert split["findings"][0]["finding_kind"] == "brute_force_idor"
     assert split["diagnostics"] == []

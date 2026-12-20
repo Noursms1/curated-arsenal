@@ -30,6 +30,7 @@ same finding would take a different id on the next run.
 from __future__ import annotations
 
 import base64
+import re
 from typing import Any, Dict, Iterable, List, Optional
 
 KINDS = ("finding", "not_result", "no_target", "diagnostic")
@@ -246,3 +247,147 @@ def attach_replay(pair: Dict[str, Any], replay: Dict[str, Any]) -> Dict[str, Any
     else:
         out["state"] = "unverified"
     return out
+
+
+# ------------------------------------------------- the exchange, as evidence
+# The tool-side contract writes the exchange into the finding's own evidence, as
+# items of kind `request` and `response`. That is the one shape every family that
+# touches a target already uses, so the pair is built from it rather than from a
+# per-tool rule: a family that records its exchange gets a pair, and a family
+# that never touches a target records none.
+EXCHANGE_KINDS = ("request", "response")
+
+# `data/scripts/_contract.py` caps an evidence excerpt at 400 characters. The
+# pair keeps what the tool kept and says so, rather than passing a capped excerpt
+# off as the raw exchange.
+EXCERPT_CAP = 400
+
+# The field a replay has to agree on. Status is the one value every exchange in
+# this repository carries in the same place, so it is the assertion a pair can
+# make across families without inventing a per-class vocabulary the replay
+# machinery does not produce.
+ASSERTION_FIELD = "status_code"
+
+
+_REQUEST_LINE = re.compile(r"^[A-Z]{3,7}\s+\S+\s+HTTP/\d(?:\.\d)?\s*$")
+_STATUS_LINE = re.compile(r"^HTTP/\d(?:\.\d)?\s+\d{3}\b")
+
+
+def looks_like_request_line(item: Any) -> bool:
+    """Whether an evidence excerpt is the request as it went on the wire.
+
+    The `request` and `response` kinds name a role in the report, not the wire.
+    Most tools in this repository put a summary under `response` - a list of ids,
+    a header count, a location header - and one puts its status code under
+    `request`. A pair may only be built from what is actually the exchange, so the
+    first line has to be the real thing.
+    """
+    if not isinstance(item, dict):
+        return False
+    first = str(item.get("excerpt") or "").splitlines()[:1]
+    return bool(first and _REQUEST_LINE.match(first[0].strip()))
+
+
+def looks_like_status_line(item: Any) -> bool:
+    """Whether an evidence excerpt opens with a real status line."""
+    if not isinstance(item, dict):
+        return False
+    first = str(item.get("excerpt") or "").splitlines()[:1]
+    return bool(first and _STATUS_LINE.match(first[0].strip()))
+
+
+def has_exchange(evidence_items: Any) -> bool:
+    """Whether the row rests on an HTTP exchange the tool actually recorded.
+
+    Both halves, as wire: a request line and a status line. A tool that kept only
+    one of them recorded a claim about the exchange, not the exchange, and the gate
+    must not demand a pair it is impossible to build.
+    """
+    request, response = exchange_from_evidence(evidence_items)
+    return request is not None and response is not None
+
+
+def exchange_from_evidence(evidence_items: Any):
+    """The exchange the finding rests on: the last request sent, and the answer to it.
+
+    A tool that probes usually records two exchanges: the baseline it compared
+    against and the probe that differed. The last one is the one whose answer is
+    the finding; taking the first would prove the control instead of the finding.
+    """
+    request = None
+    response = None
+    for item in evidence_items or []:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("kind") or "").strip().lower()
+        if kind == "request" and looks_like_request_line(item):
+            request, response = item, None
+        elif kind == "response" and request is not None and response is None \
+                and looks_like_status_line(item):
+            response = item
+    return request, response
+
+
+def status_from_response(excerpt: Any) -> Optional[int]:
+    """The status the tool recorded, or nothing. Never inferred from context."""
+    text = str(excerpt or "")
+    first = text.splitlines()[0] if text else ""
+    match = _STATUS_LINE.match(first.strip())
+    if match:
+        return int(match.group(0).split()[-1])
+    return None
+
+
+def _excerpt_text(item: Optional[Dict[str, Any]]) -> str:
+    return str((item or {}).get("excerpt") or "")
+
+
+def attach_pair(row: Any, *, scan_id: str = "", tool_id: str = "",
+                tool_version: str = "", captured_at: str = "") -> Any:
+    """Give one finding the pair that proves it, when the tool recorded one.
+
+    Nothing is invented: the bytes are the tool's own evidence excerpt, the status
+    is parsed from its own status line, and a row with no recorded exchange comes
+    back untouched so the gate can see it has none.
+    """
+    if not isinstance(row, dict):
+        return row
+    if row.get("pair"):
+        return row
+    if normalise_kind(row.get("kind")) != "finding":
+        return row
+    request, response = exchange_from_evidence(row.get("evidence"))
+    if request is None or response is None:
+        return row
+    request_text = _excerpt_text(request)
+    response_text = _excerpt_text(response)
+    if not request_text.strip() or not response_text.strip():
+        return row
+    marked = dict(row, assertion_field=ASSERTION_FIELD)
+    pair = new_pair(
+        scan_id,
+        marked,
+        tool_id=tool_id,
+        tool_version=tool_version,
+        captured_at=captured_at,
+        request_bytes=request_text.encode("utf-8"),
+        response_bytes=response_text.encode("utf-8"),
+        response_status=status_from_response(response_text),
+        assertion_field=ASSERTION_FIELD,
+    )
+    pair["source"] = "tool_evidence"
+    pair["request"]["truncated"] = len(request_text) >= EXCERPT_CAP
+    pair["response"]["truncated"] = len(response_text) >= EXCERPT_CAP
+    pair["assertion"]["observed"] = pair["response"]["status"]
+    pair["assertion"]["kind"] = str(row.get("finding_kind") or "").strip() or None
+    out = dict(row)
+    out["pair"] = pair
+    out["pair_id"] = pair["pair_id"]
+    out["request_ref"] = pair["pair_id"]
+    out["assertion_field"] = ASSERTION_FIELD
+    return out
+
+
+def attach_pairs(rows: Any, **kwargs: Any) -> List[Dict[str, Any]]:
+    """Attach a pair to every row that recorded an exchange, in one place."""
+    return [attach_pair(row, **kwargs) for row in (rows or [])]

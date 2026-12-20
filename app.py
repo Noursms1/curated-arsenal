@@ -569,15 +569,14 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         "missing_dependency": result.get("missing_dependency"),
         "duration_ms": result.get("duration_ms", 0),
     }
-    # The container's rules are applied once, here, where every payload passes:
-    # the kind is normalised at the boundary and the rows that cannot be
-    # promoted are kept as labelled diagnostics. Both destinations downstream -
-    # the response and the run record - read the same split, so a row cannot be
-    # filtered in one and kept in the other.
-    parts = container.split(payload.get("findings"))
-    payload["findings"] = parts["findings"]
-    if parts["diagnostics"]:
-        payload["diagnostics"] = parts["diagnostics"]
+    # The container's rules are applied once, here, where every payload passes.
+    # They run after the findings are built and after a proven callback has been
+    # folded in, because both are findings and both need the same gate; running
+    # them earlier, as this call site once did, applied them to nothing. The kind
+    # is normalised at the boundary, each finding gets the pair its tool recorded,
+    # and the rows that cannot be promoted are kept as labelled diagnostics. Both
+    # destinations downstream - the response and the run record - read the same
+    # split, so a row cannot be filtered in one and kept in the other.
     if result.get("stdout_truncated"):
         payload["stdout_truncated"] = True
     if result.get("stderr_truncated"):
@@ -623,6 +622,18 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
                     "message": _callback_sentence(callback),
                 }
             ]
+    # The pair, then the gate: every finding whose tool recorded an exchange
+    # carries it, and only then is a row asked whether it may be promoted.
+    payload["findings"] = container.attach_pairs(
+        payload.get("findings") or [],
+        scan_id=str(scan_id or ""),
+        tool_id=tool.get("id") or "",
+        tool_version=str(payload.get("tool_version") or ""),
+        captured_at=_now_iso(),
+    )
+    parts = container.split(payload.get("findings"))
+    payload["findings"] = parts["findings"]
+    demoted = parts["diagnostics"]
     diagnosis = failures.diagnose(
         tool=tool,
         status=status or "ok",
@@ -634,7 +645,10 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         timeout_seconds=runner.timeout_seconds(),
     )
     payload["diagnosis"] = diagnosis
-    payload["diagnostics"] = findings_model.diagnostics_from_tool_output(parsed)
+    # A demoted row stays visible with its reason; the tool's own reported failures
+    # keep their place beside it rather than replacing it.
+    payload["diagnostics"] = list(demoted) + list(
+        findings_model.diagnostics_from_tool_output(parsed))
     payload["summary"] = failures.summary_line(
         findings=payload["findings"], status=status or "ok", diagnosis=diagnosis,
         subject=tool.get("id") or "the tool", diagnostics=payload["diagnostics"],
@@ -1836,7 +1850,8 @@ def api_workflow_recon():
                 continue
             run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner))
             _record(call, scanner, host, run.get("status", "ok"), 200, handle)
-            scans.append(_tool_payload(scanner, run, target=host, asset=asset))
+            scans.append(_tool_payload(scanner, run, target=host, asset=asset,
+                                       scan_id=call.scan_id))
         result["step2_scans"] = scans
         if skipped:
             result["step2_skipped_out_of_scope"] = skipped
@@ -2009,7 +2024,8 @@ def api_smart_scan():
         session_tools.append({"id": tool.get("id"), "used": bool(took.get("used"))})
         run = _run_one(tool, plan["argv"], handle, extra_env=env)
         _record(call, tool, target, run.get("status", "ok"), 200, handle)
-        payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call))
+        payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call),
+                                 scan_id=call.scan_id)
         if (call.fields or {}).get("session"):
             payload["session"] = dict(took)
         results.append(payload)
