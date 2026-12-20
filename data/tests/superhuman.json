@@ -110,5 +110,16 @@
     "claim": "clean negative: the second account and an anonymous request are both refused; no cross-account read of the marker",
     "requests_made": 7,
     "notes": "no request touched any content belonging to another Superhuman customer; both accounts and the document are ours; no captcha was solved (reCAPTCHA is present as an invisible check and was not interacted with); no SSO was used"
+  },
+  "next_object_judgement": {
+    "what_a_positive_would_have_looked_like": "account B's session rendering the marker text inside the doc body, or the doc appearing in B's own doc list without a share, or the 'Request access' page carrying the document's title and content behind a soft gate. Any of those would have been a cross-tenant read, and the evidence would have been the rendered marker plus B's own session identity in the same response.",
+    "result_observed": "none of those; the refusal page carried no title, no body and no marker, and the anonymous request never reached the document at all",
+    "next_object_worth_testing": [
+      "a doc shared with a *group* rather than a user - the refusal text itself points at Google Groups membership, so group resolution is the interesting boundary and it is reachable with two accounts on the same domain",
+      "the Request access button's own endpoint - it discloses whether a doc exists to a non-member, which is a weak but real enumeration surface",
+      "an object B owns but A does not, tested in the other direction, to check the isolation is symmetric rather than one-way"
+    ],
+    "is_it_worth_a_second_object": "yes for the group-sharing boundary, no for the request-access enumeration on its own - the first can produce a cross-tenant read, the second can only produce a 'this doc exists' oracle, which is informational at most programs",
+    "recorded_by": "task agent, after the first clean negative, so the judgement lives in the contract rather than in a later memory"
   }
 }
