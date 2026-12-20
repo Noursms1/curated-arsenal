@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The tool panel applies the policy gate, not just the scope gate
-`PENDING` - with a stored engagement satisfying the scope, the suggestion panel offered
+`8bd6f8b` - with a stored engagement satisfying the scope, the suggestion panel offered
 runs on a program whose policy it had not read. The policy is now read on every row,
 independently of where the scope came from: a policy that was fetched and came back empty
 refuses, and with no live policy text the only thing that can permit a run is a posture
