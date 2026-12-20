@@ -62,6 +62,10 @@
     {
       "state": "AUTHORIZED",
       "note": "execution: not_attempted"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "execution: no_web_account_surface"
     }
   ],
   "owner_approval": {
@@ -73,8 +77,8 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "not_attempted",
-    "evidence": "run budget",
-    "state_note": "last in the order"
+    "kind": "no_web_account_surface",
+    "evidence": "www.urbancompany.com/login answers the site's own 404 ('We're sorry, we couldn't find what you were looking for!'); the shared account the policy publishes is an app surface, so there is no web login to authenticate through.",
+    "seen_at": "2026-12-20T09:07:00+02:00"
   }
 }

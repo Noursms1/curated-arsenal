@@ -874,3 +874,24 @@ alias that does not forward; the evidence available does not distinguish them.
 pass, not a loop.
 
 **ui, urbancompany** - blocked on the same missing clean profile as cloudflare.
+
+### 2026-12-20 - the four doors run on the profile in use: none opened
+
+Controls first again (11 tests). Then, in the approved order, on the profile already
+in use, with no new configuration and no request to any target:
+
+- **omise** - still "Under maintenance - Sign-up is temporarily unavailable" at
+  09:06. One retry, as instructed, and no loop.
+- **superhuman** - no Coda or Superhuman message in either connected inbox at 09:06
+  (`in:anywhere`). The link was requested at 08:58. Delivery, not the program.
+- **ui** - `account.ui.com/register` asks username, email, password, confirm and the
+  ToS box, and the form is guarded by reCAPTCHA. A captcha is a stop: no attempt was
+  made and the door is recorded as blocked by captcha.
+- **urbancompany** - `www.urbancompany.com/login` answers the site's own 404, and the
+  shared account its policy publishes is an app surface. There is no web login to
+  authenticate through.
+
+No three-answer table exists for any of the four because no live request was made:
+every one of them stopped before the first request, at a maintenance page, an
+undelivered email, a captcha, or a missing web surface. Cloudflare stayed stopped as
+instructed - the profile carries his Cloudflare session.

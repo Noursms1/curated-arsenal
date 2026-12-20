@@ -60,6 +60,10 @@
     {
       "state": "AUTHORIZED",
       "note": "execution: not_attempted"
+    },
+    {
+      "state": "AUTHORIZED",
+      "note": "execution: blocked_by_captcha"
     }
   ],
   "owner_approval": {
@@ -71,8 +75,8 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "not_attempted",
-    "evidence": "run budget",
-    "state_note": "next in the order"
+    "kind": "blocked_by_captcha",
+    "evidence": "account.ui.com/register asks Username, Email, Password, Confirm, ToS, and the form is guarded by reCAPTCHA ('protected by reCAPTCHA'). No captcha was attempted.",
+    "seen_at": "2026-12-20T09:06:00+02:00"
   }
 }
