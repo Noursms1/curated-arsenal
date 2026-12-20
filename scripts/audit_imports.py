@@ -136,6 +136,23 @@ def audit():
         "apply_registry",
         "conftest",
     }
+    # Where a local module can be found. The list above is the packages; this is
+    # the rule, and it exists because the list was wrong: five control modules in
+    # scripts/ were imported by tests, were not on the list, and the audit reported
+    # them as third-party packages with no distribution - which made the suite red
+    # from 21a7e52 until this fix while nothing was actually wrong.
+    local_dirs = [BASE_DIR, os.path.join(BASE_DIR, "scripts"),
+                  os.path.join(BASE_DIR, "engine"),
+                  os.path.join(BASE_DIR, "data", "scripts")]
+
+    def is_local_module(name, importer):
+        for directory in [os.path.dirname(importer)] + local_dirs:
+            if os.path.isfile(os.path.join(directory, name + ".py")):
+                return True
+            if os.path.isdir(os.path.join(directory, name)):
+                return True
+        return False
+
     third_party = {}
     problems = []
     files = list(iter_python_files())
@@ -148,6 +165,8 @@ def audit():
             # A leading underscore marks a shared module in data/scripts, not a
             # third-party package (_contract.py is the report shape).
             if module in stdlib or module in local or module.startswith("_"):
+                continue
+            if is_local_module(module, path):
                 continue
             third_party.setdefault(module, set()).add(os.path.relpath(path, BASE_DIR))
     declared = declared_distributions()

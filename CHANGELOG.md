@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The import audit stopped calling our own modules third-party, and main was red for 68 minutes before it did
+`PENDING` - `scripts/audit_imports.py`, `tests/test_csrf_noise_floor.py`. `main` was red on
+`tests/test_scripts.py::test_import_audit_is_clean` and `::test_requirements_covers_every_third_party_import`
+from **21a7e52 at 22:39 until this fix at 23:48** - one hour and eight minutes, across 32 commits,
+including every commit pushed in that window. Nothing was wrong with the code being audited: five control
+modules added under `scripts/` (github, mobile, rpc, secrets_fixture, tls) are imported by tests, and the
+audit decided what was local from a hand-written list that had not been extended, so it reported them as
+third-party packages with no distribution in `requirements.txt`. The fix is a rule, not another name on the
+list: a module is local when a file or package of that name sits beside the importing file or in one of the
+repository's module directories. `tests/test_csrf_noise_floor.py` was also asserting the CSRF message the
+tool stopped emitting at `ec83614`; it now matches on the part of the message that did not change.
+
+
 ### The hunt records whether it asked the application or itself
 `PENDING` - `engine/investigation.py`, `engine/runtrace.py`, `scripts/investigate.py`. Every attempt
 now carries `surface`: `application` when the parameter or path is one the target publishes,
