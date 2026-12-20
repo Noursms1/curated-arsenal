@@ -381,7 +381,8 @@ def test_a_single_tool_run_is_kept_for_its_target(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/run_tool/http_security_header_scanner",
-                           json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth)
+                           json={"args": [SCOPE_HOST], "program": PROGRAM,
+                                 "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
 
     detail = client.get("/api/history/target",
