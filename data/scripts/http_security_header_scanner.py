@@ -41,6 +41,26 @@ def _session_headers():
 
 
 
+def _path_of(url):
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    return (parts.path or "/") + (("?" + parts.query) if parts.query else "")
+
+
+def _host_of(url):
+    from urllib.parse import urlsplit
+    return urlsplit(url).netloc
+
+
+def _header_block(resp, names, width=240):
+    """The headers this check reads, as the wire shows them."""
+    lines = ["%s: %s" % (name, resp.headers.get(name)) for name in names
+             if name in resp.headers]
+    if not lines:
+        lines = ["(none of the checked headers were present)"]
+    return "\n".join(line[:width] for line in lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="فحص رؤوس الأمان في استجابة HTTP.")
     parser.add_argument("url", nargs="?", help="عنوان URL المستهدف")
@@ -116,9 +136,16 @@ def main():
         "kind": "missing_security_header",
         "detail": "the response carried no %s header" % header,
         "checked": "requested %s and read the response headers" % url,
-        "evidence": [{"kind": "response", "label": "HTTP %d" % resp.status_code,
-                      "excerpt": "headers present: %s"
-                                 % (", ".join(sorted(present)) or "none of the seven")}],
+        # The pair: the request that was sent, and the status line plus the
+        # headers that decided the finding. A sentence about the headers cannot
+        # be re-issued; a request line and a status line can.
+        "evidence": [
+            {"kind": "request", "label": "the request that was sent",
+             "excerpt": "GET %s HTTP/1.1\nHost: %s\n" % (_path_of(url), _host_of(url))},
+            {"kind": "response", "label": "the answer",
+             "excerpt": "HTTP/1.1 %d\n%s" % (resp.status_code,
+                                             _header_block(resp, security_headers))},
+        ],
         "why_it_matters": ("A missing header removes a defence the browser would otherwise "
                            "apply to every response from this host."),
         "remediation": "Send %s on the responses that need it." % header,
