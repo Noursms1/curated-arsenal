@@ -1,0 +1,19 @@
+{
+  "program_id": "gitlab",
+  "state": "BLOCKED_BY_REGISTRATION",
+  "contract": {},
+  "history": [
+    {
+      "state": "BLOCKED_BY_REGISTRATION",
+      "note": "onboarding wizard requires a company name; every page redirects to it"
+    }
+  ],
+  "execution": {
+    "kind": "onboarding_requires_company_name",
+    "tested_at": "2026-12-20T10:48:21+02:00",
+    "evidence": "gitlab.com/users/sign_up accepted a research account (nsmso-gla, nsmso@wearehackerone.com, email verified with a 6-digit code forwarded by mail-forwarder@wearehackerone.com). The account then lands on /users/sign_up/welcome and every other URL redirects back to it - /dashboard/projects and /-/user_settings/profile both return the wizard. Submitting the wizard with Company name blank answers 'Company name is required.' along with the other required fields.",
+    "state_note": "a company name is a hard stop for this pipeline, and the wizard will not be passed without one. The account exists but cannot reach any page that would let it create a project, a token, or a second account, so the two-account test cannot start.",
+    "what_would_unblock_it": "only a real company name the owner actually has, entered by him - this pipeline does not invent one",
+    "policy_note": "GitLab's policy explicitly permits separate accounts via HackerOne aliases and requires the @wearehackerone.com address on the testing account, so the door is not blocked by policy. It is blocked by the onboarding form."
+  }
+}
