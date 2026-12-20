@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Credit Karma: the permission is one inference away, so it does not start
-`PENDING` - the policy was read for one question and the answer is recorded in
+`488d3ff` - the policy was read for one question and the answer is recorded in
 `data/tests/creditkarma.json`. The class is explicit ("Horizontal privilege
 escalation", named as a focus and a Critical finding) and the means are explicit
 (two sets of credentials, accounts you own, full consumer feature set), but no
