@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Both contract analysers now detect what they are named after
+`PENDING` - `data/scripts/smart_contract_scanner_reentrancy_intege.py`,
+`data/scripts/integer_overflow_v62.py`, `tests/test_contract_scanner_controls.py`,
+`docs/TOOL-MATRIX.md`. The reentrancy scanner matched `call.value(x)` and not
+`target.call{value: x}("")`, which is how every contract since 0.6 writes an external call; its
+state-write test needed the words `balances`, `mapping` or `uint` on the line; and it looked only at
+the following lines, so a one-line function hid the write. **1 finding on the reentrant contract, 0 on
+the fixed one.** The overflow scanner accepted only three bare identifiers, so
+`balances[msg.sender] = balances[msg.sender] + amount` was invisible, and it reported a 0.8 contract
+with a note instead of as clean, so a vulnerable file and a safe one produced the same count. **1
+finding under 0.7, 0 under 0.8.** The expected-failure markers are gone; these are ordinary tests now.
+
 ### The username finder: one fix kept, one reverted
 `PENDING` - `docs/TOOL-MATRIX.md`. Requiring a positive signal cut the false positives from seven
 platforms to three and is kept. A differential probe was built next - ask each platform for the name and

@@ -74,16 +74,26 @@ def fetch_source_from_etherscan(address, api_key):
 def detect_reentrancy(source):
     """Heuristic detection of reentrancy patterns."""
     findings = []
-    pattern = re.compile(r"(call\.value\(|call\(|send\(|transfer\()")
+    # Modern Solidity writes an external call as `target.call{value: x}("")`, not
+    # `call.value(x)`. Matching only the old forms missed every contract written
+    # since 0.6, which is most of them.
+    pattern = re.compile(r"(\.call\{|\.call\(|call\.value\(|\.send\(|\.transfer\()")
     lines = source.splitlines()
     for i, line in enumerate(lines, 1):
-        if pattern.search(line):
+        match = pattern.search(line)
+        if match:
             # Look for state changes after the call on subsequent lines. The
             # slice used to start one line late, and the word pattern said
             # `balance` where contracts write `balances`, so the canonical
             # reentrancy example was never reported.
-            post_lines = lines[i:i + 5]
-            if any(re.search(r"\b(balances?|mapping|uint\d*|int\d*)\b[^=]*=[^=]", pl)
+            # The state write can be on the same line as the call - minified and
+            # one-line functions are common - so the rest of the line counts too.
+            post_lines = [line[match.end():]] + lines[i:i + 8]
+            # A state write is an assignment to something that already exists -
+            # `b[msg.sender] = 0` or `count = 0` - and the earlier rule only
+            # recognised it when the line happened to contain the words
+            # "balances", "mapping" or "uint", which no real contract writes.
+            if any(re.search(r"\b[A-Za-z_]\w*(\[[^\]]*\])?\s*(=|\+=|-=)(?!=)", pl)
                    for pl in post_lines):
                 findings.append({
                     "type": "reentrancy",

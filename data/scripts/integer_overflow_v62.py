@@ -73,11 +73,16 @@ def analyze_source_code(source: str) -> List[Dict[str, Any]]:
     """Detect unsafe integer operations in Solidity source."""
     findings = []
     # Simple regex patterns for unsafe arithmetic
+    # The target of an assignment is often an indexed slot - `balances[msg.sender]
+    # = balances[msg.sender] + amount` - and the old pattern only accepted three
+    # bare identifiers, so the ordinary shape of a token balance was invisible.
+    target = r"([A-Za-z_]\w*(?:\[[^\]]*\])?)"
+    operand = r"([^;=+\-*/]+?)"
     patterns = {
-        "addition": r"\b(\w+)\s*=\s*(\w+)\s*\+\s*(\w+);",
-        "subtraction": r"\b(\w+)\s*=\s*(\w+)\s*-\s*(\w+);",
-        "multiplication": r"\b(\w+)\s*=\s*(\w+)\s*\*\s*(\w+);",
-        "division": r"\b(\w+)\s*=\s*(\w+)\s*\/\s*(\w+);",
+        "addition": target + r"\s*=\s*" + operand + r"\s*\+\s*" + operand + r";",
+        "subtraction": target + r"\s*=\s*" + operand + r"\s*-\s*" + operand + r";",
+        "multiplication": target + r"\s*=\s*" + operand + r"\s*\*\s*" + operand + r";",
+        "division": target + r"\s*=\s*" + operand + r"\s*/\s*" + operand + r";",
     }
     for op, pattern in patterns.items():
         for match in re.finditer(pattern, source):
@@ -244,6 +249,15 @@ def run_analysis(target: str, is_address: bool) -> Dict[str, Any]:
             results["source_file_analysis"] = {"found": 0, "error": str(e)}
             diagnostics.append({"check": "source", "message": "%s: %s" % (target, e)})
 
+    if source and checked_arithmetic(source):
+        # A 0.8 contract reverts on overflow, so the same arithmetic is not a
+        # finding there. It used to be reported with a note, which meant a clean
+        # file and a vulnerable one produced the same count.
+        for item in raw:
+            diagnostics.append({"check": "arithmetic",
+                                "message": "%s at line %s is checked by the compiler"
+                                           % (item.get("type"), item.get("line"))})
+        raw = []
     findings = describe(raw, source, target)
     return _contract.report(
         tool=TOOL_NAME,
@@ -252,7 +266,7 @@ def run_analysis(target: str, is_address: bool) -> Dict[str, Any]:
         summary=("%s: %d finding(s) from the %s analysis%s."
                  % (target, len(findings),
                     "source" if source else "simulation",
-                    "; checked arithmetic (0.8+) lowers the severity"
+                    "; the compiler checks this arithmetic, so nothing is reported"
                     if checked_arithmetic(source) else "")),
         findings=findings,
         results=results,

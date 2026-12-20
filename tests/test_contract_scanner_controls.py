@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Two chain tools report nothing on the pattern they are named after.
+"""Both contract analysers detect the pattern they are named after, and stay quiet otherwise.
 
-These are expected failures, marked so they stay visible in the suite instead of
-being remembered in a document. When a tool starts detecting the vulnerable half
-the corresponding test flips to passing and the marker can go.
+These were expected failures until the detection was fixed; they are ordinary tests now so a
+regression fails the suite rather than a document.
 """
 import json
 import os
@@ -24,8 +23,6 @@ def _run(tool, *args):
     return json.JSONDecoder().raw_decode(text[start:])[0] if start >= 0 else {}
 
 
-@pytest.mark.xfail(reason="reentrancy is not detected: a state write after an external call "
-                          "reports no finding (docs/TOOL-MATRIX.md, chain)", strict=True)
 def test_reentrant_contract_is_reported():
     payload = _run("smart_contract_scanner_reentrancy_intege.py", "--source",
                    os.path.join(FIXTURES, "reentrant.sol"))
@@ -38,8 +35,6 @@ def test_the_fixed_contract_is_not_reported():
     assert not payload.get("findings")
 
 
-@pytest.mark.xfail(reason="unchecked arithmetic in a 0.7 contract is not detected "
-                          "(docs/TOOL-MATRIX.md, chain)", strict=True)
 def test_unchecked_arithmetic_is_reported():
     payload = _run("integer_overflow_v62.py", os.path.join(FIXTURES, "overflow_0_7.sol"))
     assert payload.get("findings"), "unchecked arithmetic in a 0.7 contract reported nothing"
