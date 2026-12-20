@@ -164,3 +164,55 @@ def test_global_limit_reads_the_environment(monkeypatch):
     assert security.global_limit() == 7
     monkeypatch.setenv("ARSENAL_RATE_LIMIT_PER_MINUTE", "not a number")
     assert security.global_limit() == security.DEFAULT_GLOBAL_LIMIT
+
+
+# ------------------------------------------------- the caller's address
+# A caller can send any header list it likes, so the bucket a rate limit counts
+# against has to come from a value the caller did not choose: the one the
+# nearest proxy appended, or the platform's own record of the request.
+
+def test_client_ip_reads_the_value_a_proxy_appended():
+    from app import app
+
+    with app.test_request_context(
+        "/", headers={"X-Forwarded-For": "203.0.113.9, 198.51.100.7"}
+    ):
+        assert security.client_ip() == "198.51.100.7"
+
+
+def test_client_ip_reads_the_platform_header_when_nothing_sets_forwarded_for():
+    from app import app
+
+    with app.test_request_context(
+        "/", headers={"X-Vercel-Forwarded-For": "198.51.100.7"}
+    ):
+        assert security.client_ip() == "198.51.100.7"
+
+
+def test_client_ip_falls_back_to_the_socket_address():
+    from app import app
+
+    with app.test_request_context("/", environ_base={"REMOTE_ADDR": "192.0.2.44"}):
+        assert security.client_ip() == "192.0.2.44"
+
+
+def test_a_caller_cannot_choose_its_rate_limit_bucket(client, monkeypatch):
+    """Rotating the value a caller writes in front of the proxy's one changes
+    nothing: every request lands in the same bucket and the limit still holds."""
+    monkeypatch.setenv("ARSENAL_RATE_LIMIT_PER_MINUTE", "1")  # open routes: 4
+    for index in range(4):
+        response = client.get(
+            "/api/health",
+            headers={"X-Forwarded-For": "10.0.0.%d, 198.51.100.7" % index},
+        )
+        assert response.status_code == 200, response.get_data(as_text=True)
+    blocked = client.get(
+        "/api/health", headers={"X-Forwarded-For": "10.0.0.99, 198.51.100.7"}
+    )
+    assert blocked.status_code == 429
+    # A different address is a different bucket, so the limit is per address
+    # rather than one counter for the deployment.
+    other = client.get(
+        "/api/health", headers={"X-Forwarded-For": "10.0.0.99, 203.0.113.5"}
+    )
+    assert other.status_code == 200

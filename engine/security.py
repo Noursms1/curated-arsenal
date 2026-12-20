@@ -75,11 +75,32 @@ def _hash_caller(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
 
 
+# The headers a platform sets for the request it received. Both are read for
+# the value a proxy appended (the last one), never the value a caller chose (the
+# first), because a caller can send any list it likes. X-Forwarded-For comes
+# first because it is the header a deployment's own proxy maintains, and the
+# platform this app is deployed on replaces it at the edge, so what arrives is
+# the platform's value and not the caller's. X-Vercel-Forwarded-For is read when
+# nothing sets X-Forwarded-For, because Vercel records the address it saw under
+# that name too.
+ADDRESS_HEADERS = ("X-Forwarded-For", "X-Vercel-Forwarded-For")
+
+
 def client_ip() -> str:
-    """Best-effort caller address. Only used to bucket unauthenticated routes."""
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64] or "unknown"
+    """Best-effort caller address. Only used to bucket unauthenticated routes.
+
+    A caller that sends its own header list must not choose the bucket it lands
+    in, so the last value is used: that is the one the nearest proxy appended,
+    and a list the caller wrote cannot reach it. Without a proxy the header is
+    absent and the socket address is used instead.
+    """
+    for name in ADDRESS_HEADERS:
+        value = request.headers.get(name, "")
+        if not value:
+            continue
+        candidate = value.split(",")[-1].strip()[:64]
+        if candidate:
+            return candidate
     return (request.remote_addr or "unknown")[:64]
 
 
