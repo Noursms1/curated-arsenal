@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A mention resolves to a class, and an automation verdict is one of three
-`PENDING` - the keyword reader that called any line with a URL a "provision" is replaced by
+`330966b` - the keyword reader that called any line with a URL a "provision" is replaced by
 `classify_mention()`, which resolves each mention to `provisioned_target`, `exclusion`,
 `manual` or `unrelated` with the quote that decided it, and reads the section heading, so
 "most vulnerabilities within our sandbox, uat, or staging environments" under an Out of
