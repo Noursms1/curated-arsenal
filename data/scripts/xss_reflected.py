@@ -43,6 +43,22 @@ if BASE_DIR not in sys.path:
 from engine import replay  # noqa: E402
 
 
+def _request_line(url: str) -> str:
+    """The request as it went out, in the shape a pair needs."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    if parts.query:
+        path = path + "?" + parts.query
+    return "GET %s HTTP/1.1\nHost: %s\n\n" % (path, parts.netloc)
+
+
+def _status_block(status, body: str, payload: str) -> str:
+    """The status line, and the reflected bytes that are the finding."""
+    code = status if isinstance(status, int) else 0
+    return "HTTP/1.1 %s\n\n%s" % (code, _snippet(body, payload))
+
+
 def _session_headers():
     """The test-account session this run was given, if any.
 
@@ -202,15 +218,20 @@ def scan_url(target: str) -> Dict[str, Any]:
                 # vulnerability and the payloads are the proof of it. Four entries
                 # for one parameter is four copies of the same report.
                 hits.setdefault(param["name"], []).append(
-                    {"payload": payload, "url": test_url, "body": body})
+                    {"payload": payload, "url": test_url, "body": body,
+                     "status": answer.get("status") or answer.get("status_code")})
 
     for name, payload_hits in hits.items():
         evidence = []
         for hit in payload_hits:
-            evidence.append({"kind": "request", "label": "GET %s" % hit["url"],
-                             "excerpt": "parameter %s = %s" % (name, hit["payload"])})
-            evidence.append({"kind": "response", "label": "body",
-                             "excerpt": _snippet(hit["body"], hit["payload"])})
+            # The pair is the wire: a request line, then the status line that
+            # answered it. A prose excerpt ("parameter q = <script>") cannot be
+            # re-issued, so a row that carried one could never be judged.
+            evidence.append({"kind": "request", "label": "the payload request",
+                             "excerpt": _request_line(hit["url"])})
+            evidence.append({"kind": "response", "label": "the answer",
+                             "excerpt": _status_block(hit.get("status"), hit["body"],
+                                                      hit["payload"])})
         findings.append({
             "title": "Reflected XSS in parameter '%s'" % name,
             "severity": "high",
