@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The counter-marker: a real `idor_test` finding survives the container
+`PENDING` - `tests/test_container_marker.py` runs the real `idor_test` against a local
+fixture that answers a genuine cross-account object, takes the tool's actual stdout, and
+requires the marker to arrive as its own finding: `kind: "finding"`, the class kept in
+`finding_kind`, and nothing from the tool's 404 noise promoted beside it. The four tools
+the adapter already read are one family, so a wrapper measured only on them could be
+fitted to that shape; this one is measured on a tool that puts a non-result in its
+findings container.
+
 ### The container is wired into the run path, once
 `ab6d6b3` - every tool payload now passes through `container.split()` in `_tool_payload`,
 so the kind is normalised at the boundary and the rows that cannot be promoted are kept as
