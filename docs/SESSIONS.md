@@ -81,6 +81,11 @@ where nothing belongs to a third party: the proof, the seal, the attach to a
 run, and the run history entry. It is not a program, it pays nothing, and no
 finding from it is ever submitted anywhere.
 
+A stored engagement is also what a program-scoped run is checked against: the
+engagement file is the authorisation record for its program, so strict mode accepts
+it. A target still has to match a stored asset, a stored out-of-scope entry still
+refuses, and a program with no stored scope and no credentials is still refused.
+
 Its one proof surface is `/api/whoami`, which answers 401 to a request without
 the key and 200 with it. That is a real control: a page that answered both the
 same way would be refused as proof, and the test for that case is in

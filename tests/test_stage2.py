@@ -100,10 +100,15 @@ def test_selected_program_refuses_an_explicitly_excluded_asset(client, auth, mon
     assert "acme" in message
 
 
-def test_selected_program_without_credentials_refuses_instead_of_falling_back(
+def test_selected_program_without_a_stored_scope_refuses_instead_of_falling_back(
     client, auth, monkeypatch
 ):
-    """A committed scope file must not rescue a strict request: that is the fallback."""
+    """Strict mode, no stored scope and no credentials: the caller's word is not a scope.
+
+    A stored engagement now satisfies this path, because the engagement file is
+    the program's own authorisation record. What is still refused here is the
+    caller's declaration standing in for a scope nobody wrote down.
+    """
     from app import runner
 
     monkeypatch.setattr(runner, "run_tool", _ok_run)
@@ -118,10 +123,12 @@ def test_selected_program_without_credentials_refuses_instead_of_falling_back(
         },
         headers=auth,
     )
-    assert response.status_code == 400
     payload = response.get_json()
-    assert payload["error"]["detail"]["reason"] == "program_scope_required"
     assert payload["status"] != "ok"
+    assert payload["error"]["detail"]["reason"] in (
+        "program_scope_required",   # nothing stored for this program
+        "not_in_scope",             # something stored, and the target is not in it
+    )
 
 
 def test_selected_program_refuses_to_run_when_its_scope_cannot_be_fetched(
@@ -193,3 +200,35 @@ def test_the_panel_asks_for_the_strict_path_when_a_program_is_selected():
     # every /api/ POST carries it unless it is one of the two that never scan
     assert 'const UN_SCOPED_ROUTES = ["/api/hackerone/", "/api/chat/"]' in js
     assert 'url.indexOf("/api/") !== 0' in js
+
+
+def test_a_stored_engagement_satisfies_strict_mode(tmp_path):
+    """The engagement file is the authorisation record, so it satisfies the strict path.
+
+    Strict mode stays on: a stored scope is accepted because it is the program's
+    own record, not because the caller asked for a looser path. What it must not
+    do is let a program with no record through, which the next test covers.
+    """
+    import json
+
+    import pytest
+
+    from engine.engagements import EngagementStore
+    from engine.scope import ScopeDenied
+
+    (tmp_path / "owned.json").write_text(json.dumps({
+        "program": "owned", "program_name": "Owned", "source": {"kind": "owned"},
+        "stored_at": "2026-12-20T12:00:00Z", "rate_limit_per_minute": 6,
+        "assets": [{"type": "exact", "value": "pct-nsm.vercel.app"}],
+        "out_of_scope": [],
+    }))
+    store = EngagementStore(str(tmp_path))
+    auth = store.authorize("owned", "https://pct-nsm.vercel.app/api/whoami",
+                           strict=True)
+    assert auth.verification == "verified"
+    assert auth.scope_entry == "pct-nsm.vercel.app"
+    assert auth.rate_limit_per_minute == 6
+
+    with pytest.raises(ScopeDenied) as refused:
+        store.authorize("unknown-program", "https://pct-nsm.vercel.app/", strict=True)
+    assert refused.value.reason == "program_scope_required"

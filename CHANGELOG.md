@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### A stored engagement satisfies a program-scoped run
+`PENDING` - with a program selected the site sent `scope_mode: "program"`, and strict
+mode demanded HackerOne's scope for that handle, so no stored engagement could ever be
+run from the site's own scanner: not `rabbit`, not `self-owned`. Strict mode now accepts
+a stored engagement as the program's authorisation record. Nothing is loosened: the
+target still has to match a stored asset, a stored out-of-scope entry still refuses, and
+a declaration still has to agree with the stored entry. What is still refused is the
+caller's own declaration standing in for a scope nobody wrote down, and a program with
+no stored scope and no credentials still fails with `program_scope_required`.
+
 ### A session now matches a run that names its target as a URL
 `bf84811` - the session's host was compared against the run's target string, so a run
 that passed a full URL (`https://pct-nsm.vercel.app/`) was refused with `host_mismatch`

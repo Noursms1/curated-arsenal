@@ -411,10 +411,17 @@ class EngagementStore:
         host = extract_host(target)
 
         if strict:
-            # A caller that selected a program gets that program's fetched scope
-            # or nothing. No scope file, no declaration, no fallback: this is the
-            # one path where a fallback could let a target through that the
-            # program does not allow.
+            # A caller that selected a program gets that program's scope or
+            # nothing. The engagement file is the authorisation record for the
+            # program, so a stored scope satisfies this path rather than
+            # bypassing it: the target still has to match a stored asset, a
+            # stored out-of-scope entry still refuses, and a declaration still
+            # has to agree with the stored entry. What is not accepted here is
+            # the caller's own declaration standing in for a scope nobody wrote
+            # down - that stays on the attested path, and only when allowed.
+            engagement = self.get(handle)
+            if engagement is not None:
+                return self._authorize_stored(engagement, host, declared_entry)
             if hackerone is None:
                 raise ScopeDenied(
                     "program_scope_required",
@@ -454,6 +461,15 @@ class EngagementStore:
                 )
             return self._authorize_attested(handle, host, declared_entry, attested_by)
 
+        return self._authorize_stored(engagement, host, declared_entry)
+
+    def _authorize_stored(
+        self,
+        engagement: "Engagement",
+        host: str,
+        declared_entry: Optional[str] = None,
+    ) -> Authorization:
+        """Match the target against the scope committed for this program."""
         if first_match(engagement.out_of_scope, host) is not None:
             raise ScopeDenied(
                 "out_of_scope",
