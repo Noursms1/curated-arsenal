@@ -70,6 +70,30 @@ def main():
         }, ensure_ascii=False))
         sys.exit(1)
 
+    # A page that never loaded is not a page with missing headers. A 403 block
+    # page, a 302 to sign-in and a 5xx all come back with headers that belong to
+    # something other than the application, so seven "missing" findings would be
+    # a confident claim about a page nobody saw. That is worse than no tool: a
+    # report built on it has to be retracted.
+    if resp.status_code >= 300:
+        print(json.dumps({
+            "tool": "HttpSecurityHeaders",
+            "url": url,
+            "status": "not_checked",
+            "summary": ("Not checked: %s answered HTTP %d, so the headers belong to that "
+                        "answer and not to the application." % (url, resp.status_code)),
+            "findings": [],
+            "diagnostics": [{"check": "request",
+                             "message": "HTTP %d; a redirect or a refusal is not the page "
+                                        "under test" % resp.status_code},
+                            {"check": "tls", "message": "certificate verification is disabled "
+                                                        "for this request"}],
+            "present_headers": {},
+            "missing_headers": [],
+            "status_code": resp.status_code,
+        }, ensure_ascii=False))
+        sys.exit(1)
+
     security_headers = [
         "Content-Security-Policy",
         "Strict-Transport-Security",

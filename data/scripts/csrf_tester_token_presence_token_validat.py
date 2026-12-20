@@ -109,14 +109,37 @@ def detect_csrf_token(session, url):
         findings.append("No CSRF token detected in HTML")
     return findings, list(technologies)
 
+def _noise_floor(session, url, post, **kwargs):
+    """Send the same request twice before comparing anything against it.
+
+    A page that carries a per-response nonce answers two identical requests
+    differently. Comparing a with-token request to a without-token one then finds
+    a difference on every site, and "the server accepted the dummy token" becomes
+    a verdict about page noise. If the baseline is not stable the comparison
+    cannot be evaluated, and that is what the caller is told.
+    """
+    first = post(session, url, **kwargs)
+    second = post(session, url, **kwargs)
+    if isinstance(first, Exception) or isinstance(second, Exception):
+        return None, "the request failed (%s)" % (first if isinstance(first, Exception) else second)
+    if first.status_code != second.status_code or first.text != second.text:
+        return None, ("two identical requests answered differently (HTTP %s vs HTTP %s), so a "
+                      "difference cannot be attributed to the token" % (first.status_code, second.status_code))
+    return first, None
+
+
 def validate_token(session, url):
     """Validate whether the endpoint enforces CSRF token."""
     findings = []
-    # Attempt POST without token
-    resp_no_token = rate_limited_post(session, url, data={"test": "value"})
+    # The no-token request twice: the page's own noise decides whether the
+    # comparison below can mean anything.
+    resp_no_token, why = _noise_floor(session, url, rate_limited_post, data={"test": "value"})
+    if resp_no_token is None:
+        findings.append("Token validation could not be evaluated: %s" % why)
+        return findings
     # Attempt POST with dummy token
     resp_dummy_token = rate_limited_post(session, url, data={"test": "value", "csrf_token": "dummy"})
-    if isinstance(resp_no_token, Exception) or isinstance(resp_dummy_token, Exception):
+    if isinstance(resp_dummy_token, Exception):
         findings.append("POST requests failed; cannot assess token validation")
         return findings
 
@@ -153,11 +176,14 @@ def check_samesite(session, url):
 def json_endpoint_check(session, url):
     """Test JSON POST endpoint for CSRF protection."""
     findings = []
-    # Try POSTing JSON without token
-    resp_no_token = rate_limited_post(session, url, json_data={"action":"test"})
+    # Same noise floor: identical requests twice, then the token comparison.
+    resp_no_token, why = _noise_floor(session, url, rate_limited_post, json_data={"action": "test"})
+    if resp_no_token is None:
+        findings.append("CSRF on this JSON endpoint could not be evaluated: %s" % why)
+        return findings
     # Try POSTing JSON with dummy token field
     resp_with_token = rate_limited_post(session, url, json_data={"action":"test", "csrf_token":"dummy"})
-    if isinstance(resp_no_token, Exception) or isinstance(resp_with_token, Exception):
+    if isinstance(resp_with_token, Exception):
         findings.append("JSON POST requests failed; cannot assess CSRF on JSON endpoint")
         return findings
 
