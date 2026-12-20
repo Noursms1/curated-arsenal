@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Why a report will not submit: seven rules, two of them unconfirmed
+`PENDING` - `engine/submission_blocker.py` diagnoses a submission refusal from symptoms,
+ranking every rule that fits and naming the evidence that would confirm each. Seven rules:
+the three-report trial allowance, a program's signal requirement, how signal is calculated
+(**unconfirmed**), ID verification for bounty programs, a program closed to new reports,
+rate limits with a daily cooldown (**the limit is documented, the cooldown is
+community-reported and labelled unconfirmed**), and the second-account workaround, which
+is named as the wrong move every time. It returns `insufficient` rather than a guess, and
+`multiple_possible` with a warning when more than one rule fits - which is the case for
+eight reports in a row with 27 open and signal 3. No key, no account, no target.
+
 ### Class selection and the duplicate check, with their limits stated
 `bdeb648` - `engine/class_selection.py` builds the first two pieces of the
 duplicate-prevention work. Class selection returns the classes a program's own policy
