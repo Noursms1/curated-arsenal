@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The GraphQL introspection finding carries its exchange
+`ba7af7a` - `data/scripts/gql_assessor.py`. The finding recorded only a summary of the
+schema, with no request and no status, so nothing could be re-issued against it. The tool now
+keeps the introspection exchange as it happens - `POST /graphql HTTP/1.1` with its `Host`, and
+`HTTP/1.1 200` with the type list - and the finding carries both halves. Verified against the
+repository's GraphQL control: one finding, one pair.
+
 ### One live table for every tool, grouped by family
 `6555079` - `docs/TOOL-MATRIX.md`. Every live tool is assigned to a family and carries one row:
 its control, what that control measured, the role it is meant to play and its status. A control
