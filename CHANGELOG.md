@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The contract-audit check can be pointed at a control
-`PENDING` - `data/scripts/access_control.py`. Both sources it reads were hard-coded, so the check could
+`e8ab9b1` - `data/scripts/access_control.py`. Both sources it reads were hard-coded, so the check could
 only ever talk to the internet and had no control at all. `ARSENAL_ETHERSCAN_URL` and
 `ARSENAL_BLACKLIST_URL` override them; unset, behaviour is unchanged.
 
