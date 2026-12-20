@@ -47,8 +47,11 @@ submit to (stored input), or a redirect-style parameter the application actually
 | --- | --- | --- |
 | 20:38 20 Dec | wolt.com | cannot_determine: the loop handed the reflected-input check a bare host and it recorded no request. The tool was fixed (`40d61a8`); the target was not revisited. |
 
+| 22:57 20 Dec | the organisation's GitHub (`superhuman`) | public repositories, for credential-shaped strings | **cannot_determine**: the repository list answered 401 to an unauthenticated request, so no repository was read. The tool said "completed, 0 repositories" and now says `not_checked` with the reason | whether the org has public repositories at all - needs a GitHub token for the read, which is the user's to grant |
+
 ## Corrections
 
 | when | what | why |
 | --- | --- | --- |
+| 22:58 20 Dec | `github_secret_scanner_search_org_repos_f` reported `completed` with 0 repositories | the repository list had failed with a 401, so nothing was scanned. It now reports `not_checked` with the failure in the reason; the guard only covered "every repository failed", not "the list itself failed". |
 | 22:56 20 Dec | `gateway.superhuman.com` was recorded `clean` | its every path answers 404. A finding-free response from a page that does not exist is not a clean target. `scripts/investigate.py` now asks the target once before any payload and refuses the question with the status in the reason; `tests/test_hunt_preflight.py` holds it. |

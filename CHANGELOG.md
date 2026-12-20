@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### An organisation that cannot be listed is not a clean organisation
+`PENDING` - `data/scripts/github_secret_scanner_search_org_repos_f.py`, `docs/HUNT-LOG.md`. Asked for
+the `superhuman` organisation's public repositories, the tool reported **completed, 0 repositories
+read, 1 request failed** - the same shape as a clean verdict on a 404 page. The guard covered "every
+repository failed" but not "the list itself failed". It now reports `not_checked` with the 401 in the
+reason. The hunt log records the row and the blocker: reading an organisation's GitHub from here needs
+a token, which is the user's to grant.
+
+## 2026-12-20
+
 ### A 404 is not a clean target: the hunt loop asks before it fires
 `PENDING` - `scripts/investigate.py`, `tests/test_hunt_preflight.py`, `docs/HUNT-LOG.md`. The loop
 recorded `clean` on `gateway.superhuman.com`, whose every path answers 404: nothing was reflected

@@ -244,6 +244,16 @@ def _finish(target, raw_findings, repos_scanned):
     """One report shape for both entry points."""
     findings = as_findings(raw_findings)
     diagnostics = list(REQUEST_FAILURES)[:20]
+    if not repos_scanned and diagnostics:
+        # The listing itself failed, so no repository was ever named. That reported
+        # "completed" with 0 repositories read, which reads as a clean organisation
+        # and is the same defect as a clean verdict on a 404 page.
+        return _contract.not_checked(
+            tool="gh_secret_scanner", target=target,
+            reason=("the repository list could not be read, so nothing was scanned "
+                    "(%d request(s) failed: %s)"
+                    % (len(REQUEST_FAILURES), diagnostics[0].get("message", "")[:160])),
+            check="request", results={"repositories": 0})
     if repos_scanned and len(diagnostics) >= repos_scanned and not raw_findings:
         return _contract.not_checked(
             tool="gh_secret_scanner", target=target,
