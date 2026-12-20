@@ -41,6 +41,11 @@ TIMEOUT_SECONDS = 15
 
 USERNAME_HEADER = "X-HackerOne-Username"
 TOKEN_HEADER = "X-HackerOne-Token"
+# A deployment can hold the pair itself, so a scan sent without the headers
+# runs in verified mode instead of attested. The headers win when both are
+# sent: a caller who names their own credentials is never overridden.
+USERNAME_ENV = "HACKERONE_API_USERNAME"
+TOKEN_ENV = "HACKERONE_API_TOKEN"
 
 # HackerOne asset types that name a host this app can check a target against.
 # Details for an entry a hostname scan cannot check are kept under this prefix,

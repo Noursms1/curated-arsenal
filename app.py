@@ -212,18 +212,35 @@ def _hackerone_handle(body: Dict[str, Any]) -> Optional[str]:
 
 
 def _hackerone_credentials():
-    """The credentials in this request as (username, token), or None.
+    """The credentials for this request as (username, token), or None.
 
-    They come from the X-HackerOne-Username and X-HackerOne-Token headers, are
-    used for this request only, and are never stored, logged, put in the run
-    record or returned.
+    The headers win: a caller who sends X-HackerOne-Username and
+    X-HackerOne-Token is never overridden by the deployment's own pair. When the
+    request carries neither, the deployment's pair is used, from
+    HACKERONE_API_USERNAME and HACKERONE_API_TOKEN, so a scan can run in verified
+    mode without every caller holding a token. Either way the values are used for
+    this request only and are never stored, logged, put in the run record or
+    returned.
     """
     from engine import hackerone_api
 
     username = (request.headers.get(hackerone_api.USERNAME_HEADER) or "").strip()
     token = (request.headers.get(hackerone_api.TOKEN_HEADER) or "").strip()
     if not username and not token:
-        return None
+        username = (os.environ.get(hackerone_api.USERNAME_ENV) or "").strip()
+        token = (os.environ.get(hackerone_api.TOKEN_ENV) or "").strip()
+        if not username and not token:
+            return None
+        if not username or not token:
+            # A half-set deployment pair is a misconfiguration, not a caller
+            # error, and it must not silently fall back to attested mode.
+            raise ApiDenied(
+                "not_configured",
+                "This deployment sets one of %s and %s but not both."
+                % (hackerone_api.USERNAME_ENV, hackerone_api.TOKEN_ENV),
+                503,
+                {"reason": "hackerone_env_incomplete"},
+            )
     if not username or not token:
         raise ApiDenied(
             "invalid_request",
