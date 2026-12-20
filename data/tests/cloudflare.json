@@ -1,6 +1,6 @@
 {
   "program_id": "cloudflare",
-  "state": "AUTHORIZED",
+  "state": "BLOCKED_BY_REGISTRATION",
   "contract": {
     "program_id": "cloudflare",
     "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
@@ -81,6 +81,10 @@
     {
       "state": "AUTHORIZED",
       "note": "contract narrowed to an account-scoped object and the address deviation recorded, per the parent's decision"
+    },
+    {
+      "state": "BLOCKED_BY_REGISTRATION",
+      "note": "plus-address refused: a variation of this address is already registered"
     }
   ],
   "owner_approval": {
@@ -92,9 +96,9 @@
     "scope": "the batch in the order given: omise, cloudflare, superhuman, ui, urbancompany"
   },
   "execution": {
-    "kind": "no_clean_profile_available",
-    "evidence": "the browser layer exposes four fixed configs. Guidance reports config-h signed in to cloudflare.com; config-b and config-c have no signed-in record for cloudflare.com, accounts.google.com or hackerone.com, so neither can be confirmed clean; config-r is a partner route and may not be used here. There is no action that creates a new config.",
-    "seen_at": "2026-12-20T09:04:00+02:00",
-    "state_note": "cannot run without a profile that can be confirmed clean; not run rather than run on his identity"
+    "kind": "plus_address_refused_at_signup",
+    "evidence": "dash.cloudflare.com/sign-up, 2026-12-20 09:32 +02:00: email nsmsos123+cloudflare@gmail.com, generated password meeting all four stated rules, Turnstile auto-passed (green Success), Sign up clicked. The form answered: 'A variation of this email address is already taken in our system. Only one variation is allowed. For example, cloud.flare+alias@gmail.com and cloudflare@gmail.com are both the same email address.' Screenshot: /downloads/cloud-browser-20261220-073249.png",
+    "seen_at": "2026-12-20T09:32:49+02:00",
+    "state_note": "Cloudflare normalises Gmail plus-addresses, so a plus-address cannot create a second account while any variation of the base address is registered; the contract needs two independent accounts. The @wearehackerone.com address the policy asks for does not deliver. No account was created and no request was made to any Cloudflare customer."
   }
 }
