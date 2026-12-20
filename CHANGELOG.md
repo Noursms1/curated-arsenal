@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Secrets: shape, score, and a redacted value
+`PENDING` - `engine/secrets.py`, `docs/SECRETS.md`, `tests/test_secrets_extraction.py`. Known provider
+shapes plus Shannon entropy for what has none, with a value filter so a variable named "token" assigned
+to a call is not reported. Every hit carries path, line, shape, entropy, validation state and a redacted
+value; the value never leaves the module. Run over the repo: 42 hits, all fixtures or pattern strings -
+no live credential in the working tree.
+
 ### headers_cors closes: 5 of 5 green
 `c976a60` - `data/scripts/cookie_security_analyzer.py`, `data/scripts/http_methods_tester.py`,
 `data/scripts/websecscanner.py`, `engine/controls.py`. Four tools were firing without a pair, so
