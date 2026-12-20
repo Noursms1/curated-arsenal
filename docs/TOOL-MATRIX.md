@@ -24,7 +24,7 @@ before it runs rather than finding out in production.
 | auth_jwt | 5 | 0 | 1 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 5 | 0 | 0 | 0 |
-| tls_crypto | 5 | 0 | 0 | 0 |
+| tls_crypto | 5 | 4 | 1 | 4 |
 | osint | 4 | 0 | 0 | 0 |
 | secrets | 4 | 3 | 1 | 3 |
 | cloud | 3 | 0 | 0 | 0 |
@@ -106,11 +106,11 @@ before it runs rather than finding out in production.
 | `sql_injection_error_based_time_based_boo` | sqli | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends SQL injection payloads and looks for error, boolean and time based signals. It needs | **green** |
 | `cloud_metadata_ssrf_tester_aws_gcp_azure` | ssrf | none | ok, 3 finding(s), request recorded | read: probes the metadata paths directly; the control now answers them the way a metadata service does | Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network acce | **green** |
 | `ssrf_fetch_probe` | ssrf | yes | ok, 1 finding(s), 1 with a pair | read: fetches a supplied URL and compares the body; fires on the control | Asks whether a URL parameter makes the server fetch an address it was not given. One GET p | **green** |
-| `password_hash_identifier_hashcat_hash_mo` | tls_crypto | none | no control yet | not read yet | Identifies a hash format and names the matching Hashcat mode. It runs offline. Verified: s | **unmeasured** |
-| `password_strength_analyzer` | tls_crypto | none | no control yet | not read yet | Scores a password with zxcvbn and entropy. It runs offline. Verified: starts and runs agai | **unmeasured** |
-| `pwd_strength_analyzer1` | tls_crypto | none | no control yet | not read yet | Scores a password on entropy, character classes and a common-password list. It runs offlin | **unmeasured** |
-| `tls_ssl_analyzer_cert_chain_cipher_suite` | tls_crypto | none | no control yet | not read yet | Reads a TLS endpoint's certificate chain, ciphers, protocols and HSTS. It needs network ac | **unmeasured** |
-| `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | none | no control yet | not read yet | Flags MD5, SHA-1, DES and hardcoded keys in a JavaScript bundle. It needs network access. | **unmeasured** |
+| `password_hash_identifier_hashcat_hash_mo` | tls_crypto | known hash of each type vs non-hash text | MD5→0, SHA1→100, bcrypt→3200, Argon2id→16000, text→Unknown | read | Offline identifier. Both sides: four real hash shapes each get the right Hashcat mode, and a plain word returns `Description: Unknown`, `Mode: None` rather than the nearest guess. My first control value was a malformed bcrypt (22 characters after the cost) and the tool correctly refused it - the test was wrong, not the tool | **green** |
+| `password_strength_analyzer` | tls_crypto | `password` vs a random 24-character password | 30 vs 75 | read | Fast heuristic scorer, offline. Monotone on the control pair. It rates `password` 30, which is generous for a top-10 password - that is why the other scorer exists with a common-password list | **green** |
+| `pwd_strength_analyzer1` | tls_crypto | `password` vs a random 24-character password | 0/100, 0 vs 4 on the 0-4 scale | read | Entropy, character classes and a common-password list. `password` scores 0 "very weak", the random value 100 "very strong", with crack times beside each | **green** |
+| `tls_ssl_analyzer_cert_chain_cipher_suite` | tls_crypto | https://example.com/ and a local self-signed endpoint | real chain read; self-signed refused with the reason | read | Reads chain, protocols, cipher and headers. example.com: TLSv1.2+TLSv1.3, TLS_AES_256_GCM_SHA384, 1 finding, `completed`. Against our own self-signed server it returns `not_checked` with `CERTIFICATE_VERIFY_FAILED` instead of pretending to a verdict - the right failure shape, but it means no weak-config positive control is possible without an endpoint we own | **cannot_determine** |
+| `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | JS with md5/sha1/des vs JS with sha256/sha512 | 1 finding vs `status: clean` | read | Flags weak primitives and hardcoded keys in a JS bundle. Planted bundle: 1 finding; clean bundle: status `clean`, 0 findings. It reported one finding for three planted primitives, so it names the file rather than each site | **green** |
 | `xss_reflected` | xss | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It | **green** |
 | `xss_stored` | xss | yes | ok, 1 finding(s), 1 with a pair | works, pair fixed: the re-read and the marker bytes now reach the run as wire, proven against the new `/stored` control | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **green** |
 

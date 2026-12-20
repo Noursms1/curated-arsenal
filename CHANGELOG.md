@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The tls_crypto family: 4 of 5 green
+`PENDING` - `docs/TOOL-MATRIX.md`. The hash identifier names MD5, SHA1, bcrypt and Argon2id with the
+right Hashcat mode and returns `Unknown` for text that is not a hash; both password scorers separate
+`password` (0 and 30) from a random 24-character value (100 and 75); the weak-crypto detector finds
+md5/sha1/des in a planted bundle and reports `clean` on a bundle without them. The TLS analyser reads
+a real endpoint (example.com: TLSv1.2+1.3, TLS_AES_256_GCM_SHA384) but refuses our self-signed
+control with `CERTIFICATE_VERIFY_FAILED`, so its weak-configuration half has no positive control and
+it stays `cannot_determine`. One correction: the bcrypt value in my first control was malformed and
+the tool refused it - the test was wrong, not the tool.
+
 ### The secrets family closes: 3 of 4 green, one blocked on a token
 `PENDING` - `data/scripts/api_key_leak_v5.py`, `scripts/secrets_fixture_control.py`,
 `tests/test_secrets_family_control.py`, `docs/TOOL-MATRIX.md`. The file scanner now runs the engine
