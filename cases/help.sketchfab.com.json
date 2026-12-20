@@ -1,0 +1,101 @@
+{
+ "program": "epicgames",
+ "questions": {
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T23:59:01Z",
+     "detail": "the check did not run: No query parameters to test.",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [],
+   "unknown": [
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test.",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T23:59:01Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "superseded": [],
+   "unknown": [
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T23:57:29Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 28,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "stored_input": {
+   "attempts": [
+    {
+     "angle": "submit through a form and re-read the page that serves it",
+     "at": "2026-12-20T23:59:00Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": null,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/",
+     "tool": "xss_stored"
+    }
+   ],
+   "name": "stored_input",
+   "superseded": [],
+   "unknown": [
+    "xss_stored (submit through a form and re-read the page that serves it): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://help.sketchfab.com/",
+ "version": 1
+}

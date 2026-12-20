@@ -58,6 +58,10 @@ is worth, not because it changes what may be tested.
 **Where it stopped:** the unauthenticated search surface is answered. The next question needs an
 account on a demo instance the policy explicitly permits, and that is a browser step, not a loop step.
 
+| 01:56 21 Dec | www.epicgames.com | preflight only | **cannot_determine** - HTTP 403 to a plain GET, so nothing after it would prove anything | whether the site is reachable at all without a browser session; not tested further |
+| 01:56 21 Dec | twinmotion.unrealengine.com | reflected input, stored input, injection, open redirect | reflected: clean, 28 requests; stored: clean, 4 requests; injection: clean on a manufactured `utm_*` URL; open redirect: clean on a manufactured `next=` URL | the three cleans marked manufactured say nothing about parameters the application actually reads - the bare host carries none |
+| 01:57 21 Dec | help.sketchfab.com | reflected input, stored input, injection, open redirect | reflected: clean, 1 attempt | stored: no form found, 0 requests; injection: no query parameter on the bare host; open redirect: no redirect-style parameter. A parameterised surface (its search) is the next angle |
+
 ## Other targets visited
 
 | when | target | outcome |
@@ -73,6 +77,7 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 22:58 20 Dec | `github_secret_scanner_search_org_repos_f` reported `completed` with 0 repositories | the repository list had failed with a 401, so nothing was scanned. It now reports `not_checked` with the failure in the reason; the guard only covered "every repository failed", not "the list itself failed". |
 | 22:56 20 Dec | `gateway.superhuman.com` was recorded `clean` | its every path answers 404. A finding-free response from a page that does not exist is not a clean target. `scripts/investigate.py` now asks the target once before any payload and refuses the question with the status in the reason; `tests/test_hunt_preflight.py` holds it. |
 
+
 ## Cycle numbers
 
 One line per cycle, as asked: questions closed, and capabilities that now have more than one
@@ -81,6 +86,8 @@ negative twin.
 | cycle ended | questions closed this cycle | capabilities with >1 negative twin |
 | --- | --- | --- |
 | 01:17 21 Dec | 3 (discourse: reflected input, injection, open redirect) | 0 |
+| 02:00 21 Dec | 5 (twinmotion: four questions; help.sketchfab: reflected input) | 3 (cookie_security_analyzer, http_security_header_scanner, websecscanner) |
+
 
 ## The order for the next pass
 

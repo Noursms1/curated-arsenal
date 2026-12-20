@@ -1,0 +1,152 @@
+{
+ "program": "epicgames",
+ "questions": {
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T23:56:13Z",
+     "detail": "the check did not run: No query parameters to test.",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://twinmotion.unrealengine.com/",
+     "tool": "sql_injection_error_based_time_based_boo"
+    },
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T23:56:35Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 26,
+     "surface": "manufactured",
+     "target": "https://twinmotion.unrealengine.com/?utm_source=arsenal&utm_medium=referral",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test."
+   ],
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T23:56:12Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://twinmotion.unrealengine.com/",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    },
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T23:56:36Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "manufactured",
+     "target": "https://twinmotion.unrealengine.com/?utm_source=arsenal&utm_medium=referral",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    },
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T23:57:14Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 46,
+     "surface": "manufactured",
+     "target": "https://twinmotion.unrealengine.com/?next=https%3A%2F%2Fexample.org%2F",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "superseded": [
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing"
+   ],
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T23:56:09Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 28,
+     "surface": "application",
+     "target": "https://twinmotion.unrealengine.com/",
+     "tool": "xss_reflected"
+    },
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T23:56:26Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 8,
+     "surface": "manufactured",
+     "target": "https://twinmotion.unrealengine.com/?utm_source=arsenal&utm_medium=referral",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "stored_input": {
+   "attempts": [
+    {
+     "angle": "submit through a form and re-read the page that serves it",
+     "at": "2026-12-20T23:56:15Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 4,
+     "surface": "application",
+     "target": "https://twinmotion.unrealengine.com/",
+     "tool": "xss_stored"
+    }
+   ],
+   "name": "stored_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://twinmotion.unrealengine.com/",
+ "version": 1
+}

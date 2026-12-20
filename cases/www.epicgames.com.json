@@ -1,0 +1,31 @@
+{
+ "program": "epicgames",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "does the target answer at all",
+     "at": "2026-12-20T23:55:45Z",
+     "detail": "the check did not run: the target answered HTTP 403, so a finding-free response proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 1,
+     "surface": "application",
+     "target": "https://www.epicgames.com/",
+     "tool": "preflight"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "unknown": [
+    "preflight (does the target answer at all): the check did not run: the target answered HTTP 403, so a finding-free response proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://www.epicgames.com/",
+ "version": 1
+}
