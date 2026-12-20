@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### network closes at 6 of 6, with one control that proves less than it looks
+`PENDING` - `data/scripts/ipv6_http_range_scanner.py`, `data/scripts/snmp_community_tester.py`,
+`scripts/snmp_control.py`, `scripts/pe_control.py`, `docs/TOOL-MATRIX.md`. Two tools built their
+target from a fixed port - `http://[addr]/` and UDP/161 - so neither could be controlled without root;
+both now take the port from an argument or `ARSENAL_SNMP_PORT`, and a local SNMP agent answers one
+community while staying silent for another, which is the pair that separates "accepted" from "no agent
+answered". The PE analyser is proven against a **synthetic** PE built byte by byte with two known
+sections, and the row says so: it proves the parser and the refusal path, not malware analysis.
+
 ### network: 3 of 6 green, and the port scanner can finally be limited
 `PENDING` - `data/scripts/port_scanner_v41_final.py`, `docs/TOOL-MATRIX.md`. `port_scanner_v41_final`
 had no way to narrow its port list, so it always walked its common ports: on a host we do not own that

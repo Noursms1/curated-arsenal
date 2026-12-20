@@ -1,4 +1,10 @@
+import os
 import sys, json, socket, argparse, random, struct
+
+# The agent port is overridable so a control can run an unprivileged responder:
+# binding UDP/161 needs root, and without a control the tool could not be proven
+# to tell "no agent" from "no such community".
+SNMP_PORT = int(os.environ.get("ARSENAL_SNMP_PORT", "161"))
 
 # The runner starts a tool with its own directory on sys.path, so a sibling
 # module imports by name. This keeps that true for a harness that loads the file
@@ -90,7 +96,7 @@ def test_community(target_ip: str, community: str, timeout: float = 2.0):
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.settimeout(timeout)
-            sock.sendto(packet, (target_ip, 161))
+            sock.sendto(packet, (target_ip, SNMP_PORT))
             data, _ = sock.recvfrom(4096)
     except socket.timeout:
         return False, False

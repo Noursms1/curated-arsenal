@@ -72,13 +72,15 @@ def _fetch(req):
     }
 
 
-def scan(net, limit=MAX_HOSTS):
+def scan(net, limit=MAX_HOSTS, port=80):
     """Send one GET to each host, up to the cap. Returns (responsive, silent, seen)."""
     prepared = []
+    authority = "[%s]" if port == 80 else "[%s]:%d"
     for ip in net.hosts():
         if len(prepared) >= limit:
             break
-        prepared.append(dict(replay.request('GET', 'http://[%s]/' % ip), label=str(ip)))
+        host = authority % ((ip, port) if port != 80 else (ip,))
+        prepared.append(dict(replay.request('GET', 'http://%s/' % host), label=str(ip)))
     run = replay.run_requests(prepared, max_requests=limit, delay=0,
                               timeout=TIMEOUT, fetcher=_fetch)
     responsive, silent, seen = [], 0, 0
@@ -133,6 +135,13 @@ def main():
     for arg in sys.argv[1:]:
         if arg.startswith('--limit='):
             limit = max(1, min(MAX_HOSTS, int(arg.split('=', 1)[1] or 0) or MAX_HOSTS))
+    port = 80
+    for arg in sys.argv[1:]:
+        if arg.startswith('--port='):
+            # Without a port override the only control possible is a listener on
+            # 80, which an unprivileged process cannot bind - so the check could
+            # not be proven at all.
+            port = int(arg.split('=', 1)[1] or 80)
     if not args:
         _contract.emit(_contract.not_checked(
             tool='ipv6_http_range_scanner', target=None,
@@ -146,7 +155,7 @@ def main():
             reason='%s is not an IPv6 network: %s' % (args[0], failure),
             check='request'))
 
-    responsive, silent, seen = scan(net, limit)
+    responsive, silent, seen = scan(net, limit, port=port)
     findings = as_findings(responsive)
     diagnostics = []
     total = net.num_addresses - 2 if net.num_addresses > 2 else net.num_addresses
