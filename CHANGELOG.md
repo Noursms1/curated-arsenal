@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The matrix asks the scope for a target and the policy for permission
-`PENDING` - the matrix decided whether a target existed by reading the policy prose, which
+`78b8485` - the matrix decided whether a target existed by reading the policy prose, which
 is the wrong input: it turned 55 programs into `unknown` while every one of them publishes
 submit-enabled assets in the structured scope. The structured scope now answers the target
 question (`target_known`, with the asset count, families and samples as evidence) and the
