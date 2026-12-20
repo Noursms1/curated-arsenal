@@ -8,104 +8,104 @@ Status: **green** (fires and proves it with a wire pair), **no proof** (fires wi
 **unmeasured** (no control yet). A tool retired for having no distinct role is a correct
 outcome, not a shortfall.
 
-| family | tools | green | measured |
-| --- | --- | --- | --- |
-| chain | 8 | 0 | 0 |
-| dns_recon | 8 | 0 | 0 |
-| malware | 6 | 0 | 0 |
-| network | 6 | 0 | 0 |
-| auth_jwt | 5 | 0 | 1 |
-| headers_cors | 5 | 1 | 4 |
-| recon_web | 5 | 0 | 0 |
-| tls_crypto | 5 | 0 | 0 |
-| osint | 4 | 0 | 0 |
-| secrets | 4 | 0 | 0 |
-| cloud | 3 | 0 | 0 |
-| access_control | 2 | 1 | 1 |
-| encoding | 2 | 0 | 0 |
-| graphql | 2 | 1 | 1 |
-| ssrf | 2 | 1 | 1 |
-| xss | 2 | 1 | 1 |
-| other | 1 | 0 | 0 |
-| redirect | 1 | 1 | 1 |
-| sqli | 1 | 1 | 1 |
+| family | tools | green | measured | read |
+| --- | --- | --- | --- | --- |
+| chain | 8 | 0 | 0 | 0 |
+| dns_recon | 8 | 0 | 0 | 0 |
+| malware | 6 | 0 | 0 | 0 |
+| network | 6 | 0 | 0 | 0 |
+| auth_jwt | 5 | 0 | 1 | 5 |
+| headers_cors | 5 | 1 | 4 | 3 |
+| recon_web | 5 | 0 | 0 | 0 |
+| tls_crypto | 5 | 0 | 0 | 0 |
+| osint | 4 | 0 | 0 | 0 |
+| secrets | 4 | 0 | 0 | 0 |
+| cloud | 3 | 0 | 0 | 0 |
+| access_control | 2 | 1 | 1 | 0 |
+| encoding | 2 | 0 | 0 | 0 |
+| graphql | 2 | 1 | 1 | 0 |
+| ssrf | 2 | 1 | 1 | 0 |
+| xss | 2 | 1 | 1 | 0 |
+| other | 1 | 0 | 0 | 0 |
+| redirect | 1 | 1 | 1 | 0 |
+| sqli | 1 | 1 | 1 | 0 |
 
 ## Every tool
 
-| tool | family | control | measured | role | status |
-| --- | --- | --- | --- | --- | --- |
-| `access_control` | access_control | none | no control yet | Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an  | **unmeasured** |
-| `idor_test` | access_control | yes | ok, 2 finding(s), 2 with a pair | Walks object ids under an API base URL and reports ones that return other users' data. It  | **green** |
-| `csrf_tester_token_presence_token_validat` | auth_jwt | none | no control yet | Checks for CSRF tokens and whether the server validates them. It needs network access. Ver | **unmeasured** |
-| `jwt_decoder` | auth_jwt | none | no control yet | Decodes a JWT header and payload, and checks an HS256 signature when a secret is given. It | **unmeasured** |
-| `jwt_forge` | auth_jwt | none | no control yet | Re-signs and forges JWTs to test signature checking, with a wordlist mode. It needs networ | **unmeasured** |
-| `jwt_tester` | auth_jwt | none | no control yet | Tests a JWT for weak signing and algorithm confusion. It needs network access. Verified: s | **unmeasured** |
-| `oauth_2_0_misconfig_tester_redirect_uri` | auth_jwt | yes | error, 0 finding(s), 0 with a pair | Tests an OAuth flow's redirect_uri handling. It needs network access. Verified: starts and | **broken** |
-| `erc20_allowance_checker` | chain | none | no control yet | Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network a | **unmeasured** |
-| `erc20_allowance_reader` | chain | none | no control yet | Reads an ERC-20 allowance through eth_call; refuses loopback and plain-http RPC endpoints. | **unmeasured** |
-| `gas_price_analyzer` | chain | none | no control yet | Reports current gas prices from a public gas API. It needs network access. Verified: stops | **unmeasured** |
-| `integer_overflow_v62` | chain | none | no control yet | Scans Solidity source for unchecked arithmetic. It needs an API key and needs network acce | **unmeasured** |
-| `is_contract_checker` | chain | none | no control yet | Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. V | **unmeasured** |
-| `smart_contract_scanner_reentrancy_intege` | chain | none | no control yet | Scans Solidity source for reentrancy and missing access control. It needs network access.  | **unmeasured** |
-| `wallet_activity_tracker_transactions_tok` | chain | none | no control yet | Lists a wallet's transactions and token transfers through Etherscan. It needs an API key a | **unmeasured** |
-| `wallet_address_validator` | chain | none | no control yet | Validates an EVM address, including a real keccak256 EIP-55 checksum. It runs offline. Ver | **unmeasured** |
-| `azure_blob_v100` | cloud | none | no control yet | Lists and checks an Azure Blob container's access level. It needs network access. Verified | **unmeasured** |
-| `cloud_assets_v66` | cloud | none | no control yet | Looks for a domain's cloud storage buckets by name. It needs network access. Verified: sto | **unmeasured** |
-| `s3_buckets_v84` | cloud | none | no control yet | Audits S3 bucket settings through boto3. It needs network access. Verified: starts and run | **unmeasured** |
-| `asn_ip_range_mapper_given_domain_find_al` | dns_recon | none | no control yet | Resolves a domain, then maps its address to an ASN and the ASN's ranges. It needs network  | **unmeasured** |
-| `cidr_subnet_calculator` | dns_recon | none | no control yet | CIDR Subnet Calculator. It runs offline. Verified: starts and runs against a local target. | **unmeasured** |
-| `crtsh` | dns_recon | none | no control yet | Pulls subdomains for a domain from crt.sh certificate transparency logs. It needs network  | **unmeasured** |
-| `dns_axfr_tester` | dns_recon | none | no control yet | Asks a nameserver for a zone transfer of one domain and reports whether it was allowed. It | **unmeasured** |
-| `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_recon | none | no control yet | Enumerates DNS records with wildcard detection and a zone-transfer attempt. It needs netwo | **unmeasured** |
-| `subdomain_archive_fetcher` | dns_recon | none | no control yet | Lists a domain's historical URLs from the Wayback CDX API and extracts hosts. It needs net | **unmeasured** |
-| `subdomain_takeover_dangling_cname_s3_her` | dns_recon | none | no control yet | Finds dangling CNAMEs that point at S3, Heroku and similar services. It needs network acce | **unmeasured** |
-| `subenum1` | dns_recon | none | no control yet | Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API | **unmeasured** |
-| `multi_decoder_v2` | encoding | none | no control yet | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified:  | **unmeasured** |
-| `url_extractor` | encoding | none | no control yet | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **unmeasured** |
-| `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
-| `graphql_security_scanner_introspection_f` | graphql | none | no control yet | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **unmeasured** |
-| `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 0 with a pair | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **no proof** |
-| `cors_misconfig_probe` | headers_cors | yes | ok, 1 finding(s), 1 with a pair | Asks whether a response hands an arbitrary origin access it should not have. One request p | **green** |
-| `http_methods_tester` | headers_cors | yes | ok, 4 finding(s), 0 with a pair | Sends each HTTP method to a URL and reports which ones are allowed. It needs network acces | **no proof** |
-| `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 0 with a pair | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **no proof** |
-| `websecscanner` | headers_cors | none | no control yet | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **unmeasured** |
-| `android_manifest_audit` | malware | none | no control yet | Reviews the merged Android manifest inside an APK you maintain: package, declared SDK leve | **unmeasured** |
-| `file_signature_verifier` | malware | none | no control yet | Reads a file's magic bytes and reports the file type it claims to be. It runs offline. Ver | **unmeasured** |
-| `ios_app_plist_audit` | malware | none | no control yet | Reviews the main app Info.plist inside an iOS IPA you maintain: bundle id, App Transport S | **unmeasured** |
-| `macro_extraction_v533` | malware | none | no control yet | Extracts and summarises VBA macros from an Office document. It needs network access. Verif | **unmeasured** |
-| `malware_analyzer` | malware | none | no control yet | Static triage of a file: hashes, strings, embedded URLs and packing signs. It runs offline | **unmeasured** |
-| `yara_rule_tester_validate_rules_against` | malware | none | no control yet | Validates YARA rules and scans sample files with them. It needs network access. Verified:  | **unmeasured** |
-| `ipv6_http_range_scanner` | network | none | no control yet | Scans an IPv6 network for hosts that answer HTTP (this id used to be called `ipv6_range_sc | **unmeasured** |
-| `ipv6_range_port_scanner` | network | none | no control yet | TCP-connects one port across every host in an IPv6 range (this id used to be called `ipv6_ | **unmeasured** |
-| `pe_file_analyzer_imports_exports_section` | network | none | no control yet | Parses a PE file's imports, exports and section table. It runs offline. Verified: starts a | **unmeasured** |
-| `port_scanner_v41_final` | network | none | no control yet | Scans a host for open TCP ports and service banners. It needs network access. Verified: st | **unmeasured** |
-| `snmp_community_tester` | network | none | no control yet | Tries SNMP community strings against an agent. It runs offline. Verified: starts and runs  | **unmeasured** |
-| `tcp_connect_scanner` | network | none | no control yet | TCP-connects a port list against one host. It needs network access. Verified: starts and r | **unmeasured** |
-| `email_breach` | osint | none | no control yet | Checks an email against HIBP, Gravatar and reputation APIs. It needs network access. Verif | **unmeasured** |
-| `ip_geolocation_lookup` | osint | none | no control yet | Looks up an IP's geolocation on a public API. It runs offline. Verified: stops when it can | **unmeasured** |
-| `social_media_osint_username_enumeration` | osint | none | no control yet | Checks 30+ platforms for a given username. It needs network access. Verified: stops when i | **unmeasured** |
-| `wayback_machine_url_extractor_js_files_f` | osint | none | no control yet | Lists Wayback URLs, finds JS files among them and scans their parameters. It needs network | **unmeasured** |
-| `source_tree_audit` | other | none | no control yet | Scans a source tree you maintain for likely literal credentials, private-key headers and a | **unmeasured** |
-| `advanced_domain_scanner_v2` | recon_web | none | no control yet | Scans a domain for open ports, headers, TLS and technology fingerprints. It needs network  | **unmeasured** |
-| `advanced_scanner` | recon_web | none | no control yet | Scans a host for open ports, headers, TLS, WordPress paths and CORS. It needs network acce | **unmeasured** |
-| `bypass_403` | recon_web | none | no control yet | Tries header and path tricks to get past a 401, 403 or 405 response. It needs network acce | **unmeasured** |
-| `rest_api_fuzzer_endpoint_discovery_metho` | recon_web | none | no control yet | Discovers REST endpoints and probes their methods. It needs network access. Verified: star | **unmeasured** |
-| `wprecon` | recon_web | none | no control yet | Looks for WordPress paths, plugins, themes and version disclosure. It needs network access | **unmeasured** |
-| `open_redirect_advanced_30_bypass_payload` | redirect | yes | ok, 1 finding(s), 1 with a pair | Tests a URL for open redirect with 30 bypass payloads and OAuth chaining. It needs network | **green** |
-| `api_key_leak_v5` | secrets | none | no control yet | Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs an API key  | **unmeasured** |
-| `github_secret_scanner_search_org_repos_f` | secrets | none | no control yet | Uses GitHub code search to look for secrets in an organisation's repos. It needs network a | **unmeasured** |
-| `hardcoded_keys` | secrets | none | no control yet | Hardcoded Keys. It needs an API key and needs network access. Verified: starts and runs ag | **unmeasured** |
-| `leak_monitor_v2` | secrets | none | no control yet | Checks a password, email or hash against public breach APIs. It needs network access. Veri | **unmeasured** |
-| `sql_injection_error_based_time_based_boo` | sqli | yes | ok, 1 finding(s), 1 with a pair | Sends SQL injection payloads and looks for error, boolean and time based signals. It needs | **green** |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | ssrf | none | no control yet | Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network acce | **unmeasured** |
-| `ssrf_fetch_probe` | ssrf | yes | ok, 4 finding(s), 4 with a pair | Asks whether a URL parameter makes the server fetch an address it was not given. One GET p | **green** |
-| `password_hash_identifier_hashcat_hash_mo` | tls_crypto | none | no control yet | Identifies a hash format and names the matching Hashcat mode. It runs offline. Verified: s | **unmeasured** |
-| `password_strength_analyzer` | tls_crypto | none | no control yet | Scores a password with zxcvbn and entropy. It runs offline. Verified: starts and runs agai | **unmeasured** |
-| `pwd_strength_analyzer1` | tls_crypto | none | no control yet | Scores a password on entropy, character classes and a common-password list. It runs offlin | **unmeasured** |
-| `tls_ssl_analyzer_cert_chain_cipher_suite` | tls_crypto | none | no control yet | Reads a TLS endpoint's certificate chain, ciphers, protocols and HSTS. It needs network ac | **unmeasured** |
-| `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | none | no control yet | Flags MD5, SHA-1, DES and hardcoded keys in a JavaScript bundle. It needs network access.  | **unmeasured** |
-| `xss_reflected` | xss | yes | ok, 1 finding(s), 1 with a pair | Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It  | **green** |
-| `xss_stored` | xss | none | no control yet | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **unmeasured** |
+| tool | family | control | measured | read | role | status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `access_control` | access_control | none | no control yet | not read yet | Audits a contract's access-control functions through an Etherscan ABI lookup. It needs an | **unmeasured** |
+| `idor_test` | access_control | yes | ok, 2 finding(s), 2 with a pair | not read yet | Walks object ids under an API base URL and reports ones that return other users' data. It | **green** |
+| `csrf_tester_token_presence_token_validat` | auth_jwt | none | no control yet | read only: compares status **and** full body, so a per-response nonce makes every comparison differ - page noise can read as "no CSRF" | Checks for CSRF tokens and whether the server validates them. It needs network access. Ver | **unmeasured** |
+| `jwt_decoder` | auth_jwt | none | no control yet | read only: offline decode, needs a fixture not a server | Decodes a JWT header and payload, and checks an HS256 signature when a secret is given. It | **unmeasured** |
+| `jwt_forge` | auth_jwt | none | no control yet | read only: bare `pass` at l.94 and l.293; no verdict until the control | Re-signs and forges JWTs to test signature checking, with a wordlist mode. It needs networ | **unmeasured** |
+| `jwt_tester` | auth_jwt | none | no control yet | read only: bare `except: pass` (l.123, 224) can continue on a half-built token; no verdict until the control | Tests a JWT for weak signing and algorithm confusion. It needs network access. Verified: s | **unmeasured** |
+| `oauth_2_0_misconfig_tester_redirect_uri` | auth_jwt | yes | error, 0 finding(s), 0 with a pair | **works - the interface is wrong, not the tool**: takes `-e/-c/-r`, so every caller passes a positional URL and it exits at its argument check; called correctly it raises a correct high finding | Tests an OAuth flow's redirect_uri handling. It needs network access. Verified: starts and | **no proof** |
+| `erc20_allowance_checker` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance over JSON-RPC for a token, owner and spender. It needs network a | **unmeasured** |
+| `erc20_allowance_reader` | chain | none | no control yet | not read yet | Reads an ERC-20 allowance through eth_call; refuses loopback and plain-http RPC endpoints. | **unmeasured** |
+| `gas_price_analyzer` | chain | none | no control yet | not read yet | Reports current gas prices from a public gas API. It needs network access. Verified: stops | **unmeasured** |
+| `integer_overflow_v62` | chain | none | no control yet | not read yet | Scans Solidity source for unchecked arithmetic. It needs an API key and needs network acce | **unmeasured** |
+| `is_contract_checker` | chain | none | no control yet | not read yet | Asks a public JSON-RPC endpoint whether an address holds contract code. It runs offline. V | **unmeasured** |
+| `smart_contract_scanner_reentrancy_intege` | chain | none | no control yet | not read yet | Scans Solidity source for reentrancy and missing access control. It needs network access. | **unmeasured** |
+| `wallet_activity_tracker_transactions_tok` | chain | none | no control yet | not read yet | Lists a wallet's transactions and token transfers through Etherscan. It needs an API key a | **unmeasured** |
+| `wallet_address_validator` | chain | none | no control yet | not read yet | Validates an EVM address, including a real keccak256 EIP-55 checksum. It runs offline. Ver | **unmeasured** |
+| `azure_blob_v100` | cloud | none | no control yet | not read yet | Lists and checks an Azure Blob container's access level. It needs network access. Verified | **unmeasured** |
+| `cloud_assets_v66` | cloud | none | no control yet | not read yet | Looks for a domain's cloud storage buckets by name. It needs network access. Verified: sto | **unmeasured** |
+| `s3_buckets_v84` | cloud | none | no control yet | not read yet | Audits S3 bucket settings through boto3. It needs network access. Verified: starts and run | **unmeasured** |
+| `asn_ip_range_mapper_given_domain_find_al` | dns_recon | none | no control yet | not read yet | Resolves a domain, then maps its address to an ASN and the ASN's ranges. It needs network | **unmeasured** |
+| `cidr_subnet_calculator` | dns_recon | none | no control yet | not read yet | CIDR Subnet Calculator. It runs offline. Verified: starts and runs against a local target. | **unmeasured** |
+| `crtsh` | dns_recon | none | no control yet | not read yet | Pulls subdomains for a domain from crt.sh certificate transparency logs. It needs network | **unmeasured** |
+| `dns_axfr_tester` | dns_recon | none | no control yet | not read yet | Asks a nameserver for a zone transfer of one domain and reports whether it was allowed. It | **unmeasured** |
+| `dns_records_enumerator_a_aaaa_mx_txt_ns` | dns_recon | none | no control yet | not read yet | Enumerates DNS records with wildcard detection and a zone-transfer attempt. It needs netwo | **unmeasured** |
+| `subdomain_archive_fetcher` | dns_recon | none | no control yet | not read yet | Lists a domain's historical URLs from the Wayback CDX API and extracts hosts. It needs net | **unmeasured** |
+| `subdomain_takeover_dangling_cname_s3_her` | dns_recon | none | no control yet | not read yet | Finds dangling CNAMEs that point at S3, Heroku and similar services. It needs network acce | **unmeasured** |
+| `subenum1` | dns_recon | none | no control yet | not read yet | Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API | **unmeasured** |
+| `multi_decoder_v2` | encoding | none | no control yet | not read yet | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified: | **unmeasured** |
+| `url_extractor` | encoding | none | no control yet | not read yet | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **unmeasured** |
+| `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | not read yet | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
+| `graphql_security_scanner_introspection_f` | graphql | none | no control yet | not read yet | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **unmeasured** |
+| `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 0 with a pair | works, 2 defects: `verify=False`; its own `Set-Cookie` splitter breaks on the comma in `Expires=` | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **no proof** |
+| `cors_misconfig_probe` | headers_cors | yes | ok, 1 finding(s), 1 with a pair | not read yet | Asks whether a response hands an arbitrary origin access it should not have. One request p | **green** |
+| `http_methods_tester` | headers_cors | yes | ok, 4 finding(s), 0 with a pair | works, 1 defect: TRACE detection looks for `TRACE /` in the body, so an empty 200 to TRACE reads as "not allowed" | Sends each HTTP method to a URL and reports which ones are allowed. It needs network acces | **no proof** |
+| `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 0 with a pair | works, 4 defects: `verify=False`; a 403/302 page read as if it were the app; flags the absence of the deprecated `X-XSS-Protection`; prose evidence, no pair | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **no proof** |
+| `websecscanner` | headers_cors | none | no control yet | not read yet | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **unmeasured** |
+| `android_manifest_audit` | malware | none | no control yet | not read yet | Reviews the merged Android manifest inside an APK you maintain: package, declared SDK leve | **unmeasured** |
+| `file_signature_verifier` | malware | none | no control yet | not read yet | Reads a file's magic bytes and reports the file type it claims to be. It runs offline. Ver | **unmeasured** |
+| `ios_app_plist_audit` | malware | none | no control yet | not read yet | Reviews the main app Info.plist inside an iOS IPA you maintain: bundle id, App Transport S | **unmeasured** |
+| `macro_extraction_v533` | malware | none | no control yet | not read yet | Extracts and summarises VBA macros from an Office document. It needs network access. Verif | **unmeasured** |
+| `malware_analyzer` | malware | none | no control yet | not read yet | Static triage of a file: hashes, strings, embedded URLs and packing signs. It runs offline | **unmeasured** |
+| `yara_rule_tester_validate_rules_against` | malware | none | no control yet | not read yet | Validates YARA rules and scans sample files with them. It needs network access. Verified: | **unmeasured** |
+| `ipv6_http_range_scanner` | network | none | no control yet | not read yet | Scans an IPv6 network for hosts that answer HTTP (this id used to be called `ipv6_range_sc | **unmeasured** |
+| `ipv6_range_port_scanner` | network | none | no control yet | not read yet | TCP-connects one port across every host in an IPv6 range (this id used to be called `ipv6_ | **unmeasured** |
+| `pe_file_analyzer_imports_exports_section` | network | none | no control yet | not read yet | Parses a PE file's imports, exports and section table. It runs offline. Verified: starts a | **unmeasured** |
+| `port_scanner_v41_final` | network | none | no control yet | not read yet | Scans a host for open TCP ports and service banners. It needs network access. Verified: st | **unmeasured** |
+| `snmp_community_tester` | network | none | no control yet | not read yet | Tries SNMP community strings against an agent. It runs offline. Verified: starts and runs | **unmeasured** |
+| `tcp_connect_scanner` | network | none | no control yet | not read yet | TCP-connects a port list against one host. It needs network access. Verified: starts and r | **unmeasured** |
+| `email_breach` | osint | none | no control yet | not read yet | Checks an email against HIBP, Gravatar and reputation APIs. It needs network access. Verif | **unmeasured** |
+| `ip_geolocation_lookup` | osint | none | no control yet | not read yet | Looks up an IP's geolocation on a public API. It runs offline. Verified: stops when it can | **unmeasured** |
+| `social_media_osint_username_enumeration` | osint | none | no control yet | not read yet | Checks 30+ platforms for a given username. It needs network access. Verified: stops when i | **unmeasured** |
+| `wayback_machine_url_extractor_js_files_f` | osint | none | no control yet | not read yet | Lists Wayback URLs, finds JS files among them and scans their parameters. It needs network | **unmeasured** |
+| `source_tree_audit` | other | none | no control yet | not read yet | Scans a source tree you maintain for likely literal credentials, private-key headers and a | **unmeasured** |
+| `advanced_domain_scanner_v2` | recon_web | none | no control yet | not read yet | Scans a domain for open ports, headers, TLS and technology fingerprints. It needs network | **unmeasured** |
+| `advanced_scanner` | recon_web | none | no control yet | not read yet | Scans a host for open ports, headers, TLS, WordPress paths and CORS. It needs network acce | **unmeasured** |
+| `bypass_403` | recon_web | none | no control yet | not read yet | Tries header and path tricks to get past a 401, 403 or 405 response. It needs network acce | **unmeasured** |
+| `rest_api_fuzzer_endpoint_discovery_metho` | recon_web | none | no control yet | not read yet | Discovers REST endpoints and probes their methods. It needs network access. Verified: star | **unmeasured** |
+| `wprecon` | recon_web | none | no control yet | not read yet | Looks for WordPress paths, plugins, themes and version disclosure. It needs network access | **unmeasured** |
+| `open_redirect_advanced_30_bypass_payload` | redirect | yes | ok, 1 finding(s), 1 with a pair | not read yet | Tests a URL for open redirect with 30 bypass payloads and OAuth chaining. It needs network | **green** |
+| `api_key_leak_v5` | secrets | none | no control yet | not read yet | Scans for hardcoded API key patterns, with a GitHub code-search mode. It needs an API key | **unmeasured** |
+| `github_secret_scanner_search_org_repos_f` | secrets | none | no control yet | not read yet | Uses GitHub code search to look for secrets in an organisation's repos. It needs network a | **unmeasured** |
+| `hardcoded_keys` | secrets | none | no control yet | not read yet | Hardcoded Keys. It needs an API key and needs network access. Verified: starts and runs ag | **unmeasured** |
+| `leak_monitor_v2` | secrets | none | no control yet | not read yet | Checks a password, email or hash against public breach APIs. It needs network access. Veri | **unmeasured** |
+| `sql_injection_error_based_time_based_boo` | sqli | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends SQL injection payloads and looks for error, boolean and time based signals. It needs | **green** |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | ssrf | none | no control yet | not read yet | Tests a URL for SSRF into the AWS, GCP and Azure metadata endpoints. It needs network acce | **unmeasured** |
+| `ssrf_fetch_probe` | ssrf | yes | ok, 4 finding(s), 4 with a pair | not read yet | Asks whether a URL parameter makes the server fetch an address it was not given. One GET p | **green** |
+| `password_hash_identifier_hashcat_hash_mo` | tls_crypto | none | no control yet | not read yet | Identifies a hash format and names the matching Hashcat mode. It runs offline. Verified: s | **unmeasured** |
+| `password_strength_analyzer` | tls_crypto | none | no control yet | not read yet | Scores a password with zxcvbn and entropy. It runs offline. Verified: starts and runs agai | **unmeasured** |
+| `pwd_strength_analyzer1` | tls_crypto | none | no control yet | not read yet | Scores a password on entropy, character classes and a common-password list. It runs offlin | **unmeasured** |
+| `tls_ssl_analyzer_cert_chain_cipher_suite` | tls_crypto | none | no control yet | not read yet | Reads a TLS endpoint's certificate chain, ciphers, protocols and HSTS. It needs network ac | **unmeasured** |
+| `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | none | no control yet | not read yet | Flags MD5, SHA-1, DES and hardcoded keys in a JavaScript bundle. It needs network access. | **unmeasured** |
+| `xss_reflected` | xss | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It | **green** |
+| `xss_stored` | xss | none | no control yet | not read yet | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **unmeasured** |
 
 ## Counts
 
