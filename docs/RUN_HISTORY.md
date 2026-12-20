@@ -408,3 +408,29 @@ infrastructure, and a CNAME that stays inside the host's own domain.
 One host that answered with no CNAME in the first pass answered with one in the
 second (`no_cname` 72 -> 71), which is the resolver's business, not the check's:
 a single lookup per host is a sample, not a settled fact.
+
+### 2026-12-20 - takeover over the full in-scope host list
+
+The same class, run against every hostname the scope API returns rather than the
+three samples per program. Scope pulled live from
+`/v1/hackers/programs/<handle>/structured_scopes` for the allowed class: 1,910
+asset rows across 47 programs, of which 640 distinct hostnames are `URL` assets,
+bounty- and submission-eligible, and not wildcards. 45 programs are represented;
+19 programs answered "Request throttled. Try again in 16 seconds" and were left
+for a later pass rather than pushed through.
+
+- Hosts: 640, one DNS lookup and at most one GET each, 0.3s apart, header
+  `X-HackerOne-Research: nsmso`.
+- Result: 362 `no_cname`, 228 `clean`, 50 `unproven`, 0 `candidate`.
+- The 228 `clean` carry their reason: a CDN or load balancer that owns the name,
+  or a CNAME inside the host's own domain.
+- The 50 `unproven` are vendor names the classifier does not know. The largest
+  families: `siteforce.com` (5, Salesforce Sites), `azurefd.net` (4, Azure Front
+  Door), `wpenginepowered.com` (4, WP Engine), `remitly.com` (3, first-party but
+  a different registrable domain), `airbnb.net` (3), `webflow.com` (2),
+  `gitlab.io` (2), `superlogic.com` (2), `securegatewayaccess.com` (2).
+  Classifying these is the next refinement, and `siteforce.com` in particular is
+  a known takeover surface worth naming properly.
+
+No candidate in 640 hosts, so nothing to report to a program. Nothing claimed,
+registered or created; no captcha touched; no throttle pushed through.
