@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The encoding family closes: 2 of 2 green
+`PENDING` - `engine/controls.py`, `tests/test_encoding_family_control.py`. Offline tools take a
+value, not a URL, so their control is a fixture whose answer is known: a base64 string for
+`multi_decoder_v2` and a two-URL file for `url_extractor`, each with the marker a working tool must
+print. Both fire against their fixtures and the family moves from 0 of 2 to 2 of 2 on
+`docs/TOOL-MATRIX.md`.
+
+### A request budget per family, in code
+`PENDING` - `engine/controls.py`, `docs/TOOL-MATRIX.md`. `BUDGETS` states what one control run may
+cost in requests and `within_budget()` answers it; an unknown count is not within budget. The
+redirect probe that cost 138 requests and 77 seconds is now a rule rather than a lesson.
+
 ### A bare host is probed, not refused
 `cdaf56a` - `data/scripts/xss_reflected.py`. A URL with no query string used to stop the check with
 "no query parameters to test", which closed every fresh target as cannot-determine. The parameter

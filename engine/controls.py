@@ -90,6 +90,21 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "a form on the page stores what it is given and writes it back unencoded on the "
                "next read, which is the condition it looks for",
     },
+    # Offline tools take a value, not a URL: their control is a fixture whose
+    # answer is known, and the marker says what a working tool must print.
+    "multi_decoder_v2": {
+        "fixture": "YXJzZW5hbCBjb250cm9s",
+        "expect": "found",
+        "marker": "arsenal control",
+        "why": "the input is base64 and decodes to known text, so a working decoder says so",
+    },
+    "url_extractor": {
+        "fixture": "first https://a.example/one then https://b.example/two\n",
+        "fixture_suffix": ".txt",
+        "expect": "found",
+        "marker": "https://b.example/two",
+        "why": "the file carries two URLs and the tool must list both",
+    },
     "idor_test": {
         "path": "/api/",
         "expect": "found",
@@ -354,17 +369,84 @@ class _Server:
         return "http://127.0.0.1:%d%s" % (self.port, path)
 
 
+# What one control run may cost in requests. A probe that multiplies - a payload
+# set times a parameter set - is what turned a single redirect check into 138
+# requests and 77 seconds, so the budget is stated per family and a tool that
+# needs more has to say why rather than find out in production.
+BUDGETS: Dict[str, int] = {
+    "encoding": 1,
+    "access_control": 40,
+    "auth_jwt": 40,
+    "headers_cors": 10,
+    "redirect": 40,
+    "xss": 40,
+    "sqli": 20,
+    "ssrf": 20,
+    "graphql": 20,
+    "default": 40,
+}
+
+
+def budget_for(tool_id: str, family: Optional[str] = None) -> int:
+    return BUDGETS.get(family or "", BUDGETS["default"])
+
+
+def within_budget(requests_sent: Optional[int], budget: int) -> bool:
+    """Whether a run's own count fits the budget it was given."""
+    if requests_sent is None:
+        return False
+    return 0 <= int(requests_sent) <= int(budget)
+
+
+_FIXTURES: Dict[str, str] = {}
+
+
+def fixture_for(tool_id: str) -> Optional[str]:
+    """The tool's known input: the value itself, or a file holding it.
+
+    A tool that reads a path gets a file; a tool that reads a value gets the value.
+    `fixture_suffix` says which - present means "write a file with this suffix".
+    """
+    spec = CONTROLS.get(tool_id) or {}
+    if "fixture" not in spec:
+        return None
+    if "fixture_suffix" not in spec:
+        return spec["fixture"]
+    if tool_id in _FIXTURES:
+        return _FIXTURES[tool_id]
+    import tempfile
+
+    suffix = spec.get("fixture_suffix") or ""
+    handle = tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8")
+    handle.write(spec["fixture"])
+    handle.close()
+    _FIXTURES[tool_id] = handle.name
+    return handle.name
+
+
 def url_for(tool_id: str) -> Optional[str]:
-    """The control URL for a check, or None when it has no control."""
+    """The control target for a check, or None when it has no control.
+
+    For a tool that makes requests that is a URL served by the control server; for
+    an offline tool it is a fixture file whose answer is known.
+    """
     spec = CONTROLS.get(tool_id)
     if not spec:
         return None
+    if "fixture" in spec:
+        return fixture_for(tool_id)
     return _Server.get().url(spec["path"])
 
 
 def expected(tool_id: str) -> Optional[str]:
     spec = CONTROLS.get(tool_id)
     return spec["expect"] if spec else None
+
+
+def marker_for(tool_id: str) -> Optional[str]:
+    """What a working tool must print on its control, when a marker is set."""
+    spec = CONTROLS.get(tool_id)
+    return spec.get("marker") if spec else None
 
 
 _VERIFIED: Dict[str, Dict[str, Any]] = {}

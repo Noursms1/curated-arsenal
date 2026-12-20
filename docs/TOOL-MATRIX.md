@@ -8,6 +8,13 @@ Status: **green** (fires and proves it with a wire pair), **no proof** (fires wi
 **unmeasured** (no control yet). A tool retired for having no distinct role is a correct
 outcome, not a shortfall.
 
+
+**Budget per control.** One control run may cost at most its family's budget in requests
+(`engine/controls.py`): encoding 1, headers_cors 10, sqli/ssrf/graphql 20, redirect/access_control/auth_jwt/xss 40,
+default 40. A probe that multiplies - a payload set times a parameter set - is what turned one redirect
+check into 138 requests and 77 seconds and blew the smoke budget, so a tool that needs more says why
+before it runs rather than finding out in production.
+
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
 | chain | 8 | 0 | 0 | 0 |
@@ -22,7 +29,7 @@ outcome, not a shortfall.
 | secrets | 4 | 0 | 0 | 0 |
 | cloud | 3 | 0 | 0 | 0 |
 | access_control | 2 | 1 | 1 | 0 |
-| encoding | 2 | 0 | 0 | 0 |
+| encoding | 2 | 2 | 2 | 2 |
 | graphql | 2 | 1 | 1 | 0 |
 | ssrf | 2 | 1 | 1 | 0 |
 | xss | 2 | 2 | 2 | 1 |
@@ -60,8 +67,8 @@ outcome, not a shortfall.
 | `subdomain_archive_fetcher` | dns_recon | none | no control yet | not read yet | Lists a domain's historical URLs from the Wayback CDX API and extracts hosts. It needs net | **unmeasured** |
 | `subdomain_takeover_dangling_cname_s3_her` | dns_recon | none | no control yet | not read yet | Finds dangling CNAMEs that point at S3, Heroku and similar services. It needs network acce | **unmeasured** |
 | `subenum1` | dns_recon | none | no control yet | not read yet | Enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan. It needs an API | **unmeasured** |
-| `multi_decoder_v2` | encoding | none | no control yet | not read yet | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified: | **unmeasured** |
-| `url_extractor` | encoding | none | no control yet | not read yet | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **unmeasured** |
+| `multi_decoder_v2` | encoding | none | ok, 1 finding(s) against its fixture | read: its hex decoder returns None for "not hex", which is the right answer for a decoder; no clean-negative defect | Decodes base64, hex, URL and ROT13 input, recursively. It needs network access. Verified: | **green** |
+| `url_extractor` | encoding | none | ok, marker present against its fixture | read: reads a file and lists URLs; the read error path is `not_checked`, not an empty list | Pulls URLs out of a file or stdin. It runs offline. Verified: starts and runs against a lo | **green** |
 | `gql_assessor` | graphql | yes | ok, 1 finding(s), 1 with a pair | not read yet | Finds GraphQL endpoints under a base URL and tests introspection. It needs network access. | **green** |
 | `graphql_security_scanner_introspection_f` | graphql | none | no control yet | not read yet | Checks a GraphQL endpoint for introspection, field enumeration, batch queries and mutation | **unmeasured** |
 | `cookie_security_analyzer` | headers_cors | yes | ok, 3 finding(s), 0 with a pair | works, 2 defects: `verify=False`; its own `Set-Cookie` splitter breaks on the comma in `Expires=` | Reads a URL's Set-Cookie headers and reports missing HttpOnly, Secure and SameSite. It nee | **no proof** |
