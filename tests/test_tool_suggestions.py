@@ -227,7 +227,7 @@ def test_a_row_the_panel_offers_is_a_row_the_gate_accepts(client, auth):
     for item in offered:
         run = client.post(
             "/api/run_tool/%s" % item["id"],
-            json={"args": item["argv"], "program": "test-program"},
+            json={"args": item["argv"], "program": "test-program", "allow_attested": True},
             headers=auth,
         )
         assert run.status_code != 403, (item["id"], run.get_json())

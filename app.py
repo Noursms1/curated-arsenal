@@ -1110,6 +1110,34 @@ def api_run_tool(tool_id: str):
                 program, target, declared, lookup, allow_attested, strict, tool_class
             )
 
+    # The scope says where a run may go; the program's own rule says whether it
+    # allows the run at all. The panel applies both, so a run that skipped the
+    # second was more permissive than the surface that offers it. The handle is
+    # read first so a malformed one is still a bad request rather than a refusal.
+    if targets:
+        _hackerone_handle(body)
+        scope_for_rules = None
+        if lookup is not None:
+            try:
+                scope_for_rules = lookup(program)
+            except Exception:  # noqa: BLE001 - an unreadable scope is not a permission
+                scope_for_rules = None
+        policy_gate = _program_policy(scope_for_rules, allow_attested, program)
+        status = (policy_gate or {}).get("status")
+        if status != "allowed" and not (status == "unknown" and allow_attested):
+            raise ApiDenied(
+                "scope_denied",
+                (policy_gate or {}).get("message")
+                or "This program's rule about automated tools could not be read, so the run "
+                   "is refused rather than assumed.",
+                403,
+                {
+                    "reason": "policy_%s" % (status or "unknown"),
+                    "decided_by": (policy_gate or {}).get("decided_by"),
+                    "profile": (policy_gate or {}).get("profile"),
+                },
+            )
+
     handle = _hackerone_handle(body)
     # The headers this program's rules require, from the source the caller
     # named. The pipeline path has always sent them; this route sent the

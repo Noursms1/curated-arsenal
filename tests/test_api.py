@@ -225,7 +225,7 @@ def test_authorized_target_records_the_program(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
-        "/api/run_tool/crtsh", json={"args": [SCOPE_HOST], "program": PROGRAM}, headers=auth
+        "/api/run_tool/crtsh", json={"allow_attested": True, "args": [SCOPE_HOST], "program": PROGRAM}, headers=auth
     )
     assert response.status_code == 200, response.get_data(as_text=True)
     payload = assert_envelope(response, "ok")
@@ -428,7 +428,7 @@ def test_handle_is_echoed_and_written_to_the_run_record(client, auth, monkeypatc
     response = client.post(
         "/api/run_tool/crtsh",
         json={
-            "program": PROGRAM,
+            "program": PROGRAM, "allow_attested": True,
             "scope_entry": SCOPE_HOST,
             "args": [SCOPE_HOST],
             "hackerone_handle": "nour",
@@ -454,7 +454,7 @@ def test_handle_falls_back_to_the_environment(client, auth, monkeypatch):
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
         "/api/run_tool/crtsh",
-        json={"program": PROGRAM, "scope_entry": SCOPE_HOST, "args": [SCOPE_HOST]},
+        json={"program": PROGRAM, "allow_attested": True, "scope_entry": SCOPE_HOST, "args": [SCOPE_HOST]},
         headers=auth,
     )
     assert response.status_code == 200
@@ -473,7 +473,7 @@ def test_no_handle_sends_nothing(client, auth, monkeypatch):
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
         "/api/run_tool/crtsh",
-        json={"program": PROGRAM, "scope_entry": SCOPE_HOST, "args": [SCOPE_HOST]},
+        json={"program": PROGRAM, "allow_attested": True, "scope_entry": SCOPE_HOST, "args": [SCOPE_HOST]},
         headers=auth,
     )
     assert response.status_code == 200
@@ -722,7 +722,7 @@ def test_a_single_tool_call_sends_the_headers_its_program_requires(client, monke
     monkeypatch.setattr(runner, "run_tool", fake_run_tool)
     response = client.post(
         "/api/run_tool/http_security_header_scanner",
-        json={"args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
+        json={"allow_attested": True, "args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
         headers={"X-Arsenal-Key": TEST_KEY},
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -752,8 +752,40 @@ def test_a_program_with_no_required_headers_sends_none(client, monkeypatch):
     monkeypatch.setattr(runner, "run_tool", fake_run_tool)
     response = client.post(
         "/api/run_tool/http_security_header_scanner",
-        json={"args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
+        json={"allow_attested": True, "args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
         headers={"X-Arsenal-Key": TEST_KEY},
     )
     assert response.status_code == 200, response.get_data(as_text=True)
     assert captured["program_headers"] == {}
+
+
+def test_the_run_route_applies_the_policy_gate_the_panel_applies(client, auth, monkeypatch):
+    """A direct run is refused where the panel would refuse, not only where the scope fails.
+
+    The panel reads the program's rule about automated tools before it offers a
+    row. The run route applied the scope gate alone, so a direct call could start
+    a run the panel would not offer: more permissive in the direction that
+    matters. This is the control for that.
+    """
+    import app as app_module
+    from engine import program_rules
+
+    monkeypatch.setattr(
+        app_module, "_program_policy",
+        lambda scope, allow_attested=False, handle=None: {
+            "status": "blocked",
+            "message": "This program does not allow automated testing.",
+            "decided_by": "rules",
+            "profile": handle,
+        },
+    )
+    monkeypatch.setattr(app_module.runner, "run_tool", lambda *a, **k: {"status": "ok"})
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"args": ["in-scope.test"], "program": PROGRAM, "allow_attested": True},
+        headers=auth,
+    )
+    assert response.status_code == 403, response.get_data(as_text=True)
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "policy_blocked"
+    assert payload["status"] != "ok"
