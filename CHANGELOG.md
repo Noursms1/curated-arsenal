@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The door register: 18 doors, 8 walls, 47 silent
-`PENDING` - every allowed program's policy was read from the API and the register
+`5a62695` - every allowed program's policy was read from the API and the register
 in `docs/ENTRY.md` now says which programs are doors rather than walls. 18 name a
 researcher test account (9 say how to create one, 9 only permit it), 8 have a gate
 at signup with the gate named (twilio, doordash, rabbit, hubspot, fronthq,
