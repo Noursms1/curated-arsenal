@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### Second source pattern: policy rules, and a marker that learned how the codebase spells a gate
-`PENDING` - `engine/policy_review.py` finds a `rule { ... }.enable :read_*` whose rule
+`aded7d4` - `engine/policy_review.py` finds a `rule { ... }.enable :read_*` whose rule
 body references no parent ability, membership condition, `can_<something>` predicate or
 `Ability.allowed?`. First run reported 47 leads across 426 policy files and the first
 ten were gates written as method names (`can_read_awardable`, `own_todo &
