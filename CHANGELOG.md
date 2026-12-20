@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### 24 of 72 tools are green and nothing in the pipeline can reach them
+`PENDING` - `docs/TOOL-WIRING.md`. Measured from the code: the what-to-test map the plan is built
+from, the target-type planner and the surface planner. **40 tools are wired and green, 24 are green
+and unwired, 8 are not green** (5 of those wired, 3 not). The cause is not a broken tool: the map
+carries 30 capabilities and every one is a web, network or identity surface, so the chain, malware,
+password/hash, OSINT and access-control families have no way to be asked for. `engine/secrets.py`
+has no caller at all. This is the number before the fix, as asked.
+
+
 ### The import audit stopped calling our own modules third-party, and main was red for 68 minutes before it did
 `a228acc` - `scripts/audit_imports.py`, `tests/test_csrf_noise_floor.py`. `main` was red on
 `tests/test_scripts.py::test_import_audit_is_clean` and `::test_requirements_covers_every_third_party_import`
