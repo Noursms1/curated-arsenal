@@ -698,7 +698,11 @@ def check_use(session: Dict[str, Any], *, program: Optional[str], host: Optional
             {"session_program": wanted, "program": program},
         )
     try:
-        wanted_host = scope.normalise_host(str(host or ""))
+        # A run names its target the way the tool needs it - often a full URL -
+        # so the host is extracted before it is compared. Comparing the raw
+        # string refused every session whose run passed a URL, which is most of
+        # them, and said the session belonged to a different host than it did.
+        wanted_host = scope.normalise_host(scope.extract_host(str(host or "")))
     except Exception:  # noqa: BLE001 - a bad host is a refusal, not a crash
         raise SessionRefused("host_mismatch", "The target is not a host this session can be used on.")
     if wanted_host != str(session.get("host") or ""):

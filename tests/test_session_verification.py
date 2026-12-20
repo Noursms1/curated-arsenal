@@ -123,3 +123,16 @@ class _MemoryStore:
 
     def save_doc(self, doc):
         self.doc = doc
+
+
+def test_a_session_is_matched_to_a_run_that_names_a_url():
+    """A tool takes a URL; the session holds a host. The two have to meet."""
+    session = {"label": "owned host check", "program": "self-owned",
+               "host": "pct-nsm.vercel.app", "account_owned": True,
+               "cookies": {"a": "b"}, "headers": {}}
+    verdict = sessions.check_use(session, program="self-owned",
+                                 host="https://pct-nsm.vercel.app/api/whoami", policy=None)
+    assert verdict["host"] == "pct-nsm.vercel.app"
+    with pytest.raises(sessions.SessionRefused) as refused:
+        sessions.check_use(session, program="self-owned", host="https://other.test/", policy=None)
+    assert refused.value.reason == "host_mismatch"
