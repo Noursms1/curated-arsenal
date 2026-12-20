@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The SSRF probe stops reading a refusal as a fetch
+`785398a` - `data/scripts/ssrf_fetch_probe.py`. Against `docs.superhuman.com/docs?q=` and
+`coda.io/login?continueTo=` the probe raised seven high findings, and every one was wrong.
+Two things were being read as evidence: a **403 from the CDN** where the control got a 302
+(the WAF refusing a request whose query string holds a link-local address is not the server
+fetching it), and a **length difference caused by the page echoing the value back**
+(`docs.superhuman.com` answers 302 with the value percent-encoded twice in `Location`). The
+judge now treats a candidate that is an error status against a served control as a refusal,
+and compares bodies only after the injected value is removed in its raw and percent-encoded
+forms. Both hosts now report no findings, and six tests hold the shapes: a WAF block page, an
+error status against a served control, a redirect that echoes the value twice, two refusals,
+a candidate that never completed, and a real fetched body.
+
 ### A deployment can hold the HackerOne pair, and a caller's headers still win
 `2dad1a0` - `app.py`, `engine/hackerone_api.py`. A scan sent without
 `X-HackerOne-Username` and `X-HackerOne-Token` used to run in attested mode no matter what
