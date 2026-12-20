@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The re-count: a target gate and a policy gate, reported separately
-`PENDING` - `docs/PROGRAM-MATRIX.md` now shows, per program, whether a target is known, how
+`7281ac9` - `docs/PROGRAM-MATRIX.md` now shows, per program, whether a target is known, how
 many submit-enabled assets the structured scope publishes, whether the policy is readable,
 what the keyword reader says about automation, and what is still missing. The two gates are
 never collapsed: a program can have a target and still be refused. The same file records
