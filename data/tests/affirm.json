@@ -1,6 +1,6 @@
 {
   "program_id": "affirm",
-  "state": "TEST_CONTRACT_READY",
+  "state": "TESTED",
   "contract": {
     "program_id": "affirm",
     "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; the policy documents the sandbox and its sign-up fields itself",
@@ -45,6 +45,34 @@
     {
       "state": "TEST_CONTRACT_READY",
       "note": "ten fields written before any request; the phone field is the one open decision"
+    },
+    {
+      "state": "TESTED",
+      "note": "three-answer table: owner sees the marker, second account refused, anonymous refused - clean negative"
     }
-  ]
+  ],
+  "execution": {
+    "kind": "run",
+    "tested_at": "2026-12-20T10:23:00+02:00",
+    "phones": {
+      "A": "(201) 555-0101",
+      "B": "(201) 555-0102",
+      "reason": "the sandbox requires a phone number as the login identifier; both numbers come from the 555-01xx range reserved for fictional use, which can never be assigned to a person. Owner approved this on 2026-12-20."
+    },
+    "sms_note": "the signup asks for an SMS code, but the policy documents a hardcoded one: 'the test site will NOT send SMS, instead you use a hardcoded pin code shown below' and 'use 123456 as the verification code'. The documented pin was used; no code was guessed.",
+    "accounts": {
+      "A": "Nsmso Mrkcafe / nsmso@wearehackerone.com / phone (201) 555-0101 - created and signed in",
+      "B": "initials TA in the session header, phone (201) 555-0102 - a different session from A, proven by the different initials rendered in the header and by B being refused A's object"
+    },
+    "object": "https://sandbox.affirm.com/u/cards/7FTC14VSIDEJ6JM5 - a one-time virtual card created by A for $100.00 at Amazon, rendered to A as 'for the exclusive use of Nsmso Mrkcafe'",
+    "marker": "Mrkcafe",
+    "answers": {
+      "owner": "card rendered in A's own session, marker present in the page: 'This $100.00 card is for the exclusive use of Nsmso Mrkcafe at Amazon.' Screenshot: /downloads/cloud-browser-20261220-082142.png",
+      "second": "refused - B's session requesting the same URL renders 'Something went wrong. Please refresh the page and try again.' with 0 occurrences of the marker. sha256 of the 524-byte rendered text: 51444a6c22a1540d629bde11fb2fe0df63e1f3563d6ffc383751d8c6d6f79308",
+      "anonymous": "refused - the same URL redirects to https://sandbox.affirm.com/user/signin?redirectPath=%2Fu%2Fcards%2F7FTC14VSIDEJ6JM5 with 0 occurrences of the marker. sha256 of the 628-byte rendered text: 4583d01dd0bd60b75ff4ace37f70289f4b8c83041cc06adf31a19a4bbc4b4dcd"
+    },
+    "claim": "clean negative: the second account and an anonymous request are both refused; no cross-account read of the marker",
+    "requests_made": 24,
+    "notes": "sandbox only - the checkout states 'This checkout does not create real loans'. No real credit inquiry, no customer data, no captcha encountered, no SSN typed (the flow never asked for one at signup)."
+  }
 }
