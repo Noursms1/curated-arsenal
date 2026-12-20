@@ -198,6 +198,38 @@ def target_evidence(assets: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     }
 
 
+def provision_keywords(policy_dir: str = "/tmp/policies") -> List[Dict[str, Any]]:
+    """Every line the keyword reader would treat as a provision, with its page.
+
+    The reader is a keyword matcher, and a keyword matcher cannot tell a
+    provision from an exclusion once the exclusion happens to use the same word
+    ("most vulnerabilities within our sandbox are out of scope"). This lists what
+    it fires on so the reading can be checked rather than trusted: the sentence,
+    the handle, and whether the negation guard caught it.
+    """
+    out: List[Dict[str, Any]] = []
+    try:
+        names = sorted(os.listdir(policy_dir))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".txt"):
+            continue
+        handle = name[:-4]
+        text = read_policy(handle, policy_dir)
+        for line in text.splitlines():
+            clean = " ".join(line.split())
+            if not clean or not PROVISION.search(clean):
+                continue
+            out.append({
+                "program": handle,
+                "line": clean[:240],
+                "counted_as_provision": is_provision(clean),
+                "negated": bool(NEGATIVE.search(clean)),
+            })
+    return out
+
+
 def matrix_row(handle: str, intel_entry: Dict[str, Any], policy_dir: str = "/tmp/policies",
                scopes: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
     text = read_policy(handle, policy_dir)

@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The re-count: a target gate and a policy gate, reported separately
+`PENDING` - `docs/PROGRAM-MATRIX.md` now shows, per program, whether a target is known, how
+many submit-enabled assets the structured scope publishes, whether the policy is readable,
+what the keyword reader says about automation, and what is still missing. The two gates are
+never collapsed: a program can have a target and still be refused. The same file records
+what the keyword reader actually fires on, which is the reason not to trust its permission:
+`provision_keywords()` lists every line it counts as a provision, and 314 of 334
+link-bearing lines qualify, because the pattern includes `https?://`.
+
 ### The matrix asks the scope for a target and the policy for permission
 `78b8485` - the matrix decided whether a target existed by reading the policy prose, which
 is the wrong input: it turned 55 programs into `unknown` while every one of them publishes

@@ -107,3 +107,80 @@ object exists behind the login, or whether the program permits automated testing
 Each of those is a separate fact and each is recorded as it is established, never
 assumed from the presence of an asset.
 
+## The re-count: two gates per program, never collapsed
+
+`target` comes from the structured scope. `policy` is the program's rule text as the
+keyword reader reads it, and it is a **separate** gate: a program can have a target and
+still be refused for automation. `automation` here means "no prohibition phrase was
+found in the policy", which is not the same as "the program permits it" - the same
+keyword reader counts 314 of 334 link-bearing lines as provisions, so its silence and
+its permission are both weak readings. What it does say is where a door is worth
+working.
+
+| program | target known | assets (submit) | policy readable | automation | still missing |
+| --- | --- | --- | --- | --- | --- |
+| bumble | yes | 0 | yes | allowed | the named blocker |
+| creditkarma | yes | 0 | yes | allowed | the named blocker |
+| gitlab | yes | 0 | yes | allowed | the named blocker |
+| hyatt | yes | 0 | yes | blocked | the named blocker |
+| omise | yes | 0 | yes | allowed | the named blocker |
+| cloudflare | no | 0 | yes | allowed | a target |
+| ui | no | 0 | yes | allowed | a target |
+| urbancompany | no | 0 | yes | blocked | a target |
+| acronis | yes | 21 | yes | allowed | door work |
+| airbnb | yes | 26 | yes | allowed | door work |
+| automattic | yes | 30 | yes | allowed | door work |
+| bitmex | yes | 4 | yes | allowed | door work |
+| chaturbate | yes | 9 | yes | allowed | door work |
+| clear | yes | 17 | yes | allowed | door work |
+| coinbase | yes | 16 | yes | allowed | door work |
+| crowdstrike | yes | 20 | yes | allowed | door work |
+| crypto | yes | 24 | yes | allowed | door work |
+| databricks | yes | 9 | yes | allowed | door work |
+| discourse | yes | 2 | yes | allowed | door work |
+| dyson | yes | 66 | yes | allowed | door work |
+| early_warning | yes | 17 | yes | allowed | door work |
+| elastic | yes | 34 | yes | allowed | door work |
+| epicgames | yes | 86 | yes | allowed | door work |
+| eternal | yes | 34 | yes | allowed | door work |
+| exness | yes | 14 | yes | allowed | door work |
+| files | yes | 10 | yes | allowed | door work |
+| flickr | yes | 5 | yes | allowed | door work |
+| flipkart | yes | 10 | yes | blocked | door work |
+| fronthq | yes | 6 | yes | allowed | door work |
+| goldmansachs | yes | 38 | yes | allowed | door work |
+| goodrx | yes | 4 | yes | allowed | door work |
+| grab | yes | 32 | yes | blocked | door work |
+| greenhouse | yes | 12 | yes | allowed | door work |
+| instacart | yes | 10 | yes | allowed | door work |
+| kiwicom | yes | 9 | yes | allowed | door work |
+| linkedin | yes | 5 | yes | allowed | door work |
+| logitech | yes | 86 | yes | allowed | door work |
+| lyst | yes | 7 | yes | allowed | door work |
+| marriott | yes | 59 | yes | allowed | door work |
+| moneybird | yes | 4 | yes | allowed | door work |
+| pingidentity | yes | 10 | yes | allowed | door work |
+| pixiv | yes | 18 | yes | allowed | door work |
+| portswigger | yes | 10 | yes | allowed | door work |
+| quora | yes | 4 | yes | allowed | door work |
+| remitly | yes | 73 | yes | allowed | door work |
+| ridewithvia | yes | 13 | yes | allowed | door work |
+| roblox | yes | 7 | yes | allowed | door work |
+| rockstargames | yes | 9 | yes | allowed | door work |
+| s-pankki | yes | 8 | yes | allowed | door work |
+| scopely | yes | 24 | yes | allowed | door work |
+| semrush | yes | 9 | yes | allowed | door work |
+| shopify | yes | 24 | yes | allowed | door work |
+| slack | yes | 19 | yes | blocked | door work |
+| snapchat | yes | 40 | yes | allowed | door work |
+| spacexsi | yes | 32 | yes | allowed | door work |
+| spotify | yes | 45 | yes | allowed | door work |
+| starbucks | yes | 10 | yes | allowed | door work |
+| uber | yes | 4 | yes | allowed | door work |
+| valve | yes | 21 | yes | allowed | door work |
+| wealthsimple | yes | 6 | yes | allowed | door work |
+| wordpress | yes | 23 | yes | allowed | door work |
+| xiaomi | yes | 66 | yes | blocked | door work |
+| yelp | yes | 8 | yes | allowed | door work |
+| affirm | yes | 0 | yes | allowed | nothing - tested |
+| superhuman | yes | 0 | yes | allowed | nothing - tested |
