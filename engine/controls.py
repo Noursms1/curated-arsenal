@@ -406,6 +406,31 @@ def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, 
     return result
 
 
+# A check whose doubt is not answered by an HTTP control. Subdomain takeover asks
+# a question about DNS, so its proof is a resolver whose answers a test can
+# replace: the tool resolves through `dns.resolver.resolve`, a test swaps that
+# function for one returning an answer we chose, and the check must fire on a
+# dangling CNAME to a claimable service and stay silent on a name that is not
+# one. Until that test exists and passes, the check is unproven at the resolver
+# and does not go near a live host.
+RESOLVER_CONTROLS: Dict[str, Dict[str, Any]] = {
+    "subdomain_takeover": {
+        "kind": "resolver",
+        "test": "tests/test_takeover_resolver.py",
+        "resolves_through": "dns.resolver.resolve",
+        "why": (
+            "a takeover finding is a live liability, so the DNS answer has to be "
+            "proven against names whose answers we control before a real one is read"
+        ),
+    },
+}
+
+
+def resolver_control(tool_id: str) -> Optional[Dict[str, Any]]:
+    """How a DNS-shaped check is proven, or None when it is proven another way."""
+    return RESOLVER_CONTROLS.get(tool_id)
+
+
 def summarise(tool_ids: List[str], *, runner: Any = None) -> Dict[str, Any]:
     """The control state for each check a run used, and what it means."""
     out = {}

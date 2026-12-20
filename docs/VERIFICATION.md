@@ -169,3 +169,26 @@ the reserved documentation domain. The status refresh itself is a manual step: a
 runner with working DNS would answer differently, so re-running `--check` in CI
 would report drift that is really just the network coming back.
 
+
+## A check whose doubt is about DNS, not HTTP
+
+Most checks here prove themselves against a page served from this process: the
+control contains the flaw, the check must find it, and only then does its silence
+on a real target mean anything. Subdomain takeover cannot be proven that way - its
+question is what a name resolves to, not what a page says.
+
+Its proof is a resolver whose answers a test can replace. The tool resolves
+through `dns.resolver.resolve`; `tests/test_takeover_resolver.py` swaps that
+function for one returning an answer we chose and requires the check to fire on a
+dangling CNAME into a claimable service and to stay silent on a name that is not
+one. `engine.controls.RESOLVER_CONTROLS` records the proof, the function it swaps
+and the test that carries it, so a run can say a DNS-shaped check is proven at
+the resolver rather than quietly treating it as proven the HTTP way.
+
+Two rules follow from the same reasoning, and both are absolute:
+
+- a takeover finding is a live liability - a dangling CNAME means someone can
+  claim the name - so the run reports the DNS answer and the fingerprint and
+  stops. Nothing is claimed, no service is registered, no resource is created.
+- a tool whose lookup does not go through something a test can replace is
+  unproven at the resolver, and it does not go near a live host.
