@@ -14,6 +14,10 @@
     {
       "state": "ACCESS_DOCUMENTED",
       "note": "account A only: project, snippet and token creation all failed to land; no object obtainable"
+    },
+    {
+      "state": "ACCESS_DOCUMENTED",
+      "note": "restriction check: email verified, no notice on profile/account/dashboard; create surfaces still no-op, cause unexplained"
     }
   ],
   "execution": {
@@ -33,5 +37,22 @@
     "outcome": "no object and no token obtained from any of the three surfaces",
     "state_note": "the account is real and signed in; every create surface tried behaves as if the submit goes nowhere. That is recorded as a fact about this account today, not as a conclusion about GitLab.",
     "next_if_resumed": "a fourth surface is not worth a pass on the same account. If the door is picked up again, start by checking whether the research account is restricted (an admin-level flag or an unverified state), because three independent create forms failing the same way points at the account rather than at three bugs."
+  },
+  "restriction_check": {
+    "checked_at": "2026-12-20T13:09:36+02:00",
+    "pages_read": [
+      "/-/user_settings/profile",
+      "/-/profile/account",
+      "/-/profile/emails",
+      "/dashboard/home"
+    ],
+    "findings": {
+      "email": "nsmso@wearehackerone.com shows 'Verified' and is the primary email",
+      "restriction_notice": "none on the profile, account or dashboard pages",
+      "onboarding": "completed - the account reached /projects/new with the group nsmso-research created",
+      "account_state": "Support PIN section, username, legacy contacts all render normally; no banner, no pending-review notice"
+    },
+    "conclusion": "the account is clean on every field the settings pages expose, and three independent create surfaces still behave as if the submit goes nowhere. Recorded as unexplained rather than as a restriction, because no restriction is visible.",
+    "next": "reporting this to the program is a submission to another party and waits for the owner's word"
   }
 }
