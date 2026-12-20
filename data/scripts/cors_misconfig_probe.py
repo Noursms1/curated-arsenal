@@ -76,8 +76,15 @@ def judge(baseline: Dict[str, Any], probe: Dict[str, Any], origin: str) -> Dict[
         return {"signal": True, "confidence": "tentative",
                 "why": "the response reflects the probe origin, without allowing credentials"}
     if allow == "*" and creds:
-        return {"signal": True, "confidence": "tentative",
-                "why": "the response allows any origin together with credentials"}
+        # A wildcard origin with credentials is not a finding, and not a
+        # tentative one either: a browser refuses a response that carries
+        # `Access-Control-Allow-Origin: *` together with
+        # `Access-Control-Allow-Credentials: true`, so no caller can read a
+        # credentialed response under it. Reporting it as credentials access
+        # claimed more than the bytes support.
+        return {"signal": False,
+                "why": "the response allows any origin with credentials, which a browser "
+                       "refuses to honour, so the pair proves nothing"}
     if allow == "*":
         return {"signal": False, "why": "the response allows any origin without credentials, which is not a finding"}
     if allow:

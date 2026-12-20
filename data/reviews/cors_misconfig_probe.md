@@ -14,6 +14,16 @@ trusted. A finding needs the probe response to reflect that origin, firm when
 credentials are allowed and tentative when they are not. Both exchanges are kept
 as the proof pair, header blocks included.
 
+**Correction, 2026-12-20:** an earlier version also raised a tentative finding for
+`Access-Control-Allow-Origin: *` together with
+`Access-Control-Allow-Credentials: true`, and summarised it as "the response
+allows any origin together with credentials". That claim was wrong twice over: a
+browser refuses a wildcard origin together with credentials, so nothing is
+readable under it, and the summary asserted credentials access from a pair whose
+bytes showed `*` with no `Access-Control-Allow-Credentials` at all. That shape is
+no longer a finding. A run recorded before this date whose summary reads
+"together with credentials" is not a finding, whatever its severity says.
+
 **Cost:** two requests per URL, declared before the first one; the tool refuses
 to run when the URL set would cost more than `--max-requests`.
 

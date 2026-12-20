@@ -37,11 +37,28 @@ def test_a_wildcard_alone_is_not_a_finding():
     assert verdict["signal"] is False
 
 
-def test_a_wildcard_with_credentials_is_tentative():
+def test_a_wildcard_with_credentials_is_not_a_finding():
+    """A browser refuses `*` together with credentials, so nothing is exposed."""
     tool = _tool()
     verdict = tool.judge({}, {"completed": True, "allow_origin": "*",
                               "allow_credentials": "true"}, ORIGIN)
-    assert verdict["signal"] is True and verdict["confidence"] == "tentative"
+    assert verdict["signal"] is False
+    assert "browser" in verdict["why"]
+
+
+def test_the_credentials_claim_needs_a_reflected_origin_and_the_header():
+    """The only shape that may be called credentials access is a reflected origin
+    plus `Access-Control-Allow-Credentials: true`. Anything less is not."""
+    tool = _tool()
+    for allow, creds, expected in (
+        (ORIGIN, "true", True),
+        (ORIGIN, None, True),
+        ("*", "true", False),
+        ("*", None, False),
+    ):
+        verdict = tool.judge({}, {"completed": True, "allow_origin": allow,
+                                  "allow_credentials": creds}, ORIGIN)
+        assert verdict["signal"] is expected, (allow, creds, verdict)
 
 
 def test_another_origin_allowed_is_not_a_finding():
