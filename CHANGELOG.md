@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The Evidence-First Finding Contract and the acceptance pipeline, in code
-`PENDING` - `engine/evidence_contract.py` refuses a finding unless it carries
+`ac93c7c` - `engine/evidence_contract.py` refuses a finding unless it carries
 evidence with a hash, a control that fired, context, a stored and hashed input, a
 confidence derived from the control, scope with authorization for external targets,
 and provenance - and it names the field that refused it. A self-claimed confidence
