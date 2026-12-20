@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### The stored-XSS control, and the xss family closes
+`PENDING` - `engine/controls.py`, `data/scripts/xss_stored.py`. The control server now serves
+`/stored`: a page with a form that stores what it is given and writes it back unencoded on the next
+read. `xss_stored` fires against it with a real pair - `GET /stored HTTP/1.1` then
+`HTTP/1.1 200 OK` with the `<script>` payload in the bytes - so the family's second tool moves from
+unmeasured to green on `docs/TOOL-MATRIX.md`. The tool's evidence also had to be put in the shape a
+pair needs: `HTTP 200 OK | ...` is not a status line, `HTTP/1.1 200 OK` followed by the deciding
+bytes is.
+
+### Trips: how a tool that does not work on a target gets fixed
+`PENDING` - `docs/TRIPS.md`. Every trip is classified before anything changes: a wrong assumption
+in the code (fix the code, it serves every target), a target-specific shape (a per-target profile,
+never a fork of the tool), or the target blocking us (nothing in the tool - log it, slow down, or
+drop the target). The log's first five rows are tonight's five defects, all cause 1.
+
 ### jwt_forge: a missing wordlist is not a token with a strong secret
 `0379a46` - `data/scripts/jwt_forge.py`. `brute_force_secret` wrapped the file read in
 `except Exception: pass` and returned `None`, which the caller reported as "no weak secret found" -

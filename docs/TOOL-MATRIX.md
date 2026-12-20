@@ -25,7 +25,7 @@ outcome, not a shortfall.
 | encoding | 2 | 0 | 0 | 0 |
 | graphql | 2 | 1 | 1 | 0 |
 | ssrf | 2 | 1 | 1 | 0 |
-| xss | 2 | 1 | 1 | 0 |
+| xss | 2 | 2 | 2 | 1 |
 | other | 1 | 0 | 0 | 0 |
 | redirect | 1 | 1 | 1 | 0 |
 | sqli | 1 | 1 | 1 | 0 |
@@ -105,7 +105,7 @@ outcome, not a shortfall.
 | `tls_ssl_analyzer_cert_chain_cipher_suite` | tls_crypto | none | no control yet | not read yet | Reads a TLS endpoint's certificate chain, ciphers, protocols and HSTS. It needs network ac | **unmeasured** |
 | `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | none | no control yet | not read yet | Flags MD5, SHA-1, DES and hardcoded keys in a JavaScript bundle. It needs network access. | **unmeasured** |
 | `xss_reflected` | xss | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It | **green** |
-| `xss_stored` | xss | none | no control yet | not read yet | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **unmeasured** |
+| `xss_stored` | xss | yes | ok, 1 finding(s), 1 with a pair | works, pair fixed: the re-read and the marker bytes now reach the run as wire, proven against the new `/stored` control | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **green** |
 
 ## Counts
 

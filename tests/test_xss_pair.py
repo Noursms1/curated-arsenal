@@ -91,6 +91,6 @@ def test_the_stored_finding_carries_the_re_read_and_the_bytes_that_carried_the_m
     assert "request" in kinds and "response" in kinds, kinds
     request = next(e for e in evidence if e.get("kind") == "request")["excerpt"]
     response = next(e for e in evidence if e.get("kind") == "response")["excerpt"]
-    assert request.startswith("GET http://127.0.0.1:"), request
-    assert response.startswith("HTTP 200"), response
+    assert request.startswith("GET /") and "Host: 127.0.0.1:" in request, request
+    assert response.startswith("HTTP/1.1 200"), response
     assert "<script>" in response, response

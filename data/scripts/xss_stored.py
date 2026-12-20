@@ -171,13 +171,23 @@ def verify_payload(page_url, session):
     return False, None
 
 
+def _request_line(url):
+    """The re-read as it went out, in the shape a pair needs."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    if parts.query:
+        path = path + "?" + parts.query
+    return "GET %s HTTP/1.1\nHost: %s\n\n" % (path, parts.netloc)
+
+
 def _status_block(resp, marker, width=160):
-    """The status line and the bytes that decided it, on one line."""
-    head = "HTTP %s %s" % (resp.status_code, resp.reason or "")
+    """The status line, then the bytes that decided it."""
+    head = "HTTP/1.1 %s %s" % (resp.status_code, resp.reason or "")
     for line in (resp.text or "").splitlines():
         if marker in line:
-            return "%s | %s" % (head, line.strip()[:width])
-    return head
+            return "%s\n\n%s" % (head, line.strip()[:width])
+    return head + "\n"
 
 
 def run_scan(target):
@@ -233,7 +243,7 @@ def run_scan(target):
                     evidence_items=[
                         _contract.evidence("request",
                                            "re-read of the page that served the form",
-                                           "GET %s" % stored_page),
+                                           _request_line(stored_page)),
                         _contract.evidence("response", "the answer that carried the payload",
                                            _status_block(stored_resp, XSS_PAYLOAD)),
                     ],

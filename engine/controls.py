@@ -84,6 +84,12 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "a URL in the parameter is fetched by the server and its body returned",
     },
+    "xss_stored": {
+        "path": "/stored",
+        "expect": "found",
+        "why": "a form on the page stores what it is given and writes it back unencoded on the "
+               "next read, which is the condition it looks for",
+    },
     "idor_test": {
         "path": "/api/",
         "expect": "found",
@@ -128,6 +134,12 @@ class _Handler(BaseHTTPRequestHandler):
             body = ("<html><body>internal service\n"
                     "role-name: control-instance-role\n"
                     "secret-access-key: AKIAIOSFODNN7CONTROL</body></html>")
+        elif parts.path == "/stored":
+            # The stored-XSS control: the form posts to /store, and this page
+            # writes back what was stored, unencoded.
+            body = ("<html><body>you said: %s"
+                    "<form action=\"/store\" method=\"post\">"
+                    "<input name=\"q\"></form></body></html>" % self.server.stored_value)
         elif parts.path == "/reflect":
             body = BODIES["/reflect"](value)
         elif parts.path == "/clean":
@@ -280,6 +292,17 @@ class _Handler(BaseHTTPRequestHandler):
         parts = urlsplit(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         query = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+        if parts.path == "/store":
+            values = parse_qs(query)
+            self.server.stored_value = " ".join(v for vs in values.values() for v in vs)
+            payload = ("<html><body>stored: %s</body></html>"
+                       % self.server.stored_value).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if parts.path != "/graphql":
             self.send_response(404)
             self.send_header("Content-Length", "0")
@@ -304,6 +327,8 @@ class _Server:
 
     def __init__(self) -> None:
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        # The stored-XSS control keeps what it was given, so the next read shows it.
+        self.httpd.stored_value = ""
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
         self.port = self.httpd.server_address[1]
