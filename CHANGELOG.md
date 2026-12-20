@@ -9,6 +9,23 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Clean negatives are written down, with the control that proves them
+`6b0548f` - `docs/NEGATIVES.md`. Two checks came back clean and are now recorded with
+their request lines so no later run spends the same requests: the Coda API token with
+permission Read only is enforced (two write classes refused with 403, with the reads that
+prove those routes exist both passing), and the doc Import menu has no URL-in/fetch-out
+entry (OAuth account pickers and file uploads only). The entry carries the trap that cost
+a request: the API doc id drops the `d` from the browser URL, and a 404 on a write is not
+a refusal unless a read control on the same path says so.
+
+### The sibling unfurl path is closed by intent, and the bundle is the map
+`611ef78` - `docs/SCOPE-CALLS.md`. The GET sibling of the excluded `oembedResolve` path is
+recorded as closed by the exclusion's intent rather than its letter, so it is not reopened
+by a later run on a technicality. The file also records the technique that found the
+endpoint - reading it out of the app's own shipped JavaScript when the gesture that
+triggers it cannot be produced in the browser - together with its limit: the bundle proves
+which endpoint the client calls, never that the server fetches anything.
+
 ### Out-of-scope classes are written down with the quote that excludes them
 `3d67dcb` - `docs/SCOPE-CALLS.md`. A class ruled out once is not rediscovered and
 submitted later by a different run. Each entry carries the program's own words, the
