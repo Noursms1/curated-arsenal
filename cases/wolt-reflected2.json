@@ -1,0 +1,23 @@
+{
+ "program": "wolt",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T18:08:34Z",
+     "detail": "no finding, and the check ran",
+     "outcome": "clean",
+     "pair": true,
+     "target": "https://wolt.com/?q=arsenalprobe",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://wolt.com/?q=arsenalprobe",
+ "version": 1
+}

@@ -1,0 +1,29 @@
+{
+ "program": "superhuman",
+ "questions": {
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T21:24:27Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 46,
+     "surface": "application",
+     "target": "https://id.superhuman.com/oauth/authorize?client_id=superhumanHubWindows&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Fid.superhuman.com%2Fcallback",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://id.superhuman.com/oauth/authorize?client_id=superhumanHubWindows&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Fid.superhuman.com%2Fcallback",
+ "version": 1
+}

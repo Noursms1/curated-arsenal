@@ -1,0 +1,29 @@
+{
+ "program": "superhuman",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T22:32:33Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 4,
+     "surface": "manufactured",
+     "target": "https://www.grammarly.com/?utm_source=arsenalprobe",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://www.grammarly.com/?utm_source=arsenalprobe",
+ "version": 1
+}

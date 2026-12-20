@@ -1,0 +1,196 @@
+{
+ "program": "superhuman",
+ "questions": {
+  "blackbox_secret:js-2984.69de3a4e52002314.js": {
+   "attempts": [
+    {
+     "angle": "read the matched span inside the downloaded bundle and classify it",
+     "at": "2026-12-20T20:38:52Z",
+     "detail": "4 matches, all `isToken=l=>`-style code; no provider shape, entropy <= 2.0 bits/char, our scanner finds 0 credentials in the same bytes",
+     "kind": "artefact",
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": null,
+     "target": "https://superhumanstatic.com/",
+     "tool": "blackbox+entropy"
+    }
+   ],
+   "name": "blackbox_secret:js-2984.69de3a4e52002314.js",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "blackbox_secret:js-4504-e79c7a5c9d268b2d.js": {
+   "attempts": [
+    {
+     "angle": "read the matched span inside the downloaded bundle and classify it",
+     "at": "2026-12-20T20:38:52Z",
+     "detail": "3 matches: csrfToken=n, token=r}=e, X-CSRF-Token=n; no provider shape, entropy <= 2.0 bits/char, our scanner finds 0 credentials in the same bytes",
+     "kind": "artefact",
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": null,
+     "target": "https://superhumanstatic.com/",
+     "tool": "blackbox+entropy"
+    }
+   ],
+   "name": "blackbox_secret:js-4504-e79c7a5c9d268b2d.js",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "blackbox_secret:js-5187.faa19ab5c69840.js": {
+   "attempts": [
+    {
+     "angle": "read the matched span inside the downloaded bundle and classify it",
+     "at": "2026-12-20T20:38:52Z",
+     "detail": "2 matches: token=O+..., token=r; no provider shape, entropy <= 2.0 bits/char, our scanner finds 0 credentials in the same bytes",
+     "kind": "artefact",
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": null,
+     "target": "https://superhumanstatic.com/",
+     "tool": "blackbox+entropy"
+    }
+   ],
+   "name": "blackbox_secret:js-5187.faa19ab5c69840.js",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "blackbox_secret:js-67.df5026510e3d83f6.js": {
+   "attempts": [
+    {
+     "angle": "read the matched span inside the downloaded bundle and classify it",
+     "at": "2026-12-20T20:38:52Z",
+     "detail": "1 match: accessKey=1; no provider shape, entropy <= 2.0 bits/char, our scanner finds 0 credentials in the same bytes",
+     "kind": "artefact",
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": null,
+     "target": "https://superhumanstatic.com/",
+     "tool": "blackbox+entropy"
+    }
+   ],
+   "name": "blackbox_secret:js-67.df5026510e3d83f6.js",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T20:37:18Z",
+     "detail": "the check did not run: No query parameters to test.",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "target": "https://superhuman.com/",
+     "tool": "sql_injection_error_based_time_based_boo"
+    },
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T21:23:33Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": null,
+     "target": "https://superhuman.com/?q=arsenalprobe",
+     "tool": "sql_injection_error_based_time_based_boo"
+    },
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T21:26:03Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": null,
+     "surface": "application",
+     "target": "https://superhuman.com/?promo_code=arsenalprobe",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [],
+   "unknown": [
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test.",
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): no request was recorded, so the silence proves nothing",
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T20:37:18Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "target": "https://superhuman.com/",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "unknown": [
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T20:37:16Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 28,
+     "target": "https://superhuman.com/",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "stored_input": {
+   "attempts": [
+    {
+     "angle": "submit through a form and re-read the page that serves it",
+     "at": "2026-12-20T20:38:48Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": null,
+     "target": "https://superhuman.com/",
+     "tool": "xss_stored"
+    }
+   ],
+   "name": "stored_input",
+   "unknown": [
+    "xss_stored (submit through a form and re-read the page that serves it): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://superhuman.com/",
+ "version": 1
+}

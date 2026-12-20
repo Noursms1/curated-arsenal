@@ -1,0 +1,26 @@
+{
+ "program": "wolt",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T18:01:59Z",
+     "detail": "the check did not run: Target URL has no query parameters to test.",
+     "outcome": "cannot_determine",
+     "pair": false,
+     "target": "https://wolt.com/",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "unknown": [
+    "xss_reflected (put the payload in a query parameter and read the same response): the check did not run: Target URL has no query parameters to test.",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://wolt.com/",
+ "version": 1
+}

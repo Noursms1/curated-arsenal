@@ -1,0 +1,44 @@
+{
+ "program": "superhuman",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T22:55:56Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 4,
+     "surface": "application",
+     "target": "https://gateway.superhuman.com/?features=arsenalprobe",
+     "tool": "xss_reflected"
+    },
+    {
+     "angle": "does the target answer at all",
+     "at": "2026-12-20T22:56:04Z",
+     "detail": "the check did not run: the target answered HTTP 404, so a finding-free response proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 1,
+     "surface": "application",
+     "target": "https://gateway.superhuman.com/?features=arsenalprobe",
+     "tool": "preflight"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [
+    "preflight (does the target answer at all): the check did not run: the target answered HTTP 404, so a finding-free response proves nothing"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://gateway.superhuman.com/?features=arsenalprobe",
+ "version": 1
+}

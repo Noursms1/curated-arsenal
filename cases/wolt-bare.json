@@ -1,0 +1,26 @@
+{
+ "program": "wolt",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T18:34:02Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 28,
+     "target": "https://wolt.com/",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://wolt.com/",
+ "version": 1
+}

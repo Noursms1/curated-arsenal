@@ -3,9 +3,11 @@
 
     python3 scripts/investigate.py --target https://example.com/ --question stored_input
 
-The case file is kept at `--case` (default: $ARSENAL_STATE_PATH/../cases/<host>.json,
-or /tmp/arsenal-cases/<host>.json). A second pass loads it, skips what was already
-tried, and only runs the angles that are still unknown.
+The case file is kept at `--case` (default: `cases/<host>.json` in the repository,
+overridable with $ARSENAL_CASES). It is committed, because a case file in scratch is a
+case file that does not exist: the sandbox has restarted mid-night once already, and the
+(tool, angle, target) key that stops a repeat only works while the record survives. A
+second pass loads it, skips what was already tried, and runs only the angles still unknown.
 """
 import argparse
 import json
@@ -42,7 +44,7 @@ QUESTIONS = {
 def _default_case_path(target):
     from urllib.parse import urlsplit
     host = urlsplit(target).netloc.replace(":", "_") or "target"
-    base = os.environ.get("ARSENAL_CASES") or "/tmp/arsenal-cases"
+    base = os.environ.get("ARSENAL_CASES") or os.path.join(ROOT, "cases")
     return os.path.join(base, "%s.json" % host)
 
 

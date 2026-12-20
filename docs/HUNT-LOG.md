@@ -1,6 +1,6 @@
 # Hunt log: what was covered on each target, and where it stopped
 
-One row per target per visit. A case file in `/tmp/arsenal-cases/<host>.json` holds
+One row per target per visit. A case file in `cases/<host>.json` (committed) holds
 every attempt; this log is the index a person reads without opening one. A target
 returned to resumes from its case file - it does not restart.
 

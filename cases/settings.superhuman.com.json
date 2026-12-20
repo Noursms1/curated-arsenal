@@ -1,0 +1,29 @@
+{
+ "program": "superhuman",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T22:55:53Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 4,
+     "surface": "application",
+     "target": "https://settings.superhuman.com/apps?organizationId=arsenalprobe",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://settings.superhuman.com/apps?organizationId=arsenalprobe",
+ "version": 1
+}

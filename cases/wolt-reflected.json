@@ -1,0 +1,26 @@
+{
+ "program": "wolt",
+ "questions": {
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T18:02:06Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "outcome": "cannot_determine",
+     "pair": false,
+     "target": "https://wolt.com/?q=arsenalprobe",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "unknown": [
+    "xss_reflected (put the payload in a query parameter and read the same response): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://wolt.com/?q=arsenalprobe",
+ "version": 1
+}
