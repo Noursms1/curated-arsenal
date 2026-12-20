@@ -237,3 +237,18 @@ in the body at all. The lesson generalises: a marker is only a control if a page
 that is not the file cannot satisfy it, and the stub tests will not tell you -
 they are written by the same hand as the marker. A live false positive is the
 cheapest way to find out, and it has to be reported as one.
+
+### Open redirect: the header, not the destination
+
+`engine/redirects.py` asks a host to send a link's recipient to
+`arsenal-redirect-probe.example`, once per common destination parameter (`url`,
+`next`, `redirect`, `redirect_uri`, `return`, `continue` and more). It reads the
+status and the `Location` header and stops there: the redirect is never followed,
+nothing is fetched from the probe host, and no browser is involved.
+
+The false positive this check is built against is a `Location` that merely
+contains the probe string - `notarsenal-redirect-probe.example.evil.test` or a
+domain that has it as a prefix. The comparison parses the URL and compares hosts,
+so a substring is not a match, and a real subdomain of the probe is. A stub
+response that redirects where we say must fire the check; a stub that redirects
+home must not.

@@ -635,3 +635,17 @@ host that refuses a connection costs the full timeout.
 One thing worth passing to a program later, if the user wants it: a scope entry
 that does not resolve is stale scope. It is not a finding and nothing here treats
 it as one.
+
+### 2026-12-20 - open redirect: the first 30 hosts
+
+The corpus holds 30 hosts whose names look like a place a redirect would live
+(`login`, `auth`, `sso`, `account`, `oauth`, `redirect`). Each was asked once per
+parameter - `url`, `next`, `redirect`, `redirect_uri`, `return`, `continue` - to
+send a link to `arsenal-redirect-probe.example`.
+
+- 25 clean: no destination parameter produced a redirect off the site.
+- 5 unproven: the request did not complete.
+- 0 findings.
+
+Nothing was followed: the check reads the status and the `Location` header, and
+stops. The probe host is never contacted.
