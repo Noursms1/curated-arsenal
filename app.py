@@ -962,9 +962,18 @@ def _decorate_result(result: Dict[str, Any], subject: str) -> Dict[str, Any]:
                 continue
             record = dict(entry, tool_id=item.get("tool_id"))
             # The same failure reported by several tools is one diagnostic, not
-            # a count of tools that could not reach the same source.
-            if not any(existing.get("message") == record.get("message")
-                       for existing in diagnostics):
+            # a count of tools that could not reach the same source - so the tool
+            # is deliberately not part of the key. The check is, and a diagnostic
+            # with no message is never folded into another with no message: two
+            # absences are not the same failure, and merging them loses one.
+            message = record.get("message")
+            duplicate = False
+            if message is not None:
+                duplicate = any(
+                    str(existing.get("check") or "") == str(record.get("check") or "")
+                    and existing.get("message") == message
+                    for existing in diagnostics)
+            if not duplicate:
                 diagnostics.append(record)
         label = "%s (%s)" % (item.get("tool_id") or "tool", item.get("status") or "")
         if item.get("stdout"):

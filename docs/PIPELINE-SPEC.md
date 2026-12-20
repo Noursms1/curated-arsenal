@@ -40,8 +40,9 @@ The order of execution depends on these. Each line says what breaks if it moves.
    tool could set its own severity.
 
 **Status: not ported.** Nothing in this file is implemented yet beyond what
-`engine/container.py` already does. This file exists so the spec lives in the repository
-rather than in a transcript, and so the port is written against one text.
+`engine/container.py` already does, except the four absence-comparison sites in section 1,
+which are fixed. This file exists so the spec lives in the repository rather than in a
+transcript, and so the port is written against one text.
 
 ## Stage 1 - entry boundary (`engine/entry.py`)
 

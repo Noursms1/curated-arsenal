@@ -400,10 +400,25 @@ class History:
         }
 
     def replace(self, entry: Dict[str, Any]) -> Dict[str, Any]:
-        """Put a run back under its own id, keeping its place in the history."""
+        """Put a run back under its own id, keeping its place in the history.
+
+        An entry that carries no id is a new entry, not a replacement: matching it
+        against a stored run that also has none would overwrite an unrelated run in
+        place, and a run record that silently eats another is worse than a
+        duplicate. So it gets an id of its own and is appended.
+        """
+        wanted = str((entry or {}).get("run_id") or "").strip()
+        if not wanted:
+            entry = dict(entry or {}, run_id=_run_id(
+                str((entry or {}).get("program") or ""),
+                str((entry or {}).get("target") or ""),
+                str((entry or {}).get("at") or ""),
+                list((entry or {}).get("findings") or []),
+            ))
+            return self.append(entry)
         doc = self._load()
         for index, row in enumerate(doc["runs"]):
-            if row.get("run_id") == entry.get("run_id"):
+            if str(row.get("run_id") or "").strip() == wanted:
                 doc["runs"][index] = entry
                 self._save(doc)
                 return entry

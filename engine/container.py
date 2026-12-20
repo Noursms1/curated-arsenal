@@ -264,24 +264,62 @@ def pair_complete(pair: Dict[str, Any]) -> bool:
 def replay_matches(pair: Dict[str, Any], replay: Dict[str, Any]) -> bool:
     """Whether a replay reproduced the pair, on the field the assertion names.
 
-    Defined, not judged: the status must match and the asserted field's observed
-    value must match exactly. A finding that varies run to run is handled by
-    choosing a stable field for the assertion, not by loosening this comparison.
+    Defined, not judged, and **an absent value on either side is never a match**.
+    A comparison that cannot be evaluated is an unknown with a reason, never a
+    negative: two missing statuses are not agreement, and a field the replay does
+    not carry is not a disagreement. Both mistakes turn an unknown into a result,
+    which is the failure this module exists to stop.
     """
     response = (pair or {}).get("response") or {}
     assertion = (pair or {}).get("assertion") or {}
-    if replay.get("status") != response.get("status"):
-        return False
     field = str(assertion.get("field") or "").strip()
     if not field:
         return False
-    return replay.get(field) == assertion.get("observed")
+    observed = assertion.get("observed")
+    if observed is None or (isinstance(observed, str) and not observed.strip()):
+        # Nothing was observed, so nothing can match it.
+        return False
+    if not isinstance(replay, dict):
+        return False
+    if replay.get("status") is None or response.get("status") is None:
+        return False
+    if replay.get("status") != response.get("status"):
+        return False
+    if field not in replay:
+        return False
+    value = replay.get(field)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return False
+    return value == observed
 
 
 def attach_replay(pair: Dict[str, Any], replay: Dict[str, Any]) -> Dict[str, Any]:
-    """Record a replay and move the pair's state on it. Nothing is guessed."""
+    """Record a replay and move the pair's state on it. Nothing is guessed.
+
+    A replay the assertion cannot be read from is **not recorded**: it is not a
+    failed replay, it is a replay that could not be compared, and a pair carrying
+    one would read as a finding that failed verification rather than one nobody
+    was able to check. The pair stays `unverified` and says why.
+    """
     out = dict(pair or {})
+    assertion = out.get("assertion") or {}
+    field = str(assertion.get("field") or "").strip()
     replays = list(out.get("replays") or [])
+    comparable = (
+        bool(field)
+        and isinstance(replay, dict)
+        and assertion.get("observed") is not None
+        and field in replay
+        and replay.get(field) is not None
+    )
+    if not comparable:
+        out["replays"] = replays
+        out["assertion_not_reextractable"] = (
+            "no_assertion_field" if not field else "value_absent_from_replay")
+        out["state"] = ("verified"
+                        if pair_complete(out) and any(item.get("matched") for item in replays)
+                        else "unverified")
+        return out
     matched = replay_matches(out, replay)
     replays.append(dict(replay, matched=matched))
     out["replays"] = replays
@@ -292,7 +330,6 @@ def attach_replay(pair: Dict[str, Any], replay: Dict[str, Any]) -> Dict[str, Any
     else:
         out["state"] = "unverified"
     return out
-
 
 # ------------------------------------------------- the exchange, as evidence
 # The tool-side contract writes the exchange into the finding's own evidence, as
