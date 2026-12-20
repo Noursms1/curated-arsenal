@@ -1,0 +1,43 @@
+# Entry: can an account be created, and what does it cost
+
+The queue is ordered by crowding (fewest reports resolved first), but crowding
+and accessibility pull against each other: a program is often quiet because few
+researchers can get in. So every program is checked for its entry before it is
+called next, and the check is recorded here with the evidence.
+
+Two lists matter:
+
+- **open** - an account can be created with an email address alone, which is the
+  shape that produced the agoda and lyst results.
+- **gated** - something else is required: a phone that receives a code, an
+  identity document, an SSN, a company, an app that holds the session, or a
+  business relationship. Each gate is named with what it asks for.
+
+Anything the user's limits exclude (a card, an SSN or national ID, KYC, a phone
+step he has not agreed to, an invented company) is a gate that stops the program
+until he decides otherwise. A gate is not a finding and not a failure; it is a
+fact about the program that belongs in the record.
+
+Checked 2026-12-20.
+
+| program | entry | evidence |
+| --- | --- | --- |
+| agoda-public | open | emailed OTP only; accounts A and B created and verified. No password exists, so no vault entry. |
+| lyst | open | email + password at `lyst.com/account/login/`; policy requires the string `+hackerone` before the @ in the address. Accounts A and B created, sessions proven. |
+| fetlife | open by surface, waiting on the user | signup exists but is served behind `fetlife.com/login`; the login accepts nickname, email or phone. An adult platform, so whether an account in his name is acceptable is his decision, not mine. |
+| twilio | gated: phone | `auth.twilio.com/unified-mfa` requires a phone number for SMS or voice; no authenticator route. Account created and email-verified, unusable without it. |
+| doordash | gated: phone | consumer signup expected to require an SMS-verified phone; not attempted. |
+| hubspot | gated: company | trial asks for company name and website; not attempted. |
+| rabbit | gated: app only | `rabbitmart.com` is a marketing site with no signup or login; `app.rabbitmart.com` has no DNS; `api-prod.rabbitmart.com` answers a CloudFront 403 at the root. The account path is the mobile app, which means a phone. |
+| clear | gated: identity | enrollment asks name, email, zip and date of birth, and requires "a valid government-issued photo ID" or a passport. A CLEAR account is a verified identity. |
+| creditkarma | gated: SSN | its own signup-trouble article says the flow asks the applicant to "Enter your full SSN". |
+| fronthq | gated: company | `front.com/signup` asks email, first name, last name, company name, role and phone. |
+| urbancompany | gated: app first (provisional) | no web signup found: the homepage offers "Login / Sign Up" but `/login` renders no form and the service is app-based. Not conclusive; would need a second pass. |
+| omise | gated: business (provisional) | `omise.co/signup` is a 404 and the site offers only "Sign in"; payments onboarding appears to be through sales. |
+| wealthsimple | unknown | `wealthsimple.com/en-ca/signup` timed out during navigation; not yet read. |
+
+## What this changes about the order
+
+The run order is crowding within the **open** list. The gated list waits on one
+decision from the user covering identity, phone and company details across
+programs, rather than a separate negotiation per program.
