@@ -1,3 +1,4 @@
+import os
 import sys
 import json
 import requests
@@ -17,7 +18,9 @@ _contract.count_requests()
 
 def fetch_eth_gas_prices():
     """جلب أسعار الغاز من ethgasstation.info وتوحيد الوحدات إلى Gwei"""
-    url = "https://ethgasstation.info/api/ethgasAPI.json"
+    # Overridable so a control can answer with a price we chose: a gas oracle is
+    # a public service with no way to ask it for a specific value.
+    url = os.environ.get("ARSENAL_GAS_API", "https://ethgasstation.info/api/ethgasAPI.json")
     try:
         resp = requests.get(url, timeout=10, verify=False)
         resp.raise_for_status()

@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### chain: 7 of 8, and the gas analyser reports what it was served
+`PENDING` - `data/scripts/gas_price_analyzer.py`, `docs/TOOL-MATRIX.md`. A gas oracle is a public
+service that cannot be asked for a specific value, so `ARSENAL_GAS_API` redirects it at a fixture
+answering safeLow 900, average 1500, fast 2000. It reports "safe low 90.0 gwei, average 150.0 gwei, fast
+200.0 gwei" - the served numbers and nothing else, which is the control this tool can have: it has no
+finding to fire, so the check is that the arithmetic matches what went in.
+
 ### chain: 6 of 8, and the contract checker can finally be pointed somewhere
 `PENDING` - `data/scripts/is_contract_checker.py`, `scripts/rpc_control.py`, `docs/TOOL-MATRIX.md`. Its
 endpoint was hardcoded to a public service, so it could only ever be pointed at a live chain and never
