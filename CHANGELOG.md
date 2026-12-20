@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The unproven hosts are explained: 81 dead names, 35 with no HTTPS service
-`PENDING` - every hostname behind the 325 unproven records was classified by DNS.
+`7f36ae8` - every hostname behind the 325 unproven records was classified by DNS.
 81 do not resolve at all and are stale scope entries rather than open questions;
 35 resolve but serve nothing on 443; 16 of those were read over plain HTTP and 12
 of them do not answer there either, with 4 checked and clean. No finding.
