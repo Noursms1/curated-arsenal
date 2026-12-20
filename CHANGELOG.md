@@ -37,7 +37,7 @@ a second pair for one finding. Both stay in the pair and in its replays. The cla
 the identity, so an XSS on the endpoint an IDOR was proved on is a separate pair.
 
 ### The gate: a recorded exchange that arrives without its pair is demoted
-`PENDING` - a row whose tool recorded both halves of an exchange is promoted only when
+`45a9f6d` - a row whose tool recorded both halves of an exchange is promoted only when
 its pair is complete. The rule only tightens: a row with no exchange evidence is judged
 exactly as before, so a manifest audit, a hash identifier or a certificate search is not
 demoted for lacking something it never had. A demoted row keeps its reason
