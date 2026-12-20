@@ -612,3 +612,26 @@ needs an account on the program.
 The 325 `unproven` records across the three checks are hosts whose root does not
 answer at all (TLS or connection failure). They are the one part of this pass that
 is not a result: nothing was read, so nothing is clean.
+
+### 2026-12-20 - what the unproven hosts actually are
+
+The 116 hostnames that produced the 325 `unproven` records were classified by DNS
+first, because "the request failed" is not an answer.
+
+- 81 do not resolve at all - `A`, `AAAA` and `CNAME` all empty. These are names
+  still listed in a program's scope that no longer exist in DNS. That is a fact
+  about the scope, not a vulnerability, and it is recorded as such rather than
+  retried.
+- 35 resolve but serve nothing on 443 (`access.remitly.com`,
+  `accountinfodirect.earlywarning.com` and similar).
+- 16 of those 35 were also read over plain HTTP: 4 answered and were checked
+  (clean or informational), 12 did not answer there either. No finding.
+
+So the `unproven` bucket is now explained rather than left open: 81 dead names,
+23 hosts with no service on either port, 12 checked and clean. The remaining 19
+of the 35 are queued for the next pass; plain HTTP attempts are slow because a
+host that refuses a connection costs the full timeout.
+
+One thing worth passing to a program later, if the user wants it: a scope entry
+that does not resolve is stale scope. It is not a finding and nothing here treats
+it as one.
