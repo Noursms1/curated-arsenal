@@ -97,8 +97,14 @@ def algorithm_confusion_check(token: str, jwks_url: Optional[str]) -> Dict[str, 
                     f"Token declared as {declared_alg} but verified with RS256 public key."
                 )
                 return result
-        except (InvalidTokenError, Exception):
-            pass  # Expected for mismatched algs
+        except (InvalidTokenError, DecodeError, InvalidSignatureError):
+            pass  # Expected: the key did not verify this token under RS256.
+        except Exception as exc:
+            # A failure that is not a rejection (a broken key, a bad PEM) used to
+            # read as "no confusion detected". It is an unknown, and it says so.
+            result["details"] = "the RS256 check could not be evaluated: %s" % exc
+            result["error"] = str(exc)
+            return result
 
     # 2. Attempt HS256 verification using the public key bytes as secret (common mis‑config)
     if jwk_client:
@@ -106,9 +112,15 @@ def algorithm_confusion_check(token: str, jwks_url: Optional[str]) -> Dict[str, 
             signing_key = jwk_client.get_signing_key_from_jwt(token).key
             # Convert key to PEM string if it's a cryptography object
             if hasattr(signing_key, "public_bytes"):
+                # public_bytes takes serialization.Encoding and a PublicFormat. It
+                # was handed base64url_decode for both, so this call raised
+                # TypeError on every token and the broad except below turned that
+                # into "No algorithm confusion detected" - the branch could never
+                # succeed, on any target, ever.
+                from cryptography.hazmat.primitives import serialization as _serialization
                 secret = signing_key.public_bytes(
-                    encoding=jwt.utils.base64url_decode,
-                    format=jwt.utils.base64url_decode,
+                    encoding=_serialization.Encoding.PEM,
+                    format=_serialization.PublicFormat.SubjectPublicKeyInfo,
                 )
             else:
                 secret = str(signing_key)
@@ -119,8 +131,22 @@ def algorithm_confusion_check(token: str, jwks_url: Optional[str]) -> Dict[str, 
                     "RS256 token accepted when verified with HS256 using the public key as secret."
                 )
                 return result
-        except (InvalidSignatureError, DecodeError, Exception):
+        except (InvalidSignatureError, DecodeError, InvalidTokenError):
             pass
+        except Exception as exc:
+            # PyJWT refuses to use an asymmetric key as an HMAC secret ("The
+            # specified key is an asymmetric key or x509 certificate..."). That is
+            # a refusal by the library, not a clean target: this vector cannot be
+            # tested here at all, and saying "no confusion detected" would be a
+            # negative produced by our own dependency.
+            if "asymmetric key" in str(exc).lower():
+                result["details"] = ("the HS256-with-public-key vector cannot be tested: the "
+                                     "installed PyJWT refuses an asymmetric key as an HMAC secret")
+                result["skipped"] = True
+                return result
+            result["details"] = "the HS256-with-public-key check could not be evaluated: %s" % exc
+            result["error"] = str(exc)
+            return result
 
     result["details"] = "No algorithm confusion detected."
     return result
