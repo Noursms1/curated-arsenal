@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### A session now matches a run that names its target as a URL
-`PENDING` - the session's host was compared against the run's target string, so a run
+`bf84811` - the session's host was compared against the run's target string, so a run
 that passed a full URL (`https://pct-nsm.vercel.app/`) was refused with `host_mismatch`
 and told the session belonged to a different host than it did. The host is now extracted
 from the target before the comparison. Every tool that takes a URL as its argument hit
