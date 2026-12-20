@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The header scanner's findings carry their exchange
-`PENDING` - `data/scripts/http_security_header_scanner.py`. Every one of its seven findings cited a
+`e4718a5` - `data/scripts/http_security_header_scanner.py`. Every one of its seven findings cited a
 sentence ("headers present: ..."), so none could be re-issued. Each now carries the request line
 (`GET /noheaders HTTP/1.1` + `Host:`) and the status line with the headers that decided it. Seven of
 seven findings carry a pair on the control.
