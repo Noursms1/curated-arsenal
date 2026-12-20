@@ -18,6 +18,8 @@ evidence of absence, and collapsing the two would corrupt the acceptance rate.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any, Dict, Iterable, List, Optional
 
 from engine import evidence_contract
@@ -31,26 +33,32 @@ CONTRACT_FIELDS = (
 REGISTERED = "REGISTERED"
 ACCESS_DOCUMENTED = "ACCESS_DOCUMENTED"
 TEST_CONTRACT_READY = "TEST_CONTRACT_READY"
+POLICY_VERIFIED = "POLICY_VERIFIED"
+OWNER_APPROVAL = "OWNER_APPROVAL"
 AUTHORIZED = "AUTHORIZED"
 TESTED = "TESTED"
 EVIDENCE_CAPTURED = "EVIDENCE_CAPTURED"
-VALIDATED = "VALIDATED"
+VALIDATED = "EVIDENCE_VALIDATED"
 ACCEPTED = "ACCEPTED"
 REJECTED = "REJECTED"
 INCONCLUSIVE = "INCONCLUSIVE"
 
-STATES = (REGISTERED, ACCESS_DOCUMENTED, TEST_CONTRACT_READY, AUTHORIZED, TESTED,
-          EVIDENCE_CAPTURED, VALIDATED, ACCEPTED, REJECTED, INCONCLUSIVE)
+STATES = (REGISTERED, ACCESS_DOCUMENTED, TEST_CONTRACT_READY, POLICY_VERIFIED,
+          OWNER_APPROVAL, AUTHORIZED, TESTED, EVIDENCE_CAPTURED, VALIDATED,
+          ACCEPTED, REJECTED, INCONCLUSIVE)
 
-LINEAR = (REGISTERED, ACCESS_DOCUMENTED, TEST_CONTRACT_READY, AUTHORIZED, TESTED,
-          EVIDENCE_CAPTURED, VALIDATED)
+LINEAR = (REGISTERED, ACCESS_DOCUMENTED, TEST_CONTRACT_READY, POLICY_VERIFIED,
+          OWNER_APPROVAL, AUTHORIZED, TESTED, EVIDENCE_CAPTURED, VALIDATED)
 
 # Every allowed edge, with the condition that must hold for it.
 EDGES: Dict[tuple, str] = {
     (REGISTERED, ACCESS_DOCUMENTED): "the access method and where it is granted are recorded",
     (REGISTERED, AUTHORIZED): "a complete test contract, authorized in one step when it is already written",
     (ACCESS_DOCUMENTED, TEST_CONTRACT_READY): "all ten contract fields are present",
-    (TEST_CONTRACT_READY, AUTHORIZED): "the authorization source names the program and the scope permits it",
+    (TEST_CONTRACT_READY, POLICY_VERIFIED): "the policy text was read and permits this class of test, quoted in the record",
+    (POLICY_VERIFIED, OWNER_APPROVAL): "the policy check passed; the owner has now been asked",
+    (OWNER_APPROVAL, AUTHORIZED): "the owner approved this test, and the approval is recorded with who and when",
+    (TEST_CONTRACT_READY, AUTHORIZED): "a complete contract, an owner approval and a policy review, authorized in one step",
     (AUTHORIZED, TESTED): "the test ran inside its stop condition and its request cap",
     (TESTED, EVIDENCE_CAPTURED): "the request, the response and both control results are stored",
     (EVIDENCE_CAPTURED, VALIDATED): "the Evidence-First Finding Contract passes",
@@ -113,7 +121,22 @@ def advance(test: Dict[str, Any], to: str, *, note: str = "",
         if missing:
             return {"ok": False, "reason": "the test contract is missing: %s" % ", ".join(missing),
                     "test": test}
+    if to == POLICY_VERIFIED:
+        review = test.get("authorization_review") or {}
+        if not (review.get("quotes") and review.get("decision")):
+            return {"ok": False, "reason": "no policy review recorded: the permitting sentence must be quoted",
+                    "test": test}
+    if to == OWNER_APPROVAL:
+        if not (test.get("owner_approval") or {}).get("asked"):
+            return {"ok": False, "reason": "the owner has not been asked", "test": test}
     if to == AUTHORIZED:
+        # Approving the plan is not authorisation to execute new tests: the
+        # owner's approval for this test is its own record.
+        approval = test.get("owner_approval") or {}
+        if not approval.get("approved"):
+            return {"ok": False,
+                    "reason": "OWNER_APPROVAL is required: the owner has not approved this test",
+                    "test": test}
         # REGISTERED -> AUTHORIZED is allowed only with a complete contract, so a
         # test can never be authorized on an unwritten one.
         missing = contract_missing(test)
@@ -161,6 +184,42 @@ def advance(test: Dict[str, Any], to: str, *, note: str = "",
     test["state"] = to
     test.setdefault("history", []).append({"state": to, "note": note or EDGES[(current, to)]})
     return {"ok": True, "reason": EDGES[(current, to)], "test": test}
+
+
+def fingerprint(policy_text: str, accounts: Iterable[Any], scope: Iterable[Any]) -> str:
+    """What a test's authorisation rests on: the policy, the accounts, the scope."""
+    payload = {
+        "policy": hashlib.sha256((policy_text or "").encode("utf-8", "replace")).hexdigest(),
+        "accounts": sorted(str(a) for a in (accounts or [])),
+        "scope": sorted(str(s) for s in (scope or [])),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def invalidate_if_changed(test: Dict[str, Any], *, policy_text: str,
+                          accounts: Iterable[Any], scope: Iterable[Any]) -> Dict[str, Any]:
+    """Any change in policy, accounts or scope sends the test back for review.
+
+    A stored fingerprint is compared before every run. If it moved, the state
+    drops to POLICY_VERIFIED at best - never straight back to AUTHORIZED, because
+    the owner approved the thing that changed.
+    """
+    stored = (test or {}).get("fingerprint")
+    current = fingerprint(policy_text, accounts, scope)
+    if stored == current:
+        return {"changed": False, "state": (test or {}).get("state"), "fingerprint": current,
+                "reason": "policy, accounts and scope are unchanged"}
+    test = dict(test or {})
+    state = test.get("state")
+    if state in (AUTHORIZED, TESTED, EVIDENCE_CAPTURED, VALIDATED):
+        test["state"] = POLICY_VERIFIED
+    elif state in (OWNER_APPROVAL, POLICY_VERIFIED):
+        test["state"] = POLICY_VERIFIED
+    test["fingerprint"] = current
+    test["history"] = list(test.get("history") or []) + [
+        {"state": test["state"], "note": "invalidated: policy, accounts or scope changed"}]
+    return {"changed": True, "state": test["state"], "fingerprint": current, "test": test,
+            "reason": "the authorisation basis changed, so the test returns to POLICY_VERIFIED at best"}
 
 
 # A record of a false positive that was fixed is evidence the detection improved.

@@ -1,0 +1,55 @@
+{
+  "program_id": "urbancompany",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "urbancompany",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
+    "access_method": "the program's shared test account, published in its policy: phone +91 1029384756 with OTP 1234, plus the header X-Hackerone: nsmso on every request",
+    "objective": "what the program's own shared test account reaches that an anonymous session does not, and whether the shared account can read an object it did not create",
+    "positive_control": "the harness in tests/test_authorization.py must report a divergence; on the live target the positive case is the shared account reading an object it created itself",
+    "negative_control": "anonymous requests to the same object must not carry the marker the shared account set",
+    "expected_evidence": "three stored responses with hashes (shared account, anonymous, and the object creation), the marker, the header sent, timestamps",
+    "interpretation": "the shared account reading its own object is expected, not a finding. Anonymous reading a marked object is a finding. A single shared account cannot test isolation between two accounts, so that question is recorded as blocked rather than tested",
+    "stop_condition": "first of: any captcha, any 429, any response carrying a real user's data, or 30 requests at no more than 10 per second as the policy sets, and I use 1 per second",
+    "acceptance_criteria": "the stored responses with hashes, the marker, and a finding only where anonymous access reaches data the account created"
+  },
+  "authorization_review": {
+    "quotes": [
+      "Use only your own accounts or test accounts. For quick testing you can use the shared test account: phone +91 1029384756, OTP 1234",
+      "Because many researchers use this account at the same time, issues that only affect it are rated Low",
+      "Please do not use automated scanners or high-volume tools, and stay under 10 requests per second"
+    ],
+    "decision": "recorded; pending owner approval for this test"
+  },
+  "limits": {
+    "creates_account_with_personal_data": false,
+    "enters_ssn": false,
+    "touches_third_party_data": false,
+    "browser_required": true,
+    "request_cap": 30,
+    "max_rate_per_second": 1
+  },
+  "notes": [
+    "a second account would need a phone number, which is a hard stop; the isolation class is therefore blocked here and only the authenticated-vs-anonymous class is in the contract",
+    "the program itself rates shared-account-only issues Low, so the acceptance bar is a finding that reaches data the shared account did not create"
+  ],
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": null,
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "history": [
+    {
+      "state": "REGISTERED",
+      "note": "door in the register"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "program_id": "superhuman",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "superhuman",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
+    "access_method": "accounts created per the policy with hackeronetest and the HackerOne username in the address; a doc created by us under the first account",
+    "objective": "whether a second workspace member can read a document in Superhuman Docs (Coda) that was never shared with them",
+    "positive_control": "the harness in tests/test_authorization.py must report a divergence; on the live target the positive case is the owner reading its own doc",
+    "negative_control": "the doc requested anonymously must not render its marker, and the second account must be able to read its own doc",
+    "expected_evidence": "three stored responses with hashes, the marker text placed in the doc, both account identities, timestamps",
+    "interpretation": "B renders A's doc with the marker: a sharing/isolation failure, a finding. B is refused: clean negative. B sees a shell without the marker: inconclusive",
+    "stop_condition": "first of: any captcha, any 429, any content belonging to a real customer, or 30 requests at no more than one per second",
+    "acceptance_criteria": "the three responses with hashes, the marker, B's session proven by its own doc, and no customer content touched"
+  },
+  "authorization_review": {
+    "quotes": [
+      "Respect privacy - only interact with test accounts that you own",
+      "Do not test or exploit bugs on real customer accounts",
+      "When creating your test account, include both hackeronetest and your HackerOne username in the email address"
+    ],
+    "decision": "recorded; pending owner approval for this test"
+  },
+  "limits": {
+    "creates_account_with_personal_data": false,
+    "enters_ssn": false,
+    "touches_third_party_data": false,
+    "browser_required": true,
+    "request_cap": 30,
+    "max_rate_per_second": 1
+  },
+  "notes": [
+    "the products are Grammarly, Superhuman Docs (formerly Coda), Superhuman Mail and Superhuman Go; this contract names Docs because a document is the object the isolation question needs"
+  ],
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": null,
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "history": [
+    {
+      "state": "REGISTERED",
+      "note": "door in the register"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request"
+    }
+  ]
+}

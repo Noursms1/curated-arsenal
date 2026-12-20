@@ -1,0 +1,54 @@
+{
+  "program_id": "cloudflare",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "cloudflare",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
+    "access_method": "two free Cloudflare accounts created with @wearehackerone.com addresses, as the policy instructs; a zone and one DNS record created by us under account A",
+    "objective": "whether a second Cloudflare account can read a zone-scoped resource belonging to the first account",
+    "positive_control": "the harness in tests/test_authorization.py must report a divergence; on the live target A reading its own zone record is the positive case",
+    "negative_control": "the same record requested anonymously must not carry the marker, and B requesting its own zone must succeed, proving B's session works",
+    "expected_evidence": "three stored request/response pairs with hashes, the record's marker value, both account ids, timestamps",
+    "interpretation": "B reads A's zone record: cross-account access, a finding. B is refused: clean negative. B gets a page without the marker: inconclusive",
+    "stop_condition": "first of: any 403 on A's own record, any captcha, any 429, any data belonging to a Cloudflare customer, or 30 requests at no more than one per second",
+    "acceptance_criteria": "the three responses with hashes, the marker, B's session proven by its own zone, and no customer data touched"
+  },
+  "authorization_review": {
+    "quotes": [
+      "You can sign up for a free Cloudflare account and use it for testing",
+      "Accounts should be created with a `@wearehackerone.com` email address",
+      "Do not perform tests against customers of Cloudflare"
+    ],
+    "decision": "recorded; pending owner approval for this test"
+  },
+  "limits": {
+    "creates_account_with_personal_data": false,
+    "enters_ssn": false,
+    "touches_third_party_data": false,
+    "browser_required": true,
+    "request_cap": 30,
+    "max_rate_per_second": 1
+  },
+  "notes": [
+    "two accounts are explicitly contemplated by the policy; the accounts are ours and the zone is ours, which keeps the test inside 'do not test customers'"
+  ],
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": null,
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "history": [
+    {
+      "state": "REGISTERED",
+      "note": "door in the register"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request"
+    }
+  ]
+}

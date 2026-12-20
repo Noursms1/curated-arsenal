@@ -1,0 +1,53 @@
+{
+  "program_id": "ui",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "ui",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
+    "access_method": "an account at account.ui.com enrolled in Early Access, as the policy instructs, plus a second account for the two-account case",
+    "objective": "whether one Ubiquiti account can read a site or device object belonging to another account in the Early Access environment",
+    "positive_control": "the harness in tests/test_authorization.py must report a divergence; on the live target the positive case is the owner reading its own site object",
+    "negative_control": "the same object requested anonymously must not carry the marker, and the second account must read its own object",
+    "expected_evidence": "three stored responses with hashes, the marker on the site object, both account identities, timestamps",
+    "interpretation": "B reads A's site object: cross-account access, a finding. B is refused: clean negative. B sees a page without the marker: inconclusive",
+    "stop_condition": "first of: any captcha, any 429, any data belonging to a real customer's site, or 30 requests at no more than one per second",
+    "acceptance_criteria": "the three responses with hashes, the marker, B's session proven by its own object, and no customer data touched"
+  },
+  "authorization_review": {
+    "quotes": [
+      "Researchers should create an account at account.ui.com, enroll in Early Access, and configure their test environment",
+      "Only interact with accounts you own"
+    ],
+    "decision": "recorded; pending owner approval for this test"
+  },
+  "limits": {
+    "creates_account_with_personal_data": false,
+    "enters_ssn": false,
+    "touches_third_party_data": false,
+    "browser_required": true,
+    "request_cap": 30,
+    "max_rate_per_second": 1
+  },
+  "notes": [
+    "devices and services that are only reachable from a local network are out of scope in the policy; this contract stays on the cloud account and site objects, not on hardware"
+  ],
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": null,
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "history": [
+    {
+      "state": "REGISTERED",
+      "note": "door in the register"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request"
+    }
+  ]
+}

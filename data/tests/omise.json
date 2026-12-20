@@ -1,0 +1,55 @@
+{
+  "program_id": "omise",
+  "state": "TEST_CONTRACT_READY",
+  "contract": {
+    "program_id": "omise",
+    "authorization_source": "HackerOne program policy read 2026-12-20 via the HackerOne API; scope from the program's structured_scopes",
+    "access_method": "test mode at the program's test entry point; the policy states an account can be created without email in anonymous mode, so no personal data and no signup email are involved",
+    "objective": "in test mode, whether a second test account can read an object belonging to the first (a charge or a customer created by us)",
+    "positive_control": "the harness in tests/test_authorization.py, where B is handed A's object by construction; it must report a divergence",
+    "negative_control": "two: the harness case where B is refused by construction must stay clean, and on the live target A's own object requested with no session must not carry the marker we set",
+    "expected_evidence": "the three stored request/response pairs with sha256, the marker string, the two test-mode account identities (no secrets), and the timestamps",
+    "interpretation": "B receives A's marker: cross-account read in test mode, a finding. B receives 403/404: clean negative for that object. B receives 200 without the marker: inconclusive, never clean",
+    "stop_condition": "first of: a 403 on A's own object with A's session, any captcha, any 429 or challenge, any response carrying another party's data, or 30 requests at no more than one per second",
+    "acceptance_criteria": "the three responses stored with hashes, the marker proving the object is A's, B's session provably B's, no third party touched, one report"
+  },
+  "authorization_review": {
+    "quotes": [
+      "You can create test account without email (anonymous mode)",
+      "Email verification is not required to continue using us in test mode, but optional",
+      "Roles are applied to live mode only. All members will have full access in test mode."
+    ],
+    "decision": "recorded; pending owner approval for this test"
+  },
+  "limits": {
+    "creates_account_with_personal_data": false,
+    "enters_ssn": false,
+    "touches_third_party_data": false,
+    "browser_required": true,
+    "request_cap": 30,
+    "max_rate_per_second": 1
+  },
+  "notes": [
+    "test mode only; live mode is out of bounds for this test",
+    "the anonymous test account removes the signup problem entirely: no email, no phone, no personal data"
+  ],
+  "evidence_chain": {
+    "program_and_scope": null,
+    "policy_version": null,
+    "account_identity": null,
+    "tested_at": null,
+    "request_and_response": null,
+    "control_results": null,
+    "decision_reason": null
+  },
+  "history": [
+    {
+      "state": "REGISTERED",
+      "note": "door in the register"
+    },
+    {
+      "state": "TEST_CONTRACT_READY",
+      "note": "ten fields written before any request"
+    }
+  ]
+}

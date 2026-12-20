@@ -55,8 +55,10 @@ def test_a_complete_contract_still_needs_authorization():
 def test_the_lifecycle_runs_in_order_and_refuses_skips():
     test = complete_contract(tg.new_test("creditkarma"))
     assert tg.advance(test, tg.VALIDATED)["ok"] is False
-    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.AUTHORIZED,
-                  tg.TESTED, tg.EVIDENCE_CAPTURED):
+    test["authorization_review"] = {"quotes": ["Horizontal privilege escalation"], "decision": "class explicit"}
+    test["owner_approval"] = {"asked": True, "approved": True, "by": "user", "at": "2026-12-20T09:00:00Z"}
+    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.POLICY_VERIFIED,
+                  tg.OWNER_APPROVAL, tg.AUTHORIZED, tg.TESTED, tg.EVIDENCE_CAPTURED):
         res = tg.advance(test, state)
         assert res["ok"] is True, res["reason"]
         test = res["test"]
@@ -65,8 +67,7 @@ def test_the_lifecycle_runs_in_order_and_refuses_skips():
 
 def test_an_incomplete_evidence_chain_stops_the_test_before_validation():
     test = complete_contract(tg.new_test("creditkarma"))
-    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.AUTHORIZED, tg.TESTED):
-        test = tg.advance(test, state)["test"]
+    test["state"] = tg.TESTED
     test["evidence_chain"]["request_and_response"] = None
     out = tg.advance(test, tg.EVIDENCE_CAPTURED)
     assert out["ok"] is False and "request_and_response" in out["reason"]
@@ -99,18 +100,18 @@ def test_the_contract_fields_are_the_ten_the_user_named():
     assert len(tg.EVIDENCE_CHAIN) == 7
 
 
-def test_authorized_in_one_step_still_needs_a_complete_contract():
+def test_authorized_in_one_step_still_needs_a_complete_contract_and_the_owner():
     test = tg.new_test("creditkarma")
     assert tg.advance(test, tg.AUTHORIZED)["ok"] is False
     test = complete_contract(test)
+    assert tg.advance(test, tg.AUTHORIZED)["ok"] is False
+    test["owner_approval"] = {"asked": True, "approved": True, "by": "user"}
     assert tg.advance(test, tg.AUTHORIZED)["ok"] is True
 
 
 def test_validated_needs_both_controls_to_have_passed():
     test = complete_contract(tg.new_test("creditkarma"))
-    for state in (tg.ACCESS_DOCUMENTED, tg.TEST_CONTRACT_READY, tg.AUTHORIZED, tg.TESTED):
-        test = tg.advance(test, state)["test"]
-    test = tg.advance(test, tg.EVIDENCE_CAPTURED)["test"]
+    test["state"] = tg.EVIDENCE_CAPTURED
     test["evidence_chain"]["control_results"] = {"positive": "fired", "negative": "fired too"}
     out = tg.advance(test, tg.VALIDATED, evidence={})
     assert out["ok"] is False and "negative control" in out["reason"]
@@ -138,3 +139,39 @@ def test_a_fixed_false_positive_is_counted_as_a_detection_improvement_not_a_find
     assert out["detection_improvements"] == 2
     assert out["accepted"] == 1
     assert "counted apart from findings" in out["sentence"]
+
+
+def test_the_sequence_carries_policy_verified_and_owner_approval():
+    assert tg.STATES.index(tg.POLICY_VERIFIED) == tg.STATES.index(tg.TEST_CONTRACT_READY) + 1
+    assert tg.STATES.index(tg.OWNER_APPROVAL) == tg.STATES.index(tg.POLICY_VERIFIED) + 1
+    assert tg.VALIDATED == "EVIDENCE_VALIDATED"
+
+
+def test_policy_verified_needs_a_quoted_permission():
+    test = complete_contract(tg.new_test("creditkarma"))
+    test["state"] = tg.TEST_CONTRACT_READY
+    assert tg.advance(test, tg.POLICY_VERIFIED)["ok"] is False
+    test["authorization_review"] = {"quotes": ["Horizontal privilege escalation"], "decision": "class explicit"}
+    assert tg.advance(test, tg.POLICY_VERIFIED)["ok"] is True
+
+
+def test_approving_the_plan_is_not_authorisation_to_execute():
+    test = complete_contract(tg.new_test("creditkarma"))
+    test["authorization_review"] = {"quotes": ["q"], "decision": "d"}
+    test["state"] = tg.OWNER_APPROVAL
+    assert tg.advance(test, tg.AUTHORIZED)["ok"] is False
+    test["owner_approval"] = {"asked": True, "approved": False}
+    assert tg.advance(test, tg.AUTHORIZED)["ok"] is False
+    test["owner_approval"] = {"asked": True, "approved": True, "by": "user", "at": "2026-12-20T09:00:00Z"}
+    assert tg.advance(test, tg.AUTHORIZED)["ok"] is True
+
+
+def test_a_change_in_policy_accounts_or_scope_drops_the_state_back():
+    fp = tg.fingerprint("policy text", ["a", "b"], ["creditkarma.com"])
+    test = {"state": tg.AUTHORIZED, "fingerprint": fp, "history": []}
+    same = tg.invalidate_if_changed(test, policy_text="policy text", accounts=["a", "b"], scope=["creditkarma.com"])
+    assert same["changed"] is False and same["state"] == tg.AUTHORIZED
+    moved = tg.invalidate_if_changed(test, policy_text="policy text", accounts=["a", "b", "c"], scope=["creditkarma.com"])
+    assert moved["changed"] is True and moved["state"] == tg.POLICY_VERIFIED
+    scope_moved = tg.invalidate_if_changed(test, policy_text="new policy", accounts=["a", "b"], scope=["creditkarma.com"])
+    assert scope_moved["changed"] is True

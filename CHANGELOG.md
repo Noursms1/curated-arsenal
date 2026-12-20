@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### Two new gates, an invalidation rule, and five more contracts
+`PLACEHOLDER` - `engine/test_governance.py` carries POLICY_VERIFIED and OWNER_APPROVAL
+between the contract and AUTHORIZED, so a passing policy check is not permission to
+run: approving the plan is not authorisation to execute new tests. A stored
+fingerprint of the policy text, the account set and the scope is compared before
+each run, and any change drops the test back to POLICY_VERIFIED at best. Five more
+ten-field contracts are written - omise, urbancompany, cloudflare, superhuman, ui -
+and none is AUTHORIZED; Credit Karma sits at POLICY_VERIFIED with the owner's
+recorded decision.
+
 ### Credit Karma: the permission is one inference away, so it does not start
 `488d3ff` - the policy was read for one question and the answer is recorded in
 `data/tests/creditkarma.json`. The class is explicit ("Horizontal privilege

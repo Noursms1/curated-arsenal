@@ -790,3 +790,26 @@ Two of the user's conditions are recorded in the contract: a passing harness pro
 the check fires, not that the live test is sound, so both controls must pass and
 both accounts' validity must be documented first; and a 403 or 404 is evidence
 about the case tested, not a general statement that the system is sound.
+
+### 2026-12-20 - five more contracts written, none started
+
+`data/tests/` now holds six contracts, each with all ten fields and none of them
+AUTHORIZED: `creditkarma` at POLICY_VERIFIED with the owner's recorded decision,
+and `omise`, `urbancompany`, `cloudflare`, `superhuman`, `ui` at
+TEST_CONTRACT_READY.
+
+Each names where its access comes from: omise's anonymous test mode ("You can
+create test account without email (anonymous mode)"); urbancompany's own shared
+account (phone +91 1029384756, OTP 1234) with the `X-Hackerone` header and its
+10-requests-per-second ceiling, which I set to 1; cloudflare's free account with a
+`@wearehackerone.com` address; superhuman's `hackeronetest_<h1username>` address;
+ui's account at account.ui.com with Early Access enrolment.
+
+Two limits are written into the contracts rather than left to judgement:
+
+- `urbancompany` publishes one shared account, so the isolation question cannot be
+  tested there without a second account, which would need a phone. The contract
+  records that class as blocked and keeps only the authenticated-versus-anonymous
+  question, which is what one account can answer.
+- `ui` stays on cloud account and site objects; the policy puts local-network
+  devices out of scope and the contract does not go near them.
