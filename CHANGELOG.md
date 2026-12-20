@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-20
 
+### malware closes at 5 of 6: synthetic containers, labelled as such
+`PENDING` - `scripts/mobile_control.py`, `tests/test_mobile_control.py`, `docs/TOOL-MATRIX.md`.
+`android_manifest_audit` and `ios_app_plist_audit` read a manifest inside a container, so the container
+is the fixture: a zip holding an `AndroidManifest.xml` and a zip holding `Payload/App.app/Info.plist`,
+each built twice - one with known problems, one clean. **2 findings vs 0** for both. The rows say what
+that proves: parsing a synthetic container, not analysing a real application bundle. The Android tool
+reports `debuggable` and `allowBackup` but not a dangerous permission (`READ_SMS`), recorded as a
+coverage gap. `macro_extraction_v533` stays `cannot_determine`: an OLE compound document is expensive to
+synthesise well, and a bad fixture would claim more than an honest refusal.
+
 ### malware: 3 of 6 green
 `PENDING` - `docs/TOOL-MATRIX.md`. `yara_rule_tester` matches a rule written for the control against
 the one file carrying its marker and reports nothing for the other, so a match proves the engine ran

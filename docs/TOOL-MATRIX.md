@@ -19,7 +19,7 @@ before it runs rather than finding out in production.
 | --- | --- | --- | --- | --- |
 | chain | 8 | 1 | 1 | 4 |
 | dns_recon | 8 | 6 | 6 | 6 |
-| malware | 6 | 3 | 3 | 4 |
+| malware | 6 | 5 | 5 | 6 |
 | network | 6 | 6 | 6 | 6 |
 | auth_jwt | 5 | 0 | 1 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
@@ -76,10 +76,10 @@ before it runs rather than finding out in production.
 | `http_methods_tester` | headers_cors | yes | ok, 4 finding(s), 4 with a pair | read, fixed: the TRACE body-marker defect remains open; findings now carry the method as sent and the status line | Sends each HTTP method to a URL and reports which ones are allowed. It needs network acces | **green** |
 | `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 7 with a pair | read, 2 defects left: `verify=False` (now in diagnostics); still flags the absence of the deprecated `X-XSS-Protection`. The 403/302 guard and the pair are fixed | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **green** |
 | `websecscanner` | headers_cors | none | ok, 2 finding(s), 2 with a pair | read: one pass over CORS, methods and headers; findings now carry request and status lines | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **green** |
-| `android_manifest_audit` | malware | none - needs an APK | not tested | read: a merged manifest inside a real APK is the input; a hand-built zip would prove the parser reads my zip, which is a weaker claim than it looks | **cannot_determine** |
+| `android_manifest_audit` | malware | `scripts/mobile_control.py`: a zip with a manifest declaring `debuggable`, `allowBackup` and targetSdk 21, and a clean manifest at targetSdk 34 | 2 findings vs 0 | read: **parses a synthetic container, not a real APK**. It reports debuggable and backup and does not report a dangerous permission (`READ_SMS`) - recorded as a coverage gap, not a defect | **green** |
 | `file_signature_verifier` | malware | a real PNG and PDF, a text file named `.png`, a real text file | "1 with a type that contradicts the extension", the genuine files clean | read: it only flagged a mismatch when the bytes were an executable or archive, so a text file named `.png` was reported as `unknown` with **no finding**. It now reports an extension that promises a format the bytes do not match | **green** |
-| `ios_app_plist_audit` | malware | none - needs an app bundle | not tested | read: same shape as the Android one | **cannot_determine** |
-| `macro_extraction_v533` | malware | none - needs a macro document | not tested | read: a VBA project inside an Office file is the input; building one is possible but has not been done | **cannot_determine** |
+| `ios_app_plist_audit` | malware | a zip with `Payload/App.app/Info.plist` carrying `NSAllowsArbitraryLoads` and file sharing, and a clean one | 2 findings vs 0 | read: **parses a synthetic container**. The ATS flag and the sharing flag are both caught | **green** |
+| `macro_extraction_v533` | malware | none - an OLE compound document is expensive to synthesise well | not tested | read: a bad fixture would produce a weaker claim than an honest `cannot_determine`, so it stays unproven by choice | **cannot_determine** |
 | `malware_analyzer` | malware | a file carrying a PowerShell command, an encoded blob and a URL, against a plain text file | 13/100 with 1 finding vs 0/100 with 0 findings | read: triage, not detection - it scores and extracts indicators, and the score separates the two files | **green** |
 | `yara_rule_tester_validate_rules_against` | malware | a rule written for the control, one file containing its marker and one without | 1 finding ("YARA rule arsenal_control matched hit.txt") and none for the other | read: the rule, the samples and the match are all ours, so a match proves the engine ran rather than that a rule was lucky | **green** |
 | `ipv6_http_range_scanner` | network | `::1/128` with an unprivileged listener, and the same range without one | 1 finding with the listener, 0 findings and "1 silent" without | read: it built `http://[addr]/` with no port, so the only possible control was a listener on 80, which an unprivileged process cannot bind. `--port=` now sets it | **green** |
