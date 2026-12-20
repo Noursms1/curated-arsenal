@@ -12,6 +12,8 @@ Hardening applied to every run:
     never reach a child process
   * cwd is a private sandbox directory, so a tool that writes files does not
     touch the repository
+  * the header bootstrap a child imports is written into a directory of its
+    own for that run, so no other run can replace it or catch it half-written
   * a wall-clock timeout and capped output
 
 Not provided: CPU/memory cgroups, filesystem namespaces, egress control. A
@@ -23,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -493,41 +496,57 @@ def run_tool(
     # environment so nothing from the server can leak in that way.
     command = [sys.executable, "-s", "-B", script_path] + argv
     env_extra = dict(extra_env or {})
-    env_extra.update(
-        prepare_header_bootstrap(sandbox, hackerone_handle, program_headers=program_headers)
-    )
+    # The header bootstrap gets a directory of its own for this run, inside the
+    # sandbox. Python imports sitecustomize by name from PYTHONPATH, so a single
+    # shared file was rewritten by every run in the process: a run whose child
+    # started after another program's run had rewritten it imported the other
+    # run's bootstrap and sent none of its own required headers, and a rewrite
+    # caught in progress left a half-written file the child could not import at
+    # all. A directory per run means nothing outside this run can touch the file
+    # this run's child reads. cwd stays on the sandbox, which is the directory
+    # argv paths are validated against.
+    bootstrap = tempfile.mkdtemp(prefix="bootstrap-", dir=sandbox)
     # A tool that needs somewhere for a blind finding to call back to finds the
     # host here, with no per-run setup. Empty when the deployment has none, and
     # it never reaches the network: a tool run does not wait on the callback
     # service.
     from engine import oast
 
-    env_extra.update(oast.tool_env())
-    limit = timeout or timeout_seconds()
     try:
-        completed = subprocess.run(
-            command,
-            input=stdin_data if stdin_data is not None else "",
-            capture_output=True,
-            text=True,
-            timeout=limit,
-            cwd=sandbox,
-            env=build_env(sandbox, env_extra),
-            encoding="utf-8",
-            errors="replace",
+        env_extra.update(
+            prepare_header_bootstrap(
+                bootstrap, hackerone_handle, program_headers=program_headers
+            )
         )
-    except subprocess.TimeoutExpired:
-        result.update(
-            status="timeout",
-            error_code="tool_timeout",
-            message="Tool did not finish within %d seconds." % limit,
-            timed_out=True,
-            duration_ms=int((time.monotonic() - started) * 1000),
-        )
-        return result
-    except (OSError, ValueError) as exc:
-        result.update(status="error", error_code="tool_failed", message="Tool could not be started: %s" % exc)
-        return result
+        env_extra.update(oast.tool_env())
+        limit = timeout or timeout_seconds()
+        try:
+            completed = subprocess.run(
+                command,
+                input=stdin_data if stdin_data is not None else "",
+                capture_output=True,
+                text=True,
+                timeout=limit,
+                cwd=sandbox,
+                env=build_env(sandbox, env_extra),
+                encoding="utf-8",
+                errors="replace",
+            )
+        except subprocess.TimeoutExpired:
+            result.update(
+                status="timeout",
+                error_code="tool_timeout",
+                message="Tool did not finish within %d seconds." % limit,
+                timed_out=True,
+                duration_ms=int((time.monotonic() - started) * 1000),
+            )
+            return result
+        except (OSError, ValueError) as exc:
+            result.update(status="error", error_code="tool_failed",
+                          message="Tool could not be started: %s" % exc)
+            return result
+    finally:
+        shutil.rmtree(bootstrap, ignore_errors=True)
 
     stdout, out_cut = _truncate(_redact(completed.stdout or "", script_path))
     stderr, err_cut = _truncate(_redact(completed.stderr or "", script_path))

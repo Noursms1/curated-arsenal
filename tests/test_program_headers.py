@@ -162,3 +162,110 @@ def test_install_is_idempotent():
     finally:
         for name, original in originals.items():
             setattr(connection, name, original)
+
+
+# ------------------------------------------------- the run's own bootstrap
+# sitecustomize.py is imported by name, so the file a child reads has to belong
+# to that run alone. One shared file in the sandbox meant every run rewrote it:
+# a child that started after another program's run had rewritten it imported the
+# other run's bootstrap and sent none of its own required headers, and a rewrite
+# caught in progress left a file the child could not import at all.
+
+def test_each_run_writes_its_bootstrap_into_a_directory_of_its_own(tmp_path, monkeypatch):
+    directories = []
+    environments = []
+    real_prepare = runner.prepare_header_bootstrap
+    real_run = runner.subprocess.run
+
+    def capture_prepare(directory, handle, **kwargs):
+        directories.append(directory)
+        return real_prepare(directory, handle, **kwargs)
+
+    def capture_run(command, **kwargs):
+        environments.append(kwargs["env"])
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(runner, "prepare_header_bootstrap", capture_prepare)
+    monkeypatch.setattr(runner.subprocess, "run", capture_run)
+
+    tool = _write_tool(tmp_path, "print('ok')\n")
+    for _ in range(2):
+        result = runner.run_tool(tool, [], timeout=30, hackerone_handle="nour-h1")
+        assert result["exit_code"] == 0, result["stderr"][:400]
+
+    sandbox = runner.work_dir()
+    assert len(directories) == 2
+    assert directories[0] != directories[1]
+    # Inside the sandbox, so ARSENAL_WORK_DIR still decides where runs work...
+    assert all(os.path.dirname(path) == sandbox for path in directories)
+    # ...but the sandbox itself is not on the import path, so a sitecustomize.py
+    # left there by anything else is never imported by this run's child.
+    for env, directory in zip(environments, directories):
+        assert env["PYTHONPATH"].split(os.pathsep)[0] == directory
+        assert sandbox not in env["PYTHONPATH"].split(os.pathsep)
+    assert not os.path.exists(os.path.join(sandbox, "sitecustomize.py"))
+    # The directory is this run's alone, and it does not outlive the run.
+    assert all(not os.path.exists(path) for path in directories)
+
+
+def test_a_run_that_starts_inside_another_runs_window_keeps_its_own_headers(
+        tmp_path, local_server, monkeypatch):
+    """The wrong-variant case: another program's run lands between this run's
+    bootstrap write and this run's child starting."""
+    tool = _write_tool(
+        tmp_path,
+        "import urllib.request\n"
+        "urllib.request.urlopen(%r, timeout=5).read()\n" % local_server,
+    )
+    real_run = runner.subprocess.run
+    state = {"raced": False}
+
+    def racing(command, **kwargs):
+        if not state["raced"]:
+            state["raced"] = True
+            # A handle-only run for another program, complete, before this run's
+            # child has started.
+            other = runner.run_tool(tool, [], timeout=30, hackerone_handle="nour-h1")
+            assert other["exit_code"] == 0, other["stderr"][:400]
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(runner.subprocess, "run", racing)
+    result = runner.run_tool(
+        tool,
+        [],
+        timeout=30,
+        hackerone_handle="nour-h1",
+        program_headers={"X-Bug-Bounty": "Intigriti-nour"},
+    )
+    assert result["exit_code"] == 0, result["stderr"][:400]
+    seen = _Recorder.seen[-1]
+    assert seen.get("HackerOne") == "nour-h1"
+    assert seen.get("X-Bug-Bounty") == "Intigriti-nour"
+
+
+def test_a_half_written_bootstrap_left_in_the_sandbox_is_never_imported(
+        tmp_path, local_server):
+    """The truncated-file case: a broken sitecustomize.py in the shared dir."""
+    sandbox = runner.work_dir()
+    os.makedirs(sandbox, exist_ok=True)
+    with open(os.path.join(sandbox, "sitecustomize.py"), "w", encoding="utf-8") as stream:
+        stream.write(
+            'import os\n'
+            '_headers = os.environ.get("ARSENAL_PROGRAM_HEADERS", "").strip()\n'
+            "if _head"
+        )
+    tool = _write_tool(
+        tmp_path,
+        "import urllib.request\n"
+        "urllib.request.urlopen(%r, timeout=5).read()\n" % local_server,
+    )
+    result = runner.run_tool(
+        tool,
+        [],
+        timeout=30,
+        hackerone_handle="nour-h1",
+        program_headers={"X-Bug-Bounty": "Intigriti-nour"},
+    )
+    assert result["exit_code"] == 0, result["stderr"][:400]
+    assert "Error in sitecustomize" not in result["stderr"]
+    assert _Recorder.seen[-1].get("X-Bug-Bounty") == "Intigriti-nour"
