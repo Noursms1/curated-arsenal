@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-20
 
 ### The `/.env` marker was too weak, four live false positives, and it is fixed
-`PENDING` - the exposure check counted any body containing an `=` as a dotenv
+`93b7472` - the exposure check counted any body containing an `=` as a dotenv
 file, so four single-page apps (`app.geneva-staging.com`, and `ads.`, `business.`
 and `store.snapchat.com`) came back as exposed when they were serving their app
 shell. The marker is now a line that starts `KEY=` with no markup in the body, the
