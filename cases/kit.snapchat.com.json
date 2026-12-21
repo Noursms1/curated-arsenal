@@ -1,6 +1,31 @@
 {
  "program": "snapchat",
  "questions": {
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-21T02:17:02Z",
+     "detail": "SQL injection (boolean-based) in parameter 'q' (superseded: the page ignores q: baseline, a trailing quote, ' AND 1=1 and ' AND 1=0 all return the same 27537-byte page (sha256 7b137f271824), and two identical requests are identical)",
+     "kind": "finding",
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": "cannot_prove",
+     "requests_sent": 39,
+     "superseded": "the page ignores q: baseline, a trailing quote, ' AND 1=1 and ' AND 1=0 all return the same 27537-byte page (sha256 7b137f271824), and two identical requests are identical",
+     "surface": "manufactured",
+     "target": "https://kit.snapchat.com//?q=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [],
+   "surface": "manufactured",
+   "unknown": [
+    "nothing has been tried yet"
+   ],
+   "verdict": "cannot_determine"
+  },
   "reflected_input": {
    "attempts": [
     {

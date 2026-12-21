@@ -98,6 +98,11 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 03:07 21 Dec | kit.snapchat.com, snappublisher.snapchat.com | reflected input | clean on both | snapchat's remaining hosts are the next pass |
 | 03:08 21 Dec | spectacles.com, developer.playcanvas.com | injection on a manufactured `?q=` | spectacles: clean; developer.playcanvas.com: **clean after correction, see below** | the sql_injection tool's boolean verdict on playcanvas was wrong; the manual four-probe check is the evidence |
 
+| 04:17 21 Dec | `kit.snapchat.com` was recorded **vulnerable** for SQL injection in `q` | the second false positive from the same branch in one night. The page ignores `q`: baseline, a trailing quote, `' AND 1=1` and `' AND 1=0` all return the same 27537-byte page (sha256 `7b137f271824`), and two identical requests are identical. The tool's attempt is marked superseded and a manual four-probe check answers the question: clean, manufactured surface. **Until the boolean branch is fixed, every boolean finding it produces is a lead, never a verdict** - it has now been wrong twice on pages that ignore the parameter, and both were caught by the same four-probe check. |
+
+| 04:16 21 Dec | kit.snapchat.com | injection on a manufactured `?q=` | **clean after correction, see below** | the boolean branch's verdict was wrong; the manual four-probe check is the evidence |
+| 04:16 21 Dec | snappublisher.snapchat.com | injection on a manufactured `?q=` | clean | snapchat's question set is answered on five of its hosts |
+
 ## Cycle numbers
 
 One line per cycle, as asked: questions closed, and capabilities that now have more than one

@@ -53,3 +53,5 @@
 2026-12-21T01:08:09Z target=snappublisher.snapchat.com path=/ program=snapchat questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
 2026-12-21T01:08:17Z target=spectacles.com path=/ program=snapchat questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
 2026-12-21T01:08:23Z target=developer.playcanvas.com path=// params=q program=snapchat questions=1 vulnerable=1 clean=0 cannot_determine=0 proven=1 clean_on_application=0 clean_on_manufactured=0 clean_on_unlabelled=0
+2026-12-21T02:17:02Z target=kit.snapchat.com path=/ program=snapchat questions=2 vulnerable=1 clean=1 cannot_determine=0 proven=1 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
+2026-12-21T02:17:09Z target=snappublisher.snapchat.com path=/ program=snapchat questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
