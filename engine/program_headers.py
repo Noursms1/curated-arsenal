@@ -166,20 +166,20 @@ SECRET_HEADER_RE = re.compile(r"(?i)authori[sz]ation|cookie|token|api[-_]?key|se
 
 
 def record_safe(headers: Optional[Dict[str, str]]) -> Dict[str, str]:
-    """The headers a run record may carry: values, or a name and a digest."""
-    import hashlib
+    """The headers a run record may carry: the value, or the word "present".
 
+    Not a digest. A short or guessable secret is recovered from its hash by
+    trying candidates offline, so a hash of a credential in a record is the
+    credential in a record with extra steps. If a caller ever needs to detect
+    that the value changed, that is an HMAC keyed from outside the record.
+    """
     recorded: Dict[str, str] = {}
     for name, value in (headers or {}).items():
         text = str(name or "").strip()
         if not text:
             continue
-        if SECRET_HEADER_RE.search(text):
-            recorded[text] = "sha256:" + hashlib.sha256(
-                str(value if value is not None else "").encode("utf-8")
-            ).hexdigest()[:16]
-        else:
-            recorded[text] = str(value if value is not None else "")
+        recorded[text] = "present" if SECRET_HEADER_RE.search(text) else str(
+            value if value is not None else "")
     return recorded
 
 
