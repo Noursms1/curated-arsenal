@@ -10,7 +10,7 @@ scanner. This is the grouping, what was merged, and what was left alone on purpo
 | --- | --- | --- |
 | ids in the catalogue | 150 | 150 (an id is never deleted) |
 | canonical tools | 36 | 72 |
-| retired ids kept as aliases | 21 | 77 |
+| retired ids kept as aliases | 21 | 81 |
 | open merge candidates | 93 | 0 |
 | duplicate families | 31 | 0 |
 

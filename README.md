@@ -26,7 +26,7 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   `data/scripts`, each with a review in `data/reviews` that states what it does,
   what it needs, and how it was verified
 - 13 functional groups, consolidated to one canonical tool per job: 72 canonical
-  tools and 77 retired ids kept as aliases, so an old id still resolves and a
+  tools and 81 retired ids kept as aliases, so an old id still resolves and a
   saved link still runs the tool that replaced it (`aliased_from` says so in the
   run record, and the tool page explains the swap). No merge candidates are
   left open; the eight tools that stayed canonical because they do something
