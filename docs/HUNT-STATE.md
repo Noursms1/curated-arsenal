@@ -154,14 +154,41 @@ line is.
 | `ads.snapchat.com` | `/login` | 200 | 13,094 | yes | yes | yes | API Gateway |
 | `map.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 308 | 25 | yes | no | no | API Gateway |
 | `story.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 0 | no | no | no | API Gateway |
-| `snappublisher.snapchat.com` | `/api/v1?probe=1` | 404 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1/probe` | 500 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 206 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1?probe=1` | 404 | 194 | yes | yes | yes | Google Frontend |
 | `snappublisher.snapchat.com` | `/api/v1?probe=1` | 200 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1/probe` | 500 | 206 | yes | yes | yes | Google Frontend |
 | `snappublisher.snapchat.com` | `/api/v1/probe` | 500 | 0 | yes | yes | yes | Google Frontend |
+| `blog.playcanvas.com` | `/robots.txt` | 200 | 73 | no | no | no | GitHub.com |
+| `blog.playcanvas.com` | `/api/` | 404 | 11,784 | no | no | no | GitHub.com |
+| `code.playcanvas.com` | `/robots.txt` | 403 | 243 | no | no | no | AmazonS3 |
+| `code.playcanvas.com` | `/api/` | 403 | 243 | no | no | no | AmazonS3 |
+| `developer.playcanvas.com` | `/robots.txt` | 200 | 135 | no | no | no | GitHub.com |
+| `developer.playcanvas.com` | `/api/` | 200 | 346 | no | no | no | GitHub.com |
+| `forum.playcanvas.com` | `/robots.txt` | 200 | 1,001 | yes | no | yes | nginx |
+| `forum.playcanvas.com` | `/api/` | 404 | 27,315 | yes | yes | yes | nginx |
+| `launch.playcanvas.com` | `/robots.txt` | 400 | 150 | no | yes | yes | - |
+| `launch.playcanvas.com` | `/api/` | 400 | 150 | no | yes | yes | - |
+| `login.playcanvas.com` | `/robots.txt` | 404 | 4,025 | no | yes | yes | - |
+| `login.playcanvas.com` | `/api/` | 404 | 4,025 | no | yes | yes | - |
+| `msg.playcanvas.com` | `/robots.txt` | 404 | 149 | no | yes | yes | - |
+| `msg.playcanvas.com` | `/api/` | 404 | 143 | no | yes | yes | - |
+| `playcanvas.com` | `/robots.txt` | 200 | 68 | no | yes | yes | - |
+| `playcanvas.com` | `/api/` | 404 | 1,548 | no | yes | yes | - |
+| `relay.playcanvas.com` | `/robots.txt` | 404 | 149 | no | yes | yes | - |
+| `relay.playcanvas.com` | `/api/` | 404 | 143 | no | yes | yes | - |
+| `rt.playcanvas.com` | `/robots.txt` | 404 | 149 | no | yes | yes | - |
+| `rt.playcanvas.com` | `/api/` | 404 | 143 | no | yes | yes | - |
+| `store.playcanvas.com` | `/robots.txt` | 404 | 3,930 | no | no | yes | - |
+| `store.playcanvas.com` | `/api/` | 404 | 3,930 | no | no | yes | - |
+| `blog.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 11,784 | no | no | no | GitHub.com |
+| `code.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 403 | 243 | no | no | no | AmazonS3 |
+| `developer.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 13,531 | no | no | no | GitHub.com |
+| `forum.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 27,315 | yes | yes | yes | nginx |
+| `launch.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 400 | 150 | no | yes | yes | - |
+| `login.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 4,025 | no | yes | yes | - |
+| `msg.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 161 | no | yes | yes | - |
+| `playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 1,548 | no | yes | yes | - |
+| `relay.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 161 | no | yes | yes | - |
+| `rt.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 161 | no | yes | yes | - |
+| `store.playcanvas.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 3,930 | no | no | yes | - |
 <!-- generated:end -->
 
 ### The honest state of the hunt
@@ -267,10 +294,18 @@ than resolved in our favour.
 
 ### What the surfaces are
 
-`ads-preprod`, `business-preprod` and `profile-preprod` all serve the same thing at `/`: a **Google
-Accounts sign-in page**, 930-986KB, six inline scripts with a CSP nonce, no external bundle, no
-endpoint string. That is Identity-Aware Proxy in front of the application, so every path returns the
-sign-in page whether it exists or not - which is also why the control path returned 200.
+`ads-preprod`, `business-preprod` and `profile-preprod` all answer `/` with 200 and a body in the
+930-986KB range. **What is stored is that size and a 200; nothing else.** The earlier version of this
+page said they serve a Google sign-in page with six inline scripts - that came from a probe whose
+output was never written to a case file, so it is withdrawn here rather than argued. What follows from
+the stored rows is narrower and enough: a body of that size at `/` and at a path that cannot exist is
+the shape of an identity proxy in front of an application, and either way **no bundle and no endpoint
+is reachable without credentials, so those surfaces cannot be compared and are not counted as
+compared.**
+
+**Process error, recorded.** The wildcard's ambiguity was written down after the four hosts had been
+requested, not before. From here an ambiguous asset is recorded as ambiguous first and is not touched
+until it is resolved. No further request has gone to any `*.sc-corp.net` host.
 
 **Verdict: cannot_determine, reason "behind a Google sign-in page; no account, and the program's
 policy does not describe how to get one".** Not a rejection of the surface and not a clean result. The
@@ -282,3 +317,39 @@ bundles are unreachable, so the missing-guard question cannot be asked here at a
 the policy does not provide, so the next cycle drops them and goes to `playcanvas.com` - eleven
 in-scope surfaces, a real application with public bundles, in the same program. The parked
 `snappublisher` lead stays parked on the same missing account.
+
+## Cycle 4 - 21 Dec 2026, 09:07 EET
+
+Target: `playcanvas.com`, eleven in-scope surfaces. Control path on every one, then `/robots.txt` and
+`/api/`.
+
+| dimension | before | after | moved? |
+| --- | --- | --- | --- |
+| **secrets** | none on this program | unchanged | no |
+| **impact** | nothing to assess | nothing reached the impact step | no |
+| **mirrors** | eleven surfaces known, none compared | all eleven probed with a control. **No catch-alls at all**: every control path answered 404, 400 or 403, so on this family a status code means something | yes |
+| **reverse engineering** | nothing opened | the one 200 that differed from its control was read and resolved | yes |
+
+### What the family is
+
+Three of the eleven are static hosts: `blog` and `developer` are GitHub Pages (`x-frame-options`
+absent, `access-control-allow-origin: *`), `code` is an S3 bucket answering 403 to every path
+including the control. `launch` answers 400 to every path including the control, uniformly. The
+remainder answer 404 to paths that do not exist, which is what makes them readable.
+
+**The one divergence, resolved:** `developer.playcanvas.com/api/` answers 200 where its control
+answers 404. The body is a 346-byte HTML meta refresh to `https://api.playcanvas.com/` - a redirect
+page, not an endpoint. `api.playcanvas.com` itself serves API documentation at `/` (10,668 bytes) and
+a 404 to everything else including its control. **No lead.**
+
+**The one difference left standing:** `forum.playcanvas.com` sends HSTS and the rest of the family
+does not. That is a header difference between hosts on different infrastructure - the forum is nginx,
+the rest are GitHub Pages, S3 and an application origin - and on the same reasoning as the airbnb
+asset host it is a difference with no demonstrated impact, not a finding.
+
+### Next cycle policy
+
+**One decision.** This family is documentation, a CDN and a forum; the application surfaces answered
+404 to everything probed, so there is no code path here to compare and the family is done at these
+paths. The next cycle leaves snapchat's families alone and goes to a program whose scope names a
+repository, where the missing-guard question can be asked of code rather than of a status code.

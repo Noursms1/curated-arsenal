@@ -1,8 +1,8 @@
 {
  "handle": "snapchat",
  "in_scope_urls": 30,
- "tested": 1,
- "family": "snapchat.com",
+ "tested": 11,
+ "family": "playcanvas.com",
  "families": {
   "bitmoji.com": 1,
   "bitstrips.com": 1,
@@ -164,13 +164,13 @@
   },
   {
    "url": "https://snappublisher.snapchat.com/api/v1/",
-   "method": "HEAD",
+   "method": "OPTIONS",
    "status": 500,
    "bytes": 0,
    "body_head": "",
    "sha256": "e3b0c44298fc1c14",
    "server": "Google Frontend",
-   "content_type": "text/html;charset=utf-8",
+   "content_type": "text/html",
    "headers": {
     "strict-transport-security": "max-age=31536000; includeSubDomains",
     "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
@@ -677,96 +677,6 @@
   },
   {
    "url": "https://snappublisher.snapchat.com/api/v1?probe=1",
-   "method": "HEAD",
-   "status": 404,
-   "bytes": 0,
-   "body_head": "",
-   "sha256": "e3b0c44298fc1c14",
-   "server": "Google Frontend",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=31536000; includeSubDomains",
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
-    "x-frame-options": "sameorigin",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   },
-   "shell": false
-  },
-  {
-   "url": "https://snappublisher.snapchat.com/api/v1/probe",
-   "method": "HEAD",
-   "status": 500,
-   "bytes": 0,
-   "body_head": "",
-   "sha256": "e3b0c44298fc1c14",
-   "server": "Google Frontend",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=31536000; includeSubDomains",
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
-    "x-frame-options": "sameorigin",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   },
-   "shell": false
-  },
-  {
-   "url": "https://snappublisher.snapchat.com/api/v1/",
-   "method": "GET",
-   "status": 500,
-   "bytes": 206,
-   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>500 Request failed.</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Request failed.</h1>\n</body></html>\n",
-   "sha256": "0977afa871dad01c",
-   "server": "Google Frontend",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=31536000; includeSubDomains",
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
-    "x-frame-options": "sameorigin",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   },
-   "shell": false
-  },
-  {
-   "url": "https://snappublisher.snapchat.com/api/v1/",
-   "method": "OPTIONS",
-   "status": 500,
-   "bytes": 0,
-   "body_head": "",
-   "sha256": "e3b0c44298fc1c14",
-   "server": "Google Frontend",
-   "content_type": "text/html",
-   "headers": {
-    "strict-transport-security": "max-age=31536000; includeSubDomains",
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
-    "x-frame-options": "sameorigin",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   },
-   "shell": false
-  },
-  {
-   "url": "https://snappublisher.snapchat.com/api/v1?probe=1",
-   "method": "GET",
-   "status": 404,
-   "bytes": 194,
-   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>404 Not Found</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Not Found</h1>\n</body></html>\n",
-   "sha256": "b065d034885cfc79",
-   "server": "Google Frontend",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=31536000; includeSubDomains",
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
-    "x-frame-options": "sameorigin",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   },
-   "shell": false
-  },
-  {
-   "url": "https://snappublisher.snapchat.com/api/v1?probe=1",
    "method": "OPTIONS",
    "status": 200,
    "bytes": 0,
@@ -785,24 +695,6 @@
   },
   {
    "url": "https://snappublisher.snapchat.com/api/v1/probe",
-   "method": "GET",
-   "status": 500,
-   "bytes": 206,
-   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>500 Request failed.</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Request failed.</h1>\n</body></html>\n",
-   "sha256": "0977afa871dad01c",
-   "server": "Google Frontend",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=31536000; includeSubDomains",
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
-    "x-frame-options": "sameorigin",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   },
-   "shell": false
-  },
-  {
-   "url": "https://snappublisher.snapchat.com/api/v1/probe",
    "method": "OPTIONS",
    "status": 500,
    "bytes": 0,
@@ -818,14 +710,620 @@
     "x-content-type-options": "nosniff"
    },
    "shell": false
+  },
+  {
+   "url": "https://blog.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 73,
+   "body_head": "User-agent: *\nAllow: /\n\nSitemap: https://blog.playcanvas.com/sitemap.xml\n",
+   "sha256": "65cee9111615f842",
+   "server": "GitHub.com",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://blog.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 11784,
+   "body_head": "<!doctype html><html lang=en dir=ltr class=\"plugin-native plugin-id-default\" data-has-hydrated=false><head><meta charset=UTF-8><meta name=generator content=\"Docusaurus v3.10.2\"><title data-rh=true>Page Not Found | PlayCanvas Blog</title><meta data-rh=true name=viewport content=\"width=device-width, initial-scale=1.0\"/><meta data-rh=true name=twitter:card content=summary_large_image /><meta data-rh=",
+   "sha256": "79bb1f80f06abe63",
+   "server": "GitHub.com",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://code.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 403,
+   "bytes": 243,
+   "body_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>8S34YWWNJRHDFN55</RequestId><HostId>r+9a3n9qINvudtlegtHT/Wn4arUNkPe/976Axel+9tXZyw+r5tDd20B0wZap+0eAKQagMgHkTcE=</HostId></Error>",
+   "sha256": "381973eba66a6248",
+   "server": "AmazonS3",
+   "content_type": "application/xml",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://code.playcanvas.com/api/",
+   "method": "GET",
+   "status": 403,
+   "bytes": 243,
+   "body_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>8S32B93P7F92K2YM</RequestId><HostId>onWL5mjB12GfzgbOloPK3xFpdDJY/fEYWgD/60EZfqgn4n2ncgNZ6eoLKADBFu00n6324KWYKPc=</HostId></Error>",
+   "sha256": "aa7d54354d353169",
+   "server": "AmazonS3",
+   "content_type": "application/xml",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://developer.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 135,
+   "body_head": "User-agent: *\nAllow: /\n\nSitemap: https://developer.playcanvas.com/sitemap.xml\nSitemap: https://developer.playcanvas.com/ja/sitemap.xml\n",
+   "sha256": "2ec9d87d57086d27",
+   "server": "GitHub.com",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://developer.playcanvas.com/api/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 346,
+   "body_head": "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"UTF-8\">\n    <meta http-equiv=\"refresh\" content=\"0; url=https://api.playcanvas.com/\">\n    <link rel=\"canonical\" href=\"https://api.playcanvas.com/\" />\n  </head>\n  <script>\n    window.location.href = 'https://api.playcanvas.com/' + window.location.search + window.location.hash;\n  </script>\n</html>",
+   "sha256": "a634265eab6f1052",
+   "server": "GitHub.com",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://forum.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 1001,
+   "body_head": "# See https://datatracker.ietf.org/doc/rfc9309 for documentation on how to use the robots.txt file\n# Google uses the same format as the standard above. More info at https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt\n\n#\nUser-agent: mauibot\nDisallow: /\n\n\nUser-agent: semrushbot\nDisallow: /\n\n\nUser-agent: ahrefsbot\nDisallow: /\n\n\nUser-agent: blexbot\nDisallow: /\n\n\nUser-agent: s",
+   "sha256": "dbeaac0ad06376ea",
+   "server": "nginx",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000",
+    "content-security-policy": null,
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://forum.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 27315,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found - PlayCanvas Discussion</title>\n  <meta name=\"description\" content=\"\">\n  <meta name=\"generator\" content=\"Discourse 2026.10.2 - https://github.com/discourse/discourse version fb51a71e2e1422fd0cf7e59c5cbbaf60f719e1f9\">\n<link rel=\"icon\" type=\"image/png\" href=\"https://forum-files-playcanvas-com.s3.dualstack.eu-wes",
+   "sha256": "f3ff25b098d274b8",
+   "server": "nginx",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000",
+    "content-security-policy": "upgrade-insecure-requests; base-uri 'self'; object-src 'none'; script-src 'nonce-HY0LG1W0rK8uYS8ZxnAyO5s0q' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-ancestors 'self'; manifest-src 'self'",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://launch.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 400,
+   "bytes": 150,
+   "body_head": "<html>\r\n<head><title>400 Bad Request</title></head>\r\n<body>\r\n<center><h1>400 Bad Request</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n",
+   "sha256": "487ad0d2cf075f43",
+   "server": null,
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://launch.playcanvas.com/api/",
+   "method": "GET",
+   "status": 400,
+   "bytes": 150,
+   "body_head": "<html>\r\n<head><title>400 Bad Request</title></head>\r\n<body>\r\n<center><h1>400 Bad Request</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n",
+   "sha256": "487ad0d2cf075f43",
+   "server": null,
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://login.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 404,
+   "bytes": 4025,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n    <head>\n        <title>Error | PlayCanvas\u00a0| HTML5 Game Engine</title>\n\n        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n        <link rel=\"stylesheet\" href=\"/css/style.css\" type=\"text/css\">\n\n        <!-- favicon -->\n        <link rel=\"apple-touch-icon\" sizes=\"57x57\" href=\"//playcanvas.com/static-assets/platform/favicon/orange/apple",
+   "sha256": "d1b2174040d0b301",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://*.google.com https://*.google-analytics.com https://www.gstatic.com playcanvas.com; frame-ancestors 'none'; object-src 'none'",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://login.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 4025,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n    <head>\n        <title>Error | PlayCanvas\u00a0| HTML5 Game Engine</title>\n\n        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n        <link rel=\"stylesheet\" href=\"/css/style.css\" type=\"text/css\">\n\n        <!-- favicon -->\n        <link rel=\"apple-touch-icon\" sizes=\"57x57\" href=\"//playcanvas.com/static-assets/platform/favicon/orange/apple",
+   "sha256": "d1b2174040d0b301",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://*.google.com https://*.google-analytics.com https://www.gstatic.com playcanvas.com; frame-ancestors 'none'; object-src 'none'",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://msg.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 404,
+   "bytes": 149,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /robots.txt</pre>\n</body>\n</html>\n",
+   "sha256": "76349265e5506d1e",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://msg.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 143,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /api/</pre>\n</body>\n</html>\n",
+   "sha256": "87dd66af27d74431",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 68,
+   "body_head": "User-agent: *\nAllow: /\n\nSitemap: https://playcanvas.com/sitemap.xml\n",
+   "sha256": "882f5a9739ca13f3",
+   "server": null,
+   "content_type": "text/plain; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; worker-src 'self' blob:; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 1548,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>Oops, there was a problem</title>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <style>\n    html, body {\n        margin: 0;\n        padding: 0;\n        background-color: #1d1f21;\n        color: #ffffff;\n        font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  ",
+   "sha256": "c9054c6c13727ffd",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; worker-src 'self' blob:; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://relay.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 404,
+   "bytes": 149,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /robots.txt</pre>\n</body>\n</html>\n",
+   "sha256": "76349265e5506d1e",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://relay.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 143,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /api/</pre>\n</body>\n</html>\n",
+   "sha256": "87dd66af27d74431",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://rt.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 404,
+   "bytes": 149,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /robots.txt</pre>\n</body>\n</html>\n",
+   "sha256": "76349265e5506d1e",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://rt.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 143,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /api/</pre>\n</body>\n</html>\n",
+   "sha256": "87dd66af27d74431",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://store.playcanvas.com/robots.txt",
+   "method": "GET",
+   "status": 404,
+   "bytes": 3930,
+   "body_head": "<html>\n<head>\n    <meta name='robots' content='noindex' />\n\n    <title>404</title>\n    <meta name='description' content='not found' />\n    <meta name='licenseId' content='' />\n    <meta name='author' content='' />\n    <meta name='authorUrl' content='' />\n\n\n    <meta name=\"pc-url-home\" content=\"https://playcanvas.com\" />\n    <meta name=\"pc-consent-required\" content=\"true\" />\n    <meta name=\"pc-cons",
+   "sha256": "fcefd3e2a836f357",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://store.playcanvas.com/api/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 3930,
+   "body_head": "<html>\n<head>\n    <meta name='robots' content='noindex' />\n\n    <title>404</title>\n    <meta name='description' content='not found' />\n    <meta name='licenseId' content='' />\n    <meta name='author' content='' />\n    <meta name='authorUrl' content='' />\n\n\n    <meta name=\"pc-url-home\" content=\"https://playcanvas.com\" />\n    <meta name=\"pc-consent-required\" content=\"true\" />\n    <meta name=\"pc-cons",
+   "sha256": "fcefd3e2a836f357",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://blog.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 11784,
+   "body_head": "<!doctype html><html lang=en dir=ltr class=\"plugin-native plugin-id-default\" data-has-hydrated=false><head><meta charset=UTF-8><meta name=generator content=\"Docusaurus v3.10.2\"><title data-rh=true>Page Not Found | PlayCanvas Blog</title><meta data-rh=true name=viewport content=\"width=device-width, initial-scale=1.0\"/><meta data-rh=true name=twitter:card content=summary_large_image /><meta data-rh=",
+   "sha256": "79bb1f80f06abe63",
+   "server": "GitHub.com",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://code.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 403,
+   "bytes": 243,
+   "body_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>91CPT0DGCEHJ2XGA</RequestId><HostId>WE3iCMLFVBarw//vUZFC5N/AbRkJ+l4g2oSn//rTnDgDbyQPz4HZa7JpOSu6OQVB3wVY2twqL70=</HostId></Error>",
+   "sha256": "4d8c73381544c283",
+   "server": "AmazonS3",
+   "content_type": "application/xml",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://developer.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 13531,
+   "body_head": "<!doctype html><html lang=en dir=ltr class=\"docs-wrapper plugin-docs plugin-id-default docs-version-current\" data-has-hydrated=false><head><meta charset=UTF-8><meta name=generator content=\"Docusaurus v3.10.2\"><title data-rh=true>PlayCanvas Developer Site</title><meta data-rh=true property=og:title content=\"PlayCanvas Developer Site\"/><meta data-rh=true name=viewport content=\"width=device-width, in",
+   "sha256": "34febb7ad4c0a6bc",
+   "server": "GitHub.com",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://forum.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 27315,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found - PlayCanvas Discussion</title>\n  <meta name=\"description\" content=\"\">\n  <meta name=\"generator\" content=\"Discourse 2026.10.2 - https://github.com/discourse/discourse version fb51a71e2e1422fd0cf7e59c5cbbaf60f719e1f9\">\n<link rel=\"icon\" type=\"image/png\" href=\"https://forum-files-playcanvas-com.s3.dualstack.eu-wes",
+   "sha256": "4aab4884965d74a2",
+   "server": "nginx",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000",
+    "content-security-policy": "upgrade-insecure-requests; base-uri 'self'; object-src 'none'; script-src 'nonce-8UfjkxsDQncuhV7sdM5FHjk5Z' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-ancestors 'self'; manifest-src 'self'",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://launch.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 400,
+   "bytes": 150,
+   "body_head": "<html>\r\n<head><title>400 Bad Request</title></head>\r\n<body>\r\n<center><h1>400 Bad Request</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n",
+   "sha256": "487ad0d2cf075f43",
+   "server": null,
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://login.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 4025,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n    <head>\n        <title>Error | PlayCanvas\u00a0| HTML5 Game Engine</title>\n\n        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n        <link rel=\"stylesheet\" href=\"/css/style.css\" type=\"text/css\">\n\n        <!-- favicon -->\n        <link rel=\"apple-touch-icon\" sizes=\"57x57\" href=\"//playcanvas.com/static-assets/platform/favicon/orange/apple",
+   "sha256": "d1b2174040d0b301",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' https://www.googletagmanager.com https://*.google.com https://*.google-analytics.com https://www.gstatic.com playcanvas.com; frame-ancestors 'none'; object-src 'none'",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://msg.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 161,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /arsenal-control-9f3a2b</pre>\n</body>\n</html>\n",
+   "sha256": "70f5d60ab0995941",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 1548,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>Oops, there was a problem</title>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <style>\n    html, body {\n        margin: 0;\n        padding: 0;\n        background-color: #1d1f21;\n        color: #ffffff;\n        font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  ",
+   "sha256": "c9054c6c13727ffd",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; worker-src 'self' blob:; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://relay.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 161,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /arsenal-control-9f3a2b</pre>\n</body>\n</html>\n",
+   "sha256": "70f5d60ab0995941",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://rt.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 161,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /arsenal-control-9f3a2b</pre>\n</body>\n</html>\n",
+   "sha256": "70f5d60ab0995941",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' playcanvas.com msg.playcanvas.com code.playcanvas.com relay.playcanvas.com https://js.stripe.com https://*.google.com https://*.google-analytics.com https://www.googletagmanager.com https://s3-eu-west-1.amazonaws.com; font-src https://playcanvas.com 'self' data:;",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://store.playcanvas.com/arsenal-control-9f3a2b",
+   "method": "GET",
+   "status": 404,
+   "bytes": 3930,
+   "body_head": "<html>\n<head>\n    <meta name='robots' content='noindex' />\n\n    <title>404</title>\n    <meta name='description' content='not found' />\n    <meta name='licenseId' content='' />\n    <meta name='author' content='' />\n    <meta name='authorUrl' content='' />\n\n\n    <meta name=\"pc-url-home\" content=\"https://playcanvas.com\" />\n    <meta name=\"pc-consent-required\" content=\"true\" />\n    <meta name=\"pc-cons",
+   "sha256": "fcefd3e2a836f357",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
   }
  ],
- "distinct_bodies": 9,
- "distinct_bodies_note": "computed over responses that are not the catch-all shell; 7 shell row(s) excluded",
- "divergent_in_family": true,
+ "control_path": "/arsenal-control-9f3a2b",
  "catch_all": [
   "ads.snapchat.com",
   "geofilters.snapchat.com",
   "kit.snapchat.com"
- ]
+ ],
+ "distinct_bodies": 23,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 7 shell row(s) excluded",
+ "divergent_in_family": true
 }

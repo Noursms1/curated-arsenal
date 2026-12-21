@@ -1,0 +1,18 @@
+{
+ "question": "Is there any source in snapchat's scope that serves snappublisher.snapchat.com/api/v1/?",
+ "method": "read every structured scope of the program and list source-shaped asset types",
+ "source_assets": [
+  {
+   "identifier": "Lens Studio",
+   "type": "DOWNLOADABLE_EXECUTABLES",
+   "instruction": ""
+  },
+  {
+   "identifier": "https://lensstudio.snapchat.com/api/",
+   "type": "SOURCE_CODE",
+   "instruction": ""
+  }
+ ],
+ "blackbox_run": false,
+ "answer": "Source-shaped assets exist; see identifiers - none is a repository for this host."
+}

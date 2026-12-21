@@ -19,5 +19,8 @@
   "endpoints": [],
   "sizes": [],
   "first": []
- }
+ },
+ "hand_written": true,
+ "generator": null,
+ "note": "Hand-written evidence, not a generator's output: produced by an ad-hoc probe that was not kept. It records that no <script src> was found on the three hosts; it does not record headers, bodies or inline-script counts, so those are not claimed."
 }

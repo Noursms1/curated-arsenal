@@ -1,0 +1,53 @@
+{
+ "target": "api.playcanvas.com",
+ "rows": [
+  {
+   "url": "https://api.playcanvas.com/",
+   "status": 200,
+   "bytes": 10668,
+   "ctype": "text/html; charset=utf-8",
+   "body_head": "<!DOCTYPE html>\n<html class=\"default\" lang=\"en\" data-base=\"./\">\n<head>\n    <meta charset=\"utf-8\">\n    <link rel=\"canonical\" href=\"https://api.playcanvas.com/\">\n    <meta http-equiv=\"x-ua-compatible\" c",
+   "control": false
+  },
+  {
+   "url": "https://api.playcanvas.com/v1/",
+   "status": 404,
+   "bytes": 917,
+   "ctype": "text/html; charset=utf-8",
+   "body_head": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found</title>\n  <script>\n    (function() {\n      const path = window.location.pathname;\n      const segments = path.split('/');",
+   "control": false
+  },
+  {
+   "url": "https://api.playcanvas.com/api/",
+   "status": 404,
+   "bytes": 917,
+   "ctype": "text/html; charset=utf-8",
+   "body_head": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found</title>\n  <script>\n    (function() {\n      const path = window.location.pathname;\n      const segments = path.split('/');",
+   "control": false
+  },
+  {
+   "url": "https://api.playcanvas.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 917,
+   "ctype": "text/html; charset=utf-8",
+   "body_head": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found</title>\n  <script>\n    (function() {\n      const path = window.location.pathname;\n      const segments = path.split('/');",
+   "control": true
+  },
+  {
+   "url": "https://api.playcanvas.com/user",
+   "status": 404,
+   "bytes": 917,
+   "ctype": "text/html; charset=utf-8",
+   "body_head": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found</title>\n  <script>\n    (function() {\n      const path = window.location.pathname;\n      const segments = path.split('/');",
+   "control": false
+  },
+  {
+   "url": "https://api.playcanvas.com/projects",
+   "status": 404,
+   "bytes": 917,
+   "ctype": "text/html; charset=utf-8",
+   "body_head": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title>Page Not Found</title>\n  <script>\n    (function() {\n      const path = window.location.pathname;\n      const segments = path.split('/');",
+   "control": false
+  }
+ ]
+}
