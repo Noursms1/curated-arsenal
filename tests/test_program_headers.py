@@ -104,6 +104,56 @@ def test_the_required_header_reaches_the_wire_through_requests(tmp_path, local_s
     assert _Recorder.seen[-1].get("X-Bug-Bounty") == "Intigriti-nour"
 
 
+def test_a_header_goes_only_to_a_host_in_the_runs_scope(tmp_path, local_server):
+    """The allowlist permits a discovery source; it does not identify it.
+
+    A run that reached crt.sh carried the program header with it, because the
+    patch attached it to every request the process made. The destination is now
+    part of the decision, and this is the wire proving it.
+    """
+    script = _write_tool(
+        tmp_path,
+        "import urllib.request\n"
+        "from engine import program_headers\n"
+        "program_headers.install({'X-Bug-Bounty': 'Intigriti-nour'},\n"
+        "                        scope_entries=['grab.example'])\n"
+        "urllib.request.urlopen(%r, timeout=5).read()\n" % local_server,
+    )
+    result = runner.run_tool(script, [], timeout=30)
+    assert result["exit_code"] == 0, result["stderr"][:400]
+    assert _Recorder.seen
+    assert "X-Bug-Bounty" not in _Recorder.seen[-1]
+
+
+def test_the_same_header_still_reaches_a_host_that_is_in_scope(tmp_path, local_server):
+    """The gate must not be a way to send no header anywhere."""
+    script = _write_tool(
+        tmp_path,
+        "import urllib.request\n"
+        "urllib.request.urlopen(%r, timeout=5).read()\n" % local_server,
+    )
+    result = runner.run_tool(
+        script,
+        [],
+        timeout=30,
+        program_headers={"X-Bug-Bounty": "Intigriti-nour"},
+        scope_hosts=["127.0.0.1"],
+    )
+    assert result["exit_code"] == 0, result["stderr"][:400]
+    assert _Recorder.seen[-1].get("X-Bug-Bounty") == "Intigriti-nour"
+
+
+def test_the_destination_rule_is_asked_about_the_destination():
+    assert program_headers.sends_to("grab.example", 443, ["grab.example"]) is True
+    assert program_headers.sends_to("crt.sh", 443, ["grab.example"]) is False
+    # The same rule the scope guard applies to the connection: an entry is a
+    # host, not a suffix, so a name that merely ends like one is not in scope.
+    assert program_headers.sends_to("logs.grab.example", 443, ["grab.example"]) is False
+    assert program_headers.sends_to("grab.example.evil", 443, ["grab.example"]) is False
+    # No scope in the process: the hand-run script case, which sends as before.
+    assert program_headers.sends_to("crt.sh", 443, []) is True
+
+
 def test_no_header_without_a_program_requirement(tmp_path, local_server):
     script = _write_tool(
         tmp_path,
