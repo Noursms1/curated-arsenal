@@ -1,17 +1,18 @@
 {
  "generator": "scripts/inventory_scan.py",
  "hosts_in_list": 517,
- "classified": 91,
- "requests_sent": 56,
+ "classified": 142,
+ "requests_sent": 107,
  "per_minute": 12.0,
  "implied_window_minutes": 43.1,
  "stopped": false,
  "counts": {
-  "no answer": 43,
-  "other": 20,
-  "public application": 5,
+  "login page": 1,
+  "no answer": 80,
+  "other": 21,
+  "public application": 12,
   "redirect": 1,
-  "refuses": 22
+  "refuses": 27
  },
  "rows": [
   {
@@ -1398,17 +1399,691 @@
    "classification": "public application",
    "why": "the root answered 200 with a page",
    "gate": null
+  },
+  {
+   "host": "d-hermes2.grabtaxi.com",
+   "addresses": [
+    "18.140.108.18",
+    "52.77.88.167",
+    "54.169.134.17"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "danang.csat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "danang.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dashboard.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1009)>"
+  },
+  {
+   "host": "david-ui.grab.com",
+   "addresses": [
+    "108.138.94.110",
+    "108.138.94.115",
+    "108.138.94.49",
+    "108.138.94.85"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "dax-feedback-img.grab.com",
+   "addresses": [
+    "18.238.238.115",
+    "18.238.238.35",
+    "18.238.238.43",
+    "18.238.238.98"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "dbops-apis.myteksi.net",
+   "addresses": [
+    "10.190.39.157",
+    "10.190.41.4",
+    "10.190.42.235"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "delv-webview-ui.grab.com",
+   "addresses": [
+    "3.163.158.109",
+    "3.163.158.111",
+    "3.163.158.70",
+    "3.163.158.99"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "delv-webview-ui",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "design.grab.com",
+   "addresses": [
+    "18.238.238.108",
+    "18.238.238.27",
+    "18.238.238.46",
+    "18.238.238.6"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "Grab Design \u00b7 Designing Southeast Asia&#39;s superapp",
+   "classification": "login page",
+   "why": "the root reads as a sign-in page"
+  },
+  {
+   "host": "dev.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "developer-admin.grab.com",
+   "addresses": [
+    "52.85.129.110",
+    "52.85.129.30",
+    "52.85.129.43",
+    "52.85.129.62"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "developer.grab.com",
+   "addresses": [
+    "52.85.129.112",
+    "52.85.129.29",
+    "52.85.129.45",
+    "52.85.129.84"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "Grab Developer",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "discovery-ds-public.grab.com",
+   "addresses": [
+    "18.238.217.125",
+    "18.238.217.129",
+    "18.238.217.17",
+    "18.238.217.21"
+   ],
+   "status": 404,
+   "server": "AmazonS3",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "doc.grab.com",
+   "addresses": [
+    "3.163.189.4",
+    "3.163.189.52",
+    "3.163.189.62",
+    "3.163.189.86"
+   ],
+   "status": 200,
+   "server": null,
+   "location": null,
+   "title": "Grab Rampart File Service",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "doorman.myteksi.net",
+   "addresses": [
+    "10.190.39.107",
+    "10.190.40.30",
+    "10.190.43.141"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "dozzle.bbm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "dozzle.drive1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.echo1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.echo2.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.gdcappt.qms.grab.com",
+   "addresses": [
+    "47.128.251.227"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
+   "error": "RemoteDisconnected: Remote end closed connection without response"
+  },
+  {
+   "host": "dozzle.gmc.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
+   "error": "RemoteDisconnected: Remote end closed connection without response"
+  },
+  {
+   "host": "dozzle.kmt.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "dozzle.kos.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.metabase.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
+   "error": "RemoteDisconnected: Remote end closed connection without response"
+  },
+  {
+   "host": "dozzle.proxy-uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.rabbitmq.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.seremban.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.siemreap.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.southpark.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.stm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "dozzle.superset.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.tampinesdisplay.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dozzle.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "dqp-ui.grab.com",
+   "addresses": [
+    "52.85.129.113",
+    "52.85.129.122",
+    "52.85.129.38",
+    "52.85.129.52"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "drishti.grab.com",
+   "addresses": [
+    "52.84.158.48",
+    "52.84.158.52",
+    "52.84.158.62",
+    "52.84.158.85"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "drive.kmt.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "drive.stm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "drive.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "drive1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "ece-v2.myteksi.net",
+   "addresses": [
+    "10.0.48.113"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "echo.bbm.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "echo.bbm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.fairview.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "echo.gdcappt.qms.grab.com",
+   "addresses": [
+    "47.128.251.227"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "echo.gmc.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "echo.greenfield.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.kmt.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "echo.kmt.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
   }
- ],
- "relabelled": {
-  "rule": "an identity-provider redirect is a gate, not an answer",
-  "changed": [
-   {
-    "name": "concierge-web.grab.com",
-    "was": "internal-looking and answering",
-    "now": "public application"
-   }
-  ],
-  "requests_sent": 0
- }
+ ]
 }
