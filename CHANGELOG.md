@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The counter stops being evidence, the counts come from the rows, and the header rule covers redirects
+`00a0262` - `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `tests/test_grab_inventory_reconciliation.py`, `docs/HUNTING.md`, and the removal of `cases/grab-inventory.json.tmp`.
+
+The grab inventory's request count was a counter incremented beside the rows by resumed
+runs. It cannot be reconciled with the rows and it is no longer quoted as a count: the
+field is marked `is_evidence: false`, and the numbers the file states are derived from
+the rows by a test that recomputes them and fails when they drift. The naming is fixed
+too - what the record proves is a floor on attempts, an HTTP response or a documented
+second attempt, not a count of HTTP requests, because the rows that failed either side
+of the request line do not say which side they failed on. The stale scratch file that
+still carried the old number is gone, and the only place it survives is the correction
+row.
+
+`docs/HUNTING.md` gains the rule the owner added to the scope section: the
+identification header travels only inside the program's scope. A redirect is a request
+to whatever host the Location names, so a tool that follows one carries the header
+outside the estate and reaches a host the program never offered; discovery sources are
+a named allowlist and get no program header at all. The case file now records the four
+defects that rule exposes in the inventory script - it follows redirects, it has no
+source allowlist, it records no headers, and it does not run under the runner - so the
+fixes land with the guard rather than beside it.
 ### The grab ruling recorded, the breakdown corrected from the rows, and what the redo's record must carry
 `55f7714` - `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `docs/HUNTING.md`.
 
