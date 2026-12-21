@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The detector's numbers are pinned to inputs a reader can fetch, and the two claims are narrowed to what is true
+`PENDING` - `scripts/secret_precision_report.py`, `cases/discourse-secret-precision.json`, `cases/discourse-flagged-paths.txt`, `tests/test_secret_precision.py`. A reviewer found three defects in the precision record and all three are fixed rather than explained. The 1,792 and 7,034 could not be re-derived because their inputs lived only in a scratch directory: the flagged path list is now committed and the discourse commit is recorded with a clone-and-checkout step in the generator, so the number is reproducible from the tree. The claim that the repository holds no literal provider token was false - it holds documented fakes in `data/scripts/`, `engine/controls.py` and `scripts/verify_tools.py` - and it now says what is true: no repository file holds a live credential. And the refusal histogram covered only the wider measure; the reported entries now carry their own reason breakdown, so "each refusal has a reason" is true of both numbers rather than of one.
+
+
 ### Both program questions are filed, and the record carries the ticket numbers
 `PENDING` - `cases/snapchat-program-question.json`. The owner authorized creating one support-portal account, the account was created and activated with an email from his own inbox, and both approved questions are filed verbatim as tickets 699834 and 699835 under his name. The case file records the ticket numbers, the times in both the portal's clock and this session's, the filing identity, every form choice including the ones the approved wording did not cover, and the fact that nothing was attached because the approved text is the message.
 

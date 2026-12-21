@@ -19,9 +19,10 @@ KNOWN_FALSE = [
 def _token(prefix, body):
     """A provider-shaped value assembled at run time.
 
-    The repository then holds no literal provider token: GitHub's push protection reads a
-    fixture like `sk_live_...` as a live secret and blocks the push, and the shape being
-    tested is the prefix, which survives concatenation.
+    The values here are fakes, and the repository holds other documented fakes with provider
+    shapes in `data/scripts/` and `engine/controls.py`; what no repository file holds is a live
+    credential. Assembling these at run time keeps GitHub's push protection from reading a test
+    fixture as a live secret, which is what it did on the first attempt to push this file.
     """
     return prefix + body
 

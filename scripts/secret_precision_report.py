@@ -15,9 +15,17 @@ Neither measure can say anything about recall: discourse holds no live credentia
 so there is nothing to find. The accepted provider shapes in
 `tests/test_secret_precision.py` are the only evidence on that side.
 
+Reproducing the inputs (the numbers are only re-derivable if these exist):
+
+    git clone --filter=blob:none --no-checkout https://github.com/discourse/discourse /tmp/discourse
+    git -C /tmp/discourse sparse-checkout set --no-cone "$(tr '\\n' ' ' < cases/discourse-flagged-paths.txt)"
+    git -C /tmp/discourse checkout <discourse-commit>   # recorded in the case file
+    # ledger: `python3 -m blackbox ledger list --project discourse-discourse --format json > /tmp/ledger.json`
+    # (Blackbox v0.8.6; the local ledger database is not in the tree, so this step needs a rescan)
+
 Usage:
     python3 scripts/secret_precision_report.py \\
-        --ledger /tmp/ledger.json --paths /tmp/paths.txt --repo /tmp/discourse \\
+        --ledger /tmp/ledger.json --paths cases/discourse-flagged-paths.txt --repo /tmp/discourse \\
         --out cases/discourse-secret-precision.json
 """
 from __future__ import annotations
@@ -96,9 +104,11 @@ def main():
             "accepted": len(excerpt_ok),
             "refused": len(excerpts) - len(excerpt_ok),
             "accepted_samples": excerpt_ok[:10],
+            "refusal_reasons": dict(excerpt_refused.most_common()),
         },
         "measure_file_lines": {
             "paths": len(paths),
+        "paths_file": args.paths,
             "paths_missing": missing,
             "word_match_lines": len(candidates),
             "accepted": len(file_ok),
