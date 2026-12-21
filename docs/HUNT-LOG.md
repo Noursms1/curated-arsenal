@@ -84,6 +84,10 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 06:03 21 Dec | www.mi.com, www.xiaomi.com, www.miui.com | reflected input, injection on a manufactured `?q=` | clean on all six | xiaomi is fifth in the ordering and had no host touched before this. Its policy asks for manual reproduction of anything an automated tool reports, which the loop already enforces: a tool verdict is a lead, never a verdict |
 
+| 06:38 21 Dec | portswigger | **not tested, and the reason is the policy** | its policy asks for every tool to be throttled to one request per second. The loop cannot guarantee that: several tools make their own burst of requests internally and do not honour an outside rate | a per-tool rate limit that the runner enforces is the prerequisite. Skipping is the correct action, not testing anyway |
+
+| 06:38 21 Dec | www.base.app | reflected input, injection on a manufactured `?q=` | clean on both | coinbase is seventh in the ordering. `www.coinbase.com` and `help.coinbase.com` answer 403 to a plain GET and are cannot_determine; the CIDR and the wildcards are untested |
+
 ## Other targets visited
 
 | when | target | outcome |
