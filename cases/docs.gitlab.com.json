@@ -44,6 +44,28 @@
    "surface": "application",
    "unknown": [],
    "verdict": "clean"
+  },
+  "server_side_fetch": {
+   "attempts": [
+    {
+     "angle": "point a URL parameter at an address the server was not given and read whether it fetched it",
+     "at": "2026-12-21T06:11:02Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 8,
+     "surface": null,
+     "target": "https://docs.gitlab.com/?q=arsenal",
+     "tool": "ssrf_fetch_probe"
+    }
+   ],
+   "name": "server_side_fetch",
+   "superseded": [],
+   "surface": null,
+   "unknown": [],
+   "verdict": "clean"
   }
  },
  "target": "https://docs.gitlab.com/",

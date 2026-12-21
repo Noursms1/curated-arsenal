@@ -8,8 +8,8 @@ what a capability covers; the angle list says what the rotation calls. This is t
 
 | | canonical tools |
 | --- | --- |
-| reached by an angle | 5 |
-| no angle exists for the capability | 33 |
+| reached by an angle | 6 |
+| no angle exists for the capability | 32 |
 | needs an input the loop does not have | 34 |
 | total | 72 |
 
@@ -84,7 +84,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `http_security_header_scanner` | Web | - | Web | url | no angle names it |
 | `open_redirect_advanced_30_bypass_payload` | Web | - | Web | url | reached by the angle `open_redirect` |
 | `sql_injection_error_based_time_based_boo` | Web | - | Web | url | reached by the angle `injection` |
-| `ssrf_fetch_probe` | Web | - | Web | url | no angle names it |
+| `ssrf_fetch_probe` | Web | - | Web | url | reached by the angle `server_side_fetch` |
 | `websecscanner` | Web | - | Web | url | no angle names it |
 | `wprecon` | Web | - | Web | url | no angle names it |
 | `xss_reflected` | Web | - | Web | url | reached by the angle `reflected_input` |

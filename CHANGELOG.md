@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The SSRF angle, the first of the missing ones
+`PENDING` - `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The audit's top item was built: the rotation now asks whether a URL parameter makes the server fetch an address it was not given, using `ssrf_fetch_probe` - the tool already had a benchmark true positive, so its silence on a target is measured rather than assumed. First runs: `docs.gitlab.com/?q=arsenal` and `try.discourse.org/?q=arsenal`, both **clean with the check confirmed to have run** (the attempt detail says "no finding, and the check ran", not "not tested"). The audit now reads 6 reachable, 32 with no angle, 34 needing an input the loop does not have.
+
+
 ### The full wiring audit: 5 of 72 canonical tools are reachable from the loop
 `PENDING` - `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. Generated from `data/tools.json`, the capability map and the angle list, so the number cannot drift from the files. **5 tools are reachable by an angle; 33 have no angle at all for their capability; 34 need an input the loop does not have** (a file, a repository, a bucket, an address, a credential). The document groups the gaps by cause, orders the fixes by what would change a hunt result rather than by ease - SSRF, IDOR, GraphQL, OAuth redirect and CORS first, because each takes a URL and can produce an impact - and names the tools that are green, correct and have no business in the loop: the offline calculators, the binary and mobile analysers, and the blockchain readers, which belong to the one program that has a contract in scope.
 

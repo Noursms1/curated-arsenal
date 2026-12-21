@@ -22,6 +22,7 @@ def test_the_angle_tools_are_the_only_ones_marked_reached():
     assert reached == {
         "xss_stored", "xss_reflected", "sql_injection_error_based_time_based_boo",
         "open_redirect_advanced_30_bypass_payload", "target_secret_exposure",
+        "ssrf_fetch_probe",
     }, reached
 
 
@@ -30,3 +31,19 @@ def test_a_tool_that_needs_a_file_is_not_called_reachable():
     assert rows["api_key_leak_v5"]["reached"] is False
     assert rows["api_key_leak_v5"]["shape"] == "path"
     assert "cannot hand it a path" in rows["api_key_leak_v5"]["gap"]
+
+
+def test_the_ssrf_angle_names_a_tool_that_takes_a_url_positionally():
+    """An angle is only wired if the runner can hand the tool its target."""
+    import json
+
+    import investigate
+
+    assert "server_side_fetch" in investigate.QUESTIONS
+    entry = investigate.QUESTIONS["server_side_fetch"][0]
+    assert entry["tool"] == "ssrf_fetch_probe"
+    tools = json.loads((ROOT / "data" / "tools.json").read_text())["tools"]
+    tool = [t for t in tools if t["id"] == entry["tool"]][0]
+    source = (ROOT / tool["file_path"]).read_text()
+    assert 'nargs="?"' in source or "nargs='?'" in source, (
+        "%s does not accept a bare URL, so the runner cannot pass it one" % entry["tool"])

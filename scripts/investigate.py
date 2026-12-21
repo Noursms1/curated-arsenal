@@ -42,6 +42,10 @@ QUESTIONS = {
         {"tool": "open_redirect_advanced_30_bypass_payload",
          "angle": "ask the redirect parameter for another host and read the Location"},
     ],
+    "server_side_fetch": [
+        {"tool": "ssrf_fetch_probe",
+         "angle": "point a URL parameter at an address the server was not given and read whether it fetched it"},
+    ],
 }
 
 
