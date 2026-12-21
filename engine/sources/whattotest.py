@@ -43,6 +43,18 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "can_say": "hosts under the apex that a certificate or an archive named",
         "limit": "it lists names; it does not prove any of them is alive",
     },
+    "api_surface": {
+        "ids": (("surface_map", None),),
+        "why": "a path that answers is not a path that says what it does, and the shape of the body is what a map is for",
+        "can_say": "the methods a path advertises, what GET, HEAD and OPTIONS return unauthenticated, and the shape of the body without a single value",
+        "limit": "it reads what a host answers now; a refusal at the root says nothing about what sits behind it",
+    },
+    "host_inventory": {
+        "ids": (("passive_enum", None),),
+        "why": "a wildcard is only as big as the names that resolve, and the ones that do not resolve are part of the answer",
+        "can_say": "a classification per host from certificate transparency, DNS and one root request, with the non-answering hosts named as such",
+        "limit": "one request per root and no path: a gate at the root says nothing about what sits behind it",
+    },
     "dns": {
         "ids": (("dns_records_enumerator_a_aaaa_mx_txt_ns", None),
                 ("dns_axfr_tester", "it asks the nameserver to transfer the whole zone, which a "
@@ -403,6 +415,7 @@ NOT_FOR_A_TARGET: Sequence[Dict[str, Any]] = (
 # This is the second line of defence: a tool added to one of these categories
 # tomorrow still gets an honest reason instead of the unmapped one.
 CATEGORY_FALLBACK: Dict[str, str] = {
+    "Code review": "it reads a bundle or a source tree you supply, not a host",
     "Build": "it reads an APK, an IPA or a source tree, so it needs the artefact supplied",
     "Malware": "it reads a file you supply, not a host",
     "Blockchain": "it reads a contract address, an ABI or Solidity source, not a host",
