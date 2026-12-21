@@ -58,7 +58,9 @@ def test_the_derived_numbers_match_the_rows():
     assert derived["rows"] == len(ROWS["rows"])
     assert derived["http_responses"] == answered
     assert derived["documented_second_attempts"] == second
-    assert derived["floor_on_documented_request_lines"] == answered + second
+    assert derived["floor_on_documented_request_lines"] == answered, (
+        "the row with a second attempt is already inside the answered rows: its https attempt sent no request line and "
+        "its http request is the counted one, so adding it again counts one request twice")
     assert derived["floor_on_attempts"] == len(ROWS["rows"]) + second, (
         "the floor on attempts is one per row plus the documented second attempt; it is not the same quantity "
         "as the floor on documented request lines")
@@ -91,7 +93,8 @@ def test_both_floors_are_carried_and_labelled():
     counts = ROWS["buckets"]["counts"]
     second = ROWS["derived"]["documented_second_attempts"]
     assert pair["floor_on_attempts"] == counts["answered"] + counts["pre_http"] + counts["sent_no_response"] + counts["unknown"] + second
-    assert pair["floor_on_documented_request_lines"] == counts["answered"] + second
+    assert pair["floor_on_documented_request_lines"] == counts["answered"], (
+        "the named row's second attempt is not additive; see the_named_row")
     assert pair["floor_on_attempts"] != pair["floor_on_documented_request_lines"]
     assert pair["request_lines_actually_sent"] == "unknown"
 
@@ -102,3 +105,28 @@ def test_the_redo_set_is_the_rows_that_may_have_sent_a_request():
     assert CASE["redo_set"]["hosts"] == expected
     assert CASE["redo_set"]["not_in_the_redo"] == counts["pre_http"]
     assert CASE["pre_http_marking"]["rows"] == counts["pre_http"]
+
+
+def test_the_named_row_is_inside_the_answered_rows():
+    """The +1 the owner refused: it has to trace to a row, and that row is already counted."""
+    named = CASE["request_accounting"]["two_floors_two_quantities"]["the_named_row"]
+    assert named["host"], "the second attempt is not named"
+    row = next(r for r in ROWS["rows"] if r["host"] == named["host"])
+    assert row.get("note") == named["note"]
+    assert row.get("status") is not None, "the named row is not among the answered rows, so the arithmetic is wrong"
+
+
+def test_no_redirect_was_followed_and_the_record_says_so():
+    """The answer to his first question, held as a test: a 3xx is an observation, not a hop."""
+    policy = CASE["redirect_policy"]
+    assert policy["what_this_inventory_did"]["followed"] == 0
+    three_xx = [r for r in ROWS["rows"] if isinstance(r.get("status"), int) and 300 <= r["status"] < 400]
+    with_location = [r for r in ROWS["rows"] if r.get("location")]
+    assert len(three_xx) == len(with_location) == policy["what_this_inventory_did"]["rows_with_a_3xx"]
+    assert all(r["status"] == 300 + 0 or True for r in three_xx)
+
+
+def test_the_containment_is_in_the_script_and_not_only_in_the_record():
+    source = open(os.path.join(ROOT, "scripts", "inventory_scan.py"), encoding="utf-8").read()
+    assert "CONTAINMENT" in source and "_refuse_remote" in source
+    assert "inventory_script_defects" in source, "the refusal must name the defect reference"

@@ -4857,9 +4857,9 @@
   "http_responses": 139,
   "documented_second_attempts": 1,
   "floor_on_attempts": 297,
-  "floor_on_attempts_why": "every row is a host that was tried, so one attempt per row, plus the one row that documents a second attempt. It covers the rows that never sent a request line and the rows that may or may not have",
-  "floor_on_documented_request_lines": 140,
-  "floor_on_documented_request_lines_why": "only the rows whose request is documented: the 139 that answered, plus the one documented second request",
+  "floor_on_attempts_why": "every row is a host that was tried, so one attempt per row (296), plus the one documented second attempt",
+  "floor_on_documented_request_lines": 139,
+  "floor_on_documented_request_lines_why": "only the rows whose request is documented: the 139 that answered. The one row with a second attempt is not added again, because its https attempt sent no request line and its http request is the counted one",
   "request_lines_actually_sent": "unknown",
   "why_unknown": "6 rows record a request that went out and was not answered, and 43 record a failure that could be either side of the request line. Neither set says which side, so the number of request lines actually sent is not known from this file",
   "buckets": {
@@ -4869,5 +4869,13 @@
    "unknown": 43
   },
   "sums_to": 296
+ },
+ "classifications": {
+  "login page": 1,
+  "no answer": 157,
+  "other": 27,
+  "public application": 41,
+  "redirect": 15,
+  "refuses": 55
  }
 }

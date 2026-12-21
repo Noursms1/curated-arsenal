@@ -20,6 +20,24 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import passive_enum  # noqa: E402
 
+CONTAINMENT = (
+    "contained: scripts/inventory_scan.py refuses every target that is not this machine until the shared guard lands. "
+    "The reason is recorded in cases/grab-inventory.json field inventory_script_defects: this script records no headers "
+    "built for sending, it has no named allowlist for discovery sources, and it does not run under the runner, which is "
+    "how the unidentified traffic happened. The guard provides scope, header, rate and record; this script does not "
+    "grow its own."
+)
+
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+
+
+def _refuse_remote(hosts):
+    """Refuse, before any name is resolved or any connection opened, anything that is not this machine."""
+    remote = [host for host in hosts if host not in LOCAL_HOSTS]
+    if remote:
+        raise SystemExit("%s\nrefused %d target(s) that are not this machine; the first is %s"
+                         % (CONTAINMENT, len(remote), remote[0]))
+
 
 def _write(path, rows, hosts, per_minute, sent, stopped=False, previous_sent=0):
     payload = {
@@ -92,6 +110,7 @@ def main(argv=None):
     parser.add_argument("--timeout", type=int, default=15)
     args = parser.parse_args(argv)
     hosts = [line.strip() for line in open(args.hosts) if line.strip()]
+    _refuse_remote(hosts)
     print("hosts: %d, at %.1f/min the implied window is %.1f minutes"
           % (len(hosts), args.per_minute, len(hosts) / args.per_minute))
     result = run(hosts, args.per_minute, args.start, args.count, args.out, args.timeout)

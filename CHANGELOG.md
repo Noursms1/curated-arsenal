@@ -9,6 +9,32 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The inventory is contained, the redirect claim withdrawn, and the second floor traced to a row
+`PENDING` - `scripts/inventory_scan.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `tests/test_grab_inventory_reconciliation.py`.
+
+`scripts/inventory_scan.py` now refuses every target that is not this machine, before it
+resolves a name or opens a connection, and the refusal names the recorded defect. That
+is containment rather than a workaround: the script records no headers built for
+sending, it has no named allowlist for discovery sources, and it does not run under the
+runner, and none of those is fixed here - the shared guard is where they belong.
+
+Two claims in the record were wrong and are corrected rather than edited away. The
+first: I had recorded that the root request follows redirects. It does not. The opener
+is built on a handler whose `redirect_request` returns `None`, so a 3xx raises and the
+row records the code with its Location; all fifteen 3xx rows carry a Location and none
+was followed, so no request left the estate by redirect. The second: the floor on
+documented request lines is the rows that answered, not that plus one. The row with a
+second attempt is `grabtaxi.com`, whose https attempt failed at the certificate and
+sent no request line, so its http request is the one already counted. The record now
+names that row and says why adding it again would count one request twice. The unknown
+is undecided rather than open from above, and the record says why: no redirect was
+followed, so no hop added an uncounted request line.
+
+The redirect policy the owner set is written down with the run it applies to: a 3xx is
+an observation with its Location, an in-scope destination is a new scheduled attempt
+through the same gates, an out-of-scope one is recorded and not pursued. The one
+destination outside the estate in this inventory is `jira.grab.com`, which points at
+`grabtaxi.atlassian.net` - recorded, not contacted.
 ### The counter stops being evidence, the counts come from the rows, and the header rule covers redirects
 `00a0262` - `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `tests/test_grab_inventory_reconciliation.py`, `docs/HUNTING.md`, and the removal of `cases/grab-inventory.json.tmp`.
 

@@ -213,7 +213,8 @@
   "http_responses": 139,
   "attempts_floor": 297,
   "request_lines": "unknown, see request_accounting.two_floors_two_quantities",
-  "how_counted": "from the rows, not from a counter"
+  "how_counted": "from the rows, not from a counter",
+  "documented_request_lines_floor": 139
  },
  "next_stage": "nuclei through engine.runner and the policy gate, against the hosts that answer, with a pinned template version and the safe subset named in the record",
  "compliance": {
@@ -268,27 +269,35 @@
   "why_they_are_not_marked_pre_http": "a plain urlopen timeout, an EOF while reading and a reset by peer can each happen before or after the request line, and the row does not say which. Marking them pre-HTTP would be the assumption the ruling forbids"
  },
  "request_accounting": {
-  "the_naming_fix": "the file states a floor on attempts (297) and a floor on documented request lines (140), each labelled. The number of request lines actually sent is unknown, because the rows that failed either side of the request line do not say which side they failed on",
+  "the_naming_fix": "the record states a floor on attempts (297) and a floor on documented request lines (139), each traced to rows. The number of request lines actually sent is unknown",
   "attempts_floor": 297,
   "request_lines": "unknown",
   "the_counter": "the file used to carry requests_sent as a number. It is now marked is_evidence: false in cases/grab-inventory-rows.json, because a counter kept beside a list cannot be reconciled with it after the list is rewritten, and it is not quoted as a count anywhere",
   "why_the_counter_disagreed": "it is cumulative across resumed runs and was written by the generator that appends rows, while the rows were later rewritten by the re-labelling path. Two writers, one file",
   "what_the_redo_must_carry": [
-   "one record per request: timestamp with the offset, host, URL, method, the header names and values actually sent, the status or the transport error, and the elapsed time",
+   "one record per request: timestamp with the offset, host, URL, method, the headers built for sending (names and values), the status or the transport error, and the elapsed time",
    "a request count per host derived from those records rather than incremented beside them",
-   "the redirect chain as separate records, so a redirect is a request with its own row",
+   "the 3xx status and the Location as an observation, with the redirect never followed",
    "the retry structure: a retry is a record with the reason it happened"
   ],
   "two_floors_two_quantities": {
    "floor_on_attempts": 297,
-   "floor_on_attempts_means": "one attempt per row, 296 rows, plus the one documented second attempt. Every row is a host that was tried, including the 108 that never sent a request line and the 49 that may or may not have",
-   "floor_on_documented_request_lines": 140,
-   "floor_on_documented_request_lines_means": "only the requests the file documents: the 139 answered rows plus the one documented second request",
+   "floor_on_attempts_means": "one attempt per row (296 rows, every one a host that was tried) plus the one row that documents a second attempt",
+   "floor_on_documented_request_lines": 139,
+   "floor_on_documented_request_lines_means": "the 139 rows that answered. The row with a second attempt is grabtaxi.com: its https attempt failed at the certificate and sent no request line, and its http request is the one that produced the 301 recorded on that row, so it is already inside the 139. Adding it again would count one request twice",
+   "the_named_row": {
+    "host": "grabtaxi.com",
+    "note": "https failed at the certificate, so the root was asked once over http",
+    "status": 301,
+    "class": "redirect",
+    "why_it_is_not_additive": "the https attempt it replaced sent no request line, so the row cost exactly one"
+   },
    "request_lines_actually_sent": "unknown",
    "why_unknown": "6 rows record a request that went out and was not answered, and 43 record a failure that could be either side of the request line. Neither set says which side, so the number of request lines actually sent is not known from this file",
-   "which_is_which": "the two are not the same quantity and neither replaces the other: 297 is what we tried to reach, 140 is what we can prove was asked"
+   "which_is_which": "297 is what we tried to reach, 139 is what we can prove was asked. The earlier 140 double counted the named row"
   },
-  "documented_request_lines_floor": 140
+  "documented_request_lines_floor": 139,
+  "why_unknown": "6 rows record a request that went out and was not answered, and 43 record a failure that could be either side of the request line. Neither says which side. It is undecided rather than open from above: no redirect was followed anywhere in this inventory, so no redirect added an uncounted request line. If a redirect had been followed, every hop would have been an extra request line nobody counted, and the number would be open from above"
  },
  "rate": {
   "ceiling": "12 requests a minute is the pacing the run was given, which makes it a ceiling and not a rate",
@@ -344,7 +353,8 @@
     "defect": "the root request follows redirects",
     "evidence": "passive_enum.root_request uses urllib's default opener, which follows a 3xx to whatever host the Location names",
     "why_it_matters": "once the header exists, a redirect to a host outside the program's scope would carry the header to that host and reach it, which is exactly what the rule forbids",
-    "fix": "a no-redirect opener that records the Location as data and sends nothing further to it"
+    "fix": "not needed: the behaviour the rule wants is already what the code does",
+    "state": "withdrawn: see corrected - the request does not follow redirects"
    },
    {
     "defect": "there is no allowlist for the source services",
@@ -365,6 +375,52 @@
     "fix": "run under the guard the other agent is landing, and take the scope, the header and the rate from it"
    }
   ],
-  "state": "recorded, not fixed: the fixes belong with the guard that lands, and nothing here is changed while the stop stands"
- }
+  "state": "recorded, not fixed: the fixes belong with the guard that lands, and nothing here is changed while the stop stands",
+  "corrected": {
+   "at": "2026-12-21T20:11 EET",
+   "what_was_wrong": "I recorded that the root request follows redirects. It does not: the opener is built on a handler whose redirect_request returns None, so a 3xx raises and is recorded as a status with its Location. I read _OPENER.open and assumed urllib's default behaviour instead of reading what _OPENER was built from",
+   "what_stands": "the other three defects stand: no named allowlist for discovery sources, no record of the headers built for sending, and no start path under the runner",
+   "the_lesson": "describing a mechanism instead of reading it is the same failure as the counter: the record has to come from the artefact"
+  }
+ },
+ "redirect_policy": {
+  "recorded_at": "2026-12-21T20:12 EET",
+  "rule": [
+   "the inventory does not follow a redirect automatically",
+   "it records the 3xx status and the Location as an observation",
+   "if the destination is inside the program's scope, that is a new attempt, scheduled, through the same gates",
+   "if the destination is outside, it is recorded as an observation and not pursued",
+   "the value of the classification is knowing the destination, not hitting it"
+  ],
+  "what_this_inventory_did": {
+   "followed": 0,
+   "evidence": "data/scripts/passive_enum.py lines 44-49 install a handler whose redirect_request returns None, so urllib raises on a 3xx and the row records the code and headers",
+   "rows_with_a_3xx": 15,
+   "rows_with_a_location": 15
+  },
+  "the_one_destination_outside_the_estate": {
+   "host": "jira.grab.com",
+   "location": "https://grabtaxi.atlassian.net:443/jira/",
+   "why_outside": "atlassian.net is not one of the program's wildcards; the host name is grab's, the domain is not",
+   "contacted": false
+  }
+ },
+ "containment": {
+  "recorded_at": "2026-12-21T20:12 EET",
+  "state": "the script is frozen rather than worked around: until the guard lands it refuses every target that is not this machine, before any name is resolved and any connection opened",
+  "in_the_script": "scripts/inventory_scan.py, CONTAINMENT and _refuse_remote()",
+  "defect_reference": "cases/grab-inventory.json field inventory_script_defects",
+  "why": "recording a defect is not enough while the script still runs at a keystroke; containment is not an alternate path, and no header logic is built outside the guard"
+ },
+ "exit_boundaries": {
+  "rule": "four exits, and a target that matches none of them is refused",
+  "exits": [
+   "estate hosts: through the guard, with scope, identification header and rate",
+   "discovery sources: named by name in the script, contacted with no program header",
+   "this machine: for testing the mechanism",
+   "everything else: refused"
+  ],
+  "state": "the estate exit and the discovery-source exit are what the guard provides; until it lands only the local exit is open"
+ },
+ "field_name_note": "the field is 'headers built for sending', not 'headers sent'. The mechanism is verified against a local server, but nobody has seen those headers on the wire at a real target, and the name has to stay honest about the difference"
 }
