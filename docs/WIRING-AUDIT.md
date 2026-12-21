@@ -92,7 +92,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 
 ## The gaps, by cause
 
-**No angle exists for the capability (33 tools).** The rotation asks four questions about a web
+**No angle exists for the capability (32 tools).** The rotation asks four questions about a web
 page and one about secrets. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 
@@ -101,9 +101,7 @@ address, a credential or a token. The loop hands a tool a URL; these need someth
 Some of that is closable (a source pass over the four programs whose scope names a repo), some is
 not (a credential the user has not granted, a mobile binary we do not have).
 
-**Reached by an angle (5).** `xss_stored`, `xss_reflected`,
-`sql_injection_error_based_time_based_boo`, `open_redirect_advanced_30_bypass_payload`,
-`target_secret_exposure`.
+**Reached by an angle (6).** `target_secret_exposure`, `open_redirect_advanced_30_bypass_payload`, `sql_injection_error_based_time_based_boo`, `ssrf_fetch_probe`, `xss_reflected`, `xss_stored`.
 
 ## The order the fixes should be done in
 

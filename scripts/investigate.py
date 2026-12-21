@@ -115,7 +115,10 @@ def _runner(target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", required=True)
-    parser.add_argument("--question", required=True, choices=sorted(QUESTIONS))
+    parser.add_argument("--question", default="all",
+                        choices=sorted(QUESTIONS) + ["all"],
+                        help="which question to ask; 'all' (the default) rotates through every "
+                             "angle in the table, so an angle is not merely callable by name")
     parser.add_argument("--program", default=None)
     parser.add_argument("--case", default=None)
     parser.add_argument("--max-attempts", type=int, default=None)
@@ -141,15 +144,28 @@ def main():
         report["case"] = case.path
         print(json.dumps(report, indent=2))
         return 0
-    report = investigation.investigate(
-        target=args.target,
-        question=args.question,
-        angles=QUESTIONS[args.question],
-        case=case,
-        run_one=_runner(args.target),
-        max_attempts=args.max_attempts,
-        surface=args.surface,
-    )
+    if args.question == "all":
+        # Every question, in table order, against the same case file: the rotation is this loop,
+        # not a person typing a name.
+        reports = []
+        for name in QUESTIONS:
+            reports.append(investigation.investigate(
+                target=args.target, question=name, angles=QUESTIONS[name], case=case,
+                run_one=_runner(args.target), max_attempts=args.max_attempts,
+                surface=args.surface))
+        report = {"target": args.target, "questions": reports,
+                  "rotation": [r["question"] if "question" in r else n
+                               for r, n in zip(reports, QUESTIONS)]}
+    else:
+        report = investigation.investigate(
+            target=args.target,
+            question=args.question,
+            angles=QUESTIONS[args.question],
+            case=case,
+            run_one=_runner(args.target),
+            max_attempts=args.max_attempts,
+            surface=args.surface,
+        )
     report["case"] = case.path
     trace = os.environ.get("ARSENAL_TRACE") or os.path.join(
         os.path.dirname(os.path.abspath(case.path)), "runs.txt")

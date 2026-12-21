@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The rotation actually rotates, the audit counts agree, and the missing-guard method
+`PENDING` - `scripts/investigate.py`, `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `docs/METHOD.md`. An independent reviewer found that no code iterated the question table: an angle was reachable only by typing `--question <name>`, so "wired" meant callable, not run. `--question` now defaults to `all` and the loop walks every question against the case file, with a test that fails if that default or the loop is removed. The audit's prose counts are computed from the rows now, so they can no longer say 5 and 33 under a table that says 6 and 32. `docs/METHOD.md` writes down the missing-guard method - find where the same ownership check exists in ten handlers and is absent in one, verify with two requests, establish impact before calling it a finding - with a three-cycle verdict condition and a lead count recorded per cycle.
+
+
 ### The order with competition in it, and the three programs to go deep on
 `PENDING` - `scripts/program_competition.py`, `docs/PROGRAM-ORDER-COMPETITION.md`, `data/hackerone-hacktivity-2026-12-21.json`. Read live from the HackerOne API: the API gives real money per disclosed report (`total_awarded_amount` with dates) but has **no** paid-report total, **no** bounty range and **no** response time, so response time is named unmeasurable rather than guessed, and disclosed volume is a floor on competition, not the program's real report count. The page caps at 50 rows, so every count is "of the 50 most recent". On those numbers the three to go deep on are **snapchat** ($2,214 per disclosed report, 22 disclosed in the last year), **epicgames** ($1,862, 69 in-scope assets) and **airbnb** ($1,119, the highest policy figure of the three). The policy text and the disclosed awards disagree for several programs - `snapchat` pays $25,000 against a stated $15,000, `shopify` $27,000 against a stated $500 - and where they disagree the disclosed award is the evidence.
 

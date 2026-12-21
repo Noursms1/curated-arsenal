@@ -164,18 +164,16 @@ def markdown(rows: list) -> str:
 ORDER = """
 ## The gaps, by cause
 
-**No angle exists for the capability (33 tools).** The rotation asks four questions about a web
+**No angle exists for the capability ({no_angle} tools).** The rotation asks four questions about a web
 page and one about secrets. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 
-**The tool needs an input the loop does not have (34 tools).** A file, a repository, a bucket, an
+**The tool needs an input the loop does not have ({needs_input} tools).** A file, a repository, a bucket, an
 address, a credential or a token. The loop hands a tool a URL; these need something a URL is not.
 Some of that is closable (a source pass over the four programs whose scope names a repo), some is
 not (a credential the user has not granted, a mobile binary we do not have).
 
-**Reached by an angle (5).** `xss_stored`, `xss_reflected`,
-`sql_injection_error_based_time_based_boo`, `open_redirect_advanced_30_bypass_payload`,
-`target_secret_exposure`.
+**Reached by an angle ({reached}).** {reached_list}.
 
 ## The order the fixes should be done in
 
@@ -228,7 +226,14 @@ def main() -> int:
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     rows = audit()
-    text = markdown(rows) + ORDER
+    reached = sum(1 for r in rows if r["reached"])
+    # Counted from the row's own verdict, not from the input shape: a row says either
+    # "no angle names it" or "no angle, and the loop cannot hand it a <input>".
+    no_angle = sum(1 for r in rows if not r["reached"] and r["gap"].startswith("no angle names it"))
+    needs_input = sum(1 for r in rows if not r["reached"] and "cannot hand it" in r["gap"])
+    reached_list = ", ".join("`%s`" % r["tool"] for r in rows if r["reached"])
+    text = markdown(rows) + ORDER.format(reached=reached, no_angle=no_angle,
+                                         needs_input=needs_input, reached_list=reached_list)
     print(text)
     if args.write:
         open(REPORT, "w", encoding="utf-8").write(text)

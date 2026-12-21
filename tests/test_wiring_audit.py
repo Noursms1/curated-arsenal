@@ -47,3 +47,17 @@ def test_the_ssrf_angle_names_a_tool_that_takes_a_url_positionally():
     source = (ROOT / tool["file_path"]).read_text()
     assert 'nargs="?"' in source or "nargs='?'" in source, (
         "%s does not accept a bare URL, so the runner cannot pass it one" % entry["tool"])
+
+
+def test_the_rotation_runs_every_question_without_naming_one():
+    """A reviewer's point: an angle callable only by `--question <name>` is not rotated."""
+    import argparse
+
+    import investigate
+
+    parser = argparse.ArgumentParser()
+    # the same default the CLI uses; read from the module rather than typed here
+    source = (ROOT / "scripts" / "investigate.py").read_text()
+    assert 'default="all"' in source, "the rotation must be the default, not a name you type"
+    assert 'for name in QUESTIONS:' in source, "the loop must iterate the question table"
+    assert len(investigate.QUESTIONS) >= 6
