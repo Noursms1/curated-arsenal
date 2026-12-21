@@ -9,6 +9,33 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The ineligible list is checked line by line, and the qms requirement says which shape wins
+`0bf28eb` - `engine/policy_out_of_scope.py`, `config/program_profiles.json`, `tests/test_policy_out_of_scope.py`, `tests/test_grab_host_matching.py`, `tests/test_grab_profile.py`.
+
+The ineligible list was transcribed by reading the same section it was meant to guard, so a
+line neither reading understood could go missing in both. `engine/policy_out_of_scope.py` now
+reads the policy's Out-of-Scope section and accounts for every non-empty line as a heading, a
+framing sentence, the panel's closing text, a class, a continuation, or content past the
+policy's own end marker. A line that fits none of those is a problem and the build fails.
+
+Three things follow from that. Each entry now carries `applies_to` from the section it sits
+under - web, android or ios - because an Android-only exclusion is not a filter on a web tool,
+and the written rule is that a parent passes its section to its children through the path
+rather than through the parent row. The check runs both ways: a class the snapshot excludes
+and the profile lacks fails, an entry the snapshot does not have as a class fails, and a row
+marked as anything other than transcribed from the snapshot fails by name. And `complete_means`
+names the snapshot read date it is complete for, with `stale` guarding the difference.
+
+The list itself went from 63 rows to the 49 class lines the section actually holds. The 14 that
+left were ten lines past the end marker (the file's own notes, their wrapped continuations) and
+four lines of the panel's closing text. None was an exclusion.
+
+The qms requirement used to read "the exception beats the wildcard" without saying which shape
+of exclusion does the beating. `tests/test_grab_host_matching.py` states it against the matcher
+as it is: a wildcard exclusion beats the wildcard, an exact exclusion covers only the literal
+host, and a bare label is a host rather than a namespace. No committed Grab evidence lists a qms
+exclusion, so that test says what our matcher does, not what Grab's scope is.
+
 ### The ineligible filter is the whole out-of-scope section, not a sample
 `bf93fa9` - `config/program_profiles.json`, `tests/test_grab_profile.py`.
 
