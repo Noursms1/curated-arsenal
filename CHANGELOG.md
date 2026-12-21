@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The airbnb family walked in full, and a test for the 403 fix
+`PENDING` - `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`, `cases/airbnb-mirrors.json`. All nine in-scope surfaces of airbnb's `airbnb.com` family were probed at `/`: four page surfaces answer 200 with HSTS, CSP and X-Frame-Options, two answer 404 without CSP, one asset host answers 403 from an S3 origin with `access-control-allow-origin: *`, and two names do not resolve. The report states what the artefact supports and marks every judgement as a judgement - none of those differences is a finding. The two non-resolving names were checked by DNS: no address record and no CNAME, so there is no takeover candidate. `tests/test_mirror_scan.py` now runs a local server that answers 403 and asserts it produces a status row rather than an error row, so reverting that fix fails a test; it also pins the family grouping.
+
+
 ### The hunt state corrected, and families grouped before any request
 `PENDING` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`. The first state report claimed 18 mirrors probed with 14 answered and zero divergences inside a family. The files hold 11 status rows and 7 error rows, and the divergence headline was vacuous because nothing grouped assets into families. Both are recorded as corrections on the page rather than edited away. `mirror_scan.py` now groups assets by registrable domain before any request, takes `--family`, records an HTTP error status as a status (a 403 is an answer, not a failure), and records four security headers per response. First within-family run: airbnb's `airbnb.com` family holds nine in-scope surfaces; `www`, `next` and `api` at `/` give 200/200/404 with aligned headers, and the one difference - no CSP on the API root - is marked as interpretation, not measurement. Return conditions are now stated for snapchat as well as epicgames.
 

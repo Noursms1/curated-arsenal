@@ -50,8 +50,8 @@ would be the same error as counting matches as findings.
 ### The within-family run, after the grouping step
 
 `scripts/mirror_scan.py` now groups assets by registrable domain before any request
-(`families()`), and `--family` restricts a run to one group. Airbnb's `airbnb.com` family holds every in-scope surface under that
-domain; these were probed at `/`:
+(`families()`), and `--family` restricts a run to one group. Airbnb's `airbnb.com` family holds the surfaces the scope lists under that
+domain. All of them were probed at `/`:
 
 | surface | status | bytes | hsts | csp | x-frame-options |
 | --- | --- | --- | --- | --- | --- |
@@ -66,9 +66,10 @@ what it does not measure is whether the same request is handled by the same code
 
 ### Next cycle policy
 
-**One decision, not a list.** Next cycle compares inside families only, and the only family it
-compares is airbnb's `www` / `next` / `m`: same path, same headers, same body hash, on each of the
-three, at one path that exists on all three. The other two programs are dropped from the mirror
+**One decision, not a list.** Next cycle compares inside families only. Airbnb's `airbnb.com` family
+is now fully walked at `/` and produced no divergence that is not explained by the surface being a
+different surface, so the next pass compares it on a path that exists on more than one of its
+surfaces - the same request, not the same home page. The other two programs are dropped from the mirror
 half this cycle, because their first six assets are different applications and probing more of them
 the same way would produce more numbers of the same kind. Epicgames comes back only when its
 families are named from the asset list - `unrealengine.com` subdomains are one application family,
