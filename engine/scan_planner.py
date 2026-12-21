@@ -31,6 +31,10 @@ ARTEFACT_SUFFIXES = (
 )
 PATH_PREFIXES = ("/", "./", "../", "~/", ".\\", "..\\")
 
+# A path that is itself the binary a native reader wants, rather than an archive
+# holding one.
+BINARY_SUFFIXES = (".so", ".elf", ".dylib", ".macho", ".dll", ".exe")
+
 # The asset types HackerOne lets a program list that a hostname scan cannot
 # reach, and the tool that speaks to each one.
 SOURCE_ASSET_KEYS = frozenset({"sourcecode"})
@@ -305,6 +309,13 @@ def suggest_tools(
                 continue
             if (tool.get("category") or "").lower() not in wanted:
                 continue
+            # A native binary reader takes a binary, and an APK or an IPA is a zip.
+            # Offering it for the archive is an offer the tool will refuse, so it
+            # is offered only for a path that is itself the binary.
+            if kind == "file" and (tool.get("function_group") or "") == "binary_analysis":
+                name = target.lower().rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+                if not (name.endswith(BINARY_SUFFIXES) or "." not in name):
+                    continue
             base = re.split(r"[_ ]", (tool.get("id") or "").lower())[0]
             if base in seen_bases:
                 continue

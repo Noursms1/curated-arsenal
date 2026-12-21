@@ -53,7 +53,9 @@ estate was not, and the estate is the unit the target measures.
 ## 5. Stages
 
 Scope from the program to inventory to bundles to maps to hypotheses to any request
-that could change state. Each stage is gated on the previous stage's numbers being
+that could change state. The reverse-engineering skills in `skills/re/` are loaded
+rather than remembered: each names its tool, its command and the proving step that
+has to pass before what it produced is a finding. Each stage is gated on the previous stage's numbers being
 checkable by something other than our own reading: a control, a canary, a test that
 fails when the check is removed.
 

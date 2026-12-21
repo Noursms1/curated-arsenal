@@ -582,6 +582,87 @@
       "version_order": 0
     },
     {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T16:40:00.000000",
+      "deprecated": false,
+      "description": "Reads an Android native binary's surface without running it: exported symbols with the JNI entry points named separately, imported functions with the dangerous ones called out, strings with their section and offset, and the hardening flags. Limits, declared: zero network requests and one local file; a binary with no symbol table is reported as unrecovered rather than as having no exports; nothing is executed and no runtime is provisioned.",
+      "file_path": "data/scripts/elf_surface.py",
+      "function_group": "binary_analysis",
+      "id": "elf_surface",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 7,
+        "Ease of Use": 8,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "name": "ELF Surface",
+      "replaced_by": null,
+      "review_path": "data/reviews/elf_surface.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "elf",
+        "zero-network"
+      ],
+      "usage": "python elf_surface.py --binary lib/arm64-v8a/libnative.so [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_elf_surface.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: these tools read a file whose contents were written to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T16:40:00.000000",
+      "deprecated": false,
+      "description": "Reads an iOS binary's surface without a device: Objective-C classes and selectors, linked dylibs, exported symbols, strings with their section and offset, code signature and PIE. Limits, declared: zero network requests and one thin local file; a fat binary is refused rather than read from its first slice; a file truncated inside its load commands is refused rather than partly parsed.",
+      "file_path": "data/scripts/macho_surface.py",
+      "function_group": "binary_analysis",
+      "id": "macho_surface",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 6,
+        "Ease of Use": 8,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "name": "Mach-O Surface",
+      "replaced_by": null,
+      "review_path": "data/reviews/macho_surface.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "mach-o",
+        "ios",
+        "zero-network"
+      ],
+      "usage": "python macho_surface.py --binary Payload/App.app/App [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_macho_surface.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: these tools read a file whose contents were written to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
       "author": "NSMSO",
       "category": "Build",
       "confidence_score": 95,
@@ -694,6 +775,124 @@
         "checked": "2026-12-17",
         "evidence": "ran against a synthetic source tree and printed the findings report",
         "method": "scripts/verify_tools.py against a local target",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Recon",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T16:40:00.000000",
+      "deprecated": false,
+      "description": "Recovers the endpoints a compiled JavaScript bundle reaches, with the reference chain from module entry to each call site and the byte offset of every literal. Limits, declared: zero network requests and it reads one local file; a literal whose enclosing function no reference path reaches is reported as unreachable, never as an endpoint; a bundle that builds its strings in a string table is reported as incomplete rather than complete.",
+      "file_path": "data/scripts/bundle_extract.py",
+      "function_group": "bundle_analysis",
+      "id": "bundle_extract",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 6,
+        "Ease of Use": 7,
+        "Speed": 8,
+        "Stealth": 10
+      },
+      "name": "Bundle Extract",
+      "replaced_by": null,
+      "review_path": "data/reviews/bundle_extract.md",
+      "tags": [
+        "Recon",
+        "Python",
+        "reverse-engineering",
+        "zero-network"
+      ],
+      "usage": "python bundle_extract.py --bundle app.js [--diff older.js] [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_bundle_extract.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: these tools read a file whose contents were written to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Recon",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T16:40:00.000000",
+      "deprecated": false,
+      "description": "Recovers a bundle's original sources from the source map it ships, after proving the map against itself: the mappings are decoded and re-encoded byte for byte, every mapping must land inside the source it names, and each written file is hashed against the map's own content. Limits, declared: zero network requests, version 3 maps only, and no sourcesContent means sources_absent rather than a fetch.",
+      "file_path": "data/scripts/sourcemap_recover.py",
+      "function_group": "bundle_analysis",
+      "id": "sourcemap_recover",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 6,
+        "Ease of Use": 8,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "name": "Source Map Recover",
+      "replaced_by": null,
+      "review_path": "data/reviews/sourcemap_recover.md",
+      "tags": [
+        "Recon",
+        "Python",
+        "reverse-engineering",
+        "zero-network"
+      ],
+      "usage": "python sourcemap_recover.py --bundle app.min.js [--map app.min.js.map] [--out DIR] [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_sourcemap_recover.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: these tools read a file whose contents were written to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Recon",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T16:40:00.000000",
+      "deprecated": false,
+      "description": "Recovers an obfuscated bundle's string table, the decoder that indexes it and the rotation applied at load time, then resolves every constant-indexed call site to the string the runtime would get and marks each entry reachable, unreachable or unreferenced. Limits, declared: zero network requests; a rotation the source does not state is refused rather than read as zero; non-text entries are reported, never dropped.",
+      "file_path": "data/scripts/string_table_decode.py",
+      "function_group": "bundle_analysis",
+      "id": "string_table_decode",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 6,
+        "Ease of Use": 6,
+        "Speed": 8,
+        "Stealth": 10
+      },
+      "name": "String Table Decode",
+      "replaced_by": null,
+      "review_path": "data/reviews/string_table_decode.md",
+      "tags": [
+        "Recon",
+        "Python",
+        "reverse-engineering",
+        "obfuscation",
+        "zero-network"
+      ],
+      "usage": "python string_table_decode.py --bundle obf.js [--rotation N] [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_string_table_decode.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: these tools read a file whose contents were written to be checked",
         "status": "works"
       },
       "version": "1.0.0"
@@ -5550,35 +5749,35 @@
       "version_order": 0
     },
     {
-      "id": "cors_misconfig_probe",
-      "name": "Cors Misconfig Probe",
+      "author": "NSMSO",
       "category": "General",
+      "confidence_score": 90,
+      "created_at": "2026-10-24",
+      "deprecated": false,
       "description": "Asks whether a response hands an arbitrary origin access it should not have. One request per probe origin and one for a control origin the server should not trust; a finding needs a difference the control did not produce, and carries both exchanges as its proof pair.",
-      "language": "Python",
+      "family": null,
       "file_path": "data/scripts/cors_misconfig_probe.py",
+      "function_group": "web_scanning",
+      "id": "cors_misconfig_probe",
+      "is_manual": false,
+      "language": "Python",
+      "merge_status": "canonical",
+      "name": "Cors Misconfig Probe",
+      "replaced_by": null,
       "review_path": "data/reviews/cors_misconfig_probe.md",
-      "usage": "python cors_misconfig_probe.py [args]",
       "tags": [
         "Auto-Added",
         "Python"
       ],
-      "author": "NSMSO",
-      "confidence_score": 90,
-      "created_at": "2026-10-24",
-      "family": null,
-      "version_order": 0,
-      "is_manual": false,
-      "version": "1.0.0",
-      "function_group": "web_scanning",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "canonical",
+      "usage": "python cors_misconfig_probe.py [args]",
       "verification": {
         "checked": "2026-12-19",
         "evidence": "could not reach arsenal-probe.example",
         "method": "scripts/verify_tools.py against a local target",
         "status": "needs_network"
-      }
+      },
+      "version": "1.0.0",
+      "version_order": 0
     },
     {
       "author": "NSMSO",

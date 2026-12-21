@@ -260,16 +260,28 @@ engine/plans.py        the plans a caller may be on (config/plans.json)
 data/scripts/          the tools (_contract.py is a shared module, not a tool)
 data/reviews/          their reviews
 data/engagements/      one committed scope file per program (empty by default)
+skills/re/             the reverse-engineering layer: one capability per directory
+engine/skills.py       loads those skills and checks them against the registry and the tests
 tests/                 contract, scope, security, registry, smoke tests
 docs/                  API.md, INTIGRITI.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.md
 ```
+
+### The skill layer in `skills/re`
+
+A skill is not a document about a capability. It is a binding between one
+capability, one registered tool, one exact command and one test that fails when
+the tool's claim stops being true, and `engine/skills.py` refuses a skill whose
+tool, command, proving test or documented refusal classes have drifted. Read
+`docs/REVERSE-ENGINEERING.md` for the order and why it is that order, and
+`/api/skills` for the layer as the app serves it.
 
 ### Shared modules in `data/scripts`
 
 A file in `data/scripts` whose name starts with an underscore is a module the
 tools import, not a tool: it has no entry point, the registry does not expect an
 entry for it, and the catalogue, registry and smoke tests skip it. `_contract.py`
-is the only one today. It holds the report shape every tool builds - a title, a
+and `_jsref.py` (the bundle reader the reverse-engineering tools share) are the two
+today. It holds the report shape every tool builds - a title, a
 severity, what was checked, the evidence, capped excerpts, `diagnostics` for the
 checks that did not run, and `not_checked` for a run that could not happen - so
 seventy-odd tools cannot drift into seventy shapes. Add a helper there rather

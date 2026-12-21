@@ -17,6 +17,8 @@ before it runs rather than finding out in production.
 
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
+| binary_analysis | 2 | 2 | 2 | 2 |
+| bundle_analysis | 3 | 3 | 3 | 3 |
 | chain | 8 | 7 | 7 | 8 |
 | dns_recon | 8 | 6 | 6 | 6 |
 | malware | 6 | 5 | 5 | 6 |
@@ -113,6 +115,11 @@ before it runs rather than finding out in production.
 | `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | JS with md5/sha1/des vs JS with sha256/sha512 | 1 finding vs `status: clean` | read | Flags weak primitives and hardcoded keys in a JS bundle. Planted bundle: 1 finding; clean bundle: status `clean`, 0 findings. It reported one finding for three planted primitives, so it names the file rather than each site | **green** |
 | `xss_reflected` | xss | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It | **green** |
 | `xss_stored` | xss | yes | ok, 1 finding(s), 1 with a pair | works, pair fixed: the re-read and the marker bytes now reach the run as wire, proven against the new `/stored` control | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **green** |
+| `bundle_extract` | bundle_analysis | `tests/re_fixtures.py::bundle` - four reachable endpoints, one behind a function nothing references, one URL in a comment | the reachable set is exactly the four, the dead literal is unreachable and not an endpoint, and it moves to reachable when the fixture is edited to call it | read | Recovers the endpoints a compiled JavaScript bundle reaches, with the reference chain from module entry to each call site and the byte offset of every literal. Two-sided control: a tool that pattern-matched strings would report the dead literal as an endpoint, and the edit-the-fixture control is the check that fails when the reference walk is removed. Zero network requests | **green** |
+| `sourcemap_recover` | bundle_analysis | `tests/re_fixtures.py::source_map` and `::corrupted_source_map` | round-trip byte-identical, two sources recovered, each written file hashes to the map's own content; the stale map is refused as `map_inconsistent` | read | Recovers a bundle's original sources from the source map it ships, after proving the map against itself. Three checks that fail independently: the VLQ round-trip, every mapping inside the source it names, and a hash per written file. A map that decodes to something plausible and is stale is the case it exists for | **green** |
+| `string_table_decode` | bundle_analysis | `tests/re_fixtures.py::obfuscated_bundle` and `::obfuscated_bundle(unreadable_rotation=True)` | the whole table exact, index 0 a URL at rotation 1 and control bytes at rotation 0, unreachable and unreferenced separated, the unstated rotation refused | read | Recovers an obfuscated bundle's string table, the decoder and the rotation, then resolves each constant call site. The differential - same file, two rotations, different answers - is what proves the rotation is applied rather than echoed. Zero network requests | **green** |
+| `elf_surface` | binary_analysis | `tests/re_fixtures.py::build_elf`, hardened and unhardened | exact exports, imports, JNI entry point and four strings with their section; all five hardening flags absent on the unhardened build of the same layout | read | Reads an Android native binary's surface without running it. The layout was checked against `readelf` during review, and the unhardened build is the control that a parser printing defaults cannot pass. Zero network requests, nothing executed | **green** |
+| `macho_surface` | binary_analysis | `tests/re_fixtures.py::build_macho`, plus a truncated and a fat build | classes, selectors, dylibs, symbols and strings exact; the truncated file and the fat binary refused with their own class | read | Reads an iOS binary's surface without a device. The refusals are the part that matters: a fat binary read from its first slice, or a truncated file partly parsed, are wrong answers that look complete | **green** |
 | `binding_map` | code_analysis | no fixture control | - | read | Recovers the binding sites a compiled front-end bundle reads, with a code location for each, and returns "not recovered" rather than a shorter list. Checked against a live 4.5 MB bundle and a fixture with a known template (`cases/kartaview-binding-map.json`), not through the fixture harness, so it has no matrix control yet. Zero network requests | **unmeasured** |
 | `passive_enum` | web_surface | no fixture control | - | read | Classifies a wildcard's hosts from certificate transparency, DNS, and one root request per resolving host. Checked against a live wildcard under a written permission (`cases/sc-corp-passive-enum.json`); no fixture control yet. Its run preceded a temporary block on the user's own account, which is in its description | **unmeasured** |
 | `surface_map` | web_surface | no fixture control | - | read | Maps what each path on a host does when nobody is signed in, with a control path and a sibling so a row can be read, and stops the host on the first rate-limit signal. Checked against a live host whose own bundle supplied the paths (`cases/surface-map-kartaview.json`); no fixture control yet | **unmeasured** |
@@ -123,7 +130,7 @@ Computed from the rows below by `tests/test_docs_numbers.py`; a status change in
 
 | status | tools |
 | --- | --- |
-| green | 64 |
+| green | 69 |
 | unmeasured | 6 |
 | cannot_determine | 5 |
-| **total** | **75** |
+| **total** | **80** |

@@ -488,6 +488,16 @@ def synthetic_source_tree():
     }
 
 
+# The reverse-engineering tools read files whose contents have to be known, so
+# their samples are the ones the tests build: importing them keeps one definition
+# of the ground truth instead of two that can drift.
+import os as _os
+import sys as _sys
+
+_sys.path.insert(0, _os.path.join(BASE_DIR, "tests"))
+import re_fixtures  # noqa: E402
+
+
 SAMPLE_FILES = {
     "fixture.apk": synthetic_android_apk(),
     "fixture.ipa": synthetic_ipa(),
@@ -522,6 +532,12 @@ SAMPLE_FILES = {
     "sample.bin": "".join(chr((i * 37) % 251) for i in range(600)),
     "sample.exe": synthetic_pe(),
     "sample.docx": synthetic_docx(),
+    "re-bundle.js": re_fixtures.bundle("v1"),
+    "re-obf.js": re_fixtures.obfuscated_bundle(),
+    "re-app.min.js": re_fixtures.source_map()[0],
+    "app.min.js.map": re_fixtures.source_map()[1],
+    "re.elf": re_fixtures.build_elf(),
+    "re.macho": re_fixtures.build_macho(),
     "token.jwt": (
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
         "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
@@ -694,6 +710,11 @@ def placeholders(target, sandbox, samples):
         "{sol}": samples["sample.sol"],
         "{wordlist}": samples["wordlist.txt"],
         "{jwt}": samples["token.jwt"],
+        "{re_bundle}": samples["re-bundle.js"],
+        "{re_obf}": samples["re-obf.js"],
+        "{re_map_bundle}": samples["re-app.min.js"],
+        "{re_elf}": samples["re.elf"],
+        "{re_macho}": samples["re.macho"],
         "{jwt_token}": SAMPLE_FILES["token.jwt"],
         "{sandbox}": sandbox,
     }

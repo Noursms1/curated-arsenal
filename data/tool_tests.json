@@ -71,6 +71,19 @@
    "argv": [],
    "stdin": ""
   },
+  "binding_map": {
+   "argv": [],
+   "expect": "error",
+   "reason": "needs --bundle; with none it prints usage and exits. It makes no network request at any point",
+   "stdin": ""
+  },
+  "bundle_extract": {
+   "argv": [
+    "--bundle",
+    "{re_bundle}"
+   ],
+   "stdin": ""
+  },
   "bypass_403": {
    "argv": [
     "{admin}"
@@ -225,6 +238,13 @@
   "domain_scanner_v2": {
    "argv": [
     "example.com"
+   ],
+   "stdin": ""
+  },
+  "elf_surface": {
+   "argv": [
+    "--binary",
+    "{re_elf}"
    ],
    "stdin": ""
   },
@@ -492,6 +512,13 @@
    ],
    "stdin": ""
   },
+  "macho_surface": {
+   "argv": [
+    "--binary",
+    "{re_macho}"
+   ],
+   "stdin": ""
+  },
   "macro_extraction": {
    "argv": [
     "{doc}"
@@ -562,6 +589,12 @@
    "argv": [
     "{target}"
    ],
+   "stdin": ""
+  },
+  "passive_enum": {
+   "argv": [],
+   "expect": "error",
+   "reason": "needs --domain; with none it prints usage and exits, and it cannot be pointed at a path by design",
    "stdin": ""
   },
   "password_hash_identifier_hashcat_hash_mo": {
@@ -723,6 +756,13 @@
    ],
    "stdin": ""
   },
+  "sourcemap_recover": {
+   "argv": [
+    "--bundle",
+    "{re_map_bundle}"
+   ],
+   "stdin": ""
+  },
   "sql_injection_error_based_time_based_boo": {
    "argv": [
     "{search}"
@@ -758,6 +798,15 @@
    "argv": [
     "--url",
     "{target}"
+   ],
+   "stdin": ""
+  },
+  "string_table_decode": {
+   "argv": [
+    "--bundle",
+    "{re_obf}",
+    "--rotation",
+    "1"
    ],
    "stdin": ""
   },
@@ -836,6 +885,20 @@
    ],
    "expect": "needs_network",
    "reason": "queries crt.sh, Wayback and HackerTarget; retries until the timeout when there is no network",
+   "stdin": ""
+  },
+  "surface_map": {
+   "argv": [],
+   "expect": "error",
+   "reason": "needs --host and a file of paths; with neither it prints usage and exits rather than scanning anything",
+   "stdin": ""
+  },
+  "target_secret_exposure": {
+   "argv": [
+    "--self-test"
+   ],
+   "expect": "works",
+   "reason": "offline self-test: a planted value served by a local server is found with a pair, a tree that reads its env produces none, and a value another host served is not the target's",
    "stdin": ""
   },
   "tcp_connect_scanner": {
@@ -987,32 +1050,6 @@
     "{bin}"
    ],
    "stdin": ""
-  },
-  "target_secret_exposure": {
-   "argv": [
-    "--self-test"
-   ],
-   "expect": "works",
-   "stdin": "",
-   "reason": "offline self-test: a planted value served by a local server is found with a pair, a tree that reads its env produces none, and a value another host served is not the target's"
-  },
-  "surface_map": {
-   "argv": [],
-   "stdin": "",
-   "expect": "error",
-   "reason": "needs --host and a file of paths; with neither it prints usage and exits rather than scanning anything"
-  },
-  "passive_enum": {
-   "argv": [],
-   "stdin": "",
-   "expect": "error",
-   "reason": "needs --domain; with none it prints usage and exits, and it cannot be pointed at a path by design"
-  },
-  "binding_map": {
-   "argv": [],
-   "stdin": "",
-   "expect": "error",
-   "reason": "needs --bundle; with none it prints usage and exits. It makes no network request at any point"
   }
  }
 }

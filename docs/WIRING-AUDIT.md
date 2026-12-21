@@ -9,9 +9,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | | canonical tools |
 | --- | --- |
 | reached by an angle | 7 |
-| no angle exists for the capability | 34 |
+| no angle exists for the capability | 39 |
 | needs an input the loop does not have | 34 |
-| total | 75 |
+| total | 80 |
 
 ## Every canonical tool
 
@@ -50,7 +50,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `weak_crypto_detector_md5_sha1_des_usage` | Crypto | - | Crypto | path | no angle, and the loop cannot hand it a path |
 | `cors_misconfig_probe` | General | - | General | url | no angle names it |
 | `url_extractor` | General | - | General | url | no angle names it |
+| `elf_surface` | Malware | - | Malware | url | no angle names it |
 | `file_signature_verifier` | Malware | malware | green | file | no angle, and the loop cannot hand it a file |
+| `macho_surface` | Malware | - | Malware | url | no angle names it |
 | `macro_extraction_v533` | Malware | malware | cannot_determine | file | no angle, and the loop cannot hand it a file |
 | `malware_analyzer` | Malware | malware | green | file | no angle, and the loop cannot hand it a file |
 | `pe_file_analyzer_imports_exports_section` | Malware | network | green | file | no angle, and the loop cannot hand it a file |
@@ -67,12 +69,15 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `social_media_osint_username_enumeration` | OSINT | osint | green | handle | no angle, and the loop cannot hand it a handle |
 | `advanced_domain_scanner_v2` | Recon | - | Recon | domain | no angle names it |
 | `asn_ip_range_mapper_given_domain_find_al` | Recon | - | Recon | domain | no angle names it |
+| `bundle_extract` | Recon | - | Recon | url | no angle names it |
 | `cidr_subnet_calculator` | Recon | dns_recon | green | offline | no angle, and the loop cannot hand it a offline |
 | `cloud_assets_v66` | Recon | - | Recon | domain | no angle names it |
 | `crtsh` | Recon | - | Recon | domain | no angle names it |
 | `dns_axfr_tester` | Recon | dns_recon | green | domain | no angle names it |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | Recon | - | Recon | domain | no angle names it |
 | `passive_enum` | Recon | - | Recon | url | no angle names it |
+| `sourcemap_recover` | Recon | - | Recon | url | no angle names it |
+| `string_table_decode` | Recon | - | Recon | url | no angle names it |
 | `subdomain_archive_fetcher` | Recon | - | Recon | domain | no angle names it |
 | `subenum1` | Recon | - | Recon | domain | no angle names it |
 | `surface_map` | Recon | - | Recon | url | no angle names it |
@@ -97,7 +102,7 @@ prose-counts baseline: 22
 
 ## The gaps, by cause
 
-**No angle exists for the capability (34 tools).** The rotation asks 7 questions -
+**No angle exists for the capability (39 tools).** The rotation asks 7 questions -
 `stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 

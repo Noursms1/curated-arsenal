@@ -1,0 +1,260 @@
+# -*- coding: utf-8 -*-
+"""The reverse-engineering skill layer: capabilities the repo can load, not pages it stores.
+
+A skill here is not prose about reverse engineering. It is a binding between four
+things that have to stay true together, and this module is what holds them:
+
+    the skill          one capability, in `skills/re/<name>/SKILL.md`
+    the tool           a registered Arsenal tool, by id
+    the command        the exact invocation a run uses
+    the proving step   a test that fails when the tool's claim stops being true
+
+A skill whose tool is unregistered, whose command names a file that is gone, whose
+proving test no longer exists, or whose documented refusal classes have drifted
+from the ones the tool actually declares is a broken skill, and `validate()` says
+so. That is the difference between a loaded capability and a document: a document
+cannot fail a test.
+
+Nothing here runs a tool or touches the network. It reads the layer, checks it
+against the registry and the test tree, and reports what it found.
+"""
+from __future__ import annotations
+
+import os
+import re
+from typing import Any, Dict, List, Optional
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILLS_DIR = os.path.join(BASE_DIR, "skills", "re")
+
+FRONTMATTER_KEYS = ("name", "capability", "tool", "order", "proves", "why")
+SECTIONS = ("What it answers", "Preconditions", "Commands", "The proving step",
+            "The worked example", "Refusal classes")
+EXAMPLE_KEYS = ("fixture", "command", "check")
+
+
+class SkillError(Exception):
+    """A skill on disk that cannot be loaded."""
+
+
+def _frontmatter(text: str) -> Dict[str, str]:
+    if not text.startswith("---"):
+        return {}
+    end = text.find("\n---", 3)
+    if end < 0:
+        return {}
+    fields = {}
+    for line in text[3:end].split("\n"):
+        line = line.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key, _, value = line.partition(":")
+        fields[key.strip()] = value.strip().strip('"').strip("'")
+    return fields
+
+
+def _sections(text: str) -> Dict[str, str]:
+    """Every `## ` section, keyed by heading without its number, in file order."""
+    found: Dict[str, str] = {}
+    current = None
+    buffer: List[str] = []
+    for line in text.split("\n"):
+        match = re.match(r"^##\s+(?:\d+\.\s*)?(.+?)\s*$", line)
+        if match:
+            if current:
+                found[current] = "\n".join(buffer).strip()
+            current = match.group(1)
+            buffer = []
+        elif current is not None:
+            buffer.append(line)
+    if current:
+        found[current] = "\n".join(buffer).strip()
+    return found
+
+
+def _fenced(text: str) -> List[str]:
+    """Every line inside a fenced code block."""
+    lines, inside = [], False
+    for line in text.split("\n"):
+        if line.strip().startswith("```"):
+            inside = not inside
+            continue
+        if inside and line.strip():
+            lines.append(line.strip())
+    return lines
+
+
+def _classes(text: str) -> List[str]:
+    """The refusal classes as the section lists them: one bullet, one class.
+
+    Only a bullet counts. Prose in the same section names outcomes such as
+    not-recovered, and reading those as classes would let the documented list drift
+    from the declared one without either side noticing.
+    """
+    found = []
+    for line in text.split("\n"):
+        match = re.match(r"\s*[-*]\s+`([a-z][a-z0-9_]+)`", line)
+        if match:
+            found.append(match.group(1))
+    return found
+
+
+def _example(body: str) -> Dict[str, str]:
+    fields = {}
+    for line in body.split("\n"):
+        if ":" not in line:
+            continue
+        key, _, value = line.partition(":")
+        key = key.strip().lstrip("-").strip()
+        if key in EXAMPLE_KEYS:
+            fields[key] = value.strip().strip("`")
+    return fields
+
+
+def load_skill(path: str) -> Dict[str, Any]:
+    text = open(path, encoding="utf-8").read()
+    fields = _frontmatter(text)
+    sections = _sections(text)
+    try:
+        order = int(fields.get("order", ""))
+    except ValueError:
+        order = 0
+    return {
+        "path": os.path.relpath(path, BASE_DIR).replace(os.sep, "/"),
+        "name": fields.get("name") or os.path.basename(os.path.dirname(path)),
+        "capability": fields.get("capability", ""),
+        "tool": fields.get("tool", ""),
+        "order": order,
+        "proves": fields.get("proves", ""),
+        "why": fields.get("why", ""),
+        "sections": sections,
+        "commands": _fenced(sections.get("Commands", "")),
+        "example": _example(sections.get("The worked example", "")),
+        "refusal_classes": _classes(sections.get("Refusal classes", "")),
+    }
+
+
+def load_skills(directory: Optional[str] = None) -> List[Dict[str, Any]]:
+    root = directory or SKILLS_DIR
+    if not os.path.isdir(root):
+        return []
+    skills = []
+    for name in sorted(os.listdir(root)):
+        path = os.path.join(root, name, "SKILL.md")
+        if os.path.isfile(path):
+            skills.append(load_skill(path))
+    return sorted(skills, key=lambda skill: (skill["order"], skill["name"]))
+
+
+def tool_refusal_classes(tool_id: str) -> Optional[List[str]]:
+    """The classes a tool declares in its own source, so the skill cannot invent its own list."""
+    try:
+        tools = {tool["id"]: tool for tool in _tools()}
+    except (OSError, ValueError):
+        return None
+    record = tools.get(tool_id)
+    if not record:
+        return None
+    path = os.path.join(BASE_DIR, record.get("file_path", ""))
+    if not os.path.isfile(path):
+        return None
+    source = open(path, encoding="utf-8").read()
+    match = re.search(r"REFUSAL_CLASSES\s*=\s*\((.*?)\)", source, re.S)
+    if not match:
+        return []
+    return re.findall(r"[\"']([a-z][a-z0-9_]+)[\"']", match.group(1))
+
+
+def _tools() -> List[Dict[str, Any]]:
+    import json
+    with open(os.path.join(BASE_DIR, "data", "tools.json"), encoding="utf-8") as handle:
+        return json.load(handle).get("tools", [])
+
+
+def validate(skills: Optional[List[Dict[str, Any]]] = None) -> List[str]:
+    """Everything wrong with the layer, as sentences a reader can act on."""
+    skills = load_skills() if skills is None else skills
+    problems: List[str] = []
+    if not skills:
+        return ["the layer is empty: no skills/re/*/SKILL.md was found"]
+
+    tools = {tool["id"]: tool for tool in _tools()}
+    orders = {}
+    for skill in skills:
+        label = skill["name"]
+        text = open(os.path.join(BASE_DIR, skill["path"]), encoding="utf-8").read()
+        fields = _frontmatter(text)
+        for key in FRONTMATTER_KEYS:
+            if not fields.get(key):
+                problems.append("%s: frontmatter is missing %r" % (label, key))
+        positions = []
+        for section in SECTIONS:
+            if section not in skill["sections"]:
+                problems.append("%s: missing section %r" % (label, section))
+            else:
+                match = re.search(r"^##\s+(?:\d+\.\s*)?%s\s*$" % re.escape(section), text, re.M)
+                positions.append(match.start() if match else 0)
+        if positions and positions != sorted(positions):
+            problems.append("%s: the sections are out of the order a reader needs them" % label)
+
+        record = tools.get(skill["tool"])
+        if not record:
+            problems.append("%s: tool %r is not in the registry" % (label, skill["tool"]))
+        elif record.get("merge_status") != "canonical":
+            problems.append("%s: tool %r is not canonical" % (label, skill["tool"]))
+
+        if not skill["commands"]:
+            problems.append("%s: the Commands section carries no command" % label)
+
+        example = skill["example"]
+        for key in EXAMPLE_KEYS:
+            if not example.get(key):
+                problems.append("%s: the worked example is missing %r" % (label, key))
+        check = example.get("check", "")
+        if check:
+            path, _, function = check.partition("::")
+            if not os.path.isfile(os.path.join(BASE_DIR, path)):
+                problems.append("%s: the proving test %r does not exist" % (label, path))
+            elif function and function not in open(os.path.join(BASE_DIR, path), encoding="utf-8").read():
+                problems.append("%s: %r does not contain %r" % (label, path, function))
+
+        declared = tool_refusal_classes(skill["tool"]) or []
+        documented = skill["refusal_classes"]
+        if not documented:
+            problems.append("%s: the Refusal classes section lists none" % label)
+        missing = sorted(set(declared) - set(documented))
+        extra = sorted(set(documented) - set(declared))
+        if missing:
+            problems.append("%s: the tool declares refusal classes the skill does not document: %s"
+                            % (label, ", ".join(missing)))
+        if extra:
+            problems.append("%s: the skill documents refusal classes the tool does not declare: %s"
+                            % (label, ", ".join(extra)))
+
+        orders.setdefault(skill["order"], []).append(label)
+
+    for order, names in sorted(orders.items()):
+        if len(names) > 1:
+            problems.append("order %d is claimed by more than one skill: %s" % (order, ", ".join(names)))
+    if sorted(orders) != list(range(1, len(skills) + 1)):
+        problems.append("the order numbers are not 1..%d: %s" % (len(skills), sorted(orders)))
+    return problems
+
+
+def summary(skills: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """What the app serves: the capability, its tool, and what proves it."""
+    skills = load_skills() if skills is None else skills
+    return [{
+        "name": skill["name"],
+        "order": skill["order"],
+        "capability": skill["capability"],
+        "tool": skill["tool"],
+        "proves": skill["proves"],
+        "why": skill["why"],
+        "path": skill["path"],
+    } for skill in skills]
+
+
+def by_tool(tool_id: str, skills: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    skills = load_skills() if skills is None else skills
+    return [skill for skill in skills if skill["tool"] == tool_id]

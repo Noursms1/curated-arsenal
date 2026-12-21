@@ -1212,6 +1212,26 @@ def api_get_engagement(program: str):
 
 
 # ---------------------------------------------------------------- tool API
+@app.route("/api/skills")
+@open_route()
+def api_skills():
+    """The reverse-engineering layer, as the app can serve it.
+
+    A skill is a capability with a tool, a command and a proving test attached.
+    The problems list is returned rather than swallowed: a layer that has drifted
+    from its tools is visible here, not only in the suite.
+    """
+    from engine import skills as skill_layer
+
+    call = current_call()
+    loaded = skill_layer.load_skills()
+    return call.respond(result={
+        "skills": skill_layer.summary(loaded),
+        "total": len(loaded),
+        "problems": skill_layer.validate(loaded),
+    })
+
+
 @app.route("/api/run_tool/<tool_id>", methods=["POST"])
 @tool_route(engagements, keys, access)
 def api_run_tool(tool_id: str):

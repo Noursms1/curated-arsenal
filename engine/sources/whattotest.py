@@ -337,6 +337,18 @@ NOT_FOR_A_TARGET: Sequence[Dict[str, Any]] = (
         "ids": ("api_key_leak_v5",),
     },
     {
+        "capability": "bundle_analysis",
+        "why_not": "it reads a JavaScript bundle you supply, not a host: the file has to come out of recon "
+                   "first, and the layer's own order decides which of the three reads it",
+        "ids": ("bundle_extract", "sourcemap_recover", "string_table_decode"),
+    },
+    {
+        "capability": "native_binary_analysis",
+        "why_not": "it reads an ELF or a Mach-O you supply, not a host: the binary has to come out of an APK "
+                   "or an IPA first, and nothing here provisions the environment that would run it",
+        "ids": ("elf_surface", "macho_surface"),
+    },
+    {
         "capability": "secret_scanning_a_repository_host",
         "why_not": "it searches an organisation's repositories through GitHub, so it needs the organisation named, not a host",
         "ids": ("github_secret_scanner_search_org_repos_f",),

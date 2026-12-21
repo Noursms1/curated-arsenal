@@ -39,6 +39,12 @@ GROUP_MAP = {
     "code_analysis": [
         "binding_map",
     ],
+    "bundle_analysis": [
+        "bundle_extract", "sourcemap_recover", "string_table_decode",
+    ],
+    "binary_analysis": [
+        "elf_surface", "macho_surface",
+    ],
     "subdomain_enumeration": [
         "crtsh", "crtsh_subdomain_enumerator", "subdomain_archive_fetcher",
         "subdomain_enum", "subenum1", "subenum",

@@ -2028,6 +2028,61 @@
    "evidence": "ran on a 4.5 MB bundle and on a fixture with a known template; output in cases/kartaview-binding-map.json",
    "stderr_tail": "",
    "stdout_tail": ""
+  },
+  {
+   "tool_id": "bundle_extract",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_bundle_extract.py",
+   "stderr_tail": "",
+   "stdout_tail": ""
+  },
+  {
+   "tool_id": "sourcemap_recover",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_sourcemap_recover.py",
+   "stderr_tail": "",
+   "stdout_tail": ""
+  },
+  {
+   "tool_id": "string_table_decode",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_string_table_decode.py",
+   "stderr_tail": "",
+   "stdout_tail": ""
+  },
+  {
+   "tool_id": "elf_surface",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_elf_surface.py",
+   "stderr_tail": "",
+   "stdout_tail": ""
+  },
+  {
+   "tool_id": "macho_surface",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_macho_surface.py",
+   "stderr_tail": "",
+   "stdout_tail": ""
   }
  ]
 }

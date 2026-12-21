@@ -9,6 +9,62 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A reverse-engineering layer that proves what it finds, and refuses what it cannot prove
+`PENDING` - `skills/re/`, `engine/skills.py`, `data/scripts/bundle_extract.py`, `data/scripts/sourcemap_recover.py`, `data/scripts/string_table_decode.py`, `data/scripts/elf_surface.py`, `data/scripts/macho_surface.py`, `data/scripts/_jsref.py`, `tests/re_fixtures.py`, `tests/test_re_skills.py`, `tests/test_bundle_extract.py`, `tests/test_sourcemap_recover.py`, `tests/test_string_table_decode.py`, `tests/test_elf_surface.py`, `tests/test_macho_surface.py`, `tests/test_registered_re_tools.py`, `docs/REVERSE-ENGINEERING.md`, `app.py`.
+
+Five capabilities, one directory each, ordered by what the hunt needs next: the
+bundle extractor first because the grab estate is hostnames serving JavaScript and
+it is the only one with a live target; source-map recovery second because when a
+map is shipped it beats anything recovered from minified output and costs one file
+read; the string table third for the bundles that ship no map; the ELF reader
+fourth because APK intake already exists; and Mach-O last because nothing in the
+estate is an iOS asset today. Each skill names its tool, its exact command, its
+preconditions and its proving step, and `engine/skills.py` refuses a skill whose
+tool is unregistered, whose command does not run, whose proving test is gone, or
+whose documented refusal classes have drifted from the ones the tool declares. The
+app serves the layer at `/api/skills`, with its problems rather than without them.
+
+The proving steps are the point, and none of them is a person reading output. The
+bundle extractor reports a reference chain from module entry to each call site,
+and the control edits the sample so a literal behind a dead function moves into the
+reachable set only when a reachable function starts calling it - a tool that
+pattern-matched strings cannot pass both halves. The string-table decoder is
+checked against the whole encoded table and then decoded at two rotations, which
+must give two different answers. The source-map reader decodes and re-encodes the
+mappings byte for byte, checks every mapping against the length of the source it
+names, and hashes each written file against the map's own content. The ELF and
+Mach-O readers are checked against binaries written field by field in
+`tests/re_fixtures.py`, with an unhardened ELF of the same layout as the
+differential, and with a fat and a truncated Mach-O refused by class rather than
+partly parsed. The ELF layout was additionally checked against `readelf` during
+review, because a test that asks the tool whether the tool is right compares a
+thing to itself.
+
+Every sample is constructed here. A sample downloaded from a third party cannot
+tell a tool that reads the file from one that prints a plausible answer, because
+nobody knows what the right answer was.
+
+All five are registered as canonical tools with their limits in the description a
+caller meets first, a review that says what they were checked against, a smoke
+spec, a verification line and a function group, and the policy gate is proved to
+refuse each of them when it is pointed at a host: a program whose own words forbid
+automated tools, an in-scope target, a 403 that quotes the program's sentence. The
+same program does not refuse them on a local file, and that is tested too - a local
+read sends nothing, and a blanket refusal would make the layer unusable on exactly
+the programs where local analysis is the only work the rules leave open.
+
+Refusal classes are declared by each tool and documented by each skill, and the
+loader compares the two, so a class cannot appear in one place and not the other.
+The index in `docs/REVERSE-ENGINEERING.md` lists them per tool and a test holds
+that table to the code.
+
+Four capabilities were left out because no proving step could be stated for them:
+dynamic instrumentation, native decompilation, Hermes or V8 bytecode
+decompilation, and deobfuscating control-flow flattening. Each needs a runtime or
+a second decompiler to check its own output, and standing one up is the decision
+that was deliberately deferred. Nothing in this entry provisions an execution
+environment, installs a runtime, executes a sample or attaches to anything remote.
+
 ### The grab inventory starts with arithmetic rather than with a request
 `PENDING` - `cases/grab-inventory.json`, `data/scripts/inventory_scan.py`. The scope call returns one page of assets with no next link, so the eligible set is the whole scope: nine wildcards, nine named URLs, eleven app-store identifiers and three other assets. Names come from certificate transparency per wildcard plus the named URLs, which gives a floor rather than a census - two wildcards hit the certificate source's row cap and four had a failing source, and the plan says so instead of presenting the list as complete. Resolution is DNS only, because a DNS query is not a request to the host: of the names, the resolving ones are the ones that will get a root request, and the rest are recorded as no DNS.
 
