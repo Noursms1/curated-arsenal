@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### A value's path from a source to a sink is now a tool, with a control
-`TAINTSHA` - `data/scripts/taint_flow.py`, `engine/controls.py`,
+`76c2c17` - `data/scripts/taint_flow.py`, `engine/controls.py`,
 `tests/test_taint_flow.py`, `tests/fixtures/taint_flow/`, `data/tools.json`,
 `data/reviews/taint_flow.md`, `docs/TOOL-MATRIX.md`.
 
