@@ -131,6 +131,9 @@ def main() -> int:
                     help="only probe assets in this registrable domain, and say how many that is")
     ap.add_argument("--path", default="/",
                     help="one path, or several separated by commas: the same request on every surface")
+    ap.add_argument("--http", action="store_true",
+                    help="also probe the plain-HTTP scheme: a missing HSTS header means nothing "
+                         "without knowing whether the host upgrades")
     ap.add_argument("--control", default=None,
                     help="a path that cannot exist; if it answers like a real one, the surface has a "
                          "catch-all and a 200 there means nothing")
@@ -156,8 +159,9 @@ def main() -> int:
     if os.path.exists(path):
         try:
             old = json.load(open(path))
-            state["rows"] = [r for r in old.get("rows", [])
-                             if "headers" in r or "error" in r]
+            kept = {r["url"]: r for r in old.get("rows", [])
+                    if "headers" in r or "error" in r}
+            state["rows"] = list(kept.values())
         except ValueError:
             pass
     paths = [x.strip() for x in args.path.split(",") if x.strip()]
@@ -174,6 +178,35 @@ def main() -> int:
                 with open(path, "w") as fh:
                     json.dump(state, fh, indent=1)
             time.sleep(args.pause)
+    if args.http:
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        opener = urllib.request.build_opener(_NoRedirect)
+        for url in picks:
+            plain = "http://" + url.split("//", 1)[1].split("/")[0] + paths[0]
+            try:
+                r = opener.open(urllib.request.Request(
+                    plain, headers={"User-Agent": "arsenal-mirror-scan/1"}), timeout=15)
+                body = r.read()
+                state["rows"].append({"url": plain, "scheme": "http", "status": r.status,
+                                      "bytes": len(body),
+                                      "sha256": hashlib.sha256(body).hexdigest()[:16],
+                                      "location": r.headers.get("location"),
+                                      "headers": {h: r.headers.get(h)
+                                                  for h in HEADERS_OF_INTEREST}})
+            except urllib.error.HTTPError as exc:
+                body = exc.read() or b""
+                state["rows"].append({"url": plain, "scheme": "http", "status": exc.code,
+                                      "bytes": len(body),
+                                      "sha256": hashlib.sha256(body).hexdigest()[:16],
+                                      "location": exc.headers.get("location"),
+                                      "headers": {h: exc.headers.get(h)
+                                                  for h in HEADERS_OF_INTEREST}})
+            except Exception as exc:
+                state["rows"].append({"url": plain, "scheme": "http",
+                                      "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
+            time.sleep(args.pause)
     if args.control:
         # The control runs last: it is the thing that decides whether any 200 above meant anything.
         for url in picks:
@@ -186,7 +219,12 @@ def main() -> int:
         state["catch_all"] = sorted({r["url"].split("/")[2] for r in state["rows"]
                                      if r.get("control") and r.get("status") == 200})
     ok = [r for r in state["rows"] if "status" in r and not r.get("control")]
-    state["distinct_bodies"] = len({r["sha256"] for r in ok})
+    # A catch-all serves a per-request shell, so its hashes measure the nonce, not a difference.
+    catch = set(state.get("catch_all") or [])
+    stable = [r for r in ok if r["url"].split("//")[1].split("/")[0] not in catch]
+    state["distinct_bodies"] = len({r["sha256"] for r in stable})
+    state["distinct_bodies_note"] = ("computed over surfaces that are not catch-alls; %d row(s) "
+                                     "excluded" % (len(ok) - len(stable)))
     state["divergent_in_family"] = state["distinct_bodies"] > 1 if args.family else None
     if args.write:
         with open(path, "w") as fh:

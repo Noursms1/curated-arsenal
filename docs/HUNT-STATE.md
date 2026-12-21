@@ -84,6 +84,15 @@ line is.
 <!-- generated:begin -->
 | surface | path | status | bytes | hsts | csp | x-frame-options | server |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `www.airbnb.com` | `/` | 200 | 691,349 | yes | yes | yes | envoy |
+| `next.airbnb.com` | `/` | 200 | 648,616 | yes | yes | yes | envoy |
+| `api.airbnb.com` | `/` | 404 | 83 | yes | no | yes | envoy |
+| `support-api.airbnb.com` | `/` | - | - | - | - | - | URLError |
+| `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | AmazonS3 |
+| `m.airbnb.com` | `/` | 200 | 697,446 | yes | yes | yes | envoy |
+| `one.airbnb.com` | `/` | 200 | 931,232 | yes | yes | yes | ESF |
+| `open.airbnb.com` | `/` | - | - | - | - | - | URLError |
+| `callbacks.airbnb.com` | `/` | 404 | 0 | yes | no | no | envoy |
 | `www.airbnb.com` | `/robots.txt` | 200 | 21,260 | yes | no | yes | envoy |
 | `www.airbnb.com` | `/sitemap.xml` | 404 | 2,947 | yes | no | no | envoy |
 | `next.airbnb.com` | `/robots.txt` | 200 | 1,681 | yes | no | yes | envoy |
@@ -96,16 +105,82 @@ line is.
 | `next.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 2,947 | yes | no | no | envoy |
 | `m.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 664,518 | yes | yes | yes | envoy |
 | `one.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 931,827 | yes | yes | yes | ESF |
+| `www.airbnb.com` | `/` | 200 | 690,146 | yes | yes | yes | envoy |
+| `next.airbnb.com` | `/` | 200 | 690,152 | yes | yes | yes | envoy |
+| `api.airbnb.com` | `/` | 404 | 83 | yes | no | yes | envoy |
+| `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | AmazonS3 |
+| `m.airbnb.com` | `/` | 200 | 692,449 | yes | yes | yes | envoy |
+| `callbacks.airbnb.com` | `/` | 404 | 0 | yes | no | no | envoy |
+| `www.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
+| `next.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
+| `api.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
+| `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | - |
+| `m.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
+| `callbacks.airbnb.com` | `/` | - | - | - | - | - | URLError |
 | `metahuman.unrealengine.com` | `/` | 200 | 1,677 | no | no | no | - |
 | `twinmotion.unrealengine.com` | `/` | 200 | 3,151 | no | no | no | - |
 | `help.sketchfab.com` | `/` | 200 | 115,247 | no | no | no | cloudflare |
 | `forum.sketchfab.com` | `/` | - | - | - | - | - | URLError |
 | `fortnite.com` | `/` | - | - | - | - | - | HTTPError |
 | `hmxservices.com` | `/` | - | - | - | - | - | HTTPError |
-| `www.bitmoji.com` | `/` | 200 | 6,940 | no | no | no | AmazonS3 |
-| `www.bitstrips.com` | `/` | 200 | 6,940 | no | no | no | AmazonS3 |
 | `scan.snapchat.com` | `/` | - | - | - | - | - | HTTPError |
-| `kit.snapchat.com` | `/` | 200 | 27,539 | no | no | no | Google Frontend |
-| `snappublisher.snapchat.com` | `/` | 200 | 5,767 | no | no | no | Google Frontend |
-| `geofilters.snapchat.com` | `/` | 200 | 396,716 | no | no | no | sfdcedge |
+| `scan.snapchat.com` | `/robots.txt` | 308 | 66 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/login` | 308 | 66 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/api/v1/` | 308 | 66 | no | no | no | Google Frontend |
+| `kit.snapchat.com` | `/robots.txt` | 200 | 27,539 | yes | yes | yes | Google Frontend |
+| `kit.snapchat.com` | `/login` | 200 | 27,539 | yes | yes | yes | Google Frontend |
+| `kit.snapchat.com` | `/api/v1/` | 308 | 7 | yes | no | no | API Gateway |
+| `snappublisher.snapchat.com` | `/robots.txt` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/login` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 206 | yes | yes | yes | Google Frontend |
+| `geofilters.snapchat.com` | `/robots.txt` | 200 | 45 | no | no | no | Google Frontend |
+| `geofilters.snapchat.com` | `/login` | 200 | 396,716 | yes | yes | yes | sfdcedge |
+| `geofilters.snapchat.com` | `/api/v1/` | 200 | 396,716 | yes | yes | yes | sfdcedge |
+| `accounts.snapchat.com` | `/robots.txt` | 200 | 134 | yes | no | no | API Gateway |
+| `accounts.snapchat.com` | `/login` | 404 | 746 | yes | yes | yes | API Gateway |
+| `accounts.snapchat.com` | `/api/v1/` | 404 | 746 | yes | yes | yes | API Gateway |
+| `app.snapchat.com` | `/robots.txt` | 404 | 194 | no | no | no | Google Frontend |
+| `app.snapchat.com` | `/login` | 404 | 194 | no | no | no | Google Frontend |
+| `app.snapchat.com` | `/api/v1/` | 404 | 194 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 308 | 66 | no | no | no | Google Frontend |
+| `kit.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 27,539 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `geofilters.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 396,716 | yes | yes | yes | sfdcedge |
+| `accounts.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 746 | yes | yes | yes | API Gateway |
+| `app.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 194 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/robots.txt` | 308 | 66 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/login` | 308 | 66 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/api/v1/` | 308 | 66 | no | no | no | Google Frontend |
+| `kit.snapchat.com` | `/robots.txt` | 200 | 27,539 | yes | yes | yes | Google Frontend |
+| `kit.snapchat.com` | `/login` | 200 | 27,539 | yes | yes | yes | Google Frontend |
+| `kit.snapchat.com` | `/api/v1/` | 308 | 7 | yes | no | no | API Gateway |
+| `snappublisher.snapchat.com` | `/robots.txt` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/login` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 206 | yes | yes | yes | Google Frontend |
+| `geofilters.snapchat.com` | `/robots.txt` | 200 | 45 | no | no | no | Google Frontend |
+| `geofilters.snapchat.com` | `/login` | 200 | 396,716 | yes | yes | yes | sfdcedge |
+| `geofilters.snapchat.com` | `/api/v1/` | 200 | 396,716 | yes | yes | yes | sfdcedge |
+| `accounts.snapchat.com` | `/robots.txt` | 200 | 134 | yes | no | no | API Gateway |
+| `accounts.snapchat.com` | `/login` | 404 | 746 | yes | yes | yes | API Gateway |
+| `accounts.snapchat.com` | `/api/v1/` | 404 | 746 | yes | yes | yes | API Gateway |
+| `app.snapchat.com` | `/robots.txt` | 404 | 194 | no | no | no | Google Frontend |
+| `app.snapchat.com` | `/login` | 404 | 194 | no | no | no | Google Frontend |
+| `app.snapchat.com` | `/api/v1/` | 404 | 194 | no | no | no | Google Frontend |
+| `scan.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 308 | 66 | no | no | no | Google Frontend |
+| `kit.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 27,539 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `geofilters.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 396,716 | yes | yes | yes | sfdcedge |
+| `accounts.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 746 | yes | yes | yes | API Gateway |
+| `app.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 194 | no | no | no | Google Frontend |
 <!-- generated:end -->
+
+### The honest state of the hunt
+
+**Two of the four comparable surfaces are comparable; the other two are not; and no divergence in a
+guard has been measured yet.** `www` and `next` answer a path that cannot exist with a 404, so their
+200s mean something. `m` and `one` answer it with the application shell, so nothing they return can
+be read as evidence about a path. That retires every earlier reading taken on those two.
+
+`distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all serves
+a per-request shell and its hashes measure the nonce rather than a difference between surfaces. The
+count says how many rows it excluded.

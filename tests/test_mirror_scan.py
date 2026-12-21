@@ -75,6 +75,13 @@ def test_a_two_label_public_suffix_is_not_a_family():
     assert m.registrable("www.airbnb.com") == "airbnb.com"
 
 
+def test_main_groups_before_it_plans():
+    """Pinning plan() alone leaves `fams = {}` passing every test."""
+    source = open(os.path.join(ROOT, "scripts", "mirror_scan.py")).read()
+    assert "fams = families(all_urls)" in source, (
+        "main must build the families from the asset list; otherwise an empty dict passes")
+
+
 def test_main_uses_plan_not_the_listing_order():
     source = open(os.path.join(ROOT, "scripts", "mirror_scan.py")).read()
     assert "picks = plan(fams, all_urls, args)" in source, (

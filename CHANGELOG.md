@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Case files append, the plain-HTTP claims are artefacts, and the nonce no longer counts as a difference
+`PENDING` - `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`, `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`. A later four-surface run had overwritten a nine-surface case file; the rows are restored from history and the merge is now keyed by URL, so a run can add rows and cannot delete them. The two header claims had no artefact, so `--http` was added: it probes the plain-HTTP scheme and records status, `Location` and headers as rows, which is the only way to tell whether a host upgrades. The rows now show `www`, `next`, `api` and `m` answering 301 to HTTPS while `assets` answers 403 with no `Location` and `callbacks` does not answer at all. `distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all's hashes measure a per-request nonce. A test pins that `main()` builds the families before it plans, so an empty dict no longer leaves the suite green.
+
+
 ### The three owed repo items: sentence-keyed baseline, a ceiling in the audit, and an honest README claim
 `PENDING` - `tests/test_docs_numbers.py`, `docs/.prose-counts-baseline.txt`, `docs/WIRING-AUDIT.md`, `README.md`. The baseline is keyed by a hash of the sentence rather than its line number, so inserting a line no longer reads as a new violation; a fixed sentence must be removed from the list or the test fails. The generated audit records the baseline length, and a test asserts the recorded number equals the list and never exceeds a ceiling set in the test file - so raising it means editing code a reviewer can see, not a text file. The README no longer claims every number is read from a file; it describes the mechanism that exists: counts in generated tables, a test that fails on counts in prose, and a list that may only shrink.
 
