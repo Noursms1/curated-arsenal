@@ -1,5 +1,5 @@
 {
- "status": "WAITING_FOR_OWNER_APPROVAL",
+ "status": "BLOCKED_NO_ACCOUNT_AND_NO_APPROVED_TEXT",
  "note": "Two questions to the snapchat program team. Nothing is sent until the owner approves the exact wording. This file links the message, the reply, and the Blackbox evidence that justifies the question.",
  "questions": [
   "Is the *.sc-corp.net wildcard, listed with asset_type OTHER, a cover for URL-based probes of hosts under it?",
@@ -25,6 +25,39 @@
   "why_this_one": "the snapchat policy names no contact address or channel anywhere in its 12,029 characters (cases/snapchat-policy.txt), and the HackerOne documentation reachable today documents the support portal as the route for a question; no per-program ask-a-question feature is documented in the pages fetched",
   "alternative_rejected": "submitting a report to ask the question - it consumes a report against the program's signal, and a scope question is not a vulnerability report"
  },
- "message": {"draft": null, "sent_at": null, "hackerone_ticket_or_report_id": null},
- "reply": {"received_at": null, "text": null, "outcome": null}
+ "message": {
+  "draft": null,
+  "sent_at": null,
+  "hackerone_ticket_or_report_id": null
+ },
+ "reply": {
+  "received_at": null,
+  "text": null,
+  "outcome": null
+ },
+ "channel_check": {
+  "support_portal": {
+   "url": "https://support.hackerone.com",
+   "reached": "https://support.hackerone.com/support/login",
+   "what_it_is": "a Freshdesk helpdesk with its own accounts - the page offers 'Login' and 'Sign up with us'",
+   "browser_signed_in": false,
+   "form_fields_seen": [
+    "Your e-mail address *",
+    "Password *",
+    "Remember me on this computer"
+   ],
+   "conclusion": "filing a ticket needs an account this session does not have; creating one is excluded by his conditions"
+  },
+  "hackerone_platform": {
+   "url": "https://hackerone.com/snapchat",
+   "header_shows": "Log in",
+   "browser_signed_in": false,
+   "conclusion": "the platform session is also signed out, so no in-platform route is available either"
+  },
+  "checked_at": "2026-12-21T09:15 EET"
+ },
+ "blockers": [
+  "No account: the support portal is a separate Freshdesk login and the browser has neither that nor a HackerOne session. Rule 2 says stop and report; creating an account is excluded.",
+  "No approved text in hand: the case file's message field is empty. The approved wording lives in the parent's conversation, and I cannot transcribe text I was not given - copying it from a summary would risk sending something he did not approve."
+ ]
 }
