@@ -89,6 +89,20 @@ first commit, a control in `engine/controls.py` that proves it fires, a proof
 pair instead of a verdict, and a recorded sentence naming the doubt it exists to
 settle.
 
+**And it ships green.** Registering a tool pulls tests with it - the catalogue
+counts, the wiring audit, the docs numbers, the suggestion planner - and those
+fixes go in the same commit as the tool, not in a follow-up. Twice in one night a
+tool landed with a green local run and a red main because a count somewhere else
+had moved; a chunk of the suite that was not run is not a suite that passed.
+
+**Counts are counted, not written down.** Where a test needs to know how many
+tools there are, how many are canonical, or how many groups exist, it reads
+`data/tools.json` and derives the number. What a test asserts is the invariant a
+count was standing in for: an id is never deleted, an id is never listed twice, a
+tool is in exactly one group, every canonical tool appears in the audit once, the
+stats equal the rows. A literal number in a shared test is a collision queued for
+the next person to add a tool.
+
 ## The lesson that cost the most to learn
 
 **A tool's own verdict is not evidence.** `ssrf_v7` answered confidently -

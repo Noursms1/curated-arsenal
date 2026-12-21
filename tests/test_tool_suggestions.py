@@ -83,8 +83,15 @@ def test_an_apk_path_offers_the_static_build_tools():
     plan = scan_planner.suggest_tools("/tmp/app.apk", tools())
     assert plan["detected_type"] == "file"
     groups = {item["tool"]["function_group"] for item in plan["candidates"]}
-    assert groups <= {"build_audit", "malware_analysis"}, groups
+    assert groups <= {"build_audit", "malware_analysis", "apk_analysis"}, groups
     assert "build_audit" in groups
+    # The reader that opens the container is offered for the container: a local
+    # APK is exactly what it reads, and a plan that omitted it would send a hunter
+    # to the manifest audit with no way to see what the manifest sits in.
+    assert "apk_analysis" in groups, groups
+    surface = [item for item in plan["candidates"]
+               if item["tool"]["function_group"] == "apk_analysis"]
+    assert surface[0]["argv"] == ["/tmp/app.apk"], surface[0]
     build = [item for item in plan["candidates"] if item["tool"]["function_group"] == "build_audit"]
     assert build[0]["argv"] == ["/tmp/app.apk"]
     assert build[0]["reason"].startswith("local file: ")

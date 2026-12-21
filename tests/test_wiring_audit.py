@@ -1,5 +1,6 @@
 """The audit's counts come from the files, and it does not invent reachability."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -11,15 +12,20 @@ import wiring_audit  # noqa: E402
 
 
 def test_every_canonical_tool_appears_once():
+    """The audit covers every canonical tool exactly once.
+
+    The expected set is the registry's own rows rather than a number written
+    here. A written count is a collision queued for whoever adds the next tool:
+    it fails a test that has nothing to do with their work, which is what happened
+    twice on the night this was changed. What the assertion still catches is the
+    thing a count was standing in for - a tool the audit missed, or one it listed
+    twice.
+    """
     rows = wiring_audit.audit()
-    # 83 after the offline scope reader joined the registry (82 after the security_lab execution environment) (81 after
-    # the nuclei wrapper carried over from ptc-webapp, 80 after the five
-    # reverse-engineering tools, 75 after the three hunt tools); the count is the
-    # check that a tool cannot be added without the audit noticing it. This is the
-    # number CI caught: the chunked local runs stopped before this file, and a
-    # chunk boundary is not a suite.
-    assert len(rows) == 83
-    assert len({row["tool"] for row in rows}) == 83
+    tools = json.loads((ROOT / "data" / "tools.json").read_text(encoding="utf-8"))["tools"]
+    canonical = {tool["id"] for tool in tools if not tool.get("deprecated")}
+    assert {row["tool"] for row in rows} == canonical
+    assert len(rows) == len(canonical), "the audit lists a tool more than once"
 
 
 def test_the_angle_tools_are_the_only_ones_marked_reached():
