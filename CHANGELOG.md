@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### The inventory is contained, the redirect claim withdrawn, and the second floor traced to a row
-`PENDING` - `scripts/inventory_scan.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `tests/test_grab_inventory_reconciliation.py`.
+`402a462` - `scripts/inventory_scan.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `tests/test_grab_inventory_reconciliation.py`.
 
 `scripts/inventory_scan.py` now refuses every target that is not this machine, before it
 resolves a name or opens a connection, and the refusal names the recorded defect. That
@@ -141,13 +141,13 @@ and passes the same policy gate a host does, through the same helper, so the rou
 and the suggestion panel cannot drift apart.
 
 ### Two wordlists arrive with a consumer and a record
-`PENDING` - `data/wordlists/`, `data/scripts/jwt_forge.py`, `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py`, `tests/test_wordlists.py`. `jwt_forge` could test a token only if the operator brought a list, and the API fuzzer's own self-test carried three names. Both now default to a vendored list: 103,979 known JWT secrets from wallarm/jwt-secrets and 29,999 web paths from SecLists' raft-medium-directories. `data/wordlists/SOURCES.md` records, for each, the upstream commit it was pinned to, the licence, the byte count, the line count and the SHA-256 measured from the file itself, and `tests/test_wordlists.py` fails if a file and that record disagree. The tests drive each tool through its own default rather than reading the file directly, so a list that is present but not wired fails. Two lists were refused and the reasons recorded there: fuzzdb carries no licence GitHub can identify, and PayloadsAllTheThings has no consumer on this account. nuclei-templates is not vendored at 807 MB; `nuclei_scan` reports `not_checked` without a template set rather than calling a host clean.
+`402a462` - `data/wordlists/`, `data/scripts/jwt_forge.py`, `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py`, `tests/test_wordlists.py`. `jwt_forge` could test a token only if the operator brought a list, and the API fuzzer's own self-test carried three names. Both now default to a vendored list: 103,979 known JWT secrets from wallarm/jwt-secrets and 29,999 web paths from SecLists' raft-medium-directories. `data/wordlists/SOURCES.md` records, for each, the upstream commit it was pinned to, the licence, the byte count, the line count and the SHA-256 measured from the file itself, and `tests/test_wordlists.py` fails if a file and that record disagree. The tests drive each tool through its own default rather than reading the file directly, so a list that is present but not wired fails. Two lists were refused and the reasons recorded there: fuzzdb carries no licence GitHub can identify, and PayloadsAllTheThings has no consumer on this account. nuclei-templates is not vendored at 807 MB; `nuclei_scan` reports `not_checked` without a template set rather than calling a host clean.
 
 ### The host classifier stops reading a substring as infrastructure
-`PENDING` - `data/scripts/passive_enum.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `cases/grab-inventory-inputs.json`. The internal-infrastructure check matched hints anywhere in the name, so `ci` inside `concierge-web` made a public Grab page read as internal infrastructure answering - the exact class of error the playbook lists. Hints now match whole labels, or a label that starts or ends with the hint, and the stored inventory rows were re-labelled from the same evidence with no new request. The inventory's inputs - the name list and the resolution - are now in the repository rather than in scratch, so a run resumed after a restart continues from the same inputs instead of re-deriving them.
+`402a462` - `data/scripts/passive_enum.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `cases/grab-inventory-inputs.json`. The internal-infrastructure check matched hints anywhere in the name, so `ci` inside `concierge-web` made a public Grab page read as internal infrastructure answering - the exact class of error the playbook lists. Hints now match whole labels, or a label that starts or ends with the hint, and the stored inventory rows were re-labelled from the same evidence with no new request. The inventory's inputs - the name list and the resolution - are now in the repository rather than in scratch, so a run resumed after a restart continues from the same inputs instead of re-deriving them.
 
 ### The nuclei wrapper from the old factory, run through the gate instead of beside it
-`PENDING` - `data/scripts/nuclei_scan.py`, `data/reviews/nuclei_scan.md`, `tests/test_nuclei_scan.py`, `data/tools.json`, `data/tool_tests.json`, `data/tool_verification.json`, `scripts/apply_registry.py`, `engine/sources/whattotest.py`, `engine/scan_planner.py`, `docs/TOOL-MATRIX.md`, `docs/WIRING-AUDIT.md`.
+`402a462` - `data/scripts/nuclei_scan.py`, `data/reviews/nuclei_scan.md`, `tests/test_nuclei_scan.py`, `data/tools.json`, `data/tool_tests.json`, `data/tool_verification.json`, `scripts/apply_registry.py`, `engine/sources/whattotest.py`, `engine/scan_planner.py`, `docs/TOOL-MATRIX.md`, `docs/WIRING-AUDIT.md`.
 
 The nuclei wrapper was the one thing in `ptc-webapp` with a green test suite, and
 it could not run here: it started the binary itself, outside `engine.runner`, with
@@ -227,7 +227,7 @@ that was deliberately deferred. Nothing in this entry provisions an execution
 environment, installs a runtime, executes a sample or attaches to anything remote.
 
 ### The grab inventory starts with arithmetic rather than with a request
-`PENDING` - `cases/grab-inventory.json`, `data/scripts/inventory_scan.py`. The scope call returns one page of assets with no next link, so the eligible set is the whole scope: nine wildcards, nine named URLs, eleven app-store identifiers and three other assets. Names come from certificate transparency per wildcard plus the named URLs, which gives a floor rather than a census - two wildcards hit the certificate source's row cap and four had a failing source, and the plan says so instead of presenting the list as complete. Resolution is DNS only, because a DNS query is not a request to the host: of the names, the resolving ones are the ones that will get a root request, and the rest are recorded as no DNS.
+`402a462` - `cases/grab-inventory.json`, `data/scripts/inventory_scan.py`. The scope call returns one page of assets with no next link, so the eligible set is the whole scope: nine wildcards, nine named URLs, eleven app-store identifiers and three other assets. Names come from certificate transparency per wildcard plus the named URLs, which gives a floor rather than a census - two wildcards hit the certificate source's row cap and four had a failing source, and the plan says so instead of presenting the list as complete. Resolution is DNS only, because a DNS query is not a request to the host: of the names, the resolving ones are the ones that will get a root request, and the rest are recorded as no DNS.
 
 The rate plan is written before the first request: one root request per resolving host, at a stated per-minute rate, with the implied window and a comparison against what a person browsing the same estate would produce. The new `inventory_scan.py` takes the rate as a required argument rather than a constant, writes after every host so a stopped run is a partial inventory rather than a loss, and records the pace it actually achieved next to the pace it was asked for.
 
@@ -331,7 +331,7 @@ The tests are the refusals: a proof about a different build, a file modified aft
 
 
 ### The depth track opens on grab: what the live hosts serve, read as source
-`PENDING` - `scripts/serve_scan.py`, `cases/grab-serve-scan.json`. Repositories are picked clean, so the target moved to what an in-scope host actually serves: the root page, its same-origin scripts, their source maps, and the references the bundles carry. grab was chosen over the larger programs because it pays and its wildcard scope is broad enough for a systematic sweep to mean something. First pass: nine in-scope hosts, five answering 200, twenty-five bundles read, nine hits refused by the precision layer and none accepted, no live credential. The most useful result is a defect found in the tool before it produced a number: every `.js.map` request answered 200 with an HTML fallback, so the scanner now validates that a map is JSON with a mappings field before counting it, and the count reads zero real maps rather than ten. A canary was found in every batch, every refusal is counted by class, and every host that refused - 403, 502 or nothing at all - is recorded as a refusal rather than as a conclusion.
+`402a462` - `scripts/serve_scan.py`, `cases/grab-serve-scan.json`. Repositories are picked clean, so the target moved to what an in-scope host actually serves: the root page, its same-origin scripts, their source maps, and the references the bundles carry. grab was chosen over the larger programs because it pays and its wildcard scope is broad enough for a systematic sweep to mean something. First pass: nine in-scope hosts, five answering 200, twenty-five bundles read, nine hits refused by the precision layer and none accepted, no live credential. The most useful result is a defect found in the tool before it produced a number: every `.js.map` request answered 200 with an HTML fallback, so the scanner now validates that a map is JSON with a mappings field before counting it, and the count reads zero real maps rather than ten. A canary was found in every batch, every refusal is counted by class, and every host that refused - 403, 502 or nothing at all - is recorded as a refusal rather than as a conclusion.
 
 
 ### Artefact intake, identity and binding, as three separate steps
@@ -339,7 +339,7 @@ The tests are the refusals: a proof about a different build, a file modified aft
 
 
 ### The window reaches GitHub, and five organizations' windows are covered without a hit
-`PENDING` - `scripts/window_scan.py`, `cases/window-scan-github-2026-12-21.json`, `cases/window-coverage.json`. The scanner now reads a GitHub repository's commits by date the same way it reads GitLab's, so the organizations whose scope names GitHub code can be covered: cloudflare, coinbase, wordpress, shopify and spotify. First pass over six repositories - workerd, vinext, cb-mpc, shopify-api-ruby, WordPress and backstage - read 228 commits and 2,765 files, found no credential, and every batch carried a canary that was found, so each zero is a measured silence. Forty-one hits were refused by the precision layer, all of them references, symbols or values with no digits, and the refusals are counted by class. Four repositories exceeded one scan call and are recorded with the date their uncovered tail starts at, together with the three sources not yet covered at all, so the next cycle resumes rather than repeats.
+`402a462` - `scripts/window_scan.py`, `cases/window-scan-github-2026-12-21.json`, `cases/window-coverage.json`. The scanner now reads a GitHub repository's commits by date the same way it reads GitLab's, so the organizations whose scope names GitHub code can be covered: cloudflare, coinbase, wordpress, shopify and spotify. First pass over six repositories - workerd, vinext, cb-mpc, shopify-api-ruby, WordPress and backstage - read 228 commits and 2,765 files, found no credential, and every batch carried a canary that was found, so each zero is a measured silence. Forty-one hits were refused by the precision layer, all of them references, symbols or values with no digits, and the refusals are counted by class. Four repositories exceeded one scan call and are recorded with the date their uncovered tail starts at, together with the three sources not yet covered at all, so the next cycle resumes rather than repeats.
 
 
 ### Main queues its runs instead of cancelling them
@@ -347,11 +347,11 @@ The tests are the refusals: a proof about a different build, a file modified aft
 
 
 ### The window scanner paginates, counts its refusals by class, and records the tail it did not read
-`PENDING` - `scripts/window_scan.py`, `cases/window-coverage.json`. A capped batch is a gap, so commits are now read page by page rather than stopping at a flat limit: `gitlab-vscode-extension` went from a capped 40 to its full 43 and `gitlab-shell` to its full 31, with both still canaried. Refusals are counted by class, and `ci_variable_expansion` names the known CI pattern - `KEY: $VARIABLE` lines that are shaped like assignments and carry no value - so a future rise in refusals reads as a change in the input rather than in the scanner. The monorepo's window is larger than one scan call and is recorded as an open tail with the reason and the resume point, because a gap that is recorded but never closed is only a better-hidden gap.
+`402a462` - `scripts/window_scan.py`, `cases/window-coverage.json`. A capped batch is a gap, so commits are now read page by page rather than stopping at a flat limit: `gitlab-vscode-extension` went from a capped 40 to its full 43 and `gitlab-shell` to its full 31, with both still canaried. Refusals are counted by class, and `ci_variable_expansion` names the known CI pattern - `KEY: $VARIABLE` lines that are shaped like assignments and carry no value - so a future rise in refusals reads as a change in the input rather than in the scanner. The monorepo's window is larger than one scan call and is recorded as an open tail with the reason and the resume point, because a gap that is recorded but never closed is only a better-hidden gap.
 
 
 ### Cycle 11: the window replaces the corpus, and six batches each prove they were looking
-`PENDING` - `scripts/window_scan.py`, `cases/window-scan-2026-12-21.json`, `cases/window-coverage.json`, `docs/HUNT-STATE.md`. Two full-clone cycles had returned nothing, and the reason is that a heavily audited public repository has already been scanned by everyone: what survives in a default branch is not live. The scanner now reads commits by date from the GitLab API and scans only added lines, which is bounded by the window rather than the repository's size and removes the monorepo problem without a partial scan. First run: six gitlab-org repositories, 215 commits, 763 files, no hits, and a canary found in every batch so each zero is a measured silence. Four batches hit the commit cap and say so. Two CI variable expansions were refused by the precision layer rather than counted as hits, and the coverage record now names the window so the next run continues it instead of repeating it.
+`402a462` - `scripts/window_scan.py`, `cases/window-scan-2026-12-21.json`, `cases/window-coverage.json`, `docs/HUNT-STATE.md`. Two full-clone cycles had returned nothing, and the reason is that a heavily audited public repository has already been scanned by everyone: what survives in a default branch is not live. The scanner now reads commits by date from the GitLab API and scans only added lines, which is bounded by the window rather than the repository's size and removes the monorepo problem without a partial scan. First run: six gitlab-org repositories, 215 commits, 763 files, no hits, and a canary found in every batch so each zero is a measured silence. Four batches hit the commit cap and say so. Two CI variable expansions were refused by the precision layer rather than counted as hits, and the coverage record now names the window so the next run continues it instead of repeating it.
 
 
 ### The raw_preserved claim is removed, because no hash exists from before redaction
@@ -363,131 +363,131 @@ The tests are the refusals: a proof about a different build, a file modified aft
 
 
 ### Cycle 10: runner and gitaly, the narrow question, and a canary in each clone
-`PENDING` - `cases/gitlab-runner-gitaly-scan.json`, `docs/HUNT-STATE.md`. The two in-scope repositories that carry credentials by design were scanned with the question narrowed to a value a running instance would hold at runtime, committed by mistake. A canary in each clone proved the scan could see one - both shapes found in both trees - before the negative was reported. What the 364 hits actually are: documentation placeholders whose body is literally XXXX, malformed PEMs inside SSH tests, a stub server key, gitaly's testdata signing keys, two masking-test JWTs, and assignments that are field references, URN constants and CI variable expansions once filtered to high entropy outside tests. No live-looking credential, no lead, and nothing left unqualified: a hit that had passed would have been labelled found-not-yet-reachable, because Go reachability is the missing link.
+`402a462` - `cases/gitlab-runner-gitaly-scan.json`, `docs/HUNT-STATE.md`. The two in-scope repositories that carry credentials by design were scanned with the question narrowed to a value a running instance would hold at runtime, committed by mistake. A canary in each clone proved the scan could see one - both shapes found in both trees - before the negative was reported. What the 364 hits actually are: documentation placeholders whose body is literally XXXX, malformed PEMs inside SSH tests, a stub server key, gitaly's testdata signing keys, two masking-test JWTs, and assignments that are field references, URN constants and CI variable expansions once filtered to high entropy outside tests. No live-looking credential, no lead, and nothing left unqualified: a hit that had passed would have been labelled found-not-yet-reachable, because Go reachability is the missing link.
 
 
 ### Cycle 9: the code track opens on gitlab, with a canary before any claim
-`PENDING` - `cases/gitlab-code-scan.json`, `docs/HUNT-STATE.md`. The differential sweep was retired and the engine pointed at code instead: two of gitlab's six bounty-eligible source repositories, cloned at depth 1 and scanned. A canary planted in a copy of the tree proved the scan was looking before any negative was claimed, and the negative is real - 52 hits, none provider-shaped, none live, and the closest candidates are four token values sitting in test files. Each hit is recorded with the condition it failed, no credential was used or exercised, and the report states plainly what the cycle could not do: reachability on Go code, because the call graph is Python-only.
+`402a462` - `cases/gitlab-code-scan.json`, `docs/HUNT-STATE.md`. The differential sweep was retired and the engine pointed at code instead: two of gitlab's six bounty-eligible source repositories, cloned at depth 1 and scanned. A canary planted in a copy of the tree proved the scan was looking before any negative was claimed, and the negative is real - 52 hits, none provider-shaped, none live, and the closest candidates are four token values sitting in test files. Each hit is recorded with the condition it failed, no credential was used or exercised, and the report states plainly what the cycle could not do: reachability on Go code, because the call graph is Python-only.
 
 
 ### Cycle 8: rockstargames compared, and the method's own verdict reached
-`PENDING` - `cases/rockstargames-recon.json`, `cases/rockstargames-mirrors.json`, `docs/METHOD.md`, `docs/HUNT-STATE.md`. rockstargames produced the first proven equivalence in the hunt - two hosts returning the identical body and hash at the root, neither of them a catch-all - and it held only at the root: one host answers every other path with a single uniform error page, so it cannot be a comparison surface. Three divergences were measured, all explained before impact, none a finding. The method table now carries every cycle, and it reaches the document's own failure condition: five cycles, zero leads, every divergence explained before it could reach impact. The method is recorded as failed for these programs, with what it did establish - the control gate and cheap equivalence by hash - kept and named separately from what it never produced.
+`402a462` - `cases/rockstargames-recon.json`, `cases/rockstargames-mirrors.json`, `docs/METHOD.md`, `docs/HUNT-STATE.md`. rockstargames produced the first proven equivalence in the hunt - two hosts returning the identical body and hash at the root, neither of them a catch-all - and it held only at the root: one host answers every other path with a single uniform error page, so it cannot be a comparison surface. Three divergences were measured, all explained before impact, none a finding. The method table now carries every cycle, and it reaches the document's own failure condition: five cycles, zero leads, every divergence explained before it could reach impact. The method is recorded as failed for these programs, with what it did establish - the control gate and cheap equivalence by hash - kept and named separately from what it never produced.
 
 
 ### Cycle 7: goldmansachs, and a control gate that closed the cycle before any comparison
-`PENDING` - `cases/goldmansachs-recon.json`, `cases/goldmansachs-mirrors.json`, `docs/HUNT-STATE.md`. goldmansachs was next in the order and produced no comparison, which is recorded as the result rather than as a shortage: one surface in its family is a catch-all that answers any path with the same body, one answered nothing at three paths, and the third has no sibling to be compared with. The two single-surface assets are recorded as negatives with their reasons - an address that exists in the program's own zone and refuses connections is a service state, and a name with no DNS record and no dangling CNAME is not a takeover path. No comparison means nothing reached impact, so the cycle states that the tool was not invoked rather than crediting it with a rejection the control gate made. The four conditions set for this program are recorded one by one with how each was met.
+`402a462` - `cases/goldmansachs-recon.json`, `cases/goldmansachs-mirrors.json`, `docs/HUNT-STATE.md`. goldmansachs was next in the order and produced no comparison, which is recorded as the result rather than as a shortage: one surface in its family is a catch-all that answers any path with the same body, one answered nothing at three paths, and the third has no sibling to be compared with. The two single-surface assets are recorded as negatives with their reasons - an address that exists in the program's own zone and refuses connections is a service state, and a name with no DNS record and no dangling CNAME is not a takeover path. No comparison means nothing reached impact, so the cycle states that the tool was not invoked rather than crediting it with a rejection the control gate made. The four conditions set for this program are recorded one by one with how each was met.
 
 
 ### The method document separates what the method decides from what the tool proves
-`PENDING` - `docs/METHOD.md`. The method decides what is worth analysing, the control gate decides whether a comparison is valid enough to move on, and Blackbox analyses the impact of what reaches it without granting legitimacy to a result that preceded its analysis. The document now says that in those terms, together with the two reporting rules that follow: no cycle is described as one the tool prevented from producing a false finding unless a candidate actually reached the impact step and the tool killed it, and a cycle where nothing reached impact says plainly that the tool was not invoked. No measured number changed.
+`402a462` - `docs/METHOD.md`. The method decides what is worth analysing, the control gate decides whether a comparison is valid enough to move on, and Blackbox analyses the impact of what reaches it without granting legitimacy to a result that preceded its analysis. The document now says that in those terms, together with the two reporting rules that follow: no cycle is described as one the tool prevented from producing a false finding unless a candidate actually reached the impact step and the tool killed it, and a cycle where nothing reached impact says plainly that the tool was not invoked. No measured number changed.
 
 
 ### Cycle 6: shopify compared, and the family that turned out to be a name
-`PENDING` - `cases/shopify-recon.json`, `cases/shopify-mirrors.json`, `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. shopify was the next program in the order: 6 of its surfaces probed with a control path on each, on both schemes. The control earned its keep twice - `help.shop.app` answers any path with the same shell, so nothing measured there counts, and on `shop.app` and `shop.com` the limiter answered the control with 429, which is recorded as undetermined rather than as a pass. `shop.app` and `shop.com` are the same application on two domains with identical header posture and a 132-byte body difference consistent with the domain name; the `shopify.com` family is three different applications rather than mirrors, so its differences are not divergences. No divergence survived explanation, so nothing reached impact and there is no lead. The run also exposed a defect in the probe's own summary: a plain-HTTP row has no server key, so every `--http` run ended in a traceback after the case file had been written; fixed and pinned with a test.
+`402a462` - `cases/shopify-recon.json`, `cases/shopify-mirrors.json`, `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. shopify was the next program in the order: 6 of its surfaces probed with a control path on each, on both schemes. The control earned its keep twice - `help.shop.app` answers any path with the same shell, so nothing measured there counts, and on `shop.app` and `shop.com` the limiter answered the control with 429, which is recorded as undetermined rather than as a pass. `shop.app` and `shop.com` are the same application on two domains with identical header posture and a 132-byte body difference consistent with the domain name; the `shopify.com` family is three different applications rather than mirrors, so its differences are not divergences. No divergence survived explanation, so nothing reached impact and there is no lead. The run also exposed a defect in the probe's own summary: a plain-HTTP row has no server key, so every `--http` run ended in a traceback after the case file had been written; fixed and pinned with a test.
 
 
 ### The baseline is frozen, the approved wording is where the product speaks, and the accept side is measured
-`PENDING` - `docs/SECRET-PRECISION-BASELINE.md`, `docs/SECRETS.md`, `cases/secret-positive-cases.json`, `scripts/secret_positive_cases.py`, `tests/test_secret_precision_baseline.py`, `tests/test_secret_precision.py`, `engine/secret_precision.py`, `engine/secrets.py`. The precision work is now a named baseline at commit `51deeeb`: the two measured numbers, the corpus they came from, the three claims kept apart, and the owner's approved sentence verbatim, with a test that fails if any of it drifts or the sentence is strengthened. The accept side gets its own corpus in six categories, positives and negatives together, with false positives and false negatives counted separately per category rather than as one score, and the parser-not-the-world limit stated in the file itself. Measuring it found four real defects, all now fixed with a regression test each: a value beginning with a capital was refused as a constant, a constant name was still accepted when it was long enough, a PEM header in prose was accepted as a key, and a quoted-name assignment such as a JSON `"api_key": "..."` was invisible to the discovery layer. Re-measured afterwards: the discourse numbers are unchanged, so the loosening added no false positives on real code.
+`402a462` - `docs/SECRET-PRECISION-BASELINE.md`, `docs/SECRETS.md`, `cases/secret-positive-cases.json`, `scripts/secret_positive_cases.py`, `tests/test_secret_precision_baseline.py`, `tests/test_secret_precision.py`, `engine/secret_precision.py`, `engine/secrets.py`. The precision work is now a named baseline at commit `51deeeb`: the two measured numbers, the corpus they came from, the three claims kept apart, and the owner's approved sentence verbatim, with a test that fails if any of it drifts or the sentence is strengthened. The accept side gets its own corpus in six categories, positives and negatives together, with false positives and false negatives counted separately per category rather than as one score, and the parser-not-the-world limit stated in the file itself. Measuring it found four real defects, all now fixed with a regression test each: a value beginning with a capital was refused as a constant, a constant name was still accepted when it was long enough, a PEM header in prose was accepted as a key, and a quoted-name assignment such as a JSON `"api_key": "..."` was invisible to the discovery layer. Re-measured afterwards: the discourse numbers are unchanged, so the loosening added no false positives on real code.
 
 
 ### The detector's numbers are pinned to inputs a reader can fetch, and the two claims are narrowed to what is true
-`PENDING` - `scripts/secret_precision_report.py`, `cases/discourse-secret-precision.json`, `cases/discourse-flagged-paths.txt`, `tests/test_secret_precision.py`. A reviewer found three defects in the precision record and all three are fixed rather than explained. The 1,792 and 7,034 could not be re-derived because their inputs lived only in a scratch directory: the flagged path list is now committed and the discourse commit is recorded with a clone-and-checkout step in the generator, so the number is reproducible from the tree. The claim that the repository holds no literal provider token was false - it holds documented fakes in `data/scripts/`, `engine/controls.py` and `scripts/verify_tools.py` - and it now says what is true: no repository file holds a live credential. And the refusal histogram covered only the wider measure; the reported entries now carry their own reason breakdown, so "each refusal has a reason" is true of both numbers rather than of one.
+`402a462` - `scripts/secret_precision_report.py`, `cases/discourse-secret-precision.json`, `cases/discourse-flagged-paths.txt`, `tests/test_secret_precision.py`. A reviewer found three defects in the precision record and all three are fixed rather than explained. The 1,792 and 7,034 could not be re-derived because their inputs lived only in a scratch directory: the flagged path list is now committed and the discourse commit is recorded with a clone-and-checkout step in the generator, so the number is reproducible from the tree. The claim that the repository holds no literal provider token was false - it holds documented fakes in `data/scripts/`, `engine/controls.py` and `scripts/verify_tools.py` - and it now says what is true: no repository file holds a live credential. And the refusal histogram covered only the wider measure; the reported entries now carry their own reason breakdown, so "each refusal has a reason" is true of both numbers rather than of one.
 
 
 ### Both program questions are filed, and the record carries the ticket numbers
-`PENDING` - `cases/snapchat-program-question.json`. The owner authorized creating one support-portal account, the account was created and activated with an email from his own inbox, and both approved questions are filed verbatim as tickets 699834 and 699835 under his name. The case file records the ticket numbers, the times in both the portal's clock and this session's, the filing identity, every form choice including the ones the approved wording did not cover, and the fact that nothing was attached because the approved text is the message.
+`402a462` - `cases/snapchat-program-question.json`. The owner authorized creating one support-portal account, the account was created and activated with an email from his own inbox, and both approved questions are filed verbatim as tickets 699834 and 699835 under his name. The case file records the ticket numbers, the times in both the portal's clock and this session's, the filing identity, every form choice including the ones the approved wording did not cover, and the fact that nothing was attached because the approved text is the message.
 
 
 ### The call graph is Python-only, so the guard question gets a named reason instead of a sweep
-`PENDING` - `cases/discourse-callgraph-question.json`, `docs/HUNT-STATE.md`. The next question about discourse was whether a controller action can be reached without a guard, and the method says to ask the call graph rather than another token matcher. Reading the tool answers it first: its call layer is built from Python sources and carries no Ruby handling, so on a Ruby application there is nothing to read. The result is recorded as cannot_determine with that reason - a limit of the instrument, not a finding about discourse - together with the two routes that would answer it: a Ruby extractor feeding the same graph shape, or a per-controller read of the Rails guard chain.
+`402a462` - `cases/discourse-callgraph-question.json`, `docs/HUNT-STATE.md`. The next question about discourse was whether a controller action can be reached without a guard, and the method says to ask the call graph rather than another token matcher. Reading the tool answers it first: its call layer is built from Python sources and carries no Ruby handling, so on a Ruby application there is nothing to read. The result is recorded as cannot_determine with that reason - a limit of the instrument, not a finding about discourse - together with the two routes that would answer it: a Ruby extractor feeding the same graph shape, or a per-controller read of the Rails guard chain.
 
 
 ### The support portal refuses the account email, and the record names both attempts
-`PENDING` - `cases/snapchat-program-question.json`. The two approved program questions still cannot be filed. The owner supplied an email and a username, and both permitted attempts are recorded verbatim: the email with the vault password returned "The email and password you entered does not match", and the username was never submitted because the login field accepts only an email address and answered "Please enter valid email address". No reset, no sign-up, no third identifier. The case file carries the attempts, the exact text of both errors, the lease that made them, and the fact that no ticket was filed, so the next step does not depend on anyone's memory of this session.
+`402a462` - `cases/snapchat-program-question.json`. The two approved program questions still cannot be filed. The owner supplied an email and a username, and both permitted attempts are recorded verbatim: the email with the vault password returned "The email and password you entered does not match", and the username was never submitted because the login field accepts only an email address and answered "Please enter valid email address". No reset, no sign-up, no third identifier. The case file carries the attempts, the exact text of both errors, the lease that made them, and the fact that no ticket was filed, so the next step does not depend on anyone's memory of this session.
 
 
 ### The secret detector learns the difference between a credential and a word that means one
-`PENDING` - `engine/secret_precision.py`, `tests/test_secret_precision.py`, `scripts/secret_precision_report.py`, `cases/discourse-secret-precision.json`, `docs/HUNT-STATE.md`. The scan over `discourse/discourse` reported a large number of hardcoded secrets and every one a human opened was a comment, a regex, a parameter or a Redis key whose name contained the word. The cause is a detector matching a token's name instead of reading the value, so the fix is precision: a provider prefix is accepted on sight, an assignment is accepted only when the right-hand side is a literal of credential length and entropy, and every other case is refused with its own reason. Measured against the reported entries and against every word-matching line in the flagged files, nothing is accepted, and a positive control requires real provider shapes to still pass so the zero cannot come from refusing everything. Recall stays unmeasured because the repository holds no live credential, and the case file says so.
+`402a462` - `engine/secret_precision.py`, `tests/test_secret_precision.py`, `scripts/secret_precision_report.py`, `cases/discourse-secret-precision.json`, `docs/HUNT-STATE.md`. The scan over `discourse/discourse` reported a large number of hardcoded secrets and every one a human opened was a comment, a regex, a parameter or a Redis key whose name contained the word. The cause is a detector matching a token's name instead of reading the value, so the fix is precision: a provider prefix is accepted on sight, an assignment is accepted only when the right-hand side is a literal of credential length and entropy, and every other case is refused with its own reason. Measured against the reported entries and against every word-matching line in the flagged files, nothing is accepted, and a positive control requires real provider shapes to still pass so the zero cannot come from refusing everything. Recall stays unmeasured because the repository holds no live credential, and the case file says so.
 
 
 ### Cycle 5: the discourse sweep, the Blackbox secret scan, and the GraphQL angle
-`PENDING` - `docs/HUNT-STATE.md`, `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The hunt half swept all 165 controllers of `discourse/discourse` for a controller that takes an id, requires a login and never consults a guard. Two candidates came out and both died on reading - one calls `guardian.allow_themes?`, the other scopes through `accessible_form_templates` - and the wider sweep's remaining candidates are all namespaced under `admin`, where the guard is the parent controller. Recorded as a negative with the reason: on a mature Rails application the guard is inherited or built into the query, so the question needs a call graph rather than a token sweep. The review half ran Blackbox secrets over the repository: 1,792 entries, five read by hand, five false - a comment about a variable name, a regex, a Redis key name, a block parameter. The GraphQL introspection angle is now wired with a test, taking the audit to 7 reachable.
+`402a462` - `docs/HUNT-STATE.md`, `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The hunt half swept all 165 controllers of `discourse/discourse` for a controller that takes an id, requires a login and never consults a guard. Two candidates came out and both died on reading - one calls `guardian.allow_themes?`, the other scopes through `accessible_form_templates` - and the wider sweep's remaining candidates are all namespaced under `admin`, where the guard is the parent controller. Recorded as a negative with the reason: on a mature Rails application the guard is inherited or built into the query, so the question needs a call graph rather than a token sweep. The review half ran Blackbox secrets over the repository: 1,792 entries, five read by hand, five false - a comment about a variable name, a regex, a Redis key name, a block parameter. The GraphQL introspection angle is now wired with a test, taking the audit to 7 reachable.
 
 
 ### Case files append, the plain-HTTP claims are artefacts, and the nonce no longer counts as a difference
-`PENDING` - `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`, `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`. A later four-surface run had overwritten a nine-surface case file; the rows are restored from history and the merge is now keyed by URL, so a run can add rows and cannot delete them. The two header claims had no artefact, so `--http` was added: it probes the plain-HTTP scheme and records status, `Location` and headers as rows, which is the only way to tell whether a host upgrades. The rows now show `www`, `next`, `api` and `m` answering 301 to HTTPS while `assets` answers 403 with no `Location` and `callbacks` does not answer at all. `distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all's hashes measure a per-request nonce. A test pins that `main()` builds the families before it plans, so an empty dict no longer leaves the suite green.
+`402a462` - `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`, `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`. A later four-surface run had overwritten a nine-surface case file; the rows are restored from history and the merge is now keyed by URL, so a run can add rows and cannot delete them. The two header claims had no artefact, so `--http` was added: it probes the plain-HTTP scheme and records status, `Location` and headers as rows, which is the only way to tell whether a host upgrades. The rows now show `www`, `next`, `api` and `m` answering 301 to HTTPS while `assets` answers 403 with no `Location` and `callbacks` does not answer at all. `distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all's hashes measure a per-request nonce. A test pins that `main()` builds the families before it plans, so an empty dict no longer leaves the suite green.
 
 
 ### The three owed repo items: sentence-keyed baseline, a ceiling in the audit, and an honest README claim
-`PENDING` - `tests/test_docs_numbers.py`, `docs/.prose-counts-baseline.txt`, `docs/WIRING-AUDIT.md`, `README.md`. The baseline is keyed by a hash of the sentence rather than its line number, so inserting a line no longer reads as a new violation; a fixed sentence must be removed from the list or the test fails. The generated audit records the baseline length, and a test asserts the recorded number equals the list and never exceeds a ceiling set in the test file - so raising it means editing code a reviewer can see, not a text file. The README no longer claims every number is read from a file; it describes the mechanism that exists: counts in generated tables, a test that fails on counts in prose, and a list that may only shrink.
+`402a462` - `tests/test_docs_numbers.py`, `docs/.prose-counts-baseline.txt`, `docs/WIRING-AUDIT.md`, `README.md`. The baseline is keyed by a hash of the sentence rather than its line number, so inserting a line no longer reads as a new violation; a fixed sentence must be removed from the list or the test fails. The generated audit records the baseline length, and a test asserts the recorded number equals the list and never exceeds a ceiling set in the test file - so raising it means editing code a reviewer can see, not a text file. The README no longer claims every number is read from a file; it describes the mechanism that exists: counts in generated tables, a test that fails on counts in prose, and a list that may only shrink.
 
 
 ### The control path, the nine-surface table, and the two header absences tested
-`PENDING` - `docs/HUNT-STATE.md`, `scripts/hunt_state.py`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. The mirror table is now generated from the case files, so it cannot go stale, and it covers every surface of every family probed rather than a hand-picked three. A control path that cannot exist runs on every surface: `www` and `next` answer it 404, while `m` and `one` answer 200 with the application shell - so on those two a 200 means nothing, and the control is what makes that visible. The two header absences the reviewer flagged were tested instead of explained: `callbacks.airbnb.com` does not answer over plain HTTP at all and returns zero-byte 404s, so its missing X-Frame-Options protects nothing; `assets.airbnb.com` answers plain HTTP with a 403 and no redirect while `www` and `api` both 301 to HTTPS, which is a real difference with low impact, recorded as a measurable difference and not as a finding. Grouping now refuses to treat a two-label public suffix as a family, and a test pins that `main()` goes through `plan()` so removing the grouping cannot leave the suite green.
+`402a462` - `docs/HUNT-STATE.md`, `scripts/hunt_state.py`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. The mirror table is now generated from the case files, so it cannot go stale, and it covers every surface of every family probed rather than a hand-picked three. A control path that cannot exist runs on every surface: `www` and `next` answer it 404, while `m` and `one` answer 200 with the application shell - so on those two a 200 means nothing, and the control is what makes that visible. The two header absences the reviewer flagged were tested instead of explained: `callbacks.airbnb.com` does not answer over plain HTTP at all and returns zero-byte 404s, so its missing X-Frame-Options protects nothing; `assets.airbnb.com` answers plain HTTP with a 403 and no redirect while `www` and `api` both 301 to HTTPS, which is a real difference with low impact, recorded as a measurable difference and not as a finding. Grouping now refuses to treat a two-label public suffix as a family, and a test pins that `main()` goes through `plan()` so removing the grouping cannot leave the suite green.
 
 
 ### The airbnb family walked in full, and a test for the 403 fix
-`PENDING` - `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`, `cases/airbnb-mirrors.json`. All nine in-scope surfaces of airbnb's `airbnb.com` family were probed at `/`: four page surfaces answer 200 with HSTS, CSP and X-Frame-Options, two answer 404 without CSP, one asset host answers 403 from an S3 origin with `access-control-allow-origin: *`, and two names do not resolve. The report states what the artefact supports and marks every judgement as a judgement - none of those differences is a finding. The two non-resolving names were checked by DNS: no address record and no CNAME, so there is no takeover candidate. `tests/test_mirror_scan.py` now runs a local server that answers 403 and asserts it produces a status row rather than an error row, so reverting that fix fails a test; it also pins the family grouping.
+`402a462` - `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`, `cases/airbnb-mirrors.json`. All nine in-scope surfaces of airbnb's `airbnb.com` family were probed at `/`: four page surfaces answer 200 with HSTS, CSP and X-Frame-Options, two answer 404 without CSP, one asset host answers 403 from an S3 origin with `access-control-allow-origin: *`, and two names do not resolve. The report states what the artefact supports and marks every judgement as a judgement - none of those differences is a finding. The two non-resolving names were checked by DNS: no address record and no CNAME, so there is no takeover candidate. `tests/test_mirror_scan.py` now runs a local server that answers 403 and asserts it produces a status row rather than an error row, so reverting that fix fails a test; it also pins the family grouping.
 
 
 ### The hunt state corrected, and families grouped before any request
-`PENDING` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`. The first state report claimed 18 mirrors probed with 14 answered and zero divergences inside a family. The files hold 11 status rows and 7 error rows, and the divergence headline was vacuous because nothing grouped assets into families. Both are recorded as corrections on the page rather than edited away. `mirror_scan.py` now groups assets by registrable domain before any request, takes `--family`, records an HTTP error status as a status (a 403 is an answer, not a failure), and records four security headers per response. First within-family run: airbnb's `airbnb.com` family holds nine in-scope surfaces; `www`, `next` and `api` at `/` give 200/200/404 with aligned headers, and the one difference - no CSP on the API root - is marked as interpretation, not measurement. Return conditions are now stated for snapchat as well as epicgames.
+`402a462` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`. The first state report claimed 18 mirrors probed with 14 answered and zero divergences inside a family. The files hold 11 status rows and 7 error rows, and the divergence headline was vacuous because nothing grouped assets into families. Both are recorded as corrections on the page rather than edited away. `mirror_scan.py` now groups assets by registrable domain before any request, takes `--family`, records an HTTP error status as a status (a 403 is an answer, not a failure), and records four security headers per response. First within-family run: airbnb's `airbnb.com` family holds nine in-scope surfaces; `www`, `next` and `api` at `/` give 200/200/404 with aligned headers, and the one difference - no CSP on the API root - is marked as interpretation, not measurement. Return conditions are now stated for snapchat as well as epicgames.
 
 
 ### The hunt state: before and after every hunt, and the policy it buys
-`PENDING` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/*-mirrors.json`. Every hunt now ends with a four-dimension before/after - secrets, impact, mirrors, reverse engineering - and one decision line: what the delta means for the next cycle, written as policy. First run over snapchat, epicgames and airbnb: 81 in-scope URL assets read, 18 probed, and the honest result is **zero divergences inside a family**, because the six assets probed per program turned out to be different applications rather than mirrors of one. The policy that follows: compare inside families only, airbnb's `www`/`next`/`m` next, and drop the other two from the mirror half until their families are named from the asset list.
+`402a462` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/*-mirrors.json`. Every hunt now ends with a four-dimension before/after - secrets, impact, mirrors, reverse engineering - and one decision line: what the delta means for the next cycle, written as policy. First run over snapchat, epicgames and airbnb: 81 in-scope URL assets read, 18 probed, and the honest result is **zero divergences inside a family**, because the six assets probed per program turned out to be different applications rather than mirrors of one. The policy that follows: compare inside families only, airbnb's `www`/`next`/`m` next, and drop the other two from the mirror half until their families are named from the asset list.
 
 
 ### The method gets a differential engine: same request, every in-scope mirror
-`PENDING` - `docs/METHOD.md`. The missing-guard method now runs behind a mirror differential: enumerate the surfaces that should behave identically (staging only where the scope names it, api/v1 against api/v2, www against app, sibling subdomains, tenants), send the same request to each, and record status, headers, body size and body hash. A divergence is a lead; Blackbox says which side has the guard and what the difference reaches; a real object confirms it. The hard rule sits at the top of the document, not in a footnote: every mirror must be named in the program's own scope, taken from the asset list and never from DNS discovery, because an out-of-scope mirror can get the account banned. Mirror count and divergence count are reported per cycle beside the lead count.
+`402a462` - `docs/METHOD.md`. The missing-guard method now runs behind a mirror differential: enumerate the surfaces that should behave identically (staging only where the scope names it, api/v1 against api/v2, www against app, sibling subdomains, tenants), send the same request to each, and record status, headers, body size and body hash. A divergence is a lead; Blackbox says which side has the guard and what the difference reaches; a real object confirms it. The hard rule sits at the top of the document, not in a footnote: every mirror must be named in the program's own scope, taken from the asset list and never from DNS discovery, because an out-of-scope mirror can get the account banned. Mirror count and divergence count are reported per cycle beside the lead count.
 
 
 ### The rotation actually rotates, the audit counts agree, and the missing-guard method
-`PENDING` - `scripts/investigate.py`, `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `docs/METHOD.md`. An independent reviewer found that no code iterated the question table: an angle was reachable only by typing `--question <name>`, so "wired" meant callable, not run. `--question` now defaults to `all` and the loop walks every question against the case file, with a test that fails if that default or the loop is removed. The audit's prose counts are computed from the rows now, so they can no longer say 5 and 33 under a table that says 6 and 32. `docs/METHOD.md` writes down the missing-guard method - find where the same ownership check exists in ten handlers and is absent in one, verify with two requests, establish impact before calling it a finding - with a three-cycle verdict condition and a lead count recorded per cycle.
+`402a462` - `scripts/investigate.py`, `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `docs/METHOD.md`. An independent reviewer found that no code iterated the question table: an angle was reachable only by typing `--question <name>`, so "wired" meant callable, not run. `--question` now defaults to `all` and the loop walks every question against the case file, with a test that fails if that default or the loop is removed. The audit's prose counts are computed from the rows now, so they can no longer say 5 and 33 under a table that says 6 and 32. `docs/METHOD.md` writes down the missing-guard method - find where the same ownership check exists in ten handlers and is absent in one, verify with two requests, establish impact before calling it a finding - with a three-cycle verdict condition and a lead count recorded per cycle.
 
 
 ### The order with competition in it, and the three programs to go deep on
-`PENDING` - `scripts/program_competition.py`, `docs/PROGRAM-ORDER-COMPETITION.md`, `data/hackerone-hacktivity-2026-12-21.json`. Read live from the HackerOne API: the API gives real money per disclosed report (`total_awarded_amount` with dates) but has **no** paid-report total, **no** bounty range and **no** response time, so response time is named unmeasurable rather than guessed, and disclosed volume is a floor on competition, not the program's real report count. The page caps at 50 rows, so every count is "of the 50 most recent". On those numbers the three to go deep on are **snapchat** ($2,214 per disclosed report, 22 disclosed in the last year), **epicgames** ($1,862, 69 in-scope assets) and **airbnb** ($1,119, the highest policy figure of the three). The policy text and the disclosed awards disagree for several programs - `snapchat` pays $25,000 against a stated $15,000, `shopify` $27,000 against a stated $500 - and where they disagree the disclosed award is the evidence.
+`402a462` - `scripts/program_competition.py`, `docs/PROGRAM-ORDER-COMPETITION.md`, `data/hackerone-hacktivity-2026-12-21.json`. Read live from the HackerOne API: the API gives real money per disclosed report (`total_awarded_amount` with dates) but has **no** paid-report total, **no** bounty range and **no** response time, so response time is named unmeasurable rather than guessed, and disclosed volume is a floor on competition, not the program's real report count. The page caps at 50 rows, so every count is "of the 50 most recent". On those numbers the three to go deep on are **snapchat** ($2,214 per disclosed report, 22 disclosed in the last year), **epicgames** ($1,862, 69 in-scope assets) and **airbnb** ($1,119, the highest policy figure of the three). The policy text and the disclosed awards disagree for several programs - `snapchat` pays $25,000 against a stated $15,000, `shopify` $27,000 against a stated $500 - and where they disagree the disclosed award is the evidence.
 
 
 ### The reviewer is appointed, and reports are numbered claims
-`PENDING` - `docs/VERIFICATION.md`. A separate agent now tries to break each claim from the repository and answers CONFIRMED, BROKEN or UNCHECKABLE with the file or command behind it. Every cycle report is written as numbered claims, each checkable from the repo with a commit SHA; a claim that cannot be written that way is not ready to leave. The unverified line stays only on reports the reviewer has not seen.
+`402a462` - `docs/VERIFICATION.md`. A separate agent now tries to break each claim from the repository and answers CONFIRMED, BROKEN or UNCHECKABLE with the file or command behind it. Every cycle report is written as numbered claims, each checkable from the repo with a commit SHA; a claim that cannot be written that way is not ready to leave. The unverified line stays only on reports the reviewer has not seen.
 
 
 ### Independent verification of every report
-`PENDING` - `docs/VERIFICATION.md`. His rule, written down: the reviewer is not the writer, and the writer is not the approver. Before a report leaves, a party that did not write it tries to disprove its numbers from the repository - given the claims as numbers, the commit SHA and the artefacts, and nothing about how the work was done. A BROKEN verdict forces the order: the report waits, the fix lands, the verifier re-checks, then it leaves. Where no independent reviewer is available the report says "unverified, no independent reviewer" rather than treating self-review as a pass.
+`402a462` - `docs/VERIFICATION.md`. His rule, written down: the reviewer is not the writer, and the writer is not the approver. Before a report leaves, a party that did not write it tries to disprove its numbers from the repository - given the claims as numbers, the commit SHA and the artefacts, and nothing about how the work was done. A BROKEN verdict forces the order: the report waits, the fix lands, the verifier re-checks, then it leaves. Where no independent reviewer is available the report says "unverified, no independent reviewer" rather than treating self-review as a pass.
 
 
 ### The SSRF angle, the first of the missing ones
-`PENDING` - `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The audit's top item was built: the rotation now asks whether a URL parameter makes the server fetch an address it was not given, using `ssrf_fetch_probe` - the tool already had a benchmark true positive, so its silence on a target is measured rather than assumed. First runs: `docs.gitlab.com/?q=arsenal` and `try.discourse.org/?q=arsenal`, both **clean with the check confirmed to have run** (the attempt detail says "no finding, and the check ran", not "not tested"). The audit now reads 6 reachable, 32 with no angle, 34 needing an input the loop does not have.
+`402a462` - `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The audit's top item was built: the rotation now asks whether a URL parameter makes the server fetch an address it was not given, using `ssrf_fetch_probe` - the tool already had a benchmark true positive, so its silence on a target is measured rather than assumed. First runs: `docs.gitlab.com/?q=arsenal` and `try.discourse.org/?q=arsenal`, both **clean with the check confirmed to have run** (the attempt detail says "no finding, and the check ran", not "not tested"). The audit now reads 6 reachable, 32 with no angle, 34 needing an input the loop does not have.
 
 
 ### The full wiring audit: 5 of 72 canonical tools are reachable from the loop
-`PENDING` - `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. Generated from `data/tools.json`, the capability map and the angle list, so the number cannot drift from the files. **5 tools are reachable by an angle; 33 have no angle at all for their capability; 34 need an input the loop does not have** (a file, a repository, a bucket, an address, a credential). The document groups the gaps by cause, orders the fixes by what would change a hunt result rather than by ease - SSRF, IDOR, GraphQL, OAuth redirect and CORS first, because each takes a URL and can produce an impact - and names the tools that are green, correct and have no business in the loop: the offline calculators, the binary and mobile analysers, and the blockchain readers, which belong to the one program that has a contract in scope.
+`402a462` - `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. Generated from `data/tools.json`, the capability map and the angle list, so the number cannot drift from the files. **5 tools are reachable by an angle; 33 have no angle at all for their capability; 34 need an input the loop does not have** (a file, a repository, a bucket, an address, a credential). The document groups the gaps by cause, orders the fixes by what would change a hunt result rather than by ease - SSRF, IDOR, GraphQL, OAuth redirect and CORS first, because each takes a URL and can produce an impact - and names the tools that are green, correct and have no business in the loop: the offline calculators, the binary and mobile analysers, and the blockchain readers, which belong to the one program that has a contract in scope.
 
 
 ### The loop runs a secret detector, not just a capability that names one
-`PENDING` - `scripts/investigate.py`, `docs/HUNT-LOG.md`. Six secret detectors are green and wired to a capability, and none of them was an angle in the loop, so nothing in the rotation called one - the wiring map said `secrets` reaches five tools while the loop's question table held four angles, none of them a secret check. `secret_exposure` is now a fifth angle, using `target_secret_exposure` (a URL, which is what the loop hands a tool). `api_key_leak_v5` stays the source-tree tool for the four programs whose scope names a repository.
+`402a462` - `scripts/investigate.py`, `docs/HUNT-LOG.md`. Six secret detectors are green and wired to a capability, and none of them was an angle in the loop, so nothing in the rotation called one - the wiring map said `secrets` reaches five tools while the loop's question table held four angles, none of them a secret check. `secret_exposure` is now a fifth angle, using `target_secret_exposure` (a URL, which is what the loop hands a tool). `api_key_leak_v5` stays the source-tree tool for the four programs whose scope names a repository.
 
 
 ### A published rate limit is enforced under the tools, not by trusting them
-`PENDING` - `sitecustomize.py`, `scripts/investigate.py`, `tests/test_rate_limit_sitecustomize.py`, `docs/HUNT-LOG.md`. Two programs in the rotation publish a rate limit - portswigger asks for one request per second, files for two - and several tools make their own burst inside one invocation, so a per-tool rate limit would be wrong in some tool. The pace now lives at the transport: when `ARSENAL_MIN_REQUEST_INTERVAL` is set, `sitecustomize.py` spaces every `requests` call by that interval, and with the variable unset nothing is patched. `portswigger.net` was tested clean on reflected input under it - 28 requests over 40 seconds, which is the pace made visible in the run duration. A test runs two real subprocesses against a local server and asserts the spacing applies when asked for and not otherwise.
+`402a462` - `sitecustomize.py`, `scripts/investigate.py`, `tests/test_rate_limit_sitecustomize.py`, `docs/HUNT-LOG.md`. Two programs in the rotation publish a rate limit - portswigger asks for one request per second, files for two - and several tools make their own burst inside one invocation, so a per-tool rate limit would be wrong in some tool. The pace now lives at the transport: when `ARSENAL_MIN_REQUEST_INTERVAL` is set, `sitecustomize.py` spaces every `requests` call by that interval, and with the variable unset nothing is patched. `portswigger.net` was tested clean on reflected input under it - 28 requests over 40 seconds, which is the pace made visible in the run duration. A test runs two real subprocesses against a local server and asserts the spacing applies when asked for and not otherwise.
 
 
 ### A page larger than the tool's own body cap looked like an injection
-`PENDING` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sqli_body_cap.py`, `docs/HUNT-LOG.md`. Two live documentation pages were reported as boolean SQL injection. The cause was not the boolean arithmetic: the payload answers come back through the replay transport, which caps a body at `replay.BODY_LIMIT` (20000 bytes), while the baseline came from the tool's own request uncapped. A page larger than the cap therefore differed from itself by the missing tail on every payload, and both payloads differed from the baseline by the same amount - the signature that was read as a database answering. The baseline is capped the same way now. `developer.playcanvas.com` and `kit.snapchat.com` both produce 0 findings, the tool's own positive control still fires, and a regression test holds a page larger than the cap that ignores its parameter. The earlier mitigation stays: a tentative detection is still recorded as a lead, never a verdict.
+`402a462` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sqli_body_cap.py`, `docs/HUNT-LOG.md`. Two live documentation pages were reported as boolean SQL injection. The cause was not the boolean arithmetic: the payload answers come back through the replay transport, which caps a body at `replay.BODY_LIMIT` (20000 bytes), while the baseline came from the tool's own request uncapped. A page larger than the cap therefore differed from itself by the missing tail on every payload, and both payloads differed from the baseline by the same amount - the signature that was read as a database answering. The baseline is capped the same way now. `developer.playcanvas.com` and `kit.snapchat.com` both produce 0 findings, the tool's own positive control still fires, and a regression test holds a page larger than the cap that ignores its parameter. The earlier mitigation stays: a tentative detection is still recorded as a lead, never a verdict.
 
 
 ### A tentative detection is a lead, not a verdict
-`PENDING` - `engine/investigation.py`, `tests/test_tentative_is_a_lead.py`, `docs/HUNT-LOG.md`. The SQL-injection tool labels a boolean inference `tentative`, and that branch was wrong twice in one night on pages that ignore the parameter - `developer.playcanvas.com` and `kit.snapchat.com` both answered the same bytes to a baseline, a trailing quote, a true condition and a false condition. The loop no longer closes a question on a tentative finding: the attempt is recorded as cannot_determine with the lead kept in the detail, so the next angle answers it. A firm finding, alone or beside a tentative one, still closes the question.
+`402a462` - `engine/investigation.py`, `tests/test_tentative_is_a_lead.py`, `docs/HUNT-LOG.md`. The SQL-injection tool labels a boolean inference `tentative`, and that branch was wrong twice in one night on pages that ignore the parameter - `developer.playcanvas.com` and `kit.snapchat.com` both answered the same bytes to a baseline, a trailing quote, a true condition and a false condition. The loop no longer closes a question on a tentative finding: the attempt is recorded as cannot_determine with the lead kept in the detail, so the next angle answers it. A firm finding, alone or beside a tentative one, still closes the question.
 
 
 ### A second negative twin for the redirect check, and the handler bug that hid it
-`PENDING` - `engine/controls.py`, `tests/test_redirect_locale_twin.py`, `docs/BENCHMARK.md`. The open-redirect check now has two negatives: the one that only ever redirects to its own path, and a locale redirect that carries the payload along in the query - the exact shape that produced a false positive on a live target. The first version of that route raised inside the handler (`quote` was shadowed by a later local import), so it answered nothing, and a tool that gets no answer reports no finding: the benchmark counted a skipped case as a true negative. A test now asks the twin directly for its `302` and its `Location`. Re-measured: **16 true positives, 0 misses, 14 true negatives, 0 false positives**, 1 run failure, 4 cannot_determine, and zero handler exceptions in the log.
+`402a462` - `engine/controls.py`, `tests/test_redirect_locale_twin.py`, `docs/BENCHMARK.md`. The open-redirect check now has two negatives: the one that only ever redirects to its own path, and a locale redirect that carries the payload along in the query - the exact shape that produced a false positive on a live target. The first version of that route raised inside the handler (`quote` was shadowed by a later local import), so it answered nothing, and a tool that gets no answer reports no finding: the benchmark counted a skipped case as a true negative. A test now asks the twin directly for its `302` and its `Location`. Re-measured: **16 true positives, 0 misses, 14 true negatives, 0 false positives**, 1 run failure, 4 cannot_determine, and zero handler exceptions in the log.
 
 
 ### The same substring defect in the other two redirect tools
-`PENDING` - `data/scripts/open_redirect_checker.py`, `data/scripts/open_redirect_v1.py`, `tests/test_redirect_matchers_sweep.py`. The advanced redirect tool was fixed to read the Location's host; the other two had the same defect and worse - `open_redirect_v1` called a payload in the final URL or anywhere in the body a finding, and `open_redirect_checker` called a payload in the body a finding. A locale redirect that carries the parameter along and a page that mentions the URL both look like open redirects to a substring match. All three now require a destination host that leaves the site and lands on the host the payload asked for.
+`402a462` - `data/scripts/open_redirect_checker.py`, `data/scripts/open_redirect_v1.py`, `tests/test_redirect_matchers_sweep.py`. The advanced redirect tool was fixed to read the Location's host; the other two had the same defect and worse - `open_redirect_v1` called a payload in the final URL or anywhere in the body a finding, and `open_redirect_checker` called a payload in the body a finding. A locale redirect that carries the parameter along and a page that mentions the URL both look like open redirects to a substring match. All three now require a destination host that leaves the site and lands on the host the payload asked for.
 
 
 ### A reflected string is not a reflected script
@@ -495,10 +495,10 @@ The tests are the refusals: a proof about a different build, a file modified aft
 
 
 ### An open redirect that goes nowhere is not an open redirect
-`PENDING` - `data/scripts/open_redirect_advanced_30_bypass_payload.py`, `engine/investigation.py`, `docs/HUNT-LOG.md`. The tool called any `Location` that contained the payload a finding. A locale redirect that carries the parameter along - `/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` - contains it twice and sends the browser nowhere, and it was written down as a vulnerable open redirect on a live target before the evidence was read. The tool now reads the Location's host and reports a finding only when the redirect names another host, and that host is the payload's. The same 46 payloads produce 0 findings.
+`402a462` - `data/scripts/open_redirect_advanced_30_bypass_payload.py`, `engine/investigation.py`, `docs/HUNT-LOG.md`. The tool called any `Location` that contained the payload a finding. A locale redirect that carries the parameter along - `/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` - contains it twice and sends the browser nowhere, and it was written down as a vulnerable open redirect on a live target before the evidence was read. The tool now reads the Location's host and reports a finding only when the redirect names another host, and that host is the payload's. The same 46 payloads produce 0 findings.
 
 ### A wrong verdict gets a correction row, not a quiet edit
-`PENDING` - `engine/investigation.py`, `tests/test_supersede.py`. A case file can now mark an attempt superseded with the reason. The attempt stays in the file so the log shows it happened, it stops deciding the verdict, and the same (tool, angle, target) becomes askable again so a fixed tool can answer it. The help.sketchfab open redirect was corrected this way.
+`402a462` - `engine/investigation.py`, `tests/test_supersede.py`. A case file can now mark an attempt superseded with the reason. The attempt stays in the file so the log shows it happened, it stops deciding the verdict, and the same (tool, angle, target) becomes askable again so a fixed tool can answer it. The help.sketchfab open redirect was corrected this way.
 
 
 ### A password with symbols is a password
@@ -516,7 +516,7 @@ The tests are the refusals: a proof about a different build, a file modified aft
 ## 2026-12-20
 
 ### An organisation that cannot be listed is not a clean organisation
-`PENDING` - `data/scripts/github_secret_scanner_search_org_repos_f.py`, `docs/HUNT-LOG.md`. Asked for
+`402a462` - `data/scripts/github_secret_scanner_search_org_repos_f.py`, `docs/HUNT-LOG.md`. Asked for
 the `superhuman` organisation's public repositories, the tool reported **completed, 0 repositories
 read, 1 request failed** - the same shape as a clean verdict on a 404 page. The guard covered "every
 repository failed" but not "the list itself failed". It now reports `not_checked` with the 401 in the
@@ -526,7 +526,7 @@ a token, which is the user's to grant.
 ## 2026-12-20
 
 ### A 404 is not a clean target: the hunt loop asks before it fires
-`PENDING` - `scripts/investigate.py`, `tests/test_hunt_preflight.py`, `docs/HUNT-LOG.md`. The loop
+`402a462` - `scripts/investigate.py`, `tests/test_hunt_preflight.py`, `docs/HUNT-LOG.md`. The loop
 recorded `clean` on `gateway.superhuman.com`, whose every path answers 404: nothing was reflected
 because nothing was there, and the silence was written down as if the application had been tested.
 The preflight now asks the target once before any payload and refuses the question with the status in
@@ -536,7 +536,7 @@ recorded rather than the row quietly rewritten.
 ## 2026-12-20
 
 ### A hunt log, and an operating model that does not lose work
-`PENDING` - `docs/HUNT-LOG.md`. One row per target per visit: what was asked, what answered, what is
+`402a462` - `docs/HUNT-LOG.md`. One row per target per visit: what was asked, what answered, what is
 still unknown, and where it stopped. Fifty minutes on a target then ten with no request to it, the
 policy read before the first request, and rotation only for a reason - a testing window, a block, or
 the questions exhausted, never because a target is hard. A target returned to resumes from its case
@@ -563,7 +563,7 @@ Limits.
 ## 2026-12-20
 
 ### The benchmark's six false positives were one tool defect and five control defects
-`PENDING` - `engine/controls.py`, `docs/BENCHMARK.md`. The first measurement recorded 6 false
+`402a462` - `engine/controls.py`, `docs/BENCHMARK.md`. The first measurement recorded 6 false
 positives in 13 negatives. Triaged by checking the twin before the tool, as the rule says:
 **one was the tool** - `xss_reflected` fires when the raw payload appears in the response, and a
 payload made of letters, digits and brackets survives any escaping, so its condition is reflection
@@ -576,7 +576,7 @@ negative. Re-measured: **16 true positives, 0 false negatives, 9 true negatives,
 (precision 0.941 over 17, recall 1.000 over 16, 1 error in 10 negatives).
 
 ### The contract is enforced by the build
-`PENDING` - `README.md`, `CONTRIBUTING.md`, `.github/workflows/ci.yml`. The five principles now sit at
+`402a462` - `README.md`, `CONTRIBUTING.md`, `.github/workflows/ci.yml`. The five principles now sit at
 the top of the README with the sentence that makes them more than decoration: breaking the contract
 breaks the build, because CI runs the suite on every push and pull request. The workflow already
 existed and had already run green on the two pushes before this one; what was missing was the link
@@ -585,7 +585,7 @@ principle requires a new test, and a test that can never fail is not protection.
 
 
 ### Wiring: 24 green and unreachable became 0, and `engine/secrets.py` got its first caller
-`PENDING` - `data/scripts/target_secret_exposure.py`, `engine/sources/whattotest.py`, `data/tools.json`,
+`402a462` - `data/scripts/target_secret_exposure.py`, `engine/sources/whattotest.py`, `data/tools.json`,
 `docs/TOOL-WIRING.md`, `docs/TOOL-MATRIX.md`, `tests/test_target_secret_exposure.py`. Same measurement
 as the table before it: **wired 45 to 68, green and unwired 24 to 0, retired 1, manual by design 1,
 still blocked 2 (named)**, 72 rows either way. The new tool is the first consumer of
@@ -603,7 +603,7 @@ takes no target.
 
 
 ### 24 of 72 tools are green and nothing in the pipeline can reach them
-`PENDING` - `docs/TOOL-WIRING.md`. Measured from the code: the what-to-test map the plan is built
+`402a462` - `docs/TOOL-WIRING.md`. Measured from the code: the what-to-test map the plan is built
 from, the target-type planner and the surface planner. **40 tools are wired and green, 24 are green
 and unwired, 8 are not green** (5 of those wired, 3 not). The cause is not a broken tool: the map
 carries 30 capabilities and every one is a web, network or identity surface, so the chain, malware,
@@ -662,21 +662,21 @@ false payloads differently, and a test runs the self-test.
 
 
 ### chain: 7 of 8, and the gas analyser reports what it was served
-`PENDING` - `data/scripts/gas_price_analyzer.py`, `docs/TOOL-MATRIX.md`. A gas oracle is a public
+`402a462` - `data/scripts/gas_price_analyzer.py`, `docs/TOOL-MATRIX.md`. A gas oracle is a public
 service that cannot be asked for a specific value, so `ARSENAL_GAS_API` redirects it at a fixture
 answering safeLow 900, average 1500, fast 2000. It reports "safe low 90.0 gwei, average 150.0 gwei, fast
 200.0 gwei" - the served numbers and nothing else, which is the control this tool can have: it has no
 finding to fire, so the check is that the arithmetic matches what went in.
 
 ### chain: 6 of 8, and the contract checker can finally be pointed somewhere
-`PENDING` - `data/scripts/is_contract_checker.py`, `scripts/rpc_control.py`, `docs/TOOL-MATRIX.md`. Its
+`402a462` - `data/scripts/is_contract_checker.py`, `scripts/rpc_control.py`, `docs/TOOL-MATRIX.md`. Its
 endpoint was hardcoded to a public service, so it could only ever be pointed at a live chain and never
 proven either way. `ARSENAL_RPC_URL` redirects it at the fixture: **"holds contract code" when
 `eth_getCode` answers with bytecode, "holds no code (an externally owned account)" when it answers
 `0x`.**
 
 ### chain: 5 of 8 green, with a JSON-RPC fixture
-`PENDING` - `scripts/rpc_control.py`, `tests/test_rpc_control.py`, `docs/TOOL-MATRIX.md`. The ERC-20
+`402a462` - `scripts/rpc_control.py`, `tests/test_rpc_control.py`, `docs/TOOL-MATRIX.md`. The ERC-20
 readers need a chain; the control is not one - it answers `eth_call` and `eth_getCode` with values we
 choose, which is exactly the pair each check must separate. `erc20_allowance_checker` reports
 "Unlimited token approval" against an unlimited allowance and nothing against zero. `erc20_allowance_reader`
@@ -684,7 +684,7 @@ refuses http and loopback by design - a real SSRF guard - so its control reached
 the SSH tunnel, and it too reports 1 finding and then 0.
 
 ### The username finder stops inventing people
-`PENDING` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`. A name that
+`402a462` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`. A name that
 cannot exist came back found on seven platforms because existence was `status_code == 200`. Two changes
 fix it: existence now needs a positive signal (a 404, a not-found phrase, a profile picture, or the page
 naming the username) and every finding records its basis; and instagram, facebook and reddit are
@@ -694,7 +694,7 @@ A differential probe - fetch each name and a control name, treat identical answe
 built and reverted: it halved platform coverage and fixed none of the three.
 
 ### Both contract analysers now detect what they are named after
-`PENDING` - `data/scripts/smart_contract_scanner_reentrancy_intege.py`,
+`402a462` - `data/scripts/smart_contract_scanner_reentrancy_intege.py`,
 `data/scripts/integer_overflow_v62.py`, `tests/test_contract_scanner_controls.py`,
 `docs/TOOL-MATRIX.md`. The reentrancy scanner matched `call.value(x)` and not
 `target.call{value: x}("")`, which is how every contract since 0.6 writes an external call; its
@@ -706,7 +706,7 @@ with a note instead of as clean, so a vulnerable file and a safe one produced th
 finding under 0.7, 0 under 0.8.** The expected-failure markers are gone; these are ordinary tests now.
 
 ### The username finder: one fix kept, one reverted
-`PENDING` - `docs/TOOL-MATRIX.md`. Requiring a positive signal cut the false positives from seven
+`402a462` - `docs/TOOL-MATRIX.md`. Requiring a positive signal cut the false positives from seven
 platforms to three and is kept. A differential probe was built next - ask each platform for the name and
 for a name that cannot exist, and treat two identical answers as no answer - and then **reverted**: it
 doubled the requests to the 40-request budget, cut coverage from 20 platforms to 12, and the three
@@ -715,7 +715,7 @@ does not fix the defect is not an improvement, so the tool stays `broken` until 
 a marker that means "this is a profile" rather than "the name appears somewhere".
 
 ### The CSRF tester, finished: three defects, one control
-`PENDING` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `engine/controls.py`,
+`402a462` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `engine/controls.py`,
 `docs/TOOL-MATRIX.md`. Beyond the sentence-is-not-a-finding fix: the validation step posted to the page
 rather than the form's `action`, so on any form that submits elsewhere it compared two 404s; and both
 comparisons asked "do the answers differ?" when the question is "was a request without a valid token
@@ -725,7 +725,7 @@ a tokenless request, which is the field case: **1 finding on the unprotected for
 one**.
 
 ### auth_jwt closes at 5 of 5: the CSRF tester can tell a protected form from an unprotected one
-`PENDING` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `docs/TOOL-MATRIX.md`. It reported
+`402a462` - `data/scripts/csrf_tester_token_presence_token_validat.py`, `docs/TOOL-MATRIX.md`. It reported
 **four issues on a form with a token and four on a form without one**, because every sentence a check
 produced became a finding: "Found CSRF token field 'csrf_token'" is an observation, and "could not be
 evaluated" is the absence of a result. Findings now require a weakness marker and everything else is a
@@ -734,7 +734,7 @@ the server checks**. The other half of the defect was invisible until then: the 
 to the page rather than the form's action, so its comparison was between two 404s.
 
 ### auth_jwt: 4 of 5 green, and the CSRF tester fails its negative control
-`PENDING` - `engine/controls.py`, `docs/TOOL-MATRIX.md`. `oauth_2_0_misconfig` verifies as
+`402a462` - `engine/controls.py`, `docs/TOOL-MATRIX.md`. `oauth_2_0_misconfig` verifies as
 `state: proven` once `SPECIAL_ARGV` passes `-e/-c/-r` - the "no proof" row was stale, and a caller that
 passes a positional URL is a caller bug, not a tool bug. For the CSRF tester two new control routes were
 built: `/form-token`, a form carrying a token, and `/submit-token`, which refuses a submission without
@@ -742,13 +742,13 @@ the right one. It reports **the same four issues on that correct form as on a fo
 all**, so it is recorded as broken.
 
 ### auth_jwt 3 of 5, and `other` closes at 1 of 1
-`PENDING` - `docs/TOOL-MATRIX.md`. `jwt_tester` finds the guessable secret through a different code
+`402a462` - `docs/TOOL-MATRIX.md`. `jwt_tester` finds the guessable secret through a different code
 path from the forge and reports nothing when the wordlist misses it. `source_tree_audit` reads the
 secrets fixture and reports **6 findings on the planted file and 0 on the clean one**, naming the file
 it read so an empty result is attributable.
 
 ### auth_jwt: 2 of 5 green
-`PENDING` - `docs/TOOL-MATRIX.md`. `jwt_decoder` verifies a token we signed with a known secret and
+`402a462` - `docs/TOOL-MATRIX.md`. `jwt_decoder` verifies a token we signed with a known secret and
 reports `true` for the right secret and `false` for a wrong one; `jwt_forge` recovers that secret from a
 wordlist and says "none of the three weaknesses" when the list misses it. Both sides of each. Worth
 recording: the decoder takes its secret as a positional argument, not a flag - my first call used
@@ -756,7 +756,7 @@ recording: the decoder takes its secret as a positional argument, not a flag - m
 was right. The third time this week the control was wrong and the tool was not.
 
 ### osint: one green, and a username finder that invents people
-`PENDING` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`.
+`402a462` - `data/scripts/social_media_osint_username_enumeration.py`, `docs/TOOL-MATRIX.md`.
 `ip_geolocation_lookup` answers for `8.8.8.8` and refuses a string that is not an IP with the reason,
 so it is green. `social_media_osint_username_enumeration` reported a username that cannot exist as
 **found on seven platforms**, because existence was `status_code == 200` and most platforms answer a
@@ -766,7 +766,7 @@ shell, so the false positive survives there. It is recorded as **broken**: a too
 do not exist is worse than one that names nobody.
 
 ### malware closes at 5 of 6: synthetic containers, labelled as such
-`PENDING` - `scripts/mobile_control.py`, `tests/test_mobile_control.py`, `docs/TOOL-MATRIX.md`.
+`402a462` - `scripts/mobile_control.py`, `tests/test_mobile_control.py`, `docs/TOOL-MATRIX.md`.
 `android_manifest_audit` and `ios_app_plist_audit` read a manifest inside a container, so the container
 is the fixture: a zip holding an `AndroidManifest.xml` and a zip holding `Payload/App.app/Info.plist`,
 each built twice - one with known problems, one clean. **2 findings vs 0** for both. The rows say what
@@ -776,7 +776,7 @@ coverage gap. `macro_extraction_v533` stays `cannot_determine`: an OLE compound 
 synthesise well, and a bad fixture would claim more than an honest refusal.
 
 ### malware: 3 of 6 green
-`PENDING` - `docs/TOOL-MATRIX.md`. `yara_rule_tester` matches a rule written for the control against
+`402a462` - `docs/TOOL-MATRIX.md`. `yara_rule_tester` matches a rule written for the control against
 the one file carrying its marker and reports nothing for the other, so a match proves the engine ran
 rather than a rule being lucky. `malware_analyzer` scores a file with a PowerShell command, an encoded
 blob and a URL at 13/100 with one finding, and a plain text file at 0/100 with none - triage, which is
@@ -784,7 +784,7 @@ what it claims to be. `file_signature_verifier` reports a promised format the by
 three that need an APK, an app bundle or a macro document stay `cannot_determine`.
 
 ### malware: 1 of 6 measured, and the signature verifier stopped missing the quiet case
-`PENDING` - `data/scripts/file_signature_verifier.py`, `docs/TOOL-MATRIX.md`. The verifier flagged a
+`402a462` - `data/scripts/file_signature_verifier.py`, `docs/TOOL-MATRIX.md`. The verifier flagged a
 mismatch only when the bytes were an executable or an archive, so a text file named `.png` was reported
 as `unknown` with **no finding** - the same lie in a quieter form. It now reports an extension that
 promises a format the bytes do not match, at low severity, beside the high-severity case it already
@@ -793,7 +793,7 @@ reads a synthetic file and extracts its URL without raising a finding, which mat
 (triage, not detection) but has not been controlled yet.
 
 ### chain: 1 of 8 green, and two tools do not detect what they are named after
-`PENDING` - `docs/TOOL-MATRIX.md`, `tests/test_contract_scanner_controls.py`,
+`402a462` - `docs/TOOL-MATRIX.md`, `tests/test_contract_scanner_controls.py`,
 `tests/fixtures/solidity/`. `wallet_address_validator` is proven three ways: a correct EIP-55 checksum,
 the same address with one letter re-cased, and a non-address that is refused. The two static analysers
 are **broken**: on a canonical reentrant contract - a state write after an external call, both files
@@ -804,7 +804,7 @@ expected failures in the suite rather than left in prose. The other five chain t
 Etherscan endpoint and are not yet measured.
 
 ### cloud: 1 of 3 green, two blocked on accounts we do not have
-`PENDING` - `docs/TOOL-MATRIX.md`. `cloud_assets_v66` is proven against public data with no account:
+`402a462` - `docs/TOOL-MATRIX.md`. `cloud_assets_v66` is proven against public data with no account:
 a real public bucket name answers anonymously and a name that matches nothing does not, and the
 candidates it could not ask are counted separately rather than folded into the silence.
 `s3_buckets_v84` refuses with "Unable to locate credentials" and `azure_blob_v100` with "SAS token
@@ -812,7 +812,7 @@ required when using account URL" - both honest, both unprovable without an AWS o
 is the user's account and money. They stay `cannot_determine` rather than green.
 
 ### network closes at 6 of 6, with one control that proves less than it looks
-`PENDING` - `data/scripts/ipv6_http_range_scanner.py`, `data/scripts/snmp_community_tester.py`,
+`402a462` - `data/scripts/ipv6_http_range_scanner.py`, `data/scripts/snmp_community_tester.py`,
 `scripts/snmp_control.py`, `scripts/pe_control.py`, `docs/TOOL-MATRIX.md`. Two tools built their
 target from a fixed port - `http://[addr]/` and UDP/161 - so neither could be controlled without root;
 both now take the port from an argument or `ARSENAL_SNMP_PORT`, and a local SNMP agent answers one
@@ -821,7 +821,7 @@ answered". The PE analyser is proven against a **synthetic** PE built byte by by
 sections, and the row says so: it proves the parser and the refusal path, not malware analysis.
 
 ### network: 3 of 6 green, and the port scanner can finally be limited
-`PENDING` - `data/scripts/port_scanner_v41_final.py`, `docs/TOOL-MATRIX.md`. `port_scanner_v41_final`
+`402a462` - `data/scripts/port_scanner_v41_final.py`, `docs/TOOL-MATRIX.md`. `port_scanner_v41_final`
 had no way to narrow its port list, so it always walked its common ports: on a host we do not own that
 sweeps beyond what we are allowed to touch, and on a control it leaves no closed port to test.
 `--ports` now takes the table the scanner already used. Both sides proven - the open port is found and
@@ -830,7 +830,7 @@ finds an open port on `::1`. Three stay `cannot_determine`: the IPv6 HTTP scanne
 which an unprivileged process cannot bind; the PE analyser has no sample; the SNMP tester has no agent.
 
 ### A DNS control, and two dns_recon verdicts that changed with it
-`PENDING` - `scripts/dns_control.py`, `data/scripts/dns_axfr_tester.py`,
+`402a462` - `scripts/dns_control.py`, `data/scripts/dns_axfr_tester.py`,
 `data/scripts/subdomain_takeover_dangling_cname_s3_her.py`,
 `data/scripts/dns_records_enumerator_a_aaaa_mx_txt_ns.py`, `docs/TOOL-MATRIX.md`. A hand-written
 authoritative nameserver on an unprivileged port serves one zone, five record types, AXFR over TCP,
@@ -844,7 +844,7 @@ answered nothing `completed`: it is `not_checked`, because a count of zero and a
 check ran are two different claims.
 
 ### dns_recon: 5 of 8 green, three blocked on infrastructure we do not have
-`PENDING` - `docs/TOOL-MATRIX.md`. `crtsh` returns five hosts for example.com and answers "crt.sh
+`402a462` - `docs/TOOL-MATRIX.md`. `crtsh` returns five hosts for example.com and answers "crt.sh
 answered ... with no host under it" for a domain that does not exist, so its silence is a real answer;
 `subenum1` returns the same five from two sources and names every source that failed and why;
 `asn_ip_range_mapper` maps example.com to one Cloudflare range in four requests; the CIDR calculator is
@@ -855,7 +855,7 @@ real records and reports zero for a nonexistent domain, but calls that `complete
 `not_checked` - recorded, not fixed.
 
 ### recon_web closes at 5 of 5: a public host for one check, then gone
-`PENDING` - `data/scripts/advanced_scanner.py`, `scripts/tunnel_control.py`, `docs/TOOL-MATRIX.md`.
+`402a462` - `data/scripts/advanced_scanner.py`, `scripts/tunnel_control.py`, `docs/TOOL-MATRIX.md`.
 `advanced_scanner` refuses loopback and private targets, which is right - a port scan belongs to the
 host's owner - so proving it needs a public hostname we control. The control starts a throwaway HTTP
 server, exposes it through an SSH reverse tunnel that needs no account and dies with the process, and
@@ -865,7 +865,7 @@ port`, `requests_sent` was never filled, and the port sweep could not be narrowe
 someone else's host would have swept its neighbours. `ARSENAL_SCAN_PORTS` now limits it.
 
 ### recon_web: 4 of 5 green, with the controls the family never had
-`PENDING` - `engine/controls.py`, `data/scripts/advanced_domain_scanner_v2.py`, `docs/TOOL-MATRIX.md`.
+`402a462` - `engine/controls.py`, `data/scripts/advanced_domain_scanner_v2.py`, `docs/TOOL-MATRIX.md`.
 Two new control routes: `/deny-bypassable` refuses a 403 except to a request carrying a header a
 misconfigured proxy would trust, and `/api-writable` answers a write method. `bypass_403` now has both
 sides - **0 bypasses on `/deny`, 1 on `/deny-bypassable`** over 44 techniques - where before a 403 that
@@ -878,7 +878,7 @@ and `http_status` the code. `advanced_scanner` refuses loopback and private targ
 leaves it `cannot_determine` until there is a public host we own.
 
 ### secrets closes at 4 of 4: the org scanner had a control-shaped defect
-`PENDING` - `data/scripts/github_secret_scanner_search_org_repos_f.py`,
+`402a462` - `data/scripts/github_secret_scanner_search_org_repos_f.py`,
 `scripts/github_control.py`, `tests/test_github_secret_control.py`, `docs/TOOL-MATRIX.md`. The tool
 could only be pointed at the live GitHub because `API_BASE` was hard-coded, and our token cannot read
 an org, so it had no positive control: it reported nothing and there was no way to tell "nothing
@@ -888,7 +888,7 @@ serves one repository with a planted key in a commit patch and one without: **pl
 request, so a clean organisation reported sixteen failures and the real ones were buried among them.
 
 ### tls_crypto closes at 5 of 5: the TLS analyser had two defects the control found
-`PENDING` - `data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py`, `scripts/tls_control.py`,
+`402a462` - `data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py`, `scripts/tls_control.py`,
 `tests/test_tls_control.py`, `docs/TOOL-MATRIX.md`. The analyser probed TLS 1.0 as `SSLv3`, a
 placeholder in its version table that was never filtered, so a server offering only TLS 1.0 reported
 **no protocols at all** and the weakness was invisible. Its protocol probe also required a trusted
@@ -899,7 +899,7 @@ only, so the chain verifies while the protocol stays deliberately weak - a TLS 1
 reported `["TLSv1"]` with "TLSv1 is offered", and a TLS 1.2/1.3 server reports neither.
 
 ### The tls_crypto family: 4 of 5 green
-`PENDING` - `docs/TOOL-MATRIX.md`. The hash identifier names MD5, SHA1, bcrypt and Argon2id with the
+`402a462` - `docs/TOOL-MATRIX.md`. The hash identifier names MD5, SHA1, bcrypt and Argon2id with the
 right Hashcat mode and returns `Unknown` for text that is not a hash; both password scorers separate
 `password` (0 and 30) from a random 24-character value (100 and 75); the weak-crypto detector finds
 md5/sha1/des in a planted bundle and reports `clean` on a bundle without them. The TLS analyser reads
@@ -909,7 +909,7 @@ it stays `cannot_determine`. One correction: the bcrypt value in my first contro
 the tool refused it - the test was wrong, not the tool.
 
 ### The secrets family closes: 3 of 4 green, one blocked on a token
-`PENDING` - `data/scripts/api_key_leak_v5.py`, `scripts/secrets_fixture_control.py`,
+`402a462` - `data/scripts/api_key_leak_v5.py`, `scripts/secrets_fixture_control.py`,
 `tests/test_secrets_family_control.py`, `docs/TOOL-MATRIX.md`. The file scanner now runs the engine
 detector (provider shapes plus entropy) instead of its own pattern list, which had no GitHub, Stripe,
 JWT or PEM entry and a generic `[A-Za-z0-9]{20,}` that matched any long identifier. Two-sided control:
@@ -921,13 +921,13 @@ answering sources. `github_secret_scanner_search_org_repos_f` reports `not_check
 our token cannot read the org, 9 requests failed - so it is `cannot_determine`, not green.
 
 ### One visible line per run
-`PENDING` - `engine/runtrace.py`, `tests/test_runtrace.py`. Every run writes one line in the same
+`402a462` - `engine/runtrace.py`, `tests/test_runtrace.py`. Every run writes one line in the same
 shape - timestamp, target, program, source, then the count of questions by verdict - so a deployment
 can show movement without anyone opening a log. Counts and identifiers only: no header, body or
 credential value reaches the line, and the evidence stays in the case file where it was measured.
 
 ### Secrets: shape, score, and a redacted value
-`PENDING` - `engine/secrets.py`, `docs/SECRETS.md`, `tests/test_secrets_extraction.py`. Known provider
+`402a462` - `engine/secrets.py`, `docs/SECRETS.md`, `tests/test_secrets_extraction.py`. Known provider
 shapes plus Shannon entropy for what has none, with a value filter so a variable named "token" assigned
 to a call is not reported. Every hit carries path, line, shape, entropy, validation state and a redacted
 value; the value never leaves the module. Run over the repo: 42 hits, all fixtures or pattern strings -
