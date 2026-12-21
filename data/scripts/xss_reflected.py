@@ -14,6 +14,7 @@ A parameter whose request failed is reported as not tested, never as safe.
 """
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.parse
@@ -167,6 +168,35 @@ def reflected_in(response: str, payload: str) -> bool:
         return False
 
 
+# A `javascript:` payload is only executable where a browser will read it as a URL:
+# an href, a src, an action. A page that echoes it as text - the safe twin escapes the
+# markup and leaves the colon and parentheses alone - shows the string and executes
+# nothing, and calling that a reflected XSS was the one false positive in the benchmark.
+ATTRIBUTE_CONTEXT = re.compile(
+    r"(?:href|src|action|formaction|data)\s*=\s*[\"']?\s*javascript:alert\(1\)", re.I)
+
+
+def _dangerous_reflection(body: str, payload: str) -> bool:
+    """Whether the reflected payload could execute where it landed.
+
+    Three ways a reflected payload is inert even though it came back:
+
+    - it was sent percent-encoded and came back still encoded, so the page shows
+      `%3Cscript%3E...` and a browser renders it as text. The benchmark's clean twin
+      answers exactly that, and it was the one false positive;
+    - it is a `javascript:` URL echoed as text rather than placed in an attribute;
+    - the tag was encoded on the way back, which `reflected_in` already refuses.
+    """
+    if not reflected_in(body, payload):
+        return False
+    decoded = urllib.parse.unquote(payload)
+    if decoded != payload:
+        return decoded in body
+    if payload.strip().lower().startswith("javascript:"):
+        return bool(ATTRIBUTE_CONTEXT.search(body))
+    return True
+
+
 def scan_url(target: str) -> Dict[str, Any]:
     findings: List[Dict[str, Any]] = []
     diagnostics: List[Dict[str, Any]] = []
@@ -214,7 +244,7 @@ def scan_url(target: str) -> Dict[str, Any]:
                               "result": "not_checked"})
                 continue
             body = answer.get("body") or ""
-            vulnerable = reflected_in(body, payload)
+            vulnerable = _dangerous_reflection(body, payload)
             tried.append({"parameter": param["name"], "payload": payload,
                           "result": "reflected" if vulnerable else "not_reflected"})
             if vulnerable:

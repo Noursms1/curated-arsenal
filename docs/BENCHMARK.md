@@ -3,7 +3,7 @@
 | field | value |
 | --- | --- |
 | project | `curated-arsenal` |
-| commit | `ece785e` |
+| commit | `dd39c01` |
 | measured | 2026-12-21 |
 | dataset | `controls-v2` (the fixtures in `engine/controls.py`) |
 | positives | 16 |
@@ -18,15 +18,15 @@
 | --- | --- | --- |
 | true positives | 16 | 16 positives |
 | false negatives | 0 | 16 positives |
-| true negatives | 12 | 13 negatives |
-| false positives | 1 | 13 negatives |
+| true negatives | 13 | 13 negatives |
+| false positives | 0 | 13 negatives |
 | test run failures | 1 | not a classification |
 | cannot_determine | 4 | not a classification |
-| precision | 0.941 | 17 |
+| precision | 1.000 | 16 |
 | recall | 1.000 | 16 |
-| false positive rate | 7.7% | 13 |
+| false positive rate | 0.0% | 13 |
 
-**Zero errors in 13 negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **21.5%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
+**Zero errors in 13 negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **23.1%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
 
 ## Per tool
 
@@ -102,7 +102,7 @@
 | `weak_crypto_detector_md5_sha1_des_usage` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 | `websecscanner` | 1.0.0 | green | 2 | true positive | 2 of 2 silent |  |
 | `wprecon` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
-| `xss_reflected` | 1.0.0 | green | 1 | true positive | 0 of 1 silent |  |
+| `xss_reflected` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
 | `xss_stored` | 1.0.0 | green | 1 | true positive | 1 of 1 silent |  |
 | `yara_rule_tester_validate_rules_against` | 1.0.0 | green | 0 | - | - | no fixture is declared for this tool |
 
@@ -115,7 +115,7 @@
 
 ## Previous run
 
-The report this one replaced recorded: | false positives | 1 | 10 negatives |. It was measured on a different commit and is not comparable row by row; the aggregate is what moves.
+The report this one replaced recorded: | false positives | 1 | 13 negatives |. It was measured on a different commit and is not comparable row by row; the aggregate is what moves.
 
 ## Reproduce
 
