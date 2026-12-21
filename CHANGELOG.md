@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### The no-redirect behaviour becomes a test, the three defects get construction sites, and the request-line interval closes
-`PENDING` - `cases/grab-inventory.json`, `tests/test_no_redirect_invariant.py`, `docs/VERIFICATION.md`, `tests/test_grab_inventory_reconciliation.py`.
+`6c950db` - `cases/grab-inventory.json`, `tests/test_no_redirect_invariant.py`, `docs/VERIFICATION.md`, `tests/test_grab_inventory_reconciliation.py`.
 
 The withdrawn redirect claim is now an invariant with a test rather than a deleted
 sentence: a local server answers 302 pointing at a second local server, the second
