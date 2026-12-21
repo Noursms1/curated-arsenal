@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A verdict says which certificate bound the run and which one was only observed
+`5a2ff5c`, `73d5dcc` - `engine/binding.py`, `tests/test_signing_proof.py`. The verdict's identity block now carries the verified fingerprint as `signing_certificate_sha256`, a `signing_certificate_verified` flag, and the certificate our own parse read as `signing_certificate_extracted_sha256`. The naming is asymmetric on purpose: the verified one is the fingerprint, the unverified one is named as extracted, and a reader can see which one bound the run. A test proves both fields, and proves that an artefact without a proof leaves the fingerprint null and the verdict at `cannot_determine` rather than falling back to the observed certificate.
+
+
 ### A signing fingerprint now needs a verifier, and the earlier v1 fingerprint was not one
 `a2fa1ca`, `63f526f`, `19eadcd`, `7bd042d`, `ccb2bde` - `engine/signing.py`, `engine/identity.py`, `engine/binding.py`, `engine/contract.py`, `app.py`, `tests/test_signing_proof.py`, `tests/test_artefact_identity.py`, `docs/ADR-0001-EXECUTION-ENVIRONMENTS.md`. A certificate read out of an APK does not prove it is that APK's certificate: a Signing Block can be copied from another file and attached, and a duplicated block is the documented case where two tools disagree about which key signed what. Arsenal therefore stops producing fingerprints of its own. The analysis plane runs `apksigner verify --verbose --print-certs` next to the bytes and sends a proof: the hash of the file it verified, whether it verified, the schemes that verified, the signer fingerprints, the rotation lineage where the verifier reports one, and the verifier's name and version. The proof is refused if its schema is unknown, if its hash is not the intake hash - that check comes first, before anything else in the proof is believed - or if it does not say the file verifies, names no signer, or names no verified scheme. A verifier that is absent is `verifier_unavailable`, not a fallback to a parser.
 
