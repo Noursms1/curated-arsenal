@@ -144,10 +144,14 @@ Nothing executes until the artefact is bound to the run and to the program.
 - Intake records provenance: program-provided source, official store source,
   or hunter upload, with the source reference kept in the manifest. Hunter
   upload is the weakest provenance and is labelled as such.
-- For an Android target, intake records package name, signing certificate
-  fingerprint, version name and version code, and APK hash. The run is refused
-  before provisioning when package or signing certificate does not match the
-  program asset or its known-good reference.
+- For an Android target, intake records package name, version name, version
+  code and APK hash, and returns no identity. Signing certificate fingerprint
+  is established during analysis, not at intake. Binding requires a verified
+  fingerprint from the analysis plane, and until that verifier is wired, v2 and
+  v3 artefacts are package-matched only with a `cannot_determine` binding
+  verdict, never bound.
+- The run is refused before provisioning when package or signing certificate
+  does not match the program asset or its known-good reference.
 - When no known-good signing certificate reference exists, artefact identity
   is `cannot_determine`. The run may proceed only on an explicitly weaker
   basis, and the bundle states that the pixels are bound to an uploaded
