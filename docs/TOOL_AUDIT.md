@@ -8,8 +8,8 @@ Nothing in this audit changes how a tool behaves. It is the inventory that the b
 
 Three passes, all reproducible:
 
-1. **Read.** An AST pass over each of the 73 scripts for its inputs, its imports, the environment variables it reads, where it prints, and whether it caps what it prints.
-2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all 73 runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
+1. **Read.** An AST pass over each script for its inputs, its imports, the environment variables it reads, where it prints, and whether it caps what it prints.
+2. **Ran.** Each tool was started the way `scripts/verify_tools.py` starts it, through `engine.runner`, against the local inert target, with the dead proxy in place. The stdout and stderr of all the runs are the evidence quoted below. This is the same invocation `data/tool_tests.json` records, so the audit and the verification status describe the same run.
 A status in this audit is a measurement under a budget: 40 seconds per tool, four at a time, the same spec and the same harness `scripts/verify_tools.py` uses. A budget tight enough to flake would make every `works` here untrustworthy, so the harness now re-runs a tool that exceeds it with the machine to itself and records which of the two it was, contention or a hang. `docs/VERIFICATION.md` states the budget and the classification.
 
 3. **Read back.** Each captured payload was passed to `engine.findings.from_tool_output` and `engine.failures.diagnose`, so "the adapter cannot read it" is the adapter's own answer rather than an opinion. 38 findings-shaped entries were emitted across the catalogue and the adapter read 37 of them.
@@ -23,9 +23,9 @@ A status in this audit is a measurement under a budget: 40 seconds per tool, fou
 | merge | 2 |
 | drop | 0 |
 | keep | 6 |
-| **total** | **73** |
+| **total** | **72** |
 
-The headline is the shape of that table: the catalogue's problem is not that its tools do not run. 100 of 150 ids are recorded as working and none are broken. The problem is that almost none of them speak the findings contract, so a run that found something reports it in a shape nothing downstream can read.
+The headline is the shape of that table: the catalogue's problem is not that its tools do not run. the ids recorded as working are all working and none are broken. The problem is that almost none of them speak the findings contract, so a run that found something reports it in a shape nothing downstream can read.
 
 | measure | count |
 | --- | --- |
@@ -273,17 +273,17 @@ One row per canonical tool. `emits` is what the captured run printed; `read` is 
 
 ### 2. `works` often means `--self-test` passed
 
-0 of the 73 canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
+0 of the canonical tools are verified by `--self-test` rather than by doing their job. `azure_blob_v100` reports `findings: ["Self-test executed"]`, `dns_records_enumerator_a_aaaa_mx_txt_ns` reports `{"self_test": "passed"}` and nothing else, and `api_key_leak_v5` reports `works` with two of its three tests failing. The status is not wrong about what it measured; it is measuring the wrong thing. `docs/VERIFICATION.md` should say which statuses were earned by a self-test.
 
 
-**Where the specs stand after this audit.** Of the 71 canonical tools, 67 recorded specs run the tool's job, 4 are marked `untested` with the input they need, and 0 still call `--self-test`. A spec that runs a self-test measures that the tool starts; it says nothing about the job, which is why the count is stated here rather than folded into a single `verified` number.
+**Where the specs stand after this audit.** Of the canonical tools, 67 recorded specs run the tool's job, 4 are marked `untested` with the input they need, and 0 still call `--self-test`. A spec that runs a self-test measures that the tool starts; it says nothing about the job, which is why the count is stated here rather than folded into a single `verified` number.
 
 - `azure_blob_v100` - needs an Azure account: a storage connection string, or --account-url with a SAS token
 - `github_secret_scanner_search_org_repos_f` - needs a GITHUB_TOKEN; the code-search endpoint refuses anonymous use
 - `s3_buckets_v84` - takes no target (only --region), so no argument names the bucket to audit
 - `wallet_activity_tracker_transactions_tok` - needs an explorer API key (ETHERSCAN_API_KEY); the lookup is refused without one
 
-### 3. The what-to-test map names 36 of 73 tools and explains 35 more
+### 3. The what-to-test map names a third of the tools and explains more
 
 2 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`, `subdomain_finder_via_certificate_transpa`.
 

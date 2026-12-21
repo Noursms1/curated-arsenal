@@ -92,8 +92,8 @@ what a capability covers; the angle list says what the rotation calls. This is t
 
 ## The gaps, by cause
 
-**No angle exists for the capability (32 tools).** The rotation asks four questions about a web
-page and one about secrets. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
+**No angle exists for the capability (32 tools).** The rotation asks 6 questions -
+`stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 
 **The tool needs an input the loop does not have (34 tools).** A file, a repository, a bucket, an

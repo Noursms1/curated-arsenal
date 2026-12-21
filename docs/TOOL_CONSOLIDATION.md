@@ -1,6 +1,6 @@
 # Tool consolidation
 
-150 ids were generated across many iterations, from 147 scripts, so the registry carried a
+153 ids were generated across many iterations, from 152 scripts, so the registry carried a
 lot of near-duplicates: the same check written five times, or a v1 and a v41 of the same
 scanner. This is the grouping, what was merged, and what was left alone on purpose.
 
@@ -9,7 +9,7 @@ scanner. This is the grouping, what was merged, and what was left alone on purpo
 | measure | before | after |
 | --- | --- | --- |
 | ids in the catalogue | 150 | 150 (an id is never deleted) |
-| canonical tools | 36 | 73 |
+| canonical tools | 36 | 72 |
 | retired ids kept as aliases | 21 | 77 |
 | open merge candidates | 93 | 0 |
 | duplicate families | 31 | 0 |

@@ -49,15 +49,16 @@ guessing paths because every mirror is another chance for a difference to show.
 
 ## Why it can produce what the rotation cannot
 
-The five wired angles ask whether a page reflects what was sent to it. This one asks whether two
+The wired angles ask whether a page reflects what was sent to it. This one asks whether two
 pieces of code that should be identical differ, which is a question about the application's own
 structure. It also produces the object path the IDOR angle needs, which the loop otherwise has no
 way to find.
 
 ## The verdict condition
 
-If it produces no lead across **three cycles**, it is a failed method and gets dropped. The lead
-count is recorded per cycle in `docs/HUNT-LOG.md` so the verdict is measurable rather than a feeling.
+If it produces no lead across **three cycles**, it is a failed method and gets dropped. The lead count,
+the mirror count and the divergence count are recorded per cycle in the table below, so the verdict
+is measurable rather than a feeling.
 
 | cycle | target | mirrors (all in scope) | divergences | hypotheses formed | requests sent | leads | outcome |
 | --- | --- | --- | --- | --- | --- | --- | --- |

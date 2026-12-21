@@ -22,7 +22,7 @@ a `pair` whose two halves decode to a request line and a status line.
 | could not run against their control | 1 |
 | **never exercised (no control exists)** | **61** |
 
-The catalogue file `data/tools.json` holds 152 entries; 72 of them are live in the
+The catalogue file `data/tools.json` holds 153 entries; 72 of them are live in the
 registry and the rest are deprecated or merged into a canonical tool. Every number
 here is about the 72.
 

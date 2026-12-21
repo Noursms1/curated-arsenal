@@ -132,7 +132,7 @@ Of the programs worked this night, four name a repository in their own structure
 `snapchat` has one source-shaped asset and it is an API documentation URL, not a repository.
 The other programs worked this night name none, so no repository of theirs is in play.
 
-First run, `coinbase/cb-mpc-go` (123 files, cloned at depth 1, the repo named in the scope):
+First run, `coinbase/cb-mpc-go` (123 files, cloned at depth 1, the repo named in the scope), **run at 08:03 EET on 21 Dec** - committed in `13bac21`, before the 08:10 cycle began:
 
 | lead | source | manual check | verdict |
 | --- | --- | --- | --- |

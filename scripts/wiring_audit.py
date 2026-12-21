@@ -101,6 +101,18 @@ def capability_map() -> dict:
     return mapping
 
 
+def _questions():
+    """The questions the rotation asks, read from the loop itself rather than counted by hand."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "scripts", "investigate.py")
+    spec = importlib.util.spec_from_file_location("_investigate_questions", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    names = list(module.QUESTIONS)
+    return len(names), ", ".join("`%s`" % n for n in names)
+
+
 def audit() -> list:
     data = json.load(open(os.path.join(ROOT, "data", "tools.json"), encoding="utf-8"))["tools"]
     canonical = [t for t in data if not t.get("deprecated")]
@@ -164,8 +176,8 @@ def markdown(rows: list) -> str:
 ORDER = """
 ## The gaps, by cause
 
-**No angle exists for the capability ({no_angle} tools).** The rotation asks four questions about a web
-page and one about secrets. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
+**No angle exists for the capability ({no_angle} tools).** The rotation asks {questions} questions -
+{question_list} - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 
 **The tool needs an input the loop does not have ({needs_input} tools).** A file, a repository, a bucket, an
@@ -232,8 +244,10 @@ def main() -> int:
     no_angle = sum(1 for r in rows if not r["reached"] and r["gap"].startswith("no angle names it"))
     needs_input = sum(1 for r in rows if not r["reached"] and "cannot hand it" in r["gap"])
     reached_list = ", ".join("`%s`" % r["tool"] for r in rows if r["reached"])
+    questions, question_list = _questions()
     text = markdown(rows) + ORDER.format(reached=reached, no_angle=no_angle,
-                                         needs_input=needs_input, reached_list=reached_list)
+                                         needs_input=needs_input, reached_list=reached_list,
+                                         questions=questions, question_list=question_list)
     print(text)
     if args.write:
         open(REPORT, "w", encoding="utf-8").write(text)

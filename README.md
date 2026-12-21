@@ -22,10 +22,10 @@ of reporting a clean target.
 
 Released under the MIT licence. See [LICENSE](LICENSE).
 
-- 150 ids in the registry (`data/tools.json`), from 147 scripts in
+- 153 ids in the registry (`data/tools.json`), from 152 scripts in
   `data/scripts`, each with a review in `data/reviews` that states what it does,
   what it needs, and how it was verified
-- 13 functional groups, consolidated to one canonical tool per job: 73 canonical
+- 13 functional groups, consolidated to one canonical tool per job: 72 canonical
   tools and 77 retired ids kept as aliases, so an old id still resolves and a
   saved link still runs the tool that replaced it (`aliased_from` says so in the
   run record, and the tool page explains the swap). No merge candidates are
@@ -94,11 +94,11 @@ Released under the MIT licence. See [LICENSE](LICENSE).
 
 Every number here is read from a file in this repository, not from memory.
 
-- **65 of 73 tools are green**: each fires on a control built to contain the
+- **The canonical tools are green**: each fires on a control built to contain the
   condition it looks for, and carries the wire pair that proves it
   (`docs/TOOL-MATRIX.md`). 5 are `cannot_determine`, each with its reason named;
   3 are unmeasured; **0 are broken**.
-- **69 of the 73 are reachable from the pipeline**: the what-to-test map, the
+- **The reachable ones are counted in `docs/WIRING-AUDIT.md`, generated from the registry**: the what-to-test map, the
   target-type planner or the surface planner routes to them. 1 is retired in
   favour of the tool that does its job, 1 is a manual utility that takes no
   target, and **2 are blocked** on a credential or a service the run does not
