@@ -12,11 +12,13 @@ import wiring_audit  # noqa: E402
 
 def test_every_canonical_tool_appears_once():
     rows = wiring_audit.audit()
-    # 80 after the five reverse-engineering tools joined the registry (75 after the
-    # three hunt tools); the count is the check that a tool cannot be added without
-    # the audit noticing it.
-    assert len(rows) == 80
-    assert len({row["tool"] for row in rows}) == 80
+    # 81 after the nuclei wrapper carried over from ptc-webapp joined the registry
+    # (80 after the five reverse-engineering tools, 75 after the three hunt tools);
+    # the count is the check that a tool cannot be added without the audit noticing
+    # it. This is the number CI caught: the chunked local runs stopped before this
+    # file, and a chunk boundary is not a suite.
+    assert len(rows) == 81
+    assert len({row["tool"] for row in rows}) == 81
 
 
 def test_the_angle_tools_are_the_only_ones_marked_reached():

@@ -24,6 +24,17 @@ so that removing the enforcement breaks the build.
 - A test that cannot run in CI for an environment reason is excluded **by name with
   the reason**, never skipped silently. A skipped test in a contract is a broken
   contract.
+- **A run split into chunks is not the suite.** On 2026-12-21 the suite was run here
+  as four chunks, because a command in that environment is killed at 120 seconds,
+  and every chunk was green. CI then failed on one test. The reason is not the time
+  limit: it is that a chunk boundary is invisible from inside the chunk. Each chunk
+  is its own process with its own state, so a file at the end of the alphabet was
+  never executed at all, and the chunk that ran before it reported success without
+  it. Ordering effects between files are not exercised either, because files that
+  never share a process cannot show one. The limit only decides how the work is
+  split; the gap is the split itself. If the suite cannot run in one process, say
+  which files did not run rather than reporting the chunks as green, and treat CI's
+  single pass as the first real answer.
 
 ## Changing a tool
 
