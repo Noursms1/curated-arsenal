@@ -34,15 +34,32 @@ def test_redirect(target_url, payloads, param_name='url'):
             resp = requests.get(test_url, headers=headers, timeout=10, verify=False, allow_redirects=False)
         except requests.RequestException:
             continue
-        # فحص الهيدر Location أولاً
         location = resp.headers.get('Location', '')
-        if payload in location:
+        if off_site_location(test_url, payload, location):
             vulnerable.append({'payload': payload, 'type': 'Location header', 'test_url': test_url})
             continue
-        # فحص جسم الاستجابة إذا كان يحتوي على الـ payload
-        if payload in resp.text:
-            vulnerable.append({'payload': payload, 'type': 'Response body', 'test_url': test_url})
+        # A body that mentions the payload is text on a page, not a redirect. Only the
+        # Location header can send a browser somewhere, so the body is not a finding.
     return vulnerable
+
+
+def off_site_location(test_url, payload, location):
+    """Whether this Location sends the browser to the host the payload asked for.
+
+    The payload appearing in the Location is not enough: a locale redirect that carries
+    the parameter along - `/?url=//example.org/` answering `/en/?url=//example.org/` -
+    contains it and goes nowhere. The destination host decides.
+    """
+    if not location:
+        return False
+    target_host = urlparse(test_url).netloc.lower()
+    location_host = urlparse(location).netloc.lower()
+    payload_host = urlparse(payload if '//' in payload else '//' + payload).netloc.lower().lstrip('.')
+    if not location_host or not payload_host:
+        return False
+    if location_host == target_host:
+        return False
+    return location_host == payload_host or location_host.endswith('.' + payload_host)
 
 def main():
     if len(sys.argv) < 2:

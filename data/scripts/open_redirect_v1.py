@@ -48,19 +48,37 @@ def build_test_url(base_url, param, payload):
     rebuilt = parsed._replace(query=new_query)
     return urllib.parse.urlunparse(rebuilt)
 
-def is_open_redirect(response, payload):
-    # Check final URL after redirects
-    final_url = response.url
-    if payload in final_url:
+def _payload_host(payload):
+    parsed = urllib.parse.urlparse(payload if "//" in payload else "//" + payload)
+    return (parsed.netloc or "").lower().lstrip(".")
+
+
+def _off_site(start_url, destination, payload):
+    """Whether `destination` leaves the host we asked and lands on the payload's host.
+
+    Containing the payload is not redirecting to it. A locale redirect that carries the
+    parameter along - `/?url=//example.org/` answering `/en/?url=//example.org/` - has
+    the payload in it twice and sends the browser nowhere; the body mentioning the
+    payload is a page of text. Only the destination host decides, which is why this tool
+    no longer reads the body at all.
+    """
+    if not destination:
+        return False
+    start_host = urllib.parse.urlparse(start_url).netloc.lower()
+    destination_host = urllib.parse.urlparse(destination).netloc.lower()
+    wanted = _payload_host(payload)
+    if not destination_host or not wanted or destination_host == start_host:
+        return False
+    return destination_host == wanted or destination_host.endswith("." + wanted)
+
+
+def is_open_redirect(response, payload, start_url=None):
+    origin = start_url or ""
+    final_url = getattr(response, "url", "") or ""
+    if _off_site(origin, final_url, payload):
         return True
-    # Check Location header of the last response (if any)
     location = response.headers.get("Location", "")
-    if payload in location:
-        return True
-    # Some apps reflect the payload in the body (simple heuristic)
-    if payload in response.text:
-        return True
-    return False
+    return _off_site(origin, location, payload)
 
 def test_url_for_open_redirect(url, params, payload):
     findings = []
@@ -68,7 +86,7 @@ def test_url_for_open_redirect(url, params, payload):
         test_url = build_test_url(url, param, payload)
         try:
             resp = requests.get(test_url, timeout=DEFAULT_TIMEOUT, allow_redirects=True)
-            if is_open_redirect(resp, payload):
+            if is_open_redirect(resp, payload, start_url=test_url):
                 findings.append({
                     "parameter": param,
                     "test_url": test_url,

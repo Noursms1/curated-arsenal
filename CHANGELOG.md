@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The same substring defect in the other two redirect tools
+`PENDING` - `data/scripts/open_redirect_checker.py`, `data/scripts/open_redirect_v1.py`, `tests/test_redirect_matchers_sweep.py`. The advanced redirect tool was fixed to read the Location's host; the other two had the same defect and worse - `open_redirect_v1` called a payload in the final URL or anywhere in the body a finding, and `open_redirect_checker` called a payload in the body a finding. A locale redirect that carries the parameter along and a page that mentions the URL both look like open redirects to a substring match. All three now require a destination host that leaves the site and lands on the host the payload asked for.
+
+
 ### A reflected string is not a reflected script
 `81b7ae5` - `data/scripts/xss_reflected.py`, `docs/BENCHMARK.md`, `tests/test_xss_reflection_context.py`. The benchmark's one false positive: the tool fired on a twin built to be clean, because the payload it sends percent-encoded came back still encoded - literal percent signs, echoed as text, nothing executed. A payload sent encoded that returns encoded, a `javascript:` URL echoed as text rather than placed in an `href`, and a tag that came back encoded are all inert now. A payload that returns decoded, or a `javascript:` URL inside an attribute, is still a finding. Re-measured: **16 true positives, 0 misses, 13 true negatives, 0 false positives**, 1 run failure, 4 cannot_determine. Zero errors in 13 samples is not a zero error rate; the 95% upper bound is 21.5%.
 
