@@ -1,5 +1,5 @@
 {
- "status": "BLOCKED_NO_ACCOUNT_AND_NO_APPROVED_TEXT",
+ "status": "READY_TO_SUBMIT_BLOCKED_ON_LOGIN",
  "note": "Two questions to the snapchat program team. Nothing is sent until the owner approves the exact wording. This file links the message, the reply, and the Blackbox evidence that justifies the question.",
  "questions": [
   "Is the *.sc-corp.net wildcard, listed with asset_type OTHER, a cover for URL-based probes of hosts under it?",
