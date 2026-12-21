@@ -23,8 +23,11 @@ copy_lib() {
 }
 
 copy_libs_for() {
-    # The absolute paths ldd names, which is where the loader looks for them.
-    ldd "$@" 2>/dev/null | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i }' |
+    # The absolute paths ldd names, which is where the loader looks for them. A
+    # header line ("path/to/file.so:") starts with a slash too, so a trailing
+    # colon is excluded rather than copied as if it were a library.
+    ldd "$@" 2>/dev/null |
+        awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\// && $i !~ /:$/) print $i }' |
         sort -u | while IFS= read -r lib; do copy_lib "$lib"; done
 }
 
@@ -49,7 +52,7 @@ find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name 'ImageMagick-6*' -type d 2>/dev
 while IFS= read -r modules; do
     find "$modules" -name '*.so' -type f 2>/dev/null
 done | xargs -r ldd 2>/dev/null |
-    awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i }' | sort -u |
+    awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\// && $i !~ /:$/) print $i }' | sort -u |
     while IFS= read -r lib; do copy_lib "$lib"; done
 
 # What the image was built from, readable inside it. A test compares this with

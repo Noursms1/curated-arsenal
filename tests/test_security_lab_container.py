@@ -55,6 +55,7 @@ PROBE_SOURCE = textwrap.dedent(r"""
     #include <sys/mount.h>
     #include <sys/prctl.h>
     #include <sys/socket.h>
+#include <sys/time.h>
     #include <sys/wait.h>
     #include <unistd.h>
     #include <arpa/inet.h>
@@ -92,6 +93,10 @@ PROBE_SOURCE = textwrap.dedent(r"""
         struct sockaddr_in target;
         int fd = socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) { report("socket", -1); return 0; }
+        /* A blocked egress attempt must not hang the probe: a filtered address
+           would otherwise sit in SYN retries for two minutes. */
+        struct timeval limit = {3, 0};
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
         memset(&target, 0, sizeof(target));
         target.sin_family = AF_INET;
         target.sin_port = htons(80);
@@ -322,21 +327,23 @@ def test_the_image_carries_only_the_four_allow_listed_binaries(built_image):
     assert not [name for name in names if name.startswith(("usr/bin/apt", "usr/bin/curl"))]
 
 
-def test_the_image_manifest_is_the_one_in_the_repository(built_image):
+def test_the_image_manifest_is_the_one_in_the_repository(built_image, tmp_path):
     """A base bump that changes what the image is made of is a failing build."""
     container = _docker("create", "--entrypoint", "/usr/bin/strings", IMAGE_TAG)
     assert container.returncode == 0, container.stderr
     identifier = container.stdout.strip()
+    target = tmp_path / "packages.txt"
     try:
-        copied = _docker("cp", "%s:/usr/share/security-lab/packages.txt" % identifier, "-")
+        copied = _docker("cp", "%s:/usr/share/security-lab/packages.txt" % identifier, str(target))
     finally:
         _docker("rm", "-f", identifier)
     assert copied.returncode == 0, copied.stderr
+    inside = target.read_text(encoding="utf-8")
     assert os.path.isfile(PACKAGES_FILE), (
-        "docker/security-lab/packages.txt is missing. The image carries:\n%s" % copied.stdout)
-    assert copied.stdout == open(PACKAGES_FILE, encoding="utf-8").read(), (
+        "docker/security-lab/packages.txt is missing. The image carries:\n%s" % inside)
+    assert inside == open(PACKAGES_FILE, encoding="utf-8").read(), (
         "the image was built from different package versions than the repository records; "
-        "the image carries:\n%s" % copied.stdout)
+        "the image carries:\n%s" % inside)
 
 
 # ------------------------------------------------------- the containment, tripped

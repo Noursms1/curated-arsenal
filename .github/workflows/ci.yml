@@ -153,8 +153,9 @@ jobs:
         run: |
           set -o pipefail
           id=$(docker create --entrypoint /usr/bin/strings curated-arsenal/security-lab:test)
-          docker cp "$id:/usr/share/security-lab/packages.txt" - || true
-          docker rm -f "$id"
+          docker cp "$id:/usr/share/security-lab/packages.txt" "$RUNNER_TEMP/packages.txt" || true
+          docker rm -f "$id" >/dev/null
+          cat "$RUNNER_TEMP/packages.txt" || true
 
       - name: The containment, tripped
         run: python -m pytest -q tests/test_security_lab_container.py
