@@ -1,6 +1,6 @@
 {
  "program": "grab",
- "stage": "plan only: no request has been sent by this agent",
+ "stage": "policy read from the public program page; no request sent by this agent; one question open",
  "written_at": "2026-12-21T16:46 EET",
  "why_this_host": "grab.careers is one of the nine URL assets the program's own scope returned, so it is named rather than derived, and a marketing site is the likeliest host in that list to serve a JavaScript bundle. It is not a wildcard guess and it is not a certificate-transparency name.",
  "host": "grab.careers",
@@ -18,18 +18,40 @@
   "stop_condition": "any 429 or rate-limit signal ends the run and is recorded, rather than continuing"
  },
  "permission": {
-  "status": "not_in_hand",
-  "what_is_missing": "the program's own sentence on automated requests, read from the policy the app fetches with the user's HackerOne token",
-  "why_this_blocks": "the scope says where a run may go; the program's own rule says whether this kind of run is allowed at all. Both gates have to open, and the second one is not something a rate plan substitutes for.",
-  "how_it_is_recorded": "scripts/bundle_pull.py refuses without --policy-sentence and --automation-allowed, and writes both into the record beside every request"
+  "status": "read, and not a grant",
+  "policy_url": "https://hackerone.com/grab",
+  "policy_read_at": "2026-12-21T16:48:00+02:00",
+  "read_from": "the public program page, signed out, in the cloud browser; no API call and no token",
+  "quotes": [
+   "Please refrain from automated/scripted account creation.",
+   "In the events of a possible bulk enumeration of customer data, refrain from harvesting a large amount of information, a small sample is enough as a proof of concept.",
+   "Please use HackerOne registered accounts <username>@wearehackerone.com addresses or identify yourself by providing your HackerOne username. Include a custom HTTP header in all your traffic.",
+   "Vulnerabilities reported by automated tools without additional analysis won't be accepted. This includes reports produced or assisted by AI agents and LLM tools."
+  ],
+  "what_the_policy_does": "it prohibits two specific acts - automated or scripted account creation, and bulk harvesting of customer data - and it tells a researcher how to identify testing traffic, which presupposes that testing traffic arrives. It requires a custom header on all of it.",
+  "what_the_policy_does_not_do": "it does not say automated testing of the site is permitted, and it does not say it is forbidden. The only sentence about automated anything as a prohibition is about account creation.",
+  "why_no_request_was_sent": "an absence of prohibition is not a permission. The three requests would be identified, small and inside the rate plan, but the program's own words grant nothing here, and the decision to read the silence as permission is not one this agent takes on the owner's account.",
+  "the_question_that_settles_it": "does the owner read this policy as permitting header-identified automated requests to an in-scope asset? If yes, the run is one command with these four quotes recorded beside it."
  },
- "record_fields": ["fetched_at", "url", "host", "status", "bytes", "sha256", "duration_ms"],
+ "record_fields": [
+  "fetched_at",
+  "url",
+  "host",
+  "status",
+  "bytes",
+  "sha256",
+  "duration_ms"
+ ],
  "tools": {
   "fetch": "scripts/bundle_pull.py",
   "extract": "data/scripts/bundle_extract.py",
   "decode_if_table": "data/scripts/string_table_decode.py",
   "map_if_named": "data/scripts/sourcemap_recover.py"
  },
- "what_a_null_result_would_mean": "a page with no script source, or bundles whose endpoints are all in a string table and reported as unreachable, is a statement about that page, not about grab. The case file would say which page, which bundles, and what the extractor returned before the absence is read as anything.",
- "next": "read the policy through the app, paste its sentence into the run, then one window of three requests. The extraction is the same command whether the bundle is 20 KB or 4 MB."
+ "what_a_null_result_would_mean": "a page with no script source, or bundles whose endpoints all sit in a string table and are reported unreachable, is a statement about that page and those bundles, not about grab. The record carries which bundle, its hash, what the extractor returned, and what the proving step showed.",
+ "next": "read the policy through the app, paste its sentence into the run, then one window of three requests. The extraction is the same command whether the bundle is 20 KB or 4 MB.",
+ "headers_required_by_the_policy": [
+  "X-Bug-Bounty: HackerOne-<username>",
+  "X-Bug-Bounty: Timestamp-<DD-MM-YYYY HH:MM>"
+ ]
 }

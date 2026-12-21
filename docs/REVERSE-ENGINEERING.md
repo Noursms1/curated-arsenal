@@ -87,7 +87,7 @@ to be true before a skill reaches it.
 | candidate | what it is | what it would add | what has to be true first |
 | --- | --- | --- | --- |
 | `morluto/rea` | see the judgement below | | |
-| `ptc-webapp/engine/js_analyzer.py` | 150 lines: fetch a page, pull script sources, regex the raw JavaScript for sixteen secret families, extract endpoints with four patterns | the secret-pattern library and the endpoint regexes, as inputs to `bundle_extract`'s classifier | nothing: it is not the capability. It has no beautifier, no source map, no chunk graph, no AST and no deobfuscation, so everything above the pattern list is this layer's own work |
+| `ptc-webapp/engine/js_analyzer.py` | 150 lines: fetch a page, pull script sources, regex the raw JavaScript for sixteen secret families, extract endpoints with four patterns | less than the survey implied - see the comparison below | nothing: it is not the capability. It has no beautifier, no source map, no chunk graph, no AST and no deobfuscation, so everything above the pattern list is this layer's own work |
 | `ptc-webapp` `apk_analyzer.py` | androguard parsing, a twenty-two entry suspicious-permission map, secret patterns over extracted strings, and native library detection for frida, xposed, substrate, dobby and inlinehook; static only | a better starting point for the APK static skills than a manifest audit: the permission map and the instrumentation-library list are exactly the surface `elf_surface` reports around | the patterns and the permission map have to be carried over with their sources, and androguard has to be judged the way any dependency is - what it can say, and what it cannot |
 
 ## Judged: REA, and what adopting an MCP server would cost
@@ -123,6 +123,22 @@ string map, with any disagreement recorded rather than resolved in REA's favour.
 That is a decision with a cost, not a refusal of the tool. Nothing here is adopted
 and nothing is vendored; its integration point in `ptc-webapp/data/re_environment/`
 is an empty directory today.
+
+### The js_analyzer comparison, measured rather than assumed
+
+The survey read that file as sixteen secret families this repository does not have.
+Measured against the code, the gap is smaller than that:
+
+| what the file does | what Arsenal already has |
+| --- | --- |
+| sixteen secret families matched by regex over raw JavaScript | `engine/secrets.py` carries eight provider shapes - AWS access key id, GitHub token, Slack token, Stripe live and test, Google API key, JWT, private key - plus an assignment pattern with Shannon entropy, and `target_secret_exposure` already runs that detector over a page and a bundle served locally, with redaction and provenance |
+| four patterns that extract endpoints from raw JavaScript | `bundle_extract` recovers URLs, paths, templates and folded concatenations, and attaches the call site and a reference chain from module entry, which a regex cannot: a regex cannot tell an endpoint from a string in dead code |
+
+So the carry is a comparison of the sixteen families against the eight, not a new
+detector. Without the file itself the comparison cannot be finished - this sandbox
+cannot read `ptc-webapp` - and inventing the missing eight from a description would
+be a claim rather than a carry. What is settled is that "Arsenal has none" is
+wrong, and that the endpoint half of that file is superseded rather than additive.
 
 ## Where the layer stops
 

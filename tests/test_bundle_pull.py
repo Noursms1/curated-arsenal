@@ -68,17 +68,26 @@ def test_a_fetch_with_the_record_writes_every_request_down(tmp_path):
         out = tmp_path / "record.json"
         result = run("--page", "http://127.0.0.1:%d/" % port,
                      "--policy-sentence", "Automated testing of in-scope assets is permitted.",
+                     "--policy-url", "https://example.com/policy",
+                     "--policy-read-at", "2026-12-21T16:50:00+02:00",
                      "--automation-allowed", "--rate", "600", "--max-bundles", "1",
+                     "--header", "X-Bug-Bounty: HackerOne-tester",
+                     "--header", "X-Bug-Bounty: Timestamp-21-12-2026 16:50",
                      "--out", str(out))
         assert result.returncode == 0, result.stderr
         record = json.loads(out.read_text())
         assert record["host"] == "127.0.0.1"
         assert record["policy_sentence"].startswith("Automated testing")
+        assert record["policy_url"] == "https://example.com/policy"
+        assert record["headers_sent"] == ["X-Bug-Bounty", "X-Bug-Bounty"]
         assert [item["url"] for item in record["requests"]] == [
             "http://127.0.0.1:%d/" % port, "http://127.0.0.1:%d/app.js" % port]
         for item in record["requests"]:
             assert item["fetched_at"] and item["status"] == 200 and item["sha256"]
         assert record["bundles"][0]["url"].endswith("/app.js")
+        extraction = record["bundles"][0]["extraction"]
+        assert extraction["status"] == "completed"
+        assert [row["value"] for row in extraction["endpoints"]] == ["https://api.example.test/v1/users"]
         written = Path(record["bundles"][0]["path"]).read_bytes()
         assert written == b'fetch("https://api.example.test/v1/users");'
     finally:
@@ -86,6 +95,7 @@ def test_a_fetch_with_the_record_writes_every_request_down(tmp_path):
 
 
 def test_a_page_that_is_not_a_url_is_refused():
-    result = run("--page", "example.com", "--policy-sentence", "x", "--automation-allowed")
+    result = run("--page", "example.com", "--policy-sentence", "x", "--policy-url", "https://example.com/p",
+                 "--policy-read-at", "2026-12-21T16:50:00+02:00", "--automation-allowed")
     assert result.returncode == 2
     assert json.loads(result.stdout)["refusal"]["class"] == "not_a_url"
