@@ -63,6 +63,7 @@ def _verdict(verdict: str, reason: str, *, allowed: bool, basis: str,
              identity: Optional[Dict[str, Any]] = None,
              reference: Optional[Dict[str, Any]] = None,
              note: Optional[str] = None) -> Dict[str, Any]:
+    signing = (identity or {}).get("signing") or {}
     out = {
         "verdict": verdict,
         "reason": reason,
@@ -80,8 +81,14 @@ def _verdict(verdict: str, reason: str, *, allowed: bool, basis: str,
         "identity": {
             "state": (identity or {}).get("state"),
             "package": (identity or {}).get("package"),
-            "signing_certificate_sha256": ((identity or {}).get("signing") or {}).get("certificate_sha256"),
-            "signing_scheme": ((identity or {}).get("signing") or {}).get("scheme"),
+            # The verified fingerprint, and only that one, is named a fingerprint.
+            "signing_certificate_sha256": signing.get("certificate_sha256"),
+            "signing_certificate_verified": bool(signing.get("verified")),
+            # A certificate read out of the archive by our own parse. It is an
+            # observation a verifier could confirm or contradict, it is named as
+            # extracted, and it never binds a run.
+            "signing_certificate_extracted_sha256": signing.get("extracted_certificate_sha256"),
+            "signing_scheme": signing.get("scheme"),
         },
     }
     if note:
