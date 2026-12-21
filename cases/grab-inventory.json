@@ -360,19 +360,38 @@
     "defect": "there is no allowlist for the source services",
     "evidence": "the names come from certificate transparency and the resolution from DNS, and neither is named as an allowed source anywhere in the script",
     "why_it_matters": "a rule that says which hosts may be contacted needs a list of the ones that may be, or the next reader has to infer it",
-    "fix": "a named list of source services in the script, asserted by a test, and no other host contacted for discovery"
+    "fix": "a named list of source services in the script, asserted by a test, and no other host contacted for discovery",
+    "construction_site": [
+     "data/scripts/passive_enum.py:55 - the certspotter URL is built inline inside ct_names()",
+     "data/scripts/passive_enum.py:68 - the crt.sh URL is built inline in the same function",
+     "data/scripts/passive_enum.py:58 and :70 - each is requested with headers={'User-Agent': USER_AGENT}"
+    ],
+    "what_that_shows": "the two discovery sources exist as string literals inside one function. There is no list anywhere that names them as the only hosts that may be contacted for discovery, so nothing refuses a third",
+    "state": "stands"
    },
    {
     "defect": "no record of the headers actually sent",
     "evidence": "rows carry host, addresses, status, classification and why; the request headers are set in one constant and never recorded per request",
     "why_it_matters": "the gate requires a local run that proves the header arrived, and a row that does not say what it sent cannot prove it",
-    "fix": "one record per request carrying the header names and values as sent, written before the row"
+    "fix": "one record per request carrying the header names and values as sent, written before the row",
+    "construction_site": [
+     "data/scripts/passive_enum.py:100 - the request headers are one dict literal: {'User-Agent': USER_AGENT, 'Accept': 'text/html,*/*'}",
+     "scripts/inventory_scan.py:83-90 - the row is assembled from the response: status, server, location, title, classification, why. No key carries the headers"
+    ],
+    "what_that_shows": "the headers are built in one place and the row is built in another, and nothing carries the built dict from the first to the second. A row cannot say what was sent because the value never reaches it",
+    "state": "stands, and the field name is 'headers built for sending'"
    },
    {
     "defect": "it cannot be started under the runner",
     "evidence": "the script takes --hosts and opens its own requests through passive_enum rather than through engine.runner, which is how the unidentified traffic happened",
     "why_it_matters": "the structural fix the owner named: scope, headers, rate and record come from the shared layer or the script does not run",
-    "fix": "run under the guard the other agent is landing, and take the scope, the header and the rate from it"
+    "fix": "run under the guard the other agent is landing, and take the scope, the header and the rate from it",
+    "construction_site": [
+     "scripts/inventory_scan.py:83 and :86 - the request is made by calling passive_enum.root_request directly",
+     "no call to engine.runner.run_tool exists anywhere in scripts/inventory_scan.py"
+    ],
+    "what_that_shows": "the script opens its own connections, so the runner's scope check, header option and record never apply. That is the mechanism by which the unidentified traffic happened",
+    "state": "stands"
    }
   ],
   "state": "recorded, not fixed: the fixes belong with the guard that lands, and nothing here is changed while the stop stands",
@@ -381,6 +400,11 @@
    "what_was_wrong": "I recorded that the root request follows redirects. It does not: the opener is built on a handler whose redirect_request returns None, so a 3xx raises and is recorded as a status with its Location. I read _OPENER.open and assumed urllib's default behaviour instead of reading what _OPENER was built from",
    "what_stands": "the other three defects stand: no named allowlist for discovery sources, no record of the headers built for sending, and no start path under the runner",
    "the_lesson": "describing a mechanism instead of reading it is the same failure as the counter: the record has to come from the artefact"
+  },
+  "the_standard": {
+   "rule": "a claim about code behaviour without its construction site is recorded as neither a defect nor a fix. The site is the file and line where the thing is built, or a test that fails without it",
+   "why": "the withdrawn redirect claim came from reading a call site and assuming what it was built from",
+   "applied_at": "2026-12-21T20:16 EET"
   }
  },
  "redirect_policy": {
@@ -422,5 +446,234 @@
   ],
   "state": "the estate exit and the discovery-source exit are what the guard provides; until it lands only the local exit is open"
  },
- "field_name_note": "the field is 'headers built for sending', not 'headers sent'. The mechanism is verified against a local server, but nobody has seen those headers on the wire at a real target, and the name has to stay honest about the difference"
+ "field_name_note": "the field is 'headers built for sending', not 'headers sent'. The mechanism is verified against a local server, but nobody has seen those headers on the wire at a real target, and the name has to stay honest about the difference",
+ "retry_and_fallback_audit": {
+  "question": "is there any retry or fallback anywhere in the inventory path other than the one documented second attempt",
+  "answer": "no, and here is where each thing that could be one is, or is not",
+  "construction_sites": [
+   {
+    "what": "the opener",
+    "where": "data/scripts/passive_enum.py:49",
+    "reads": "_OPENER = urllib.request.build_opener(_NoRedirect()) - one handler, the no-redirect one, and no retry handler"
+   },
+   {
+    "what": "the only fallback",
+    "where": "scripts/inventory_scan.py:85",
+    "reads": "a second request is made only when the first returned no status and the error text contains CERTIFICATE"
+   },
+   {
+    "what": "a second site of the same fallback, in a function the inventory does not call",
+    "where": "data/scripts/passive_enum.py:262",
+    "reads": "the same CERTIFICATE check inside the module's own host scan, which sets row['requests'] to 2. It is a second place the behaviour exists, and the inventory does not use it"
+   },
+   {
+    "what": "a rate-limit response",
+    "where": "data/scripts/passive_enum.py:139",
+    "reads": "status 429 or a retry-after header stops the run; it does not retry"
+   },
+   {
+    "what": "sleeps",
+    "where": "scripts/inventory_scan.py:99 and data/scripts/passive_enum.py:283",
+    "reads": "pacing between hosts, not a retry"
+   },
+   {
+    "what": "a retry loop",
+    "where": "searched the whole of both files for retry, Retry, for attempt, while, max_retries, HTTPRetry",
+    "reads": "none present"
+   }
+  ],
+  "consequence": {
+   "attempts": "297 is the exact ceiling on attempts, not a floor: 296 rows, one attempt each, plus the one documented second attempt, and nothing in the path can add another",
+   "request_lines": "bounded by 145 and 188: the lower bound is the rows whose request line is documented, the upper bound adds the rows whose failure cannot be placed either side of it"
+  }
+ },
+ "the_six": {
+  "rows": 6,
+  "class": "RemoteDisconnected",
+  "construction_site": "http.client.HTTPResponse._read_status: when the status line read comes back empty it raises RemoteDisconnected",
+  "what_that_means": "the client had already written the request and was reading the response, so the request line went out. These rows belong in the documented floor",
+  "so_the_floors_are": {
+   "attempts": 297,
+   "documented_request_lines": 145,
+   "request_lines_actually_sent": "between 145 and 188"
+  },
+  "what_remains_undecided": "the 43 rows whose failure could be either side of the request line"
+ },
+ "redirect_destinations": {
+  "classified_at": "2026-12-21T20:14 EET",
+  "from": "the location field of the rows, with no new traffic",
+  "rule_used": "a destination counts as inside the estate when its host matches a wildcard suffix, a named URL asset, or a subdomain of either",
+  "counts": {
+   "rows_with_a_location": 15,
+   "inside": 13,
+   "outside": 2,
+   "https_to_http_downgrades": 0,
+   "qms": 1,
+   "staging": 0,
+   "carrying_a_query_string": 0
+  },
+  "outside_the_estate": [
+   {
+    "from": "jira.grab.com",
+    "to_host": "grabtaxi.atlassian.net"
+   },
+   {
+    "from": "kedairakangrab.grab.com",
+    "to_host": "www.kedairakangrab.com"
+   }
+  ],
+  "token_check": "no Location in this inventory carries a query string, so none could carry a token. Checked before any value was copied anywhere, because a Location is a URL somebody else wrote",
+  "rows": [
+   {
+    "from": "api.grabpay.com",
+    "status": 302,
+    "to_host": "grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "enterprise.grab.com",
+    "status": 302,
+    "to_host": "business.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "forbusiness.grab.com",
+    "status": 307,
+    "to_host": "forbusiness.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "gamma.grab.co",
+    "status": 301,
+    "to_host": "gamma.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "gdcappt.qms.grab.com",
+    "status": 302,
+    "to_host": "gdcappt.qms.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [
+     "qms"
+    ],
+    "query_length": 0
+   },
+   {
+    "from": "gifts.grab.com",
+    "status": 302,
+    "to_host": "gifts.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "named URL asset gifts.grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "grab.careers",
+    "status": 301,
+    "to_host": "www.grab.careers",
+    "destination": "inside the estate",
+    "covered_by": "named URL asset grab.careers",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "grab.com",
+    "status": 302,
+    "to_host": "www.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "grabacademyportal-id.grab.com",
+    "status": 302,
+    "to_host": "grabacademyportal.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "grabacademyportal-vn.grab.com",
+    "status": 302,
+    "to_host": "grabacademyportal.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "grabcentral.grab.com",
+    "status": 302,
+    "to_host": "grabcentral.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "grabtaxi.com",
+    "status": 301,
+    "to_host": "www.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "investors.grab.com",
+    "status": 301,
+    "to_host": "investors.grab.com",
+    "destination": "inside the estate",
+    "covered_by": "wildcard grab.com",
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "jira.grab.com",
+    "status": 301,
+    "to_host": "grabtaxi.atlassian.net",
+    "destination": "outside the estate",
+    "covered_by": null,
+    "flags": [],
+    "query_length": 0
+   },
+   {
+    "from": "kedairakangrab.grab.com",
+    "status": 301,
+    "to_host": "www.kedairakangrab.com",
+    "destination": "outside the estate",
+    "covered_by": null,
+    "flags": [],
+    "query_length": 0
+   }
+  ]
+ },
+ "jira_destination": {
+  "from": "jira.grab.com",
+  "to": "grabtaxi.atlassian.net",
+  "classification": "recon observation, not a finding",
+  "why": "the destination is Atlassian's domain, outside the program's scope. Third-party vulnerabilities there are not eligible unless they affect Grab directly and by the program's discretionary decision, so nothing there is pursued or reported",
+  "state": "recorded, not contacted"
+ },
+ "invariant": {
+  "recorded_at": "2026-12-21T20:16 EET",
+  "rule": "a 3xx is an observation: the status and the Location are recorded, and the destination is never contacted",
+  "home": "tests/test_no_redirect_invariant.py - a local server answers 302 pointing at a second local server, the second server receives zero requests, and the row carries the destination",
+  "why_it_is_a_test_and_not_a_sentence": "it is correct behaviour that already exists. If the guard rebuilds the request path and this is lost, three things would be fixed and one that worked would be broken, which is worse than the original state. The test has to keep passing after the guard lands"
+ }
 }

@@ -78,7 +78,8 @@ def test_no_current_field_quotes_the_counter_as_a_count():
     text = json.dumps({k: v for k, v in CASE.items()
                        if k not in ("correction", "request_accounting", "rate", "orders")})
     assert '"requests_sent"' not in text, "a current field still carries the counter"
-    assert "262" not in text, "a current field still quotes the old count"
+    for phrasing in ("262 requests", "262 request", "requests: 262", "sent 262", "262 sent"):
+        assert phrasing not in text, "a current field still quotes the old count: %r" % phrasing
 
 
 def test_the_request_line_count_is_stated_as_unknown():

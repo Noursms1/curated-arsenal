@@ -79,3 +79,15 @@ the reviewer does not carry the unverified line; a report it has not seen does.
 The writer cannot message the reviewer directly - the parent routes the batch. That is deliberate:
 the writer does not get to frame the question, and does not get to hear the answer before the
 report is written.
+
+## A claim about code behaviour needs its construction site
+
+A statement that code does or does not do something is not evidence about the code. The
+site is the file and line where the thing is built - the opener, the header dict, the
+call that opens the connection - or a test that fails without it. A claim that has
+neither is recorded as neither a defect nor a fix.
+
+This rule came out of two failures on the same night: a request count that was a counter
+rather than the rows, and a claim that a tool follows redirects when its opener is built
+on a handler that refuses to. Both were written from the call site, and both times the
+artefact disagreed.

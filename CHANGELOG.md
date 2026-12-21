@@ -9,6 +9,37 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The no-redirect behaviour becomes a test, the three defects get construction sites, and the request-line interval closes
+`PENDING` - `cases/grab-inventory.json`, `tests/test_no_redirect_invariant.py`, `docs/VERIFICATION.md`, `tests/test_grab_inventory_reconciliation.py`.
+
+The withdrawn redirect claim is now an invariant with a test rather than a deleted
+sentence: a local server answers 302 pointing at a second local server, the second
+server must receive zero requests, and the row must carry the destination. That
+behaviour is correct today, and the test is what stops a rebuilt request path from
+losing it quietly.
+
+The other three defects were re-read by the standard the redirect claim failed: each
+now carries its construction site - the line where the certspotter and crt.sh URLs are
+built, the line where the request headers are built and the lines where the row is
+assembled without them, and the line that opens the connection instead of the runner.
+The rule is written into `docs/VERIFICATION.md`: a claim about code behaviour without
+its construction site is recorded as neither a defect nor a fix.
+
+The unknown narrows to a closed interval. No retry loop, retry handler or fallback
+exists in the inventory path beyond the one documented second attempt, so 297 is the
+exact ceiling on attempts and not only a floor. The six `RemoteDisconnected` rows are
+defined from the interpreter's own code - the exception is raised when the status line
+comes back empty, after the request was written - so their request lines went out and
+they belong in the documented floor, which moves it to 145. Request lines are therefore
+between 145 and 188, and what stays undecided is the 43 rows whose failure could fall
+either side of the request line.
+
+The fifteen redirect destinations are classified from the rows with no new traffic:
+thirteen inside the estate, two outside, no https-to-http downgrade, one on qms, none
+carrying a query string - checked before any value was copied anywhere, because a
+Location is a URL somebody else wrote. `jira.grab.com` pointing at
+`grabtaxi.atlassian.net` stays a recon observation: recorded, not pursued, and not a
+finding on its own.
 ### The inventory is contained, the redirect claim withdrawn, and the second floor traced to a row
 `402a462` - `scripts/inventory_scan.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `tests/test_grab_inventory_reconciliation.py`.
 
