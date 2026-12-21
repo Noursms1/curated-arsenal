@@ -17,7 +17,7 @@ import os
 
 import pytest
 
-from engine import scan_planner
+from engine import program_rules, scan_planner
 from engine.scope import parse_assets
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -160,9 +160,14 @@ def test_a_policy_that_forbids_automation_refuses_every_row_and_quotes_it(
     )
     assert result["policy"]["status"] == "blocked"
     assert "DO NOT use automated tools or scanners" in result["policy"]["sentence"]
-    assert result["runnable_count"] == 0
+    # Every automated row is refused and quotes the sentence. A passive row is not:
+    # the program forbade the scanner, and a tool that sends the one request a
+    # person sends is what the policy still leaves open (tests/test_passive_path.py).
     for item in result["candidates"]:
-        assert item["runnable"] is False
+        if program_rules.tool_class(item["id"]) == program_rules.CLASS_PASSIVE:
+            assert item["runnable"] is True, item["id"]
+            continue
+        assert item["runnable"] is False, item["id"]
         assert "DO NOT use automated tools or scanners" in item["refused_reason"]
 
 

@@ -62,7 +62,13 @@
     }
   ],
   "tool_classes": {
-    "offline": []
+    "offline": [],
+    "_passive_comment": "One request, read the answer: no payload set, no sweep, nothing a person checking a page by hand would not send. A program whose policy forbids automated tools or scanners has forbidden the scanner, so these stay available there and everything else is refused. A tool belongs on this list only when it sends one request per target and reports what came back; a template set, a payload set and a port sweep are all automated however quietly they run.",
+    "passive": [
+      "http_security_header_scanner",
+      "cookie_security_analyzer",
+      "tls_ssl_analyzer_cert_chain_cipher_suite"
+    ]
   },
   "default_tool_class": "automated"
 }

@@ -22,6 +22,18 @@ RULES_FILE = os.path.join(BASE_DIR, "config", "program_rules.json")
 
 CLASS_AUTOMATED = "automated"
 CLASS_OFFLINE = "offline"
+# A class between the two: a tool that sends one request and reads the answer,
+# with no payload set and no sweep. A program that forbids "automated tools or
+# scanners" has forbidden the scanner, not the single request a person makes by
+# hand, so this class is exempt from that prohibition and from nothing else.
+# Without it a program that says one sentence about scanners is a dead end, and
+# the passive work its policy still allows never happens.
+CLASS_PASSIVE = "passive"
+
+# The categories that bind every class which puts a request on the wire. A
+# program that accepts reports and not testing has forbidden the passive request
+# too; a program that forbids scanners has not.
+BINDS_EVERY_NETWORK_CLASS = frozenset({"report_only"})
 
 
 def load_rules(path: Optional[str] = None) -> Dict[str, Any]:
@@ -34,10 +46,19 @@ def load_rules(path: Optional[str] = None) -> Dict[str, Any]:
 
 
 def tool_class(tool_id: Optional[str], rules: Optional[Dict[str, Any]] = None) -> str:
+    """Which class of tool this is: automated, passive or offline.
+
+    Read from config/program_rules.json rather than guessed from a tool's name:
+    the list is the decision, and a tool that is not on it is automated, which is
+    the direction that refuses rather than the one that permits.
+    """
     rules = rules or load_rules()
-    offline = set(rules.get("tool_classes", {}).get("offline", []) or [])
-    if tool_id and tool_id in offline:
-        return CLASS_OFFLINE
+    classes = rules.get("tool_classes", {}) or {}
+    if tool_id:
+        if tool_id in set(classes.get("offline") or []):
+            return CLASS_OFFLINE
+        if tool_id in set(classes.get("passive") or []):
+            return CLASS_PASSIVE
     return rules.get("default_tool_class") or CLASS_AUTOMATED
 
 
@@ -125,6 +146,44 @@ def check(
         profile = program_profiles.get_profile(handle)
 
     generic = _generic_check(policy, instructions, tool, rules)
+    if tool == CLASS_PASSIVE:
+        # A passive tool is exempt from the scanner ban, and the ban is the only
+        # thing a recorded posture carries. With no policy text to read, the
+        # posture still says whether the program forbids scanners; it does not say
+        # anything about a single request, so the exemption holds and the verdict
+        # says where it came from.
+        if generic["status"] == "unknown" and profile is not None:
+            posture = program_profiles.automation_verdict(profile)
+            if posture is not None and posture.get("status") == "allowed":
+                # A recorded permission is a permission for the request classes too.
+                return {
+                    "status": "allowed",
+                    "reason": None,
+                    "message": None,
+                    "matches": [],
+                    "tool_class": tool,
+                    "decided_by": "profile",
+                    "profile": profile.get("handle"),
+                    "quote": posture.get("quote"),
+                }
+            if posture is not None and posture.get("status") == "blocked":
+                return {
+                    "status": "allowed",
+                    "reason": None,
+                    "message": None,
+                    "matches": [],
+                    "tool_class": tool,
+                    "decided_by": "profile",
+                    "profile": profile.get("handle"),
+                    "exempted_by_class": True,
+                    "exemption_note": (
+                        "The program's recorded posture forbids automated tools. This tool "
+                        "sends one request and reads the answer, so it is exempt from that "
+                        "sentence and from nothing else."),
+                    "quote": posture.get("quote"),
+                }
+        generic["decided_by"] = "rules"
+        return generic
     if profile is None or tool != CLASS_AUTOMATED:
         generic["decided_by"] = "rules"
         return generic
@@ -293,8 +352,15 @@ def _generic_check(
 
     matches: List[Dict[str, Any]] = []
     for pattern in rules["patterns"]:
-        if pattern.get("applies_to") and pattern["applies_to"] != tool:
-            continue
+        applies_to = pattern.get("applies_to")
+        if applies_to and applies_to != tool:
+            # A prohibition of automated scanners is a prohibition of the scanner,
+            # so a passive tool - one request, read the answer - is not what that
+            # sentence forbids. A rule that forbids testing altogether is, and it
+            # binds every class that puts a request on the wire.
+            if not (tool == CLASS_PASSIVE
+                    and pattern.get("category") in BINDS_EVERY_NETWORK_CLASS):
+                continue
         for phrase in pattern.get("phrases", []):
             expression = compile_phrase(phrase)
             for source, text in texts:

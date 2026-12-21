@@ -1280,7 +1280,7 @@ def api_run_tool(tool_id: str):
                 scope_for_rules = lookup(program)
             except Exception:  # noqa: BLE001 - an unreadable scope is not a permission
                 scope_for_rules = None
-        policy_gate = _program_policy(scope_for_rules, allow_attested, program)
+        policy_gate = _program_policy(scope_for_rules, allow_attested, program, tool_class)
         status = (policy_gate or {}).get("status")
         if status != "allowed" and not (status == "unknown" and allow_attested):
             raise ApiDenied(
@@ -1539,7 +1539,8 @@ def _suggestion_verdict(
 
 
 def _program_policy(scope: Any, allow_attested: bool = False,
-                    handle: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                    handle: Optional[str] = None,
+                    tool_class: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The program's own verdict on automated tools, in its own words.
 
     Read even when the scope came from a stored engagement rather than from
@@ -1586,7 +1587,7 @@ def _program_policy(scope: Any, allow_attested: bool = False,
     verdict = program_rules.check(
         policy_text,
         getattr(scope, "instructions", None) if scope is not None else None,
-        program_rules.CLASS_AUTOMATED,
+        tool_class or program_rules.CLASS_AUTOMATED,
         profile=profile,
         handle=handle,
         allow_attested=allow_attested,
@@ -1676,7 +1677,19 @@ def api_tool_suggestions():
     # The policy is a separate gate from the scope, and it is read even when the
     # scope came from a stored engagement. An unreadable policy is not a reason
     # to allow: it refuses, unless the caller accepted a recorded posture.
-    policy_verdict = _program_policy(scope, allow_attested, program)
+    #
+    # One verdict per tool class, not one for the panel: a program whose policy
+    # forbids automated scanners refuses the scanners and still permits the tools
+    # that send the one request a person would send. A single verdict for the whole
+    # panel made that sentence a dead end, which is the state this replaces.
+    policy_verdicts: Dict[str, Optional[Dict[str, Any]]] = {}
+
+    def verdict_for(tool_class: str) -> Optional[Dict[str, Any]]:
+        if tool_class not in policy_verdicts:
+            policy_verdicts[tool_class] = _program_policy(
+                scope, allow_attested, program, tool_class)
+        return policy_verdicts[tool_class]
+
     plan = scan_planner.suggest_tools(
         target, registry().public_tools(), asset_types, store_asset=store_asset
     )
@@ -1684,6 +1697,7 @@ def api_tool_suggestions():
     candidates = []
     for item in plan["candidates"]:
         tool = item["tool"]
+        tool_class = program_rules.tool_class(tool.get("id"))
         verdict = _suggestion_verdict(
             call,
             program,
@@ -1692,11 +1706,11 @@ def api_tool_suggestions():
             lookup,
             allow_attested,
             strict,
-            program_rules.tool_class(tool.get("id")),
+            tool_class,
             cache,
             store_asset,
             tool.get("id"),
-            policy_verdict,
+            verdict_for(tool_class),
         )
         candidates.append(
             {
@@ -1716,7 +1730,10 @@ def api_tool_suggestions():
             "detected_type": plan["detected_type"],
             "program": program or None,
             "scope_source": scope_note,
-            "policy": policy_verdict,
+            "policy": policy_verdicts.get(program_rules.CLASS_AUTOMATED),
+            # One verdict per class, so a caller can see why a passive tool is
+            # offered where an automated one is refused, in the policy's words.
+            "policy_by_class": policy_verdicts,
             "notes": plan["notes"],
             "candidates": candidates,
             "runnable_count": sum(1 for item in candidates if item["runnable"]),

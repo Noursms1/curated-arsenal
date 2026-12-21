@@ -172,8 +172,8 @@ CATEGORIES_FOR = {
 # templates encode in one run, which is the broadest single move available on a
 # host, so it leads for a host and everything else keeps its order behind it.
 LEADING_TOOLS = {
-    "url": ("nuclei_scan",),
-    "domain": ("nuclei_scan",),
+    "url": ("nuclei_scan", "http_security_header_scanner", "cookie_security_analyzer"),
+    "domain": ("nuclei_scan", "http_security_header_scanner", "cookie_security_analyzer"),
 }
 
 
