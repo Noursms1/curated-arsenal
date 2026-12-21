@@ -16,14 +16,14 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "scripts"))
 
 import passive_enum  # noqa: E402
 
 
 def _write(path, rows, hosts, per_minute, sent, stopped=False):
     payload = {
-        "generator": "data/scripts/inventory_scan.py",
+        "generator": "scripts/inventory_scan.py",
         "hosts_in_list": len(hosts),
         "classified": len(rows),
         "requests_sent": sent,

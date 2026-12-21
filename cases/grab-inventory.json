@@ -191,7 +191,7 @@
  ],
  "note": "This plan was written before the first root request. The count that follows is produced by inventory_scan.py at the rate above.",
  "classification_first_window": {
-  "how": "data/scripts/inventory_scan.py, one root request per host, 12/min requested",
+  "how": "scripts/inventory_scan.py, one root request per host, 12/min requested",
   "classified": 11,
   "requests_sent": 2,
   "counts": {
