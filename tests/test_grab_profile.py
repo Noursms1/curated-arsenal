@@ -41,7 +41,7 @@ def _quotes(node):
                 yield found
 
 
-def test_every_quote_appears_literally_in_the_committed_policy():
+def test_every_quote_still_appears_in_the_snapshot_which_is_a_staleness_guard():
     quotes = list(_quotes(PROFILE))
     assert quotes, "the profile carries no quotations at all"
     for quote in quotes:
@@ -67,7 +67,11 @@ def test_the_rate_is_the_programs_not_stated_and_our_pace_is_separate():
 
 def test_the_automation_stance_is_written_precisely():
     automation = PROFILE["automation"]
-    assert automation["state"] == program_profiles.AUTOMATION_ALLOWED
+    assert automation["state"] == program_profiles.AUTOMATION_NOT_PROHIBITED, (
+        "absence of a prohibition in a snapshot is not a general permission")
+    verdict = program_profiles.automation_verdict(PROFILE)
+    assert verdict["needs_validation"] is True, "a not-prohibited stance still needs a decision"
+    assert "does not permit it either" in verdict["message"]
     assert "without additional analysis" in automation["quote"]
     assert any("account creation" in quote for quote in _quotes(automation)), (
         "the account-creation rule is the other half of the stance and has to be quoted too")
@@ -98,3 +102,39 @@ def test_no_handle_is_stored_in_the_profile():
     body = json.dumps(PROFILE).lower()
     assert "wearehackerone.com" in body, "the alias rule is quoted, which is expected"
     assert "hackerone-nour" not in body, "a handle is per-request input and must not be stored"
+
+def test_the_quote_check_is_named_as_a_staleness_guard():
+    """Substring presence proves the words are in the file, not that they mean what the field says."""
+    guard = PROFILE["quotes_check"]
+    assert guard["kind"] == "staleness_guard"
+    assert "does not prove" in guard["what_it_proves"]
+
+
+def test_the_profile_names_where_the_scope_and_the_ineligible_classes_live():
+    scope = PROFILE["scope_reference"]
+    assert scope["kind"] == "hackerone_scope_api_read"
+    assert scope["recorded_at"].startswith("cases/")
+    assert "why_not_copied_here" in scope
+    ineligible = PROFILE["ineligible_reference"]
+    assert ineligible["state"] == "partial", (
+        "the recorded classes are a subset of the policy's out-of-scope section and must say so")
+
+
+def test_the_holiday_note_expires_by_its_own_date():
+    window = PROFILE["testing_window"]
+    assert window["note_expires"]
+    assert "expires by its own date" in window["expiry_rule"]
+
+
+def test_a_stale_profile_refuses_traffic_and_lets_the_local_experiment_run():
+    on_fire = PROFILE["staleness"]["on_fire"]
+    assert on_fire["program_traffic"] == "refuse"
+    assert on_fire["local_experiment"].startswith("proceed")
+
+
+def test_an_explicitly_empty_header_list_is_not_the_same_as_a_missing_block():
+    explicit = program_profiles.required_headers(
+        {"required_headers": {"headers": {}, "problems": [], "explicitly_none": True}})
+    missing = program_profiles.required_headers({"handle": "x"})
+    assert explicit["problems"] == [], "an explicit 'requires none' is a decision, not a gap"
+    assert missing["problems"], "a missing block is a gap"

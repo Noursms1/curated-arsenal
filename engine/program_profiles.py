@@ -41,11 +41,15 @@ AUTOMATION_ALLOWED = "allowed"
 AUTOMATION_NEEDS_VALIDATION = "needs_validation"
 AUTOMATION_FORBIDDEN = "forbidden"
 AUTOMATION_NOT_STATED = "not_stated"
+# Weaker than "allowed" on purpose: the snapshot does not forbid it. Absence of a
+# prohibition is not a general permission, so the field says what the text does not say.
+AUTOMATION_NOT_PROHIBITED = "not_prohibited_in_snapshot"
 AUTOMATION_STATES = (
     AUTOMATION_ALLOWED,
     AUTOMATION_NEEDS_VALIDATION,
     AUTOMATION_FORBIDDEN,
     AUTOMATION_NOT_STATED,
+    AUTOMATION_NOT_PROHIBITED,
 )
 
 FIELD_NOT_STATED = "not_stated"
@@ -280,7 +284,7 @@ def automation_verdict(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, 
     verdict: Dict[str, Any] = {
         "state": state,
         "status": "blocked" if state == AUTOMATION_FORBIDDEN else "allowed",
-        "needs_validation": state == AUTOMATION_NEEDS_VALIDATION,
+        "needs_validation": state in (AUTOMATION_NEEDS_VALIDATION, AUTOMATION_NOT_PROHIBITED),
         "quote": quote,
         "section": section,
         "note": entry.get("note"),
@@ -303,6 +307,12 @@ def automation_verdict(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, 
         verdict["message"] = (
             "Running is not forbidden, but this program closes automated findings that were "
             "not validated: \"%s\" (%s)." % (quote, section or "policy")
+        )
+    elif state == AUTOMATION_NOT_PROHIBITED:
+        verdict["message"] = (
+            "The snapshot does not prohibit automated testing; it does not permit it either. "
+            "What it rejects is stated in the quote, and a run needs a decision rather than an "
+            "assumption: \"%s\" (%s)." % (quote, section or "policy")
         )
     else:
         verdict["message"] = None
@@ -753,6 +763,10 @@ def required_headers(profile: Optional[Dict[str, Any]],
     if not isinstance(block, dict):
         return {"headers": {}, "problems": [
             "the profile carries no required_headers block: the run would carry no identification header"]}
+    if block.get("explicitly_none") is True:
+        # A program that requires no header is a decision, and it is written as one.
+        # It must not read the same as a block that was never filled in.
+        return {"headers": {}, "problems": []}
     headers: Dict[str, str] = {}
     problems = [str(item) for item in block.get("problems") or [] if str(item or "").strip()]
     for name, value in (block.get("headers") or {}).items():

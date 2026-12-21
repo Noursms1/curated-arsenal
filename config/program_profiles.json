@@ -1744,10 +1744,10 @@
    ],
    "name": "Grab",
    "automation": {
-    "state": "allowed",
+    "state": "not_prohibited_in_snapshot",
     "quote": "Vulnerabilities reported by automated tools without additional analysis won't be accepted. This includes reports produced or assisted by AI agents and LLM tools.",
     "section": "Program rules",
-    "note": "Read precisely: what is rejected is a report produced by automated tools without additional analysis, and automated or scripted account creation. Automated scanning itself is not forbidden by this policy. The second quote is the account rule: Please refrain from automated/scripted account creation.",
+    "note": "Read precisely: the snapshot rejects a report produced by automated tools without additional analysis, and automated or scripted account creation. It does not prohibit automated scanning. That absence is what is recorded here - it is not a general permission, and a run still needs the owner's decision. The second quote is the account rule: Please refrain from automated/scripted account creation.",
     "also_quotes": [
      "Please refrain from automated/scripted account creation."
     ]
@@ -1788,7 +1788,9 @@
     "state": "not_stated",
     "quote": null,
     "section": null,
-    "note": "No testing window is stated. The December holiday notice is a capacity note, not a restriction, and it carries its date so it is not frozen in as a permanent rule: Due to the upcoming holiday period in December and reduced capacity on our team, please note that response and validation times may be slower than usual."
+    "note": "No testing window is stated. The December holiday notice is a capacity note, not a restriction, and it carries its date so it is not frozen in as a permanent rule: Due to the upcoming holiday period in December and reduced capacity on our team, please note that response and validation times may be slower than usual.",
+    "note_expires": "2027-01-01",
+    "expiry_rule": "after this date the holiday sentence is no longer shown as a live note: it expires by its own date rather than waiting for someone to edit it"
    },
    "payout_model": {
     "kind": "severity",
@@ -1827,9 +1829,32 @@
    },
    "staleness": {
     "state": "enabled",
-    "note": "The profile is subject to the same staleness check as the others rather than a rewritten copy of it: when the snapshot's read date is older than the window, the permission is reported stale and the run stops."
+    "note": "The profile is subject to the same staleness check as the others rather than a rewritten copy of it: when the snapshot's read date is older than the window, the permission is reported stale.",
+    "on_fire": {
+     "program_traffic": "refuse",
+     "why": "traffic sent under a policy that may have changed is the thing this is avoiding",
+     "local_experiment": "proceed with the snapshot and record that it did"
+    }
    },
-   "notes": "Built 2026-12-21 from data/policies/grab.md and nothing else. The handle is per-request input and is not stored here; the header value is a template with the placeholder in it, so a run without a handle refuses rather than sending a placeholder."
+   "notes": "Built 2026-12-21 from data/policies/grab.md and nothing else. The handle is per-request input and is not stored here; the header value is a template with the placeholder in it, so a run without a handle refuses rather than sending a placeholder.",
+   "scope_reference": {
+    "kind": "hackerone_scope_api_read",
+    "read_through": "engine/hackerone_api.fetch_program_scope, checked by engine/scope.py where an out-of-scope entry always beats a wildcard",
+    "recorded_at": "cases/grab-inventory.json field scope",
+    "wildcards": 9,
+    "named_urls": 9,
+    "why_not_copied_here": "the scope is a read from the program's asset list with a date on it, not a hand-kept list. Copying it into the profile would create a second source that drifts, which is the failure this repository keeps finding"
+   },
+   "ineligible_reference": {
+    "lives_in": "this profile's ineligible list, with engine/program_brief.py reading it for the run plan",
+    "state": "partial",
+    "note": "Two classes are recorded here: insufficient rate limiting, and CSV injection without demonstrated impact. The policy's Out-of-Scope section carries more classes than that, so this list is a subset and is marked as one. A run that filters only on this list would accept classes the program excludes, which is why the state is partial rather than complete."
+   },
+   "quotes_check": {
+    "kind": "staleness_guard",
+    "what_it_proves": "that each quoted sentence still appears in data/policies/grab.md. It does not prove the sentence is in Grab's row of the table, or in the column the field claims: substring presence is a guard against the snapshot drifting, not verification of meaning",
+    "test": "tests/test_grab_profile.py"
+   }
   }
  }
 }
