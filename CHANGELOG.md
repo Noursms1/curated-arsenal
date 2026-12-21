@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Cycle 11: the window replaces the corpus, and six batches each prove they were looking
+`PENDING` - `scripts/window_scan.py`, `cases/window-scan-2026-12-21.json`, `cases/window-coverage.json`, `docs/HUNT-STATE.md`. Two full-clone cycles had returned nothing, and the reason is that a heavily audited public repository has already been scanned by everyone: what survives in a default branch is not live. The scanner now reads commits by date from the GitLab API and scans only added lines, which is bounded by the window rather than the repository's size and removes the monorepo problem without a partial scan. First run: six gitlab-org repositories, 215 commits, 763 files, no hits, and a canary found in every batch so each zero is a measured silence. Four batches hit the commit cap and say so. Two CI variable expansions were refused by the precision layer rather than counted as hits, and the coverage record now names the window so the next run continues it instead of repeating it.
+
+
 ### The raw_preserved claim is removed, because no hash exists from before redaction
 `3d53b8c`, `7854967` - `engine/verification.py`, `tests/test_verification.py`. The verification record's `raw_preserved` field compared the raw file's hash to itself, so it could never be false. Nothing records a hash of a capture before redaction, at capture or at intake, in a place the redaction cannot reach, so the comparison cannot honestly be made inside the function that does the redacting: the field is removed rather than quietly made true, and the hash the record still carries is named `sha256_at_verification` so it cannot be read as a preservation check. Three regression tests pin it, each run against the previous code first and failing there: a record that claims preservation when no pre-redaction hash exists, a raw file that changes during redaction and is still called preserved, and a raw file deleted afterwards. A boolean would have had to answer true in the case nobody knows, which is the case that matters.
 

@@ -1,0 +1,27 @@
+{
+ "generator": "hand-written coverage record",
+ "windows": [
+  {
+   "since": "2026-12-14",
+   "to": "2026-12-21",
+   "org": "gitlab-org",
+   "projects": [
+    "gitlab-org/gitlab-shell",
+    "gitlab-org/gitlab-pages",
+    "gitlab-org/gitlab-vscode-extension",
+    "gitlab-org/gitaly",
+    "gitlab-org/gitlab-runner",
+    "gitlab-org/gitlab"
+   ],
+   "capped": {
+    "gitlab-org/gitlab-shell": false,
+    "gitlab-org/gitlab-pages": false,
+    "gitlab-org/gitlab-vscode-extension": true,
+    "gitlab-org/gitaly": true,
+    "gitlab-org/gitlab-runner": true,
+    "gitlab-org/gitlab": true
+   }
+  }
+ ],
+ "next": "2026-12-21 onward; the next cycle starts at 2026-12-21T00:00Z and must not re-read the window above"
+}

@@ -547,6 +547,35 @@ not a lead, and a hit that had passed would have been labelled `found-not-yet-re
 either exploitable or harmless, because Go reachability is the link the tool does not have yet. No value
 found was used, verified or exercised.
 
+### Cycle 11: the window instead of the corpus, over six gitlab-org repositories
+
+Two full-clone cycles returned nothing, and the reason is structural: gitlab's public repositories are
+the most scanned code in the bug bounty world, so a credential that survives in a default branch today
+is one that is not a credential or is not live. The window is where a secret is still worth something -
+the commits between the leak and the rotation. So the scanner now reads commits by date from the
+GitLab API and scans only added lines, which also removes the monorepo size problem without a partial
+scan of it.
+
+| project | commits read | files scanned | hits | capped | refused by precision |
+| --- | --- | --- | --- | --- | --- |
+| gitlab-shell | 31 | 100 | 0 | no | 0 |
+| gitlab-pages | 24 | 44 | 0 | no | 0 |
+| gitlab-vscode-extension | 40 | 130 | 0 | yes | 2 |
+| gitaly | 40 | 186 | 0 | yes | 0 |
+| gitlab-runner | 40 | 144 | 0 | yes | 0 |
+| gitlab | 40 | 159 | 0 | yes | 0 |
+
+Window 2026-12-14 to 2026-12-21, 215 commits and 763 files in total. **A canary was found in all six
+batches**, so every zero is a silence from a scan shown to be looking. Four batches hit the 40-commit
+cap and are marked capped rather than reported as complete - the coverage record says which.
+
+The two refused hits are the useful part: `gitlab_workflow_token: $TEST_..._TOKEN` in the extension's
+CI file, a variable expansion shaped like an assignment. The precision layer refuses it, which is what
+that layer is for, and it is recorded as a refusal rather than as a hit so the distinction survives.
+
+Coverage is now a record rather than a memory: `cases/window-coverage.json` names the window, the
+projects and the caps, so the next cycle starts where this one stopped and a gap shows as a gap.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that

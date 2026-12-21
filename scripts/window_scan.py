@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Scan a recent window of commits instead of a whole repository.
+
+A public repository that has been public for years has been scanned by everyone with a secret
+scanner. A credential that survived to today in a default branch is one that is not a credential or
+not live. The window is where a secret is still worth something: the commits between the leak and the
+rotation.
+
+So this reads commits by date from the GitLab API, fetches each commit's diff, and runs the detector
+over the added lines only. No clone, no whole-tree scan, and the cost is bounded by the date range
+rather than by the size of the repository.
+
+Every batch carries a canary: a synthetic diff with a provider-shaped value is scanned first, and a
+batch whose canary is not found is marked invalid rather than reported as clean.
+
+Usage:
+    python3 scripts/window_scan.py --project gitlab-org/gitlab-shell --since 2026-12-14 \
+        --max-commits 40 --write
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from engine.secrets import scan_text  # noqa: E402
+from engine.secret_precision import judge  # noqa: E402
+
+API = "https://gitlab.com/api/v4/projects/%s/repository/commits"
+UA = {"User-Agent": "curated-arsenal-window-scan"}
+TESTY = re.compile(r"(_test\.go$|/testdata/|/tests?/|_test\.|_spec\.|\.md$|/docs?/|\.example$)")
+CANARY_VALUE = "AKIA" + "CANARYWINDOW1234"
+CANARY_DIFF = "+aws_access_key_id = \"%s\"\n" % CANARY_VALUE
+
+
+def _get(url, timeout=30):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as handle:
+        return json.load(handle)
+
+
+def commits_since(project, since, limit):
+    path = urllib.parse.quote(project, safe="")
+    url = "%s?since=%sT00:00:00Z&per_page=%d" % (API % path, since, min(limit, 100))
+    return _get(url)[:limit]
+
+
+def commit_diff(project, sha):
+    path = urllib.parse.quote(project, safe="")
+    url = "%s/%s/diff" % (API % path, sha)
+    return _get(url)
+
+
+def canary_ok():
+    """The batch is only trustworthy if the detector can see a planted value in a diff."""
+    return bool(scan_text(CANARY_DIFF, path="<canary>"))
+
+
+def scan_project(project, since, max_commits, pause):
+    batch = {"project": project, "since": since, "canary_found": canary_ok(),
+             "commits_read": 0, "commits_capped": False, "files_scanned": 0,
+             "added_lines_scanned": 0, "hits": []}
+    if not batch["canary_found"]:
+        batch["verdict"] = "INVALID: the canary was not found, so a clean result would mean nothing"
+        return batch
+
+    commits = commits_since(project, since, max_commits + 1)
+    if len(commits) > max_commits:
+        batch["commits_capped"] = True
+        commits = commits[:max_commits]
+    for c in commits:
+        batch["commits_read"] += 1
+        try:
+            diffs = commit_diff(project, c["id"])
+        except Exception as exc:  # a single failed diff does not invalidate the batch
+            batch.setdefault("diff_errors", []).append({"sha": c["id"], "error": str(exc)[:120]})
+            continue
+        for d in diffs:
+            if d.get("deleted_file") or d.get("renamed_file"):
+                continue
+            added = "\n".join(line[1:] for line in (d.get("diff") or "").split("\n")
+                              if line.startswith("+") and not line.startswith("+++"))
+            if not added.strip():
+                continue
+            batch["files_scanned"] += 1
+            batch["added_lines_scanned"] += added.count("\n") + 1
+            for hit in scan_text(added, path=d.get("new_path") or "?"):
+                # The precision layer decides whether a hit is a value at all: a `$CI_VARIABLE`
+                # expansion is shaped like an assignment and is not a credential.
+                added_lines = added.split("\n")
+                line = added_lines[hit["line"] - 1] if 0 < hit["line"] <= len(added_lines) else ""
+                verdict = judge(line)
+                if verdict["verdict"] != "accept":
+                    batch.setdefault("refused_by_precision", []).append(
+                        {"path": hit["path"], "line": hit["line"], "shape": hit.get("shape"),
+                         "reason": verdict["reason"]})
+                    continue
+                hit["sha"] = c["short_id"]
+                hit["committed"] = c["committed_date"]
+                hit["title"] = c["title"][:120]
+                hit["test_or_docs"] = bool(TESTY.search(hit["path"] or ""))
+                batch["hits"].append(hit)
+        time.sleep(pause)
+    batch["verdict"] = "scanned"
+    return batch
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--project", action="append", required=True)
+    ap.add_argument("--since", required=True, help="first day of the window, YYYY-MM-DD")
+    ap.add_argument("--max-commits", type=int, default=40)
+    ap.add_argument("--pause", type=float, default=0.2)
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--write", action="store_true")
+    args = ap.parse_args()
+
+    batches = [scan_project(p, args.since, args.max_commits, args.pause) for p in args.project]
+    doc = {"generator": "scripts/window_scan.py", "window_since": args.since,
+           "max_commits_per_project": args.max_commits, "batches": batches}
+    for b in batches:
+        print("%-34s commits=%-3d files=%-4d hits=%-3d refused=%-3d canary=%s%s" % (
+            b["project"], b["commits_read"], b["files_scanned"], len(b["hits"]),
+            len(b.get("refused_by_precision") or []),
+            b["canary_found"], " CAPPED" if b["commits_capped"] else ""))
+        for h in b["hits"][:8]:
+            print("   %-40s %-8s %-24s %s" % ((h["path"] or "?")[:40], h["sha"],
+                                              h.get("shape"), "test/docs" if h["test_or_docs"] else "code"))
+    if args.write and args.out:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            json.dump(doc, handle, indent=1)
+            handle.write("\n")
+        print("wrote", args.out)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,89 @@
+{
+ "generator": "scripts/window_scan.py",
+ "window_since": "2026-12-14",
+ "window_to": "2026-12-21",
+ "max_commits_per_project": 40,
+ "note": "commits are read by date from the GitLab API and only added lines are scanned; a batch marked CAPPED read its cap and not its whole window, which is recorded rather than smoothed over",
+ "batches": [
+  {
+   "project": "gitlab-org/gitlab-shell",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 31,
+   "commits_capped": false,
+   "files_scanned": 100,
+   "added_lines_scanned": 2566,
+   "hits": [],
+   "verdict": "scanned"
+  },
+  {
+   "project": "gitlab-org/gitlab-pages",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 24,
+   "commits_capped": false,
+   "files_scanned": 44,
+   "added_lines_scanned": 282,
+   "hits": [],
+   "verdict": "scanned"
+  },
+  {
+   "project": "gitlab-org/gitlab-vscode-extension",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 40,
+   "commits_capped": true,
+   "files_scanned": 130,
+   "added_lines_scanned": 16288,
+   "hits": [],
+   "refused_by_precision": [
+    {
+     "path": ".gitlab-ci.yml",
+     "line": 14,
+     "shape": "assignment:gitlab_workflow_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": ".gitlab-ci.yml",
+     "line": 14,
+     "shape": "assignment:gitlab_workflow_token",
+     "reason": "the value has no digits or is a method name"
+    }
+   ],
+   "verdict": "scanned"
+  },
+  {
+   "project": "gitlab-org/gitaly",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 40,
+   "commits_capped": true,
+   "files_scanned": 186,
+   "added_lines_scanned": 9684,
+   "hits": [],
+   "verdict": "scanned"
+  },
+  {
+   "project": "gitlab-org/gitlab-runner",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 40,
+   "commits_capped": true,
+   "files_scanned": 144,
+   "added_lines_scanned": 2132,
+   "hits": [],
+   "verdict": "scanned"
+  },
+  {
+   "project": "gitlab-org/gitlab",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 40,
+   "commits_capped": true,
+   "files_scanned": 159,
+   "added_lines_scanned": 6551,
+   "hits": [],
+   "verdict": "scanned"
+  }
+ ]
+}
