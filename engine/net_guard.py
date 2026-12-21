@@ -35,6 +35,8 @@ import ipaddress
 import json
 import os
 import socket
+import sys
+import types
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SCOPE_ENV = "ARSENAL_SCOPE_HOSTS"
@@ -231,11 +233,60 @@ def classify(host: Any, port: Optional[int] = None,
     return NOT_ALLOWED
 
 
+# Every connection the guard was asked about, in the order it was asked, allowed
+# and refused alike. A run reports its request count from here and compares it
+# with its own rows: a count the caller keeps about itself is the caller's claim,
+# and this is the thing that was actually let out.
+def _process_log() -> List[Dict[str, Any]]:
+    """The log belongs to the process, not to one module object.
+
+    A tool child imports the guard twice: the bootstrap does `import net_guard`
+    because the engine directory is on its path, and the tool does
+    `from engine import net_guard`. Those are two module objects with two sets of
+    globals, so a log stored in one of them reads empty in the other - and a count
+    taken from the empty one looks like a run that sent nothing. One holder in
+    sys.modules is what both instances share.
+    """
+    name = "_arsenal_net_guard_connections"
+    holder = sys.modules.get(name)
+    if holder is None:
+        holder = types.ModuleType(name)
+        holder.entries = []
+        sys.modules[name] = holder
+    return holder.entries
+
+
+_CONNECTIONS: List[Dict[str, Any]] = _process_log()
+
+
+def connections() -> List[Dict[str, Any]]:
+    """The connections the guard has judged, oldest first."""
+    return [dict(entry) for entry in _CONNECTIONS]
+
+
+def reset_connections() -> None:
+    """Forget the log. A run calls this once, before its first request."""
+    del _CONNECTIONS[:]
+
 def check(host: Any, port: Optional[int], entries: Sequence[str],
           allowlist: Sequence[str], claimed_host: Optional[str] = None,
           authorised: Optional[Any] = None) -> None:
-    """Raise OutOfScope unless this connection is one the run may make."""
+    """Judge one connection, log the verdict, and raise unless it is allowed."""
     name = normalise(host)
+    try:
+        _check(name, port, entries, allowlist, claimed_host, authorised)
+    except OutOfScope as exc:
+        _CONNECTIONS.append({"host": name, "port": port, "claimed_host": claimed_host,
+                             "verdict": "refused", "reason": str(exc)})
+        raise
+    _CONNECTIONS.append({"host": name, "port": port, "claimed_host": claimed_host,
+                         "verdict": "allowed", "reason": None})
+
+
+def _check(name: str, port: Optional[int], entries: Sequence[str],
+           allowlist: Sequence[str], claimed_host: Optional[str] = None,
+           authorised: Optional[Any] = None) -> None:
+    """Raise OutOfScope unless this connection is one the run may make."""
     if not entries:
         # No scope is not one refusal but three exits: a discovery source passes
         # and carries no program header, localhost passes only with an explicit
