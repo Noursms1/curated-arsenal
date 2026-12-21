@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Both program questions are filed, and the record carries the ticket numbers
+`PENDING` - `cases/snapchat-program-question.json`. The owner authorized creating one support-portal account, the account was created and activated with an email from his own inbox, and both approved questions are filed verbatim as tickets 699834 and 699835 under his name. The case file records the ticket numbers, the times in both the portal's clock and this session's, the filing identity, every form choice including the ones the approved wording did not cover, and the fact that nothing was attached because the approved text is the message.
+
+
 ### The call graph is Python-only, so the guard question gets a named reason instead of a sweep
 `PENDING` - `cases/discourse-callgraph-question.json`, `docs/HUNT-STATE.md`. The next question about discourse was whether a controller action can be reached without a guard, and the method says to ask the call graph rather than another token matcher. Reading the tool answers it first: its call layer is built from Python sources and carries no Ruby handling, so on a Ruby application there is nothing to read. The result is recorded as cannot_determine with that reason - a limit of the instrument, not a finding about discourse - together with the two routes that would answer it: a Ruby extractor feeding the same graph shape, or a per-controller read of the Rails guard chain.
 

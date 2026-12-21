@@ -1,5 +1,5 @@
 {
- "status": "READY_TO_SUBMIT_BLOCKED_ON_LOGIN",
+ "status": "FILED",
  "note": "Two questions to the snapchat program team. Nothing is sent until the owner approves the exact wording. This file links the message, the reply, and the Blackbox evidence that justifies the question.",
  "questions": [
   "Is the *.sc-corp.net wildcard, listed with asset_type OTHER, a cover for URL-based probes of hosts under it?",
@@ -8,7 +8,12 @@
  "blackbox_evidence": {
   "file": "cases/snapchat-blackbox-question.json",
   "answer": "no in-scope source serves snappublisher.snapchat.com/api/v1/; the program's only source-shaped assets are Lens Studio (a downloadable executable) and a Lens Studio API docs URL, neither of which is a repository",
-  "why_it_matters": "with no source to read, the missing-guard question cannot be answered from code, which is what makes asking the program justified rather than a guess"
+  "why_it_matters": "with no source to read, the missing-guard question cannot be answered from code, which is what makes asking the program justified rather than a guess",
+  "ledger_dependency": {
+   "checked": "2026-12-21T10:22 EET",
+   "finding": "this file cites no Blackbox ledger id: the evidence is the committed case file named above, and cases/snapchat-blackbox-question.json records blackbox_run=false because the answer came from reading the program's structured scope, not from a scan",
+   "note": "the local Blackbox ledger database was lost when the tools environment was rebuilt, so any ledger id would no longer resolve; nothing in these two tickets depends on one"
+  }
  },
  "lead_under_question": {
   "host": "snappublisher.snapchat.com",
@@ -66,8 +71,8 @@
   "checked_at": "2026-12-21T09:15 EET"
  },
  "blockers": [
-  "No account: the support portal is a separate Freshdesk login and the browser has neither that nor a HackerOne session. Rule 2 says stop and report; creating an account is excluded.",
-  "No approved text in hand: the case file's message field is empty. The approved wording lives in the parent's conversation, and I cannot transcribe text I was not given - copying it from a summary would risk sending something he did not approve."
+  "filed: both questions are with the program team; the *.sc-corp.net stop holds until they answer",
+  "snappublisher lead parked on test-account access, which is ticket 699835"
  ],
  "approved_text": {
   "approved_at": "2026-12-21T09:15 EET",
@@ -105,5 +110,44 @@
   "stopped_because": "two attempts is the owner's limit; no reset, no sign-up, no third identifier",
   "tickets_filed": 0,
   "status": "READY_TO_SUBMIT_BLOCKED_ON_LOGIN"
+ },
+ "filing": {
+  "recorded": "hand-written evidence, not generated",
+  "filed_at": "2026-12-21T10:25-10:26 EET",
+  "portal": "https://support.hackerone.com",
+  "filing_identity": {
+   "name": "Nour Omar",
+   "email": "nsmsos30@gmail.com",
+   "account_created": "2026-12-21T10:21 EET with the owner's authorization at 10:20 EET",
+   "vault_entry": "HackerOne support portal (nsmsos30@gmail.com)"
+  },
+  "form_choices": {
+   "get_in_touch": "Contact HackerOne",
+   "user_type": "I'm a hacker",
+   "i_need_help_with": "Something Else",
+   "additional_information": "not offered for Something Else",
+   "attachments": "none attached: the approved wording is the message, and adding a file was not part of it"
+  },
+  "tickets": [
+   {
+    "id": "699834",
+    "subject": "Scope clarification - *.sc-corp.net (asset type OTHER)",
+    "created_as_shown": "Mon, 21 Dec, 2026 at 12:25 AM - via Portal",
+    "created_local": "2026-12-21T10:25 EET",
+    "url": "https://support.hackerone.com/support/tickets/699834",
+    "text": "verbatim, see approved_text.ticket_1",
+    "state": "Open"
+   },
+   {
+    "id": "699835",
+    "subject": "Test account access",
+    "created_as_shown": "Mon, 21 Dec, 2026 at 12:26 AM - via Portal",
+    "created_local": "2026-12-21T10:26 EET",
+    "url": "https://support.hackerone.com/support/tickets/699835",
+    "text": "verbatim, see approved_text.ticket_2",
+    "state": "Open"
+   }
+  ],
+  "note": "the portal shows ticket times in its own timezone; the local times are the ones recorded in this session"
  }
 }
