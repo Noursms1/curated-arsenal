@@ -13,9 +13,9 @@ from tests.artefact_fixtures import apk_bytes, manifest_axml
 
 
 def _stored(tmp_path, data, detected_type="apk_or_zip"):
-    store = artefacts.LocalArtefactStore(str(tmp_path))
+    store = artefacts.LocalStorageProvider(str(tmp_path))
     digest = hashlib.sha256(data).hexdigest()
-    store.put(digest, data)
+    store.put(artefacts.QUARANTINE, digest, data)
     return store, {
         "artefact_id": "art_fixture",
         "sha256": digest,
@@ -29,7 +29,7 @@ def test_a_well_formed_apk_yields_package_and_version(tmp_path):
     data = apk_bytes(package="com.example.app", version_name="1.2.3", version_code=42)
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "ok"
     assert result["package"] == "com.example.app"
@@ -48,7 +48,7 @@ def test_a_missing_manifest_is_cannot_determine(tmp_path):
     data = buffer.getvalue()
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "cannot_determine"
     assert result["reason"] == "no_manifest_in_archive"
@@ -58,7 +58,7 @@ def test_a_manifest_that_is_not_compiled_xml_is_cannot_determine(tmp_path):
     data = apk_bytes(manifest=b"<manifest package='com.example.app'/>")
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "cannot_determine"
     assert result["reason"].startswith("manifest_not_parsed")
@@ -68,7 +68,7 @@ def test_a_file_that_is_not_a_zip_is_cannot_determine(tmp_path):
     data = b"PK\x03\x04" + b"not a zip at all" * 10
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "cannot_determine"
     assert result["reason"] == "not_a_zip_archive"
@@ -77,9 +77,9 @@ def test_a_file_that_is_not_a_zip_is_cannot_determine(tmp_path):
 def test_a_stored_copy_that_is_not_the_received_artefact_is_named_as_that(tmp_path):
     data = apk_bytes()
     store, record = _stored(tmp_path, data)
-    store.put(record["sha256"], data + b"appended")
+    store.put(artefacts.QUARANTINE, record["sha256"], data + b"appended")
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "cannot_determine"
     assert result["reason"] == "stored_copy_hash_mismatch"
@@ -89,7 +89,7 @@ def test_an_artefact_over_the_identity_budget_is_not_read(tmp_path):
     data = apk_bytes()
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store, max_bytes=len(data) - 1)
+    result = identity.extract(record, provider=store, max_bytes=len(data) - 1)
 
     assert result["state"] == "cannot_determine"
     assert result["reason"] == "artefact_over_identity_budget"
@@ -99,7 +99,7 @@ def test_a_file_type_with_no_identity_fields_is_not_applicable(tmp_path):
     data = b"%PDF-1.4 fake body"
     store, record = _stored(tmp_path, data, detected_type="pdf")
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "not_applicable"
     assert result["reason"] == "no_identity_fields_for_this_type"
@@ -109,7 +109,7 @@ def test_a_v2_signing_block_is_named_and_its_certificate_is_not_claimed(tmp_path
     data = apk_bytes(signing_block=True)
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["state"] == "ok"
     assert result["signing"]["scheme"] == "v2_or_later"
@@ -121,7 +121,7 @@ def test_an_unsigned_apk_says_so_rather_than_guessing(tmp_path):
     data = apk_bytes()
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["signing"]["scheme"] == "none"
     assert result["signing"]["certificate_sha256"] is None
@@ -160,7 +160,7 @@ def test_a_v1_signature_yields_the_certificate_fingerprint(tmp_path):
     data = apk_bytes(extra_files={"META-INF/CERT.RSA": signature})
     store, record = _stored(tmp_path, data)
 
-    result = identity.extract(record, store=store)
+    result = identity.extract(record, provider=store)
 
     assert result["signing"]["scheme"] == "v1"
     assert result["signing"]["certificate_sha256"] == expected
