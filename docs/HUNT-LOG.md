@@ -68,7 +68,7 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 02:08 21 Dec | www.unrealengine.com, www.artstation.com | preflight only | **cannot_determine** - HTTP 403 to a plain GET | not tested further |
 
 | 02:31 21 Dec | next.airbnb.com | reflected input, stored input, injection, open redirect | reflected: clean on the bare host; injection: clean on a manufactured `?q=` | stored input: no form found, 0 requests; open redirect: no redirect-style parameter |
-| 02:33 21 Dec | one.airbnb.com, www.airbnb.com | reflected input | clean on both | nothing further asked yet; the rest of the question set is the next pass |
+| 02:34 21 Dec | one.airbnb.com, www.airbnb.com | reflected input, injection on a manufactured `?q=`, stored input on one.airbnb.com | clean on all four | open redirect not asked on these two yet; the stored-input run takes about 65 seconds here, so it is run on its own, not in a batch |
 | 02:31 21 Dec | open.airbnb.com, support-api.airbnb.com | preflight only | **cannot_determine** - connection error, no answer at all | not tested; `assets.airbnb.com` answers 403 to a plain GET |
 
 ## Other targets visited
