@@ -263,5 +263,23 @@
    }
   ],
   "note": "the portal shows ticket times in its own timezone; the local times are the ones recorded in this session"
+ },
+ "reply_2": {
+  "received_at": "2026-12-21T14:39:15 EET",
+  "from_address": "support@hackerone.com",
+  "from_name": "H1 Support",
+  "ticket_id": "699835",
+  "subject": "Re: Test account access - [#699835]",
+  "message_id": "1a2989d0446503a5",
+  "text": "Hi nsmso,   Thanks for asking before creating anything.   The Snapchat policy asks for test accounts, but it doesn't say where to request one, and it doesn't describe a registration or approval process. It also doesn't say whether the program provides accounts or whether you should create your own. So there is no route or approval step for us to point you to.   What the policy does say is that you should test with test accounts, and that if you can't reproduce an issue with one, you may use an account you're expressly authorized to use. You may never use or interact with a real account belonging to someone else without the owner's written consent.   We can't forward questions to the program team or get written confirmation for you. Please stick to those rules, and if you're unsure whether an account is acceptable, don't use it.   Best, HackerOne Support   \n                           \n                            On\n                            Mon, 21 Dec at 12:26 AM\n                            ,  Nour Omar <nsmsos30@gmail.com>  wrote:\n                           \n                           \n                             Hello, \n   \n The program policy asks researchers to use test accounts rather than real user accounts. Could you tell me how to obtain one? \n   \n 1. Where can a test account be requested? \n 2. Is there a registration or approval process I should follow? \n 3. Does the program provide test accounts for researchers, or should one be created through the normal sign-up flow? \n   \n I have not created any accounts and will not until you confirm the correct route. \n   \n Thank you.\n",
+  "verbatim": true,
+  "outcome": "answered: there is no route. The policy asks for test accounts but names no place to request one and no approval process, and the team will not get a ruling from the program",
+  "what_it_settles": [
+   "no test-account route exists to point at: not a request form, not an approval step, not a statement that the program provides accounts",
+   "the policy's own fallback is quoted: test with a test account, and if the issue cannot be reproduced with one, an account the researcher is expressly authorised to use",
+   "never use or interact with a real account belonging to someone else without the owner's written consent"
+  ],
+  "what_it_does_not_settle": "whether an account the owner creates himself would be acceptable for the snapchat program. The answer says to stick to the rules and not to use an account whose acceptability is unclear, so that is the owner's decision and not a reading of this message",
+  "effect_on_the_lead": "the snappublisher lead stays parked. The authenticated arm needs an account, and the answer supplies no route to one; creating one is a decision for the owner, not a step this session can take on its own"
  }
 }

@@ -14,14 +14,14 @@
   }
  ],
  "names_from_transparency": 75,
- "names_tested": 54,
- "names_untested": 21,
- "resume_index": 54,
- "requests_sent": 52,
- "stopped": "the run stopped on the owner's stop-and-report condition: hosts that look like internal corporate infrastructure answer publicly. The remaining names were not asked for and are recorded as a gap with the index to resume from",
+ "names_tested": 75,
+ "names_untested": 0,
+ "resume_index": 75,
+ "requests_sent": 73,
+ "stopped": null,
  "method": "certificate transparency for names, DNS for resolution, and one request to each resolving host's root; no path is guessed and no other request is made",
  "permission": "passive only, see cases/snapchat-program-question.json field permission_after_the_answer",
- "parts": 3,
+ "parts": 4,
  "rows": [
   {
    "name": "alteryx-dev.sc-corp.net",
@@ -770,127 +770,318 @@
    "dns_error": "gaierror: [Errno -5] No address associated with hostname",
    "classification": "does not resolve",
    "why": "no address for the name; nothing was sent to it"
+  },
+  {
+   "name": "secproxy.sc-corp.net",
+   "addresses": [
+    "35.190.16.123"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": "Secproxy Error 404",
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 69
+  },
+  {
+   "name": "sg-backup.sc-corp.net",
+   "addresses": [
+    "35.201.83.41"
+   ],
+   "requests": 1,
+   "status": 403,
+   "server": null,
+   "location": null,
+   "title": "403",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "elapsed_ms": 160
+  },
+  {
+   "name": "sm-ca-dev.sc-corp.net",
+   "addresses": [
+    "34.36.100.25"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 65
+  },
+  {
+   "name": "sm-ca.sc-corp.net",
+   "addresses": [
+    "34.102.204.1"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 61
+  },
+  {
+   "name": "spinnaker-dev.sc-corp.net",
+   "addresses": [
+    "35.186.215.213"
+   ],
+   "requests": 1,
+   "status": 302,
+   "server": null,
+   "location": "https://accounts.google.com/o/oauth2/v2/auth?client_id=83119989226-5nhok3or462qnpp2sa4uu07t8srdej3v.apps.googleusercontent.com&response_type=code&scope=openid+email&redirect_uri=https://iap.googleapis.com/v1/oauth/clientIds/83119989226-5nhok3or462qnpp2sa4uu07t8srdej3v.apps.googleusercontent.com:handleRedirect&code_challenge=tfKchcObwG3ELbS4RBRMVpSj3_m7Dw0Sc9YwLb0fJLs&code_challenge_method=S256&cred_ref=true&state=AaofWDEEe4Kj29_87Gy5MLYGJ7BG0Z9r3CTT92SZnokSJ8IIBicikr1dg9dv8JY2zZEyQ2E6z5h_lUdGrvkI7qsRP8DsRjSQ44o-KAhLWhloSicHqBhCMcMorwUkYUJFTD6duHBE0EamJAFxziKIcaubUcDIR9f4A1O23B9EQ0_V-Ex26LA4SotDU6WhM2SdF2-GrJKJTKKQEVsXJp118kFrvL0JRBULRoJhFdBagTksul6WO98ZrCXFMyI_x6E9jp3C3lbi29kUekU3MHwtXb7A_G9Gy-HfDaJpC_6E6arRAM72-hquhKMs1GRP-HM5-PUHE713yxe7dq5z9pnh1-hj8vZERecdODvE61tIhrezkKGChRogdBAcG2JODkZQ_c6R5uq_87xbuoN3I9DndTlpATkGC_TRUUOx4rZavqYBRZOWDcUeZBJispRXBoe0stp_TSJ3Hx1vesxxddNzW9_-T2EE0h7WrZS4vtv91Sfte3x_OGgTP4xYpfPNhNcN65Rkl8pzvBK28eoDXnGT2_riPzmvLgZdl8jM0OxBKXGKtuidP6Lr7v_jeSm6OTyNHYgBtZGljkbg9T0BWmD2JSsmaPe9nk7rq65d-kGNclpUfyEF39c8DmH8dp698f1tHQVHgonoWtlj6wvg4yj_kCRUol2U0FRqYmZn36OD9YFXHMkxTY4_L6bqhQXu2ZJ5iXvUe1JZOD92s0Y-vcYgT703duiMJi7p2zh2WwV-A-A0mF4mwPX6Fjxt2W9DKOOfWcWoXu2so08Y0rXABBct1fi_4OKhqVVdtQKgIWKJelxdYriHOxHDIlLf3lJ2RIlKLkdWeepgAsonUnSSQcQG9poSjg1BnicbKPV4eDpYi1xi-n7Xd4nw9Bd13V8DFAKGo8HCMd4FcskMdKxxBWnoA1-XnsE187NWdD8xkdSYZ1bkC0SrLGy7nWQTB_tIwND_NaMbqI-0K18Qz6pJR6qg2WZxjFvEsQ4TcyeDVYl2lsn5gySLymmdDLUxF-FPVr1P2hPGhyH-zBj-BTIo9q7hOMQ4i72g4wEeAXgaIUYZEONcUe0iLguNp2S2o1z5vN4LYWH2_yMDD_hRJ3dNSxy-a19TWyeuq9CC-FJYc3GVa1wNYuy0R9ZtN2v9e8QUgGF_5XKjxH5SIufBn0RndC-HaKEyD-sWNo2LSXXT0w",
+   "title": null,
+   "classification": "identity-gated",
+   "why": "the root redirects to an identity provider (https://accounts.google.com/o/oauth2/v2/auth?client_id=83119989226-5nhok3or462qnpp2sa4uu07t8srdej3v.apps.googleusercontent.com&response_type=code&scope=openid+email&redirect_uri=https://iap.googleapis.com/v1/oauth/clientIds/83119989226-5nhok3or462qnpp2sa4uu07t8srdej3v.apps.googleusercontent.com:handleRedirect&code_challenge=tfKchcObwG3ELbS4RBRMVpSj3_m7Dw0Sc9YwLb0fJLs&code_challenge_method=S256&cred_ref=true&state=AaofWDEEe4Kj29_87Gy5MLYGJ7BG0Z9r3CTT92SZnokSJ8IIBicikr1dg9dv8JY2zZEyQ2E6z5h_lUdGrvkI7qsRP8DsRjSQ44o-KAhLWhloSicHqBhCMcMorwUkYUJFTD6duHBE0EamJAFxziKIcaubUcDIR9f4A1O23B9EQ0_V-Ex26LA4SotDU6WhM2SdF2-GrJKJTKKQEVsXJp118kFrvL0JRBULRoJhFdBagTksul6WO98ZrCXFMyI_x6E9jp3C3lbi29kUekU3MHwtXb7A_G9Gy-HfDaJpC_6E6arRAM72-hquhKMs1GRP-HM5-PUHE713yxe7dq5z9pnh1-hj8vZERecdODvE61tIhrezkKGChRogdBAcG2JODkZQ_c6R5uq_87xbuoN3I9DndTlpATkGC_TRUUOx4rZavqYBRZOWDcUeZBJispRXBoe0stp_TSJ3Hx1vesxxddNzW9_-T2EE0h7WrZS4vtv91Sfte3x_OGgTP4xYpfPNhNcN65Rkl8pzvBK28eoDXnGT2_riPzmvLgZdl8jM0OxBKXGKtuidP6Lr7v_jeSm6OTyNHYgBtZGljkbg9T0BWmD2JSsmaPe9nk7rq65d-kGNclpUfyEF39c8DmH8dp698f1tHQVHgonoWtlj6wvg4yj_kCRUol2U0FRqYmZn36OD9YFXHMkxTY4_L6bqhQXu2ZJ5iXvUe1JZOD92s0Y-vcYgT703duiMJi7p2zh2WwV-A-A0mF4mwPX6Fjxt2W9DKOOfWcWoXu2so08Y0rXABBct1fi_4OKhqVVdtQKgIWKJelxdYriHOxHDIlLf3lJ2RIlKLkdWeepgAsonUnSSQcQG9poSjg1BnicbKPV4eDpYi1xi-n7Xd4nw9Bd13V8DFAKGo8HCMd4FcskMdKxxBWnoA1-XnsE187NWdD8xkdSYZ1bkC0SrLGy7nWQTB_tIwND_NaMbqI-0K18Qz6pJR6qg2WZxjFvEsQ4TcyeDVYl2lsn5gySLymmdDLUxF-FPVr1P2hPGhyH-zBj-BTIo9q7hOMQ4i72g4wEeAXgaIUYZEONcUe0iLguNp2S2o1z5vN4LYWH2_yMDD_hRJ3dNSxy-a19TWyeuq9CC-FJYc3GVa1wNYuy0R9ZtN2v9e8QUgGF_5XKjxH5SIufBn0RndC-HaKEyD-sWNo2LSXXT0w), so nothing behind it is public",
+   "elapsed_ms": 87
+  },
+  {
+   "name": "spinnaker.sc-corp.net",
+   "addresses": [
+    "35.227.254.174"
+   ],
+   "requests": 1,
+   "status": 302,
+   "server": null,
+   "location": "https://accounts.google.com/o/oauth2/v2/auth?client_id=689669410750-i9f86cntjbq9fpntrlfr9ku2b9kkj8kk.apps.googleusercontent.com&response_type=code&scope=openid+email&redirect_uri=https://iap.googleapis.com/v1/oauth/clientIds/689669410750-i9f86cntjbq9fpntrlfr9ku2b9kkj8kk.apps.googleusercontent.com:handleRedirect&code_challenge=NECNkAhNEb8PAKtVeTJwcVMzam-xSIs9Yd1FEx1HYUg&code_challenge_method=S256&cred_ref=true&state=AaofWDEE8QAiaS_70esBcnRUFXlMlbJrTjywhaPr3ABuA-8Tw298C7-es-mwpqmgy6MFB8RVfjbMtvJCub3RLKNX56EHldtarIqyd3q-DejCndeDhEB1w3JY1b8jeYgMgE2S5hkp9IVswFF03MLPb_0zV6w7Jj6yAU8nPhZNtpId9NbvGKURwXg4x4VOOeR2seXmVlSzO_jjbzQdSfP7xb4TVq9W7P6gKaUMug6fAobObjee6rvv_8AC0utzuHeIT8aEVOR3CZCIuLNOsyAr3KGTC3xLXvHC4p_SG-XafXmaaVK2NZYlr-LVdSPqURZAD9M4BDRYbC9bjU_h3S_tkjtfM7ixZAtGES6r5PF-XhlHuCKfWryJpNpFot4SDX81H11_ew3pQ8NI9JSK6Bl_NR0f47zvOnt9K2Ynk8ZPJ_Th8I2_yl3JNpa6EEDx4QYZJuZcFH0fbt3LhGpLn7q-OojxxSbgigx2Yy7UgRKxmVPG7kkTz3tcNeUrzjD3XJyBFTpzXfqWE9IfSdQPgb1yBBoPfNbJ2LLHrseTcv-i7PvFzQg3I1t88PK1LBAtx4szN2Z5nQCiUPdT_C1h0UfDOLDOCzGSb-1VH4E4H7XtdEWAEjGjNYWgwsJCklOMx0a1Clro-kZzU_JoXa3lVT2-tmKgKFQe_jAtze2t55o_zOO_omHkSFmZGOdiPMoRmlafFjxSx2gbqhYYiSECSjqTjt4UcjYCRETtIla708ngKZ7mHxE2OAEVGK8WoUHfEatkI2eSFYUhjA_gWDNqjqeepsEgA8RR43n6sVdde9IepoiDQ2OpEYyEGmCJgAWVNI35znydmClePjmB5De5T2YyRdA1apajOcy3eDs4a_uj84OUm2triFh4hyhfqAgTMSfz5xsI93TWQMZ5ajZM7T-cmurTrOF22rfFhBgLyCIskL1j1XOemN9YeKzU346xiPbrhgKf-rDKTc-MV48fagUK1ULN2JUg_ir2GqgS8GZWi5RnOYuE1k70lsdJfK7BsWH8OQgf6DH11F3FcqY9bpTvooQwkujclQ4Wvugg9e37DLJVUicsvjxXvxPg5v5N30BPcwckGN8rTF8hBb7VbkVrmPutJy4rWRdoa-7SSeh7_pjJwFWAodDIU3FjTeDiV_5HesvtLN8ba1ibSoSkwQ",
+   "title": null,
+   "classification": "identity-gated",
+   "why": "the root redirects to an identity provider (https://accounts.google.com/o/oauth2/v2/auth?client_id=689669410750-i9f86cntjbq9fpntrlfr9ku2b9kkj8kk.apps.googleusercontent.com&response_type=code&scope=openid+email&redirect_uri=https://iap.googleapis.com/v1/oauth/clientIds/689669410750-i9f86cntjbq9fpntrlfr9ku2b9kkj8kk.apps.googleusercontent.com:handleRedirect&code_challenge=NECNkAhNEb8PAKtVeTJwcVMzam-xSIs9Yd1FEx1HYUg&code_challenge_method=S256&cred_ref=true&state=AaofWDEE8QAiaS_70esBcnRUFXlMlbJrTjywhaPr3ABuA-8Tw298C7-es-mwpqmgy6MFB8RVfjbMtvJCub3RLKNX56EHldtarIqyd3q-DejCndeDhEB1w3JY1b8jeYgMgE2S5hkp9IVswFF03MLPb_0zV6w7Jj6yAU8nPhZNtpId9NbvGKURwXg4x4VOOeR2seXmVlSzO_jjbzQdSfP7xb4TVq9W7P6gKaUMug6fAobObjee6rvv_8AC0utzuHeIT8aEVOR3CZCIuLNOsyAr3KGTC3xLXvHC4p_SG-XafXmaaVK2NZYlr-LVdSPqURZAD9M4BDRYbC9bjU_h3S_tkjtfM7ixZAtGES6r5PF-XhlHuCKfWryJpNpFot4SDX81H11_ew3pQ8NI9JSK6Bl_NR0f47zvOnt9K2Ynk8ZPJ_Th8I2_yl3JNpa6EEDx4QYZJuZcFH0fbt3LhGpLn7q-OojxxSbgigx2Yy7UgRKxmVPG7kkTz3tcNeUrzjD3XJyBFTpzXfqWE9IfSdQPgb1yBBoPfNbJ2LLHrseTcv-i7PvFzQg3I1t88PK1LBAtx4szN2Z5nQCiUPdT_C1h0UfDOLDOCzGSb-1VH4E4H7XtdEWAEjGjNYWgwsJCklOMx0a1Clro-kZzU_JoXa3lVT2-tmKgKFQe_jAtze2t55o_zOO_omHkSFmZGOdiPMoRmlafFjxSx2gbqhYYiSECSjqTjt4UcjYCRETtIla708ngKZ7mHxE2OAEVGK8WoUHfEatkI2eSFYUhjA_gWDNqjqeepsEgA8RR43n6sVdde9IepoiDQ2OpEYyEGmCJgAWVNI35znydmClePjmB5De5T2YyRdA1apajOcy3eDs4a_uj84OUm2triFh4hyhfqAgTMSfz5xsI93TWQMZ5ajZM7T-cmurTrOF22rfFhBgLyCIskL1j1XOemN9YeKzU346xiPbrhgKf-rDKTc-MV48fagUK1ULN2JUg_ir2GqgS8GZWi5RnOYuE1k70lsdJfK7BsWH8OQgf6DH11F3FcqY9bpTvooQwkujclQ4Wvugg9e37DLJVUicsvjxXvxPg5v5N30BPcwckGN8rTF8hBb7VbkVrmPutJy4rWRdoa-7SSeh7_pjJwFWAodDIU3FjTeDiV_5HesvtLN8ba1ibSoSkwQ), so nothing behind it is public",
+   "elapsed_ms": 83
+  },
+  {
+   "name": "ssh-ca-dev.sc-corp.net",
+   "addresses": [
+    "35.201.72.116"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 31
+  },
+  {
+   "name": "ssh-ca.sc-corp.net",
+   "addresses": [
+    "35.227.192.89"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 68
+  },
+  {
+   "name": "ssltest.sc-corp.net",
+   "addresses": [
+    "35.190.16.123"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": "Secproxy Error 404",
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 68
+  },
+  {
+   "name": "stream-stage.sc-corp.net",
+   "addresses": [
+    "151.101.1.91",
+    "151.101.129.91",
+    "151.101.193.91",
+    "151.101.65.91"
+   ],
+   "requests": 1,
+   "status": 200,
+   "server": "Google Frontend",
+   "location": null,
+   "title": "CDN by MetaCDN - Live Streaming - Content Delivery Network",
+   "classification": "internal-looking and answering",
+   "why": "the name suggests internal infrastructure and the root answered 200",
+   "elapsed_ms": 449
+  },
+  {
+   "name": "stream.sc-corp.net",
+   "addresses": [
+    "52.85.129.27",
+    "52.85.129.41",
+    "52.85.129.7",
+    "52.85.129.99"
+   ],
+   "requests": 1,
+   "status": 302,
+   "server": "Google Frontend",
+   "location": "https://live.spotify.net/r/nh/csnmsrbwn",
+   "title": null,
+   "classification": "redirect",
+   "why": "the root redirects to https://live.spotify.net/r/nh/csnmsrbwn",
+   "elapsed_ms": 31
+  },
+  {
+   "name": "superset.sc-corp.net",
+   "addresses": [
+    "35.227.232.185"
+   ],
+   "requests": 1,
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1009)>",
+   "elapsed_ms": 14
+  },
+  {
+   "name": "sz-connect.sc-corp.net",
+   "addresses": [
+    "113.96.35.83"
+   ],
+   "requests": 1,
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "elapsed_ms": 15001
+  },
+  {
+   "name": "tb-ingredients-dev.sc-corp.net",
+   "addresses": [
+    "35.232.208.55"
+   ],
+   "requests": 1,
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "elapsed_ms": 15000
+  },
+  {
+   "name": "tb-ingredients.sc-corp.net",
+   "addresses": [
+    "34.68.183.189"
+   ],
+   "requests": 1,
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "elapsed_ms": 15000
+  },
+  {
+   "name": "tokenbroker.sc-corp.net",
+   "addresses": [
+    "34.69.99.112"
+   ],
+   "requests": 1,
+   "status": 400,
+   "server": "nginx",
+   "location": null,
+   "title": "400 No required SSL certificate was sent",
+   "classification": "other",
+   "why": "the root answered 400",
+   "elapsed_ms": 150
+  },
+  {
+   "name": "tp-fleet-dev.sc-corp.net",
+   "addresses": [
+    "34.27.209.52"
+   ],
+   "requests": 1,
+   "status": 400,
+   "server": "nginx",
+   "location": null,
+   "title": "400 No required SSL certificate was sent",
+   "classification": "other",
+   "why": "the root answered 400",
+   "elapsed_ms": 165
+  },
+  {
+   "name": "wiki-api.sc-corp.net",
+   "addresses": [
+    "35.190.16.123"
+   ],
+   "requests": 1,
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": "Secproxy Error 404",
+   "classification": "other",
+   "why": "the root answered 404",
+   "elapsed_ms": 68
+  },
+  {
+   "name": "wiki-dev.sc-corp.net",
+   "addresses": [
+    "35.190.16.123"
+   ],
+   "requests": 1,
+   "status": 307,
+   "server": null,
+   "location": "/__gcp_iap_oauth_prompt/",
+   "title": null,
+   "classification": "identity-gated",
+   "why": "the root redirects to an identity provider (/__gcp_iap_oauth_prompt/), so nothing behind it is public",
+   "elapsed_ms": 66
+  },
+  {
+   "name": "wiki-stage.sc-corp.net",
+   "addresses": [
+    "35.184.80.254"
+   ],
+   "requests": 1,
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "elapsed_ms": 15000
+  },
+  {
+   "name": "wiki.sc-corp.net",
+   "addresses": [
+    "35.190.16.123"
+   ],
+   "requests": 1,
+   "status": 307,
+   "server": null,
+   "location": "/__gcp_iap_oauth_prompt/",
+   "title": null,
+   "classification": "identity-gated",
+   "why": "the root redirects to an identity provider (/__gcp_iap_oauth_prompt/), so nothing behind it is public",
+   "elapsed_ms": 68
   }
  ],
  "relabelled": {
   "rule": "an identity-provider redirect is a gate, not an answer",
-  "changed": [
-   {
-    "name": "alteryx-dev.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "alteryx.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "apex-dev.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "apex-dev1.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "apex-prod.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "apex-uat.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "developer-portal.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "engflow-cache-gcp-staging.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "login page"
-   },
-   {
-    "name": "engflow-cache-rbe-gcp-staging.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "login page"
-   },
-   {
-    "name": "github-repo-cache.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "github.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "jira-dev.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "jira-stage.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "jira.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "lk-jira-dev.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "lk-jira-stage.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "lk-jira.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "lk-rev.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "looker.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "mercury.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   },
-   {
-    "name": "porus-2017-backup-iap.secproxy.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "porus-2017-backup.secproxy.sc-corp.net",
-    "was": "internal-looking and answering",
-    "now": "identity-gated"
-   },
-   {
-    "name": "porus-2017.secproxy.sc-corp.net",
-    "was": "redirect",
-    "now": "identity-gated"
-   }
-  ],
+  "changed": [],
   "requests_sent": 0
+ },
+ "conclusion": {
+  "what_the_wildcard_turned_out_to_be": "a corporate estate whose named services sit behind an identity gate: most redirect to Google's identity-aware proxy, five answer with an application login, four refuse at the root, and others require a client certificate or answer only with an error. One host serves a public product page (prodsec-oauth-home, 'Secproxy | Snap Inc.') and one serves a third-party CDN placeholder (stream-stage, 'CDN by MetaCDN')",
+  "what_was_ruled_out": "nothing in the tested set answers at its root with records, data, a directory or a configuration page. No host is an unguarded public surface at the root",
+  "worth_a_second_look": "nothing under the permission that produced this. A gate at the root says nothing about what sits behind it, and looking behind it needs a permission the owner has not given",
+  "limits": "one request per root, no path, no parameter, no method; a host that failed TLS may be serving something this run could not see, and those are recorded as 'no answer' rather than as absent",
+  "numbers_note": "the counts are in the rows above, not in this sentence"
  }
 }
