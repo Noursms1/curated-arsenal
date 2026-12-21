@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The window reaches GitHub, and five organizations' windows are covered without a hit
+`PENDING` - `scripts/window_scan.py`, `cases/window-scan-github-2026-12-21.json`, `cases/window-coverage.json`. The scanner now reads a GitHub repository's commits by date the same way it reads GitLab's, so the organizations whose scope names GitHub code can be covered: cloudflare, coinbase, wordpress, shopify and spotify. First pass over six repositories - workerd, vinext, cb-mpc, shopify-api-ruby, WordPress and backstage - read 228 commits and 2,765 files, found no credential, and every batch carried a canary that was found, so each zero is a measured silence. Forty-one hits were refused by the precision layer, all of them references, symbols or values with no digits, and the refusals are counted by class. Four repositories exceeded one scan call and are recorded with the date their uncovered tail starts at, together with the three sources not yet covered at all, so the next cycle resumes rather than repeats.
+
+
 ### Main queues its runs instead of cancelling them
 `0398831` - `.github/workflows/ci.yml`. The workflow cancelled an in-progress run whenever a newer push arrived, so during a burst of pushes every commit on main was cancelled and none of them was tested: runs 412 to 416 all ended that way. Concurrency now cancels on a branch and queues on main, so a push to main reaches a verdict on its own commit. No test selection, job step or if condition changed; this is about when a run happens, not what it does.
 

@@ -36,6 +36,7 @@ from engine.secrets import scan_text  # noqa: E402
 from engine.secret_precision import judge  # noqa: E402
 
 API = "https://gitlab.com/api/v4/projects/%s/repository/commits"
+GH_API = "https://api.github.com/repos/%s"
 UA = {"User-Agent": "curated-arsenal-window-scan"}
 TESTY = re.compile(r"(_test\.go$|/testdata/|/tests?/|_test\.|_spec\.|\.md$|/docs?/|\.example$)")
 CANARY_VALUE = "AKIA" + "CANARYWINDOW1234"
@@ -66,6 +67,87 @@ def commit_diff(project, sha):
     path = urllib.parse.quote(project, safe="")
     url = "%s/%s/diff" % (API % path, sha)
     return _get(url)
+
+
+def gh_commits_since(repo, since, token, per_page=100, max_pages=5):
+    """The same window, for a GitHub repository: commits by date, page by page."""
+    out = []
+    headers = dict(UA)
+    headers["Accept"] = "application/vnd.github+json"
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    for page in range(1, max_pages + 1):
+        url = "%s/commits?since=%sT00:00:00Z&per_page=%d&page=%d" % (GH_API % repo, since, per_page, page)
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as handle:
+            batch = json.load(handle)
+        out.extend(batch)
+        if len(batch) < per_page:
+            return out, False
+        time.sleep(0.2)
+    return out, True
+
+
+def gh_commit_files(repo, sha, token):
+    headers = dict(UA)
+    headers["Accept"] = "application/vnd.github+json"
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    url = "%s/commits/%s" % (GH_API % repo, sha)
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as handle:
+        return json.load(handle).get("files") or []
+
+
+def scan_github(repo, since, max_commits, pause, token, max_pages=5):
+    batch = {"project": repo, "host": "github", "since": since, "canary_found": canary_ok(),
+             "commits_read": 0, "commits_capped": False, "files_scanned": 0,
+             "added_lines_scanned": 0, "hits": [], "refused_by_class": {}}
+    if not batch["canary_found"]:
+        batch["verdict"] = "INVALID: the canary was not found, so a clean result would mean nothing"
+        return batch
+    commits, pages_exhausted = gh_commits_since(repo, since, token, max_pages=max_pages)
+    batch["commits_available"] = len(commits)
+    batch["pages_exhausted"] = pages_exhausted
+    if len(commits) > max_commits:
+        batch["commits_capped"] = True
+        batch["uncovered_tail_from"] = commits[max_commits - 1]["commit"]["committer"]["date"]
+        commits = commits[:max_commits]
+    for c in commits:
+        batch["commits_read"] += 1
+        sha = c["sha"]
+        try:
+            files = gh_commit_files(repo, sha, token)
+        except Exception as exc:
+            batch.setdefault("diff_errors", []).append({"sha": sha[:10], "error": str(exc)[:120]})
+            continue
+        for f in files:
+            patch = f.get("patch") or ""
+            added = "\n".join(line[1:] for line in patch.split("\n")
+                              if line.startswith("+") and not line.startswith("+++"))
+            if not added.strip():
+                continue
+            batch["files_scanned"] += 1
+            batch["added_lines_scanned"] += added.count("\n") + 1
+            for hit in scan_text(added, path=f.get("filename") or "?"):
+                added_lines = added.split("\n")
+                line = added_lines[hit["line"] - 1] if 0 < hit["line"] <= len(added_lines) else ""
+                verdict = judge(line)
+                if verdict["verdict"] != "accept":
+                    cls = ("ci_variable_expansion" if re.search(r"[:=]\s*\$", line) else "other")
+                    batch["refused_by_class"][cls] = batch["refused_by_class"].get(cls, 0) + 1
+                    batch.setdefault("refused_by_precision", []).append(
+                        {"path": hit["path"], "line": hit["line"], "shape": hit.get("shape"),
+                         "reason": verdict["reason"]})
+                    continue
+                hit["sha"] = sha[:10]
+                hit["committed"] = c["commit"]["committer"]["date"]
+                hit["title"] = (c["commit"]["message"] or "").split("\n")[0][:120]
+                hit["test_or_docs"] = bool(TESTY.search(hit["path"] or ""))
+                batch["hits"].append(hit)
+        time.sleep(pause)
+    batch["verdict"] = "scanned"
+    return batch
 
 
 def canary_ok():
@@ -130,7 +212,9 @@ def scan_project(project, since, max_commits, pause, max_pages=10):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--project", action="append", required=True)
+    ap.add_argument("--project", action="append", default=[], help="GitLab project path")
+    ap.add_argument("--repo", action="append", default=[], help="GitHub owner/name")
+    ap.add_argument("--token-file", default=None, help="file holding a GitHub token, never printed")
     ap.add_argument("--since", required=True, help="first day of the window, YYYY-MM-DD")
     ap.add_argument("--max-commits", type=int, default=40)
     ap.add_argument("--pause", type=float, default=0.2)
@@ -142,6 +226,10 @@ def main():
 
     batches = [scan_project(p, args.since, args.max_commits, args.pause, args.max_pages)
                for p in args.project]
+    if args.repo:
+        token = open(args.token_file).read().strip() if args.token_file else None
+        batches += [scan_github(r, args.since, args.max_commits, args.pause, token, args.max_pages)
+                    for r in args.repo]
     doc = {"generator": "scripts/window_scan.py", "window_since": args.since,
            "max_commits_per_project": args.max_commits, "batches": batches}
     for b in batches:

@@ -26,6 +26,30 @@
     "why": "the monorepo's window exceeds one scan call: paginating it timed out mid-run, so its commits below the 40th of 2026-12-14 onward are uncovered",
     "next_cycle": "resume the monorepo from the oldest commit read, with a saved cursor, before opening a new window"
    }
+  },
+  {
+   "since": "2026-12-14",
+   "to": "2026-12-21",
+   "host": "github",
+   "projects": [
+    "cloudflare/workerd",
+    "cloudflare/vinext",
+    "coinbase/cb-mpc",
+    "shopify/shopify-api-ruby",
+    "WordPress/WordPress",
+    "backstage/backstage"
+   ],
+   "capped": {
+    "cloudflare/workerd": "2026-12-15",
+    "cloudflare/vinext": "2026-12-18",
+    "WordPress/WordPress": "2026-12-17",
+    "backstage/backstage": "2026-12-19"
+   },
+   "not_yet_covered": [
+    "shopify org (github.com/shopify/*): needs org enumeration",
+    "spotify SDK repositories: names not resolved yet",
+    "WordPress/gutenberg"
+   ]
   }
  ],
  "next": "2026-12-21 onward; the next cycle starts at 2026-12-21T00:00Z and must not re-read the window above",

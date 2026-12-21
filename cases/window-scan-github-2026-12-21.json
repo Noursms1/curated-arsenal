@@ -1,0 +1,366 @@
+{
+ "generator": "scripts/window_scan.py",
+ "host": "github",
+ "window_since": "2026-12-14",
+ "window_to": "2026-12-21",
+ "note": "one batch per repository, the widest pass kept; a CAPPED batch records the date its uncovered tail starts at",
+ "batches": [
+  {
+   "project": "cloudflare/workerd",
+   "host": "github",
+   "since": "2026-12-15",
+   "canary_found": true,
+   "commits_read": 70,
+   "commits_capped": true,
+   "files_scanned": 883,
+   "added_lines_scanned": 53601,
+   "hits": [],
+   "refused_by_class": {
+    "other": 10,
+    "ci_variable_expansion": 1
+   },
+   "commits_available": 94,
+   "pages_exhausted": false,
+   "uncovered_tail_from": "2026-12-15T15:03:32Z",
+   "refused_by_precision": [
+    {
+     "path": "src/workerd/server/server/worker.rs",
+     "line": 122,
+     "shape": "assignment:persistent_self_tokens",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/cli/project.rs",
+     "line": 66,
+     "shape": "assignment:secrets",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/cli/wrangler-test.rs",
+     "line": 74,
+     "shape": "assignment:secret_name",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/tests/build-output/build-output-test.mjs",
+     "line": 22,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/tests/build-output/build-output-test.mjs",
+     "line": 46,
+     "shape": "assignment:api_key",
+     "reason": "the value is an interpolation"
+    },
+    {
+     "path": "src/workerd/server/tests/build-output/build-output-test.mjs",
+     "line": 59,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/tests/env-files/env-files-test.mjs",
+     "line": 50,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/tests/env-files/env-files-test.mjs",
+     "line": 56,
+     "shape": "assignment:secret",
+     "reason": "the match sits in a regex literal"
+    },
+    {
+     "path": "src/workerd/server/tests/env-files/env-files-test.mjs",
+     "line": 109,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "src/workerd/server/tests/env-files/env-files-test.mjs",
+     "line": 120,
+     "shape": "assignment:api_key",
+     "reason": "the value is a call, an expression or a symbol"
+    },
+    {
+     "path": "src/workerd/server/tests/env-files/env-files-test.mjs",
+     "line": 131,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    }
+   ],
+   "verdict": "scanned"
+  },
+  {
+   "project": "cloudflare/vinext",
+   "host": "github",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 60,
+   "commits_capped": true,
+   "files_scanned": 979,
+   "added_lines_scanned": 30463,
+   "hits": [],
+   "refused_by_class": {
+    "other": 3
+   },
+   "commits_available": 99,
+   "pages_exhausted": false,
+   "uncovered_tail_from": "2026-12-18T12:46:29Z",
+   "refused_by_precision": [
+    {
+     "path": "tests/fixtures/multi-stage-http-edge/http-stage-request.ts",
+     "line": 8,
+     "shape": "assignment:token",
+     "reason": "the value is a reference, not a literal"
+    },
+    {
+     "path": "tests/fixtures/multi-stage-http-edge/http-stage-response.ts",
+     "line": 18,
+     "shape": "assignment:token",
+     "reason": "the value is a reference, not a literal"
+    },
+    {
+     "path": "tests/multi-stage-http-harness.ts",
+     "line": 13,
+     "shape": "assignment:stage_token",
+     "reason": "the value has no digits or is a method name"
+    }
+   ],
+   "verdict": "scanned"
+  },
+  {
+   "project": "coinbase/cb-mpc",
+   "host": "github",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 1,
+   "commits_capped": false,
+   "files_scanned": 152,
+   "added_lines_scanned": 10908,
+   "hits": [],
+   "refused_by_class": {},
+   "commits_available": 1,
+   "pages_exhausted": false,
+   "verdict": "scanned"
+  },
+  {
+   "project": "shopify/shopify-api-ruby",
+   "host": "github",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 17,
+   "commits_capped": false,
+   "files_scanned": 238,
+   "added_lines_scanned": 3402,
+   "hits": [],
+   "refused_by_class": {
+    "other": 26
+   },
+   "commits_available": 17,
+   "pages_exhausted": false,
+   "refused_by_precision": [
+    {
+     "path": "test/auth/client_assertion_test.rb",
+     "line": 200,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/client_assertion_test.rb",
+     "line": 201,
+     "shape": "assignment:api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/client_assertion_test.rb",
+     "line": 200,
+     "shape": "assignment:api_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/client_assertion_test.rb",
+     "line": 201,
+     "shape": "assignment:api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "lib/shopify_api/auth/client_assertion.rb",
+     "line": 14,
+     "shape": "assignment:private_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "lib/shopify_api/auth/client_assertion.rb",
+     "line": 14,
+     "shape": "assignment:private_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "lib/shopify_api/auth/jwt_payload.rb",
+     "line": 1,
+     "shape": "assignment:old_secret",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "lib/shopify_api/context.rb",
+     "line": 1,
+     "shape": "assignment:old_api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/jwt_payload_test.rb",
+     "line": 3,
+     "shape": "assignment:old_secret",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 11,
+     "shape": "assignment:session_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 12,
+     "shape": "assignment:requested_token_type",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 32,
+     "shape": "assignment:session_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 48,
+     "shape": "assignment:session_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/utils/session_utils_test.rb",
+     "line": 52,
+     "shape": "assignment:api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/utils/session_utils_test.rb",
+     "line": 52,
+     "shape": "assignment:old_api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/utils/session_utils_test.rb",
+     "line": 61,
+     "shape": "assignment:api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "lib/shopify_api/auth/jwt_payload.rb",
+     "line": 1,
+     "shape": "assignment:old_secret",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "lib/shopify_api/context.rb",
+     "line": 1,
+     "shape": "assignment:old_api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/jwt_payload_test.rb",
+     "line": 3,
+     "shape": "assignment:old_secret",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 11,
+     "shape": "assignment:session_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 12,
+     "shape": "assignment:requested_token_type",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 32,
+     "shape": "assignment:session_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/auth/token_exchange_test.rb",
+     "line": 48,
+     "shape": "assignment:session_token",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/utils/session_utils_test.rb",
+     "line": 52,
+     "shape": "assignment:api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/utils/session_utils_test.rb",
+     "line": 52,
+     "shape": "assignment:old_api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    },
+    {
+     "path": "test/utils/session_utils_test.rb",
+     "line": 61,
+     "shape": "assignment:api_secret_key",
+     "reason": "the value has no digits or is a method name"
+    }
+   ],
+   "verdict": "scanned"
+  },
+  {
+   "project": "WordPress/WordPress",
+   "host": "github",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 40,
+   "commits_capped": true,
+   "files_scanned": 121,
+   "added_lines_scanned": 4363,
+   "hits": [],
+   "refused_by_class": {},
+   "commits_available": 83,
+   "pages_exhausted": false,
+   "uncovered_tail_from": "2026-12-17T15:02:31Z",
+   "verdict": "scanned"
+  },
+  {
+   "project": "backstage/backstage",
+   "host": "github",
+   "since": "2026-12-14",
+   "canary_found": true,
+   "commits_read": 40,
+   "commits_capped": true,
+   "files_scanned": 392,
+   "added_lines_scanned": 17686,
+   "hits": [],
+   "refused_by_class": {
+    "other": 1
+   },
+   "commits_available": 200,
+   "pages_exhausted": true,
+   "uncovered_tail_from": "2026-12-19T17:52:58Z",
+   "refused_by_precision": [
+    {
+     "path": "packages/backend-defaults/src/alpha/entrypoints/actionsRegistry/DefaultActionsRegistryService.ts",
+     "line": 14,
+     "shape": "assignment:secrets",
+     "reason": "the value has no digits or is a method name"
+    }
+   ],
+   "verdict": "scanned"
+  }
+ ]
+}
