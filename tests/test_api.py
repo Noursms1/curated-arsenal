@@ -770,15 +770,20 @@ def test_the_run_route_applies_the_policy_gate_the_panel_applies(client, auth, m
     import app as app_module
     from engine import program_rules
 
-    monkeypatch.setattr(
-        app_module, "_program_policy",
-        lambda scope, allow_attested=False, handle=None: {
+    asked = {}
+
+    def blocked(scope, allow_attested=False, handle=None, tool_class=None):
+        # The route has to ask about the tool it is about to run, not about
+        # tools in general: the answer depends on the class.
+        asked["tool_class"] = tool_class
+        return {
             "status": "blocked",
             "message": "This program does not allow automated testing.",
             "decided_by": "rules",
             "profile": handle,
-        },
-    )
+        }
+
+    monkeypatch.setattr(app_module, "_program_policy", blocked)
     monkeypatch.setattr(app_module.runner, "run_tool", lambda *a, **k: {"status": "ok"})
     response = client.post(
         "/api/run_tool/crtsh",
@@ -789,3 +794,4 @@ def test_the_run_route_applies_the_policy_gate_the_panel_applies(client, auth, m
     payload = response.get_json()
     assert payload["error"]["detail"]["reason"] == "policy_blocked"
     assert payload["status"] != "ok"
+    assert asked["tool_class"] == program_rules.tool_class("crtsh")
