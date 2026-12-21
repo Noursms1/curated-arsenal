@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Independent verification of every report
+`PENDING` - `docs/VERIFICATION.md`. His rule, written down: the reviewer is not the writer, and the writer is not the approver. Before a report leaves, a party that did not write it tries to disprove its numbers from the repository - given the claims as numbers, the commit SHA and the artefacts, and nothing about how the work was done. A BROKEN verdict forces the order: the report waits, the fix lands, the verifier re-checks, then it leaves. Where no independent reviewer is available the report says "unverified, no independent reviewer" rather than treating self-review as a pass.
+
+
 ### The SSRF angle, the first of the missing ones
 `PENDING` - `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The audit's top item was built: the rotation now asks whether a URL parameter makes the server fetch an address it was not given, using `ssrf_fetch_probe` - the tool already had a benchmark true positive, so its silence on a target is measured rather than assumed. First runs: `docs.gitlab.com/?q=arsenal` and `try.discourse.org/?q=arsenal`, both **clean with the check confirmed to have run** (the attempt detail says "no finding, and the check ran", not "not tested"). The audit now reads 6 reachable, 32 with no angle, 34 needing an input the loop does not have.
 
