@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### A tool is admitted by four checks, and the record proves which bytes it reviewed
-`PENDING` - `tests/test_admission.py`, `data/scripts/_tls.py`,
+`2f9797c` - `tests/test_admission.py`, `data/scripts/_tls.py`,
 `scripts/seal_tool_hashes.py`, `data/tools.json`, and the tool scripts the four
 checks refused.
 
