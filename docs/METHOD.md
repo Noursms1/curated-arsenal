@@ -1,4 +1,14 @@
-# The missing guard
+# The missing guard, and the mirrors that show it
+
+## The hard rule, before anything else
+
+**Every mirror must be named in the program's own scope.** Staging is frequently out of scope, and
+touching it can get the account banned. A mirror that is not in scope is not a mirror, it is a
+different target. So the enumeration is built to be incapable of producing an out-of-scope host: it
+takes its candidates from the program's asset list as the API returns it, and never from DNS
+discovery, certificate transparency, or a guess about what a company usually runs. If the asset list
+does not name it, it is not enumerated.
+
 
 The question is not "is there an XSS on this page". It is: **where does the same guard exist in ten
 places and is missing in one?** That difference is the bug, and no scanner sees it, because no
@@ -7,7 +17,21 @@ scanner reads the code.
 Invented 21 Dec 2026 in answer to his instruction to invent a method rather than describe the
 problem. It carries the inventor's name on being wrong if it fails.
 
-## The steps, per target
+## The differential engine, which runs first
+
+The missing guard is one way to find a divergence. This is the general one, and it is cheaper than
+guessing paths because every mirror is another chance for a difference to show.
+
+1. **Enumerate the mirrors, from the asset list only.** Every surface that should behave
+   identically: staging only where the scope names it, `api/v1` against `api/v2`, `www` against
+   `app`, sibling subdomains running the same application, different tenants.
+2. **Send the same request to every mirror.** Record status, headers, body size, body hash.
+3. **Any divergence is a lead, not a finding.** The divergence is the question, not the answer.
+4. **Blackbox answers it**: which side has the guard, which side is missing it, and what the
+   difference reaches.
+5. **Confirm with a real object**: an id that is not yours, or a request with no auth at all.
+
+## The steps, per target, when the divergence is in code
 
 1. **Gather what is public.** Any repository the scope names; the JS bundles the site serves; source
    maps where they exist, because a source map opens the original code of a closed-source site.
@@ -35,9 +59,12 @@ way to find.
 If it produces no lead across **three cycles**, it is a failed method and gets dropped. The lead
 count is recorded per cycle in `docs/HUNT-LOG.md` so the verdict is measurable rather than a feeling.
 
-| cycle | target | hypotheses formed | requests sent | leads | outcome |
-| --- | --- | --- | --- | --- | --- |
-| 1 | - | - | - | - | not yet run |
+| cycle | target | mirrors (all in scope) | divergences | hypotheses formed | requests sent | leads | outcome |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | - | - | - | - | - | - | not yet run |
+
+The mirror count and the divergence count are reported every cycle next to the lead count, so the
+three-cycle verdict rests on numbers and not on a recollection of how it felt.
 
 ## What it cannot do
 

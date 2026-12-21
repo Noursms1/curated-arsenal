@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The method gets a differential engine: same request, every in-scope mirror
+`PENDING` - `docs/METHOD.md`. The missing-guard method now runs behind a mirror differential: enumerate the surfaces that should behave identically (staging only where the scope names it, api/v1 against api/v2, www against app, sibling subdomains, tenants), send the same request to each, and record status, headers, body size and body hash. A divergence is a lead; Blackbox says which side has the guard and what the difference reaches; a real object confirms it. The hard rule sits at the top of the document, not in a footnote: every mirror must be named in the program's own scope, taken from the asset list and never from DNS discovery, because an out-of-scope mirror can get the account banned. Mirror count and divergence count are reported per cycle beside the lead count.
+
+
 ### The rotation actually rotates, the audit counts agree, and the missing-guard method
 `PENDING` - `scripts/investigate.py`, `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `docs/METHOD.md`. An independent reviewer found that no code iterated the question table: an angle was reachable only by typing `--question <name>`, so "wired" meant callable, not run. `--question` now defaults to `all` and the loop walks every question against the case file, with a test that fails if that default or the loop is removed. The audit's prose counts are computed from the rows now, so they can no longer say 5 and 33 under a table that says 6 and 32. `docs/METHOD.md` writes down the missing-guard method - find where the same ownership check exists in ten handlers and is absent in one, verify with two requests, establish impact before calling it a finding - with a three-cycle verdict condition and a lead count recorded per cycle.
 
