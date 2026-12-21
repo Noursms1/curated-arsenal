@@ -182,15 +182,18 @@ def test_a_script_stops_rather_than_send_a_placeholder(monkeypatch):
     assert "X-Bug-Bounty" in str(failure.value)
 
 
-def test_the_record_keeps_an_identifying_value_and_digests_a_credential():
+def test_the_record_keeps_an_identifying_value_and_never_a_credential():
+    """A digest of a secret is the secret: a short value is tried offline."""
     recorded = program_headers.record_safe({
         "X-Bug-Bounty": "HackerOne-nour",
         "Cookie": "session=abc123",
         "X-Api-Key": "k-123",
     })
     assert recorded["X-Bug-Bounty"] == "HackerOne-nour"
-    assert recorded["Cookie"].startswith("sha256:") and "abc123" not in recorded["Cookie"]
-    assert recorded["X-Api-Key"].startswith("sha256:") and "k-123" not in recorded["X-Api-Key"]
+    assert recorded["Cookie"] == "present"
+    assert recorded["X-Api-Key"] == "present"
+    assert "abc123" not in str(recorded) and "k-123" not in str(recorded)
+    assert "sha256" not in str(recorded)
 
 
 def test_install_is_idempotent():
