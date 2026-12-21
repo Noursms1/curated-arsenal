@@ -330,7 +330,8 @@ def test_a_local_file_run_with_no_program_is_refused(client, auth, local_file):
     assert payload["error"]["detail"]["reason"] == "program_required"
 
 
-def test_a_local_file_run_passes_the_programs_rule(client, auth, local_file, monkeypatch):
+def test_a_local_file_run_passes_the_programs_rule(client, auth, local_file, monkeypatch, declare_the_catalogue):
+    declare_the_catalogue()
     import app as app_module
 
     asked = {}
@@ -365,7 +366,8 @@ def test_a_program_that_accepts_reports_only_refuses_the_read(client, auth, loca
 
 
 def test_the_route_runs_it_through_the_runner_and_never_on_the_host(client, auth,
-                                                                   local_file, monkeypatch):
+                                                                   local_file, monkeypatch, declare_the_catalogue):
+    declare_the_catalogue()
     """End to end: the gate lets it through, and the tool refuses for its environment.
 
     The tool is a child process, so nothing patched in this process reaches it: what

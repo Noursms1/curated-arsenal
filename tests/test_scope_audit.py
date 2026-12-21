@@ -186,7 +186,8 @@ def test_a_strict_request_with_no_checkable_target_is_refused(client, auth, monk
     assert no_runs == []
 
 
-def test_credentials_cannot_be_downgraded_to_attested(profile, client, auth, monkeypatch, no_runs):
+def test_credentials_cannot_be_downgraded_to_attested(profile, client, auth, monkeypatch, no_runs, declare_tools):
+    declare_tools("crtsh")
     """Sending a token and a program never quietly becomes an attested run."""
     monkeypatch.setattr(hackerone_api, "fetch_program_scope", _scope_for({"alpha": SCOPE_A}))
     response = client.post(
@@ -203,7 +204,8 @@ def test_credentials_cannot_be_downgraded_to_attested(profile, client, auth, mon
     assert response.get_json()["authorization"]["verification"] == "verified_hackerone"
 
 
-def test_one_program_cache_never_answers_for_another(profile, client, auth, monkeypatch, no_runs):
+def test_one_program_cache_never_answers_for_another(profile, client, auth, monkeypatch, no_runs, declare_tools):
+    declare_tools("crtsh")
     calls = []
 
     def fake(program, username, token, **kwargs):
@@ -271,7 +273,8 @@ def test_no_secret_appears_in_any_response_body(client, auth, monkeypatch):
     assert H1["X-HackerOne-Token"] not in denied
 
 
-def test_the_run_record_carries_no_secret(profile, client, auth, monkeypatch, capsys, no_runs):
+def test_the_run_record_carries_no_secret(profile, client, auth, monkeypatch, capsys, no_runs, declare_tools):
+    declare_tools("crtsh")
     monkeypatch.setattr(hackerone_api, "fetch_program_scope", _scope_for({"alpha": SCOPE_A}))
     client.post(
         "/api/run_tool/crtsh",

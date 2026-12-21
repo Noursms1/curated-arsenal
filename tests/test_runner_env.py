@@ -70,7 +70,8 @@ def test_a_missing_package_names_the_tool_and_the_module(tmp_path):
     assert "requirements.txt" in result["message"]
 
 
-def test_dependency_failure_detail_names_the_tool(profile, client, auth, monkeypatch):
+def test_dependency_failure_detail_names_the_tool(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools("crtsh")
     from app import runner as app_runner
 
     monkeypatch.setattr(

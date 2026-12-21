@@ -50,7 +50,8 @@ def _patch_scope(monkeypatch, scope=SCOPE):
     monkeypatch.setattr(hackerone_api, "fetch_program_scope", lambda p, u, t, **k: scope)
 
 
-def test_selected_program_runs_an_in_scope_target_and_carries_the_asset(profile, client, auth, monkeypatch):
+def test_selected_program_runs_an_in_scope_target_and_carries_the_asset(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools("crtsh")
     from app import runner
 
     _patch_scope(monkeypatch)
@@ -153,7 +154,8 @@ def test_selected_program_refuses_to_run_when_its_scope_cannot_be_fetched(
     assert payload["result"] is None
 
 
-def test_without_a_selected_program_the_attested_path_still_works(profile, client, auth, monkeypatch):
+def test_without_a_selected_program_the_attested_path_still_works(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools("crtsh")
     from app import runner
 
     monkeypatch.setattr(runner, "run_tool", _ok_run)
@@ -173,7 +175,8 @@ def test_without_a_selected_program_the_attested_path_still_works(profile, clien
     assert authorization["scope_mode"] is None
 
 
-def test_run_record_carries_the_asset(profile, client, auth, monkeypatch, capsys):
+def test_run_record_carries_the_asset(profile, client, auth, monkeypatch, capsys, declare_tools):
+    declare_tools("crtsh")
     from app import runner
 
     _patch_scope(monkeypatch)

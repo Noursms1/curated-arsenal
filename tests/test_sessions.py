@@ -250,7 +250,8 @@ def _planted(monkeypatch, seen=None):
     return PROGRAM, SCOPE_HOST
 
 
-def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(profile, client, auth, monkeypatch):
+def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools("crtsh")
     program, host = _planted(monkeypatch)
     # crtsh does not declare session support, so this run goes without it.
     response = client.post("/api/run_tool/crtsh",
