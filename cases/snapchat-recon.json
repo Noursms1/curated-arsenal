@@ -8,7 +8,6 @@
   "ads-preprod.snapchat.com",
   "ads.sc-corp.net",
   "ads.snapchat.com",
-  "analytics.js",
   "business-hotfix.sc-corp.net",
   "business-preprod.sc-corp.net",
   "business.sc-corp.net",
@@ -31,35 +30,112 @@
  ],
  "scope": "HackerOne snapchat structured_scopes, read 21 Dec 09:03 EET",
  "in_scope": [
-  "accounts.snapchat.com",
-  "ads.snapchat.com"
+  {
+   "host": "accounts.snapchat.com",
+   "matched": "accounts.snapchat.com"
+  },
+  {
+   "host": "ads-hotfix.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "ads-preprod.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "ads.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "ads.snapchat.com",
+   "matched": "ads.snapchat.com"
+  },
+  {
+   "host": "business-hotfix.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "business-preprod.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "business.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "profile-hotfix.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "profile-preprod.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  },
+  {
+   "host": "profile.sc-corp.net",
+   "matched": "*.sc-corp.net"
+  }
  ],
  "out_of_scope": [
-  "ads-hotfix.sc-corp.net",
-  "ads-interfaces.sc-cdn.net",
-  "ads-preprod.sc-corp.net",
-  "ads-preprod.snapchat.com",
-  "ads.sc-corp.net",
-  "analytics.js",
-  "business-hotfix.sc-corp.net",
-  "business-preprod.sc-corp.net",
-  "business.sc-corp.net",
-  "csp-central.appspot.com",
-  "earn.snapchat.com",
-  "hotfix-dot-softserve.snapchat.com",
-  "preproduction-dot-softserve.snapchat.com",
-  "profile-hotfix.sc-corp.net",
-  "profile-preprod.sc-corp.net",
-  "profile.sc-corp.net",
-  "publish.snapchat.com",
-  "sentry.sc-prod.net",
-  "snap-design-system.storage.googleapis.com",
-  "snappublisher.sc-cdn.net",
-  "softserve.snapchat.com",
-  "storage.googleapis.com",
-  "vis-dot-creativesuite-prod.appspot.com",
-  "www.google-analytics.com",
-  "www.snapchat.com"
+  {
+   "host": "ads-interfaces.sc-cdn.net",
+   "matched": null
+  },
+  {
+   "host": "ads-preprod.snapchat.com",
+   "matched": null
+  },
+  {
+   "host": "csp-central.appspot.com",
+   "matched": null
+  },
+  {
+   "host": "earn.snapchat.com",
+   "matched": null
+  },
+  {
+   "host": "hotfix-dot-softserve.snapchat.com",
+   "matched": null
+  },
+  {
+   "host": "preproduction-dot-softserve.snapchat.com",
+   "matched": null
+  },
+  {
+   "host": "publish.snapchat.com",
+   "matched": null
+  },
+  {
+   "host": "sentry.sc-prod.net",
+   "matched": null
+  },
+  {
+   "host": "snap-design-system.storage.googleapis.com",
+   "matched": null
+  },
+  {
+   "host": "snappublisher.sc-cdn.net",
+   "matched": null
+  },
+  {
+   "host": "softserve.snapchat.com",
+   "matched": null
+  },
+  {
+   "host": "storage.googleapis.com",
+   "matched": null
+  },
+  {
+   "host": "vis-dot-creativesuite-prod.appspot.com",
+   "matched": null
+  },
+  {
+   "host": "www.google-analytics.com",
+   "matched": null
+  },
+  {
+   "host": "www.snapchat.com",
+   "matched": null
+  }
  ],
- "note": "Two of the names the CSP lists are in the program's asset list; the rest are not, so they are recon only and not testable. ads.snapchat.com answers every path with the same 13,094-byte shell."
+ "note": "Scope read from the program's structured scopes and matched the way the program matches: exact asset, subdomain of an asset, or a wildcard. Names with no match are recon only and are not testable."
 }

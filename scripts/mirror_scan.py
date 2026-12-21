@@ -68,9 +68,9 @@ HEADERS_OF_INTEREST = ("strict-transport-security", "content-security-policy",
                        "x-frame-options", "access-control-allow-origin", "x-content-type-options")
 
 
-def probe(url, timeout=20, path="/"):
+def probe(url, timeout=20, path="/", method="GET"):
     """One request. An HTTP error status is a status, not a failure: a 403 is an answer."""
-    req = urllib.request.Request(url.rstrip("/") + path,
+    req = urllib.request.Request(url.rstrip("/") + path, method=method,
                                  headers={"User-Agent": "arsenal-mirror-scan/1"})
     try:
         r = urllib.request.urlopen(req, timeout=timeout)
@@ -79,7 +79,7 @@ def probe(url, timeout=20, path="/"):
     except urllib.error.HTTPError as exc:
         body = exc.read() or b""
         status, headers = exc.code, exc.headers
-    return {"url": url.rstrip("/") + path, "status": status, "bytes": len(body),
+    return {"url": url.rstrip("/") + path, "method": method, "status": status, "bytes": len(body),
             "body_head": body[:400].decode("utf-8", "replace"),
             "sha256": hashlib.sha256(body).hexdigest()[:16],
             "server": headers.get("server"), "content_type": headers.get("content-type"),
@@ -158,7 +158,7 @@ def _save(path, state):
     """One row per URL: a run adds rows and never duplicates or drops one."""
     seen = {}
     for row in state.get("rows", []):
-        seen[row["url"]] = row
+        seen[(row["url"], row.get("method", "GET"))] = row
     state["rows"] = list(seen.values())
     with open(path, "w") as fh:
         json.dump(state, fh, indent=1)
@@ -183,6 +183,8 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=4)
     ap.add_argument("--family", default=None,
                     help="only probe assets in this registrable domain, and say how many that is")
+    ap.add_argument("--methods", default=None,
+                    help="comma-separated HTTP methods for each path, e.g. GET,OPTIONS,HEAD")
     ap.add_argument("--path", default="/",
                     help="one path, or several separated by commas: the same request on every surface")
     ap.add_argument("--http", action="store_true",
@@ -221,12 +223,14 @@ def main() -> int:
     paths = [x.strip() for x in args.path.split(",") if x.strip()]
     if args.control:
         state["control_path"] = args.control
+    methods = [m.strip().upper() for m in (args.methods or "GET").split(",") if m.strip()]
     for url in picks:
         for one_path in paths:
+          for one_method in methods:
             try:
-                state["rows"].append(probe(url, path=one_path))
+                state["rows"].append(probe(url, path=one_path, method=one_method))
             except Exception as exc:  # a mirror that refuses is a row, not a silence
-                state["rows"].append({"url": url + one_path,
+                state["rows"].append({"url": url + one_path, "method": one_method,
                                       "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
             if args.write:
                 _save(path, state)
@@ -273,6 +277,9 @@ def main() -> int:
     ok = [r for r in state["rows"] if "status" in r and not r.get("control")]
     # A catch-all serves a per-request shell, so its hashes measure the nonce, not a difference.
     shell = shell_rows(state["rows"])
+    for r in state["rows"]:
+        if "status" in r:
+            r["shell"] = r["url"] in shell
     stable = [r for r in ok if r["url"] not in shell]
     state["distinct_bodies"] = len({r["sha256"] for r in stable})
     state["distinct_bodies_note"] = ("computed over responses that are not the catch-all shell; "

@@ -126,7 +126,7 @@ line is.
 | `kit.snapchat.com` | `/api/v1/` | 308 | 7 | yes | no | no | API Gateway |
 | `snappublisher.snapchat.com` | `/robots.txt` | 404 | 0 | yes | yes | yes | Google Frontend |
 | `snappublisher.snapchat.com` | `/login` | 404 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 206 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 0 | yes | yes | yes | Google Frontend |
 | `geofilters.snapchat.com` | `/robots.txt` | 200 | 45 | no | no | no | Google Frontend |
 | `geofilters.snapchat.com` | `/login` | 200 | 396,716 | yes | yes | yes | sfdcedge |
 | `geofilters.snapchat.com` | `/api/v1/` | 200 | 396,716 | yes | yes | yes | sfdcedge |
@@ -154,6 +154,14 @@ line is.
 | `ads.snapchat.com` | `/login` | 200 | 13,094 | yes | yes | yes | API Gateway |
 | `map.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 308 | 25 | yes | no | no | API Gateway |
 | `story.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 0 | no | no | no | API Gateway |
+| `snappublisher.snapchat.com` | `/api/v1?probe=1` | 404 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/probe` | 500 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 206 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1?probe=1` | 404 | 194 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1?probe=1` | 200 | 0 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/probe` | 500 | 206 | yes | yes | yes | Google Frontend |
+| `snappublisher.snapchat.com` | `/api/v1/probe` | 500 | 0 | yes | yes | yes | Google Frontend |
 <!-- generated:end -->
 
 ### The honest state of the hunt
@@ -194,9 +202,11 @@ page said there was none. The rows point the same way: on this host the 404s are
 500 is the only response that produces a body, so `/api/v1/` is a different code path rather than a
 missing one.
 
-**The unauthenticated half is answered.** `OPTIONS` and `HEAD` on `/api/v1/` both return 500, while
-`/api/v1`, `/api/v2/` and `/api/` all return 404. So it is one handler that fails for every method
-rather than a wildcard, and the failure is specific to the trailing-slash path.
+**The unauthenticated arm, recorded in the case file with the method on every row.** `GET`, `HEAD`
+and `OPTIONS` on `/api/v1/` all return 500, and the same three on `/api/v1/probe` also return 500,
+while `/api/v1` without the trailing slash returns 404 to `GET` and `HEAD` and 200 to `OPTIONS`. So the
+`/api/v1/` prefix is a live route that fails before any authentication check runs, which makes the lead
+**open**, not closed: a route that exists and fails early is a different object from a broken handler.
 
 **The authenticated half is a question for the program, not a request.** The policy says to use test
 accounts and nothing in it says how one is obtained, so no account exists to send with. That is
@@ -205,11 +215,22 @@ written down rather than worked around.
 **What the CSP is worth: recon value, no vulnerability.** The allowlist on that 500 names
 environment-shaped hosts beside production ones - `ads-preprod`, `ads-hotfix`, `business-preprod`,
 `profile-preprod`, `preproduction-dot-softserve` and its hotfix twin. That is a map to non-production
-surfaces, which is where a missing guard is likeliest. It is recorded as its own artefact,
-`cases/snapchat-recon.json`, with the scope status of every name: **two of the names are in the
-program's asset list** (`accounts.snapchat.com`, `ads.snapchat.com`) and the rest are not, so the rest
-are not testable at all. `ads.snapchat.com` was probed: it answers every path with the same
-13,094-byte shell, so there is nothing there to compare.
+surfaces, which is where a missing guard is likeliest. It is recorded as its own artefact, `cases/snapchat-recon.json`, with the scope status of every name
+matched the way the program matches - exact asset, subdomain of an asset, or a wildcard. Matching by
+string equality put four of these out of scope that the wildcard `*.sc-corp.net` covers, and that
+mattered: **eleven of the names are in scope**, and five of them answer.
+
+| name | in scope via | status on `/` | control path |
+| --- | --- | --- | --- |
+| `ads-preprod.sc-corp.net` | `*.sc-corp.net` | 200, 985,889 | 200, 931,686 |
+| `ads-hotfix.sc-corp.net` | `*.sc-corp.net` | 200, 931,357 | 200, 931,834 |
+| `business-preprod.sc-corp.net` | `*.sc-corp.net` | 200, 931,865 | 200, 931,604 |
+| `profile-preprod.sc-corp.net` | `*.sc-corp.net` | 200, 932,337 | 200, 931,883 |
+| `softserve.snapchat.com` | not in scope | 200, 13,132 | 200, 13,132 |
+
+All of them are catch-alls - the control path returns the same shell - so a 200 from any of them says
+nothing yet. What matters is that they are **live, in scope, and non-production**, which is the first
+target this method has produced that is worth spending requests on.
 
 **`app.snapchat.com` sends no HSTS and answers every path with the same 194-byte 404**, control path
 included. There is no document there to downgrade and no redirect to strip. **Rejected at the impact
@@ -217,8 +238,8 @@ step** on the same reasoning as the airbnb asset host.
 
 ### Next cycle policy
 
-**One decision.** The next cycle answers the parked question on `snappublisher` first - one
-authenticated request and one different method against `/api/v1/` - because it is the only open
-question this family produced and it is answerable in two requests. If it closes with nothing, the
-family is done and the cycle moves to `playcanvas.com`, the eleven-surface family in scope for the
-same program.
+**One decision.** The next cycle goes at the pre-production surfaces, not the home pages: pull the
+JavaScript bundles `ads-preprod`, `business-preprod` and `profile-preprod` serve, read their endpoints
+from the bundles, and compare the same endpoint across the three - the missing-guard question on
+surfaces that are in scope by wildcard and are not production. `snappublisher`'s `/api/v1/` stays open
+and parked on the authenticated arm, which needs an account the policy does not describe how to get.

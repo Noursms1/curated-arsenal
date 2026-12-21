@@ -1,0 +1,85 @@
+{
+ "note": "CSP-derived names matched in scope by the program's wildcard assets, probed with a control path",
+ "rows": [
+  {
+   "url": "https://ads-preprod.sc-corp.net/",
+   "status": 200,
+   "bytes": 985889,
+   "sha256": "313aed1101106308",
+   "control": false,
+   "server": "ESF"
+  },
+  {
+   "url": "https://ads-preprod.sc-corp.net/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 931686,
+   "sha256": "326f7a7b6e2eee6a",
+   "control": true,
+   "server": "ESF"
+  },
+  {
+   "url": "https://ads-hotfix.sc-corp.net/",
+   "status": 200,
+   "bytes": 931357,
+   "sha256": "a7ad0c798c8eeb70",
+   "control": false,
+   "server": "ESF"
+  },
+  {
+   "url": "https://ads-hotfix.sc-corp.net/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 931834,
+   "sha256": "1cdc37e45281361e",
+   "control": true,
+   "server": "ESF"
+  },
+  {
+   "url": "https://business-preprod.sc-corp.net/",
+   "status": 200,
+   "bytes": 931865,
+   "sha256": "45101f515bc2cef6",
+   "control": false,
+   "server": "ESF"
+  },
+  {
+   "url": "https://business-preprod.sc-corp.net/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 931604,
+   "sha256": "0d22204bfc187017",
+   "control": true,
+   "server": "ESF"
+  },
+  {
+   "url": "https://profile-preprod.sc-corp.net/",
+   "status": 200,
+   "bytes": 932337,
+   "sha256": "1ee4b9cec033959f",
+   "control": false,
+   "server": "ESF"
+  },
+  {
+   "url": "https://profile-preprod.sc-corp.net/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 931883,
+   "sha256": "d0cc540efe4c6caa",
+   "control": true,
+   "server": "ESF"
+  },
+  {
+   "url": "https://softserve.snapchat.com/",
+   "status": 200,
+   "bytes": 13132,
+   "sha256": "02e3df7d5ddf5db6",
+   "control": false,
+   "server": "API Gateway"
+  },
+  {
+   "url": "https://softserve.snapchat.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 13132,
+   "sha256": "02e3df7d5ddf5db6",
+   "control": true,
+   "server": "API Gateway"
+  }
+ ]
+}
