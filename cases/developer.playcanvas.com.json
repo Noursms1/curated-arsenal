@@ -1,0 +1,32 @@
+{
+ "program": "snapchat",
+ "questions": {
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-21T01:08:23Z",
+     "detail": "SQL injection (boolean-based) in parameter 'q' (superseded: the site ignores q: baseline, a trailing quote, ' AND 1=1 and ' AND 1=0 all return the same 54746-byte page (sha256 f16ff0696765), and two identical requests are identical too, so no condition changes the answer. The tool's own diagnostic shows both payloads the same 0.466 from the baseline, which is the payload text, not a database answering)",
+     "kind": "finding",
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": "cannot_prove",
+     "requests_sent": 13,
+     "superseded": "the site ignores q: baseline, a trailing quote, ' AND 1=1 and ' AND 1=0 all return the same 54746-byte page (sha256 f16ff0696765), and two identical requests are identical too, so no condition changes the answer. The tool's own diagnostic shows both payloads the same 0.466 from the baseline, which is the payload text, not a database answering",
+     "surface": "manufactured",
+     "target": "https://developer.playcanvas.com//?q=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [],
+   "surface": "manufactured",
+   "unknown": [
+    "nothing has been tried yet"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://developer.playcanvas.com//?q=arsenal",
+ "version": 1
+}

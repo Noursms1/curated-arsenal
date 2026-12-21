@@ -93,6 +93,11 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 02:01 21 Dec | `help.sketchfab.com` was recorded **vulnerable** for an open redirect through `return_to` | the answer was `302` to `https://help.sketchfab.com/en/?return_to=//example.org/` - the same host, with the payload carried in the query. The tool called it a finding because the payload appeared in the Location; it never read the Location's host. It now does, and the same 46 payloads produce 0 findings. The wrong attempt stays in the case file marked superseded with the reason. |
 
+| 03:09 21 Dec | `developer.playcanvas.com` was recorded **vulnerable** for SQL injection in `q` | the site ignores `q`: baseline, a trailing quote, `' AND 1=1` and `' AND 1=0` all return the same 54746-byte page (sha256 `f16ff0696765`), and two identical requests are identical. The tool's own diagnostic puts both payloads 0.466 from the baseline - the page reacting to the payload text, not a database answering. A manual four-probe check is recorded as the attempt that answers the question; the tool's attempt is marked superseded. The tool's boolean branch is now **suspect**: an attempted fix did not change its behaviour and was reverted rather than shipped unproven. |
+
+| 03:07 21 Dec | kit.snapchat.com, snappublisher.snapchat.com | reflected input | clean on both | snapchat's remaining hosts are the next pass |
+| 03:08 21 Dec | spectacles.com, developer.playcanvas.com | injection on a manufactured `?q=` | spectacles: clean; developer.playcanvas.com: **clean after correction, see below** | the sql_injection tool's boolean verdict on playcanvas was wrong; the manual four-probe check is the evidence |
+
 ## Cycle numbers
 
 One line per cycle, as asked: questions closed, and capabilities that now have more than one
