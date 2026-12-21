@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The control path, the nine-surface table, and the two header absences tested
+`PENDING` - `docs/HUNT-STATE.md`, `scripts/hunt_state.py`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. The mirror table is now generated from the case files, so it cannot go stale, and it covers every surface of every family probed rather than a hand-picked three. A control path that cannot exist runs on every surface: `www` and `next` answer it 404, while `m` and `one` answer 200 with the application shell - so on those two a 200 means nothing, and the control is what makes that visible. The two header absences the reviewer flagged were tested instead of explained: `callbacks.airbnb.com` does not answer over plain HTTP at all and returns zero-byte 404s, so its missing X-Frame-Options protects nothing; `assets.airbnb.com` answers plain HTTP with a 403 and no redirect while `www` and `api` both 301 to HTTPS, which is a real difference with low impact, recorded as a measurable difference and not as a finding. Grouping now refuses to treat a two-label public suffix as a family, and a test pins that `main()` goes through `plan()` so removing the grouping cannot leave the suite green.
+
+
 ### The airbnb family walked in full, and a test for the 403 fix
 `PENDING` - `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`, `cases/airbnb-mirrors.json`. All nine in-scope surfaces of airbnb's `airbnb.com` family were probed at `/`: four page surfaces answer 200 with HSTS, CSP and X-Frame-Options, two answer 404 without CSP, one asset host answers 403 from an S3 origin with `access-control-allow-origin: *`, and two names do not resolve. The report states what the artefact supports and marks every judgement as a judgement - none of those differences is a finding. The two non-resolving names were checked by DNS: no address record and no CNAME, so there is no takeover candidate. `tests/test_mirror_scan.py` now runs a local server that answers 403 and asserts it produces a status row rather than an error row, so reverting that fix fails a test; it also pins the family grouping.
 

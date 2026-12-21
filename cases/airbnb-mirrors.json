@@ -1,7 +1,7 @@
 {
  "handle": "airbnb",
  "in_scope_urls": 10,
- "tested": 9,
+ "tested": 4,
  "family": "airbnb.com",
  "families": {
   "airbnb.com": 9,
@@ -9,42 +9,12 @@
  },
  "rows": [
   {
-   "url": "https://www.airbnb.com/",
+   "url": "https://www.airbnb.com/robots.txt",
    "status": 200,
-   "bytes": 691349,
-   "sha256": "0ee849f4eb61be3a",
+   "bytes": 21260,
+   "sha256": "817c49993e2e4f40",
    "server": "envoy",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
-    "content-security-policy": "child-src blob:; connect-src 'self' https: wss://ws.airbnb.com wss://ws.airbnb.com https://netverify.com https://*.netverify.com wss: *.amap.com https://*.mapbox.com; default-src 'self' https: blob:; font-src 'self' data: https://*.muscache.com fonts.gstatic.com https://use.typekit.net https:; frame-src * https://*.cardinalcommerce.com; img-src 'self' https: data: https://*.mapbox.com blob:; media-src 'self' https: blob:; script-src 'self' 'unsafe-eval' https://a0.muscache.com https://cdn.siftscience.com https://ss.musthird.com https://t1.musthird.com https://bat.bing.com https://connect.facebook.net https://www.google-analytics.com https://www.googleadservices.com https://tpc.googlesyndication.com https://www.googletagmanager.com https://maps.googleapis.com https://ajax.googleapis.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com https://smartlock.google.com https://accounts.google.com https://app.link https://cdn.branch.io https://api.branch.io https://bam.nr-data.net https://js-agent.newrelic.com https://ethn.io https://s.yimg.jp https://api.geetest.com https://monitor.geetest.com https://api.geevisit.com https://cdn.ampproject.org https://storage.googleapis.com/workbox-cdn/ https://tagmanager.google.com https://pay.google.com https://songbird.cardinalcommerce.com/ https://www.recaptcha.net https://www.gstatic.cn https://airbnb-api.arkoselabs.com https://h.online-metrix.net 'sha256-rAm9O8JPZLtQmd84zMDzhsG5q35JscESxxcaFL7+DDc=' 'sha256-UyK/XBtZoFyQQOBAr1hmw2FP2Qaybdf4IyhWW0l2X+g=' 'sha256-tkE6UoU2uPxj11cP14u+e0wcpstDvH+WEB+BnsUvUXo=' 'sha256-hBwLRkfdEtkEOoOVa52xEJQQCRJ0qPPJ8MRI3fhejrE=' 'sha256-dEQLydru3z2yuRGS/8VzaalU2wY48xuXdoO1zDPmT/A=' 'sha256-jhpHTyypc46kfr10/bvvFfjxyJNZcDvM0XsDAD5PJ2k=' 'sha256-sM4TCqADHMBZKYgE9fgtWACAry8C6tqaPljxMeTJ+w4=' https: 'sha256-5Tl1cMvpowm216MNWitZcm6dh1Ufik1QFyA6KadNiAY=' 'sha256-rvARxjbuUxilxb9RkOEv8RtqGIsmGYKyxv2IIH4MsrA=' 'sha256-hlaumtWL6YXbATpvURLyKaWUWs/apEDvcs19lYsGwsU=' 'sha256-WN2aiDPIBwBxhoVjMemOYgECjT6LzuFTAdA/DMR7T3A=' 'sha256-QrtzfXzemhvC/0Mz4p5MTgyHZ11cOMx/iKBQ2QfQoYU=' 'sha256-hVPsqt8jazJS/0O76JubiA90S0KG9ImECF/df+CNljI=' 'sha256-RAgBnM0wf+EU6GLC4DAwrlPlxaWbSFOv9fEZHb22Zqc=' 'sha256-q7LfTX8CemAjvalJEQZ5S+i7nuNEVbFaU6xkHvEAOeQ=' 'sha256-Hn02be8UsaO1J728ZDxGZlZGXBd85lEw3JklFYpfGPQ=' 'sha256-69KvOim8N1PE+6rP6TRe0P6GgFBZdTuNV9Lrr9y8KMc=' 'sha256-AcTLk9SPBTCpOP4TyHDG+Id7/GS/5o3fNLVi6oMU5NM=' https://netverify.com https://*.netverify.com https://icm.aexp-static.com https://qicm.americanexpress.com https://qwww435.americanexpress.com https://checkout.americanexpress.com https://www.paypalobjects.com https://c.paypal.com https://www.paypal.com https://*.klarnacdn.net blob: https://vdata.amap.com https://webapi.amap.com https://restapi.amap.com https://*.mapbox.com https://cardinaltrusted.com https://songbird.cardinalcommerce.com https://songbirdstag.cardinalcommerce.com https://includes.ccdc02.com https://includestest.ccdc02.com https://client-api.arkoselabs.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://js.stripe.com https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js https://pagead2.googlesyndication.com; style-src 'self' https: 'unsafe-inline' https://*.mapbox.com; worker-src 'self' https: blob:; report-uri /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=ec839712-6c6a-4ebb-ffdf-49681028f7b2&version=sha%3De329dfc896dc5&report_only=false; report-to /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=ec839712-6c6a-4ebb-ffdf-49681028f7b2&version=sha%3De329dfc896dc5&report_only=false",
-    "x-frame-options": "SAMEORIGIN",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   }
-  },
-  {
-   "url": "https://next.airbnb.com/",
-   "status": 200,
-   "bytes": 648616,
-   "sha256": "e77b1637df7c69f8",
-   "server": "envoy",
-   "content_type": "text/html;charset=utf-8",
-   "headers": {
-    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
-    "content-security-policy": "child-src blob:; connect-src 'self' https: wss://ws.airbnb.com wss://ws.airbnb.com https://netverify.com https://*.netverify.com wss: *.amap.com https://*.mapbox.com; default-src 'self' https: blob:; font-src 'self' data: https://*.muscache.com fonts.gstatic.com https://use.typekit.net https:; frame-src * https://*.cardinalcommerce.com; img-src 'self' https: data: https://*.mapbox.com blob:; media-src 'self' https: blob:; script-src 'self' 'unsafe-eval' https://a0.muscache.com https://cdn.siftscience.com https://ss.musthird.com https://t1.musthird.com https://bat.bing.com https://connect.facebook.net https://www.google-analytics.com https://www.googleadservices.com https://tpc.googlesyndication.com https://www.googletagmanager.com https://maps.googleapis.com https://ajax.googleapis.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com https://smartlock.google.com https://accounts.google.com https://app.link https://cdn.branch.io https://api.branch.io https://bam.nr-data.net https://js-agent.newrelic.com https://ethn.io https://s.yimg.jp https://api.geetest.com https://monitor.geetest.com https://api.geevisit.com https://cdn.ampproject.org https://storage.googleapis.com/workbox-cdn/ https://tagmanager.google.com https://pay.google.com https://songbird.cardinalcommerce.com/ https://www.recaptcha.net https://www.gstatic.cn https://airbnb-api.arkoselabs.com https://h.online-metrix.net 'sha256-rAm9O8JPZLtQmd84zMDzhsG5q35JscESxxcaFL7+DDc=' 'sha256-UyK/XBtZoFyQQOBAr1hmw2FP2Qaybdf4IyhWW0l2X+g=' 'sha256-tkE6UoU2uPxj11cP14u+e0wcpstDvH+WEB+BnsUvUXo=' 'sha256-hBwLRkfdEtkEOoOVa52xEJQQCRJ0qPPJ8MRI3fhejrE=' 'sha256-dEQLydru3z2yuRGS/8VzaalU2wY48xuXdoO1zDPmT/A=' 'sha256-jhpHTyypc46kfr10/bvvFfjxyJNZcDvM0XsDAD5PJ2k=' 'sha256-sM4TCqADHMBZKYgE9fgtWACAry8C6tqaPljxMeTJ+w4=' https: 'sha256-5Tl1cMvpowm216MNWitZcm6dh1Ufik1QFyA6KadNiAY=' 'sha256-rvARxjbuUxilxb9RkOEv8RtqGIsmGYKyxv2IIH4MsrA=' 'sha256-hlaumtWL6YXbATpvURLyKaWUWs/apEDvcs19lYsGwsU=' 'sha256-WN2aiDPIBwBxhoVjMemOYgECjT6LzuFTAdA/DMR7T3A=' 'sha256-QrtzfXzemhvC/0Mz4p5MTgyHZ11cOMx/iKBQ2QfQoYU=' 'sha256-hVPsqt8jazJS/0O76JubiA90S0KG9ImECF/df+CNljI=' 'sha256-RAgBnM0wf+EU6GLC4DAwrlPlxaWbSFOv9fEZHb22Zqc=' 'sha256-q7LfTX8CemAjvalJEQZ5S+i7nuNEVbFaU6xkHvEAOeQ=' 'sha256-Hn02be8UsaO1J728ZDxGZlZGXBd85lEw3JklFYpfGPQ=' 'sha256-69KvOim8N1PE+6rP6TRe0P6GgFBZdTuNV9Lrr9y8KMc=' 'sha256-AcTLk9SPBTCpOP4TyHDG+Id7/GS/5o3fNLVi6oMU5NM=' https://netverify.com https://*.netverify.com https://icm.aexp-static.com https://qicm.americanexpress.com https://qwww435.americanexpress.com https://checkout.americanexpress.com https://www.paypalobjects.com https://c.paypal.com https://www.paypal.com https://*.klarnacdn.net blob: https://vdata.amap.com https://webapi.amap.com https://restapi.amap.com https://*.mapbox.com https://cardinaltrusted.com https://songbird.cardinalcommerce.com https://songbirdstag.cardinalcommerce.com https://includes.ccdc02.com https://includestest.ccdc02.com https://client-api.arkoselabs.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://js.stripe.com https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js https://pagead2.googlesyndication.com; style-src 'self' https: 'unsafe-inline' https://*.mapbox.com; worker-src 'self' https: blob:; report-uri /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=c37f4339-40fc-47f3-989d-801a21cf350c&version=sha%3D008380734f584&report_only=false; report-to /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=c37f4339-40fc-47f3-989d-801a21cf350c&version=sha%3D008380734f584&report_only=false",
-    "x-frame-options": "SAMEORIGIN",
-    "access-control-allow-origin": null,
-    "x-content-type-options": "nosniff"
-   }
-  },
-  {
-   "url": "https://api.airbnb.com/",
-   "status": 404,
-   "bytes": 83,
-   "sha256": "812845d4ce7e995f",
-   "server": "envoy",
-   "content_type": "application/json;charset=utf-8",
+   "content_type": "text/plain;charset=utf-8",
    "headers": {
     "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
     "content-security-policy": null,
@@ -54,44 +24,85 @@
    }
   },
   {
-   "url": "https://support-api.airbnb.com",
-   "error": "URLError: <urlopen error [Errno -2] Name or service not known>"
-  },
-  {
-   "url": "https://assets.airbnb.com/",
-   "status": 403,
-   "bytes": 243,
-   "sha256": "0641289510d52e39",
-   "server": "AmazonS3",
-   "content_type": "application/xml",
+   "url": "https://www.airbnb.com/sitemap.xml",
+   "status": 404,
+   "bytes": 2947,
+   "sha256": "a71bb7d237aea979",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8",
    "headers": {
-    "strict-transport-security": null,
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
     "content-security-policy": null,
     "x-frame-options": null,
-    "access-control-allow-origin": "*",
+    "access-control-allow-origin": null,
     "x-content-type-options": null
    }
   },
   {
-   "url": "https://m.airbnb.com/",
+   "url": "https://next.airbnb.com/robots.txt",
    "status": 200,
-   "bytes": 697446,
-   "sha256": "76985483e0c5dfe0",
+   "bytes": 1681,
+   "sha256": "49d4819d567698c8",
    "server": "envoy",
-   "content_type": "text/html;charset=utf-8",
+   "content_type": "text/plain;charset=utf-8",
    "headers": {
     "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
-    "content-security-policy": "child-src blob:; connect-src 'self' https: wss://ws.airbnb.com wss://ws.airbnb.com https://netverify.com https://*.netverify.com wss: *.amap.com https://*.mapbox.com; default-src 'self' https: blob:; font-src 'self' data: https://*.muscache.com fonts.gstatic.com https://use.typekit.net https:; frame-src * https://*.cardinalcommerce.com; img-src 'self' https: data: https://*.mapbox.com blob:; media-src 'self' https: blob:; script-src 'self' 'unsafe-eval' https://a0.muscache.com https://cdn.siftscience.com https://ss.musthird.com https://t1.musthird.com https://bat.bing.com https://connect.facebook.net https://www.google-analytics.com https://www.googleadservices.com https://tpc.googlesyndication.com https://www.googletagmanager.com https://maps.googleapis.com https://ajax.googleapis.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com https://smartlock.google.com https://accounts.google.com https://app.link https://cdn.branch.io https://api.branch.io https://bam.nr-data.net https://js-agent.newrelic.com https://ethn.io https://s.yimg.jp https://api.geetest.com https://monitor.geetest.com https://api.geevisit.com https://cdn.ampproject.org https://storage.googleapis.com/workbox-cdn/ https://tagmanager.google.com https://pay.google.com https://songbird.cardinalcommerce.com/ https://www.recaptcha.net https://www.gstatic.cn https://airbnb-api.arkoselabs.com https://h.online-metrix.net 'sha256-rAm9O8JPZLtQmd84zMDzhsG5q35JscESxxcaFL7+DDc=' 'sha256-UyK/XBtZoFyQQOBAr1hmw2FP2Qaybdf4IyhWW0l2X+g=' 'sha256-tkE6UoU2uPxj11cP14u+e0wcpstDvH+WEB+BnsUvUXo=' 'sha256-hBwLRkfdEtkEOoOVa52xEJQQCRJ0qPPJ8MRI3fhejrE=' 'sha256-dEQLydru3z2yuRGS/8VzaalU2wY48xuXdoO1zDPmT/A=' 'sha256-jhpHTyypc46kfr10/bvvFfjxyJNZcDvM0XsDAD5PJ2k=' 'sha256-sM4TCqADHMBZKYgE9fgtWACAry8C6tqaPljxMeTJ+w4=' https: 'sha256-5Tl1cMvpowm216MNWitZcm6dh1Ufik1QFyA6KadNiAY=' 'sha256-rvARxjbuUxilxb9RkOEv8RtqGIsmGYKyxv2IIH4MsrA=' 'sha256-hlaumtWL6YXbATpvURLyKaWUWs/apEDvcs19lYsGwsU=' 'sha256-WN2aiDPIBwBxhoVjMemOYgECjT6LzuFTAdA/DMR7T3A=' 'sha256-QrtzfXzemhvC/0Mz4p5MTgyHZ11cOMx/iKBQ2QfQoYU=' 'sha256-hVPsqt8jazJS/0O76JubiA90S0KG9ImECF/df+CNljI=' 'sha256-RAgBnM0wf+EU6GLC4DAwrlPlxaWbSFOv9fEZHb22Zqc=' 'sha256-q7LfTX8CemAjvalJEQZ5S+i7nuNEVbFaU6xkHvEAOeQ=' 'sha256-Hn02be8UsaO1J728ZDxGZlZGXBd85lEw3JklFYpfGPQ=' 'sha256-69KvOim8N1PE+6rP6TRe0P6GgFBZdTuNV9Lrr9y8KMc=' 'sha256-AcTLk9SPBTCpOP4TyHDG+Id7/GS/5o3fNLVi6oMU5NM=' https://netverify.com https://*.netverify.com https://icm.aexp-static.com https://qicm.americanexpress.com https://qwww435.americanexpress.com https://checkout.americanexpress.com https://www.paypalobjects.com https://c.paypal.com https://www.paypal.com https://*.klarnacdn.net blob: https://vdata.amap.com https://webapi.amap.com https://restapi.amap.com https://*.mapbox.com https://cardinaltrusted.com https://songbird.cardinalcommerce.com https://songbirdstag.cardinalcommerce.com https://includes.ccdc02.com https://includestest.ccdc02.com https://client-api.arkoselabs.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://js.stripe.com https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js https://pagead2.googlesyndication.com; style-src 'self' https: 'unsafe-inline' https://*.mapbox.com; worker-src 'self' https: blob:; report-uri /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=1e64ef96-15cc-4a90-ce8b-b08cad7dfbf7&version=sha%3De329dfc896dc5&report_only=false; report-to /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=1e64ef96-15cc-4a90-ce8b-b08cad7dfbf7&version=sha%3De329dfc896dc5&report_only=false",
+    "content-security-policy": null,
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    }
   },
   {
-   "url": "https://one.airbnb.com/",
+   "url": "https://next.airbnb.com/sitemap.xml",
+   "status": 404,
+   "bytes": 2947,
+   "sha256": "a71bb7d237aea979",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://m.airbnb.com/robots.txt",
    "status": 200,
-   "bytes": 931232,
-   "sha256": "918da5c141a471e5",
+   "bytes": 692778,
+   "sha256": "361bebb333100b17",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": "child-src blob:; connect-src 'self' https: wss://ws.airbnb.com wss://ws.airbnb.com https://netverify.com https://*.netverify.com wss: *.amap.com https://*.mapbox.com; default-src 'self' https: blob:; font-src 'self' data: https://*.muscache.com fonts.gstatic.com https://use.typekit.net https:; frame-src * https://*.cardinalcommerce.com; img-src 'self' https: data: https://*.mapbox.com blob:; media-src 'self' https: blob:; script-src 'self' 'unsafe-eval' https://a0.muscache.com https://cdn.siftscience.com https://ss.musthird.com https://t1.musthird.com https://bat.bing.com https://connect.facebook.net https://www.google-analytics.com https://www.googleadservices.com https://tpc.googlesyndication.com https://www.googletagmanager.com https://maps.googleapis.com https://ajax.googleapis.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com https://smartlock.google.com https://accounts.google.com https://app.link https://cdn.branch.io https://api.branch.io https://bam.nr-data.net https://js-agent.newrelic.com https://ethn.io https://s.yimg.jp https://api.geetest.com https://monitor.geetest.com https://api.geevisit.com https://cdn.ampproject.org https://storage.googleapis.com/workbox-cdn/ https://tagmanager.google.com https://pay.google.com https://songbird.cardinalcommerce.com/ https://www.recaptcha.net https://www.gstatic.cn https://airbnb-api.arkoselabs.com https://h.online-metrix.net 'sha256-rAm9O8JPZLtQmd84zMDzhsG5q35JscESxxcaFL7+DDc=' 'sha256-UyK/XBtZoFyQQOBAr1hmw2FP2Qaybdf4IyhWW0l2X+g=' 'sha256-tkE6UoU2uPxj11cP14u+e0wcpstDvH+WEB+BnsUvUXo=' 'sha256-hBwLRkfdEtkEOoOVa52xEJQQCRJ0qPPJ8MRI3fhejrE=' 'sha256-dEQLydru3z2yuRGS/8VzaalU2wY48xuXdoO1zDPmT/A=' 'sha256-jhpHTyypc46kfr10/bvvFfjxyJNZcDvM0XsDAD5PJ2k=' 'sha256-sM4TCqADHMBZKYgE9fgtWACAry8C6tqaPljxMeTJ+w4=' https: 'sha256-5Tl1cMvpowm216MNWitZcm6dh1Ufik1QFyA6KadNiAY=' 'sha256-rvARxjbuUxilxb9RkOEv8RtqGIsmGYKyxv2IIH4MsrA=' 'sha256-hlaumtWL6YXbATpvURLyKaWUWs/apEDvcs19lYsGwsU=' 'sha256-WN2aiDPIBwBxhoVjMemOYgECjT6LzuFTAdA/DMR7T3A=' 'sha256-QrtzfXzemhvC/0Mz4p5MTgyHZ11cOMx/iKBQ2QfQoYU=' 'sha256-hVPsqt8jazJS/0O76JubiA90S0KG9ImECF/df+CNljI=' 'sha256-RAgBnM0wf+EU6GLC4DAwrlPlxaWbSFOv9fEZHb22Zqc=' 'sha256-q7LfTX8CemAjvalJEQZ5S+i7nuNEVbFaU6xkHvEAOeQ=' 'sha256-Hn02be8UsaO1J728ZDxGZlZGXBd85lEw3JklFYpfGPQ=' 'sha256-69KvOim8N1PE+6rP6TRe0P6GgFBZdTuNV9Lrr9y8KMc=' 'sha256-AcTLk9SPBTCpOP4TyHDG+Id7/GS/5o3fNLVi6oMU5NM=' https://netverify.com https://*.netverify.com https://icm.aexp-static.com https://qicm.americanexpress.com https://qwww435.americanexpress.com https://checkout.americanexpress.com https://www.paypalobjects.com https://c.paypal.com https://www.paypal.com https://*.klarnacdn.net blob: https://vdata.amap.com https://webapi.amap.com https://restapi.amap.com https://*.mapbox.com https://cardinaltrusted.com https://songbird.cardinalcommerce.com https://songbirdstag.cardinalcommerce.com https://includes.ccdc02.com https://includestest.ccdc02.com https://client-api.arkoselabs.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://js.stripe.com https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js https://pagead2.googlesyndication.com; style-src 'self' https: 'unsafe-inline' https://*.mapbox.com; worker-src 'self' https: blob:; report-uri /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=11717de3-2dce-4e2f-3a9a-92334f07e100&version=sha%3De329dfc896dc5&report_only=false; report-to /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=11717de3-2dce-4e2f-3a9a-92334f07e100&version=sha%3De329dfc896dc5&report_only=false",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://m.airbnb.com/sitemap.xml",
+   "status": 200,
+   "bytes": 644336,
+   "sha256": "2d56697efcfdbd36",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": "child-src blob:; connect-src 'self' https: wss://ws.airbnb.com wss://ws.airbnb.com https://netverify.com https://*.netverify.com wss: *.amap.com https://*.mapbox.com; default-src 'self' https: blob:; font-src 'self' data: https://*.muscache.com fonts.gstatic.com https://use.typekit.net https:; frame-src * https://*.cardinalcommerce.com; img-src 'self' https: data: https://*.mapbox.com blob:; media-src 'self' https: blob:; script-src 'self' 'unsafe-eval' https://a0.muscache.com https://cdn.siftscience.com https://ss.musthird.com https://t1.musthird.com https://bat.bing.com https://connect.facebook.net https://www.google-analytics.com https://www.googleadservices.com https://tpc.googlesyndication.com https://www.googletagmanager.com https://maps.googleapis.com https://ajax.googleapis.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com https://smartlock.google.com https://accounts.google.com https://app.link https://cdn.branch.io https://api.branch.io https://bam.nr-data.net https://js-agent.newrelic.com https://ethn.io https://s.yimg.jp https://api.geetest.com https://monitor.geetest.com https://api.geevisit.com https://cdn.ampproject.org https://storage.googleapis.com/workbox-cdn/ https://tagmanager.google.com https://pay.google.com https://songbird.cardinalcommerce.com/ https://www.recaptcha.net https://www.gstatic.cn https://airbnb-api.arkoselabs.com https://h.online-metrix.net 'sha256-rAm9O8JPZLtQmd84zMDzhsG5q35JscESxxcaFL7+DDc=' 'sha256-UyK/XBtZoFyQQOBAr1hmw2FP2Qaybdf4IyhWW0l2X+g=' 'sha256-tkE6UoU2uPxj11cP14u+e0wcpstDvH+WEB+BnsUvUXo=' 'sha256-hBwLRkfdEtkEOoOVa52xEJQQCRJ0qPPJ8MRI3fhejrE=' 'sha256-dEQLydru3z2yuRGS/8VzaalU2wY48xuXdoO1zDPmT/A=' 'sha256-jhpHTyypc46kfr10/bvvFfjxyJNZcDvM0XsDAD5PJ2k=' 'sha256-sM4TCqADHMBZKYgE9fgtWACAry8C6tqaPljxMeTJ+w4=' https: 'sha256-5Tl1cMvpowm216MNWitZcm6dh1Ufik1QFyA6KadNiAY=' 'sha256-rvARxjbuUxilxb9RkOEv8RtqGIsmGYKyxv2IIH4MsrA=' 'sha256-hlaumtWL6YXbATpvURLyKaWUWs/apEDvcs19lYsGwsU=' 'sha256-WN2aiDPIBwBxhoVjMemOYgECjT6LzuFTAdA/DMR7T3A=' 'sha256-QrtzfXzemhvC/0Mz4p5MTgyHZ11cOMx/iKBQ2QfQoYU=' 'sha256-hVPsqt8jazJS/0O76JubiA90S0KG9ImECF/df+CNljI=' 'sha256-RAgBnM0wf+EU6GLC4DAwrlPlxaWbSFOv9fEZHb22Zqc=' 'sha256-q7LfTX8CemAjvalJEQZ5S+i7nuNEVbFaU6xkHvEAOeQ=' 'sha256-Hn02be8UsaO1J728ZDxGZlZGXBd85lEw3JklFYpfGPQ=' 'sha256-69KvOim8N1PE+6rP6TRe0P6GgFBZdTuNV9Lrr9y8KMc=' 'sha256-AcTLk9SPBTCpOP4TyHDG+Id7/GS/5o3fNLVi6oMU5NM=' https://netverify.com https://*.netverify.com https://icm.aexp-static.com https://qicm.americanexpress.com https://qwww435.americanexpress.com https://checkout.americanexpress.com https://www.paypalobjects.com https://c.paypal.com https://www.paypal.com https://*.klarnacdn.net blob: https://vdata.amap.com https://webapi.amap.com https://restapi.amap.com https://*.mapbox.com https://cardinaltrusted.com https://songbird.cardinalcommerce.com https://songbirdstag.cardinalcommerce.com https://includes.ccdc02.com https://includestest.ccdc02.com https://client-api.arkoselabs.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://js.stripe.com https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js https://pagead2.googlesyndication.com; style-src 'self' https: 'unsafe-inline' https://*.mapbox.com; worker-src 'self' https: blob:; report-uri /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=4301c55f-41a6-466d-ab4e-676f085e41c3&version=sha%3De329dfc896dc5&report_only=false; report-to /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=4301c55f-41a6-466d-ab4e-676f085e41c3&version=sha%3De329dfc896dc5&report_only=false",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://one.airbnb.com/robots.txt",
+   "status": 200,
+   "bytes": 931216,
+   "sha256": "c398606b09196806",
    "server": "ESF",
    "content_type": "text/html; charset=utf-8",
    "headers": {
@@ -103,24 +114,89 @@
    }
   },
   {
-   "url": "https://open.airbnb.com",
-   "error": "URLError: <urlopen error [Errno -2] Name or service not known>"
+   "url": "https://one.airbnb.com/sitemap.xml",
+   "status": 200,
+   "bytes": 984858,
+   "sha256": "9fa7bc78825831f4",
+   "server": "ESF",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "script-src 'report-sample' 'nonce-j4ootxADIYwKfIhS3V0ZCg' 'unsafe-inline';object-src 'none';base-uri 'self';report-uri /v3/signin/_/AccountsSignInUi/cspreport;worker-src 'self'",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
   },
   {
-   "url": "https://callbacks.airbnb.com/",
+   "url": "https://www.airbnb.com/arsenal-control-9f3a2b",
    "status": 404,
-   "bytes": 0,
-   "sha256": "e3b0c44298fc1c14",
+   "bytes": 2947,
+   "sha256": "a71bb7d237aea979",
    "server": "envoy",
-   "content_type": null,
+   "content_type": "text/html;charset=utf-8",
    "headers": {
     "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
     "content-security-policy": null,
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "control": true
+  },
+  {
+   "url": "https://next.airbnb.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 2947,
+   "sha256": "a71bb7d237aea979",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
+  },
+  {
+   "url": "https://m.airbnb.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 664518,
+   "sha256": "1e70952b8248c6ae",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": "child-src blob:; connect-src 'self' https: wss://ws.airbnb.com wss://ws.airbnb.com https://netverify.com https://*.netverify.com wss: *.amap.com https://*.mapbox.com; default-src 'self' https: blob:; font-src 'self' data: https://*.muscache.com fonts.gstatic.com https://use.typekit.net https:; frame-src * https://*.cardinalcommerce.com; img-src 'self' https: data: https://*.mapbox.com blob:; media-src 'self' https: blob:; script-src 'self' 'unsafe-eval' https://a0.muscache.com https://cdn.siftscience.com https://ss.musthird.com https://t1.musthird.com https://bat.bing.com https://connect.facebook.net https://www.google-analytics.com https://www.googleadservices.com https://tpc.googlesyndication.com https://www.googletagmanager.com https://maps.googleapis.com https://ajax.googleapis.com https://*.g.doubleclick.net https://www.google.com https://www.gstatic.com https://smartlock.google.com https://accounts.google.com https://app.link https://cdn.branch.io https://api.branch.io https://bam.nr-data.net https://js-agent.newrelic.com https://ethn.io https://s.yimg.jp https://api.geetest.com https://monitor.geetest.com https://api.geevisit.com https://cdn.ampproject.org https://storage.googleapis.com/workbox-cdn/ https://tagmanager.google.com https://pay.google.com https://songbird.cardinalcommerce.com/ https://www.recaptcha.net https://www.gstatic.cn https://airbnb-api.arkoselabs.com https://h.online-metrix.net 'sha256-rAm9O8JPZLtQmd84zMDzhsG5q35JscESxxcaFL7+DDc=' 'sha256-UyK/XBtZoFyQQOBAr1hmw2FP2Qaybdf4IyhWW0l2X+g=' 'sha256-tkE6UoU2uPxj11cP14u+e0wcpstDvH+WEB+BnsUvUXo=' 'sha256-hBwLRkfdEtkEOoOVa52xEJQQCRJ0qPPJ8MRI3fhejrE=' 'sha256-dEQLydru3z2yuRGS/8VzaalU2wY48xuXdoO1zDPmT/A=' 'sha256-jhpHTyypc46kfr10/bvvFfjxyJNZcDvM0XsDAD5PJ2k=' 'sha256-sM4TCqADHMBZKYgE9fgtWACAry8C6tqaPljxMeTJ+w4=' https: 'sha256-5Tl1cMvpowm216MNWitZcm6dh1Ufik1QFyA6KadNiAY=' 'sha256-rvARxjbuUxilxb9RkOEv8RtqGIsmGYKyxv2IIH4MsrA=' 'sha256-hlaumtWL6YXbATpvURLyKaWUWs/apEDvcs19lYsGwsU=' 'sha256-WN2aiDPIBwBxhoVjMemOYgECjT6LzuFTAdA/DMR7T3A=' 'sha256-QrtzfXzemhvC/0Mz4p5MTgyHZ11cOMx/iKBQ2QfQoYU=' 'sha256-hVPsqt8jazJS/0O76JubiA90S0KG9ImECF/df+CNljI=' 'sha256-RAgBnM0wf+EU6GLC4DAwrlPlxaWbSFOv9fEZHb22Zqc=' 'sha256-q7LfTX8CemAjvalJEQZ5S+i7nuNEVbFaU6xkHvEAOeQ=' 'sha256-Hn02be8UsaO1J728ZDxGZlZGXBd85lEw3JklFYpfGPQ=' 'sha256-69KvOim8N1PE+6rP6TRe0P6GgFBZdTuNV9Lrr9y8KMc=' 'sha256-AcTLk9SPBTCpOP4TyHDG+Id7/GS/5o3fNLVi6oMU5NM=' https://netverify.com https://*.netverify.com https://icm.aexp-static.com https://qicm.americanexpress.com https://qwww435.americanexpress.com https://checkout.americanexpress.com https://www.paypalobjects.com https://c.paypal.com https://www.paypal.com https://*.klarnacdn.net blob: https://vdata.amap.com https://webapi.amap.com https://restapi.amap.com https://*.mapbox.com https://cardinaltrusted.com https://songbird.cardinalcommerce.com https://songbirdstag.cardinalcommerce.com https://includes.ccdc02.com https://includestest.ccdc02.com https://client-api.arkoselabs.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://js.stripe.com https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js https://pagead2.googlesyndication.com; style-src 'self' https: 'unsafe-inline' https://*.mapbox.com; worker-src 'self' https: blob:; report-uri /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=43a62706-8e8f-44bb-c38f-8f4229bcf622&version=sha%3De329dfc896dc5&report_only=false; report-to /tracking/csp?controller=core-guest-loop&action=%2F&req_uuid=43a62706-8e8f-44bb-c38f-8f4229bcf622&version=sha%3De329dfc896dc5&report_only=false",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://one.airbnb.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 931827,
+   "sha256": "c06b79450bc98726",
+   "server": "ESF",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "script-src 'report-sample' 'nonce-f8h6dAyoS03k01jTibB6kQ' 'unsafe-inline';object-src 'none';base-uri 'self';report-uri /v3/signin/_/AccountsSignInUi/cspreport;worker-src 'self'",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
   }
+ ],
+ "control_path": "/arsenal-control-9f3a2b",
+ "catch_all": [
+  "m.airbnb.com",
+  "one.airbnb.com"
  ],
  "distinct_bodies": 7,
  "divergent_in_family": true

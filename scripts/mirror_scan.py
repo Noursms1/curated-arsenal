@@ -85,9 +85,18 @@ def probe(url, timeout=20, path="/"):
             "headers": {h: headers.get(h) for h in HEADERS_OF_INTEREST}}
 
 
+# Suffixes where the registrable domain is three labels, not two. A short list, because the
+# alternative - grouping foo.co.uk and bar.co.uk as one family - is a wrong answer that looks like
+# a right one. A host under a suffix not listed here is grouped on two labels, and that is stated.
+TWO_LABEL_SUFFIXES = {"co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au",
+                      "co.nz", "co.jp", "co.kr", "co.in", "co.za", "com.br", "com.tr", "com.cn"}
+
+
 def registrable(host):
-    """The last two labels. A grouping rule from the asset list, not a judgement about the app."""
+    """The registrable domain: three labels under a known two-label suffix, else two."""
     parts = host.split(".")
+    if len(parts) >= 3 and ".".join(parts[-2:]) in TWO_LABEL_SUFFIXES:
+        return ".".join(parts[-3:])
     return ".".join(parts[-2:]) if len(parts) >= 2 else host
 
 
@@ -101,13 +110,32 @@ def families(urls):
     return out
 
 
+def plan(fams, all_urls, args):
+    """What to probe. A family that is not in the list probes nothing - it never falls back."""
+    if args.family:
+        pool = list(fams.get(args.family, []))
+        if args.only:
+            wanted = [w.strip() for w in args.only.split(",") if w.strip()]
+            pool = [u for u in pool
+                    if u.split("//")[-1].split(".")[0] in wanted or
+                    any(u.split("//")[-1].startswith(w + ".") for w in wanted)]
+        return pool[:args.limit]
+    return all_urls[:args.limit]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--handle", required=True)
     ap.add_argument("--limit", type=int, default=4)
     ap.add_argument("--family", default=None,
                     help="only probe assets in this registrable domain, and say how many that is")
-    ap.add_argument("--path", default="/")
+    ap.add_argument("--path", default="/",
+                    help="one path, or several separated by commas: the same request on every surface")
+    ap.add_argument("--control", default=None,
+                    help="a path that cannot exist; if it answers like a real one, the surface has a "
+                         "catch-all and a 200 there means nothing")
+    ap.add_argument("--only", default=None,
+                    help="comma-separated hosts to restrict the run to, e.g. www,next,m")
     ap.add_argument("--pause", type=float, default=0.5)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
@@ -115,26 +143,48 @@ def main() -> int:
     auth = _auth()
     all_urls, total = mirrors(args.handle, auth, 10_000)
     fams = families(all_urls)
+    picks = plan(fams, all_urls, args)
     if args.family:
-        pool = fams.get(args.family, [])
-        picks = pool[:args.limit]
-        print("family %s: %d surfaces in scope, probing %d" % (args.family, len(pool), len(picks)))
+        print("family %s: %d surfaces in scope, probing %d"
+              % (args.family, len(fams.get(args.family, [])), len(picks)))
     else:
-        picks = all_urls[:args.limit]
         print("families: " + ", ".join("%s(%d)" % (k, len(v)) for k, v in sorted(fams.items())))
     path = os.path.join(ROOT, "cases", "%s-mirrors.json" % args.handle)
     state = {"handle": args.handle, "in_scope_urls": total, "tested": len(picks),
              "family": args.family, "families": {k: len(v) for k, v in fams.items()}, "rows": []}
-    for url in picks:
+    # Keep what earlier runs measured: a later run of one path must not erase another path's rows.
+    if os.path.exists(path):
         try:
-            state["rows"].append(probe(url, path=args.path))
-        except Exception as exc:  # a mirror that refuses is a row, not a silence
-            state["rows"].append({"url": url, "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
-        if args.write:
-            with open(path, "w") as fh:
-                json.dump(state, fh, indent=1)
-        time.sleep(args.pause)
-    ok = [r for r in state["rows"] if "status" in r]
+            old = json.load(open(path))
+            state["rows"] = list(old.get("rows", []))
+        except ValueError:
+            pass
+    paths = [x.strip() for x in args.path.split(",") if x.strip()]
+    if args.control:
+        state["control_path"] = args.control
+    for url in picks:
+        for one_path in paths:
+            try:
+                state["rows"].append(probe(url, path=one_path))
+            except Exception as exc:  # a mirror that refuses is a row, not a silence
+                state["rows"].append({"url": url + one_path,
+                                      "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
+            if args.write:
+                with open(path, "w") as fh:
+                    json.dump(state, fh, indent=1)
+            time.sleep(args.pause)
+    if args.control:
+        # The control runs last: it is the thing that decides whether any 200 above meant anything.
+        for url in picks:
+            try:
+                state["rows"].append(dict(probe(url, path=args.control), control=True))
+            except Exception as exc:
+                state["rows"].append({"url": url + args.control, "control": True,
+                                      "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
+            time.sleep(args.pause)
+        state["catch_all"] = sorted({r["url"].split("/")[2] for r in state["rows"]
+                                     if r.get("control") and r.get("status") == 200})
+    ok = [r for r in state["rows"] if "status" in r and not r.get("control")]
     state["distinct_bodies"] = len({r["sha256"] for r in ok})
     state["divergent_in_family"] = state["distinct_bodies"] > 1 if args.family else None
     if args.write:

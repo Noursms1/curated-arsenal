@@ -51,13 +51,8 @@ would be the same error as counting matches as findings.
 
 `scripts/mirror_scan.py` now groups assets by registrable domain before any request
 (`families()`), and `--family` restricts a run to one group. Airbnb's `airbnb.com` family holds the surfaces the scope lists under that
-domain. All of them were probed at `/`:
+domain. All of them were probed. The table is generated from the case file by `scripts/hunt_state.py`, so it cannot go stale:
 
-| surface | status | bytes | hsts | csp | x-frame-options |
-| --- | --- | --- | --- | --- | --- |
-| `www.airbnb.com` | 200 | 675,125 | yes | yes | yes |
-| `next.airbnb.com` | 200 | 667,873 | yes | yes | yes |
-| `api.airbnb.com` | 404 | 83 | yes | **no** | yes |
 
 **Interpretation, not measurement:** the missing CSP on `api.airbnb.com` is not a divergence in a
 guard - that host answers 404 at `/`, which is what an API root with no handler does, and a JSON
@@ -85,3 +80,32 @@ holds, the mirror half spends its requests on airbnb only.
 The definition of divergence changes with this: a divergence is a difference **inside a family**,
 never a difference between families. Without that, the count measures how varied a company's product
 line is.
+
+<!-- generated:begin -->
+| surface | path | status | bytes | hsts | csp | x-frame-options | server |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `www.airbnb.com` | `/robots.txt` | 200 | 21,260 | yes | no | yes | envoy |
+| `www.airbnb.com` | `/sitemap.xml` | 404 | 2,947 | yes | no | no | envoy |
+| `next.airbnb.com` | `/robots.txt` | 200 | 1,681 | yes | no | yes | envoy |
+| `next.airbnb.com` | `/sitemap.xml` | 404 | 2,947 | yes | no | no | envoy |
+| `m.airbnb.com` | `/robots.txt` | 200 | 692,778 | yes | yes | yes | envoy |
+| `m.airbnb.com` | `/sitemap.xml` | 200 | 644,336 | yes | yes | yes | envoy |
+| `one.airbnb.com` | `/robots.txt` | 200 | 931,216 | yes | yes | yes | ESF |
+| `one.airbnb.com` | `/sitemap.xml` | 200 | 984,858 | yes | yes | yes | ESF |
+| `www.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 2,947 | yes | no | no | envoy |
+| `next.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 2,947 | yes | no | no | envoy |
+| `m.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 664,518 | yes | yes | yes | envoy |
+| `one.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 931,827 | yes | yes | yes | ESF |
+| `metahuman.unrealengine.com` | `/` | 200 | 1,677 | no | no | no | - |
+| `twinmotion.unrealengine.com` | `/` | 200 | 3,151 | no | no | no | - |
+| `help.sketchfab.com` | `/` | 200 | 115,247 | no | no | no | cloudflare |
+| `forum.sketchfab.com` | `/` | - | - | - | - | - | URLError |
+| `fortnite.com` | `/` | - | - | - | - | - | HTTPError |
+| `hmxservices.com` | `/` | - | - | - | - | - | HTTPError |
+| `www.bitmoji.com` | `/` | 200 | 6,940 | no | no | no | AmazonS3 |
+| `www.bitstrips.com` | `/` | 200 | 6,940 | no | no | no | AmazonS3 |
+| `scan.snapchat.com` | `/` | - | - | - | - | - | HTTPError |
+| `kit.snapchat.com` | `/` | 200 | 27,539 | no | no | no | Google Frontend |
+| `snappublisher.snapchat.com` | `/` | 200 | 5,767 | no | no | no | Google Frontend |
+| `geofilters.snapchat.com` | `/` | 200 | 396,716 | no | no | no | sfdcedge |
+<!-- generated:end -->

@@ -50,3 +50,32 @@ def test_families_groups_by_registrable_domain():
     fams = mirror_scan.families(urls)
     assert len(fams["airbnb.com"]) == 3
     assert len(fams["hoteltonight.com"]) == 1
+
+
+class _Args:
+    def __init__(self, family=None, only=None, limit=9):
+        self.family, self.only, self.limit = family, only, limit
+
+
+def test_a_family_that_is_not_in_the_list_probes_nothing():
+    import mirror_scan as m
+
+    urls = ["https://www.airbnb.com/", "https://one.hoteltonight.com/"]
+    fams = m.families(urls)
+    assert m.plan(fams, urls, _Args(family="airbnb.com")) == ["https://www.airbnb.com/"]
+    assert m.plan(fams, urls, _Args(family="example.com")) == []
+    assert m.plan(fams, urls, _Args(family="airbnb.com", only="next")) == []
+
+
+def test_a_two_label_public_suffix_is_not_a_family():
+    import mirror_scan as m
+
+    assert m.registrable("foo.co.uk") == "foo.co.uk"
+    assert m.registrable("bar.co.uk") == "bar.co.uk"
+    assert m.registrable("www.airbnb.com") == "airbnb.com"
+
+
+def test_main_uses_plan_not_the_listing_order():
+    source = open(os.path.join(ROOT, "scripts", "mirror_scan.py")).read()
+    assert "picks = plan(fams, all_urls, args)" in source, (
+        "main must call plan(); otherwise deleting the grouping leaves the tests green")
