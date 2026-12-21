@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A second negative twin for the redirect check, and the handler bug that hid it
+`PENDING` - `engine/controls.py`, `tests/test_redirect_locale_twin.py`, `docs/BENCHMARK.md`. The open-redirect check now has two negatives: the one that only ever redirects to its own path, and a locale redirect that carries the payload along in the query - the exact shape that produced a false positive on a live target. The first version of that route raised inside the handler (`quote` was shadowed by a later local import), so it answered nothing, and a tool that gets no answer reports no finding: the benchmark counted a skipped case as a true negative. A test now asks the twin directly for its `302` and its `Location`. Re-measured: **16 true positives, 0 misses, 14 true negatives, 0 false positives**, 1 run failure, 4 cannot_determine, and zero handler exceptions in the log.
+
+
 ### The same substring defect in the other two redirect tools
 `PENDING` - `data/scripts/open_redirect_checker.py`, `data/scripts/open_redirect_v1.py`, `tests/test_redirect_matchers_sweep.py`. The advanced redirect tool was fixed to read the Location's host; the other two had the same defect and worse - `open_redirect_v1` called a payload in the final URL or anywhere in the body a finding, and `open_redirect_checker` called a payload in the body a finding. A locale redirect that carries the parameter along and a page that mentions the URL both look like open redirects to a substring match. All three now require a destination host that leaves the site and lands on the host the payload asked for.
 

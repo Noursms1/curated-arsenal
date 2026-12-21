@@ -17,7 +17,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlsplit, quote
 
 PROVEN = "proven"
 UNPROVEN = "unproven"
@@ -327,6 +327,19 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        elif parts.path == "/redirect-locale":
+            # The shape that produced a false positive on a live target: a locale
+            # redirect that carries the parameter along and stays on its own host.
+            # `/redirect-locale?url=//evil.example/` answers
+            # `Location: /en/?url=//evil.example/`, which contains the payload twice
+            # and sends the browser nowhere. A tool that reads the Location as a string
+            # reports a finding here; a tool that reads the destination host does not.
+            from urllib.parse import quote as _quote_locale
+            self.send_response(302)
+            self.send_header("Location", "/en/?url=%s" % _quote_locale(value, safe=""))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         elif parts.path == "/authorize-safe":
             # The authorization endpoint with the check in place: it answers the
             # login page and never sends the browser to a redirect_uri it was not
@@ -598,7 +611,7 @@ NEGATIVE_TWINS: Dict[str, str] = {
     "http_security_header_scanner": ("/headers", "/headers-json"),
     "websecscanner": ("/headers", "/headers-json"),
     "cookie_security_analyzer": ("/cookie-ok", "/cookie-two"),
-    "open_redirect_advanced_30_bypass_payload": "/redirect-safe?url=1",
+    "open_redirect_advanced_30_bypass_payload": ("/redirect-safe?url=1", "/redirect-locale?url=1"),
     "cors_misconfig_probe": "/cors-safe",
     # No negative twin yet for the three below: the control server IS the positive
     # service host-wide - /fetch fetches whatever it is handed, /latest/meta-data
