@@ -84,12 +84,12 @@ line is.
 <!-- generated:begin -->
 | surface | path | status | bytes | hsts | csp | x-frame-options | server |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `www.airbnb.com` | `/` | 200 | 690,146 | yes | yes | yes | envoy |
-| `next.airbnb.com` | `/` | 200 | 690,152 | yes | yes | yes | envoy |
+| `www.airbnb.com` | `/` | 200 | 668,526 | yes | yes | yes | envoy |
+| `next.airbnb.com` | `/` | 200 | 623,257 | yes | yes | yes | envoy |
 | `api.airbnb.com` | `/` | 404 | 83 | yes | no | yes | envoy |
 | `support-api.airbnb.com` | `/` | - | - | - | - | - | URLError |
 | `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | AmazonS3 |
-| `m.airbnb.com` | `/` | 200 | 692,449 | yes | yes | yes | envoy |
+| `m.airbnb.com` | `/` | 200 | 690,774 | yes | yes | yes | envoy |
 | `one.airbnb.com` | `/` | 200 | 931,232 | yes | yes | yes | ESF |
 | `open.airbnb.com` | `/` | - | - | - | - | - | URLError |
 | `callbacks.airbnb.com` | `/` | 404 | 0 | yes | no | no | envoy |
@@ -108,7 +108,7 @@ line is.
 | `www.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
 | `next.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
 | `api.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
-| `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | - |
+| `assets.airbnb.com` | `/` | 403 | 263 | no | no | no | - |
 | `m.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
 | `callbacks.airbnb.com` | `/` | - | - | - | - | - | URLError |
 | `metahuman.unrealengine.com` | `/` | 200 | 1,677 | no | no | no | - |
@@ -142,6 +142,18 @@ line is.
 | `geofilters.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 396,716 | yes | yes | yes | sfdcedge |
 | `accounts.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 746 | yes | yes | yes | API Gateway |
 | `app.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 194 | no | no | no | Google Frontend |
+| `ads.snapchat.com` | `/robots.txt` | 200 | 13,094 | yes | yes | yes | API Gateway |
+| `ads.snapchat.com` | `/api/v1/` | 200 | 13,094 | yes | yes | yes | API Gateway |
+| `ads.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 13,094 | yes | yes | yes | API Gateway |
+| `map.snapchat.com` | `/robots.txt` | 308 | 25 | yes | no | no | API Gateway |
+| `map.snapchat.com` | `/login` | 308 | 25 | yes | no | no | API Gateway |
+| `map.snapchat.com` | `/api/v1/` | 308 | 7 | yes | no | no | API Gateway |
+| `story.snapchat.com` | `/robots.txt` | 404 | 0 | no | no | no | API Gateway |
+| `story.snapchat.com` | `/login` | 404 | 0 | no | no | no | API Gateway |
+| `story.snapchat.com` | `/api/v1/` | 404 | 0 | no | no | no | API Gateway |
+| `ads.snapchat.com` | `/login` | 200 | 13,094 | yes | yes | yes | API Gateway |
+| `map.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 308 | 25 | yes | no | no | API Gateway |
+| `story.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 0 | no | no | no | API Gateway |
 <!-- generated:end -->
 
 ### The honest state of the hunt
@@ -167,7 +179,7 @@ paths on each: `/robots.txt`, `/login`, `/api/v1/`.
 | dimension | before | after | moved? |
 | --- | --- | --- | --- |
 | **secrets** | no secret scan on snapchat | unchanged | no |
-| **impact** | nothing to assess | two divergences reached the impact step; both died there | no |
+| **impact** | nothing to assess | two divergences reached the impact step: one rejected there (`app.snapchat.com`), one parked with a written question (`snappublisher`), so the dimension moved once and not in the direction of a finding | partly |
 | **mirrors** | the family was known to hold fifteen surfaces, none compared | six surfaces compared on three paths plus a control. Two are catch-alls - `geofilters` and `kit` answer every path with the application, so nothing they return is evidence about a path | yes |
 | **reverse engineering** | nothing opened | unchanged | no |
 
@@ -182,9 +194,22 @@ page said there was none. The rows point the same way: on this host the 404s are
 500 is the only response that produces a body, so `/api/v1/` is a different code path rather than a
 missing one.
 
-**The written question it is parked with:** is the endpoint live, how does it answer authenticated or
-with a different method, and does its error path leak state. Until one of those is answered it is not
-a finding and it is not a rejection.
+**The unauthenticated half is answered.** `OPTIONS` and `HEAD` on `/api/v1/` both return 500, while
+`/api/v1`, `/api/v2/` and `/api/` all return 404. So it is one handler that fails for every method
+rather than a wildcard, and the failure is specific to the trailing-slash path.
+
+**The authenticated half is a question for the program, not a request.** The policy says to use test
+accounts and nothing in it says how one is obtained, so no account exists to send with. That is
+written down rather than worked around.
+
+**What the CSP is worth: recon value, no vulnerability.** The allowlist on that 500 names
+environment-shaped hosts beside production ones - `ads-preprod`, `ads-hotfix`, `business-preprod`,
+`profile-preprod`, `preproduction-dot-softserve` and its hotfix twin. That is a map to non-production
+surfaces, which is where a missing guard is likeliest. It is recorded as its own artefact,
+`cases/snapchat-recon.json`, with the scope status of every name: **two of the names are in the
+program's asset list** (`accounts.snapchat.com`, `ads.snapchat.com`) and the rest are not, so the rest
+are not testable at all. `ads.snapchat.com` was probed: it answers every path with the same
+13,094-byte shell, so there is nothing there to compare.
 
 **`app.snapchat.com` sends no HSTS and answers every path with the same 194-byte 404**, control path
 included. There is no document there to downgrade and no redirect to strip. **Rejected at the impact

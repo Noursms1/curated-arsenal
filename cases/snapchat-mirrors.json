@@ -1,7 +1,7 @@
 {
  "handle": "snapchat",
  "in_scope_urls": 30,
- "tested": 6,
+ "tested": 9,
  "family": "snapchat.com",
  "families": {
   "bitmoji.com": 1,
@@ -21,6 +21,7 @@
    "url": "https://scan.snapchat.com/robots.txt",
    "status": 308,
    "bytes": 66,
+   "body_head": "Permanent Redirect. Redirecting to https://ar.snap.com/lens-studio",
    "sha256": "83e747f0002a5f8e",
    "server": "Google Frontend",
    "content_type": "text/plain; charset=utf-8",
@@ -30,13 +31,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://scan.snapchat.com/login",
    "status": 308,
    "bytes": 66,
+   "body_head": "Permanent Redirect. Redirecting to https://ar.snap.com/lens-studio",
    "sha256": "83e747f0002a5f8e",
    "server": "Google Frontend",
    "content_type": "text/plain; charset=utf-8",
@@ -46,13 +47,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://scan.snapchat.com/api/v1/",
    "status": 308,
    "bytes": 66,
+   "body_head": "Permanent Redirect. Redirecting to https://ar.snap.com/lens-studio",
    "sha256": "83e747f0002a5f8e",
    "server": "Google Frontend",
    "content_type": "text/plain; charset=utf-8",
@@ -62,13 +63,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://kit.snapchat.com/robots.txt",
    "status": 200,
    "bytes": 27539,
+   "body_head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" class=\"plugin-pages plugin-id-default\" data-has-hydrated=\"false\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"generator\" content=\"Docusaurus v3.9.2\">\n<title data-rh=\"true\">Snap for Developers</title><meta data-rh=\"true\" property=\"og:title\" content=\"Snap for Developers\"><meta data-rh=\"true\" name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta da",
    "sha256": "7b137f27182464b6",
    "server": "Google Frontend",
    "content_type": "text/html; charset=utf-8",
@@ -78,13 +79,13 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": true
+   }
   },
   {
    "url": "https://kit.snapchat.com/login",
    "status": 200,
    "bytes": 27539,
+   "body_head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" class=\"plugin-pages plugin-id-default\" data-has-hydrated=\"false\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"generator\" content=\"Docusaurus v3.9.2\">\n<title data-rh=\"true\">Snap for Developers</title><meta data-rh=\"true\" property=\"og:title\" content=\"Snap for Developers\"><meta data-rh=\"true\" name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta da",
    "sha256": "7b137f27182464b6",
    "server": "Google Frontend",
    "content_type": "text/html; charset=utf-8",
@@ -94,13 +95,13 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": true
+   }
   },
   {
    "url": "https://kit.snapchat.com/api/v1/",
    "status": 308,
    "bytes": 7,
+   "body_head": "/api/v1",
    "sha256": "b969bf5c019ee230",
    "server": "API Gateway",
    "content_type": null,
@@ -110,13 +111,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://snappublisher.snapchat.com/robots.txt",
    "status": 404,
    "bytes": 0,
+   "body_head": "",
    "sha256": "e3b0c44298fc1c14",
    "server": "Google Frontend",
    "content_type": "text/html",
@@ -126,13 +127,13 @@
     "x-frame-options": "sameorigin",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://snappublisher.snapchat.com/login",
    "status": 404,
    "bytes": 0,
+   "body_head": "",
    "sha256": "e3b0c44298fc1c14",
    "server": "Google Frontend",
    "content_type": "text/html",
@@ -142,13 +143,13 @@
     "x-frame-options": "sameorigin",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://snappublisher.snapchat.com/api/v1/",
    "status": 500,
    "bytes": 206,
+   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>500 Request failed.</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Request failed.</h1>\n</body></html>\n",
    "sha256": "0977afa871dad01c",
    "server": "Google Frontend",
    "content_type": "text/html;charset=utf-8",
@@ -158,13 +159,13 @@
     "x-frame-options": "sameorigin",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://geofilters.snapchat.com/robots.txt",
    "status": 200,
    "bytes": 45,
+   "body_head": "User-agent: *\nDisallow: /org/guest/accounts/\n",
    "sha256": "ed4bda2309e29dd8",
    "server": "Google Frontend",
    "content_type": "text/plain",
@@ -174,13 +175,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://geofilters.snapchat.com/login",
    "status": 200,
    "bytes": 396716,
+   "body_head": "\r\n    <!DOCTYPE html><html lang=\"en-US\" dir=\"ltr\"><head><title>businesshelp</title><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://service.force.com/embeddedservice/ https://cdn.content.aws-dev2-uswest2.aws.sfdc.cl/ https://cdn.content.aws-prod1-useast1.aws.sfdc.cl/ https://payments.salesforce.com/ https://js.stripe.co",
    "sha256": "bfc02a9fda99d9b1",
    "server": "sfdcedge",
    "content_type": "text/html;charset=UTF-8",
@@ -190,13 +191,13 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": true
+   }
   },
   {
    "url": "https://geofilters.snapchat.com/api/v1/",
    "status": 200,
    "bytes": 396716,
+   "body_head": "\r\n    <!DOCTYPE html><html lang=\"en-US\" dir=\"ltr\"><head><title>businesshelp</title><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://service.force.com/embeddedservice/ https://cdn.content.aws-dev2-uswest2.aws.sfdc.cl/ https://cdn.content.aws-prod1-useast1.aws.sfdc.cl/ https://payments.salesforce.com/ https://js.stripe.co",
    "sha256": "bfc02a9fda99d9b1",
    "server": "sfdcedge",
    "content_type": "text/html;charset=UTF-8",
@@ -206,13 +207,13 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": true
+   }
   },
   {
    "url": "https://accounts.snapchat.com/robots.txt",
    "status": 200,
    "bytes": 134,
+   "body_head": "# *\nUser-agent: *\nAllow: /\n\n# Host\nHost: https://accounts.snapchat.com\n\n# Sitemaps\nSitemap: https://accounts.snapchat.com/sitemap.xml\n",
    "sha256": "94ff7e3d7051bd84",
    "server": "API Gateway",
    "content_type": "text/plain; charset=UTF-8",
@@ -222,13 +223,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://accounts.snapchat.com/login",
    "status": 404,
    "bytes": 746,
+   "body_head": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\"><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"origin\"><meta name=\"apple-itunes-app\" content=\"app-id=447188370\"><title>404 &bull; Snapchat</title><meta name=\"apple-mobile-web-app-capable\" content=\"no\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"",
    "sha256": "6888867e9ecaed11",
    "server": "API Gateway",
    "content_type": "text/html;charset=utf-8",
@@ -238,13 +239,13 @@
     "x-frame-options": "allow-from https://iframe.arkoselabs.com",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://accounts.snapchat.com/api/v1/",
    "status": 404,
    "bytes": 746,
+   "body_head": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\"><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"origin\"><meta name=\"apple-itunes-app\" content=\"app-id=447188370\"><title>404 &bull; Snapchat</title><meta name=\"apple-mobile-web-app-capable\" content=\"no\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"",
    "sha256": "6888867e9ecaed11",
    "server": "API Gateway",
    "content_type": "text/html;charset=utf-8",
@@ -254,13 +255,13 @@
     "x-frame-options": "allow-from https://iframe.arkoselabs.com",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://app.snapchat.com/robots.txt",
    "status": 404,
    "bytes": 194,
+   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>404 Not Found</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Not Found</h1>\n</body></html>\n",
    "sha256": "b065d034885cfc79",
    "server": "Google Frontend",
    "content_type": "text/html;charset=utf-8",
@@ -270,13 +271,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://app.snapchat.com/login",
    "status": 404,
    "bytes": 194,
+   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>404 Not Found</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Not Found</h1>\n</body></html>\n",
    "sha256": "b065d034885cfc79",
    "server": "Google Frontend",
    "content_type": "text/html;charset=utf-8",
@@ -286,13 +287,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://app.snapchat.com/api/v1/",
    "status": 404,
    "bytes": 194,
+   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>404 Not Found</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Not Found</h1>\n</body></html>\n",
    "sha256": "b065d034885cfc79",
    "server": "Google Frontend",
    "content_type": "text/html;charset=utf-8",
@@ -302,13 +303,13 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   },
-   "shell": false
+   }
   },
   {
    "url": "https://scan.snapchat.com/arsenal-control-9f3a2b",
    "status": 308,
    "bytes": 66,
+   "body_head": "Permanent Redirect. Redirecting to https://ar.snap.com/lens-studio",
    "sha256": "83e747f0002a5f8e",
    "server": "Google Frontend",
    "content_type": "text/plain; charset=utf-8",
@@ -319,13 +320,13 @@
     "access-control-allow-origin": null,
     "x-content-type-options": null
    },
-   "control": true,
-   "shell": false
+   "control": true
   },
   {
    "url": "https://kit.snapchat.com/arsenal-control-9f3a2b",
    "status": 200,
    "bytes": 27539,
+   "body_head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" class=\"plugin-pages plugin-id-default\" data-has-hydrated=\"false\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"generator\" content=\"Docusaurus v3.9.2\">\n<title data-rh=\"true\">Snap for Developers</title><meta data-rh=\"true\" property=\"og:title\" content=\"Snap for Developers\"><meta data-rh=\"true\" name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta da",
    "sha256": "7b137f27182464b6",
    "server": "Google Frontend",
    "content_type": "text/html; charset=utf-8",
@@ -336,13 +337,13 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true,
-   "shell": false
+   "control": true
   },
   {
    "url": "https://snappublisher.snapchat.com/arsenal-control-9f3a2b",
    "status": 404,
    "bytes": 0,
+   "body_head": "",
    "sha256": "e3b0c44298fc1c14",
    "server": "Google Frontend",
    "content_type": "text/html",
@@ -353,13 +354,13 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true,
-   "shell": false
+   "control": true
   },
   {
    "url": "https://geofilters.snapchat.com/arsenal-control-9f3a2b",
    "status": 200,
    "bytes": 396716,
+   "body_head": "\r\n    <!DOCTYPE html><html lang=\"en-US\" dir=\"ltr\"><head><title>businesshelp</title><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://service.force.com/embeddedservice/ https://cdn.content.aws-dev2-uswest2.aws.sfdc.cl/ https://cdn.content.aws-prod1-useast1.aws.sfdc.cl/ https://payments.salesforce.com/ https://js.stripe.co",
    "sha256": "bfc02a9fda99d9b1",
    "server": "sfdcedge",
    "content_type": "text/html;charset=UTF-8",
@@ -370,13 +371,13 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true,
-   "shell": false
+   "control": true
   },
   {
    "url": "https://accounts.snapchat.com/arsenal-control-9f3a2b",
    "status": 404,
    "bytes": 746,
+   "body_head": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\"><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"origin\"><meta name=\"apple-itunes-app\" content=\"app-id=447188370\"><title>404 &bull; Snapchat</title><meta name=\"apple-mobile-web-app-capable\" content=\"no\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"",
    "sha256": "6888867e9ecaed11",
    "server": "API Gateway",
    "content_type": "text/html;charset=utf-8",
@@ -387,13 +388,13 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true,
-   "shell": false
+   "control": true
   },
   {
    "url": "https://app.snapchat.com/arsenal-control-9f3a2b",
    "status": 404,
    "bytes": 194,
+   "body_head": "<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>404 Not Found</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Not Found</h1>\n</body></html>\n",
    "sha256": "b065d034885cfc79",
    "server": "Google Frontend",
    "content_type": "text/html;charset=utf-8",
@@ -404,16 +405,211 @@
     "access-control-allow-origin": null,
     "x-content-type-options": null
    },
-   "control": true,
-   "shell": false
+   "control": true
+  },
+  {
+   "url": "https://ads.snapchat.com/robots.txt",
+   "status": 200,
+   "bytes": 13094,
+   "body_head": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><title>Snapchat Ads Manager</title><meta name=\"description\" content=\"Snapchat Ads Manager is Snapchat's self-serve advertising platform. Login or get started today to create, manage, and monitor your Snapchat ad campaigns\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0\"/><meta data-rh=\"t",
+   "sha256": "8fdf662a43268191",
+   "server": "API Gateway",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; manifest-src https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net; script-src 'self' blob: 'sha256-hCTNlFqzidWwi97XgqmHWxgFyfu4i8DJW6yudBCRam8=' 'sha256-3hQB2zM3QAfBMdBr5VqdDE+oC8i+2gGOKlq0O775D8g=' 'sha256-lR5uMxqu5166v4DSxqvBqijKVevh6KrmDFCAgyhHLhI=' 'sha256-hg6MIJBZi9U2ZxOyi0rQZ5E7DP6tzaQ4zvKbrTQKXGw=' 'sha256-KBpwv/qBRb6WR2i5/Xyv/FEfVCy3zKW0GyhEt561HpI=' https://tagmanager.google.com https://ads-interfaces.sc-cdn.net https://apis.google.com https://apps.rokt.com/ https://sc-static.net https://sentry.sc-prod.net https://snap.licdn.com https://tpc.googlesyndication.com https://www.clarity.ms https://www.google-analytics.com https://www.googletagmanager.com https://accounts.google.com https://www.gstatic.com https://www.snapchat.com https://storage.googleapis.com/scps-dev/ 'sha256-4KAduTSJb5e0iKuvbIMynY0pvvcDPIkrrNBA39R7Z8Y=' 'sha256-/sQ8izW+K7Vxh4anWNZR6YTTht/hKmQ4QG1etwKbO9M=' https://assets.braintreegateway.com https://*.paypal.com https://www.paypalobjects.com https://includes.ccdc02.com https://songbird.cardinalcommerce.com https://analytics.twitter.com https://googleads.g.doubleclick.net https://learn.advertising.snapchat.com https://static.ads-twitter.com https://p.adsymptotic.com https://pardot.com https://pi.pardot.com https://platform.twitter.com https://px.ads.linkedin.com https://sjs.bizographics.com https://www.google.com https://www.googleadservices.com https://bat.bing.com https://connect.facebook.net https://cdn.taboola.com https://trc.taboola.com https://amplify.outbrain.com https://wsdk.rokt.com https://release-manager.sc-cdn.net https://js.braintreegateway.com https://api.mapbox.com https://checkout.razorpay.com https://analytics.google.com https://tr.snapchat.com https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001 https://edge.fullstory.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://snapchat.my.site.com 'sha256-F6s3XAlYGxFlzeqMOX4x7D7Ni9uNPCjWBZhnABPITsg=' 'sha256-H8oI/YDUWk9RLpkuaNmHMEkxVsfPFzL6F5/IoMfi9nM='; connect-src 'self' blob: data: https://*.zopim.com https://accounts.snapchat.com https://ad-manager-creatives-production-asia.storage.googleapis.com https://ad-manager-creatives-production-europe.storage.googleapis.com https://ad-manager-creatives-production-us.storage.googleapis.com https://ad-manager-creatives-production.storage.googleapis.com https://ads-interfaces.sc-cdn.net https://ads-preprod.snapchat.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://adsapisc.appspot.com https://am-api.snapchat.com https://aws.api.snapchat.com https://bat.bing.com https://bolt-gcdn.sc-cdn.net https://businessapi.snapchat.com https://cdn.optimizely.com https://cf-st.sc-cdn.net https://gcp.api.snapchat.com https://googleads.g.doubleclick.net https://hotfix-dot-softserve-prod.appspot.com https://logx.optimizely.com/v1/events https://preproduction-dot-softserve-prod.appspot.com https://products.snapads.com https://release-manager.sc-cdn.net https://s.sc-cdn.net https://sentry.sc-prod.net https://snap-web-chat.appspot.com https://storage.googleapis.com/ads-manager-ai-agents-attachments-staging/ https://storage.googleapis.com/ads-manager-ai-agents-attachments-prod/ https://tr.snapchat.com https://trc.taboola.com https://us-central1-gcp.api.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://webto.salesforce.com https://www.google-analytics.com https://www.googletagmanager.com https://www.googleapis.com/oauth2/v3/userinfo https://www.snapchat.com wss://*.zopim.com https://ads-gateway.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net/ https://api.braintreegateway.com https://*.braintree-api.com https://client-analytics.braintreegateway.com https://www.paypal.com https://*.tiles.mapbox.com https://api.mapbox.com https://*.cardinalcommerce.com https://creativesuite-prod.appspot.com https://snappublisher.snapchat.com https://pcs-prod-feed-external-bucket.storage.googleapis.com https://softserve-prod-spreadsheet-uploads.storage.googleapis.com https://softserve-prod-cold-start-uploads.storage.googleapis.com https://adsapisam.snapchat.com https://community-lens.storage.googleapis.com https://browser-info-collector.dlocal.com https://stats.g.doubleclick.net https://cdn.linkedin.oribi.io/ https://graphql.contentful.com https://adsapi-gae-prod.mesh.sc-corp.net https://am-middle-tier.mesh.sc-corp.net https://crm-mt.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net https://checkout.razorpay.com https://analytics.google.com https://*.clarity.ms https://tr6.snapchat.com https://session.snapchat.com https://web-platform.snap.com https://storage.googleapis.com/ads-gateway-campaign-details-production/ https://edge.fullstory.com https://rs.fullstory.com https://www.google.com/ccm/collect https://pagead2.googlesyndication.com https://www.googleadservices.com https://www.google.com https://google.com https://snapchat.my.site.com https://storage.googleapis.com/ad-manager-creatives-production-us https://mcp.mesh.sc-corp.net https://ads-manager-agents.mesh.sc-corp.net https://us-central1-gcp.api.snapchat.com/am-agent https://storage.googleapis.com/ad-manager-creatives-production-us/ https://storage.googleapis.com/ad-manager-creatives-production/ https://storage.googleapis.com/ad-manager-creatives-production-europe/ https://storage.googleapis.com/ad-manager-creatives-production-asia/; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com https://content.googleapis.com https://*.kaptcha.com https://assets.braintreegateway.com https://*.paypal.com; img-src https: 'self' data: blob: https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://app.snapchat.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net https://csi.gstatic.com https://googleads.g.doubleclick.net https://images.ctfassets.net https://lens-storage.storage.googleapis.com https://p.adsymptotic.com https://products.snapads.com https://px.ads.linkedin.com https://render.bitstrips.com https://snap-central.appspot.com https://snapchatpd-a.akamaihd.net https://snapcodes.storage.googleapis.com https://ssl.gstatic.com https://stats.g.doubleclick.net https://storage.googleapis.com https://community-lens.storage.googleapis.com https://t.co https://v2uploads.zopim.io https://www.google-analytics.com https://www.google.com https://www.googleadservices.com https://www.googletagmanager.com https://www.gstatic.com https://www.snapchat.com https://bat.bing.com https://www.facebook.com https://www.linkedin.com https://cdn.taboola.com http://tr.outbrain.com http://amplifypixel.outbrain.com https://*.kaptcha.com https://api.mapbox.com https://www.paypal.com https://t.paypal.com https://checkout.paypal.com https://assets.braintreegateway.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://google.com; style-src 'self' 'unsafe-inline' blob: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com https://release-manager.sc-cdn.net https://sc-static.net https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001; media-src 'self' data: blob: https://storage.googleapis.com https://community-lens.storage.googleapis.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://products.snapads.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net; font-src 'self' data: https://storage.googleapis.com https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net https://snap-design-system.storage.googleapis.com; frame-src * https://www.googletagmanager.com https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; frame-ancestors https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; report-uri https://gcp.api.snapchat.com/web-reporting/report; report-to csp-endpoint",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://ads.snapchat.com/api/v1/",
+   "status": 200,
+   "bytes": 13094,
+   "body_head": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><title>Snapchat Ads Manager</title><meta name=\"description\" content=\"Snapchat Ads Manager is Snapchat's self-serve advertising platform. Login or get started today to create, manage, and monitor your Snapchat ad campaigns\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0\"/><meta data-rh=\"t",
+   "sha256": "8fdf662a43268191",
+   "server": "API Gateway",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; manifest-src https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net; script-src 'self' blob: 'sha256-hCTNlFqzidWwi97XgqmHWxgFyfu4i8DJW6yudBCRam8=' 'sha256-3hQB2zM3QAfBMdBr5VqdDE+oC8i+2gGOKlq0O775D8g=' 'sha256-lR5uMxqu5166v4DSxqvBqijKVevh6KrmDFCAgyhHLhI=' 'sha256-hg6MIJBZi9U2ZxOyi0rQZ5E7DP6tzaQ4zvKbrTQKXGw=' 'sha256-KBpwv/qBRb6WR2i5/Xyv/FEfVCy3zKW0GyhEt561HpI=' https://tagmanager.google.com https://ads-interfaces.sc-cdn.net https://apis.google.com https://apps.rokt.com/ https://sc-static.net https://sentry.sc-prod.net https://snap.licdn.com https://tpc.googlesyndication.com https://www.clarity.ms https://www.google-analytics.com https://www.googletagmanager.com https://accounts.google.com https://www.gstatic.com https://www.snapchat.com https://storage.googleapis.com/scps-dev/ 'sha256-4KAduTSJb5e0iKuvbIMynY0pvvcDPIkrrNBA39R7Z8Y=' 'sha256-/sQ8izW+K7Vxh4anWNZR6YTTht/hKmQ4QG1etwKbO9M=' https://assets.braintreegateway.com https://*.paypal.com https://www.paypalobjects.com https://includes.ccdc02.com https://songbird.cardinalcommerce.com https://analytics.twitter.com https://googleads.g.doubleclick.net https://learn.advertising.snapchat.com https://static.ads-twitter.com https://p.adsymptotic.com https://pardot.com https://pi.pardot.com https://platform.twitter.com https://px.ads.linkedin.com https://sjs.bizographics.com https://www.google.com https://www.googleadservices.com https://bat.bing.com https://connect.facebook.net https://cdn.taboola.com https://trc.taboola.com https://amplify.outbrain.com https://wsdk.rokt.com https://release-manager.sc-cdn.net https://js.braintreegateway.com https://api.mapbox.com https://checkout.razorpay.com https://analytics.google.com https://tr.snapchat.com https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001 https://edge.fullstory.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://snapchat.my.site.com 'sha256-F6s3XAlYGxFlzeqMOX4x7D7Ni9uNPCjWBZhnABPITsg=' 'sha256-H8oI/YDUWk9RLpkuaNmHMEkxVsfPFzL6F5/IoMfi9nM='; connect-src 'self' blob: data: https://*.zopim.com https://accounts.snapchat.com https://ad-manager-creatives-production-asia.storage.googleapis.com https://ad-manager-creatives-production-europe.storage.googleapis.com https://ad-manager-creatives-production-us.storage.googleapis.com https://ad-manager-creatives-production.storage.googleapis.com https://ads-interfaces.sc-cdn.net https://ads-preprod.snapchat.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://adsapisc.appspot.com https://am-api.snapchat.com https://aws.api.snapchat.com https://bat.bing.com https://bolt-gcdn.sc-cdn.net https://businessapi.snapchat.com https://cdn.optimizely.com https://cf-st.sc-cdn.net https://gcp.api.snapchat.com https://googleads.g.doubleclick.net https://hotfix-dot-softserve-prod.appspot.com https://logx.optimizely.com/v1/events https://preproduction-dot-softserve-prod.appspot.com https://products.snapads.com https://release-manager.sc-cdn.net https://s.sc-cdn.net https://sentry.sc-prod.net https://snap-web-chat.appspot.com https://storage.googleapis.com/ads-manager-ai-agents-attachments-staging/ https://storage.googleapis.com/ads-manager-ai-agents-attachments-prod/ https://tr.snapchat.com https://trc.taboola.com https://us-central1-gcp.api.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://webto.salesforce.com https://www.google-analytics.com https://www.googletagmanager.com https://www.googleapis.com/oauth2/v3/userinfo https://www.snapchat.com wss://*.zopim.com https://ads-gateway.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net/ https://api.braintreegateway.com https://*.braintree-api.com https://client-analytics.braintreegateway.com https://www.paypal.com https://*.tiles.mapbox.com https://api.mapbox.com https://*.cardinalcommerce.com https://creativesuite-prod.appspot.com https://snappublisher.snapchat.com https://pcs-prod-feed-external-bucket.storage.googleapis.com https://softserve-prod-spreadsheet-uploads.storage.googleapis.com https://softserve-prod-cold-start-uploads.storage.googleapis.com https://adsapisam.snapchat.com https://community-lens.storage.googleapis.com https://browser-info-collector.dlocal.com https://stats.g.doubleclick.net https://cdn.linkedin.oribi.io/ https://graphql.contentful.com https://adsapi-gae-prod.mesh.sc-corp.net https://am-middle-tier.mesh.sc-corp.net https://crm-mt.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net https://checkout.razorpay.com https://analytics.google.com https://*.clarity.ms https://tr6.snapchat.com https://session.snapchat.com https://web-platform.snap.com https://storage.googleapis.com/ads-gateway-campaign-details-production/ https://edge.fullstory.com https://rs.fullstory.com https://www.google.com/ccm/collect https://pagead2.googlesyndication.com https://www.googleadservices.com https://www.google.com https://google.com https://snapchat.my.site.com https://storage.googleapis.com/ad-manager-creatives-production-us https://mcp.mesh.sc-corp.net https://ads-manager-agents.mesh.sc-corp.net https://us-central1-gcp.api.snapchat.com/am-agent https://storage.googleapis.com/ad-manager-creatives-production-us/ https://storage.googleapis.com/ad-manager-creatives-production/ https://storage.googleapis.com/ad-manager-creatives-production-europe/ https://storage.googleapis.com/ad-manager-creatives-production-asia/; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com https://content.googleapis.com https://*.kaptcha.com https://assets.braintreegateway.com https://*.paypal.com; img-src https: 'self' data: blob: https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://app.snapchat.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net https://csi.gstatic.com https://googleads.g.doubleclick.net https://images.ctfassets.net https://lens-storage.storage.googleapis.com https://p.adsymptotic.com https://products.snapads.com https://px.ads.linkedin.com https://render.bitstrips.com https://snap-central.appspot.com https://snapchatpd-a.akamaihd.net https://snapcodes.storage.googleapis.com https://ssl.gstatic.com https://stats.g.doubleclick.net https://storage.googleapis.com https://community-lens.storage.googleapis.com https://t.co https://v2uploads.zopim.io https://www.google-analytics.com https://www.google.com https://www.googleadservices.com https://www.googletagmanager.com https://www.gstatic.com https://www.snapchat.com https://bat.bing.com https://www.facebook.com https://www.linkedin.com https://cdn.taboola.com http://tr.outbrain.com http://amplifypixel.outbrain.com https://*.kaptcha.com https://api.mapbox.com https://www.paypal.com https://t.paypal.com https://checkout.paypal.com https://assets.braintreegateway.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://google.com; style-src 'self' 'unsafe-inline' blob: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com https://release-manager.sc-cdn.net https://sc-static.net https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001; media-src 'self' data: blob: https://storage.googleapis.com https://community-lens.storage.googleapis.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://products.snapads.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net; font-src 'self' data: https://storage.googleapis.com https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net https://snap-design-system.storage.googleapis.com; frame-src * https://www.googletagmanager.com https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; frame-ancestors https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; report-uri https://gcp.api.snapchat.com/web-reporting/report; report-to csp-endpoint",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://ads.snapchat.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 13094,
+   "body_head": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><title>Snapchat Ads Manager</title><meta name=\"description\" content=\"Snapchat Ads Manager is Snapchat's self-serve advertising platform. Login or get started today to create, manage, and monitor your Snapchat ad campaigns\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0\"/><meta data-rh=\"t",
+   "sha256": "8fdf662a43268191",
+   "server": "API Gateway",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; manifest-src https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net; script-src 'self' blob: 'sha256-hCTNlFqzidWwi97XgqmHWxgFyfu4i8DJW6yudBCRam8=' 'sha256-3hQB2zM3QAfBMdBr5VqdDE+oC8i+2gGOKlq0O775D8g=' 'sha256-lR5uMxqu5166v4DSxqvBqijKVevh6KrmDFCAgyhHLhI=' 'sha256-hg6MIJBZi9U2ZxOyi0rQZ5E7DP6tzaQ4zvKbrTQKXGw=' 'sha256-KBpwv/qBRb6WR2i5/Xyv/FEfVCy3zKW0GyhEt561HpI=' https://tagmanager.google.com https://ads-interfaces.sc-cdn.net https://apis.google.com https://apps.rokt.com/ https://sc-static.net https://sentry.sc-prod.net https://snap.licdn.com https://tpc.googlesyndication.com https://www.clarity.ms https://www.google-analytics.com https://www.googletagmanager.com https://accounts.google.com https://www.gstatic.com https://www.snapchat.com https://storage.googleapis.com/scps-dev/ 'sha256-4KAduTSJb5e0iKuvbIMynY0pvvcDPIkrrNBA39R7Z8Y=' 'sha256-/sQ8izW+K7Vxh4anWNZR6YTTht/hKmQ4QG1etwKbO9M=' https://assets.braintreegateway.com https://*.paypal.com https://www.paypalobjects.com https://includes.ccdc02.com https://songbird.cardinalcommerce.com https://analytics.twitter.com https://googleads.g.doubleclick.net https://learn.advertising.snapchat.com https://static.ads-twitter.com https://p.adsymptotic.com https://pardot.com https://pi.pardot.com https://platform.twitter.com https://px.ads.linkedin.com https://sjs.bizographics.com https://www.google.com https://www.googleadservices.com https://bat.bing.com https://connect.facebook.net https://cdn.taboola.com https://trc.taboola.com https://amplify.outbrain.com https://wsdk.rokt.com https://release-manager.sc-cdn.net https://js.braintreegateway.com https://api.mapbox.com https://checkout.razorpay.com https://analytics.google.com https://tr.snapchat.com https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001 https://edge.fullstory.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://snapchat.my.site.com 'sha256-F6s3XAlYGxFlzeqMOX4x7D7Ni9uNPCjWBZhnABPITsg=' 'sha256-H8oI/YDUWk9RLpkuaNmHMEkxVsfPFzL6F5/IoMfi9nM='; connect-src 'self' blob: data: https://*.zopim.com https://accounts.snapchat.com https://ad-manager-creatives-production-asia.storage.googleapis.com https://ad-manager-creatives-production-europe.storage.googleapis.com https://ad-manager-creatives-production-us.storage.googleapis.com https://ad-manager-creatives-production.storage.googleapis.com https://ads-interfaces.sc-cdn.net https://ads-preprod.snapchat.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://adsapisc.appspot.com https://am-api.snapchat.com https://aws.api.snapchat.com https://bat.bing.com https://bolt-gcdn.sc-cdn.net https://businessapi.snapchat.com https://cdn.optimizely.com https://cf-st.sc-cdn.net https://gcp.api.snapchat.com https://googleads.g.doubleclick.net https://hotfix-dot-softserve-prod.appspot.com https://logx.optimizely.com/v1/events https://preproduction-dot-softserve-prod.appspot.com https://products.snapads.com https://release-manager.sc-cdn.net https://s.sc-cdn.net https://sentry.sc-prod.net https://snap-web-chat.appspot.com https://storage.googleapis.com/ads-manager-ai-agents-attachments-staging/ https://storage.googleapis.com/ads-manager-ai-agents-attachments-prod/ https://tr.snapchat.com https://trc.taboola.com https://us-central1-gcp.api.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://webto.salesforce.com https://www.google-analytics.com https://www.googletagmanager.com https://www.googleapis.com/oauth2/v3/userinfo https://www.snapchat.com wss://*.zopim.com https://ads-gateway.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net/ https://api.braintreegateway.com https://*.braintree-api.com https://client-analytics.braintreegateway.com https://www.paypal.com https://*.tiles.mapbox.com https://api.mapbox.com https://*.cardinalcommerce.com https://creativesuite-prod.appspot.com https://snappublisher.snapchat.com https://pcs-prod-feed-external-bucket.storage.googleapis.com https://softserve-prod-spreadsheet-uploads.storage.googleapis.com https://softserve-prod-cold-start-uploads.storage.googleapis.com https://adsapisam.snapchat.com https://community-lens.storage.googleapis.com https://browser-info-collector.dlocal.com https://stats.g.doubleclick.net https://cdn.linkedin.oribi.io/ https://graphql.contentful.com https://adsapi-gae-prod.mesh.sc-corp.net https://am-middle-tier.mesh.sc-corp.net https://crm-mt.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net https://checkout.razorpay.com https://analytics.google.com https://*.clarity.ms https://tr6.snapchat.com https://session.snapchat.com https://web-platform.snap.com https://storage.googleapis.com/ads-gateway-campaign-details-production/ https://edge.fullstory.com https://rs.fullstory.com https://www.google.com/ccm/collect https://pagead2.googlesyndication.com https://www.googleadservices.com https://www.google.com https://google.com https://snapchat.my.site.com https://storage.googleapis.com/ad-manager-creatives-production-us https://mcp.mesh.sc-corp.net https://ads-manager-agents.mesh.sc-corp.net https://us-central1-gcp.api.snapchat.com/am-agent https://storage.googleapis.com/ad-manager-creatives-production-us/ https://storage.googleapis.com/ad-manager-creatives-production/ https://storage.googleapis.com/ad-manager-creatives-production-europe/ https://storage.googleapis.com/ad-manager-creatives-production-asia/; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com https://content.googleapis.com https://*.kaptcha.com https://assets.braintreegateway.com https://*.paypal.com; img-src https: 'self' data: blob: https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://app.snapchat.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net https://csi.gstatic.com https://googleads.g.doubleclick.net https://images.ctfassets.net https://lens-storage.storage.googleapis.com https://p.adsymptotic.com https://products.snapads.com https://px.ads.linkedin.com https://render.bitstrips.com https://snap-central.appspot.com https://snapchatpd-a.akamaihd.net https://snapcodes.storage.googleapis.com https://ssl.gstatic.com https://stats.g.doubleclick.net https://storage.googleapis.com https://community-lens.storage.googleapis.com https://t.co https://v2uploads.zopim.io https://www.google-analytics.com https://www.google.com https://www.googleadservices.com https://www.googletagmanager.com https://www.gstatic.com https://www.snapchat.com https://bat.bing.com https://www.facebook.com https://www.linkedin.com https://cdn.taboola.com http://tr.outbrain.com http://amplifypixel.outbrain.com https://*.kaptcha.com https://api.mapbox.com https://www.paypal.com https://t.paypal.com https://checkout.paypal.com https://assets.braintreegateway.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://google.com; style-src 'self' 'unsafe-inline' blob: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com https://release-manager.sc-cdn.net https://sc-static.net https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001; media-src 'self' data: blob: https://storage.googleapis.com https://community-lens.storage.googleapis.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://products.snapads.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net; font-src 'self' data: https://storage.googleapis.com https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net https://snap-design-system.storage.googleapis.com; frame-src * https://www.googletagmanager.com https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; frame-ancestors https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; report-uri https://gcp.api.snapchat.com/web-reporting/report; report-to csp-endpoint",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://map.snapchat.com/robots.txt",
+   "status": 308,
+   "bytes": 25,
+   "body_head": "https://www.snapchat.com/",
+   "sha256": "98a7c346a0547b70",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://map.snapchat.com/login",
+   "status": 308,
+   "bytes": 25,
+   "body_head": "https://www.snapchat.com/",
+   "sha256": "98a7c346a0547b70",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://map.snapchat.com/api/v1/",
+   "status": 308,
+   "bytes": 7,
+   "body_head": "/api/v1",
+   "sha256": "b969bf5c019ee230",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://story.snapchat.com/robots.txt",
+   "status": 404,
+   "bytes": 0,
+   "body_head": "",
+   "sha256": "e3b0c44298fc1c14",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://story.snapchat.com/login",
+   "status": 404,
+   "bytes": 0,
+   "body_head": "",
+   "sha256": "e3b0c44298fc1c14",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://story.snapchat.com/api/v1/",
+   "status": 404,
+   "bytes": 0,
+   "body_head": "",
+   "sha256": "e3b0c44298fc1c14",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://ads.snapchat.com/login",
+   "status": 200,
+   "bytes": 13094,
+   "body_head": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><title>Snapchat Ads Manager</title><meta name=\"description\" content=\"Snapchat Ads Manager is Snapchat's self-serve advertising platform. Login or get started today to create, manage, and monitor your Snapchat ad campaigns\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0\"/><meta data-rh=\"t",
+   "sha256": "8fdf662a43268191",
+   "server": "API Gateway",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; manifest-src https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net; script-src 'self' blob: 'sha256-hCTNlFqzidWwi97XgqmHWxgFyfu4i8DJW6yudBCRam8=' 'sha256-3hQB2zM3QAfBMdBr5VqdDE+oC8i+2gGOKlq0O775D8g=' 'sha256-lR5uMxqu5166v4DSxqvBqijKVevh6KrmDFCAgyhHLhI=' 'sha256-hg6MIJBZi9U2ZxOyi0rQZ5E7DP6tzaQ4zvKbrTQKXGw=' 'sha256-KBpwv/qBRb6WR2i5/Xyv/FEfVCy3zKW0GyhEt561HpI=' https://tagmanager.google.com https://ads-interfaces.sc-cdn.net https://apis.google.com https://apps.rokt.com/ https://sc-static.net https://sentry.sc-prod.net https://snap.licdn.com https://tpc.googlesyndication.com https://www.clarity.ms https://www.google-analytics.com https://www.googletagmanager.com https://accounts.google.com https://www.gstatic.com https://www.snapchat.com https://storage.googleapis.com/scps-dev/ 'sha256-4KAduTSJb5e0iKuvbIMynY0pvvcDPIkrrNBA39R7Z8Y=' 'sha256-/sQ8izW+K7Vxh4anWNZR6YTTht/hKmQ4QG1etwKbO9M=' https://assets.braintreegateway.com https://*.paypal.com https://www.paypalobjects.com https://includes.ccdc02.com https://songbird.cardinalcommerce.com https://analytics.twitter.com https://googleads.g.doubleclick.net https://learn.advertising.snapchat.com https://static.ads-twitter.com https://p.adsymptotic.com https://pardot.com https://pi.pardot.com https://platform.twitter.com https://px.ads.linkedin.com https://sjs.bizographics.com https://www.google.com https://www.googleadservices.com https://bat.bing.com https://connect.facebook.net https://cdn.taboola.com https://trc.taboola.com https://amplify.outbrain.com https://wsdk.rokt.com https://release-manager.sc-cdn.net https://js.braintreegateway.com https://api.mapbox.com https://checkout.razorpay.com https://analytics.google.com https://tr.snapchat.com https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001 https://edge.fullstory.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://snapchat.my.site.com 'sha256-F6s3XAlYGxFlzeqMOX4x7D7Ni9uNPCjWBZhnABPITsg=' 'sha256-H8oI/YDUWk9RLpkuaNmHMEkxVsfPFzL6F5/IoMfi9nM='; connect-src 'self' blob: data: https://*.zopim.com https://accounts.snapchat.com https://ad-manager-creatives-production-asia.storage.googleapis.com https://ad-manager-creatives-production-europe.storage.googleapis.com https://ad-manager-creatives-production-us.storage.googleapis.com https://ad-manager-creatives-production.storage.googleapis.com https://ads-interfaces.sc-cdn.net https://ads-preprod.snapchat.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://adsapisc.appspot.com https://am-api.snapchat.com https://aws.api.snapchat.com https://bat.bing.com https://bolt-gcdn.sc-cdn.net https://businessapi.snapchat.com https://cdn.optimizely.com https://cf-st.sc-cdn.net https://gcp.api.snapchat.com https://googleads.g.doubleclick.net https://hotfix-dot-softserve-prod.appspot.com https://logx.optimizely.com/v1/events https://preproduction-dot-softserve-prod.appspot.com https://products.snapads.com https://release-manager.sc-cdn.net https://s.sc-cdn.net https://sentry.sc-prod.net https://snap-web-chat.appspot.com https://storage.googleapis.com/ads-manager-ai-agents-attachments-staging/ https://storage.googleapis.com/ads-manager-ai-agents-attachments-prod/ https://tr.snapchat.com https://trc.taboola.com https://us-central1-gcp.api.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://webto.salesforce.com https://www.google-analytics.com https://www.googletagmanager.com https://www.googleapis.com/oauth2/v3/userinfo https://www.snapchat.com wss://*.zopim.com https://ads-gateway.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net/ https://api.braintreegateway.com https://*.braintree-api.com https://client-analytics.braintreegateway.com https://www.paypal.com https://*.tiles.mapbox.com https://api.mapbox.com https://*.cardinalcommerce.com https://creativesuite-prod.appspot.com https://snappublisher.snapchat.com https://pcs-prod-feed-external-bucket.storage.googleapis.com https://softserve-prod-spreadsheet-uploads.storage.googleapis.com https://softserve-prod-cold-start-uploads.storage.googleapis.com https://adsapisam.snapchat.com https://community-lens.storage.googleapis.com https://browser-info-collector.dlocal.com https://stats.g.doubleclick.net https://cdn.linkedin.oribi.io/ https://graphql.contentful.com https://adsapi-gae-prod.mesh.sc-corp.net https://am-middle-tier.mesh.sc-corp.net https://crm-mt.mesh.sc-corp.net https://graphql-federation.mesh.sc-corp.net https://checkout.razorpay.com https://analytics.google.com https://*.clarity.ms https://tr6.snapchat.com https://session.snapchat.com https://web-platform.snap.com https://storage.googleapis.com/ads-gateway-campaign-details-production/ https://edge.fullstory.com https://rs.fullstory.com https://www.google.com/ccm/collect https://pagead2.googlesyndication.com https://www.googleadservices.com https://www.google.com https://google.com https://snapchat.my.site.com https://storage.googleapis.com/ad-manager-creatives-production-us https://mcp.mesh.sc-corp.net https://ads-manager-agents.mesh.sc-corp.net https://us-central1-gcp.api.snapchat.com/am-agent https://storage.googleapis.com/ad-manager-creatives-production-us/ https://storage.googleapis.com/ad-manager-creatives-production/ https://storage.googleapis.com/ad-manager-creatives-production-europe/ https://storage.googleapis.com/ad-manager-creatives-production-asia/; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com https://content.googleapis.com https://*.kaptcha.com https://assets.braintreegateway.com https://*.paypal.com; img-src https: 'self' data: blob: https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://app.snapchat.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net https://csi.gstatic.com https://googleads.g.doubleclick.net https://images.ctfassets.net https://lens-storage.storage.googleapis.com https://p.adsymptotic.com https://products.snapads.com https://px.ads.linkedin.com https://render.bitstrips.com https://snap-central.appspot.com https://snapchatpd-a.akamaihd.net https://snapcodes.storage.googleapis.com https://ssl.gstatic.com https://stats.g.doubleclick.net https://storage.googleapis.com https://community-lens.storage.googleapis.com https://t.co https://v2uploads.zopim.io https://www.google-analytics.com https://www.google.com https://www.googleadservices.com https://www.googletagmanager.com https://www.gstatic.com https://www.snapchat.com https://bat.bing.com https://www.facebook.com https://www.linkedin.com https://cdn.taboola.com http://tr.outbrain.com http://amplifypixel.outbrain.com https://*.kaptcha.com https://api.mapbox.com https://www.paypal.com https://t.paypal.com https://checkout.paypal.com https://assets.braintreegateway.com https://rs.fullstory.com https://pagead2.googlesyndication.com https://google.com; style-src 'self' 'unsafe-inline' blob: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com https://release-manager.sc-cdn.net https://sc-static.net https://*.local.snap-dev.net:3001 https://*.local-prod.snap-dev.net:3001; media-src 'self' data: blob: https://storage.googleapis.com https://community-lens.storage.googleapis.com https://adsapi.snapchat.com https://adsapi2.snapchat.com https://adsapi3.snapchat.com https://ads-interfaces.sc-cdn.net https://s.sc-cdn.net https://products.snapads.com https://bolt-gcdn.sc-cdn.net https://cf-st.sc-cdn.net; font-src 'self' data: https://storage.googleapis.com https://ads-interfaces.sc-cdn.net https://release-manager.sc-cdn.net https://snap-design-system.storage.googleapis.com; frame-src * https://www.googletagmanager.com https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; frame-ancestors https://snapchat.my.site.com https://*.snapchat.my.site.com https://snapchat--c.vf.force.com; report-uri https://gcp.api.snapchat.com/web-reporting/report; report-to csp-endpoint",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://map.snapchat.com/arsenal-control-9f3a2b",
+   "status": 308,
+   "bytes": 25,
+   "body_head": "https://www.snapchat.com/",
+   "sha256": "98a7c346a0547b70",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
+  },
+  {
+   "url": "https://story.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 0,
+   "body_head": "",
+   "sha256": "e3b0c44298fc1c14",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
   }
  ],
  "control_path": "/arsenal-control-9f3a2b",
  "catch_all": [
+  "ads.snapchat.com",
   "geofilters.snapchat.com",
   "kit.snapchat.com"
  ],
- "distinct_bodies": 8,
- "divergent_in_family": true,
- "distinct_bodies_note": "computed over responses that are not the catch-all shell; 14 row(s) excluded"
+ "distinct_bodies": 9,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 7 shell row(s) excluded",
+ "divergent_in_family": true
 }

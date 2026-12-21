@@ -275,8 +275,8 @@ def main() -> int:
     shell = shell_rows(state["rows"])
     stable = [r for r in ok if r["url"] not in shell]
     state["distinct_bodies"] = len({r["sha256"] for r in stable})
-    state["distinct_bodies_note"] = ("computed over surfaces that are not catch-alls; %d row(s) "
-                                     "excluded" % (len(ok) - len(stable)))
+    state["distinct_bodies_note"] = ("computed over responses that are not the catch-all shell; "
+                                     "%d shell row(s) excluded" % (len(ok) - len(stable)))
     state["divergent_in_family"] = state["distinct_bodies"] > 1 if args.family else None
     if args.write:
         _save(path, state)
