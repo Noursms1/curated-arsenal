@@ -161,3 +161,45 @@ def test_a_run_that_died_is_not_clean_even_with_no_findings(tmp_path):
 
     assert died["counts"]["total"] == 0
     assert history.is_clean(died) is False
+
+
+def test_the_app_reconciles_an_orphaned_run_before_it_serves_a_request(client, tmp_path):
+    """The hook is wired, not merely written: a run left open is closed at startup."""
+    import app as app_module
+
+    app_module._STARTUP.update(reconciled=False, result=None)
+    book = history.History()
+    orphan = book.start(program="acme", target="app.example.com", route="smart_scan",
+                        at="2026-12-21T12:00:00Z", started_at="2026-12-21T12:00:00Z")
+    kept = book.record(program="acme", target="app.example.com", route="smart_scan",
+                       at="2026-12-21T11:00:00Z")
+
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    rows = {row["run_id"]: row for row in history.History().runs(limit=10)}
+    assert rows[orphan["run_id"]]["state"] == "run_died"
+    assert rows[orphan["run_id"]]["verdict_reason"] == "run_died_before_verdict"
+    assert rows[kept["run_id"]]["state"] == "finished"
+    assert app_module._STARTUP["reconciled"] is True
+
+
+def test_the_startup_reconciliation_runs_once_and_survives_a_broken_store(monkeypatch):
+    import app as app_module
+
+    app_module._STARTUP.update(reconciled=False, result=None)
+    calls = []
+
+    class Broken:
+        def reconcile(self, **kwargs):
+            calls.append(kwargs)
+            raise history.HistoryError("the store is unreadable")
+
+    monkeypatch.setattr(app_module, "history_book", lambda: Broken())
+
+    first = app_module.reconcile_orphaned_runs()
+    second = app_module.reconcile_orphaned_runs()
+
+    assert first["error"] and "unreadable" in first["error"]
+    assert second == first
+    assert len(calls) == 1
