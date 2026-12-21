@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,31 +64,70 @@ def mirrors(handle, auth, limit):
     return urls[:limit], len(urls)
 
 
-def probe(url, timeout=20):
-    req = urllib.request.Request(url.rstrip("/") + "/",
+HEADERS_OF_INTEREST = ("strict-transport-security", "content-security-policy",
+                       "x-frame-options", "access-control-allow-origin", "x-content-type-options")
+
+
+def probe(url, timeout=20, path="/"):
+    """One request. An HTTP error status is a status, not a failure: a 403 is an answer."""
+    req = urllib.request.Request(url.rstrip("/") + path,
                                  headers={"User-Agent": "arsenal-mirror-scan/1"})
-    r = urllib.request.urlopen(req, timeout=timeout)
-    body = r.read()
-    return {"url": url.rstrip("/") + "/", "status": r.status, "bytes": len(body),
+    try:
+        r = urllib.request.urlopen(req, timeout=timeout)
+        body = r.read()
+        status, headers = r.status, r.headers
+    except urllib.error.HTTPError as exc:
+        body = exc.read() or b""
+        status, headers = exc.code, exc.headers
+    return {"url": url.rstrip("/") + path, "status": status, "bytes": len(body),
             "sha256": hashlib.sha256(body).hexdigest()[:16],
-            "server": r.headers.get("server"), "content_type": r.headers.get("content-type")}
+            "server": headers.get("server"), "content_type": headers.get("content-type"),
+            "headers": {h: headers.get(h) for h in HEADERS_OF_INTEREST}}
+
+
+def registrable(host):
+    """The last two labels. A grouping rule from the asset list, not a judgement about the app."""
+    parts = host.split(".")
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
+def families(urls):
+    """Group assets by registrable domain: surfaces that share a domain, before any request."""
+    from urllib.parse import urlsplit
+    out = {}
+    for u in urls:
+        host = urlsplit(u).netloc
+        out.setdefault(registrable(host), []).append(u)
+    return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--handle", required=True)
     ap.add_argument("--limit", type=int, default=4)
+    ap.add_argument("--family", default=None,
+                    help="only probe assets in this registrable domain, and say how many that is")
+    ap.add_argument("--path", default="/")
     ap.add_argument("--pause", type=float, default=0.5)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
 
     auth = _auth()
-    picks, total = mirrors(args.handle, auth, args.limit)
+    all_urls, total = mirrors(args.handle, auth, 10_000)
+    fams = families(all_urls)
+    if args.family:
+        pool = fams.get(args.family, [])
+        picks = pool[:args.limit]
+        print("family %s: %d surfaces in scope, probing %d" % (args.family, len(pool), len(picks)))
+    else:
+        picks = all_urls[:args.limit]
+        print("families: " + ", ".join("%s(%d)" % (k, len(v)) for k, v in sorted(fams.items())))
     path = os.path.join(ROOT, "cases", "%s-mirrors.json" % args.handle)
-    state = {"handle": args.handle, "in_scope_urls": total, "tested": len(picks), "rows": []}
+    state = {"handle": args.handle, "in_scope_urls": total, "tested": len(picks),
+             "family": args.family, "families": {k: len(v) for k, v in fams.items()}, "rows": []}
     for url in picks:
         try:
-            state["rows"].append(probe(url))
+            state["rows"].append(probe(url, path=args.path))
         except Exception as exc:  # a mirror that refuses is a row, not a silence
             state["rows"].append({"url": url, "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
         if args.write:
@@ -96,7 +136,7 @@ def main() -> int:
         time.sleep(args.pause)
     ok = [r for r in state["rows"] if "status" in r]
     state["distinct_bodies"] = len({r["sha256"] for r in ok})
-    state["divergent"] = state["distinct_bodies"] > 1
+    state["divergent_in_family"] = state["distinct_bodies"] > 1 if args.family else None
     if args.write:
         with open(path, "w") as fh:
             json.dump(state, fh, indent=1)
@@ -107,6 +147,11 @@ def main() -> int:
         else:
             print("  %3d %7d %s %-14s %s" % (r["status"], r["bytes"], r["sha256"],
                                              r["server"] or "-", r["url"][:55]))
+            print("        hsts=%s csp=%s xfo=%s acao=%s" % (
+                bool(r["headers"].get("strict-transport-security")),
+                bool(r["headers"].get("content-security-policy")),
+                bool(r["headers"].get("x-frame-options")),
+                r["headers"].get("access-control-allow-origin")))
     return 0
 
 

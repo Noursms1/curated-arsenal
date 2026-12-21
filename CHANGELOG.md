@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The hunt state corrected, and families grouped before any request
+`PENDING` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`. The first state report claimed 18 mirrors probed with 14 answered and zero divergences inside a family. The files hold 11 status rows and 7 error rows, and the divergence headline was vacuous because nothing grouped assets into families. Both are recorded as corrections on the page rather than edited away. `mirror_scan.py` now groups assets by registrable domain before any request, takes `--family`, records an HTTP error status as a status (a 403 is an answer, not a failure), and records four security headers per response. First within-family run: airbnb's `airbnb.com` family holds nine in-scope surfaces; `www`, `next` and `api` at `/` give 200/200/404 with aligned headers, and the one difference - no CSP on the API root - is marked as interpretation, not measurement. Return conditions are now stated for snapchat as well as epicgames.
+
+
 ### The hunt state: before and after every hunt, and the policy it buys
 `PENDING` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/*-mirrors.json`. Every hunt now ends with a four-dimension before/after - secrets, impact, mirrors, reverse engineering - and one decision line: what the delta means for the next cycle, written as policy. First run over snapchat, epicgames and airbnb: 81 in-scope URL assets read, 18 probed, and the honest result is **zero divergences inside a family**, because the six assets probed per program turned out to be different applications rather than mirrors of one. The policy that follows: compare inside families only, airbnb's `www`/`next`/`m` next, and drop the other two from the mirror half until their families are named from the asset list.
 
