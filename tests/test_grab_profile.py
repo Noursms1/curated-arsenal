@@ -15,7 +15,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from engine import program_profiles  # noqa: E402
+from engine import policy_out_of_scope, program_profiles  # noqa: E402
 
 PROFILES = json.load(open(os.path.join(ROOT, "config", "program_profiles.json")))
 PROFILE = PROFILES["programs"]["grab"]
@@ -143,29 +143,84 @@ def test_an_explicitly_empty_header_list_is_not_the_same_as_a_missing_block():
     assert missing["problems"], "a missing block is a gap"
 
 
-def _out_of_scope_lines():
-    """Every class line in the snapshot's Out-of-Scope section, read from the file."""
-    start = POLICY.index("\nOut-of-Scope Vulnerabilities\n") + 1
-    framing = (
-        "This section contains issues that are not accepted under this program, because they are malicious and/or because they have a low-security impact and will be immediately marked as invalid.",
-        "The following findings are specifically excluded from the bounty:",
-    )
-    headings = {"Out-of-Scope Vulnerabilities", "Out of Scope bugs for Android apps", "Out of Scope bugs for iOS apps"}
-    lines = []
-    for raw in POLICY[start:].split("\n"):
-        line = raw.strip()
-        if not line or line in headings or line in framing:
-            continue
-        lines.append(line)
-    return lines
+def _parsed():
+    return policy_out_of_scope.classify(POLICY)
 
 
-def test_the_ineligible_list_is_the_whole_section_not_a_sample():
-    """The structural guard: a class in the policy that is missing here fails the build."""
-    listed = {entry["quote"] for entry in PROFILE["ineligible"]}
-    missing = [line for line in _out_of_scope_lines() if line not in listed]
+def test_every_line_in_the_out_of_scope_section_is_classified():
+    """No line is dropped: the rows are the section's non-empty lines, one for one."""
+    parsed = _parsed()
+    assert parsed["problems"] == [], "lines the parser could not classify: %r" % parsed["problems"][:3]
+    section = policy_out_of_scope.section_text(POLICY)
+    non_empty = [line.strip() for line in section.split("\n") if line.strip()]
+    assert len(parsed["rows"]) == len(non_empty), "a line went missing between the file and the rows"
+    for row in parsed["rows"]:
+        assert row["kind"] in ("heading", "framing", "signoff", "class", "continuation", "outside_policy")
+        assert row["applies_to"] in ("web", "android", "ios"), row
+
+
+def test_the_ineligible_list_equals_the_snapshot_in_both_directions():
+    """A class in the policy that is missing here fails, and a row here that is not a
+    class in the policy fails. Order is the file's order, so a dropped line cannot hide
+    behind a reordering."""
+    snapshot = [row["text"] for row in policy_out_of_scope.classes(_parsed())]
+    listed = [entry["quote"] for entry in PROFILE["ineligible"]]
+    missing = [line for line in snapshot if line not in listed]
     assert not missing, "the policy excludes %d class(es) this profile does not carry, first: %r" % (
         len(missing), missing[0][:120])
+    extra = [line for line in listed if line not in snapshot]
+    assert not extra, "this profile lists %d row(s) the snapshot does not have as a class, first: %r" % (
+        len(extra), extra[0][:120])
+    assert listed == snapshot, "the entries are in a different order from the policy"
+
+
+def test_a_row_that_is_not_from_the_snapshot_says_so_and_fails_this_test():
+    """An entry marked 'ours' is a hand-added row. It is allowed to exist as a fact about
+    our reading, and it is never allowed to pass as transcribed."""
+    ours = [entry for entry in PROFILE["ineligible"] if entry.get("origin") != "snapshot"]
+    assert not ours, "hand-added row(s) in a list whose state is complete: %r" % [
+        entry.get("quote", "")[:80] for entry in ours]
+    for entry in PROFILE["ineligible"]:
+        assert entry["origin"] == "snapshot"
+
+
+def test_each_entry_carries_the_section_it_came_from_and_what_it_applies_to():
+    """An Android-only exclusion is not a filter on a web tool. The path decides."""
+    mapping = {
+        "Out-of-Scope Vulnerabilities": "web",
+        "Out of Scope bugs for Android apps": "android",
+        "Out of Scope bugs for iOS apps": "ios",
+    }
+    seen = set()
+    for entry in PROFILE["ineligible"]:
+        assert entry["section"] in mapping, entry["section"]
+        assert entry["applies_to"] == mapping[entry["section"]], (
+            "applies_to disagrees with the section path: %r" % entry["quote"][:80])
+        seen.add(entry["applies_to"])
+    assert seen == {"web", "android", "ios"}, "a whole sub-section is missing: %r" % seen
+
+
+def test_a_child_takes_its_applies_to_from_the_section_path_not_from_its_parent():
+    """The written decision: a parent class does pass scope to its children, and the
+    mechanism is the section path, so parent and child can never disagree and a child is
+    never widened by sitting under a parent in a wider section."""
+    by_quote = {entry["quote"]: entry for entry in PROFILE["ineligible"]}
+    children = [entry for entry in PROFILE["ineligible"] if entry.get("role") == "child"]
+    assert children, "no child rows at all: the parent/child split is not being recorded"
+    for child in children:
+        parent = by_quote[child["parent"]]
+        assert child["applies_to"] == parent["applies_to"], child["quote"][:80]
+        assert child["section"] == parent["section"], child["quote"][:80]
+    rule = PROFILE["ineligible_reference"]["applies_to_rule"]
+    assert "section heading" in rule and "never widened" in rule
+
+
+def test_complete_is_tied_to_the_snapshot_date_and_stale_guards_the_difference():
+    reference = PROFILE["ineligible_reference"]
+    read_at = PROFILE["source"]["read_at"]
+    assert read_at in reference["complete_means"], "complete_means does not name the snapshot it is complete for"
+    assert "stale" in reference["complete_means"]
+    assert reference["state"] == "complete"
 
 
 def test_the_scope_reference_says_the_live_read_needs_his_token():

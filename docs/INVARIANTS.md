@@ -157,7 +157,7 @@ The identifying header does not travel outside the program's scope: an in-scope 
 - **breaking control**: _empty_ - written as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check
 - **commits**: _empty_
 - **blocker**: awaiting_matrix - the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim
-- **requirement**: host matching tested with its ugly cases: letter case, trailing dot, punycode, an unexpected port, and the qms exception beating the wildcard
+- **requirement**: host matching tested with its ugly cases: letter case, trailing dot, punycode, an unexpected port, and an out-of-scope entry checked before a wildcard. The qms shape is written down in tests/test_grab_host_matching.py: a wildcard exclusion beats the wildcard, an exact exclusion does not, and a bare label is a host not a namespace
 - **requirement**: a name in scope that resolves to a private address or loopback is refused: scope over a name is not authorization to reach an internal network
 - **requirement**: install once and it never widens: re-installing wider in the same process is refused, narrowing only
 - **requirement**: the scope context is isolated between concurrent runs in one process, tested with two runs against different hosts rather than assumed
@@ -193,7 +193,7 @@ A redirect whose destination is inside the program's scope is a new attempt, sch
 - **blocker**: not_written - not written: the policy is recorded in the case file, the mechanism is not
 - **requirement**: a depth limit and loop detection, so a chain cannot walk the estate
 - **requirement**: an https to http downgrade is refused
-- **requirement**: the qms exception beats the wildcard when both would match
+- **requirement**: an out-of-scope entry beats a wildcard when both would match, and the exclusion's shape decides what it covers: wildcard yes, exact only the literal host (tests/test_grab_host_matching.py)
 - **requirement**: a destination that resolves to a private or loopback address is refused
 - **requirement**: the new attempt counts against the rate limit and is linked to the parent row that produced it
 - **proven**: _not yet_

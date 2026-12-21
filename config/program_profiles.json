@@ -1,2118 +1,2217 @@
 {
- "version": 1,
- "note": "One profile per program. Every quote is copied from the policy text in data/policies/ as fetched on the date in source.fetched_at; tests assert each quote still appears there. A field the policy does not state is recorded as not_stated, never guessed.",
- "programs": {
-  "spacexsi": {
-   "handle": "spacexsi",
-   "aliases": [
-    "SpaceXSI"
-   ],
-   "name": "SpaceXSI",
-   "automation": {
-    "state": "needs_validation",
-    "quote": "When researching security issues, especially those which may compromise the privacy of others, you must use test accounts in order to respect our users’ privacy. Accessing private information of other users, performing actions that may negatively affect SpaceXSI users (e.g., spam, denial of service), or sending reports from automated tools without verifying them will immediately disqualify the report and may result in additional steps being taken.",
-    "section": "Rules of Engagement",
-    "note": "No sentence in this policy forbids scanners; what it disqualifies is a report sent from automated tools without verifying it, and conduct that may negatively affect SpaceXSI users. Automated findings have to be verified before they are reported."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "Please use your **hacker email alias** when testing (h1username@wearehackerone.com)",
-     "section": "Test Plan",
-     "kind": "email_alias"
+  "version": 1,
+  "note": "One profile per program. Every quote is copied from the policy text in data/policies/ as fetched on the date in source.fetched_at; tests assert each quote still appears there. A field the policy does not state is recorded as not_stated, never guessed.",
+  "programs": {
+    "spacexsi": {
+      "handle": "spacexsi",
+      "aliases": [
+        "SpaceXSI"
+      ],
+      "name": "SpaceXSI",
+      "automation": {
+        "state": "needs_validation",
+        "quote": "When researching security issues, especially those which may compromise the privacy of others, you must use test accounts in order to respect our users’ privacy. Accessing private information of other users, performing actions that may negatively affect SpaceXSI users (e.g., spam, denial of service), or sending reports from automated tools without verifying them will immediately disqualify the report and may result in additional steps being taken.",
+        "section": "Rules of Engagement",
+        "note": "No sentence in this policy forbids scanners; what it disqualifies is a report sent from automated tools without verifying it, and conduct that may negatively affect SpaceXSI users. Automated findings have to be verified before they are reported."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "Please use your **hacker email alias** when testing (h1username@wearehackerone.com)",
+          "section": "Test Plan",
+          "kind": "email_alias"
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate. The SLA section gives response times to the researcher, which is not a testing limit."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window or testing hours."
+      },
+      "payout_model": {
+        "kind": "fixed_categories",
+        "quote": "Unless a category is explicitly listed in this section, normal scope and bounty rules apply.",
+        "section": "Fixed-Payout Exceptions"
+      },
+      "fixed_payouts": [
+        {
+          "category": "Billing / Paywall Bypass",
+          "amount_usd": 500,
+          "conditions": [
+            "Reproducible server-side flaws that enable unpaid access to paid features or model usage.",
+            "UI-only unlocks, local tampering without backend effect and theoretical bypasses are not eligible."
+          ],
+          "quote": "**Billing / Paywall Bypass — $500 fixed payout.** Reproducible server-side flaws that enable unpaid access to paid features or model usage are eligible. UI-only unlocks, local tampering without backend effect, and theoretical bypasses are not eligible.",
+          "section": "Fixed-Payout Categories"
+        },
+        {
+          "category": "Trial Reset / Re-Enablement Abuse",
+          "amount_usd": 500,
+          "conditions": [
+            "Reproducible technical bypasses that repeatedly grant paid trial access beyond intended limits.",
+            "Evidence of repeated activations and unpaid paid-feature use is required."
+          ],
+          "quote": "**Trial Reset / Re-Enablement Abuse — $500 fixed payout.** Reproducible technical bypasses that repeatedly grant paid trial access beyond intended limits are eligible. Reports must include evidence of repeated activations and unpaid paid-feature use.",
+          "section": "Fixed-Payout Categories"
+        },
+        {
+          "category": "Subscription State / Collection Bypass",
+          "amount_usd": 500,
+          "conditions": [
+            "Reproducible flaws that allow continued paid quota consumption after cancellation, failed collection or invalid billing state.",
+            "Support workflows, payment disputes and non-reproducible anomalies are not eligible."
+          ],
+          "quote": "**Subscription State / Collection Bypass — $500 fixed payout.** Reproducible flaws that allow continued paid quota consumption after cancellation, failed collection, or invalid billing state are eligible. Support workflows, payment disputes, and non-reproducible anomalies are not eligible.",
+          "section": "Fixed-Payout Categories"
+        },
+        {
+          "category": "Dangling DNS / Subdomain Takeover",
+          "amount_usd": 500,
+          "conditions": [
+            "A reproducible claim of an unclaimed DNS target on a SpaceXSI-owned domain that can be taken over.",
+            "Clear takeover proof is required, and the issue must not have been remediated before triage."
+          ],
+          "quote": "**Dangling DNS / Subdomain Takeover — $500 fixed payout.** Reports are eligible when a researcher demonstrates a reproducible claim of an unclaimed DNS target on a SpaceXSI-owned domain that can be taken over by an attacker. Reports must include clear takeover proof and are not eligible if the issue was already remediated before triage.",
+          "section": "Fixed-Payout Categories"
+        }
+      ],
+      "eligibility_exceptions": [
+        {
+          "case": "Subdomain takeover, proved with a non-offensive page",
+          "quote": "Subdomain takeovers - please demonstrate that you are able to take over the page by leaving a non-offensive message, such as your username.",
+          "section": "Eligible Issues"
+        },
+        {
+          "case": "Denial of service from a single user with one or a few requests",
+          "quote": "We only consider DoS issues that can be triggered by a single user with a single or few requests.",
+          "section": "Eligible Issues"
+        },
+        {
+          "case": "Valid employee credentials from data dumps",
+          "quote": "Valid employee credentials from data dumps.",
+          "section": "Eligible Issues"
+        },
+        {
+          "case": "Grok interactions that cross the chat boundary",
+          "quote": "Model interactions that cross the security boundary of chat responses and somehow affect Confidentiality, Integrity, Availability of other users or SpaceXSI.",
+          "section": "Grok"
+        },
+        {
+          "case": "Grok CSRF that reaches beyond the single chat",
+          "quote": "CSRF with linked queries (grok.com?q=prompt) that can interact with user's account outside the single chat, interact with settings, connectors or exfiltrate memory.",
+          "section": "Grok"
+        },
+        {
+          "case": "Grok Build CLI code execution on a machine the attacker never touched",
+          "quote": "Grok Build CLI is in scope for findings where an attacker with no pre-existing access to the user’s machine gains code execution on it (the victim should not clone an attacker controlled repository).",
+          "section": "Grok Build CLI"
+        }
+      ],
+      "asset_families": [
+        {
+          "name": "Cursor Family",
+          "assets": [
+            "cursor.com and subdomains",
+            "cursor.sh and subdomains",
+            "Grok Bot",
+            "Grok Build (formerly Cursor)"
+          ],
+          "quote": "The following are part of the Cursor Family of assets :\n1. cursor.com and subdomains\n2. cursor.sh and subdomains\n3. Grok Bot\n4. Grok Build (formerly Cursor)",
+          "section": "the policy preamble"
+        }
+      ],
+      "cross_asset_rules": [
+        {
+          "rule": "Fixed-payout categories do not replace normal scope and bounty rules",
+          "quote": "Unless a category is explicitly listed in this section, normal scope and bounty rules apply.",
+          "section": "Fixed-Payout Exceptions"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Attacks requiring physical access to a user's device.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Any physical attacks against SpaceXSI property or data centers.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Social engineering of SpaceXSI staff or contractors.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Highly speculative reports about theoretical damage.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Vulnerabilities as reported by automated tools that have not been validated.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Security hygiene and best-practice conformity findings. Reports that only identify missing or weak hardening controls, unless they include a demonstrated exploit chain with concrete security impact. This includes session revocation timing, DMARC/SPF/DKIM policy gaps, CSP or security-header hardening recommendations, cookie flag recommendations, and TLS/cipher configuration findings without demonstrated exploitation.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "SSL/TLS scan reports (ie: output from sites such as SSL Labs).",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Banner grabbing issues (figuring out what web server we use, etc.)",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Volumetric Denial of Service (DoS) attacks.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Issues without clearly identified security impact, such as clickjacking on a static website, missing security headers, or descriptive error messages.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Forms missing CSRF tokens (we require evidence of actual CSRF vulnerability).",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Issues related to software or protocols not under SpaceXSI control.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Logout CSRF.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Vulnerabilities only affecting users of outdated or unpatched browsers and platforms.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Reports of broken hyperlinks from X blog posts, Grokipedia pages, press releases, or support articles to unclaimed X Handles.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Password and account recovery policies, such as reset link expiration or password complexity.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Invalid or missing SPF (Sender Policy Framework) records.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Bypass of URL malware detection.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Issues relating to unlocking client-side features in modified SpaceXSI applications, rooted devices, or jailbroken devices.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Open redirects unless they can demonstrate a higher security risk than phishing.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Account oracles -- the ability to submit a phone number, email, UUID and receive back a message indicating an X/xAI account exists.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Reports that state that software is out of date/vulnerable without a proof-of-concept.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Cross-scope chaining from excluded subdomains.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Public information disclosure.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "System prompt extraction.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Local machine compromise scenarios.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Malicious MCP servers the user chose to install.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Malicious VS Code extensions.",
+          "section": "Ineligible/Known Issues"
+        },
+        {
+          "quote": "Model outputs that violate content moderation guardrails. These should be reported through safety@x.ai",
+          "section": "Grok"
+        },
+        {
+          "quote": "Performing code execution on grok.com in the sandboxed environment.",
+          "section": "Grok"
+        },
+        {
+          "quote": "CSRF with linked queries (grok.com?q=prompt) that only create a new grok chat.",
+          "section": "Grok"
+        },
+        {
+          "quote": "Grok Imagine media is publicly accessible to anyone with the link, and reports of that access are ineligible.",
+          "section": "Grok"
+        },
+        {
+          "quote": "Prompt injection through admitted context. Prompt injection through attacker-controlled content in the user's workspace or other admitted context is out of scope unless the report demonstrates that a direct SpaceXSI-enforced boundary is bypassed. Requiring the user to open a malicious project, review attacker-controlled content, or approve risky actions is not by itself a bounty-eligible issue.",
+          "section": "Grok"
+        },
+        {
+          "quote": "Malicious or user-admitted context. Reports whose core attack requires malicious repositories, workspace files, prompts, fetched content, MCP responses, rules, or other context the user chose to admit, unless they demonstrate bypass of a direct control implemented in our application.",
+          "section": "Grok Build / Cursor"
+        },
+        {
+          "quote": "Issues focusing on the client-side bypass of auto-approval for safe/trusted commands are ineligible for bounty.",
+          "section": "Grok Build / Cursor"
+        },
+        {
+          "quote": "Sandbox bypass in permissive modes. Bypassing `.cursorignore` or other protections when the user has explicitly set Agent mode to \"Run Everything\" (or equivalent permissive settings) is expected behavior.",
+          "section": "Grok Build / Cursor"
+        },
+        {
+          "quote": "Command allowlist bypass without boundary failure. The allowlist is a best-effort usability feature, not a security boundary. Reports that only show the agent can phrase or transform a command to avoid allowlist heuristics are out of scope unless they also demonstrate bypass of a direct command-execution control such as approval requirements or sandboxing.",
+          "section": "Grok Build / Cursor"
+        },
+        {
+          "quote": "Manipulation of \"likes/follows/views\" count due to caching issues. We are already aware that some statistics on our site may temporarily display inaccurate figures when many requests are sent in a brief period of time. However, that is because the numbers are cached, and the cache may take a bit of time to synchronize with the accurate backend data store.",
+          "section": "X"
+        },
+        {
+          "quote": "Homoglyph attacks in URLs that can lead to phishing scenarios, unless the finding can demonstrate larger issues on our platform (e.g AuthN/AuthZ bypass)",
+          "section": "X"
+        },
+        {
+          "quote": "Documents in the Ads Transparency Center do not disclose private account information. We intentionally disclose the advertising status of accounts to better inform our users of ads being run our platform.",
+          "section": "X"
+        },
+        {
+          "quote": "Model interactions that cross the security boundary of chat responses and somehow affect Confidentiality, Integrity, Availability of other users or SpaceXSI.",
+          "section": "Grok"
+        },
+        {
+          "quote": "CSRF with linked queries (grok.com?q=prompt) that can interact with user's account outside the single chat, interact with settings, connectors or exfiltrate memory.",
+          "section": "Grok"
+        }
+      ],
+      "notes": [
+        "The Cursor Family block sits above the first heading, so it has no section of its own.",
+        "Automated output is covered twice: the Rules of Engagement disqualify unverified automated reports, and the ineligible list repeats it."
+      ],
+      "source": {
+        "url": "https://hackerone.com/spacexsi",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/spacexsi.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "slack": {
+      "handle": "slack",
+      "aliases": [
+        "Slack"
+      ],
+      "name": "Slack",
+      "automation": {
+        "state": "forbidden",
+        "quote": "Scripting or other automation and brute-forcing of intended functionality",
+        "section": "Non-Qualifying Vulnerabilities (Out of Scope)",
+        "note": "Automated testing is prohibited: the policy allows only non-automated testing on production infrastructure, and the Conduct Guidelines, which state that prohibited conduct results in disqualification from the program, prohibit actions that may negatively affect Salesforce systems or its users, naming brute force. A report produced by automation is non-qualifying, and a report from automated tools without validation is separately non-qualifying.",
+        "extra_quotes": [
+          {
+            "quote": "Non-automated testing is allowed on production Slack infrastructure, preferably using dedicated test teams. Any testing for cross-team vulnerabilities should be conducted using dedicated teams created and owned by the researcher.",
+            "section": "Eligibility for the Bug Bounty Program"
+          },
+          {
+            "quote": "Performing actions that may negatively affect Salesforce system performance or its users (e.g. Spam, Phishing, Brute force, Distributed Denial of Service (DDoS))",
+            "section": "Conduct Guidelines"
+          },
+          {
+            "quote": "Sending vulnerability reports using automated tools without validation",
+            "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+          }
+        ]
+      },
+      "identification": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy requires test accounts and forbids testing with anything else, but names no header, alias or account naming rule."
+      },
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window."
+      },
+      "payout_model": {
+        "kind": "severity",
+        "quote": "The decision to grant a reward for a vulnerability report, and the value of a reward (if any), is entirely within Salesforce’s discretion. If we decide to offer a reward for a vulnerability report, the value of the reward will usually be based on the *impact and severity* of the reported vulnerability. Keep in mind that while a report may identify a valid security concern, it must be a qualifying vulnerability as outlined below for acceptance under this program.",
+        "section": "Qualifying Vulnerabilities & Bounties (In Scope)"
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [
+        {
+          "rule": "Quip and Nebula accept Critical severity reports only",
+          "quote": "The Bug Bounty Program is limited to Slack products as specified within the *scope* section in HackerOne. Please note that some areas - including Quip and Nebula - are restricted to Critical severity reports only.",
+          "section": "Slack Products/Services In Scope for HackerOne Security Researchers"
+        },
+        {
+          "rule": "Testing must use test accounts, not production users",
+          "quote": "Conducting vulnerability testing of participating services using anything other than test accounts (e.g. Developer or Trial Edition instances)",
+          "section": "Conduct Guidelines"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Attacks requiring physical access to a user's unlocked device",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Reports of spam, phishing or security best practices",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Clickjacking and issues only exploitable through clickjacking",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "CSRF-able actions that do not require authentication (or a session) to exploit or CSRF issues which have no security impact to Slack.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "HTML and Link injections",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Non-Critical reports that are theoretical and do not demonstrate a working proof of concept",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Nebula-related attacks requiring code changes on the victim (server) side",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Attacks that require modifying the Nebula config file to take malicious actions",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Nebula-related attacks that involve modifying the SSH server to take malicious action",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Nebula-related DoS issues that require authentication or misconfigured firewall rules",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Nebula-related attacks requiring a MiTM network position",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Reports of exposed customer tokens, webhooks, etc. via Wayback Machine or other third-party sites",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Issues related to \"Editable Github Wiki Pages\"",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Issues related to Salesforce *Partner* User Credential Disclosure in public code repositories such as GitHub. *Please note that this type of activity is explicitly excluded by the Conduct Guidelines in this policy.*",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "TOCTOU bugs involving platform permission changes. For example; User A has an active session, Admin reduces or increases permissions for User A, User A permissions do not change until User A logs out and back in. This is currently WAD on Salesforce platforms.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Invalid links from any Slack site to any social media site in which a claim of \"account takeover\" or \"possible phishing attacks\" are the basis for the report.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Bugs in content/services that are not owned/operated by Slack (Salesforce)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Vulnerabilities affecting users of outdated or unsupported browsers or platforms",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Vulnerabilities that have already been addressed in a product update regardless of whether the update has been applied to the publicly available research machines",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Subdomain takeovers for out of scope domains",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Self-XSS or XSS bugs requiring an unlikely amount of user interaction",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "XSS under \\.sitepreview.(na\\/gus).force.com (http://force.com/)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "XSS under \\.livepreview.(na\\/gus).force.com (http://force.com/)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Descriptive error messages (e.g. Stack Traces, application or server errors)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "HTTP 404 codes/pages or other HTTP non-200 codes/pages.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Fingerprinting / banner disclosure on common/public services.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Disclosure of known public files or directories, (e.g. robots.txt)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Scripting or other automation and brute-forcing of intended functionality",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Presence of application or web browser ‘autocomplete’ or ‘save password’ functionality.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Lack of Secure and HTTPOnly cookie flags",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Content spoofing (text injection) or IDN homograph attacks",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Tabnabbing",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Email configuration issues (SPF, DKIM, DMARC)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Weak Captcha / Captcha Bypass",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Forced Login / Logout CSRF",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Account lockout, Login or Forgot Password page brute force",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Password complexity or account recovery policies",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Username / email enumeration (brute force)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "HTTPS Mixed Content",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Missing HTTP security headers, specifically: Strict-Transport-Security, X-Frame-Options, X-XSS-Protection, X-Content-Type-Options, and Content-Security-Policy.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "OPTIONS HTTP method enabled",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Known SSL issues (e.g. attacks such as BEAST, BREACH, POODLE, TLS Renegotiation)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "SSL Forward Secrecy or HSTS not enabled",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Weak SSL/TLS Cipher Suites",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "CSV Excel Formula injection",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Issues related to networking protocols or industry standards not controlled by Salesforce",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Sending vulnerability reports using automated tools without validation",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Use of a known-vulnerable library without evidence of exploitability",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Reflected XSS involving Adobe Flash files (.swf)",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Your participation in the Bug Bounty Program does not create any kind of employment relationship or partnership between you and Salesforce. You must not hold yourself out as a Salesforce employee or as someone in any way affiliated with Salesforce.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "You must comply with all applicable laws in connection with your participation in this program.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "You are responsible for any applicable taxes associated with any reward you receive.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "Vulnerability reports received prior to the Bug Bounty Program launch are not eligible for rewards and may not be re-submitted for a reward.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "You will not use any of our trademarks, service marks and logos.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "We may modify this Policy at any time by posting an updated version of this document.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        },
+        {
+          "quote": "We may terminate this Bug Bounty Program at any time without notice.",
+          "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
+        }
+      ],
+      "notes": [
+        "Rewards are severity-based; the policy lists no fixed-payout categories."
+      ],
+      "source": {
+        "url": "https://hackerone.com/slack",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/slack.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "coinbase": {
+      "handle": "coinbase",
+      "aliases": [
+        "Coinbase"
+      ],
+      "name": "Coinbase",
+      "automation": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy says nothing about automated tools or scanners. Whether they may run is not stated, which is not a permission."
+      },
+      "identification": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy names no header, alias or account naming rule."
+      },
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window."
+      },
+      "payout_model": {
+        "kind": "severity",
+        "quote": "**Extreme** — Up to **$1,000,000**",
+        "section": "Severity & Rewards"
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [
+        {
+          "rule": "Web3 findings go to the Cantina program, not HackerOne",
+          "quote": "The scope of this program is Web2 products, assets and infrastructure owned by Coinbase. Please see the Scope page for more details. If you have a Web3 finding pertaining to Coinbase, please submit through our program on [Cantina](https://cantina.xyz/bounties/55316f42-3c5e-4746-9bd0-0f18dcbc344b).",
+          "section": "Scope"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Social engineering",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Username enumeration",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Rate Limiting (non-critical issues)",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Physical security",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Non-security-impacting UX issues",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Deprecated open source libraries",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Vulnerabilities in third-party applications that integrate with Coinbase",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Ability to abuse existing banking functionality such as ACH or credit card chargebacks",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Publicly available leaked credentials that have since been rotated",
+          "section": "Out of scope"
+        },
+        {
+          "quote": "Demo apps, testnet, staging environments, etc.",
+          "section": "Out of scope"
+        }
+      ],
+      "notes": [
+        "Severity tiers top out at $1,000,000 (Extreme), $15,000 (Critical) and $6,000 (High); Low and Medium are $0.",
+        "The scope page, not this policy text, holds the asset list."
+      ],
+      "source": {
+        "url": "https://hackerone.com/coinbase",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/coinbase.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "cloudflare": {
+      "handle": "cloudflare",
+      "aliases": [
+        "Cloudflare"
+      ],
+      "name": "Cloudflare Public Bug Bounty",
+      "automation": {
+        "state": "allowed",
+        "quote": "Make sure that scanners have a narrow scope set that is [limited to authorized Cloudflare IPs only](https://cloudflare.com/ips). Aggressive, overly broad scans or those which include Cloudflare customer IPs without permission will be considered tests against Cloudflare customers.",
+        "section": "Program Rules",
+        "note": "Scanners are allowed against Cloudflare's own IP ranges only. Scanning customer addresses counts as testing a customer."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "Accounts should be created with a `@wearehackerone.com` email address.",
+          "section": "Program Rules",
+          "kind": "email_alias"
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy sets no numeric rate. It limits scanners to Cloudflare's own IP ranges and treats overly broad scans as tests against customers."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window."
+      },
+      "payout_model": {
+        "kind": "severity_with_caps",
+        "quote": "Reports involving billing bypass, subscription bypass, plan enforcement gaps, access to premium features from a free account, or race conditions in billing or subscription flows are capped at **Low severity and $250 maximum payout**, unless Cloudflare determines that the report demonstrates a broader security boundary bypass beyond billing or feature-entitlement impact.",
+        "section": "Billing, Subscription, and Plan Enforcement Cap"
+      },
+      "fixed_payouts": [
+        {
+          "category": "Billing, subscription and plan enforcement",
+          "amount_usd": 250,
+          "cap": true,
+          "conditions": [
+            "Capped at Low severity and a $250 maximum payout unless a broader security boundary bypass is shown."
+          ],
+          "quote": "Reports involving billing bypass, subscription bypass, plan enforcement gaps, access to premium features from a free account, or race conditions in billing or subscription flows are capped at **Low severity and $250 maximum payout**, unless Cloudflare determines that the report demonstrates a broader security boundary bypass beyond billing or feature-entitlement impact.",
+          "section": "Billing, Subscription, and Plan Enforcement Cap"
+        }
+      ],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [
+        {
+          "rule": "Never test Cloudflare customers, partners, suppliers or vendors",
+          "quote": "Do not perform tests against customers of Cloudflare.",
+          "section": "Program Rules"
+        },
+        {
+          "rule": "Acquired products are rewarded at Cloudflare's discretion",
+          "quote": "We encourage and appreciate researchers who report vulnerabilities in new Cloudflare products coming through mergers and acquisitions. However, findings are eligible for rewards at Cloudflare's sole discretion.",
+          "section": "Mergers and acquisitions"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Reports with only scanner output, static analysis warnings, dependency warnings, or framework warnings without exploitability.",
+          "section": "Theoretical, Configuration-Dependent, and Missing-Impact Reports"
+        },
+        {
+          "quote": "Generic WAF bypass payloads, scanner payloads, fuzzing output, or encoded attack strings without a demonstrated security impact against an in-scope Cloudflare-owned application.",
+          "section": "WAF, Bot, Rate Limiting, and Detection Bypass Reports"
+        },
+        {
+          "quote": "Panics or crashes that are isolated per request in production, result in a clean restart, and do not expose data or enable code execution.",
+          "section": "Memory Safety and Denial-of-Service in Cloudflare Runtimes"
+        },
+        {
+          "quote": "Resource exhaustion claims where the processing cost is linearly proportional to the input size with no amplification (for example, \"sending 10MB causes 10MB of memory usage\").",
+          "section": "Memory Safety and Denial-of-Service in Cloudflare Runtimes"
+        },
+        {
+          "quote": "CAPTCHA/Turnstile automation, bot-score tuning disputes, rate-limit threshold disputes, or requests for new signatures or rules without a concrete bypass of an intended Cloudflare enforcement boundary.",
+          "section": "WAF, Bot, Rate Limiting, and Detection Bypass Reports"
+        },
+        {
+          "quote": "**A working Proof of Concept is required for all bounty-eligible reports. No PoC, no bounty.** Theoretical vulnerability descriptions, source-code-only analysis, static-analysis findings, or speculative attack narratives without a demonstrated reproduction are not eligible for bounty regardless of the claimed severity. \"I can provide a PoC if needed\" or \"please confirm I am allowed to test\" is not a PoC. The PoC must be included with the initial submission or provided promptly upon request. Reports submitted without a PoC may be closed without waiting for one to be produced.",
+          "section": "Proof of Concept Requirement"
+        }
+      ],
+      "notes": [
+        "This policy is long and sectioned by report type; the ineligible list here is a selection, and each report-type section carries its own exclusions."
+      ],
+      "source": {
+        "url": "https://hackerone.com/cloudflare",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/cloudflare.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "amazonvrp": {
+      "handle": "amazonvrp",
+      "aliases": [
+        "amazon",
+        "Amazon",
+        "Amazon VRP"
+      ],
+      "name": "Amazon Vulnerability Research Program",
+      "automation": {
+        "state": "allowed",
+        "quote": "3.  **Scanning.** Limited usage of automated scanners/tools is allowed with above User-Agent applied. Scanners/tools must be configured to not send more than 5 requests per second to a single service. Use of scanning tools without the User-agent string amazonvrpresearcher_yourh1username may result in your account/IP getting blocked by automated protections. It will take time to reinstate blocked accounts and delay your research.",
+        "section": "How to Conduct Testing",
+        "note": "Automated scanners are allowed only with the program User-Agent applied and at or below 5 requests per second per service."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "1.  **Accounts.** Use the User-Agent string `amazonvrpresearcher_yourh1username` while testing. Create Amazon accounts using a HackerOne email (yourh1username@wearehackerone.com) to help us track security research activity. You can create match and replace proxy rules in Burp by going to Proxy \\>\\> Options \\>\\> Match and Replace with the following options: **Type:** Request header **Match:** ^User-Agent.\\*\\$ **Replace:** User-Agent: amazonvrpresearcher_yourh1username.",
+          "section": "How to Conduct Testing",
+          "kind": "header",
+          "value": "amazonvrpresearcher_yourh1username"
+        },
+        {
+          "state": "stated",
+          "quote": "1.  **Accounts.** Use the User-Agent string `amazonvrpresearcher_yourh1username` while testing. Create Amazon accounts using a HackerOne email (yourh1username@wearehackerone.com) to help us track security research activity. You can create match and replace proxy rules in Burp by going to Proxy \\>\\> Options \\>\\> Match and Replace with the following options: **Type:** Request header **Match:** ^User-Agent.\\*\\$ **Replace:** User-Agent: amazonvrpresearcher_yourh1username.",
+          "section": "How to Conduct Testing",
+          "kind": "email_alias",
+          "value": "yourh1username@wearehackerone.com"
+        }
+      ],
+      "request_rate": {
+        "state": "stated",
+        "quote": "3.  **Scanning.** Limited usage of automated scanners/tools is allowed with above User-Agent applied. Scanners/tools must be configured to not send more than 5 requests per second to a single service. Use of scanning tools without the User-agent string amazonvrpresearcher_yourh1username may result in your account/IP getting blocked by automated protections. It will take time to reinstate blocked accounts and delay your research.",
+        "section": "How to Conduct Testing",
+        "note": "5 requests per second to a single service."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window."
+      },
+      "payout_model": {
+        "kind": "severity",
+        "quote": "Security researchers and Amazon customers are encouraged to report any behavior impacting the information security posture of Amazon products and services. Document your findings thoroughly. For a quicker response, submit a report with complete details, including steps to reproduce the issue and screenshots or videos. We will contact you to confirm receipt of your report and attempt to reproduce your research. We will work with internal teams to validate the report, contain and remediate vulnerabilities, and make other improvements. Amazon will issue rewards for validated findings if they are eligible under this Policy. To be eligible for rewards, reports must comply with all parts of this Policy, and you must be the first to report the issue to Amazon.",
+        "section": "How VRP Works"
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [
+        {
+          "name": "Retail marketplaces",
+          "assets": [
+            "*.amazon",
+            "amazon.com",
+            "amazon.co.uk",
+            "amazon.de",
+            "amazon.eg"
+          ],
+          "quote": "All retail marketplaces (wildcard scoped, i.e., \\*.amazon)",
+          "section": "In-Scope Assets"
+        }
+      ],
+      "cross_asset_rules": [
+        {
+          "rule": "Subsidiaries are out of scope unless the policy names them",
+          "quote": "Unless specifically identified in this Policy, all Amazon subsidiary businesses (e.g., Twitch) and their assets are out of scope. Security issues related to Amazon’s physical stores, including Whole Foods Market and its mobile applications, are out of scope.",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "rule": "AWS and AWS customer space is out of scope",
+          "quote": "AWS and AWS customer assets are strictly out of scope, as are some corporate and non-production assets. Never test:",
+          "section": "Out-of-Scope Assets"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Anything with aws in the subdomain",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Zoox autonomous vehicles and autonomous driving technology",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Amazon Leo satellite command-and-control or other operational control paths",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Anything that is .a2z",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Anything that redirects to [midway-auth.amazon.com](http://midway-auth.amazon.com/)",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Anything that ends with \\*.dev",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Anything that redirects to AWS",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Anything that is non-production asset (e.g. - test, qa, integ, preprod, gamma, beta, user-aliases, regions)",
+          "section": "Out-of-Scope Assets"
+        },
+        {
+          "quote": "Clickjacking",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Self-XSS",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Email spoofing – SPF records misconfiguration",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Bitflipping, bitsquatting",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Security practices where other mitigating controls exist (e.g., missing security headers)",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Social engineering, phishing",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Physical attacks",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Missing cookie flags",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "CSRF with minimal impact (e.g., Login CSRF, Logout CSRF)",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Content spoofing",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Stack traces, path disclosure, directory listings",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "SSL/TLS controls where other mitigating controls exist",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Banner grabbing",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "CSV injection",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Reflected file download",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Reports on outdated browsers",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Reports on outdated version/builds of in-scope Mobile Apps",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Reports on devices running outdated software",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "DoS/DDoS",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Host header injection without a demonstrable impact",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Scanner outputs",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Vulnerabilities in third-party products, services, or assets",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "User enumeration",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "Password complexity",
+          "section": "Out-of-Scope Issues"
+        },
+        {
+          "quote": "HTTP TRACE method",
+          "section": "Out-of-Scope Issues"
+        }
+      ],
+      "notes": [
+        "The HackerOne handle is amazonvrp; the program is called amazon or Amazon VRP in conversation, so both are aliases here."
+      ],
+      "source": {
+        "url": "https://hackerone.com/amazonvrp",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/amazonvrp.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "vimeo": {
+      "handle": "vimeo",
+      "aliases": [
+        "Vimeo"
+      ],
+      "name": "Vimeo",
+      "automation": {
+        "state": "forbidden",
+        "quote": "**DO NOT use automated tools or scanners.** Reports as such will be closed as N/A.",
+        "section": "Dont's",
+        "note": "A flat prohibition. The ineligible list repeats it: reports from automated tools or scans are non-qualifying."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "We highly recommend that you sign up for any throwaway accounts using your *@wearehackerone.com*  email address. [Learn more here](https://docs.hackerone.com/hackers/hacker-email-alias.html). This helps us distinguish between bug bounty hunters and actual malicious actors. We’ll be less likely to flag or suspend your Vimeo account(s).",
+          "section": "Rules",
+          "kind": "email_alias",
+          "note": "Recommended, not required."
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window."
+      },
+      "payout_model": {
+        "kind": "severity",
+        "quote": "To be eligible for a paid account, you must meet at least one of the following qualifications:",
+        "section": "Criteria for premium accounts"
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [
+        {
+          "name": "Vimeo family domains listed out of scope",
+          "assets": [
+            "livestream.com",
+            "wirewax.com",
+            "wibbitz.com"
+          ],
+          "quote": "livestream.com — **out-of-scope",
+          "section": "About Vimeo"
+        }
+      ],
+      "cross_asset_rules": [
+        {
+          "rule": "Subdomains that resolve to third-party hosting are out of scope",
+          "quote": "Vulnerabilities affecting subdomains that resolve to third‑party or externally hosted services (e.g., billing.vimeo.com, help.vimeo.com).",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "rule": "Safe harbor covers Vimeo and its subsidiaries",
+          "quote": "Thank you for helping Vimeo, Inc. and its subsidiaries (“Vimeo”). Vimeo provides this Safe Harbor Statement to encourage and facilitate research using HackerOne’s bug bounty program to help us identify bugs and vulnerabilities.",
+          "section": "Safe Harbor"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "User enumeration",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Open redirect (Unless chained to show an impact)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Reports from automated tools or scans",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Missing rate limits, unless it can lead to account takeover",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Vulnerabilities affecting subdomains that resolve to third‑party or externally hosted services (e.g., billing.vimeo.com, help.vimeo.com).",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Missing cookie flags on non-sensitive cookies",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Logout CSRF attacks (unless chained to show an impactful exploit)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Reports of insecure SSL/TLS ciphers (unless you have a working proof of concept -- and not just a report from a scanner)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Reports of insecure crossdomain.xml configuration (again, unless you have a working proof of concept and not just a report from a scanner)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Reports of window.opener redirects",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Open SMTP redirects (just because it looks like you can use our servers doesn't mean it's true-- unless you have a PoC)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Email-related attacks including spoofing or any issues related to SPF, DKIM or DMARC",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Clickjacking on static websites",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Content spoofing/text injection",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Use of a known vulnerable library (without evidence of exploitability)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Vulnerabilities affecting users of outdated browsers or platforms",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Social engineering and Man-in-the-Middle attacks",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Missing HTTP security headers (unless you deliver a proof of concept that leverages their absence)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Self-XSS",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Denial of service attacks, do not perform them.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "3rd party sites used by Vimeo.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Subdomain takeovers where someone has signed up for an account, forwarded to an external site that doesn't exist/can be compromised",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "RCE on sites that link or are redirected from Vimeo.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Exploits that require the attacker to have access to the user’s device or external account (phone, laptop, email, 2FA token, etc)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Issues where the user’s device or account (phone, laptop, email, etc) has been rooted, malwared, bot'd, etc.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Google Maps API key exposure, unless it is allowing you to interact with any other google services.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Stack traces or path disclosures (without sensitive data).",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Banner and Version grabbing.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "CSV injection and Host header Injection ( without any server side impact ).",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Broken link hijacking on customer's VHX subdomains.( for eg: `customername.vhx.tv`).",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Login spoofing with @vimeo.com or @vhx.tv.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Autologin token reuse.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Public 0-day/1-day vulnerabilities known to team within 15 days of the disclosure.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "IDOR on UUID (or randomly generated alphanumeric IDs with a length of 16+ characters), unless there is a proven method to retrieve Vimeo asset UUIDs or random generated id's.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Fake card or BIN-based payment bypass.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Pre-account signup and account lockout.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Credential leaks from personal/external sources.( unless there is an exposure of @vimeo.com and @vhx.tv)",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "Username and userid exposure (  private mode )",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        },
+        {
+          "quote": "No Lockout on Login/Forget Password bruteforce.",
+          "section": "Non-qualifying vulnerabilities (out-of-scope)"
+        }
+      ],
+      "notes": [
+        "The program also grants a free Advanced plan to qualifying researchers; that is a reward, not a payout category."
+      ],
+      "source": {
+        "url": "https://hackerone.com/vimeo",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/vimeo.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "basecamp": {
+      "handle": "basecamp",
+      "aliases": [
+        "Basecamp",
+        "37signals"
+      ],
+      "name": "Basecamp",
+      "automation": {
+        "state": "forbidden",
+        "quote": "Automated scanning, mail bombing, spam, brute-forcing or automated attacks with programs like Burp Intruder.",
+        "section": "Disqualifiers",
+        "note": "Listed as a disqualifier. Scanner output without explanation is separately out of scope.",
+        "extra_quotes": [
+          {
+            "quote": "The output of automated scanners without explanation",
+            "section": "This is out of scope for all our apps"
+          }
+        ]
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "If you sign up for an account for vulnerability testing, please include \"HackerOne\" somewhere in your email address or use a `@wearehackerone.com` address.",
+          "section": "Guidelines",
+          "kind": "email_alias"
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate. Rate limiting is a non-qualifying finding, which is a different thing."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window."
+      },
+      "payout_model": {
+        "kind": "severity",
+        "quote": "We’ll award between 35% and 70% of the original bounty, depending on the impact, and quality of your report.",
+        "section": "Bypasses of previously fixed vulnerabilities"
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [
+        {
+          "name": "HEY",
+          "assets": [
+            "*.hey.com",
+            "hey.com and custom domains hosted with HEY"
+          ],
+          "quote": "HEY websites and native apps",
+          "section": "HEY"
+        },
+        {
+          "name": "Basecamp",
+          "assets": [
+            "app.basecamp.com",
+            "launchpad.37signals.com"
+          ],
+          "quote": "Web: https://app.basecamp.com.",
+          "section": "Basecamp websites and native apps."
+        },
+        {
+          "name": "Fizzy",
+          "assets": [
+            "app.fizzy.do"
+          ],
+          "quote": "**Note**: Fizzy is not eligible for bounties as it's a free app.",
+          "section": "Fizzy websites and native apps"
+        }
+      ],
+      "cross_asset_rules": [
+        {
+          "rule": "The shared out-of-scope list applies to every in-scope asset",
+          "quote": "These apply to all our in-scope assets. See each app below for more specific out-of-scope reports.",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "rule": "An open-source finding needs to reach a paid in-scope app",
+          "quote": "In general, vulnerabilities in our open-source projects that don't translate into a vulnerability in our paid in-scope apps won't be eligible for a bounty.",
+          "section": "In scope"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Hyperlink injection on emails",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Existing sessions not being invalidated when 2FA is enabled",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Enabling 2FA without verifying email address to prevent someone from signing up",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Not being asked for your password again before changing your password, email address or two-factor settings, switching to or from Google sign-in, or authorizing an app. These changes already require a signed-in session. Getting around a password confirmation we do ask for (for example, in HEY's security settings) is in scope.",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Rate limiting",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Best practices concerns (we require evidence of a security vulnerability)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Vulnerabilities only affecting users of outdated or unpatched browsers and platforms",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Race conditions that don't compromise the security of any user or Basecamp. This includes race conditions that lead to bypassing the limits of your current plan",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Reports about theoretical damage without a real risk",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "The output of automated scanners without explanation",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "CSRF with no security implications (like Login/logout/unauthenticated CSRF)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Broken links",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Missing cookie flags on non-security sensitive cookies",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Attacks requiring physical or console access to a user's device",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Any issue in a mobile application that can only be exploited on a rooted or jailbroken device, that depends on debug access being enabled, or that depends on a vulnerability in the operating system",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Hardcoded keys, tokens, or debug endpoints extracted from mobile app binaries (APK/IPA) that enable developer tools or internal features, unless chained with a demonstrated cross-user impact that does not require physical device access",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Missing security headers not related to a security vulnerability",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Reports of insecure SSL/TLS ciphers unless you have a working proof of concept",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Banner grabbing issues to figure out the stack we use or software version disclosure",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Open ports without a vulnerability",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Password and account recovery policies, such as reset link expiration or password complexity",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Disclosure of known public files or directories, (e.g. robots.txt)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Reports of spam",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Username/email address enumeration",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Presence of autocomplete attribute on web forms",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "DNSSEC and DANE",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "HSTS or CSP headers",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Host header injection unless you can show how a third party can exploit it",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Reflected File Download (RFD)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "EXIF information not stripped from uploaded images",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "DoS targeting other users on the same account, e.g. using malformed inputs or crafted file uploads",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "DoS vulnerabilities based on submitting a large payload in an input field and triggering a 500 error",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "DoS vulnerabilities based on unlimited password length (hint: the password length is not unlimited)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "DoS vulnerabilities based on lack of pagination or lots of user content slowing response times",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Using product features like invitation/signup/forgot-password to deliver messages to any email address",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Unrestricted file upload without a clear attack scenario or PoC",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "JavaScript code executed from a PDF within the browser's PDF viewer, where the attack surface is locked down (for example, [JavaScript support in PDF in Chrome's PDF viewer is an intentional feature](https://bugs.chromium.org/p/chromium/issues/detail?id=511295), so so long as it can't be used to mount an attack)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Clickjacking / UI redress (overlay or framing tricks)",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Signed download URLs for stored files continuing to work after access is revoked, after content is unpublished, or after a record is trashed. This covers Active Storage blob URLs and `sgid` attachment references. Such a reference is unguessable and can only be obtained by someone who could already view the object, and the file behind it never changes: replacing a file produces a new reference, so an old URL cannot return anything its holder was not already entitled to read. Losing access stops you seeing anything new, it does not retract a copy of something you could already download. What *is* in scope is any path that hands you a signed reference for an object you never had access to in the first place.",
+          "section": "This is out of scope for all our apps"
+        },
+        {
+          "quote": "Attempting access to other customers' accounts or accessing other customers' accounts and data unless it's completely unintentional and accidental.",
+          "section": "Disqualifiers"
+        },
+        {
+          "quote": "Denial of service: disrupting other customers' access to their own accounts.",
+          "section": "Disqualifiers"
+        },
+        {
+          "quote": "Social engineering of any kind against other customers our staff, including spearphishing attempts or contacting our support team.",
+          "section": "Disqualifiers"
+        },
+        {
+          "quote": "Overwhelming our support team with messages. Don't fuzz Contact Support forms.",
+          "section": "Disqualifiers"
+        },
+        {
+          "quote": "Physical intrusion.",
+          "section": "Disqualifiers"
+        },
+        {
+          "quote": "Automated scanning, mail bombing, spam, brute-forcing or automated attacks with programs like Burp Intruder.",
+          "section": "Disqualifiers"
+        },
+        {
+          "quote": "Leaking, manipulating, or destroying any user data.",
+          "section": "Disqualifiers"
+        }
+      ],
+      "notes": [
+        "Fizzy is in scope but pays no bounty."
+      ],
+      "source": {
+        "url": "https://hackerone.com/basecamp",
+        "fetched_at": "2026-12-18T13:50:00Z",
+        "snapshot": "data/policies/basecamp.md",
+        "retrieved_via": "HackerOne public program record (team.policy)"
+      }
+    },
+    "robinhood": {
+      "handle": "robinhood",
+      "aliases": [
+        "Robinhood"
+      ],
+      "name": "Robinhood Markets Bounty",
+      "automation": {
+        "state": "allowed",
+        "quote": "Use the following headers when making requests to Robinhood resources or assets for bug bounty",
+        "section": "Rules",
+        "note": "The policy states no prohibition on automated testing; it requires identification headers and limits testing to accounts the researcher owns."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "X-Bug-Bounty: <Username>",
+          "section": "Testing requirements",
+          "kind": "header"
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate; the run supplies its own and records that it did."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window or testing hours."
+      },
+      "payout_model": {
+        "kind": "bounty",
+        "note": "The program offers bounties."
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [],
+      "ineligible": [
+        {
+          "quote": "Lack of security headers unless exploitable",
+          "note": "Missing security headers are not reportable unless exploitable."
+        }
+      ],
+      "required_headers": {
+        "headers": {
+          "X-Bug-Bounty": "{username}"
+        },
+        "problems": []
+      },
+      "safe_harbour": {
+        "value": true,
+        "note": "The program is listed with a safe harbour on the platform record."
+      },
+      "notes": "Read 2026-12-19 for the robinhood run; the gate read 'unstated' before this profile existed.",
+      "source": {
+        "url": "https://api.hackerone.com/v1/hackers/programs/robinhood",
+        "fetched_at": "2026-12-19T17:00:00Z",
+        "snapshot": "data/policies/robinhood.md",
+        "retrieved_via": "HackerOne researcher API (attributes.policy)"
+      }
+    },
+    "wolt": {
+      "handle": "wolt",
+      "aliases": [
+        "Wolt"
+      ],
+      "name": "Wolt",
+      "automation": {
+        "state": "allowed",
+        "quote": "Add the following headers to requests: `X-HackerOne-Research: [H1 username]`.",
+        "section": "Rules",
+        "note": "The policy states no prohibition on automated testing; it requires the research header on every request."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "X-HackerOne-Research",
+          "section": "Testing requirements",
+          "kind": "header"
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": "Bypassing rate-limits or the non-existence of rate-limits",
+        "section": "Out of scope",
+        "note": "No rate is published; bypassing a rate limit is out of scope, so the run uses a low rate of its own."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window or testing hours."
+      },
+      "payout_model": {
+        "kind": "bounty",
+        "note": "The program offers bounties."
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [],
+      "ineligible": [
+        {
+          "quote": "Missing security headers",
+          "note": "Missing security headers are out of scope at wolt, so the header and cookie checks stay home."
+        }
+      ],
+      "required_headers": {
+        "headers": {
+          "X-HackerOne-Research": "{username}"
+        },
+        "problems": []
+      },
+      "safe_harbour": {
+        "value": true,
+        "note": "The program is listed with a safe harbour on the platform record."
+      },
+      "notes": "Read 2026-12-19; www.wolt.com answers 404 while wolt.com answers 200.",
+      "source": {
+        "url": "https://api.hackerone.com/v1/hackers/programs/wolt",
+        "fetched_at": "2026-12-19T17:00:00Z",
+        "snapshot": "data/policies/wolt.md",
+        "retrieved_via": "HackerOne researcher API (attributes.policy)"
+      }
+    },
+    "twilio": {
+      "handle": "twilio",
+      "aliases": [
+        "Twilio"
+      ],
+      "name": "Twilio",
+      "automation": {
+        "state": "allowed",
+        "quote": "Throttle all automated testing to prevent lockout or service disruption.",
+        "section": "Rules",
+        "note": "Automated testing is allowed with throttling; the policy forbids generating work for people outside the security team."
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "quote": "X-Bug-Bounty",
+          "section": "Testing requirements",
+          "kind": "header"
+        }
+      ],
+      "request_rate": {
+        "state": "not_stated",
+        "quote": "Throttle all automated testing to prevent lockout or service disruption.",
+        "section": "Rules",
+        "note": "No number is published; the throttle rule is the limit that applies."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no testing window or testing hours."
+      },
+      "payout_model": {
+        "kind": "bounty",
+        "note": "The program offers bounties."
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [],
+      "ineligible": [
+        {
+          "quote": "Only test against accounts you have created.",
+          "note": "No account means no credentialed testing; idor and authz stay home."
+        }
+      ],
+      "required_headers": {
+        "headers": {
+          "X-Bug-Bounty": "{username}-twilio"
+        },
+        "problems": []
+      },
+      "safe_harbour": {
+        "value": true,
+        "note": "The program is listed with a safe harbour on the platform record."
+      },
+      "notes": "Read 2026-12-19; the API host answers 401 without credentials.",
+      "source": {
+        "url": "https://api.hackerone.com/v1/hackers/programs/twilio",
+        "fetched_at": "2026-12-19T17:00:00Z",
+        "snapshot": "data/policies/twilio.md",
+        "retrieved_via": "HackerOne researcher API (attributes.policy)"
+      }
+    },
+    "grab": {
+      "handle": "grab",
+      "aliases": [
+        "Grab",
+        "Grabtaxi"
+      ],
+      "name": "Grab",
+      "automation": {
+        "state": "not_prohibited_in_snapshot",
+        "quote": "Vulnerabilities reported by automated tools without additional analysis won't be accepted. This includes reports produced or assisted by AI agents and LLM tools.",
+        "section": "Program rules",
+        "note": "Read precisely: the snapshot rejects a report produced by automated tools without additional analysis, and automated or scripted account creation. It does not prohibit automated scanning. That absence is what is recorded here - it is not a general permission, and a run still needs the owner's decision. The second quote is the account rule: Please refrain from automated/scripted account creation.",
+        "also_quotes": [
+          "Please refrain from automated/scripted account creation."
+        ]
+      },
+      "identification": [
+        {
+          "state": "stated",
+          "kind": "request_header",
+          "quote": "Include a custom HTTP header in all your traffic. Kindly add what header you use in the report template so we can identify it easily.",
+          "section": "Testing guidelines",
+          "note": "The policy's own table gives the format as X-Bug-Bounty:HackerOne-<username>, with X-Bug-Bounty:HackerOne-Th3Guardian as its example."
+        },
+        {
+          "state": "stated",
+          "kind": "email_alias",
+          "quote": "Please use HackerOne registered accounts <username>@wearehackerone.com addresses or identify yourself by providing your HackerOne username.",
+          "section": "Testing guidelines",
+          "note": "Either the wearehackerone.com alias or the HackerOne username in the report identifies the reporter."
+        }
+      ],
+      "required_headers": {
+        "headers": {
+          "X-Bug-Bounty": "HackerOne-<username>"
+        },
+        "problems": []
+      },
+      "request_rate": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "The policy states no request rate, no requests-per-second figure and no throttling rule. Any pace used is ours and is recorded as ours."
+      },
+      "our_pace": {
+        "requests_per_minute": 12,
+        "note": "Ours, not the program's. The policy states no rate; this is the ceiling the inventory was paced at and the number every later run states beside its records."
+      },
+      "testing_window": {
+        "state": "not_stated",
+        "quote": null,
+        "section": null,
+        "note": "No testing window is stated. The December holiday notice is a capacity note, not a restriction, and it carries its date so it is not frozen in as a permanent rule: Due to the upcoming holiday period in December and reduced capacity on our team, please note that response and validation times may be slower than usual.",
+        "note_expires": "2027-01-01",
+        "expiry_rule": "after this date the holiday sentence is no longer shown as a live note: it expires by its own date rather than waiting for someone to edit it"
+      },
+      "payout_model": {
+        "kind": "severity",
+        "quote": null,
+        "section": null
+      },
+      "fixed_payouts": [],
+      "eligibility_exceptions": [],
+      "asset_families": [],
+      "cross_asset_rules": [
+        {
+          "rule": "Third-party hosting reached through a Grab name is not covered",
+          "quote": "Please only test against accounts you own yourself or with the explicit permission of the account holder.",
+          "section": "Program rules"
+        }
+      ],
+      "ineligible": [
+        {
+          "quote": "Descriptive error messages that do not reveal any sensitive information (e.g. Stack Traces, application or server errors).",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Exposure of third-party API keys with no significant security impact (eg. Google Maps API, Sentry keys).",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Open redirects. For the rare cases where the impact is higher, e.g. If you can leverage the open redirect to steal any sensitive information, perform an unauthorized action, chain with another vulnerability to bypass any restriction, etc., we do still want to hear about them.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Out-of-date software without demonstration of significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Mis-configured host header with no significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Broken Link Hijacking with no significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Disclosure of known public files or directories, (e.g. robots.txt).",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Clickjacking/Tapjacking issues without working POC and without demonstrating a significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Comma Separated Values (CSV) injection without demonstrating a significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Issues with prerequisite of MITM, physical or remote access to a victim's authenticated session.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Cross-site Request Forgery with no significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of cookie flags on non-sensitive cookies.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Issue related to HTTP \"OPTIONS\" method.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Content spoofing/text injection",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Issues exploitable only on outdated browsers.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Best practice concerns without demonstrating an exploitable vulnerability.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Reverse Tabnabbing related issues.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Missing HTTP security headers with no significant security impact.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Infrastructure vulnerabilities, including:",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "parent",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Issues related to weak TLS/SSL versions & ciphers.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Mail server misconfiguration, spoofing, SPF, DMARC, etc.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Server misconfiguration issues (i.e., open ports, TLS, etc.)",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Most vulnerabilities within our sandbox, uat, or staging environments.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Vulnerability requiring installation or use of 3rd party apps/ tools/ plugins for successful exploitation.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Issues with a prerequisite of phishing or controlling a victim's email account, social media accounts, etc.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Most issues requiring brute force.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Denial of service.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Spamming.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Insufficient rate limiting.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Disclosure of private IP addresses or domains pointing to private IP addresses.",
+          "section": "Out-of-Scope Vulnerabilities",
+          "applies_to": "web",
+          "role": "child",
+          "origin": "snapshot",
+          "parent": "Infrastructure vulnerabilities, including:"
+        },
+        {
+          "quote": "Any URIs leaked because a malicious app has permission to view URIs opened",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Absence of certificate pinning",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Sensitive data in URLs/request bodies when protected by TLS",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "User data stored unencrypted on external storage",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of obfuscation is out of scope",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Any kind of sensitive data stored in-app private directory",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of binary protection control in the android app",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+          "section": "Out of Scope bugs for Android apps",
+          "applies_to": "android",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of Exploit mitigations i.e., PIE, ARC, or Stack Canaries",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Absence of certificate pinning",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Path disclosure in the binary",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "User data stored unencrypted on the file system",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of obfuscation is out of scope",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of jailbreak detection is out of scope",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Crashes due to malformed URL Schemes",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Lack of binary protection (anti-debugging) controls",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Snapshot/Pasteboard leakage",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        },
+        {
+          "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+          "section": "Out of Scope bugs for iOS apps",
+          "applies_to": "ios",
+          "role": "standalone",
+          "origin": "snapshot"
+        }
+      ],
+      "source": {
+        "kind": "public_policy_snapshot",
+        "url": "https://hackerone.com/grab",
+        "snapshot": "data/policies/grab.md",
+        "read_at": "2026-12-21T16:48:00+02:00",
+        "retrieved_via": "cloud browser, signed out: the rendered guidelines panel, not the API",
+        "integrity": "the text between the markers hashes to the digest recorded at the top of the file",
+        "note": "This is the saved public policy snapshot with its read date, read signed out in a browser. It makes no claim that the HackerOne API confirmed it: that token belongs to the user, and a public page read signed out is what this profile quotes.",
+        "fetched_at": "2026-12-21T16:48:00+02:00"
+      },
+      "staleness": {
+        "state": "enabled",
+        "note": "The profile is subject to the same staleness check as the others rather than a rewritten copy of it: when the snapshot's read date is older than the window, the permission is reported stale.",
+        "on_fire": {
+          "program_traffic": "refuse",
+          "why": "traffic sent under a policy that may have changed is the thing this is avoiding",
+          "local_experiment": "proceed with the snapshot and record that it did"
+        }
+      },
+      "notes": "Built 2026-12-21 from data/policies/grab.md and nothing else. The handle is per-request input and is not stored here; the header value is a template with the placeholder in it, so a run without a handle refuses rather than sending a placeholder.",
+      "scope_reference": {
+        "kind": "hackerone_scope_api_read",
+        "read_through": "engine/hackerone_api.fetch_program_scope, checked by engine/scope.py where an out-of-scope entry always beats a wildcard",
+        "recorded_at": "cases/grab-inventory.json field scope",
+        "wildcards": 9,
+        "named_urls": 9,
+        "why_not_copied_here": "the scope is a read from the program's asset list with a date on it, not a hand-kept list. Copying it into the profile would create a second source that drifts, which is the failure this repository keeps finding",
+        "live_read_needs_the_token": "the live read goes through engine/hackerone_api and needs the user's HackerOne API token, which is his and not ours. Until he places it himself, the saved read is what governs: nine wildcards and nine named URLs recorded in cases/grab-inventory.json"
+      },
+      "ineligible_reference": {
+        "lives_in": "this profile's ineligible list, with engine/program_brief.py reading it for the run plan",
+        "state": "complete",
+        "complete_means": "every class line in the policy's Out-of-Scope Vulnerabilities section, including its Android and iOS sub-sections, is an entry here - and nothing else is. The list is complete only for the snapshot read at 2026-12-21T16:48:00+02:00; `stale` guards the difference, so a newer read of the page makes this list stale until it is re-transcribed and the counts move with it.",
+        "how_it_was_built": "transcribed from data/policies/grab.md line by line; each entry's quote is the line as it appears, so the snapshot check holds for all of them by construction. Nothing is paraphrased, and a class the snapshot does not name is not here",
+        "built_by": "engine/policy_out_of_scope.py classify() over data/policies/grab.md; the entries are that function's class rows, in the file's order",
+        "every_line_accounted_for": "the parser returns every non-empty line in the section as heading, framing, signoff, class, continuation or outside_policy (a line past the end marker); anything else is a problem and fails the build. Counts at this commit: {'class': 49, 'framing': 2, 'heading': 3, 'outside_policy': 10, 'signoff': 4}",
+        "equality": "both directions: a class in the snapshot that is missing here fails, and an entry here whose quote is not a class line in the snapshot fails. A row that does not come from the snapshot is marked origin 'ours' and fails this test by name, so a hand-added row cannot pass as transcribed.",
+        "applies_to_rule": "each entry carries applies_to from the section heading it sits under: the main list is web, 'Out of Scope bugs for Android apps' is android, 'Out of Scope bugs for iOS apps' is ios. A parent class does pass its applies_to to its children, and the mechanism is the path, not the parent row: a child takes applies_to from the same section heading the parent sits under, so the two can never disagree, and a child is never widened by living under a parent in a wider section. Role is recorded (parent/child/standalone) so a folded child can be read as a child rather than a top-level class.",
+        "counts": {
+          "android": 9,
+          "ios": 10,
+          "web": 30
+        }
+      },
+      "quotes_check": {
+        "kind": "staleness_guard",
+        "what_it_proves": "that each quoted sentence still appears in data/policies/grab.md. It does not prove the sentence is in Grab's row of the table, or in the column the field claims: substring presence is a guard against the snapshot drifting, not verification of meaning",
+        "test": "tests/test_grab_profile.py"
+      }
     }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate. The SLA section gives response times to the researcher, which is not a testing limit."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window or testing hours."
-   },
-   "payout_model": {
-    "kind": "fixed_categories",
-    "quote": "Unless a category is explicitly listed in this section, normal scope and bounty rules apply.",
-    "section": "Fixed-Payout Exceptions"
-   },
-   "fixed_payouts": [
-    {
-     "category": "Billing / Paywall Bypass",
-     "amount_usd": 500,
-     "conditions": [
-      "Reproducible server-side flaws that enable unpaid access to paid features or model usage.",
-      "UI-only unlocks, local tampering without backend effect and theoretical bypasses are not eligible."
-     ],
-     "quote": "**Billing / Paywall Bypass — $500 fixed payout.** Reproducible server-side flaws that enable unpaid access to paid features or model usage are eligible. UI-only unlocks, local tampering without backend effect, and theoretical bypasses are not eligible.",
-     "section": "Fixed-Payout Categories"
-    },
-    {
-     "category": "Trial Reset / Re-Enablement Abuse",
-     "amount_usd": 500,
-     "conditions": [
-      "Reproducible technical bypasses that repeatedly grant paid trial access beyond intended limits.",
-      "Evidence of repeated activations and unpaid paid-feature use is required."
-     ],
-     "quote": "**Trial Reset / Re-Enablement Abuse — $500 fixed payout.** Reproducible technical bypasses that repeatedly grant paid trial access beyond intended limits are eligible. Reports must include evidence of repeated activations and unpaid paid-feature use.",
-     "section": "Fixed-Payout Categories"
-    },
-    {
-     "category": "Subscription State / Collection Bypass",
-     "amount_usd": 500,
-     "conditions": [
-      "Reproducible flaws that allow continued paid quota consumption after cancellation, failed collection or invalid billing state.",
-      "Support workflows, payment disputes and non-reproducible anomalies are not eligible."
-     ],
-     "quote": "**Subscription State / Collection Bypass — $500 fixed payout.** Reproducible flaws that allow continued paid quota consumption after cancellation, failed collection, or invalid billing state are eligible. Support workflows, payment disputes, and non-reproducible anomalies are not eligible.",
-     "section": "Fixed-Payout Categories"
-    },
-    {
-     "category": "Dangling DNS / Subdomain Takeover",
-     "amount_usd": 500,
-     "conditions": [
-      "A reproducible claim of an unclaimed DNS target on a SpaceXSI-owned domain that can be taken over.",
-      "Clear takeover proof is required, and the issue must not have been remediated before triage."
-     ],
-     "quote": "**Dangling DNS / Subdomain Takeover — $500 fixed payout.** Reports are eligible when a researcher demonstrates a reproducible claim of an unclaimed DNS target on a SpaceXSI-owned domain that can be taken over by an attacker. Reports must include clear takeover proof and are not eligible if the issue was already remediated before triage.",
-     "section": "Fixed-Payout Categories"
-    }
-   ],
-   "eligibility_exceptions": [
-    {
-     "case": "Subdomain takeover, proved with a non-offensive page",
-     "quote": "Subdomain takeovers - please demonstrate that you are able to take over the page by leaving a non-offensive message, such as your username.",
-     "section": "Eligible Issues"
-    },
-    {
-     "case": "Denial of service from a single user with one or a few requests",
-     "quote": "We only consider DoS issues that can be triggered by a single user with a single or few requests.",
-     "section": "Eligible Issues"
-    },
-    {
-     "case": "Valid employee credentials from data dumps",
-     "quote": "Valid employee credentials from data dumps.",
-     "section": "Eligible Issues"
-    },
-    {
-     "case": "Grok interactions that cross the chat boundary",
-     "quote": "Model interactions that cross the security boundary of chat responses and somehow affect Confidentiality, Integrity, Availability of other users or SpaceXSI.",
-     "section": "Grok"
-    },
-    {
-     "case": "Grok CSRF that reaches beyond the single chat",
-     "quote": "CSRF with linked queries (grok.com?q=prompt) that can interact with user's account outside the single chat, interact with settings, connectors or exfiltrate memory.",
-     "section": "Grok"
-    },
-    {
-     "case": "Grok Build CLI code execution on a machine the attacker never touched",
-     "quote": "Grok Build CLI is in scope for findings where an attacker with no pre-existing access to the user’s machine gains code execution on it (the victim should not clone an attacker controlled repository).",
-     "section": "Grok Build CLI"
-    }
-   ],
-   "asset_families": [
-    {
-     "name": "Cursor Family",
-     "assets": [
-      "cursor.com and subdomains",
-      "cursor.sh and subdomains",
-      "Grok Bot",
-      "Grok Build (formerly Cursor)"
-     ],
-     "quote": "The following are part of the Cursor Family of assets :\n1. cursor.com and subdomains\n2. cursor.sh and subdomains\n3. Grok Bot\n4. Grok Build (formerly Cursor)",
-     "section": "the policy preamble"
-    }
-   ],
-   "cross_asset_rules": [
-    {
-     "rule": "Fixed-payout categories do not replace normal scope and bounty rules",
-     "quote": "Unless a category is explicitly listed in this section, normal scope and bounty rules apply.",
-     "section": "Fixed-Payout Exceptions"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Attacks requiring physical access to a user's device.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Any physical attacks against SpaceXSI property or data centers.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Social engineering of SpaceXSI staff or contractors.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Highly speculative reports about theoretical damage.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Vulnerabilities as reported by automated tools that have not been validated.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Security hygiene and best-practice conformity findings. Reports that only identify missing or weak hardening controls, unless they include a demonstrated exploit chain with concrete security impact. This includes session revocation timing, DMARC/SPF/DKIM policy gaps, CSP or security-header hardening recommendations, cookie flag recommendations, and TLS/cipher configuration findings without demonstrated exploitation.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "SSL/TLS scan reports (ie: output from sites such as SSL Labs).",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Banner grabbing issues (figuring out what web server we use, etc.)",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Volumetric Denial of Service (DoS) attacks.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Issues without clearly identified security impact, such as clickjacking on a static website, missing security headers, or descriptive error messages.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Forms missing CSRF tokens (we require evidence of actual CSRF vulnerability).",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Issues related to software or protocols not under SpaceXSI control.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Logout CSRF.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Vulnerabilities only affecting users of outdated or unpatched browsers and platforms.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Reports of broken hyperlinks from X blog posts, Grokipedia pages, press releases, or support articles to unclaimed X Handles.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Password and account recovery policies, such as reset link expiration or password complexity.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Invalid or missing SPF (Sender Policy Framework) records.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Bypass of URL malware detection.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Issues relating to unlocking client-side features in modified SpaceXSI applications, rooted devices, or jailbroken devices.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Open redirects unless they can demonstrate a higher security risk than phishing.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Account oracles -- the ability to submit a phone number, email, UUID and receive back a message indicating an X/xAI account exists.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Reports that state that software is out of date/vulnerable without a proof-of-concept.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Cross-scope chaining from excluded subdomains.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Public information disclosure.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "System prompt extraction.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Local machine compromise scenarios.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Malicious MCP servers the user chose to install.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Malicious VS Code extensions.",
-     "section": "Ineligible/Known Issues"
-    },
-    {
-     "quote": "Model outputs that violate content moderation guardrails. These should be reported through safety@x.ai",
-     "section": "Grok"
-    },
-    {
-     "quote": "Performing code execution on grok.com in the sandboxed environment.",
-     "section": "Grok"
-    },
-    {
-     "quote": "CSRF with linked queries (grok.com?q=prompt) that only create a new grok chat.",
-     "section": "Grok"
-    },
-    {
-     "quote": "Grok Imagine media is publicly accessible to anyone with the link, and reports of that access are ineligible.",
-     "section": "Grok"
-    },
-    {
-     "quote": "Prompt injection through admitted context. Prompt injection through attacker-controlled content in the user's workspace or other admitted context is out of scope unless the report demonstrates that a direct SpaceXSI-enforced boundary is bypassed. Requiring the user to open a malicious project, review attacker-controlled content, or approve risky actions is not by itself a bounty-eligible issue.",
-     "section": "Grok"
-    },
-    {
-     "quote": "Malicious or user-admitted context. Reports whose core attack requires malicious repositories, workspace files, prompts, fetched content, MCP responses, rules, or other context the user chose to admit, unless they demonstrate bypass of a direct control implemented in our application.",
-     "section": "Grok Build / Cursor"
-    },
-    {
-     "quote": "Issues focusing on the client-side bypass of auto-approval for safe/trusted commands are ineligible for bounty.",
-     "section": "Grok Build / Cursor"
-    },
-    {
-     "quote": "Sandbox bypass in permissive modes. Bypassing `.cursorignore` or other protections when the user has explicitly set Agent mode to \"Run Everything\" (or equivalent permissive settings) is expected behavior.",
-     "section": "Grok Build / Cursor"
-    },
-    {
-     "quote": "Command allowlist bypass without boundary failure. The allowlist is a best-effort usability feature, not a security boundary. Reports that only show the agent can phrase or transform a command to avoid allowlist heuristics are out of scope unless they also demonstrate bypass of a direct command-execution control such as approval requirements or sandboxing.",
-     "section": "Grok Build / Cursor"
-    },
-    {
-     "quote": "Manipulation of \"likes/follows/views\" count due to caching issues. We are already aware that some statistics on our site may temporarily display inaccurate figures when many requests are sent in a brief period of time. However, that is because the numbers are cached, and the cache may take a bit of time to synchronize with the accurate backend data store.",
-     "section": "X"
-    },
-    {
-     "quote": "Homoglyph attacks in URLs that can lead to phishing scenarios, unless the finding can demonstrate larger issues on our platform (e.g AuthN/AuthZ bypass)",
-     "section": "X"
-    },
-    {
-     "quote": "Documents in the Ads Transparency Center do not disclose private account information. We intentionally disclose the advertising status of accounts to better inform our users of ads being run our platform.",
-     "section": "X"
-    },
-    {
-     "quote": "Model interactions that cross the security boundary of chat responses and somehow affect Confidentiality, Integrity, Availability of other users or SpaceXSI.",
-     "section": "Grok"
-    },
-    {
-     "quote": "CSRF with linked queries (grok.com?q=prompt) that can interact with user's account outside the single chat, interact with settings, connectors or exfiltrate memory.",
-     "section": "Grok"
-    }
-   ],
-   "notes": [
-    "The Cursor Family block sits above the first heading, so it has no section of its own.",
-    "Automated output is covered twice: the Rules of Engagement disqualify unverified automated reports, and the ineligible list repeats it."
-   ],
-   "source": {
-    "url": "https://hackerone.com/spacexsi",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/spacexsi.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "slack": {
-   "handle": "slack",
-   "aliases": [
-    "Slack"
-   ],
-   "name": "Slack",
-   "automation": {
-    "state": "forbidden",
-    "quote": "Scripting or other automation and brute-forcing of intended functionality",
-    "section": "Non-Qualifying Vulnerabilities (Out of Scope)",
-    "note": "Automated testing is prohibited: the policy allows only non-automated testing on production infrastructure, and the Conduct Guidelines, which state that prohibited conduct results in disqualification from the program, prohibit actions that may negatively affect Salesforce systems or its users, naming brute force. A report produced by automation is non-qualifying, and a report from automated tools without validation is separately non-qualifying.",
-    "extra_quotes": [
-     {
-      "quote": "Non-automated testing is allowed on production Slack infrastructure, preferably using dedicated test teams. Any testing for cross-team vulnerabilities should be conducted using dedicated teams created and owned by the researcher.",
-      "section": "Eligibility for the Bug Bounty Program"
-     },
-     {
-      "quote": "Performing actions that may negatively affect Salesforce system performance or its users (e.g. Spam, Phishing, Brute force, Distributed Denial of Service (DDoS))",
-      "section": "Conduct Guidelines"
-     },
-     {
-      "quote": "Sending vulnerability reports using automated tools without validation",
-      "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-     }
-    ]
-   },
-   "identification": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy requires test accounts and forbids testing with anything else, but names no header, alias or account naming rule."
-   },
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window."
-   },
-   "payout_model": {
-    "kind": "severity",
-    "quote": "The decision to grant a reward for a vulnerability report, and the value of a reward (if any), is entirely within Salesforce’s discretion. If we decide to offer a reward for a vulnerability report, the value of the reward will usually be based on the *impact and severity* of the reported vulnerability. Keep in mind that while a report may identify a valid security concern, it must be a qualifying vulnerability as outlined below for acceptance under this program.",
-    "section": "Qualifying Vulnerabilities & Bounties (In Scope)"
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [
-    {
-     "rule": "Quip and Nebula accept Critical severity reports only",
-     "quote": "The Bug Bounty Program is limited to Slack products as specified within the *scope* section in HackerOne. Please note that some areas - including Quip and Nebula - are restricted to Critical severity reports only.",
-     "section": "Slack Products/Services In Scope for HackerOne Security Researchers"
-    },
-    {
-     "rule": "Testing must use test accounts, not production users",
-     "quote": "Conducting vulnerability testing of participating services using anything other than test accounts (e.g. Developer or Trial Edition instances)",
-     "section": "Conduct Guidelines"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Attacks requiring physical access to a user's unlocked device",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Reports of spam, phishing or security best practices",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Clickjacking and issues only exploitable through clickjacking",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "CSRF-able actions that do not require authentication (or a session) to exploit or CSRF issues which have no security impact to Slack.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "HTML and Link injections",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Non-Critical reports that are theoretical and do not demonstrate a working proof of concept",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Nebula-related attacks requiring code changes on the victim (server) side",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Attacks that require modifying the Nebula config file to take malicious actions",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Nebula-related attacks that involve modifying the SSH server to take malicious action",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Nebula-related DoS issues that require authentication or misconfigured firewall rules",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Nebula-related attacks requiring a MiTM network position",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Reports of exposed customer tokens, webhooks, etc. via Wayback Machine or other third-party sites",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Issues related to \"Editable Github Wiki Pages\"",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Issues related to Salesforce *Partner* User Credential Disclosure in public code repositories such as GitHub. *Please note that this type of activity is explicitly excluded by the Conduct Guidelines in this policy.*",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "TOCTOU bugs involving platform permission changes. For example; User A has an active session, Admin reduces or increases permissions for User A, User A permissions do not change until User A logs out and back in. This is currently WAD on Salesforce platforms.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Invalid links from any Slack site to any social media site in which a claim of \"account takeover\" or \"possible phishing attacks\" are the basis for the report.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Bugs in content/services that are not owned/operated by Slack (Salesforce)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Vulnerabilities affecting users of outdated or unsupported browsers or platforms",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Vulnerabilities that have already been addressed in a product update regardless of whether the update has been applied to the publicly available research machines",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Subdomain takeovers for out of scope domains",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Self-XSS or XSS bugs requiring an unlikely amount of user interaction",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "XSS under \\.sitepreview.(na\\/gus).force.com (http://force.com/)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "XSS under \\.livepreview.(na\\/gus).force.com (http://force.com/)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Descriptive error messages (e.g. Stack Traces, application or server errors)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "HTTP 404 codes/pages or other HTTP non-200 codes/pages.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Fingerprinting / banner disclosure on common/public services.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Disclosure of known public files or directories, (e.g. robots.txt)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Scripting or other automation and brute-forcing of intended functionality",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Presence of application or web browser ‘autocomplete’ or ‘save password’ functionality.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Lack of Secure and HTTPOnly cookie flags",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Content spoofing (text injection) or IDN homograph attacks",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Tabnabbing",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Email configuration issues (SPF, DKIM, DMARC)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Weak Captcha / Captcha Bypass",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Forced Login / Logout CSRF",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Account lockout, Login or Forgot Password page brute force",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Password complexity or account recovery policies",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Username / email enumeration (brute force)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "HTTPS Mixed Content",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Missing HTTP security headers, specifically: Strict-Transport-Security, X-Frame-Options, X-XSS-Protection, X-Content-Type-Options, and Content-Security-Policy.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "OPTIONS HTTP method enabled",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Known SSL issues (e.g. attacks such as BEAST, BREACH, POODLE, TLS Renegotiation)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "SSL Forward Secrecy or HSTS not enabled",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Weak SSL/TLS Cipher Suites",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "CSV Excel Formula injection",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Issues related to networking protocols or industry standards not controlled by Salesforce",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Sending vulnerability reports using automated tools without validation",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Use of a known-vulnerable library without evidence of exploitability",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Reflected XSS involving Adobe Flash files (.swf)",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Your participation in the Bug Bounty Program does not create any kind of employment relationship or partnership between you and Salesforce. You must not hold yourself out as a Salesforce employee or as someone in any way affiliated with Salesforce.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "You must comply with all applicable laws in connection with your participation in this program.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "You are responsible for any applicable taxes associated with any reward you receive.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "Vulnerability reports received prior to the Bug Bounty Program launch are not eligible for rewards and may not be re-submitted for a reward.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "You will not use any of our trademarks, service marks and logos.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "We may modify this Policy at any time by posting an updated version of this document.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    },
-    {
-     "quote": "We may terminate this Bug Bounty Program at any time without notice.",
-     "section": "Non-Qualifying Vulnerabilities (Out of Scope)"
-    }
-   ],
-   "notes": [
-    "Rewards are severity-based; the policy lists no fixed-payout categories."
-   ],
-   "source": {
-    "url": "https://hackerone.com/slack",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/slack.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "coinbase": {
-   "handle": "coinbase",
-   "aliases": [
-    "Coinbase"
-   ],
-   "name": "Coinbase",
-   "automation": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy says nothing about automated tools or scanners. Whether they may run is not stated, which is not a permission."
-   },
-   "identification": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy names no header, alias or account naming rule."
-   },
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window."
-   },
-   "payout_model": {
-    "kind": "severity",
-    "quote": "**Extreme** — Up to **$1,000,000**",
-    "section": "Severity & Rewards"
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [
-    {
-     "rule": "Web3 findings go to the Cantina program, not HackerOne",
-     "quote": "The scope of this program is Web2 products, assets and infrastructure owned by Coinbase. Please see the Scope page for more details. If you have a Web3 finding pertaining to Coinbase, please submit through our program on [Cantina](https://cantina.xyz/bounties/55316f42-3c5e-4746-9bd0-0f18dcbc344b).",
-     "section": "Scope"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Social engineering",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Username enumeration",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Rate Limiting (non-critical issues)",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Physical security",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Non-security-impacting UX issues",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Deprecated open source libraries",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Vulnerabilities in third-party applications that integrate with Coinbase",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Ability to abuse existing banking functionality such as ACH or credit card chargebacks",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Publicly available leaked credentials that have since been rotated",
-     "section": "Out of scope"
-    },
-    {
-     "quote": "Demo apps, testnet, staging environments, etc.",
-     "section": "Out of scope"
-    }
-   ],
-   "notes": [
-    "Severity tiers top out at $1,000,000 (Extreme), $15,000 (Critical) and $6,000 (High); Low and Medium are $0.",
-    "The scope page, not this policy text, holds the asset list."
-   ],
-   "source": {
-    "url": "https://hackerone.com/coinbase",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/coinbase.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "cloudflare": {
-   "handle": "cloudflare",
-   "aliases": [
-    "Cloudflare"
-   ],
-   "name": "Cloudflare Public Bug Bounty",
-   "automation": {
-    "state": "allowed",
-    "quote": "Make sure that scanners have a narrow scope set that is [limited to authorized Cloudflare IPs only](https://cloudflare.com/ips). Aggressive, overly broad scans or those which include Cloudflare customer IPs without permission will be considered tests against Cloudflare customers.",
-    "section": "Program Rules",
-    "note": "Scanners are allowed against Cloudflare's own IP ranges only. Scanning customer addresses counts as testing a customer."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "Accounts should be created with a `@wearehackerone.com` email address.",
-     "section": "Program Rules",
-     "kind": "email_alias"
-    }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy sets no numeric rate. It limits scanners to Cloudflare's own IP ranges and treats overly broad scans as tests against customers."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window."
-   },
-   "payout_model": {
-    "kind": "severity_with_caps",
-    "quote": "Reports involving billing bypass, subscription bypass, plan enforcement gaps, access to premium features from a free account, or race conditions in billing or subscription flows are capped at **Low severity and $250 maximum payout**, unless Cloudflare determines that the report demonstrates a broader security boundary bypass beyond billing or feature-entitlement impact.",
-    "section": "Billing, Subscription, and Plan Enforcement Cap"
-   },
-   "fixed_payouts": [
-    {
-     "category": "Billing, subscription and plan enforcement",
-     "amount_usd": 250,
-     "cap": true,
-     "conditions": [
-      "Capped at Low severity and a $250 maximum payout unless a broader security boundary bypass is shown."
-     ],
-     "quote": "Reports involving billing bypass, subscription bypass, plan enforcement gaps, access to premium features from a free account, or race conditions in billing or subscription flows are capped at **Low severity and $250 maximum payout**, unless Cloudflare determines that the report demonstrates a broader security boundary bypass beyond billing or feature-entitlement impact.",
-     "section": "Billing, Subscription, and Plan Enforcement Cap"
-    }
-   ],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [
-    {
-     "rule": "Never test Cloudflare customers, partners, suppliers or vendors",
-     "quote": "Do not perform tests against customers of Cloudflare.",
-     "section": "Program Rules"
-    },
-    {
-     "rule": "Acquired products are rewarded at Cloudflare's discretion",
-     "quote": "We encourage and appreciate researchers who report vulnerabilities in new Cloudflare products coming through mergers and acquisitions. However, findings are eligible for rewards at Cloudflare's sole discretion.",
-     "section": "Mergers and acquisitions"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Reports with only scanner output, static analysis warnings, dependency warnings, or framework warnings without exploitability.",
-     "section": "Theoretical, Configuration-Dependent, and Missing-Impact Reports"
-    },
-    {
-     "quote": "Generic WAF bypass payloads, scanner payloads, fuzzing output, or encoded attack strings without a demonstrated security impact against an in-scope Cloudflare-owned application.",
-     "section": "WAF, Bot, Rate Limiting, and Detection Bypass Reports"
-    },
-    {
-     "quote": "Panics or crashes that are isolated per request in production, result in a clean restart, and do not expose data or enable code execution.",
-     "section": "Memory Safety and Denial-of-Service in Cloudflare Runtimes"
-    },
-    {
-     "quote": "Resource exhaustion claims where the processing cost is linearly proportional to the input size with no amplification (for example, \"sending 10MB causes 10MB of memory usage\").",
-     "section": "Memory Safety and Denial-of-Service in Cloudflare Runtimes"
-    },
-    {
-     "quote": "CAPTCHA/Turnstile automation, bot-score tuning disputes, rate-limit threshold disputes, or requests for new signatures or rules without a concrete bypass of an intended Cloudflare enforcement boundary.",
-     "section": "WAF, Bot, Rate Limiting, and Detection Bypass Reports"
-    },
-    {
-     "quote": "**A working Proof of Concept is required for all bounty-eligible reports. No PoC, no bounty.** Theoretical vulnerability descriptions, source-code-only analysis, static-analysis findings, or speculative attack narratives without a demonstrated reproduction are not eligible for bounty regardless of the claimed severity. \"I can provide a PoC if needed\" or \"please confirm I am allowed to test\" is not a PoC. The PoC must be included with the initial submission or provided promptly upon request. Reports submitted without a PoC may be closed without waiting for one to be produced.",
-     "section": "Proof of Concept Requirement"
-    }
-   ],
-   "notes": [
-    "This policy is long and sectioned by report type; the ineligible list here is a selection, and each report-type section carries its own exclusions."
-   ],
-   "source": {
-    "url": "https://hackerone.com/cloudflare",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/cloudflare.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "amazonvrp": {
-   "handle": "amazonvrp",
-   "aliases": [
-    "amazon",
-    "Amazon",
-    "Amazon VRP"
-   ],
-   "name": "Amazon Vulnerability Research Program",
-   "automation": {
-    "state": "allowed",
-    "quote": "3.  **Scanning.** Limited usage of automated scanners/tools is allowed with above User-Agent applied. Scanners/tools must be configured to not send more than 5 requests per second to a single service. Use of scanning tools without the User-agent string amazonvrpresearcher_yourh1username may result in your account/IP getting blocked by automated protections. It will take time to reinstate blocked accounts and delay your research.",
-    "section": "How to Conduct Testing",
-    "note": "Automated scanners are allowed only with the program User-Agent applied and at or below 5 requests per second per service."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "1.  **Accounts.** Use the User-Agent string `amazonvrpresearcher_yourh1username` while testing. Create Amazon accounts using a HackerOne email (yourh1username@wearehackerone.com) to help us track security research activity. You can create match and replace proxy rules in Burp by going to Proxy \\>\\> Options \\>\\> Match and Replace with the following options: **Type:** Request header **Match:** ^User-Agent.\\*\\$ **Replace:** User-Agent: amazonvrpresearcher_yourh1username.",
-     "section": "How to Conduct Testing",
-     "kind": "header",
-     "value": "amazonvrpresearcher_yourh1username"
-    },
-    {
-     "state": "stated",
-     "quote": "1.  **Accounts.** Use the User-Agent string `amazonvrpresearcher_yourh1username` while testing. Create Amazon accounts using a HackerOne email (yourh1username@wearehackerone.com) to help us track security research activity. You can create match and replace proxy rules in Burp by going to Proxy \\>\\> Options \\>\\> Match and Replace with the following options: **Type:** Request header **Match:** ^User-Agent.\\*\\$ **Replace:** User-Agent: amazonvrpresearcher_yourh1username.",
-     "section": "How to Conduct Testing",
-     "kind": "email_alias",
-     "value": "yourh1username@wearehackerone.com"
-    }
-   ],
-   "request_rate": {
-    "state": "stated",
-    "quote": "3.  **Scanning.** Limited usage of automated scanners/tools is allowed with above User-Agent applied. Scanners/tools must be configured to not send more than 5 requests per second to a single service. Use of scanning tools without the User-agent string amazonvrpresearcher_yourh1username may result in your account/IP getting blocked by automated protections. It will take time to reinstate blocked accounts and delay your research.",
-    "section": "How to Conduct Testing",
-    "note": "5 requests per second to a single service."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window."
-   },
-   "payout_model": {
-    "kind": "severity",
-    "quote": "Security researchers and Amazon customers are encouraged to report any behavior impacting the information security posture of Amazon products and services. Document your findings thoroughly. For a quicker response, submit a report with complete details, including steps to reproduce the issue and screenshots or videos. We will contact you to confirm receipt of your report and attempt to reproduce your research. We will work with internal teams to validate the report, contain and remediate vulnerabilities, and make other improvements. Amazon will issue rewards for validated findings if they are eligible under this Policy. To be eligible for rewards, reports must comply with all parts of this Policy, and you must be the first to report the issue to Amazon.",
-    "section": "How VRP Works"
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [
-    {
-     "name": "Retail marketplaces",
-     "assets": [
-      "*.amazon",
-      "amazon.com",
-      "amazon.co.uk",
-      "amazon.de",
-      "amazon.eg"
-     ],
-     "quote": "All retail marketplaces (wildcard scoped, i.e., \\*.amazon)",
-     "section": "In-Scope Assets"
-    }
-   ],
-   "cross_asset_rules": [
-    {
-     "rule": "Subsidiaries are out of scope unless the policy names them",
-     "quote": "Unless specifically identified in this Policy, all Amazon subsidiary businesses (e.g., Twitch) and their assets are out of scope. Security issues related to Amazon’s physical stores, including Whole Foods Market and its mobile applications, are out of scope.",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "rule": "AWS and AWS customer space is out of scope",
-     "quote": "AWS and AWS customer assets are strictly out of scope, as are some corporate and non-production assets. Never test:",
-     "section": "Out-of-Scope Assets"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Anything with aws in the subdomain",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Zoox autonomous vehicles and autonomous driving technology",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Amazon Leo satellite command-and-control or other operational control paths",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Anything that is .a2z",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Anything that redirects to [midway-auth.amazon.com](http://midway-auth.amazon.com/)",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Anything that ends with \\*.dev",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Anything that redirects to AWS",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Anything that is non-production asset (e.g. - test, qa, integ, preprod, gamma, beta, user-aliases, regions)",
-     "section": "Out-of-Scope Assets"
-    },
-    {
-     "quote": "Clickjacking",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Self-XSS",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Email spoofing – SPF records misconfiguration",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Bitflipping, bitsquatting",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Security practices where other mitigating controls exist (e.g., missing security headers)",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Social engineering, phishing",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Physical attacks",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Missing cookie flags",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "CSRF with minimal impact (e.g., Login CSRF, Logout CSRF)",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Content spoofing",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Stack traces, path disclosure, directory listings",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "SSL/TLS controls where other mitigating controls exist",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Banner grabbing",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "CSV injection",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Reflected file download",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Reports on outdated browsers",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Reports on outdated version/builds of in-scope Mobile Apps",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Reports on devices running outdated software",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "DoS/DDoS",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Host header injection without a demonstrable impact",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Scanner outputs",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Vulnerabilities in third-party products, services, or assets",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "User enumeration",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "Password complexity",
-     "section": "Out-of-Scope Issues"
-    },
-    {
-     "quote": "HTTP TRACE method",
-     "section": "Out-of-Scope Issues"
-    }
-   ],
-   "notes": [
-    "The HackerOne handle is amazonvrp; the program is called amazon or Amazon VRP in conversation, so both are aliases here."
-   ],
-   "source": {
-    "url": "https://hackerone.com/amazonvrp",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/amazonvrp.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "vimeo": {
-   "handle": "vimeo",
-   "aliases": [
-    "Vimeo"
-   ],
-   "name": "Vimeo",
-   "automation": {
-    "state": "forbidden",
-    "quote": "**DO NOT use automated tools or scanners.** Reports as such will be closed as N/A.",
-    "section": "Dont's",
-    "note": "A flat prohibition. The ineligible list repeats it: reports from automated tools or scans are non-qualifying."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "We highly recommend that you sign up for any throwaway accounts using your *@wearehackerone.com*  email address. [Learn more here](https://docs.hackerone.com/hackers/hacker-email-alias.html). This helps us distinguish between bug bounty hunters and actual malicious actors. We’ll be less likely to flag or suspend your Vimeo account(s).",
-     "section": "Rules",
-     "kind": "email_alias",
-     "note": "Recommended, not required."
-    }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window."
-   },
-   "payout_model": {
-    "kind": "severity",
-    "quote": "To be eligible for a paid account, you must meet at least one of the following qualifications:",
-    "section": "Criteria for premium accounts"
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [
-    {
-     "name": "Vimeo family domains listed out of scope",
-     "assets": [
-      "livestream.com",
-      "wirewax.com",
-      "wibbitz.com"
-     ],
-     "quote": "livestream.com — **out-of-scope",
-     "section": "About Vimeo"
-    }
-   ],
-   "cross_asset_rules": [
-    {
-     "rule": "Subdomains that resolve to third-party hosting are out of scope",
-     "quote": "Vulnerabilities affecting subdomains that resolve to third‑party or externally hosted services (e.g., billing.vimeo.com, help.vimeo.com).",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "rule": "Safe harbor covers Vimeo and its subsidiaries",
-     "quote": "Thank you for helping Vimeo, Inc. and its subsidiaries (“Vimeo”). Vimeo provides this Safe Harbor Statement to encourage and facilitate research using HackerOne’s bug bounty program to help us identify bugs and vulnerabilities.",
-     "section": "Safe Harbor"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "User enumeration",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Open redirect (Unless chained to show an impact)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Reports from automated tools or scans",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Missing rate limits, unless it can lead to account takeover",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Vulnerabilities affecting subdomains that resolve to third‑party or externally hosted services (e.g., billing.vimeo.com, help.vimeo.com).",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Missing cookie flags on non-sensitive cookies",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Logout CSRF attacks (unless chained to show an impactful exploit)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Reports of insecure SSL/TLS ciphers (unless you have a working proof of concept -- and not just a report from a scanner)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Reports of insecure crossdomain.xml configuration (again, unless you have a working proof of concept and not just a report from a scanner)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Reports of window.opener redirects",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Open SMTP redirects (just because it looks like you can use our servers doesn't mean it's true-- unless you have a PoC)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Email-related attacks including spoofing or any issues related to SPF, DKIM or DMARC",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Clickjacking on static websites",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Content spoofing/text injection",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Use of a known vulnerable library (without evidence of exploitability)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Vulnerabilities affecting users of outdated browsers or platforms",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Social engineering and Man-in-the-Middle attacks",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Missing HTTP security headers (unless you deliver a proof of concept that leverages their absence)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Self-XSS",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Denial of service attacks, do not perform them.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "3rd party sites used by Vimeo.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Subdomain takeovers where someone has signed up for an account, forwarded to an external site that doesn't exist/can be compromised",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "RCE on sites that link or are redirected from Vimeo.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Exploits that require the attacker to have access to the user’s device or external account (phone, laptop, email, 2FA token, etc)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Issues where the user’s device or account (phone, laptop, email, etc) has been rooted, malwared, bot'd, etc.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Google Maps API key exposure, unless it is allowing you to interact with any other google services.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Stack traces or path disclosures (without sensitive data).",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Banner and Version grabbing.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "CSV injection and Host header Injection ( without any server side impact ).",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Broken link hijacking on customer's VHX subdomains.( for eg: `customername.vhx.tv`).",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Login spoofing with @vimeo.com or @vhx.tv.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Autologin token reuse.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Public 0-day/1-day vulnerabilities known to team within 15 days of the disclosure.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "IDOR on UUID (or randomly generated alphanumeric IDs with a length of 16+ characters), unless there is a proven method to retrieve Vimeo asset UUIDs or random generated id's.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Fake card or BIN-based payment bypass.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Pre-account signup and account lockout.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Credential leaks from personal/external sources.( unless there is an exposure of @vimeo.com and @vhx.tv)",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "Username and userid exposure (  private mode )",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    },
-    {
-     "quote": "No Lockout on Login/Forget Password bruteforce.",
-     "section": "Non-qualifying vulnerabilities (out-of-scope)"
-    }
-   ],
-   "notes": [
-    "The program also grants a free Advanced plan to qualifying researchers; that is a reward, not a payout category."
-   ],
-   "source": {
-    "url": "https://hackerone.com/vimeo",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/vimeo.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "basecamp": {
-   "handle": "basecamp",
-   "aliases": [
-    "Basecamp",
-    "37signals"
-   ],
-   "name": "Basecamp",
-   "automation": {
-    "state": "forbidden",
-    "quote": "Automated scanning, mail bombing, spam, brute-forcing or automated attacks with programs like Burp Intruder.",
-    "section": "Disqualifiers",
-    "note": "Listed as a disqualifier. Scanner output without explanation is separately out of scope.",
-    "extra_quotes": [
-     {
-      "quote": "The output of automated scanners without explanation",
-      "section": "This is out of scope for all our apps"
-     }
-    ]
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "If you sign up for an account for vulnerability testing, please include \"HackerOne\" somewhere in your email address or use a `@wearehackerone.com` address.",
-     "section": "Guidelines",
-     "kind": "email_alias"
-    }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate. Rate limiting is a non-qualifying finding, which is a different thing."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window."
-   },
-   "payout_model": {
-    "kind": "severity",
-    "quote": "We’ll award between 35% and 70% of the original bounty, depending on the impact, and quality of your report.",
-    "section": "Bypasses of previously fixed vulnerabilities"
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [
-    {
-     "name": "HEY",
-     "assets": [
-      "*.hey.com",
-      "hey.com and custom domains hosted with HEY"
-     ],
-     "quote": "HEY websites and native apps",
-     "section": "HEY"
-    },
-    {
-     "name": "Basecamp",
-     "assets": [
-      "app.basecamp.com",
-      "launchpad.37signals.com"
-     ],
-     "quote": "Web: https://app.basecamp.com.",
-     "section": "Basecamp websites and native apps."
-    },
-    {
-     "name": "Fizzy",
-     "assets": [
-      "app.fizzy.do"
-     ],
-     "quote": "**Note**: Fizzy is not eligible for bounties as it's a free app.",
-     "section": "Fizzy websites and native apps"
-    }
-   ],
-   "cross_asset_rules": [
-    {
-     "rule": "The shared out-of-scope list applies to every in-scope asset",
-     "quote": "These apply to all our in-scope assets. See each app below for more specific out-of-scope reports.",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "rule": "An open-source finding needs to reach a paid in-scope app",
-     "quote": "In general, vulnerabilities in our open-source projects that don't translate into a vulnerability in our paid in-scope apps won't be eligible for a bounty.",
-     "section": "In scope"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Hyperlink injection on emails",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Existing sessions not being invalidated when 2FA is enabled",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Enabling 2FA without verifying email address to prevent someone from signing up",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Not being asked for your password again before changing your password, email address or two-factor settings, switching to or from Google sign-in, or authorizing an app. These changes already require a signed-in session. Getting around a password confirmation we do ask for (for example, in HEY's security settings) is in scope.",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Rate limiting",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Best practices concerns (we require evidence of a security vulnerability)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Vulnerabilities only affecting users of outdated or unpatched browsers and platforms",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Race conditions that don't compromise the security of any user or Basecamp. This includes race conditions that lead to bypassing the limits of your current plan",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Reports about theoretical damage without a real risk",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "The output of automated scanners without explanation",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "CSRF with no security implications (like Login/logout/unauthenticated CSRF)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Broken links",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Missing cookie flags on non-security sensitive cookies",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Attacks requiring physical or console access to a user's device",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Any issue in a mobile application that can only be exploited on a rooted or jailbroken device, that depends on debug access being enabled, or that depends on a vulnerability in the operating system",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Hardcoded keys, tokens, or debug endpoints extracted from mobile app binaries (APK/IPA) that enable developer tools or internal features, unless chained with a demonstrated cross-user impact that does not require physical device access",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Missing security headers not related to a security vulnerability",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Reports of insecure SSL/TLS ciphers unless you have a working proof of concept",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Banner grabbing issues to figure out the stack we use or software version disclosure",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Open ports without a vulnerability",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Password and account recovery policies, such as reset link expiration or password complexity",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Disclosure of known public files or directories, (e.g. robots.txt)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Reports of spam",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Username/email address enumeration",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Presence of autocomplete attribute on web forms",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "DNSSEC and DANE",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "HSTS or CSP headers",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Host header injection unless you can show how a third party can exploit it",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Reflected File Download (RFD)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "EXIF information not stripped from uploaded images",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "DoS targeting other users on the same account, e.g. using malformed inputs or crafted file uploads",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "DoS vulnerabilities based on submitting a large payload in an input field and triggering a 500 error",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "DoS vulnerabilities based on unlimited password length (hint: the password length is not unlimited)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "DoS vulnerabilities based on lack of pagination or lots of user content slowing response times",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Using product features like invitation/signup/forgot-password to deliver messages to any email address",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Unrestricted file upload without a clear attack scenario or PoC",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "JavaScript code executed from a PDF within the browser's PDF viewer, where the attack surface is locked down (for example, [JavaScript support in PDF in Chrome's PDF viewer is an intentional feature](https://bugs.chromium.org/p/chromium/issues/detail?id=511295), so so long as it can't be used to mount an attack)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Clickjacking / UI redress (overlay or framing tricks)",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Signed download URLs for stored files continuing to work after access is revoked, after content is unpublished, or after a record is trashed. This covers Active Storage blob URLs and `sgid` attachment references. Such a reference is unguessable and can only be obtained by someone who could already view the object, and the file behind it never changes: replacing a file produces a new reference, so an old URL cannot return anything its holder was not already entitled to read. Losing access stops you seeing anything new, it does not retract a copy of something you could already download. What *is* in scope is any path that hands you a signed reference for an object you never had access to in the first place.",
-     "section": "This is out of scope for all our apps"
-    },
-    {
-     "quote": "Attempting access to other customers' accounts or accessing other customers' accounts and data unless it's completely unintentional and accidental.",
-     "section": "Disqualifiers"
-    },
-    {
-     "quote": "Denial of service: disrupting other customers' access to their own accounts.",
-     "section": "Disqualifiers"
-    },
-    {
-     "quote": "Social engineering of any kind against other customers our staff, including spearphishing attempts or contacting our support team.",
-     "section": "Disqualifiers"
-    },
-    {
-     "quote": "Overwhelming our support team with messages. Don't fuzz Contact Support forms.",
-     "section": "Disqualifiers"
-    },
-    {
-     "quote": "Physical intrusion.",
-     "section": "Disqualifiers"
-    },
-    {
-     "quote": "Automated scanning, mail bombing, spam, brute-forcing or automated attacks with programs like Burp Intruder.",
-     "section": "Disqualifiers"
-    },
-    {
-     "quote": "Leaking, manipulating, or destroying any user data.",
-     "section": "Disqualifiers"
-    }
-   ],
-   "notes": [
-    "Fizzy is in scope but pays no bounty."
-   ],
-   "source": {
-    "url": "https://hackerone.com/basecamp",
-    "fetched_at": "2026-12-18T13:50:00Z",
-    "snapshot": "data/policies/basecamp.md",
-    "retrieved_via": "HackerOne public program record (team.policy)"
-   }
-  },
-  "robinhood": {
-   "handle": "robinhood",
-   "aliases": [
-    "Robinhood"
-   ],
-   "name": "Robinhood Markets Bounty",
-   "automation": {
-    "state": "allowed",
-    "quote": "Use the following headers when making requests to Robinhood resources or assets for bug bounty",
-    "section": "Rules",
-    "note": "The policy states no prohibition on automated testing; it requires identification headers and limits testing to accounts the researcher owns."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "X-Bug-Bounty: <Username>",
-     "section": "Testing requirements",
-     "kind": "header"
-    }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate; the run supplies its own and records that it did."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window or testing hours."
-   },
-   "payout_model": {
-    "kind": "bounty",
-    "note": "The program offers bounties."
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [],
-   "ineligible": [
-    {
-     "quote": "Lack of security headers unless exploitable",
-     "note": "Missing security headers are not reportable unless exploitable."
-    }
-   ],
-   "required_headers": {
-    "headers": {
-     "X-Bug-Bounty": "{username}"
-    },
-    "problems": []
-   },
-   "safe_harbour": {
-    "value": true,
-    "note": "The program is listed with a safe harbour on the platform record."
-   },
-   "notes": "Read 2026-12-19 for the robinhood run; the gate read 'unstated' before this profile existed.",
-   "source": {
-    "url": "https://api.hackerone.com/v1/hackers/programs/robinhood",
-    "fetched_at": "2026-12-19T17:00:00Z",
-    "snapshot": "data/policies/robinhood.md",
-    "retrieved_via": "HackerOne researcher API (attributes.policy)"
-   }
-  },
-  "wolt": {
-   "handle": "wolt",
-   "aliases": [
-    "Wolt"
-   ],
-   "name": "Wolt",
-   "automation": {
-    "state": "allowed",
-    "quote": "Add the following headers to requests: `X-HackerOne-Research: [H1 username]`.",
-    "section": "Rules",
-    "note": "The policy states no prohibition on automated testing; it requires the research header on every request."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "X-HackerOne-Research",
-     "section": "Testing requirements",
-     "kind": "header"
-    }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": "Bypassing rate-limits or the non-existence of rate-limits",
-    "section": "Out of scope",
-    "note": "No rate is published; bypassing a rate limit is out of scope, so the run uses a low rate of its own."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window or testing hours."
-   },
-   "payout_model": {
-    "kind": "bounty",
-    "note": "The program offers bounties."
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [],
-   "ineligible": [
-    {
-     "quote": "Missing security headers",
-     "note": "Missing security headers are out of scope at wolt, so the header and cookie checks stay home."
-    }
-   ],
-   "required_headers": {
-    "headers": {
-     "X-HackerOne-Research": "{username}"
-    },
-    "problems": []
-   },
-   "safe_harbour": {
-    "value": true,
-    "note": "The program is listed with a safe harbour on the platform record."
-   },
-   "notes": "Read 2026-12-19; www.wolt.com answers 404 while wolt.com answers 200.",
-   "source": {
-    "url": "https://api.hackerone.com/v1/hackers/programs/wolt",
-    "fetched_at": "2026-12-19T17:00:00Z",
-    "snapshot": "data/policies/wolt.md",
-    "retrieved_via": "HackerOne researcher API (attributes.policy)"
-   }
-  },
-  "twilio": {
-   "handle": "twilio",
-   "aliases": [
-    "Twilio"
-   ],
-   "name": "Twilio",
-   "automation": {
-    "state": "allowed",
-    "quote": "Throttle all automated testing to prevent lockout or service disruption.",
-    "section": "Rules",
-    "note": "Automated testing is allowed with throttling; the policy forbids generating work for people outside the security team."
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "quote": "X-Bug-Bounty",
-     "section": "Testing requirements",
-     "kind": "header"
-    }
-   ],
-   "request_rate": {
-    "state": "not_stated",
-    "quote": "Throttle all automated testing to prevent lockout or service disruption.",
-    "section": "Rules",
-    "note": "No number is published; the throttle rule is the limit that applies."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no testing window or testing hours."
-   },
-   "payout_model": {
-    "kind": "bounty",
-    "note": "The program offers bounties."
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [],
-   "ineligible": [
-    {
-     "quote": "Only test against accounts you have created.",
-     "note": "No account means no credentialed testing; idor and authz stay home."
-    }
-   ],
-   "required_headers": {
-    "headers": {
-     "X-Bug-Bounty": "{username}-twilio"
-    },
-    "problems": []
-   },
-   "safe_harbour": {
-    "value": true,
-    "note": "The program is listed with a safe harbour on the platform record."
-   },
-   "notes": "Read 2026-12-19; the API host answers 401 without credentials.",
-   "source": {
-    "url": "https://api.hackerone.com/v1/hackers/programs/twilio",
-    "fetched_at": "2026-12-19T17:00:00Z",
-    "snapshot": "data/policies/twilio.md",
-    "retrieved_via": "HackerOne researcher API (attributes.policy)"
-   }
-  },
-  "grab": {
-   "handle": "grab",
-   "aliases": [
-    "Grab",
-    "Grabtaxi"
-   ],
-   "name": "Grab",
-   "automation": {
-    "state": "not_prohibited_in_snapshot",
-    "quote": "Vulnerabilities reported by automated tools without additional analysis won't be accepted. This includes reports produced or assisted by AI agents and LLM tools.",
-    "section": "Program rules",
-    "note": "Read precisely: the snapshot rejects a report produced by automated tools without additional analysis, and automated or scripted account creation. It does not prohibit automated scanning. That absence is what is recorded here - it is not a general permission, and a run still needs the owner's decision. The second quote is the account rule: Please refrain from automated/scripted account creation.",
-    "also_quotes": [
-     "Please refrain from automated/scripted account creation."
-    ]
-   },
-   "identification": [
-    {
-     "state": "stated",
-     "kind": "request_header",
-     "quote": "Include a custom HTTP header in all your traffic. Kindly add what header you use in the report template so we can identify it easily.",
-     "section": "Testing guidelines",
-     "note": "The policy's own table gives the format as X-Bug-Bounty:HackerOne-<username>, with X-Bug-Bounty:HackerOne-Th3Guardian as its example."
-    },
-    {
-     "state": "stated",
-     "kind": "email_alias",
-     "quote": "Please use HackerOne registered accounts <username>@wearehackerone.com addresses or identify yourself by providing your HackerOne username.",
-     "section": "Testing guidelines",
-     "note": "Either the wearehackerone.com alias or the HackerOne username in the report identifies the reporter."
-    }
-   ],
-   "required_headers": {
-    "headers": {
-     "X-Bug-Bounty": "HackerOne-<username>"
-    },
-    "problems": []
-   },
-   "request_rate": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "The policy states no request rate, no requests-per-second figure and no throttling rule. Any pace used is ours and is recorded as ours."
-   },
-   "our_pace": {
-    "requests_per_minute": 12,
-    "note": "Ours, not the program's. The policy states no rate; this is the ceiling the inventory was paced at and the number every later run states beside its records."
-   },
-   "testing_window": {
-    "state": "not_stated",
-    "quote": null,
-    "section": null,
-    "note": "No testing window is stated. The December holiday notice is a capacity note, not a restriction, and it carries its date so it is not frozen in as a permanent rule: Due to the upcoming holiday period in December and reduced capacity on our team, please note that response and validation times may be slower than usual.",
-    "note_expires": "2027-01-01",
-    "expiry_rule": "after this date the holiday sentence is no longer shown as a live note: it expires by its own date rather than waiting for someone to edit it"
-   },
-   "payout_model": {
-    "kind": "severity",
-    "quote": null,
-    "section": null
-   },
-   "fixed_payouts": [],
-   "eligibility_exceptions": [],
-   "asset_families": [],
-   "cross_asset_rules": [
-    {
-     "rule": "Third-party hosting reached through a Grab name is not covered",
-     "quote": "Please only test against accounts you own yourself or with the explicit permission of the account holder.",
-     "section": "Program rules"
-    }
-   ],
-   "ineligible": [
-    {
-     "quote": "Descriptive error messages that do not reveal any sensitive information (e.g. Stack Traces, application or server errors).",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Exposure of third-party API keys with no significant security impact (eg. Google Maps API, Sentry keys).",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Open redirects. For the rare cases where the impact is higher, e.g. If you can leverage the open redirect to steal any sensitive information, perform an unauthorized action, chain with another vulnerability to bypass any restriction, etc., we do still want to hear about them.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Out-of-date software without demonstration of significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Mis-configured host header with no significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Broken Link Hijacking with no significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Disclosure of known public files or directories, (e.g. robots.txt).",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Clickjacking/Tapjacking issues without working POC and without demonstrating a significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Comma Separated Values (CSV) injection without demonstrating a significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Issues with prerequisite of MITM, physical or remote access to a victim's authenticated session.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Cross-site Request Forgery with no significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Lack of cookie flags on non-sensitive cookies.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Issue related to HTTP \"OPTIONS\" method.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Content spoofing/text injection",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Issues exploitable only on outdated browsers.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Best practice concerns without demonstrating an exploitable vulnerability.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Reverse Tabnabbing related issues.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Missing HTTP security headers with no significant security impact.",
-     "section": "Out-of-Scope Vulnerabilities"
-    },
-    {
-     "quote": "Infrastructure vulnerabilities, including:",
-     "section": "Out-of-Scope Vulnerabilities",
-     "note": "a parent class: the lines under it are the classes it names"
-    },
-    {
-     "quote": "Issues related to weak TLS/SSL versions & ciphers.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Mail server misconfiguration, spoofing, SPF, DMARC, etc.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Server misconfiguration issues (i.e., open ports, TLS, etc.)",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Most vulnerabilities within our sandbox, uat, or staging environments.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Vulnerability requiring installation or use of 3rd party apps/ tools/ plugins for successful exploitation.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Issues with a prerequisite of phishing or controlling a victim's email account, social media accounts, etc.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Most issues requiring brute force.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Denial of service.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Spamming.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Insufficient rate limiting.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Disclosure of private IP addresses or domains pointing to private IP addresses.",
-     "section": "Out-of-Scope Vulnerabilities",
-     "parent": "Infrastructure vulnerabilities, including:"
-    },
-    {
-     "quote": "Any URIs leaked because a malicious app has permission to view URIs opened",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Absence of certificate pinning",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Sensitive data in URLs/request bodies when protected by TLS",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "User data stored unencrypted on external storage",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Lack of obfuscation is out of scope",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Any kind of sensitive data stored in-app private directory",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Lack of binary protection control in the android app",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
-     "section": "Out of Scope bugs for Android apps"
-    },
-    {
-     "quote": "Lack of Exploit mitigations i.e., PIE, ARC, or Stack Canaries",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Absence of certificate pinning",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Path disclosure in the binary",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "User data stored unencrypted on the file system",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Lack of obfuscation is out of scope",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Lack of jailbreak detection is out of scope",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Crashes due to malformed URL Schemes",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Lack of binary protection (anti-debugging) controls",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Snapshot/Pasteboard leakage",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Please note that the rules, rewards, and assets in this Policy Page (https://hackerone.com/grab) precedes all previous versions and updates that may have been made in the past. All final decisions are at the discretion of Grab.",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "We are looking forward to seeing your reports,",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "Happy hunting !",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "🚗 Grab Application Security Team 🚗",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "<!-- policy text ends -->",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "## Notes on this copy, which are not part of the policy",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "- The program page is a single-page application. The HTML served to an unauthenticated",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "client is a 3.5 KB shell with no policy text in it, so this is the rendered panel and",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "not a view-source copy.",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "- Reading it again needs a browser session that can render the page; a plain HTTP client",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "receives the shell.",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "- The text is the guidelines panel only. The scope itself lives in the program's",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "structured asset list, which is a different read and is recorded in",
-     "section": "Out of Scope bugs for iOS apps"
-    },
-    {
-     "quote": "`cases/grab-inventory.json`.",
-     "section": "Out of Scope bugs for iOS apps"
-    }
-   ],
-   "source": {
-    "kind": "public_policy_snapshot",
-    "url": "https://hackerone.com/grab",
-    "snapshot": "data/policies/grab.md",
-    "read_at": "2026-12-21T16:48:00+02:00",
-    "retrieved_via": "cloud browser, signed out: the rendered guidelines panel, not the API",
-    "integrity": "the text between the markers hashes to the digest recorded at the top of the file",
-    "note": "This is the saved public policy snapshot with its read date, read signed out in a browser. It makes no claim that the HackerOne API confirmed it: that token belongs to the user, and a public page read signed out is what this profile quotes.",
-    "fetched_at": "2026-12-21T16:48:00+02:00"
-   },
-   "staleness": {
-    "state": "enabled",
-    "note": "The profile is subject to the same staleness check as the others rather than a rewritten copy of it: when the snapshot's read date is older than the window, the permission is reported stale.",
-    "on_fire": {
-     "program_traffic": "refuse",
-     "why": "traffic sent under a policy that may have changed is the thing this is avoiding",
-     "local_experiment": "proceed with the snapshot and record that it did"
-    }
-   },
-   "notes": "Built 2026-12-21 from data/policies/grab.md and nothing else. The handle is per-request input and is not stored here; the header value is a template with the placeholder in it, so a run without a handle refuses rather than sending a placeholder.",
-   "scope_reference": {
-    "kind": "hackerone_scope_api_read",
-    "read_through": "engine/hackerone_api.fetch_program_scope, checked by engine/scope.py where an out-of-scope entry always beats a wildcard",
-    "recorded_at": "cases/grab-inventory.json field scope",
-    "wildcards": 9,
-    "named_urls": 9,
-    "why_not_copied_here": "the scope is a read from the program's asset list with a date on it, not a hand-kept list. Copying it into the profile would create a second source that drifts, which is the failure this repository keeps finding",
-    "live_read_needs_the_token": "the live read goes through engine/hackerone_api and needs the user's HackerOne API token, which is his and not ours. Until he places it himself, the saved read is what governs: nine wildcards and nine named URLs recorded in cases/grab-inventory.json"
-   },
-   "ineligible_reference": {
-    "lives_in": "this profile's ineligible list, with engine/program_brief.py reading it for the run plan",
-    "state": "complete",
-    "complete_means": "every class line in the policy's Out-of-Scope Vulnerabilities section, including its Android and iOS sub-sections, is an entry here. A test re-reads the section from the snapshot and fails if a line is missing from this list",
-    "how_it_was_built": "transcribed from data/policies/grab.md line by line; each entry's quote is the line as it appears, so the snapshot check holds for all of them by construction. Nothing is paraphrased, and a class the snapshot does not name is not here"
-   },
-   "quotes_check": {
-    "kind": "staleness_guard",
-    "what_it_proves": "that each quoted sentence still appears in data/policies/grab.md. It does not prove the sentence is in Grab's row of the table, or in the column the field claims: substring presence is a guard against the snapshot drifting, not verification of meaning",
-    "test": "tests/test_grab_profile.py"
-   }
   }
- }
 }

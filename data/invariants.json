@@ -1,346 +1,346 @@
 {
- "version": 3,
- "what_this_is": "The locked behaviours: things this repository has proven, where losing one quietly would be worse than never having had it. The gate is tests/test_invariants.py; docs/INVARIANTS.md is generated from this file, so this is the single source. Every count in the document is computed from these rows by state, never typed.",
- "states": {
-  "proven": "the behaviour exists and the correct-face test passes",
-  "locked": "the correct face plus a breaking control that is refused, the test passes when run alone, the document is generated from this single source, and CI is green",
-  "pending": "not yet proven at all",
-  "exited": "the behaviour is no longer locked or proven; the entry stays in the file with the reason, who decided, the date and what replaces it"
- },
- "the_exit": "An entry leaves locked only through an entry whose state is exited, carrying the reason, who decided, the date and what replaces it. The old entry stays in this file, marked, the same way a withdrawn claim stays in the record instead of vanishing.",
- "promotion": "A branch proves a behaviour and writes its breaking control. Promotion to locked happens only after the merge and a green CI, and only the registry owner promotes. An agent does not mark its own homework.",
- "downgrades": [
-  {
-   "date": "2026-12-21",
-   "reason": "tightening the definition",
-   "decided_by": "owner",
-   "from": "locked",
-   "to": "proven",
-   "entries": [
-    "no-redirect-followed",
-    "counts-come-from-rows",
-    "no-header-claim-without-a-request"
-   ],
-   "note": "these three were locked under the earlier definition, which required a test that exists, is not skipped and passes alone. The tightened definition also requires a breaking control, a single generated source, and a green CI. All three now carry a breaking control, and the green CI is not yet in hand, so they are proven rather than locked. Nothing about the behaviour regressed; only the bar moved."
+  "version": 3,
+  "what_this_is": "The locked behaviours: things this repository has proven, where losing one quietly would be worse than never having had it. The gate is tests/test_invariants.py; docs/INVARIANTS.md is generated from this file, so this is the single source. Every count in the document is computed from these rows by state, never typed.",
+  "states": {
+    "proven": "the behaviour exists and the correct-face test passes",
+    "locked": "the correct face plus a breaking control that is refused, the test passes when run alone, the document is generated from this single source, and CI is green",
+    "pending": "not yet proven at all",
+    "exited": "the behaviour is no longer locked or proven; the entry stays in the file with the reason, who decided, the date and what replaces it"
   },
-  {
-   "date": "2026-12-21",
-   "reason": "the evidence was narrower than the claim",
-   "decided_by": "owner",
-   "from": "proven",
-   "to": "pending",
-   "entries": [
-    "header-stays-in-scope"
-   ],
-   "note": "the urllib3 hole was found after the row was written: the patch covered http.client, and urllib3 defines its own connect(), so every requests-based path walked past it. The re-proof is a library matrix with two faces per library"
+  "the_exit": "An entry leaves locked only through an entry whose state is exited, carrying the reason, who decided, the date and what replaces it. The old entry stays in this file, marked, the same way a withdrawn claim stays in the record instead of vanishing.",
+  "promotion": "A branch proves a behaviour and writes its breaking control. Promotion to locked happens only after the merge and a green CI, and only the registry owner promotes. An agent does not mark its own homework.",
+  "downgrades": [
+    {
+      "date": "2026-12-21",
+      "reason": "tightening the definition",
+      "decided_by": "owner",
+      "from": "locked",
+      "to": "proven",
+      "entries": [
+        "no-redirect-followed",
+        "counts-come-from-rows",
+        "no-header-claim-without-a-request"
+      ],
+      "note": "these three were locked under the earlier definition, which required a test that exists, is not skipped and passes alone. The tightened definition also requires a breaking control, a single generated source, and a green CI. All three now carry a breaking control, and the green CI is not yet in hand, so they are proven rather than locked. Nothing about the behaviour regressed; only the bar moved."
+    },
+    {
+      "date": "2026-12-21",
+      "reason": "the evidence was narrower than the claim",
+      "decided_by": "owner",
+      "from": "proven",
+      "to": "pending",
+      "entries": [
+        "header-stays-in-scope"
+      ],
+      "note": "the urllib3 hole was found after the row was written: the patch covered http.client, and urllib3 defines its own connect(), so every requests-based path walked past it. The re-proof is a library matrix with two faces per library"
+    }
+  ],
+  "entries": [
+    {
+      "id": "no-redirect-followed",
+      "statement": "In the inventory path, a 3xx is an observation: the status and the Location are recorded and the destination is never contacted.",
+      "scope": "requests made by scripts/inventory_scan.py through passive_enum.root_request, and the guard that replaces that path. Not every tool: a tool that follows a redirect inside the scope as part of its own check is a different behaviour and is not covered by this lock.",
+      "state": "proven",
+      "proof": {
+        "tests": [
+          "tests/test_no_redirect_invariant.py::test_a_302_is_recorded_and_the_destination_is_never_contacted"
+        ]
+      },
+      "breaking_control": {
+        "why": "the same two local servers opened with urllib's default opener must produce a request on the second, or 'zero requests' could be a server that does not record rather than a hop that did not happen",
+        "tests": [
+          "tests/test_no_redirect_invariant.py::test_a_following_opener_does_reach_the_second_server"
+        ]
+      },
+      "branch_or_commit": [
+        "6c950db",
+        "0df2cb0"
+      ],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "This behaviour already existed and I wrongly reported it as a defect. If a rebuilt request path loses it, requests leave the estate and nothing says so.",
+      "blocker_code": "awaiting_ci",
+      "blocker_note": "green CI on the head that carries it"
+    },
+    {
+      "id": "counts-come-from-rows",
+      "statement": "A count is derived from the rows it describes. A counter kept beside a list is never a source of truth.",
+      "scope": "any artefact in this repository that states a count over a list of records. It does not govern numbers a generator computes from its own input at the moment it writes the file.",
+      "state": "proven",
+      "proof": {
+        "tests": [
+          "tests/test_invariants.py::test_a_clean_record_passes_the_count_check"
+        ]
+      },
+      "breaking_control": {
+        "why": "the same check fed a record whose counter disagrees with its rows must report the disagreement; a check that only passes on a clean tree has not been shown to detect a dirty one",
+        "tests": [
+          "tests/test_invariants.py::test_a_tampered_counter_is_refused"
+        ]
+      },
+      "branch_or_commit": [
+        "00a0262",
+        "402a462"
+      ],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "The inventory's request counter disagreed with its own rows and could not be reconciled afterwards; the difference became a question nobody could answer.",
+      "blocker_code": "awaiting_ci",
+      "blocker_note": "green CI on the head that carries it"
+    },
+    {
+      "id": "no-header-claim-without-a-request",
+      "statement": "A row that never sent an HTTP request makes no claim about the identification header: the field says none sent and not applicable, and the request-side field is named for what was built, not what was sent.",
+      "scope": "rows in cases/grab-inventory-rows.json and any later inventory record that carries the same two fields.",
+      "state": "proven",
+      "proof": {
+        "tests": [
+          "tests/test_invariants.py::test_a_clean_record_passes_the_header_claim_check"
+        ]
+      },
+      "breaking_control": {
+        "why": "a pre-HTTP row given a header claim must be refused, or the check only describes rows it already agrees with",
+        "tests": [
+          "tests/test_invariants.py::test_a_pre_http_row_claiming_the_header_was_sent_is_refused"
+        ]
+      },
+      "branch_or_commit": [
+        "402a462",
+        "4830d4f"
+      ],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "A handshake that never completed carries no header and breaks no rule. Saying that is not the same as saying nothing was sent, and the difference is what the program reads.",
+      "blocker_code": "awaiting_ci",
+      "blocker_note": "green CI on the head that carries it"
+    },
+    {
+      "id": "header-on-the-wire",
+      "statement": "The identifying header travels on the request the tool actually makes, proven against a server that records what arrived.",
+      "scope": "nuclei's requests and the inventory's requests, both under the guard.",
+      "state": "proven",
+      "proof": {
+        "lands_with": "origin/headers-on-every-request at bdf4784",
+        "tests": [
+          "tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests"
+        ]
+      },
+      "breaking_control": {
+        "why": "the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it",
+        "tests": [
+          "tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it"
+        ]
+      },
+      "branch_or_commit": [],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "This is the original mistake: the policy asked for the header and nothing proved it arrived.",
+      "blocker_code": "awaiting_merge",
+      "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
+    },
+    {
+      "id": "render-refuses",
+      "statement": "The render refuses rather than falling back: a missing handle or a surviving placeholder stops the run.",
+      "scope": "the template render that builds the request headers.",
+      "state": "proven",
+      "proof": {
+        "lands_with": "origin/headers-on-every-request at bdf4784",
+        "tests": [
+          "tests/test_program_headers.py::test_a_script_stops_rather_than_send_a_placeholder"
+        ]
+      },
+      "breaking_control": {
+        "why": "a template with a placeholder left in must stop the run, where the control is a complete template that renders",
+        "tests": [
+          "tests/test_program_headers.py::test_no_headers_means_no_patch"
+        ]
+      },
+      "branch_or_commit": [],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "A fallback that renders an empty handle produces traffic that looks identified and is not.",
+      "blocker_code": "awaiting_merge",
+      "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
+    },
+    {
+      "id": "handle-validated",
+      "statement": "The handle is validated as characters before it reaches a header value, and a value carrying CRLF is refused.",
+      "scope": "every place a handle becomes a header value.",
+      "state": "proven",
+      "proof": {
+        "lands_with": "origin/headers-on-every-request at bdf4784",
+        "tests": [
+          "tests/test_net_guard.py::test_a_header_value_carrying_a_newline_never_reaches_the_server"
+        ]
+      },
+      "breaking_control": {
+        "why": "a normal handle is accepted and arrives, where the newline case is refused; the earlier link pointed at the scope test, which is a mislink rather than a downgrade",
+        "tests": [
+          "tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests"
+        ]
+      },
+      "branch_or_commit": [],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "A header value built from unvalidated input can add headers of its own.",
+      "reference_note": "mislinked to the scope test when first written; corrected, not downgraded",
+      "blocker_code": "awaiting_merge",
+      "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
+    },
+    {
+      "id": "header-stays-in-scope",
+      "statement": "The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.",
+      "scope": "every request the guard permits, and the discovery sources, which carry no program header at all.",
+      "state": "pending",
+      "proof": {
+        "tests": [],
+        "lands_with": "origin/headers-on-every-request at bdf4784"
+      },
+      "breaking_control": {
+        "why": "written as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check",
+        "tests": []
+      },
+      "branch_or_commit": [],
+      "proven_at": "",
+      "why_it_matters": "A redirect or a source service that receives the header is a request the program never offered.",
+      "requirements": [
+        "host matching tested with its ugly cases: letter case, trailing dot, punycode, an unexpected port, and an out-of-scope entry checked before a wildcard. The qms shape is written down in tests/test_grab_host_matching.py: a wildcard exclusion beats the wildcard, an exact exclusion does not, and a bare label is a host not a namespace",
+        "a name in scope that resolves to a private address or loopback is refused: scope over a name is not authorization to reach an internal network",
+        "install once and it never widens: re-installing wider in the same process is refused, narrowing only",
+        "the scope context is isolated between concurrent runs in one process, tested with two runs against different hosts rather than assumed",
+        "refusal on a missing scope distinguishes the exit categories: program target refused, named discovery source passes without the header, localhost passes with explicit authorization"
+      ],
+      "blocker_code": "awaiting_matrix",
+      "blocker_note": "the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim"
+    },
+    {
+      "id": "secret-recorded-not-digested",
+      "statement": "A credential-bearing header is recorded as a name and a presence, or as an HMAC with its key held outside the record - never as a bare digest.",
+      "scope": "the run record and any artefact written from it.",
+      "state": "proven",
+      "proof": {
+        "lands_with": "origin/headers-on-every-request at bdf4784",
+        "tests": [
+          "tests/test_program_headers.py::test_the_record_keeps_an_identifying_value_and_never_a_credential"
+        ]
+      },
+      "breaking_control": {
+        "why": "a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence",
+        "tests": [
+          "tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected"
+        ]
+      },
+      "branch_or_commit": [],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "A digest of a secret is a verifier: anyone holding the record can test a guess against it.",
+      "blocker_code": "awaiting_merge",
+      "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
+    },
+    {
+      "id": "hackerone-submit-allowlisted",
+      "statement": "The submission client reaches only its named hosts, carries its token nowhere else, refuses a redirect that leaves them, and never carries a program header.",
+      "scope": "the hackerone_submit tool and anything that shares its credential.",
+      "state": "pending",
+      "proof": {
+        "tests": []
+      },
+      "breaking_control": {
+        "why": "a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds",
+        "tests": []
+      },
+      "branch_or_commit": [],
+      "proven_at": "",
+      "requirements": [
+        "the allowlist names specific hosts by literal",
+        "https and port 443 only",
+        "the token travels nowhere else",
+        "a redirect from it to outside is refused",
+        "the program header never goes with it"
+      ],
+      "why_it_matters": "It holds the account credential; a redirect or a shared client is how that credential leaves.",
+      "blocker_code": "not_written",
+      "blocker_note": "not written yet"
+    },
+    {
+      "id": "scope-read-is-local",
+      "statement": "The scope reader produces its artefact with every socket refused, and an actual connection attempt under the same lock fails.",
+      "scope": "scripts/scope_read.py.",
+      "state": "proven",
+      "proof": {
+        "tests": [
+          "tests/test_scope_read.py::test_it_works_with_the_network_blocked"
+        ]
+      },
+      "breaking_control": {
+        "why": "reading a page with sockets refused does not prove the refusal works; a connection attempt under the same lock must fail",
+        "tests": [
+          "tests/test_scope_read.py::test_a_connection_attempt_under_the_same_lock_fails"
+        ]
+      },
+      "branch_or_commit": [
+        "0df2cb0",
+        "858770d"
+      ],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "Its classification as a local reader rests on this, not on its name.",
+      "blocker_code": "awaiting_ci",
+      "blocker_note": "green CI on the head that carries it"
+    },
+    {
+      "id": "no-connection-site-undecided",
+      "statement": "No module in the tree opens a network connection that nobody decided about: every connection site is either behind the guard or named on a snapshot list with its policy row.",
+      "scope": "the whole tree, by static inspection of connection sites.",
+      "state": "proven",
+      "proof": {
+        "lands_with": "origin/headers-on-every-request at bdf4784",
+        "tests": [
+          "tests/test_net_sites.py::test_the_tree_has_no_connection_site_nobody_decided_about"
+        ]
+      },
+      "breaking_control": {
+        "why": "a file that opens its own connection must make the check fire, or the check is a snapshot of what it already agrees with",
+        "tests": [
+          "tests/test_net_sites.py::test_it_fires_on_a_file_that_opens_its_own_connection"
+        ]
+      },
+      "branch_or_commit": [],
+      "proven_at": "2026-12-21",
+      "why_it_matters": "This is the check that makes a new unguarded connection site visible instead of silent. The known-unguarded list is a snapshot, not a permission.",
+      "blocker_code": "awaiting_merge",
+      "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+      "requirements": [
+        "adding a name to KNOWN_UNGUARDED fails the build until a matching policy decision row exists, or the list is a permission in practice"
+      ]
+    },
+    {
+      "id": "redirect-inside-scope-is-a-new-attempt",
+      "statement": "A redirect whose destination is inside the program's scope is a new attempt, scheduled, through the same gates; the destination is recorded and never followed automatically.",
+      "scope": "the inventory path and the guard.",
+      "state": "pending",
+      "proof": {
+        "tests": []
+      },
+      "breaking_control": {
+        "why": "a redirect to an in-scope host must produce a separate scheduled attempt with its own record, and the control is the same redirect to an out-of-scope host, which produces an observation and no attempt",
+        "tests": []
+      },
+      "branch_or_commit": [],
+      "proven_at": "",
+      "why_it_matters": "Following a redirect automatically is how a request reaches a host the run was never given; refusing to follow it is how the destination stays a fact instead of an action.",
+      "blocker_code": "not_written",
+      "blocker_note": "not written: the policy is recorded in the case file, the mechanism is not",
+      "requirements": [
+        "a depth limit and loop detection, so a chain cannot walk the estate",
+        "an https to http downgrade is refused",
+        "an out-of-scope entry beats a wildcard when both would match, and the exclusion's shape decides what it covers: wildcard yes, exact only the literal host (tests/test_grab_host_matching.py)",
+        "a destination that resolves to a private or loopback address is refused",
+        "the new attempt counts against the rate limit and is linked to the parent row that produced it"
+      ]
+    }
+  ],
+  "reasons": {
+    "tightening the definition": "the statement was right and the bar moved; nothing about the behaviour changed",
+    "the evidence was narrower than the claim": "the statement may still be right, but the evidence behind it covered less than the claim did, so it cannot stand as proven until it is re-proved"
+  },
+  "blocker_codes": {
+    "awaiting_merge": "proven on a branch that is not merged",
+    "awaiting_ci": "in the tree and waiting on a green run",
+    "awaiting_matrix": "the evidence is narrower than the claim and the re-proof is a matrix, not one test",
+    "not_written": "the mechanism does not exist yet",
+    "awaiting_owner": "a decision the registry owner has not made"
   }
- ],
- "entries": [
-  {
-   "id": "no-redirect-followed",
-   "statement": "In the inventory path, a 3xx is an observation: the status and the Location are recorded and the destination is never contacted.",
-   "scope": "requests made by scripts/inventory_scan.py through passive_enum.root_request, and the guard that replaces that path. Not every tool: a tool that follows a redirect inside the scope as part of its own check is a different behaviour and is not covered by this lock.",
-   "state": "proven",
-   "proof": {
-    "tests": [
-     "tests/test_no_redirect_invariant.py::test_a_302_is_recorded_and_the_destination_is_never_contacted"
-    ]
-   },
-   "breaking_control": {
-    "why": "the same two local servers opened with urllib's default opener must produce a request on the second, or 'zero requests' could be a server that does not record rather than a hop that did not happen",
-    "tests": [
-     "tests/test_no_redirect_invariant.py::test_a_following_opener_does_reach_the_second_server"
-    ]
-   },
-   "branch_or_commit": [
-    "6c950db",
-    "0df2cb0"
-   ],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "This behaviour already existed and I wrongly reported it as a defect. If a rebuilt request path loses it, requests leave the estate and nothing says so.",
-   "blocker_code": "awaiting_ci",
-   "blocker_note": "green CI on the head that carries it"
-  },
-  {
-   "id": "counts-come-from-rows",
-   "statement": "A count is derived from the rows it describes. A counter kept beside a list is never a source of truth.",
-   "scope": "any artefact in this repository that states a count over a list of records. It does not govern numbers a generator computes from its own input at the moment it writes the file.",
-   "state": "proven",
-   "proof": {
-    "tests": [
-     "tests/test_invariants.py::test_a_clean_record_passes_the_count_check"
-    ]
-   },
-   "breaking_control": {
-    "why": "the same check fed a record whose counter disagrees with its rows must report the disagreement; a check that only passes on a clean tree has not been shown to detect a dirty one",
-    "tests": [
-     "tests/test_invariants.py::test_a_tampered_counter_is_refused"
-    ]
-   },
-   "branch_or_commit": [
-    "00a0262",
-    "402a462"
-   ],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "The inventory's request counter disagreed with its own rows and could not be reconciled afterwards; the difference became a question nobody could answer.",
-   "blocker_code": "awaiting_ci",
-   "blocker_note": "green CI on the head that carries it"
-  },
-  {
-   "id": "no-header-claim-without-a-request",
-   "statement": "A row that never sent an HTTP request makes no claim about the identification header: the field says none sent and not applicable, and the request-side field is named for what was built, not what was sent.",
-   "scope": "rows in cases/grab-inventory-rows.json and any later inventory record that carries the same two fields.",
-   "state": "proven",
-   "proof": {
-    "tests": [
-     "tests/test_invariants.py::test_a_clean_record_passes_the_header_claim_check"
-    ]
-   },
-   "breaking_control": {
-    "why": "a pre-HTTP row given a header claim must be refused, or the check only describes rows it already agrees with",
-    "tests": [
-     "tests/test_invariants.py::test_a_pre_http_row_claiming_the_header_was_sent_is_refused"
-    ]
-   },
-   "branch_or_commit": [
-    "402a462",
-    "4830d4f"
-   ],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "A handshake that never completed carries no header and breaks no rule. Saying that is not the same as saying nothing was sent, and the difference is what the program reads.",
-   "blocker_code": "awaiting_ci",
-   "blocker_note": "green CI on the head that carries it"
-  },
-  {
-   "id": "header-on-the-wire",
-   "statement": "The identifying header travels on the request the tool actually makes, proven against a server that records what arrived.",
-   "scope": "nuclei's requests and the inventory's requests, both under the guard.",
-   "state": "proven",
-   "proof": {
-    "lands_with": "origin/headers-on-every-request at bdf4784",
-    "tests": [
-     "tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests"
-    ]
-   },
-   "breaking_control": {
-    "why": "the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it",
-    "tests": [
-     "tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it"
-    ]
-   },
-   "branch_or_commit": [],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "This is the original mistake: the policy asked for the header and nothing proved it arrived.",
-   "blocker_code": "awaiting_merge",
-   "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
-  },
-  {
-   "id": "render-refuses",
-   "statement": "The render refuses rather than falling back: a missing handle or a surviving placeholder stops the run.",
-   "scope": "the template render that builds the request headers.",
-   "state": "proven",
-   "proof": {
-    "lands_with": "origin/headers-on-every-request at bdf4784",
-    "tests": [
-     "tests/test_program_headers.py::test_a_script_stops_rather_than_send_a_placeholder"
-    ]
-   },
-   "breaking_control": {
-    "why": "a template with a placeholder left in must stop the run, where the control is a complete template that renders",
-    "tests": [
-     "tests/test_program_headers.py::test_no_headers_means_no_patch"
-    ]
-   },
-   "branch_or_commit": [],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "A fallback that renders an empty handle produces traffic that looks identified and is not.",
-   "blocker_code": "awaiting_merge",
-   "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
-  },
-  {
-   "id": "handle-validated",
-   "statement": "The handle is validated as characters before it reaches a header value, and a value carrying CRLF is refused.",
-   "scope": "every place a handle becomes a header value.",
-   "state": "proven",
-   "proof": {
-    "lands_with": "origin/headers-on-every-request at bdf4784",
-    "tests": [
-     "tests/test_net_guard.py::test_a_header_value_carrying_a_newline_never_reaches_the_server"
-    ]
-   },
-   "breaking_control": {
-    "why": "a normal handle is accepted and arrives, where the newline case is refused; the earlier link pointed at the scope test, which is a mislink rather than a downgrade",
-    "tests": [
-     "tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests"
-    ]
-   },
-   "branch_or_commit": [],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "A header value built from unvalidated input can add headers of its own.",
-   "reference_note": "mislinked to the scope test when first written; corrected, not downgraded",
-   "blocker_code": "awaiting_merge",
-   "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
-  },
-  {
-   "id": "header-stays-in-scope",
-   "statement": "The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.",
-   "scope": "every request the guard permits, and the discovery sources, which carry no program header at all.",
-   "state": "pending",
-   "proof": {
-    "tests": [],
-    "lands_with": "origin/headers-on-every-request at bdf4784"
-   },
-   "breaking_control": {
-    "why": "written as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check",
-    "tests": []
-   },
-   "branch_or_commit": [],
-   "proven_at": "",
-   "why_it_matters": "A redirect or a source service that receives the header is a request the program never offered.",
-   "requirements": [
-    "host matching tested with its ugly cases: letter case, trailing dot, punycode, an unexpected port, and the qms exception beating the wildcard",
-    "a name in scope that resolves to a private address or loopback is refused: scope over a name is not authorization to reach an internal network",
-    "install once and it never widens: re-installing wider in the same process is refused, narrowing only",
-    "the scope context is isolated between concurrent runs in one process, tested with two runs against different hosts rather than assumed",
-    "refusal on a missing scope distinguishes the exit categories: program target refused, named discovery source passes without the header, localhost passes with explicit authorization"
-   ],
-   "blocker_code": "awaiting_matrix",
-   "blocker_note": "the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim"
-  },
-  {
-   "id": "secret-recorded-not-digested",
-   "statement": "A credential-bearing header is recorded as a name and a presence, or as an HMAC with its key held outside the record - never as a bare digest.",
-   "scope": "the run record and any artefact written from it.",
-   "state": "proven",
-   "proof": {
-    "lands_with": "origin/headers-on-every-request at bdf4784",
-    "tests": [
-     "tests/test_program_headers.py::test_the_record_keeps_an_identifying_value_and_never_a_credential"
-    ]
-   },
-   "breaking_control": {
-    "why": "a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence",
-    "tests": [
-     "tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected"
-    ]
-   },
-   "branch_or_commit": [],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "A digest of a secret is a verifier: anyone holding the record can test a guess against it.",
-   "blocker_code": "awaiting_merge",
-   "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit"
-  },
-  {
-   "id": "hackerone-submit-allowlisted",
-   "statement": "The submission client reaches only its named hosts, carries its token nowhere else, refuses a redirect that leaves them, and never carries a program header.",
-   "scope": "the hackerone_submit tool and anything that shares its credential.",
-   "state": "pending",
-   "proof": {
-    "tests": []
-   },
-   "breaking_control": {
-    "why": "a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds",
-    "tests": []
-   },
-   "branch_or_commit": [],
-   "proven_at": "",
-   "requirements": [
-    "the allowlist names specific hosts by literal",
-    "https and port 443 only",
-    "the token travels nowhere else",
-    "a redirect from it to outside is refused",
-    "the program header never goes with it"
-   ],
-   "why_it_matters": "It holds the account credential; a redirect or a shared client is how that credential leaves.",
-   "blocker_code": "not_written",
-   "blocker_note": "not written yet"
-  },
-  {
-   "id": "scope-read-is-local",
-   "statement": "The scope reader produces its artefact with every socket refused, and an actual connection attempt under the same lock fails.",
-   "scope": "scripts/scope_read.py.",
-   "state": "proven",
-   "proof": {
-    "tests": [
-     "tests/test_scope_read.py::test_it_works_with_the_network_blocked"
-    ]
-   },
-   "breaking_control": {
-    "why": "reading a page with sockets refused does not prove the refusal works; a connection attempt under the same lock must fail",
-    "tests": [
-     "tests/test_scope_read.py::test_a_connection_attempt_under_the_same_lock_fails"
-    ]
-   },
-   "branch_or_commit": [
-    "0df2cb0",
-    "858770d"
-   ],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "Its classification as a local reader rests on this, not on its name.",
-   "blocker_code": "awaiting_ci",
-   "blocker_note": "green CI on the head that carries it"
-  },
-  {
-   "id": "no-connection-site-undecided",
-   "statement": "No module in the tree opens a network connection that nobody decided about: every connection site is either behind the guard or named on a snapshot list with its policy row.",
-   "scope": "the whole tree, by static inspection of connection sites.",
-   "state": "proven",
-   "proof": {
-    "lands_with": "origin/headers-on-every-request at bdf4784",
-    "tests": [
-     "tests/test_net_sites.py::test_the_tree_has_no_connection_site_nobody_decided_about"
-    ]
-   },
-   "breaking_control": {
-    "why": "a file that opens its own connection must make the check fire, or the check is a snapshot of what it already agrees with",
-    "tests": [
-     "tests/test_net_sites.py::test_it_fires_on_a_file_that_opens_its_own_connection"
-    ]
-   },
-   "branch_or_commit": [],
-   "proven_at": "2026-12-21",
-   "why_it_matters": "This is the check that makes a new unguarded connection site visible instead of silent. The known-unguarded list is a snapshot, not a permission.",
-   "blocker_code": "awaiting_merge",
-   "blocker_note": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
-   "requirements": [
-    "adding a name to KNOWN_UNGUARDED fails the build until a matching policy decision row exists, or the list is a permission in practice"
-   ]
-  },
-  {
-   "id": "redirect-inside-scope-is-a-new-attempt",
-   "statement": "A redirect whose destination is inside the program's scope is a new attempt, scheduled, through the same gates; the destination is recorded and never followed automatically.",
-   "scope": "the inventory path and the guard.",
-   "state": "pending",
-   "proof": {
-    "tests": []
-   },
-   "breaking_control": {
-    "why": "a redirect to an in-scope host must produce a separate scheduled attempt with its own record, and the control is the same redirect to an out-of-scope host, which produces an observation and no attempt",
-    "tests": []
-   },
-   "branch_or_commit": [],
-   "proven_at": "",
-   "why_it_matters": "Following a redirect automatically is how a request reaches a host the run was never given; refusing to follow it is how the destination stays a fact instead of an action.",
-   "blocker_code": "not_written",
-   "blocker_note": "not written: the policy is recorded in the case file, the mechanism is not",
-   "requirements": [
-    "a depth limit and loop detection, so a chain cannot walk the estate",
-    "an https to http downgrade is refused",
-    "the qms exception beats the wildcard when both would match",
-    "a destination that resolves to a private or loopback address is refused",
-    "the new attempt counts against the rate limit and is linked to the parent row that produced it"
-   ]
-  }
- ],
- "reasons": {
-  "tightening the definition": "the statement was right and the bar moved; nothing about the behaviour changed",
-  "the evidence was narrower than the claim": "the statement may still be right, but the evidence behind it covered less than the claim did, so it cannot stand as proven until it is re-proved"
- },
- "blocker_codes": {
-  "awaiting_merge": "proven on a branch that is not merged",
-  "awaiting_ci": "in the tree and waiting on a green run",
-  "awaiting_matrix": "the evidence is narrower than the claim and the re-proof is a matrix, not one test",
-  "not_written": "the mechanism does not exist yet",
-  "awaiting_owner": "a decision the registry owner has not made"
- }
 }
