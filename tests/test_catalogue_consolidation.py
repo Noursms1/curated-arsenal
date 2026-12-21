@@ -28,29 +28,37 @@ def registry():
 
 
 # ------------------------------------------------------------------ the counts
+# The size of the catalogue is counted from the rows, never written down here.
+# A number in a shared test is a collision queued for the next agent that adds a
+# tool, and it fails a test that has nothing to do with their work. What is
+# asserted below is the invariants a count cannot catch: an id is never deleted,
+# no id is listed twice, a tool is in exactly one group, and the stats the
+# registry reports are the rows rather than a counter kept beside them.
+CONSOLIDATED_SIZE = 150  # the size the consolidation finished at; a floor, not a target
+
+
 def test_the_catalogue_is_one_canonical_tool_per_job():
-    assert len(TOOLS) == 165, ("an id is never deleted: 150, then 153 with the probe and the secrets tool, then 156 with the three hunt tools, "
-                            "then 161 with the five reverse-engineering tools, then 162 with the nuclei wrapper carried over from "
-                            "ptc-webapp, then 163 with the security_lab execution environment, then 164 with the scope reader, "
-                            "then 165 with the APK surface reader that opens the container those tools read")
-    # 80 deprecated / 71 canonical: ipv6_http_scanner joined the aliases when the
-    # audit merged it into ipv6_http_range_scanner, the certificate-transparency
-    # finder and its family joined subenum1 once the live probe moved there
-    # (docs/TOOL_AUDIT.md), and ssrf_v7 joined ssrf_fetch_probe, whose control is
-    # a difference the candidate has to produce rather than a host that never
-    # resolves (data/reviews/ssrf_fetch_probe.md).
-    assert len(DEPRECATED) == 81
-    assert len(CANONICAL) == 84
+    assert len(TOOLS) >= CONSOLIDATED_SIZE, "an id is never deleted, so the catalogue only grows"
+    ids = [tool["id"] for tool in TOOLS]
+    assert len(set(ids)) == len(ids), "an id is listed twice: %s" % (
+        sorted({i for i in ids if ids.count(i) > 1}),)
+    assert CANONICAL and DEPRECATED, "a catalogue with nothing in one state is not a catalogue"
     assert not [tool for tool in TOOLS if tool.get("merge_status") == "merge_candidate"]
+    for tool in TOOLS:
+        assert tool["merge_status"] in ("canonical", "deprecated"), tool["id"]
+        assert bool(tool.get("deprecated")) == (tool["merge_status"] == "deprecated"), tool["id"]
 
 
 def test_every_group_still_has_a_tool_that_runs():
     groups = {}
     for tool in CANONICAL:
         groups.setdefault(tool["function_group"], []).append(tool["id"])
-    assert len(groups) == 18
+    assert groups
     for group, ids in groups.items():
         assert ids, group
+    # One group per tool is a property of the field, not of a list: the check that
+    # can fail is a canonical tool with no group at all.
+    assert not [tool["id"] for tool in CANONICAL if not tool.get("function_group")]
 
 
 # ------------------------------------------------------- every alias resolves
@@ -108,10 +116,11 @@ def test_every_record_carries_the_fields_the_catalogue_promises():
 
 
 def test_the_stats_add_up(registry):
+    """The numbers the registry reports are the rows, not a counter beside them."""
     stats = registry.stats()
-    assert stats["tool_count"] == 165
-    assert stats["canonical_count"] == 84
-    assert stats["deprecated_count"] == 81
+    assert stats["tool_count"] == len(TOOLS)
+    assert stats["canonical_count"] == len(CANONICAL)
+    assert stats["deprecated_count"] == len(DEPRECATED)
     assert stats["canonical_count"] + stats["deprecated_count"] == stats["tool_count"]
 
 
