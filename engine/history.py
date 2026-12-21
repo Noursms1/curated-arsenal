@@ -594,7 +594,13 @@ class History:
         return {
             "text": stored.get("text"),
             "source": stored.get("source") or ref.get("source"),
-            "read_at": stored.get("read_at") or ref.get("read_at"),
+            # The run's own reference wins. The stored entry is shared by every run
+            # that read the same text, and `append` rewrites it with the newest
+            # read, so taking the stored date answers "when was this text last
+            # read" when the caller asked "when did this run read it". A second run
+            # on the same policy then moved the first run's timestamp, which is how
+            # a validation came back a second later than the run it validated.
+            "read_at": ref.get("read_at") or stored.get("read_at"),
         }
 
     def replace(self, entry: Dict[str, Any]) -> Dict[str, Any]:

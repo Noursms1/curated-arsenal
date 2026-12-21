@@ -358,6 +358,13 @@ def test_a_run_keeps_the_policy_it_stood_on_and_its_validation_uses_it(
     client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
     assert book.storage()["policies_kept"] == 1
 
+    # ...and it does not move the first run's date. The stored copy is shared and
+    # is rewritten with the newest read, so a reader that preferred the stored
+    # date answered "when was this text last read" instead of "when did this run
+    # read it". That made the assertion below pass or fail on whether the two runs
+    # landed in different seconds, which is a flake with a product defect under it.
+    assert book.policy_for(run)["read_at"] == run["policy"]["read_at"]
+
     # Validating the run now rests on the run's own policy: no body policy
     # needed, and no request sent, because the policy forbids it.
     _blocking_sender(monkeypatch)
