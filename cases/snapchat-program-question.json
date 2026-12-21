@@ -49,6 +49,61 @@
   "text": null,
   "outcome": null
  },
+ "portal_check": {
+  "recorded": "hand-written evidence: read in the cloud browser and transcribed here; no generator reads the portal, so this block is a record of what the page showed at the time below",
+  "checked_at": "2026-12-21T14:16 EET",
+  "portal": "https://support.hackerone.com",
+  "signed_in_as": "the same portal account that filed both tickets",
+  "read_only": "nothing was replied to, closed, noted or otherwise changed; the tickets were opened and read",
+  "tickets": [
+   {
+    "id": "699834",
+    "subject": "Scope clarification - *.sc-corp.net (asset type OTHER)",
+    "status": "Open",
+    "thread": "the filed message only: no agent response, no note, no second message of any kind",
+    "age_as_shown": "about 4 hours ago"
+   },
+   {
+    "id": "699835",
+    "subject": "Test account access",
+    "status": "Open",
+    "thread": "the filed message only: no agent response, no note, no second message of any kind",
+    "age_as_shown": "about 4 hours ago"
+   }
+  ],
+  "reply_found": false,
+  "what_the_status_does_not_say": "Open is a state, not a statement. No wording from any agent exists on either ticket, so there is nothing to quote, nothing that settles the scope question, and no refusal to read. The absence of a reply is recorded as an absence, not as an answer",
+  "inbox_cross_check": {
+   "account": "nsmsos30@gmail.com",
+   "window": "last 24 hours, sender hackerone.com",
+   "messages": [
+    {
+     "at": "2026-12-21T08:21 EET",
+     "subject": "activation mail for the portal account"
+    },
+    {
+     "at": "2026-12-21T08:25 EET",
+     "subject": "H1 Request Received, ticket 699834"
+    },
+    {
+     "at": "2026-12-21T08:26 EET",
+     "subject": "H1 Request Received, ticket 699835"
+    },
+    {
+     "at": "2026-12-21T12:07 EET",
+     "subject": "password reset instructions"
+    }
+   ],
+   "reading": "the two automatic receipts for the two tickets are the only pair of HackerOne messages in the window; they acknowledge that the requests were created and say nothing about scope or test accounts",
+   "other_account": "nsmsos123@gmail.com held no HackerOne message in the same window"
+  },
+  "not_checked": {
+   "what": "the notification list on the platform at hackerone.com/notifications",
+   "why": "it is a different sign-in from the support portal; the browser landed on hackerone.com/users/sign_in, and the vault holds an API token for the platform rather than a platform login",
+   "consequence": "if a reply or notice exists only as a platform notification, this check has not seen it; that path needs the platform account, which this session does not have"
+  },
+  "operational_consequence": "the *.sc-corp.net stop holds unchanged: an unanswered ticket grants nothing, and nothing in the portal widens scope. The snappublisher lead stays parked on the test-account question"
+ },
  "channel_check": {
   "support_portal": {
    "url": "https://support.hackerone.com",
