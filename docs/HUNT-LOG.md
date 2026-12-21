@@ -98,6 +98,53 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 07:48 21 Dec | about.gitlab.com, docs.gitlab.com | reflected input, injection on a manufactured `?q=` | clean on all four | gitlab is thirteenth in the ordering. Its policy disqualifies reports from automated tools that were not verified, which the loop already enforces |
 | 07:48 21 Dec | research.gs.com | reflected input, injection on a manufactured `?q=` | clean on both | goldmansachs caps automated scanning at 60 requests per second, far above what one question sends; the rest of its wildcards are untested |
 
+## The pipeline, with Blackbox as the impact layer
+
+An angle produces a **lead**. Blackbox establishes what that lead actually reaches - which
+callers, which paths, what the difference touches - and the lead is then confirmed or dropped
+by a manual check. Only after all three is it a finding.
+
+| step | what produces it | what it can decide |
+| --- | --- | --- |
+| angle | a tool in the loop, or a question about a named file or symbol | a lead, never a finding |
+| impact | Blackbox on the named file or symbol: callers, reach, the difference it makes | whether there is an impact to prove |
+| manual check | one request or one read that answers the question | a finding, a clean, or cannot_determine |
+
+A lead that dies at the impact step is recorded as **rejected for lack of impact**, which is a
+different verdict from clean: clean means the check ran and found nothing, rejected-for-impact
+means something fired and it reaches nothing worth reporting.
+
+Blackbox is also the fallback when the loop stalls or an answer is ambiguous: a specific
+question about a named file or symbol, then take the answer, fix, verify, and resume. It is
+not a per-cycle cost and not a replacement for the rotation.
+
+### Source in scope, and the first secret angle
+
+Of the programs worked this night, four name a repository in their own structured scope:
+
+| program | source assets in scope |
+| --- | --- |
+| gitlab | 6, including `gitlab.com/gitlab-org/gitlab`, `gitlab-runner`, `gitaly` |
+| coinbase | 4, including `github.com/coinbase/cb-mpc`, `cb-mpc-go` |
+| discourse | 1, `github.com/discourse/discourse` |
+| automattic | 1, `Jetpack` |
+
+`snapchat` has one source-shaped asset and it is an API documentation URL, not a repository.
+The other programs worked this night name none, so no repository of theirs is in play.
+
+First run, `coinbase/cb-mpc-go` (123 files, cloned at depth 1, the repo named in the scope):
+
+| lead | source | manual check | verdict |
+| --- | --- | --- | --- |
+| SEC-SECRET, `make-release.yml:47` | Blackbox | the line is a GitHub Actions expression, not a credential | **rejected, not a secret** |
+| SEC-SECRET, `pkg/mpc/pve_advanced_test.go:405` | Blackbox | the line is an error string containing the word "secret" | **rejected, the word matched** |
+
+The arsenal's own `api_key_leak_v5` on the same clone: **0 findings**. So on this repository
+Blackbox added two leads and no finding, and both leads were the class this log already names:
+a detector matching a word instead of reading what the line does. That is one repository, not
+a rate - the honest statement is two leads checked, two rejected, one repository.
+
+
 ## Other targets visited
 
 | when | target | outcome |

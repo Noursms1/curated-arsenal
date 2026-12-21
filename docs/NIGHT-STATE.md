@@ -70,3 +70,20 @@ parameter says nothing about a parameter the application reads.
 In `docs/HUNT-LOG.md`, with the three terms in each row. Top of the money table after this
 night's work: epicgames, airbnb, snapchat, rockstargames, xiaomi - four of the first five now
 have coverage on their reachable hosts. `xiaomi` has 43 assets and now has three hosts answered (six questions, all clean); the rest of its scope is the next pass.
+
+## Blackbox: the impact layer
+
+Set at 08:02 EET: every lead, from any angle, goes through Blackbox's impact analysis before it
+can be called a finding or dropped. An angle produces a lead, Blackbox establishes what it
+reaches, a manual check confirms it, and only then is it a finding - or a lead rejected for
+lack of impact, which is a different verdict from clean.
+
+Blackbox is also the fallback when the loop stalls or an answer is ambiguous: a specific
+question about a named file or symbol, take the answer, fix, verify, resume.
+
+Source in scope among the programs worked: **gitlab 6, coinbase 4, discourse 1, automattic 1**.
+First run on `coinbase/cb-mpc-go`: Blackbox raised **2 SEC-SECRET leads, both rejected on
+manual check** - a GitHub Actions expression and an error string containing the word "secret".
+The arsenal's own scanner found 0 on the same clone. Two leads, two rejections, one repository;
+that is not a rate.
+
