@@ -48,10 +48,18 @@ def _get(url, timeout=30):
         return json.load(handle)
 
 
-def commits_since(project, since, limit):
+def commits_since(project, since, per_page=100, max_pages=10):
+    """Every commit in the window, page by page. A cap that is not paginated is a gap."""
     path = urllib.parse.quote(project, safe="")
-    url = "%s?since=%sT00:00:00Z&per_page=%d" % (API % path, since, min(limit, 100))
-    return _get(url)[:limit]
+    out = []
+    for page in range(1, max_pages + 1):
+        url = "%s?since=%sT00:00:00Z&per_page=%d&page=%d" % (API % path, since, per_page, page)
+        batch = _get(url)
+        out.extend(batch)
+        if len(batch) < per_page:
+            return out, False
+        time.sleep(0.1)
+    return out, True
 
 
 def commit_diff(project, sha):
@@ -65,18 +73,21 @@ def canary_ok():
     return bool(scan_text(CANARY_DIFF, path="<canary>"))
 
 
-def scan_project(project, since, max_commits, pause):
+def scan_project(project, since, max_commits, pause, max_pages=10):
     batch = {"project": project, "since": since, "canary_found": canary_ok(),
              "commits_read": 0, "commits_capped": False, "files_scanned": 0,
-             "added_lines_scanned": 0, "hits": []}
+             "added_lines_scanned": 0, "hits": [], "refused_by_class": {}}
     if not batch["canary_found"]:
         batch["verdict"] = "INVALID: the canary was not found, so a clean result would mean nothing"
         return batch
 
-    commits = commits_since(project, since, max_commits + 1)
+    commits, pages_exhausted = commits_since(project, since, max_pages=max_pages)
+    batch["commits_available"] = len(commits)
     if len(commits) > max_commits:
         batch["commits_capped"] = True
+        batch["uncovered_tail_from"] = commits[max_commits - 1]["committed_date"]
         commits = commits[:max_commits]
+    batch["pages_exhausted"] = pages_exhausted
     for c in commits:
         batch["commits_read"] += 1
         try:
@@ -100,6 +111,9 @@ def scan_project(project, since, max_commits, pause):
                 line = added_lines[hit["line"] - 1] if 0 < hit["line"] <= len(added_lines) else ""
                 verdict = judge(line)
                 if verdict["verdict"] != "accept":
+                    cls = ("ci_variable_expansion"
+                           if re.search(r"[:=]\s*\$", line) else "other")
+                    batch["refused_by_class"][cls] = batch["refused_by_class"].get(cls, 0) + 1
                     batch.setdefault("refused_by_precision", []).append(
                         {"path": hit["path"], "line": hit["line"], "shape": hit.get("shape"),
                          "reason": verdict["reason"]})
@@ -120,18 +134,22 @@ def main():
     ap.add_argument("--since", required=True, help="first day of the window, YYYY-MM-DD")
     ap.add_argument("--max-commits", type=int, default=40)
     ap.add_argument("--pause", type=float, default=0.2)
+    ap.add_argument("--max-pages", type=int, default=10,
+                    help="pages of 100 commits to read before declaring a tail uncovered")
     ap.add_argument("--out", default=None)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
 
-    batches = [scan_project(p, args.since, args.max_commits, args.pause) for p in args.project]
+    batches = [scan_project(p, args.since, args.max_commits, args.pause, args.max_pages)
+               for p in args.project]
     doc = {"generator": "scripts/window_scan.py", "window_since": args.since,
            "max_commits_per_project": args.max_commits, "batches": batches}
     for b in batches:
-        print("%-34s commits=%-3d files=%-4d hits=%-3d refused=%-3d canary=%s%s" % (
-            b["project"], b["commits_read"], b["files_scanned"], len(b["hits"]),
-            len(b.get("refused_by_precision") or []),
-            b["canary_found"], " CAPPED" if b["commits_capped"] else ""))
+        print("%-34s commits=%-3d/%-3d files=%-4d hits=%-3d refused=%s canary=%s%s" % (
+            b["project"], b["commits_read"], b.get("commits_available", b["commits_read"]),
+            b["files_scanned"], len(b["hits"]), b.get("refused_by_class") or {},
+            b["canary_found"], " CAPPED tail from %s" % str(b.get("uncovered_tail_from"))[:10]
+            if b["commits_capped"] else ""))
         for h in b["hits"][:8]:
             print("   %-40s %-8s %-24s %s" % ((h["path"] or "?")[:40], h["sha"],
                                               h.get("shape"), "test/docs" if h["test_or_docs"] else "code"))

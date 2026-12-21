@@ -20,8 +20,17 @@
     "gitlab-org/gitaly": true,
     "gitlab-org/gitlab-runner": true,
     "gitlab-org/gitlab": true
+   },
+   "tail_open": {
+    "project": "gitlab-org/gitlab",
+    "why": "the monorepo's window exceeds one scan call: paginating it timed out mid-run, so its commits below the 40th of 2026-12-14 onward are uncovered",
+    "next_cycle": "resume the monorepo from the oldest commit read, with a saved cursor, before opening a new window"
    }
   }
  ],
- "next": "2026-12-21 onward; the next cycle starts at 2026-12-21T00:00Z and must not re-read the window above"
+ "next": "2026-12-21 onward; the next cycle starts at 2026-12-21T00:00Z and must not re-read the window above",
+ "technique": {
+  "pagination": "commits are read page by page (100 per page, up to --max-pages) so a cap is a recorded tail and not a silent stop",
+  "refusal_classes": "refusals are counted by class; ci_variable_expansion is the known class of KEY: $VARIABLE lines in CI files, which look like assignments and carry no value"
+ }
 }

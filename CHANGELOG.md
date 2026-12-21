@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The window scanner paginates, counts its refusals by class, and records the tail it did not read
+`PENDING` - `scripts/window_scan.py`, `cases/window-coverage.json`. A capped batch is a gap, so commits are now read page by page rather than stopping at a flat limit: `gitlab-vscode-extension` went from a capped 40 to its full 43 and `gitlab-shell` to its full 31, with both still canaried. Refusals are counted by class, and `ci_variable_expansion` names the known CI pattern - `KEY: $VARIABLE` lines that are shaped like assignments and carry no value - so a future rise in refusals reads as a change in the input rather than in the scanner. The monorepo's window is larger than one scan call and is recorded as an open tail with the reason and the resume point, because a gap that is recorded but never closed is only a better-hidden gap.
+
+
 ### Cycle 11: the window replaces the corpus, and six batches each prove they were looking
 `PENDING` - `scripts/window_scan.py`, `cases/window-scan-2026-12-21.json`, `cases/window-coverage.json`, `docs/HUNT-STATE.md`. Two full-clone cycles had returned nothing, and the reason is that a heavily audited public repository has already been scanned by everyone: what survives in a default branch is not live. The scanner now reads commits by date from the GitLab API and scans only added lines, which is bounded by the window rather than the repository's size and removes the monorepo problem without a partial scan. First run: six gitlab-org repositories, 215 commits, 763 files, no hits, and a canary found in every batch so each zero is a measured silence. Four batches hit the commit cap and say so. Two CI variable expansions were refused by the precision layer rather than counted as hits, and the coverage record now names the window so the next run continues it instead of repeating it.
 
