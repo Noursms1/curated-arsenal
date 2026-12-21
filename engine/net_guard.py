@@ -181,15 +181,77 @@ def _in_scope(host: str, port: Optional[int], entries: Sequence[str]) -> bool:
     return False
 
 
-def check(host: Any, port: Optional[int], entries: Sequence[str],
-          allowlist: Sequence[str], claimed_host: Optional[str] = None) -> None:
-    """Raise OutOfScope unless this connection is one the run may make."""
-    if not entries:
-        raise OutOfScope(
-            "this run has no scope list, so no connection is allowed: an absent "
-            "scope is not an unlimited one"
-        )
+# A run with no scope has three exits, and they are consulted in this order:
+# a program target first, so a name that appears in two lists resolves as the
+# stricter one and is refused. The allowlist permits a discovery source; it does
+# not identify it. Localhost is not a licence either: it passes only when the run
+# says in so many words that it was authorised for it.
+PROGRAM_TARGET = "program_target"
+DISCOVERY_SOURCE = "discovery_source"
+LOCALHOST_AUTHORISED = "localhost_authorised"
+NOT_ALLOWED = "not_allowed"
+
+LOCAL_AUTHORISED_ENV = "ARSENAL_LOCALHOST_AUTHORISED"
+
+
+def _is_localhost(name: str) -> bool:
+    """A loopback destination: the literal name, or any address in 127/8 or ::1."""
+    if name in ("localhost", "localhost.localdomain"):
+        return True
+    try:
+        address = ipaddress.ip_address(name.split("%")[0])
+    except ValueError:
+        return False
+    return address.is_loopback
+
+
+def local_authorised(value: Optional[Any] = None) -> bool:
+    """Whether this run carries an explicit authorisation for localhost.
+
+    Not the fact of being localhost: the flag, with a reason in the run record.
+    """
+    if value is not None:
+        return bool(value)
+    return bool(str(os.environ.get(LOCAL_AUTHORISED_ENV, "") or "").strip())
+
+
+def classify(host: Any, port: Optional[int] = None,
+             entries: Sequence[str] = (), allowlist: Sequence[str] = (),
+             authorised: Optional[Any] = None) -> str:
+    """Which exit this destination is, in the order the three are consulted."""
     name = normalise(host)
+    if not name:
+        return NOT_ALLOWED
+    if _in_scope(name, port, _entries(entries)):
+        return PROGRAM_TARGET
+    if _matches_allowlist(name, allowlist):
+        return DISCOVERY_SOURCE
+    if _is_localhost(name) and local_authorised(authorised):
+        return LOCALHOST_AUTHORISED
+    return NOT_ALLOWED
+
+
+def check(host: Any, port: Optional[int], entries: Sequence[str],
+          allowlist: Sequence[str], claimed_host: Optional[str] = None,
+          authorised: Optional[Any] = None) -> None:
+    """Raise OutOfScope unless this connection is one the run may make."""
+    name = normalise(host)
+    if not entries:
+        # No scope is not one refusal but three exits: a discovery source passes
+        # and carries no program header, localhost passes only with an explicit
+        # authorisation, and everything else - which includes every program
+        # asset, and any name that is also a program asset - is refused.
+        kind = classify(name, port, entries, allowlist, authorised)
+        if kind == DISCOVERY_SOURCE:
+            return
+        if kind == LOCALHOST_AUTHORISED:
+            return
+        # Everything left is a program's asset by default, and a program asset
+        # with no scope is the case the guard exists for.
+        raise OutOfScope(
+            "%r is a program target and this run has no scope, so no connection was "
+            "made: an absent scope is not an authorisation" % name
+        )
     if not name:
         raise OutOfScope("a connection with no host cannot be in scope")
     in_scope = _in_scope(name, port, entries)

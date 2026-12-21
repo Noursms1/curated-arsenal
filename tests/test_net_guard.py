@@ -358,6 +358,45 @@ def test_a_scope_cannot_be_widened_past_what_the_process_was_installed_with():
         inside.server_close()
 
 
+def test_a_run_with_no_scope_has_three_exits_and_not_a_blanket_refusal():
+    """No scope refuses a program asset, passes a discovery source, and passes
+    localhost only when the run says it was authorised for it."""
+    entries = []
+    allowlist = ["crt.sh", ".crt.sh"]
+
+    # 1. a program target: refused, and the message says why.
+    with pytest.raises(net_guard.OutOfScope) as refusal:
+        net_guard.check("grab.com", 443, entries, allowlist, authorised=False)
+    assert "no scope" in str(refusal.value)
+
+    # 2. a named discovery source: passes.
+    assert net_guard.check("crt.sh", 443, entries, allowlist, authorised=False) is None
+    assert net_guard.check("logs.crt.sh", 443, entries, allowlist, authorised=False) is None
+
+    # 3. localhost: refused without the authorisation, passed with it.
+    with pytest.raises(net_guard.OutOfScope):
+        net_guard.check("127.0.0.1", 8000, entries, allowlist, authorised=False)
+    assert net_guard.check("127.0.0.1", 8000, entries, allowlist, authorised=True) is None
+    assert net_guard.check("localhost", 8000, entries, allowlist, authorised=True) is None
+
+
+def test_a_name_in_both_lists_resolves_as_the_program_asset():
+    """The stricter reading wins: appearing in two lists is not a licence."""
+    entries = []
+    allowlist = ["crt.sh"]
+    assert net_guard.classify("crt.sh", 443, entries, allowlist, authorised=True) == (
+        net_guard.DISCOVERY_SOURCE)
+    # With a scope that names it, the same host is a program asset, and a run
+    # with no scope at all refuses it rather than reaching for the allowlist.
+    assert net_guard.classify("crt.sh", 443, ["crt.sh"], allowlist, authorised=True) == (
+        net_guard.PROGRAM_TARGET)
+    # A program asset with no scope is refused even with the localhost
+    # authorisation set: the authorisation is for localhost, not for a program.
+    with pytest.raises(net_guard.OutOfScope) as refusal:
+        net_guard.check("grab.com", 443, [], ["crt.sh"], authorised=True)
+    assert "program target" in str(refusal.value)
+
+
 def test_the_allowlist_permits_a_source_service_and_nothing_under_a_bare_name():
     entries = ["in-scope.test"]
     allowlist = ["crt.sh", ".crt.sh"]
