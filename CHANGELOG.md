@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### Every run is recorded with a verdict, and a run that examined nothing cannot be billed
-`VERDICT_COMMIT` - `engine/verdict.py`, `engine/audit.py`, `app.py`,
+`0caa6ed` - `engine/verdict.py`, `engine/audit.py`, `app.py`,
 `static/js/arsenal-client.js`, `templates/index.html`, `templates/tool_detail.html`,
 `static/css/style.css`, `docs/VERDICTS.md`, `tests/test_verdict.py`,
 `tests/fixtures/verdict_control/`.
