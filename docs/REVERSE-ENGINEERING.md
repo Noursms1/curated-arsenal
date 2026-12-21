@@ -120,6 +120,13 @@ transport off. Then the proving step the layer requires: a constructed binary wh
 function is recovered by REA and compared against `elf_surface`'s own symbol and
 string map, with any disagreement recorded rather than resolved in REA's favour.
 
+The owner's decision is that REA stays for disassembly and reassembly as suits the
+files, which is narrower than adopting it and wider than refusing it. The contract a
+wrapper has to meet, condition by condition, is in [REA-ADMISSION.md](REA-ADMISSION.md),
+and `tests/test_rea_admission.py` holds the parts that can be checked while nothing
+is installed - starting with the fact that nothing in this repository reaches REA at
+all today.
+
 That is a decision with a cost, not a refusal of the tool. Nothing here is adopted
 and nothing is vendored; its integration point in `ptc-webapp/data/re_environment/`
 is an empty directory today.
