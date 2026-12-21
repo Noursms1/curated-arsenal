@@ -53,6 +53,18 @@ if _headers:
     except Exception:  # never break a tool because a header could not be added
         pass
 
+# The scope guard is installed from the same bootstrap, so a child cannot have
+# the headers without the limit that says where they may go.
+_scope = os.environ.get("%(scope_env)s", "").strip()
+if _scope:
+    try:
+        import net_guard
+
+        net_guard.install()
+    except Exception:  # a guard that cannot install must not read as permission
+        import sys as _sys
+        _sys.stderr.write("arsenal: the scope guard did not install")
+
 _handle = os.environ.get("%(handle_env)s", "").strip()
 if _handle:
     try:
@@ -61,7 +73,8 @@ if _handle:
         hackerone_header.install(_handle)
     except Exception:  # never break a tool because a header could not be added
         pass
-''' % {"headers_env": HEADERS_ENV, "handle_env": "ARSENAL_HACKERONE_HANDLE"}
+''' % {"headers_env": HEADERS_ENV, "handle_env": "ARSENAL_HACKERONE_HANDLE",
+       "scope_env": "ARSENAL_SCOPE_HOSTS"}
 
 # Headers a caller may not set through this path. A Host or Content-Length that
 # does not match the request body breaks the request rather than identifying it,
