@@ -80,6 +80,8 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 05:30 21 Dec | kit.snapchat.com, snappublisher.snapchat.com, spectacles.com | open redirect | **cannot_determine** on all three - no redirect-style parameter to ask | the manufactured `?next=` angle is the next thing to try on this program |
 | 05:30 21 Dec | spectacles.com, snappublisher.snapchat.com | stored input | clean on both | snapchat now has reflected, injection and stored input answered on four hosts |
 
+| 05:30 21 Dec | socialclub.rockstargames.com, circolocorecords.com, rockstarnorth.com | reflected input, injection on a manufactured `?q=` | clean on all six | rockstargames is fourth in the ordering; `support.rockstargames.com` read-times-out from here and is cannot_determine |
+
 ## Other targets visited
 
 | when | target | outcome |
