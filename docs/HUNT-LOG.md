@@ -103,6 +103,8 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 04:16 21 Dec | kit.snapchat.com | injection on a manufactured `?q=` | **clean after correction, see below** | the boolean branch's verdict was wrong; the manual four-probe check is the evidence |
 | 04:16 21 Dec | snappublisher.snapchat.com | injection on a manufactured `?q=` | clean | snapchat's question set is answered on five of its hosts |
 
+| 04:52 21 Dec | the SQL-injection boolean branch | instrumented, not patched | the branch **is** the code that fires: a probe printed at branch entry for both payloads, and the decision values are `moved=0.159, separated=0.159, floor=0.020`, so `differs` is true. Both payloads move the page by the same amount they differ from each other, which is the payload text, not a condition. The page bytes are identical to a plain GET (27537 bytes, same sha256), so the difference the tool measures is produced inside its own normalisation or transport, not by the site | the next probe is `_normalise`/`_difference` with the body lengths printed: that is where the phantom 0.159 comes from |
+
 ## Cycle numbers
 
 One line per cycle, as asked: questions closed, and capabilities that now have more than one
