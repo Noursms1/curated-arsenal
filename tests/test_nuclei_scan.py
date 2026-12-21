@@ -349,7 +349,7 @@ def test_the_gate_refuses_it_on_a_program_that_forbids_automated_tools(client, a
     assert "posture shown is the last one read" not in detail["message"]
 
 
-def test_the_same_tool_is_not_refused_on_a_program_that_permits_it(client, auth,
+def test_the_same_tool_is_not_refused_on_a_program_that_permits_it(profile, client, auth,
                                                                   monkeypatch):
     """A gate that refuses everything would pass the test above and be useless."""
     from app import runner as app_runner

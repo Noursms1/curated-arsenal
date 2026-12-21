@@ -164,7 +164,7 @@ def test_the_two_programs_do_not_get_the_same_list(two_programs):
 # --------------------------------------------------------------------------
 # The run gate, not only the panel
 # --------------------------------------------------------------------------
-def test_the_run_gate_lets_the_passive_tool_through_and_still_refuses_the_scanner(
+def test_the_run_gate_lets_the_passive_tool_through_and_still_refuses_the_scanner(profile, 
         client, auth, monkeypatch):
     """The panel and the run must agree, or the panel is offering what the run refuses."""
     from app import runner as app_runner

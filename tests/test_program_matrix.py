@@ -107,7 +107,7 @@ def test_an_automation_verdict_is_one_of_three_and_never_a_default():
     assert unstated["value"] == "unstated"
 
 
-def test_a_prohibition_about_something_else_goes_to_manual():
+def test_a_prohibition_about_something_else_goes_to_manual(profile, ):
     """grab's M&A note forbids nothing about automation; it is not a ban on runs."""
     verdict = pm.automation_verdict(
         "**Note :** For Mergers and Acquisitions (M&A) until explicitly listed in the "

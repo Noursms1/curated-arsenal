@@ -372,7 +372,7 @@ def test_an_attested_run_says_so_in_its_record():
 
 
 # ------------------------------------------------------- single tool runs
-def test_a_single_tool_run_is_kept_for_its_target(client, auth, monkeypatch):
+def test_a_single_tool_run_is_kept_for_its_target(profile, client, auth, monkeypatch):
     from app import runner
     from conftest import PROGRAM, SCOPE_HOST
 
