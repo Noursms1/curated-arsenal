@@ -72,10 +72,14 @@ prerequisite below, in the order given there.
 - There is no egress control. Network observation from inside a guest is
   supplementary only, because raw sockets, QUIC, and DNS over HTTPS route
   around an in-guest proxy while its log still looks complete.
-- The `raw_preserved` verification compares the raw file hash to itself, so it
-  is always true. Until it compares against a hash recorded independently
-  before redaction, the field must not be trusted, exported, or read as a
-  passed check in any evidence bundle.
+- The `raw_preserved` verification compared the raw file hash to itself, so it
+  was always true. It has been removed rather than repaired: `redact_file` is
+  given two paths and nothing else, so the only hash available is taken inside
+  the function at verification time, and a comparison written there is the file
+  against itself. The record carries that hash as `sha256_at_verification`,
+  named for when it was taken. The claim can only be re-established by a hash
+  recorded at capture or at intake, outside the redaction's reach. Removal is
+  the honest outcome when no such hash exists, not the ideal one.
 
 ## Decision
 
@@ -153,6 +157,9 @@ Nothing executes until the artefact is bound to the run and to the program.
 - The artefact installed or opened in the environment is verified against the
   intake hash. A mismatch aborts the run and is recorded as a failure, not
   retried silently with a different artefact.
+- The artefact hash recorded at intake is the identifier the analysis must
+  name, so an analysis of a different build cannot be attached to a run and
+  appear bound to it.
 
 Intake itself is a prerequisite workstream: quarantined storage, size and
 type limits, hashing on receipt by the control plane, encrypted restricted
@@ -251,13 +258,20 @@ be reported, labelled `environment_detected`, with physical-device
 reproduction required where the program policy demands it. `cannot_determine`
 remains a verdict, not a gap, and is never folded into a clean count.
 
+`run_died` is a state of its own: the run started and the provider died before
+a verdict was reached. It is not `cannot_determine`, which is a verdict about
+the target; `run_died` is a statement about the infrastructure, not about the
+target, and no bundle is produced from it.
+
 ### Evidence bundle, raw vault, and redacted export
 
-A run returns the same JSON envelope shape as every other run, with `scan_id`,
-timestamps, provider and backend identity and version, and the canonical
-severity enum. The report keeps the established shape: a title, a severity,
-what was checked, the evidence, capped excerpts, `diagnostics` for checks that
-did not run, and `not_checked` for a run that could not happen.
+A run returns the same JSON envelope shape as every other run, with
+`bundle_version`, `scan_id`, timestamps, provider and backend identity and
+version, and the canonical severity enum. `bundle_version` is required, not
+optional: a signed bundle that does not say which format it is cannot be
+verified a year later. The report keeps the established shape: a title, a
+severity, what was checked, the evidence, capped excerpts, `diagnostics` for
+checks that did not run, and `not_checked` for a run that could not happen.
 
 The repository rule wins the conflict with unedited originals in the bundle:
 raw material does not leave its restricted store, and only the redacted
@@ -288,6 +302,30 @@ reasons, host-side observation counts or an explicit `not_checked` or
 network excerpts with the request and response pair where the claim is about
 network behaviour, verdicts including `environment_detected`, and the signed
 teardown confirmation.
+
+Every count in the bundle names its population, its window, and whether it is
+complete or sampled. A count of egress decisions is a count of decisions over
+one window, not of destinations; a count of checks run is a count over a named
+set of checks; a count of files covered is a count out of a named population
+of files. A count without a named population is invalid, not approximate.
+
+#### Analysis results
+
+The bundle has a place for static analysis, and Arsenal does not fill it.
+Arsenal holds no analysis logic; the analysis companion produces this section,
+and the bundle records it as that companion's result.
+
+Each analysis result carries the hash of the artefact that was analysed, the
+engine name and version, the method used, the claim each finding carries, and
+the coverage counters: files parsed, files not parsed, files truncated, and
+files not attempted. The last three are counted apart, because a parse that
+stopped at a size limit, a file that could not be parsed, and a file that was
+never opened are three different absences.
+
+The section states, in the bundle itself, that the analysis companion produced
+it and not Arsenal. An analysis whose artefact hash differs from the run's
+makes the bundle invalid rather than merely suspicious: it is an analysis of
+another build, and nothing in it can be traced to what executed.
 
 Session tokens, passwords, cookies, and private keys never appear in a run
 record, a finding, a report, the history, or an export. A test account is
@@ -375,10 +413,12 @@ environment is built, because they determine the bundle format.
 
 Prerequisites, in order:
 
-- Fix `raw_preserved` to compare against a hash recorded independently before
-  redaction, with a regression test proving that mutating the raw file makes
-  the field false. Until then the field is removed or reported as
-  `cannot_determine`, never true by construction.
+- `raw_preserved` is removed, with the hash it used to compute carried as
+  `sha256_at_verification` and named for when it was taken, and with regression
+  tests proving that a raw file changed during redaction and a raw file deleted
+  afterwards are never reported as preserved. The field returns only with a
+  hash recorded at capture or at intake, outside the redaction's reach, and a
+  test proving that mutating the raw file makes it false.
 - Artefact intake and artefact-to-run binding, with a test proving that a
   package or signing certificate mismatch is refused before provisioning.
 - Durable run record carrying `argv` or executed steps, measured duration or
