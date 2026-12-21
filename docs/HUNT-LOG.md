@@ -82,6 +82,8 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 05:30 21 Dec | socialclub.rockstargames.com, circolocorecords.com, rockstarnorth.com | reflected input, injection on a manufactured `?q=` | clean on all six | rockstargames is fourth in the ordering; `support.rockstargames.com` read-times-out from here and is cannot_determine |
 
+| 06:03 21 Dec | www.mi.com, www.xiaomi.com, www.miui.com | reflected input, injection on a manufactured `?q=` | clean on all six | xiaomi is fifth in the ordering and had no host touched before this. Its policy asks for manual reproduction of anything an automated tool reports, which the loop already enforces: a tool verdict is a lead, never a verdict |
+
 ## Other targets visited
 
 | when | target | outcome |

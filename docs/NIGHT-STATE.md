@@ -22,7 +22,7 @@ tool's own positive control still fires.
 
 ## What was asked, and what answered
 
-Counted from `cases/*.json` at 05:32 EET: **31 case files, 71 questions answered - 52 clean,
+Counted from `cases/*.json` at 06:05 EET: **34 case files, 77 questions answered - 58 clean,
 19 cannot_determine, 0 vulnerable standing.**
 
 | program | clean | cannot_determine | note |
@@ -34,6 +34,7 @@ Counted from `cases/*.json` at 05:32 EET: **31 case files, 71 questions answered
 | rockstargames | 6 | 0 | three hosts, reflected and injection clean |
 | discourse | 3 | 0 | earlier in the night |
 | wolt | 3 | 2 | earlier in the night, before the loop was fixed |
+| xiaomi | 6 | 0 | three hosts, reflected and injection clean; its policy asks for manual reproduction of anything a tool reports, which the loop already enforces |
 
 The questions asked on each host are reflected input, stored input, injection and open
 redirect, plus the manufactured-parameter angles where the bare host carries no parameter.
@@ -68,4 +69,4 @@ parameter says nothing about a parameter the application reads.
 
 In `docs/HUNT-LOG.md`, with the three terms in each row. Top of the money table after this
 night's work: epicgames, airbnb, snapchat, rockstargames, xiaomi - four of the first five now
-have coverage on their reachable hosts. `xiaomi` has 43 assets and no host touched yet.
+have coverage on their reachable hosts. `xiaomi` has 43 assets and now has three hosts answered (six questions, all clean); the rest of its scope is the next pass.

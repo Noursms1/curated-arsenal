@@ -1,0 +1,51 @@
+{
+ "program": "xiaomi",
+ "questions": {
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-21T04:03:22Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 16,
+     "surface": "manufactured",
+     "target": "https://www.mi.com/?q=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [],
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-21T04:03:14Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 30,
+     "surface": "application",
+     "target": "https://www.mi.com/",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  }
+ },
+ "target": "https://www.mi.com/",
+ "version": 1
+}
