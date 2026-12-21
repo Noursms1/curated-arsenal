@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A durable run record now says what ran, for how long, and never the secret
+`9920f4c`, `961d336`, `4c3a990` - `engine/redact.py`, `engine/history.py`, `engine/runner.py`, `app.py`, `tests/test_run_record.py`. The record used to keep a stub per tool - id, version, status - so the arguments that decide whether a run stayed in scope and the duration the runner had already measured both stopped at the route, and every record said a run took no time. It now carries the validated argv, the measured duration, the exit code, the timeout flag, and the wall-clock start and finish the runner takes. A duration that could not be measured is null with a reason and never zero, because zero is a measurement.
+
+argv is redacted before it is kept, by shape rather than by word: a flag keeps its name and loses its value, a URL keeps its scheme, host and path and loses its userinfo and its credential-named query parameters, and a JWT, a bearer value, a known key prefix or a long bare token is replaced wherever it appears. An argument whose structure cannot be rewritten without guessing - a JSON object carrying a secret-named key - is refused, and the record says it could not be redacted rather than storing it raw.
+
+Job identity is the run id unless provisioning gave one, and the manifest hash is kept beside it. The environment and artefact blocks are present on every record with null fields and a reason when the run had neither, so a reader can tell "not applicable" from "we forgot"; an environment run carries the image digest, backend and provider version, and an artefact-bound run carries the artefact hash and its authenticity level. The tests are each a refusal or an absence: a measured duration is recorded and is never zero, an unmeasured one is null with a reason, argv keeps its scope-relevant arguments and loses its secrets, an unredactable argument is not stored, and a run with no environment leaves those fields null with a reason.
+
+
 ### grab: the bundle's own API contract, read and then tested, and the route is dead
 `PENDING` - `scripts/serve_scan.py`, `cases/grab-serve-scan.json`. The depth track's first real hypothesis came from code rather than from a wordlist: grab.careers' bundle calls `/umbraco/jobboard/...` with a client-supplied header `x-ph: internal` and a query string built from the element's data attributes. The scanner can now probe paths with a control first, so the endpoints were tested with the method, header and parameter the code itself uses - and they answer 404 with an empty body, identical to the control path, which is a real absence on a host that is not a catch-all. Recorded as a stale reference rather than a lead, with the contract kept because a client-supplied header that gates a route is worth knowing about even when this one is dead.
 
