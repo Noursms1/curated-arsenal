@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A program's policy is read before the first request, by a tool that cannot reach the network
+`1411356` - `data/scripts/scope_read.py`, `scripts/scope_read.py`, `data/reviews/scope_read.md`, `data/tools.json`, `data/tool_tests.json`, `data/tool_verification.json`, `config/program_rules.json`, `tests/test_scope_read.py`, `tests/test_registered_hunt_tools.py`, `tests/test_wiring_audit.py`, `docs/WIRING-AUDIT.md`, `docs/TOOL-MATRIX.md`, `scripts/apply_registry.py`.
+
+A hunt went out with the wrong header: the program's policy asked for
+`X-Bug-Bounty: HackerOne-<username>` on every request, nothing had read the policy,
+and nothing knew. `scope_read` is the reading step, placed where it cannot be
+skipped - it takes the policy as an input and refuses to run without one. It reads
+saved scope pages and saved policy text and writes what the scope call returned,
+which asset identifiers are malformed, and the sentences that govern traffic: the
+identification header, the phrase a test account's username must carry, whether
+automated scanner output is excluded, and a rate stated or not stated with the terms
+that establish it. Zero network requests, so it cannot fetch what it was not given.
+Its classification comes from the config file rather than from its name, which is
+what the gate reads. Every rule is tested both ways: a policy that states a rate must
+come back stated, or a "not stated" answer would be a pattern that never fired.
 ### The scope tail closed, and a program's traffic rules read before the first request
 `81df471` - `cases/epicgames-recon.json`, `cases/raw/epicgames-policy.txt`, `cases/raw/epicgames-structured-scopes-page1.json`, `cases/raw/epicgames-structured-scopes-page2.json`, `docs/HUNTING.md`.
 
