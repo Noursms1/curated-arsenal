@@ -3062,6 +3062,53 @@ def api_history_export(run_id: str):
     return response
 
 
+_STARTUP = {"reconciled": False, "result": None}
+
+
+def reconcile_orphaned_runs(*, force: bool = False) -> Dict[str, Any]:
+    """Close runs whose process is gone, once, before the first request is served.
+
+    A run is written as `running` when it starts, so a process that dies leaves
+    the record open. This closes those runs as `run_died` - a statement about our
+    infrastructure, not a verdict about the target - and it runs once, because a
+    second pass has nothing to find. It is idempotent by that construction: a run
+    already closed is not `running` any more, so two processes starting together
+    both write the same terminal state rather than two different ones.
+
+    It never fails the startup. A fresh deployment has no runs, and an unreadable
+    store should leave the app serving with the problem visible rather than
+    refusing to start.
+    """
+    if _STARTUP["reconciled"] and not force:
+        return _STARTUP["result"]
+    outcome: Dict[str, Any] = {"closed": 0, "run_ids": [], "error": None}
+    try:
+        closed = history_book().reconcile(now=_now_iso(), stale_seconds=0)
+        outcome["closed"] = len(closed)
+        outcome["run_ids"] = [row.get("run_id") for row in closed]
+    except Exception as exc:  # noqa: BLE001 - startup must survive an unreadable store
+        outcome["error"] = str(exc)
+        try:
+            app.logger.warning("run reconciliation could not run: %s", exc)
+        except Exception:  # noqa: BLE001 - logging must not be the thing that fails
+            pass
+    _STARTUP.update(reconciled=True, result=outcome)
+    return outcome
+
+
+@app.before_request
+def _reconcile_before_the_first_request():
+    """The startup hook: reconciliation runs before any view does, exactly once.
+
+    Flask has no first-request hook in this version, and reconciling at import
+    time would run against whichever store happened to be configured then rather
+    than the one the app is about to use. This runs before the first request is
+    served and never again, and the guard is what makes it once.
+    """
+    if not _STARTUP["reconciled"]:
+        reconcile_orphaned_runs()
+
+
 @app.after_request
 def _decorate_workflow_response(response):
     """Give the workflow's result the same summary and two output blocks.
