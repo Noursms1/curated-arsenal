@@ -48,5 +48,22 @@
   "the_question_status": "does the record panel read deviceId or userId? Unanswered, with a named reason. The string-level difference recorded earlier (deviceId twice, no device.id binding) stands as a string fact and nothing more",
   "next_step": "recover the runtime template source: the app is Angular and its templates are either in a chunk not read yet or compiled in the browser, which means reading the page's own compiled template rather than the shipped bundle",
   "evidence": "cases/kartaview-binding-map.json holds the tool's full output for the bundle, including the marker list and the literal-only finding"
+ },
+ "closed": {
+  "closed_at": "2026-12-21T15:20 EET",
+  "closed_by": "the owner, through the main agent, on cost",
+  "what_was_found": [
+   "api.kartaview.org serves photo and sequence records unauthenticated, which is the product working: KartaView is public street imagery",
+   "the older API version answers 401 to the same kind of read while the current one answers 200, so an auth boundary exists and is enforced on one surface and not the other",
+   "the sequence object carries numeric deviceId and userId fields alongside deviceName and address",
+   "the public record route renders nothing: it calls api.kartaview.org/details, which answers 404 with an empty body - a dead endpoint in the deployed front end"
+  ],
+  "what_was_ruled_out": [
+   "no unguarded data surface beyond the public product itself: the records are the imagery the platform publishes",
+   "no field was shown to be withheld by the product and returned by the API. That comparison could not be completed, so nothing is claimed either way"
+  ],
+  "what_remains_unanswered": "whether the numeric deviceId and userId on a public sequence object are intended to be there. The string evidence is that the shipped bundle mentions deviceId twice and never binds device.id; the binding tool could not recover the panel's template bindings from that bundle, so the panel's real field set is unknown",
+  "why_it_is_dropped": "cost, not absence of evidence. Settling it needs a browser that can click a canvas map, then a runtime template, and probably a further step; the best case is a privacy note on a public imagery API. Two of the three tools this question produced generalise and are kept - the surface mapper and the binding extractor. A fourth tool that exists only to chase this question would be a workaround wearing a tool's clothes",
+  "what_would_reopen_it": "evidence that the identifiers are used for anything beyond attributing public imagery - a report from the program, a displayed identifier that resolves to a person, or a second API surface that joins them to account data"
  }
 }
