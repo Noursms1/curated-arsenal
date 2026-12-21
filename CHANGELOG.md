@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A known deviation: the red-build fix and the invariants feature landed in one commit
+`f81cc1a` - one commit, two things.
+
+This is recorded because it cannot be undone and because someone bisecting later needs the
+boundary. `f81cc1a` carries both the fix for the red build (the `scope_read` count and its
+missing recon-source mapping) and the first version of the invariants registry, the
+generated document and the gate. It was not split because it was pushed before the rule
+against bundling a fix with a feature was stated, and unbundling it now would need a
+force-push, which the standing rule forbids. The commit is the boundary: a bisect that
+lands on it is looking at two changes, not one.
 ### The invariants get a state machine, breaking controls, and a generated document
 `0df2cb0` - `data/invariants.json`, `docs/INVARIANTS.md`, `scripts/invariants_doc.py`, `engine/invariant_checks.py`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_scope_read.py`, `scripts/presubmit.py`, `docs/VERIFICATION.md`.
 

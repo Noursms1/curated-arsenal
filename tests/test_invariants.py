@@ -182,3 +182,24 @@ def test_a_row_that_may_have_sent_a_request_cannot_claim_not_applicable():
         raise AssertionError("the record has no sent row to tamper with")
 
     assert invariant_checks.header_claim_violations(_tampered(tamper))
+
+def test_the_states_partition_the_entries_exactly():
+    """Every entry is in exactly one state, and the states sum to the total.
+
+    An entry that fits none of them is a missing slot in the definition, not a rounding
+    difference.
+    """
+    by_state = collections.Counter(entry["state"] for entry in ENTRIES)
+    assert set(by_state) <= STATES, "an entry is in a state the definition does not name: %s" % (
+        set(by_state) - STATES)
+    assert sum(by_state.values()) == len(ENTRIES)
+    for entry in ENTRIES:
+        assert entry["state"] in STATES
+
+
+def test_every_recorded_change_names_a_reason_the_registry_defines():
+    """Two reasons, kept apart: the bar moved, or the evidence was narrower than the claim."""
+    known = set(REGISTRY.get("reasons") or {})
+    assert known, "the registry does not define its reasons"
+    for row in REGISTRY.get("downgrades") or []:
+        assert row["reason"] in known, "a recorded change uses an undefined reason: %r" % row["reason"]

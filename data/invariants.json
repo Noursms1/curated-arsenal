@@ -21,6 +21,17 @@
     "no-header-claim-without-a-request"
    ],
    "note": "these three were locked under the earlier definition, which required a test that exists, is not skipped and passes alone. The tightened definition also requires a breaking control, a single generated source, and a green CI. All three now carry a breaking control, and the green CI is not yet in hand, so they are proven rather than locked. Nothing about the behaviour regressed; only the bar moved."
+  },
+  {
+   "date": "2026-12-21",
+   "reason": "the evidence was narrower than the claim",
+   "decided_by": "owner",
+   "from": "proven",
+   "to": "pending",
+   "entries": [
+    "header-stays-in-scope"
+   ],
+   "note": "the urllib3 hole was found after the row was written: the patch covered http.client, and urllib3 defines its own connect(), so every requests-based path walked past it. The re-proof is a library matrix with two faces per library"
   }
  ],
  "entries": [
@@ -121,31 +132,38 @@
     "lands_with": "origin/headers-on-every-request at bdf4784"
    },
    "breaking_control": {
-    "test": "tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached",
-    "why": "planned: a handle carrying a newline must be refused, where the control is a normal handle that is accepted"
+    "test": "tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests",
+    "why": "a normal handle is accepted and arrives, where the newline case is refused; the earlier link pointed at the scope test, which is a mislink rather than a downgrade"
    },
    "branch_or_commit": "origin/headers-on-every-request at bdf4784",
    "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
    "proven_at": "2026-12-21",
-   "why_it_matters": "A header value built from unvalidated input can add headers of its own."
+   "why_it_matters": "A header value built from unvalidated input can add headers of its own.",
+   "reference_note": "mislinked to the scope test when first written; corrected, not downgraded"
   },
   {
    "id": "header-stays-in-scope",
    "statement": "The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.",
    "scope": "every request the guard permits, and the discovery sources, which carry no program header at all.",
-   "state": "proven",
+   "state": "pending",
    "proof": {
-    "test": "tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached",
-    "lands_with": "origin/headers-on-every-request at bdf4784"
+    "test": ""
    },
    "breaking_control": {
-    "test": "tests/test_net_guard.py::test_the_out_of_scope_server_does_record_a_request_when_one_is_sent",
-    "why": "planned: an out-of-scope host must be refused or reached with no header, where the control is the in-scope host that carries it"
+    "test": "",
+    "why": "planned as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check"
    },
    "branch_or_commit": "origin/headers-on-every-request at bdf4784",
-   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "blocker": "the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim",
    "proven_at": "2026-12-21",
-   "why_it_matters": "A redirect or a source service that receives the header is a request the program never offered."
+   "why_it_matters": "A redirect or a source service that receives the header is a request the program never offered.",
+   "requirements": [
+    "host matching tested with its ugly cases: letter case, trailing dot, punycode, an unexpected port, and the qms exception beating the wildcard",
+    "a name in scope that resolves to a private address or loopback is refused: scope over a name is not authorization to reach an internal network",
+    "install once and it never widens: re-installing wider in the same process is refused, narrowing only",
+    "the scope context is isolated between concurrent runs in one process, tested with two runs against different hosts rather than assumed",
+    "refusal on a missing scope distinguishes the exit categories: program target refused, named discovery source passes without the header, localhost passes with explicit authorization"
+   ]
   },
   {
    "id": "secret-recorded-not-digested",
@@ -164,6 +182,51 @@
    "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
    "proven_at": "2026-12-21",
    "why_it_matters": "A digest of a secret is a verifier: anyone holding the record can test a guess against it."
+  },
+  {
+   "id": "hackerone-submit-allowlisted",
+   "statement": "The submission client reaches only its named hosts, carries its token nowhere else, refuses a redirect that leaves them, and never carries a program header.",
+   "scope": "the hackerone_submit tool and anything that shares its credential.",
+   "state": "pending",
+   "proof": {
+    "test": ""
+   },
+   "breaking_control": {
+    "test": "",
+    "why": "planned: a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds"
+   },
+   "branch_or_commit": "",
+   "blocker": "not written yet",
+   "proven_at": "",
+   "requirements": [
+    "the allowlist names specific hosts by literal",
+    "https and port 443 only",
+    "the token travels nowhere else",
+    "a redirect from it to outside is refused",
+    "the program header never goes with it"
+   ],
+   "why_it_matters": "It holds the account credential; a redirect or a shared client is how that credential leaves."
+  },
+  {
+   "id": "scope-read-is-local",
+   "statement": "The scope reader produces its artefact with every socket refused, and an actual connection attempt under the same lock fails.",
+   "scope": "scripts/scope_read.py.",
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_scope_read.py::test_it_works_with_the_network_blocked"
+   },
+   "breaking_control": {
+    "test": "tests/test_scope_read.py::test_a_connection_attempt_under_the_same_lock_fails",
+    "why": "reading a page with sockets refused does not prove the refusal works; a connection attempt under the same lock must fail"
+   },
+   "branch_or_commit": "",
+   "blocker": "green CI on the head that carries it",
+   "proven_at": "2026-12-21",
+   "why_it_matters": "Its classification as a local reader rests on this, not on its name."
   }
- ]
+ ],
+ "reasons": {
+  "tightening the definition": "the statement was right and the bar moved; nothing about the behaviour changed",
+  "the evidence was narrower than the claim": "the statement may still be right, but the evidence behind it covered less than the claim did, so it cannot stand as proven until it is re-proved"
+ }
 }

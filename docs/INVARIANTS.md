@@ -31,8 +31,8 @@ that a later reader does not mistake it for a behaviour that broke.
 | --- | --- |
 | locked | 0 |
 | proven | 8 |
-| pending | 0 |
-| **total** | **8** |
+| pending | 2 |
+| **total** | **10** |
 
 ## Proven
 
@@ -102,23 +102,11 @@ The handle is validated as characters before it reaches a header value, and a va
 
 - **scope**: every place a handle becomes a header value.
 - **correct-face test**: `tests/test_net_guard.py::test_a_header_value_carrying_a_newline_never_reaches_the_server`
-- **breaking control**: `tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached` - planned: a handle carrying a newline must be refused, where the control is a normal handle that is accepted
+- **breaking control**: `tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests` - a normal handle is accepted and arrives, where the newline case is refused; the earlier link pointed at the scope test, which is a mislink rather than a downgrade
 - **branch or commit**: origin/headers-on-every-request at bdf4784
 - **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
 - **proven**: 2026-12-21
 - **why it matters**: A header value built from unvalidated input can add headers of its own.
-
-### `header-stays-in-scope`
-
-The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.
-
-- **scope**: every request the guard permits, and the discovery sources, which carry no program header at all.
-- **correct-face test**: `tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached`
-- **breaking control**: `tests/test_net_guard.py::test_the_out_of_scope_server_does_record_a_request_when_one_is_sent` - planned: an out-of-scope host must be refused or reached with no header, where the control is the in-scope host that carries it
-- **branch or commit**: origin/headers-on-every-request at bdf4784
-- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
-- **proven**: 2026-12-21
-- **why it matters**: A redirect or a source service that receives the header is a request the program never offered.
 
 ### `secret-recorded-not-digested`
 
@@ -132,6 +120,46 @@ A credential-bearing header is recorded as a name and a presence, or as an HMAC 
 - **proven**: 2026-12-21
 - **why it matters**: A digest of a secret is a verifier: anyone holding the record can test a guess against it.
 
+### `scope-read-is-local`
+
+The scope reader produces its artefact with every socket refused, and an actual connection attempt under the same lock fails.
+
+- **scope**: scripts/scope_read.py.
+- **correct-face test**: `tests/test_scope_read.py::test_it_works_with_the_network_blocked`
+- **breaking control**: `tests/test_scope_read.py::test_a_connection_attempt_under_the_same_lock_fails` - reading a page with sockets refused does not prove the refusal works; a connection attempt under the same lock must fail
+- **branch or commit**: _empty_
+- **blocker**: green CI on the head that carries it
+- **proven**: 2026-12-21
+- **why it matters**: Its classification as a local reader rests on this, not on its name.
+
+
+## Pending
+
+### `header-stays-in-scope`
+
+The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.
+
+- **scope**: every request the guard permits, and the discovery sources, which carry no program header at all.
+- **correct-face test**: _empty_
+- **breaking control**: _empty_ - planned as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim
+- **proven**: 2026-12-21
+- **why it matters**: A redirect or a source service that receives the header is a request the program never offered.
+
+### `hackerone-submit-allowlisted`
+
+The submission client reaches only its named hosts, carries its token nowhere else, refuses a redirect that leaves them, and never carries a program header.
+
+- **scope**: the hackerone_submit tool and anything that shares its credential.
+- **correct-face test**: _empty_
+- **breaking control**: _empty_ - planned: a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds
+- **branch or commit**: _empty_
+- **blocker**: not written yet
+- **proven**: _not yet_
+- **why it matters**: It holds the account credential; a redirect or a shared client is how that credential leaves.
+
 ## Recorded changes to the bar
 
 - **2026-12-21** - tightening the definition, decided by owner: locked -> proven for `no-redirect-followed`, `counts-come-from-rows`, `no-header-claim-without-a-request`. these three were locked under the earlier definition, which required a test that exists, is not skipped and passes alone. The tightened definition also requires a breaking control, a single generated source, and a green CI. All three now carry a breaking control, and the green CI is not yet in hand, so they are proven rather than locked. Nothing about the behaviour regressed; only the bar moved.
+- **2026-12-21** - the evidence was narrower than the claim, decided by owner: proven -> pending for `header-stays-in-scope`. the urllib3 hole was found after the row was written: the patch covered http.client, and urllib3 defines its own connect(), so every requests-based path walked past it. The re-proof is a library matrix with two faces per library

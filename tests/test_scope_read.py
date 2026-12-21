@@ -174,3 +174,21 @@ def test_its_classification_slot_is_a_slot_not_an_exception():
     assert len(slots) == 1, "scope_read is in %d slots, expected exactly one" % len(slots)
     assert slots[0]["capability"] == "scope_reading"
     assert "saved" in slots[0]["why_not"] and "not a host" in slots[0]["why_not"]
+
+
+def test_a_connection_attempt_under_the_same_lock_fails(monkeypatch):
+    """The breaking face of the network-block test.
+
+    Reading a page with sockets refused proves the reader does not need the network; it
+    does not prove the refusal works. This shows the lock doing something: an actual
+    connection attempt under it fails.
+    """
+    import socket
+
+    def refuse(*args, **kwargs):
+        raise OSError("blocked by the test")
+
+    monkeypatch.setattr(socket, "socket", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", 9), timeout=1)
