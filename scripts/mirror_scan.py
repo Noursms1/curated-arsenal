@@ -80,6 +80,7 @@ def probe(url, timeout=20, path="/"):
         body = exc.read() or b""
         status, headers = exc.code, exc.headers
     return {"url": url.rstrip("/") + path, "status": status, "bytes": len(body),
+            "body_head": body[:400].decode("utf-8", "replace"),
             "sha256": hashlib.sha256(body).hexdigest()[:16],
             "server": headers.get("server"), "content_type": headers.get("content-type"),
             "headers": {h: headers.get(h) for h in HEADERS_OF_INTEREST}}
@@ -108,6 +109,49 @@ def families(urls):
         host = urlsplit(u).netloc
         out.setdefault(registrable(host), []).append(u)
     return out
+
+
+def catch_alls(rows):
+    """A surface is a catch-all when its control row - a path that cannot exist - answers 200.
+
+    Derived from the rows, never kept as a list: a list goes stale the moment a surface changes, and
+    an earlier version of this file treated geofilters as a catch-all when its /robots.txt is a
+    45-byte text/plain file.
+    """
+    return sorted({r["url"].split("//")[1].split("/")[0]
+                   for r in rows if r.get("control") and r.get("status") == 200})
+
+
+def shell_rows(rows):
+    """Rows that are the catch-all shell rather than a file.
+
+    A surface can serve real files for real paths and still answer a missing path with its
+    application shell - geofilters does exactly that: a 45-byte text/plain robots.txt, and a 396KB
+    shell for anything else. So the test is per response, not per host.
+    """
+    control = {}
+    for row in rows:
+        if row.get("control") and "status" in row:
+            control[row["url"].split("//")[1].split("/")[0]] = row
+    shell = set()
+    for row in rows:
+        if row.get("control") or "status" not in row:
+            continue
+        host = row["url"].split("//")[1].split("/")[0]
+        c = control.get(host)
+        # Only a control that answered 200 identifies a shell. An empty or 404 control matches
+        # every other 404 on that host, and calling those "shells" is how the count went wrong.
+        if not c or c.get("status") != 200:
+            continue
+        if row.get("sha256") == c.get("sha256"):
+            shell.add(row["url"])
+        elif ((c.get("content_type") or "").startswith("text/html")
+              and (row.get("content_type") or "").startswith("text/html")
+              and c.get("bytes", 0) > 5000
+              and abs(row.get("bytes", 0) - c["bytes"]) <= 0.06 * c["bytes"]):
+            # Same type, same shape, large: a shell with a per-request nonce rather than a file.
+            shell.add(row["url"])
+    return shell
 
 
 def _save(path, state):
@@ -225,12 +269,11 @@ def main() -> int:
                 state["rows"].append({"url": url + args.control, "control": True,
                                       "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
             time.sleep(args.pause)
-        state["catch_all"] = sorted({r["url"].split("/")[2] for r in state["rows"]
-                                     if r.get("control") and r.get("status") == 200})
+        state["catch_all"] = catch_alls(state["rows"])
     ok = [r for r in state["rows"] if "status" in r and not r.get("control")]
     # A catch-all serves a per-request shell, so its hashes measure the nonce, not a difference.
-    catch = set(state.get("catch_all") or [])
-    stable = [r for r in ok if r["url"].split("//")[1].split("/")[0] not in catch]
+    shell = shell_rows(state["rows"])
+    stable = [r for r in ok if r["url"] not in shell]
     state["distinct_bodies"] = len({r["sha256"] for r in stable})
     state["distinct_bodies_note"] = ("computed over surfaces that are not catch-alls; %d row(s) "
                                      "excluded" % (len(ok) - len(stable)))

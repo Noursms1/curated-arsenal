@@ -9,7 +9,8 @@
    "bytes": 1677,
    "sha256": "26be4a472a426f2f",
    "server": null,
-   "content_type": "text/html; charset=utf-8"
+   "content_type": "text/html; charset=utf-8",
+   "shell": false
   },
   {
    "url": "https://twinmotion.unrealengine.com/",
@@ -17,7 +18,8 @@
    "bytes": 3151,
    "sha256": "5efe8832b9dc3ed2",
    "server": null,
-   "content_type": "text/html; charset=utf-8"
+   "content_type": "text/html; charset=utf-8",
+   "shell": false
   },
   {
    "url": "https://help.sketchfab.com/",
@@ -25,21 +27,27 @@
    "bytes": 115247,
    "sha256": "85aa659886294da3",
    "server": "cloudflare",
-   "content_type": "text/html; charset=utf-8"
+   "content_type": "text/html; charset=utf-8",
+   "shell": false
   },
   {
    "url": "https://forum.sketchfab.com",
-   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1009)>",
+   "shell": false
   },
   {
    "url": "https://fortnite.com",
-   "error": "HTTPError: HTTP Error 403: Forbidden"
+   "error": "HTTPError: HTTP Error 403: Forbidden",
+   "shell": false
   },
   {
    "url": "https://hmxservices.com",
-   "error": "HTTPError: HTTP Error 522: <none>"
+   "error": "HTTPError: HTTP Error 522: <none>",
+   "shell": false
   }
  ],
  "distinct_bodies": 3,
- "divergent": true
+ "divergent": true,
+ "catch_all": [],
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 0 row(s) excluded"
 }

@@ -86,3 +86,32 @@ def test_main_uses_plan_not_the_listing_order():
     source = open(os.path.join(ROOT, "scripts", "mirror_scan.py")).read()
     assert "picks = plan(fams, all_urls, args)" in source, (
         "main must call plan(); otherwise deleting the grouping leaves the tests green")
+
+
+def test_a_shell_is_decided_per_response_not_per_host():
+    """geofilters serves a real robots.txt and its shell at other paths; a host list cannot tell."""
+    import mirror_scan as m
+
+    rows = [
+        {"url": "https://h.example/ctl", "status": 200, "bytes": 396716, "sha256": "shell",
+         "content_type": "text/html", "control": True},
+        {"url": "https://h.example/robots.txt", "status": 200, "bytes": 45,
+         "sha256": "file", "content_type": "text/plain"},
+        {"url": "https://h.example/login", "status": 200, "bytes": 396700,
+         "sha256": "shell2", "content_type": "text/html"},
+    ]
+    shell = m.shell_rows(rows)
+    assert "https://h.example/login" in shell
+    assert "https://h.example/robots.txt" not in shell, "a real text file was called a shell"
+
+
+def test_an_empty_404_is_not_a_shell():
+    import mirror_scan as m
+
+    rows = [
+        {"url": "https://h.example/ctl", "status": 404, "bytes": 0, "sha256": "empty",
+         "content_type": None, "control": True},
+        {"url": "https://h.example/login", "status": 404, "bytes": 0, "sha256": "empty",
+         "content_type": None},
+    ]
+    assert m.shell_rows(rows) == set()

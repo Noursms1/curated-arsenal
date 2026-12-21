@@ -21,7 +21,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://next.airbnb.com/",
@@ -36,7 +37,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://api.airbnb.com/",
@@ -51,11 +53,13 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://support-api.airbnb.com",
-   "error": "URLError: <urlopen error [Errno -2] Name or service not known>"
+   "error": "URLError: <urlopen error [Errno -2] Name or service not known>",
+   "shell": false
   },
   {
    "url": "https://assets.airbnb.com/",
@@ -70,7 +74,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": "*",
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://m.airbnb.com/",
@@ -85,7 +90,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://one.airbnb.com/",
@@ -100,11 +106,13 @@
     "x-frame-options": "DENY",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://open.airbnb.com",
-   "error": "URLError: <urlopen error [Errno -2] Name or service not known>"
+   "error": "URLError: <urlopen error [Errno -2] Name or service not known>",
+   "shell": false
   },
   {
    "url": "https://callbacks.airbnb.com/",
@@ -119,7 +127,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://www.airbnb.com/robots.txt",
@@ -134,7 +143,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://www.airbnb.com/sitemap.xml",
@@ -149,7 +159,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://next.airbnb.com/robots.txt",
@@ -164,7 +175,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://next.airbnb.com/sitemap.xml",
@@ -179,7 +191,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://m.airbnb.com/robots.txt",
@@ -194,7 +207,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://m.airbnb.com/sitemap.xml",
@@ -209,7 +223,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://one.airbnb.com/robots.txt",
@@ -224,7 +239,8 @@
     "x-frame-options": "DENY",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://one.airbnb.com/sitemap.xml",
@@ -239,7 +255,8 @@
     "x-frame-options": "DENY",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://www.airbnb.com/arsenal-control-9f3a2b",
@@ -255,7 +272,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": null
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://next.airbnb.com/arsenal-control-9f3a2b",
@@ -271,7 +289,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": null
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://m.airbnb.com/arsenal-control-9f3a2b",
@@ -287,7 +306,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://one.airbnb.com/arsenal-control-9f3a2b",
@@ -303,7 +323,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "http://www.airbnb.com/",
@@ -318,7 +339,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "http://next.airbnb.com/",
@@ -333,7 +355,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "http://api.airbnb.com/",
@@ -348,7 +371,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "http://assets.airbnb.com/",
@@ -363,7 +387,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": "*",
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "http://m.airbnb.com/",
@@ -378,15 +403,21 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "http://callbacks.airbnb.com/",
    "scheme": "http",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "shell": false
   }
  ],
- "distinct_bodies": 19,
- "distinct_bodies_note": "computed over surfaces that are not catch-alls; 0 row(s) excluded",
- "divergent_in_family": true
+ "distinct_bodies": 9,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 14 row(s) excluded",
+ "divergent_in_family": true,
+ "catch_all": [
+  "m.airbnb.com",
+  "one.airbnb.com"
+ ]
 }

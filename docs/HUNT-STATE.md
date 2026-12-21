@@ -151,9 +151,13 @@ guard has been measured yet.** `www` and `next` answer a path that cannot exist 
 200s mean something. `m` and `one` answer it with the application shell, so nothing they return can
 be read as evidence about a path. That retires every earlier reading taken on those two.
 
-`distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all serves
-a per-request shell and its hashes measure the nonce rather than a difference between surfaces. The
-count says how many rows it excluded.
+`distinct_bodies` is computed over responses that are not the catch-all shell, decided per response
+from that surface's control row rather than from a list of hosts - a host can serve a real file at one
+path and its shell at another. The count records how many rows it excluded.
+
+One coverage note from the plain-HTTP probes: `http://m.airbnb.com/` redirects to
+`https://www.airbnb.com/`, not to `m`'s own HTTPS host, so a plain-HTTP request to `m` does not test
+`m`.
 
 ## Cycle 2 - 21 Dec 2026, 09:00 EET
 
@@ -169,10 +173,18 @@ paths on each: `/robots.txt`, `/login`, `/api/v1/`.
 
 ### The two divergences, and what each became
 
-**`snappublisher.snapchat.com/api/v1/` answers 500 while its siblings answer 404.** The body was read,
-not guessed: a generic upstream error page, `500 Request failed.` in 206 bytes, no stack, no framework
-banner, no version, no internal path. **Rejected at the impact step**: the status differs and the
-response discloses nothing.
+**`snappublisher.snapchat.com/api/v1/` answers 500 while its siblings answer 404 - a parked lead,
+not a rejection.** The first version of this page rejected it at the impact step and said the response
+disclosed nothing. That was wrong on its own artefact: the recorded CSP on that response names
+`sentry.sc-prod.net`, `snappublisher.sc-cdn.net`, `business.sc-corp.net` and `csp-central.appspot.com`.
+A CSP allowlist is public by design, so this is low-value disclosure - but it is disclosure, and the
+page said there was none. The rows point the same way: on this host the 404s are zero bytes and the
+500 is the only response that produces a body, so `/api/v1/` is a different code path rather than a
+missing one.
+
+**The written question it is parked with:** is the endpoint live, how does it answer authenticated or
+with a different method, and does its error path leak state. Until one of those is answered it is not
+a finding and it is not a rejection.
 
 **`app.snapchat.com` sends no HSTS and answers every path with the same 194-byte 404**, control path
 included. There is no document there to downgrade and no redirect to strip. **Rejected at the impact
@@ -180,7 +192,8 @@ step** on the same reasoning as the airbnb asset host.
 
 ### Next cycle policy
 
-**One decision.** On this family the only leads left die at the impact step - a generic 5xx and a
-header absent from a host that serves no document - so the next cycle stops counting those as
-divergences and moves to `playcanvas.com`, the eleven-surface family in scope for the same program,
-where the surfaces are applications rather than edge stubs.
+**One decision.** The next cycle answers the parked question on `snappublisher` first - one
+authenticated request and one different method against `/api/v1/` - because it is the only open
+question this family produced and it is answerable in two requests. If it closes with nothing, the
+family is done and the cycle moves to `playcanvas.com`, the eleven-surface family in scope for the
+same program.

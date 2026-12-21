@@ -14,7 +14,8 @@
  "rows": [
   {
    "url": "https://scan.snapchat.com",
-   "error": "HTTPError: HTTP Error 308: Resume Incomplete"
+   "error": "HTTPError: HTTP Error 308: Resume Incomplete",
+   "shell": false
   },
   {
    "url": "https://scan.snapchat.com/robots.txt",
@@ -29,7 +30,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://scan.snapchat.com/login",
@@ -44,7 +46,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://scan.snapchat.com/api/v1/",
@@ -59,7 +62,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://kit.snapchat.com/robots.txt",
@@ -74,7 +78,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://kit.snapchat.com/login",
@@ -89,7 +94,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://kit.snapchat.com/api/v1/",
@@ -104,7 +110,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://snappublisher.snapchat.com/robots.txt",
@@ -119,7 +126,8 @@
     "x-frame-options": "sameorigin",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://snappublisher.snapchat.com/login",
@@ -134,7 +142,8 @@
     "x-frame-options": "sameorigin",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://snappublisher.snapchat.com/api/v1/",
@@ -149,7 +158,8 @@
     "x-frame-options": "sameorigin",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://geofilters.snapchat.com/robots.txt",
@@ -164,7 +174,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://geofilters.snapchat.com/login",
@@ -179,7 +190,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://geofilters.snapchat.com/api/v1/",
@@ -194,7 +206,8 @@
     "x-frame-options": "SAMEORIGIN",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": true
   },
   {
    "url": "https://accounts.snapchat.com/robots.txt",
@@ -209,7 +222,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://accounts.snapchat.com/login",
@@ -224,7 +238,8 @@
     "x-frame-options": "allow-from https://iframe.arkoselabs.com",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://accounts.snapchat.com/api/v1/",
@@ -239,7 +254,8 @@
     "x-frame-options": "allow-from https://iframe.arkoselabs.com",
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://app.snapchat.com/robots.txt",
@@ -254,7 +270,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://app.snapchat.com/login",
@@ -269,7 +286,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://app.snapchat.com/api/v1/",
@@ -284,7 +302,8 @@
     "x-frame-options": null,
     "access-control-allow-origin": null,
     "x-content-type-options": null
-   }
+   },
+   "shell": false
   },
   {
    "url": "https://scan.snapchat.com/arsenal-control-9f3a2b",
@@ -300,7 +319,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": null
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://kit.snapchat.com/arsenal-control-9f3a2b",
@@ -316,7 +336,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://snappublisher.snapchat.com/arsenal-control-9f3a2b",
@@ -332,7 +353,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://geofilters.snapchat.com/arsenal-control-9f3a2b",
@@ -348,7 +370,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://accounts.snapchat.com/arsenal-control-9f3a2b",
@@ -364,7 +387,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": "nosniff"
    },
-   "control": true
+   "control": true,
+   "shell": false
   },
   {
    "url": "https://app.snapchat.com/arsenal-control-9f3a2b",
@@ -380,7 +404,8 @@
     "access-control-allow-origin": null,
     "x-content-type-options": null
    },
-   "control": true
+   "control": true,
+   "shell": false
   }
  ],
  "control_path": "/arsenal-control-9f3a2b",
@@ -388,6 +413,7 @@
   "geofilters.snapchat.com",
   "kit.snapchat.com"
  ],
- "distinct_bodies": 10,
- "divergent_in_family": true
+ "distinct_bodies": 8,
+ "divergent_in_family": true,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 14 row(s) excluded"
 }
