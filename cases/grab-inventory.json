@@ -197,18 +197,19 @@
   "rule": "wherever these appear - here, in the surface map, in the closing entry - they appear apart and labelled"
  },
  "classification_progress": {
-  "classified": 192,
+  "classified": 296,
   "of_resolving": 517,
-  "requests_sent": 157,
+  "requests_sent": 262,
   "counts": {
    "login page": 1,
-   "no answer": 104,
-   "other": 23,
-   "public application": 24,
-   "redirect": 6,
-   "refuses": 34
+   "no answer": 157,
+   "other": 27,
+   "public application": 41,
+   "redirect": 15,
+   "refuses": 55
   },
-  "remaining": 325,
+  "remaining": 221,
   "note": "'no answer' carries its transport reason per row. It is not 'nothing there'"
- }
+ },
+ "next_stage": "nuclei through engine.runner and the policy gate, against the hosts that answer, with a pinned template version and the safe subset named in the record"
 }
