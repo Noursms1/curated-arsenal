@@ -63,6 +63,9 @@ GROUP_MAP = {
         "tcp_port_scanner",
     ],
     "web_scanning": [
+        # A template engine is a web scanner with the requests written down, so
+        # it sits with the scanners rather than in a group of its own.
+        "nuclei_scan",
         "ipv6_http_range_scanner",
         "advanced_domain_scanner_v2", "advanced_scanner", "domain_scanner",
         "domain_scanner_v2", "websecscanner", "wprecon", "http_methods_tester",

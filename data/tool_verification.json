@@ -2083,6 +2083,12 @@
    "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_macho_surface.py",
    "stderr_tail": "",
    "stdout_tail": ""
+  },
+  {
+   "tool_id": "nuclei_scan",
+   "status": "untested",
+   "evidence": "it needs the nuclei binary and a template set, and the verifier's host carries neither; on such a host the tool reports not_checked rather than a result, so the catalogue says untested instead of recording that as the tool's behaviour. It is exercised for real against a constructed local target in tests/test_nuclei_scan.py",
+   "argv": []
   }
  ]
 }

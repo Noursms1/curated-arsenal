@@ -9,9 +9,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | | canonical tools |
 | --- | --- |
 | reached by an angle | 7 |
-| no angle exists for the capability | 39 |
+| no angle exists for the capability | 40 |
 | needs an input the loop does not have | 34 |
-| total | 80 |
+| total | 81 |
 
 ## Every canonical tool
 
@@ -90,6 +90,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `gql_assessor` | Web | - | Web | url | reached by the angle `graphql_schema` |
 | `http_methods_tester` | Web | - | Web | url | no angle names it |
 | `http_security_header_scanner` | Web | - | Web | url | no angle names it |
+| `nuclei_scan` | Web | - | Web | url | no angle names it |
 | `open_redirect_advanced_30_bypass_payload` | Web | - | Web | url | reached by the angle `open_redirect` |
 | `sql_injection_error_based_time_based_boo` | Web | - | Web | url | reached by the angle `injection` |
 | `ssrf_fetch_probe` | Web | - | Web | url | reached by the angle `server_side_fetch` |
@@ -102,7 +103,7 @@ prose-counts baseline: 22
 
 ## The gaps, by cause
 
-**No angle exists for the capability (39 tools).** The rotation asks 7 questions -
+**No angle exists for the capability (40 tools).** The rotation asks 7 questions -
 `stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 

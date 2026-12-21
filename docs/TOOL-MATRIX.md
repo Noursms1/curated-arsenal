@@ -25,7 +25,7 @@ before it runs rather than finding out in production.
 | network | 6 | 6 | 6 | 6 |
 | auth_jwt | 5 | 5 | 5 | 5 |
 | headers_cors | 5 | 5 | 5 | 5 |
-| recon_web | 5 | 5 | 5 | 5 |
+| recon_web | 6 | 6 | 6 | 6 |
 | tls_crypto | 5 | 5 | 5 | 5 |
 | osint | 4 | 2 | 2 | 3 |
 | secrets | 4 | 4 | 4 | 4 |
@@ -97,6 +97,7 @@ before it runs rather than finding out in production.
 | `source_tree_audit` | other | the secrets fixture: a file with seven planted credential shapes, and a file that reads its secrets from the environment | 6 findings vs 0 | read: both sides on a fixture built for the purpose, and it reports the file it read so an empty result is attributable | **green** |
 | `advanced_domain_scanner_v2` | recon_web | the control server as a plain host | `status: completed`, `http_status: 200`, 1 request, headers listed | read: `status` carried the HTTP code, so a 200 read as a finished scan and a 403 as a broken one, and the direct-URL path never counted its requests. Now `status` is the verdict, `http_status` the code, and `requests_sent` is filled | **green** |
 | `advanced_scanner` | recon_web | `scripts/tunnel_control.py`: a throwaway HTTP server behind an SSH reverse tunnel, scanned on port 443 only | 1 request, 5 findings (four missing security headers, open 443) | read: it refuses loopback, so the control is a public hostname that dies with the process - no page under the user's name. Three defects fixed: a URL target broke the header fallback (`nonnumeric port`), `requests_sent` was never filled, and `ARSENAL_SCAN_PORTS` now narrows the sweep so a scan never touches a host's neighbours | **green** |
+| `nuclei_scan` | recon_web | `tests/test_nuclei_scan.py`: a local HTTP page serving a marker and a local template that matches it, run through `engine.runner` with nuclei 3.11.1 | 1 request from the tool's own probe and 1 reported by nuclei, 0 errors, 1 match carrying the request and the response that made it fire, and `engine.container` attaches a pair to that row; a closed port answers nothing and the run is `not_checked` rather than a clean host | read: the templates are the coverage, so it reads what a set of them found and never says a host is clean. `-silent` is deliberately absent, because nuclei's own load and completion lines are how the tool tells a run that scanned from a run that loaded nothing | **green** |
 | `bypass_403` | recon_web | `/deny` (no bypass possible) and `/deny-bypassable` (a header the proxy trusts) | 44 techniques: 0 bypasses on the first, **1 bypass on the second**; a 200 target returns `not_checked` | read: both sides proven against a control built for it. Before this, a 403 that could not be bypassed was the only fixture, which proves a tool invents nothing but not that it can find anything | **green** |
 | `rest_api_fuzzer_endpoint_discovery_metho` | recon_web | control server with `/api` and `/api-writable` plus a wordlist | 2 endpoints discovered, methods recorded, 25 requests, 0 failed | read: discovery and method reporting work and are its stated role. It reports no finding on an endpoint that answers PUT and TRACE, so the judgement is the caller's - recorded here so the next reader does not expect a finding from it | **green** |
 | `wprecon` | recon_web | a planted WordPress page and a page that is not WordPress | 1 finding ("WordPress version is disclosed") vs 0 findings, 12-13 requests answered | read: two-sided. The planted page carries a generator meta and wp-content links; the non-WordPress control reports nothing while still answering 12 requests, so the silence comes from a check that ran | **green** |
@@ -130,7 +131,7 @@ Computed from the rows below by `tests/test_docs_numbers.py`; a status change in
 
 | status | tools |
 | --- | --- |
-| green | 69 |
+| green | 70 |
 | unmeasured | 6 |
 | cannot_determine | 5 |
-| **total** | **80** |
+| **total** | **81** |

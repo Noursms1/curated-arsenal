@@ -165,6 +165,17 @@ CATEGORIES_FOR = {
     "file": ("build", "malware"),
 }
 
+# What leads the list for a target type, written out for the same reason. The
+# panel shows eight candidates, and registry order is alphabetical by group, so
+# a tool that is the standard instrument for a whole asset class ranked behind
+# thirty others and was never shown. A template set asks every question its
+# templates encode in one run, which is the broadest single move available on a
+# host, so it leads for a host and everything else keeps its order behind it.
+LEADING_TOOLS = {
+    "url": ("nuclei_scan",),
+    "domain": ("nuclei_scan",),
+}
+
 
 def classify_target(target: str) -> str:
     """One of: url, ip, domain, file, unknown.
@@ -300,6 +311,16 @@ def suggest_tools(
         )
 
     if kind in CATEGORIES_FOR:
+        # The tools that lead this target type, before the rest of the list, so a
+        # broad instrument is not pushed out by alphabetical order.
+        for tool_id in LEADING_TOOLS.get(kind, ()):
+            tool = by_id.get(tool_id)
+            if tool is None or tool.get("deprecated"):
+                continue
+            if (tool.get("category") or "").lower() not in CATEGORIES_FOR[kind]:
+                continue
+            add(tool, _argv_for(tool, host_of(target), target, kind), "target",
+                _reason(tool, role))
         wanted = CATEGORIES_FOR[kind]
         seen_bases: set = set()
         for tool in tools:

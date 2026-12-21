@@ -6010,6 +6010,46 @@
       "version_order": 0
     },
     {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Web",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T17:20:00.000000",
+      "deprecated": false,
+      "description": "Runs nuclei's own templates against a host and reports what matched, with the request and the response nuclei recorded for each match. Limits, declared: it runs whatever templates it is given and cannot say what those templates cover; it sends one plain request per target to learn whether the host answers at all, and counts that request, not the ones nuclei sends; a match is the template author's claim, reported as tentative until a person reads the exchange; interactsh is off, so a blind template cannot be proven from here; and a target that never answers, a run cut short at its wall clock, a template set that loaded nothing or a missing binary are each reported as not checked, never as a clean host.",
+      "file_path": "data/scripts/nuclei_scan.py",
+      "function_group": "web_scanning",
+      "id": "nuclei_scan",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 8,
+        "Ease of Use": 7,
+        "Speed": 8,
+        "Stealth": 3
+      },
+      "name": "Nuclei Template Scan",
+      "replaced_by": null,
+      "review_path": "data/reviews/nuclei_scan.md",
+      "tags": [
+        "Web",
+        "Python",
+        "templates",
+        "nuclei",
+        "scanner"
+      ],
+      "usage": "python nuclei_scan.py https://example.com [--severity high,critical] [--templates /path/in/sandbox]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "run through engine.runner against a local HTTP target and a local template with nuclei 3.11.1, in tests/test_nuclei_scan.py: the match comes back with its request and response and the container attaches a pair to it, a target that answers nothing is not_checked, and a run with no nuclei binary is not_checked. scripts/verify_tools.py cannot run it on a host without the binary, so the catalogue records it untested there",
+        "method": "the constructed local target and template in tests/test_nuclei_scan.py, not scripts/verify_tools.py",
+        "status": "untested"
+      },
+      "version": "1.0.0"
+    },
+    {
       "author": "NSMSO",
       "category": "Web",
       "confidence_score": 95,

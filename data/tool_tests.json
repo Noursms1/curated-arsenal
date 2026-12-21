@@ -541,6 +541,14 @@
    "argv": [],
    "stdin": "test\n"
   },
+  "nuclei_scan": {
+   "argv": [
+    "{target}"
+   ],
+   "stdin": "",
+   "status": "untested",
+   "reason": "it needs the nuclei binary and a template set, and the verifier's host carries neither; on such a host the tool reports not_checked rather than a result, so the catalogue says untested instead of recording that as the tool's behaviour. It is exercised for real against a constructed local target in tests/test_nuclei_scan.py"
+  },
   "oauth_2_0_misconfig_tester_redirect_uri": {
    "argv": [
     "-e",

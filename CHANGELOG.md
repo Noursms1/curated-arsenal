@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The nuclei wrapper from the old factory, run through the gate instead of beside it
+`PENDING` - `data/scripts/nuclei_scan.py`, `data/reviews/nuclei_scan.md`, `tests/test_nuclei_scan.py`, `data/tools.json`, `data/tool_tests.json`, `data/tool_verification.json`, `scripts/apply_registry.py`, `engine/sources/whattotest.py`, `engine/scan_planner.py`, `docs/TOOL-MATRIX.md`, `docs/WIRING-AUDIT.md`.
+
+The nuclei wrapper was the one thing in `ptc-webapp` with a green test suite, and
+it could not run here: it started the binary itself, outside `engine.runner`, with
+no policy gate in front of it. It is now a catalogue tool. The runner starts it, so
+the argv, the sandbox, the scrubbed environment and the wall clock are the
+runner's; a target is normalised and written to a list file so it can never arrive
+as a flag or as a second line; and the program's own rule about automated tools is
+consulted before the run, which `tests/test_nuclei_scan.py` proves by refusing it on
+a program that forbids them and allowing it on one that permits them.
+
+Two defects in the original are fixed rather than carried. It discarded the request
+and the response nuclei records for a match and kept a curl command instead, so a
+template match arrived as a sentence; the pair is now evidence, and the container
+attaches a pair to the finding. And it reported a run that reached nothing as a
+clean host: a target that answers no plain request, a template set that loaded
+nothing, a run stopped at its wall clock and a missing binary are each reported as
+not checked, never as a host without the issue.
+
+The suggestion panel ranks it first for a web target. It was previously behind
+thirty tools in registry order and never appeared at all under the panel's eight
+candidate cap.
+
 ### A reverse-engineering layer that proves what it finds, and refuses what it cannot prove
 `5bad17a` - `skills/re/`, `engine/skills.py`, `data/scripts/bundle_extract.py`, `data/scripts/sourcemap_recover.py`, `data/scripts/string_table_decode.py`, `data/scripts/elf_surface.py`, `data/scripts/macho_surface.py`, `data/scripts/_jsref.py`, `tests/re_fixtures.py`, `tests/test_re_skills.py`, `tests/test_bundle_extract.py`, `tests/test_sourcemap_recover.py`, `tests/test_string_table_decode.py`, `tests/test_elf_surface.py`, `tests/test_macho_surface.py`, `tests/test_registered_re_tools.py`, `docs/REVERSE-ENGINEERING.md`, `app.py`.
 

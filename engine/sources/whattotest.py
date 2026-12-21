@@ -90,6 +90,15 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "can_say": "missing or misconfigured security headers on the responses that came back",
         "limit": "a header the edge rewrites is the edge's policy, not the origin's",
     },
+    "template_scan": {
+        "ids": (("nuclei_scan", None),),
+        "why": "a template is a request and a matcher written down, so one run asks the questions "
+               "a person already thought to ask, across every path the templates cover",
+        "can_say": "which loaded templates matched, each with the request and the response that made it fire",
+        "limit": "it says only what its template set covers: a template that did not run, or a set "
+                 "that loaded nothing, is not a host without the issue, and a match is the template "
+                 "author's claim until a person reads the exchange",
+    },
     "cookies": {
         "ids": (("cookie_security_analyzer", None),),
         "why": "cookie flags are set by the application and survive the edge",
