@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The guard logs every connection it judges, allowed and refused
+`be78124` - `engine/net_guard.py`, `tests/test_net_guard_connections.py`.
+
+The guard refused out-of-scope connections and recorded nothing, so a run had no log to count
+from and its request count had to come from a counter kept beside its own rows - the caller's
+word about itself. Every connection the guard judges is now logged with its host, port, the
+host the request claimed, the verdict and the reason, allowed and refused alike, and the
+refusal still raises exactly as before. `connections()` hands back copies;
+`reset_connections()` empties the log for a run that is starting.
+
+A defect turned up while proving it: the log was one module's variable, and a tool child
+imports the guard twice - once as `net_guard` from the bootstrap, once as `engine.net_guard`
+from the tool. Two module objects meant two logs, so a refusal logged by the guard that judged
+was invisible to the code that counted, and the count read zero. The log now belongs to the
+process, and a test imports both ways and asserts one entry is visible from each.
+
 ### The ineligible-class filter was inert, and now it refuses to guess
 `4e5e899` - `engine/class_filter.py`, `config/program_profiles.json`,
 `config/ineligible_class_map.json`, `scripts/map_ineligible_classes.py`,
