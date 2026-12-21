@@ -1,0 +1,58 @@
+{
+ "recorded": "hand-written evidence, not generated; raw hit lists produced by engine.secrets.scan_paths at 2026-12-21T12:03 EET",
+ "program": "gitlab",
+ "track": "code",
+ "narrow_question": "is there a value that a running instance of this software would hold at runtime, committed by mistake, in a repository the program's scope names",
+ "scanned": [
+  {
+   "repo": "gitlab-org/gitlab-runner",
+   "clone": "depth 1",
+   "size": "28 MB",
+   "hits": 268,
+   "breakdown": {
+    "private_key": 11,
+    "jwt": 1,
+    "assignment": 256
+   }
+  },
+  {
+   "repo": "gitlab-org/gitaly",
+   "clone": "depth 1",
+   "size": "33 MB",
+   "hits": 96,
+   "breakdown": {
+    "private_key": 12,
+    "jwt": 1,
+    "assignment": 83
+   }
+  }
+ ],
+ "control": {
+  "what": "a canary planted inside each clone: an AWS-shaped key and a runner-registration-shaped assignment, both assembled at run time",
+  "result": "runner 268 to 270 with both canary shapes found; gitaly 96 to 98 with both found",
+  "why": "each scan is shown capable of a positive before its negative is reported"
+ },
+ "triage": {
+  "private_keys": "runner: documentation placeholders whose body is the literal XXXX in four locales, three malformed PEMs in an SSH test, one stub SSH server key, two GCS adapter test keys. gitaly: every one is a testdata signing key under service/*/testdata or internal/*/testdata, plus server/testdata/gitalykey.pem and client/testdata keys - deliberate fixtures for signature tests, which is how a project tests signing.",
+  "jwt": "runner: a fixture inside the token-masking sanitizer test. gitaly: a header value in create_repository_from_url_test.go. Both are test inputs for masking and auth parsing.",
+  "assignments": "the 339 assignment hits are dominated by field references (config.Password, jobData.Token, s.Config.Token), URN constants (urn:ietf:params:oauth:token-type:access_token), CI variable expansions ($CI_PROJECT..., $GCP_SERVICE_ACCOUNT_NAME) and test names in .flaky-tests.txt. Filtering to entropy >= 4.0 outside tests and docs leaves 13 lines: 12 in runner and 1 in gitaly, every one a reference or a variable expansion, none a literal."
+ },
+ "found": {
+  "hits": 364,
+  "live_looking_credentials": 0,
+  "leads": 0
+ },
+ "three_conditions": {
+  "looks_live": "failed for every hit: no value in either tree is a literal credential with a provider shape, and the high-entropy survivors are references, URNs, CI expansions and test names",
+  "belongs_to_the_program": "not reached: nothing survived the first condition",
+  "not_a_documented_test_credential": "what killed the closest candidates: the signing keys are in testdata directories by design and the JWTs are masking-test fixtures"
+ },
+ "reachability": "not computed, and no hit was left unqualified: every hit above is recorded with the reason it is not a lead. For a hit that had passed, the label would be found-not-yet-reachable, because the call graph is Python-only and Go reachability is the missing link",
+ "credentials_used": "none; no value found was used, verified or exercised",
+ "numbers": {
+  "repos_scanned": 2,
+  "hits": 364,
+  "leads": 0
+ },
+ "next": "gitlab's remaining source assets are the main gitlab repository (large enough to need a bounded scan) and gitlab-vscode-extension, plus the other programs with source in scope: kiwicom, spotify, wordpress and the rest of the 17"
+}

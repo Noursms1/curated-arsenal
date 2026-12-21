@@ -524,6 +524,29 @@ candidates. No credential was used, verified or exercised.
 on Go code cannot be computed by it. That is the missing link between a code finding and an impact
 sentence, and it is recorded as the next thing to fix rather than as a result.
 
+### Cycle 10: runner and gitaly, with the question narrowed to a value a running instance would hold
+
+The narrow question for these two repositories was not "is there a secret" but "is there a value a
+running instance of this software would hold at runtime, committed by mistake, in a repository the
+scope names". Both cloned at depth 1 and scanned: `gitlab-org/gitlab-runner` (28 MB, 268 hits) and
+`gitlab-org/gitaly` (33 MB, 96 hits).
+
+**A canary went into each clone before the negative was reported.** An AWS-shaped key and a
+runner-registration-shaped assignment, both assembled at run time: runner went from 268 to 270 with both
+shapes found, gitaly from 96 to 98 with both found. Each scan is therefore shown capable of a positive.
+
+**What the hits are.** The private keys are documentation placeholders whose body is the literal `XXXX`
+in four locales, malformed PEMs inside an SSH test, a stub server key, and gitaly's testdata signing
+keys - which is how a project tests signature verification. The two JWTs are a masking-test fixture and
+an auth-parsing test header. Of the 339 assignment hits, filtering to entropy at or above four bits per
+character outside tests and docs leaves 13 lines, and every one is a field reference, a URN constant, a
+CI variable expansion or a test name.
+
+**0 live-looking credentials, 0 leads.** Nothing was left unqualified: each hit carries the reason it is
+not a lead, and a hit that had passed would have been labelled `found-not-yet-reachable` rather than
+either exploitable or harmless, because Go reachability is the link the tool does not have yet. No value
+found was used, verified or exercised.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that

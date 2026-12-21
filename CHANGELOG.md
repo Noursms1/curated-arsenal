@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Cycle 10: runner and gitaly, the narrow question, and a canary in each clone
+`PENDING` - `cases/gitlab-runner-gitaly-scan.json`, `docs/HUNT-STATE.md`. The two in-scope repositories that carry credentials by design were scanned with the question narrowed to a value a running instance would hold at runtime, committed by mistake. A canary in each clone proved the scan could see one - both shapes found in both trees - before the negative was reported. What the 364 hits actually are: documentation placeholders whose body is literally XXXX, malformed PEMs inside SSH tests, a stub server key, gitaly's testdata signing keys, two masking-test JWTs, and assignments that are field references, URN constants and CI variable expansions once filtered to high entropy outside tests. No live-looking credential, no lead, and nothing left unqualified: a hit that had passed would have been labelled found-not-yet-reachable, because Go reachability is the missing link.
+
+
 ### Cycle 9: the code track opens on gitlab, with a canary before any claim
 `PENDING` - `cases/gitlab-code-scan.json`, `docs/HUNT-STATE.md`. The differential sweep was retired and the engine pointed at code instead: two of gitlab's six bounty-eligible source repositories, cloned at depth 1 and scanned. A canary planted in a copy of the tree proved the scan was looking before any negative was claimed, and the negative is real - 52 hits, none provider-shaped, none live, and the closest candidates are four token values sitting in test files. Each hit is recorded with the condition it failed, no credential was used or exercised, and the report states plainly what the cycle could not do: reachability on Go code, because the call graph is Python-only.
 
