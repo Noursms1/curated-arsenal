@@ -114,7 +114,8 @@ def test_a_v2_signing_block_is_named_and_its_certificate_is_not_claimed(tmp_path
     assert result["state"] == "ok"
     assert result["signing"]["scheme"] == "v2_or_later"
     assert result["signing"]["certificate_sha256"] is None
-    assert result["signing"]["reason"] == "signing_block_not_parsed"
+    assert result["signing"]["verified"] is False
+    assert result["signing"]["reason"] == "signing_not_verified"
 
 
 def test_an_unsigned_apk_says_so_rather_than_guessing(tmp_path):
@@ -128,7 +129,7 @@ def test_an_unsigned_apk_says_so_rather_than_guessing(tmp_path):
     assert result["signing"]["reason"] == "no_signature_found"
 
 
-def test_a_v1_signature_yields_the_certificate_fingerprint(tmp_path):
+def test_a_v1_signature_yields_an_observed_certificate_that_is_not_a_fingerprint(tmp_path):
     serialization = pytest.importorskip("cryptography.hazmat.primitives.serialization")
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes
@@ -163,4 +164,9 @@ def test_a_v1_signature_yields_the_certificate_fingerprint(tmp_path):
     result = identity.extract(record, provider=store)
 
     assert result["signing"]["scheme"] == "v1"
-    assert result["signing"]["certificate_sha256"] == expected
+    # The certificate is readable and it is not evidence: a signature file can
+    # be copied into another archive. The digest is kept as an observation, and
+    # the fingerprint binding may use comes from the analysis plane's verifier.
+    assert result["signing"]["certificate_sha256"] is None
+    assert result["signing"]["verified"] is False
+    assert result["signing"]["extracted_certificate_sha256"] == expected
