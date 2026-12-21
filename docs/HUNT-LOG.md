@@ -88,10 +88,12 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 06:38 21 Dec | www.base.app | reflected input, injection on a manufactured `?q=` | clean on both | coinbase is seventh in the ordering. `www.coinbase.com` and `help.coinbase.com` answer 403 to a plain GET and are cannot_determine; the CIDR and the wildcards are untested |
 
-| 07:13 21 Dec | files | **not tested, and the reason is the policy** | it caps automated testing at two requests per second across all in-scope assets. The loop cannot enforce a rate inside tools that burst their own requests | same prerequisite as portswigger: a runner-enforced rate limit. Two programs now wait on it |
+| 07:13 21 Dec | files | **was** not tested; now tested under a 2-per-second cap | it caps automated testing at two requests per second across all in-scope assets. The loop cannot enforce a rate inside tools that burst their own requests | same prerequisite as portswigger: a runner-enforced rate limit. Two programs now wait on it |
 | 07:13 21 Dec | www.automattic.com, wordpress.com | reflected input, injection on a manufactured `?q=` | clean on all four | automattic is tenth in the ordering. `api.tumblr.com` answers 403 to a plain GET |
 
 | 07:14 21 Dec | portswigger.net | reflected input, under a runner-enforced 1 request per second | **clean**, 28 requests, 40 seconds wall clock - the pace is visible in the duration | the rate limit is enforced at the transport now (`sitecustomize.py`), so the tools cannot outrun it. The rest of portswigger's question set is the next pass at the same pace |
+
+| 07:15 21 Dec | www.files.com | injection on a manufactured `?q=`, at half a second between requests (its cap is two per second) | clean | `app.files.com` and the two assigned-subdomain assets need an account to exist at all, so they are cannot_determine by construction |
 
 ## Other targets visited
 
