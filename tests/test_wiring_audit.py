@@ -12,8 +12,10 @@ import wiring_audit  # noqa: E402
 
 def test_every_canonical_tool_appears_once():
     rows = wiring_audit.audit()
-    assert len(rows) == 72
-    assert len({row["tool"] for row in rows}) == 72
+    # 75 after the three hunt tools joined the registry; the count is the check that a
+    # tool cannot be added without the audit noticing it.
+    assert len(rows) == 75
+    assert len({row["tool"] for row in rows}) == 75
 
 
 def test_the_angle_tools_are_the_only_ones_marked_reached():

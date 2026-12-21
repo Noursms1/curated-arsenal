@@ -48,3 +48,41 @@ def test_each_has_a_review_that_says_what_it_was_checked_against():
         text = open(path, encoding="utf-8").read()
         assert "Declared limits" in text
         assert "Where it can mislead" in text
+
+
+# ---------------------------------------------------------------- the gate
+def test_the_gate_refuses_each_hunt_tool_and_not_merely_sees_it(client, auth, monkeypatch):
+    """Registered is not the same as governed.
+
+    A tool that reaches the policy gate but is never refused by it is the same class
+    of defect as a check that compares a file to itself. So each of the three is put
+    through the same end-to-end refusal an old tool gets: a program whose own words
+    forbid automated tools, a run against an in-scope target, and a 403 that quotes
+    the program's sentence.
+    """
+    from app import runner
+    from engine import hackerone_api, program_rules
+    from engine.hackerone_api import ProgramScope
+    from engine.scope import Asset
+
+    policy = ("Do's\n- Test accounts you own.\n\nDon'ts\n"
+              "- DO NOT use automated tools or scanners. Reports as such will be closed as N/A.\n")
+    scope = ProgramScope(program="vimeo", assets=[Asset("wildcard", "vimeo.com")], out_of_scope=[],
+                         fetched_at="2026-12-16T00:00:00.000Z", details={"policy": policy})
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope", lambda p, u, t, **k: scope)
+    monkeypatch.setattr(runner, "run_tool", lambda *a, **k: {
+        "status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1})
+
+    headers = dict(auth, **{"X-HackerOne-Username": "nour-h1",
+                            "X-HackerOne-Token": "h1-secret-token-value"})
+    for tool_id, args in (("surface_map", ["https://www.vimeo.com"]),
+                          ("passive_enum", ["https://www.vimeo.com"]),
+                          ("binding_map", ["https://www.vimeo.com"])):
+        assert program_rules.tool_class(tool_id) == program_rules.CLASS_AUTOMATED, tool_id
+        response = client.post("/api/run_tool/%s" % tool_id,
+                               json={"program": "vimeo", "scope_mode": "program", "args": args},
+                               headers=headers)
+        assert response.status_code == 403, "%s was not refused: %s" % (tool_id, response.get_data(as_text=True))
+        detail = response.get_json()["error"]
+        assert detail["detail"]["reason"] == "program_rule_forbidden", tool_id
+        assert "DO NOT use automated tools or scanners" in detail["message"], tool_id

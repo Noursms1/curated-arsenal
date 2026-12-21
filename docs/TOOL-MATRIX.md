@@ -113,6 +113,9 @@ before it runs rather than finding out in production.
 | `weak_crypto_detector_md5_sha1_des_usage` | tls_crypto | JS with md5/sha1/des vs JS with sha256/sha512 | 1 finding vs `status: clean` | read | Flags weak primitives and hardcoded keys in a JS bundle. Planted bundle: 1 finding; clean bundle: status `clean`, 0 findings. It reported one finding for three planted primitives, so it names the file rather than each site | **green** |
 | `xss_reflected` | xss | yes | ok, 1 finding(s), 1 with a pair | not read yet | Sends reflected XSS payloads to a URL's parameters and looks for them in the response. It | **green** |
 | `xss_stored` | xss | yes | ok, 1 finding(s), 1 with a pair | works, pair fixed: the re-read and the marker bytes now reach the run as wire, proven against the new `/stored` control | Submits XSS payloads to a form and checks whether they come back unescaped. It needs netwo | **green** |
+| `binding_map` | code_analysis | no fixture control | - | read | Recovers the binding sites a compiled front-end bundle reads, with a code location for each, and returns "not recovered" rather than a shorter list. Checked against a live 4.5 MB bundle and a fixture with a known template (`cases/kartaview-binding-map.json`), not through the fixture harness, so it has no matrix control yet. Zero network requests | **unmeasured** |
+| `passive_enum` | web_surface | no fixture control | - | read | Classifies a wildcard's hosts from certificate transparency, DNS, and one root request per resolving host. Checked against a live wildcard under a written permission (`cases/sc-corp-passive-enum.json`); no fixture control yet. Its run preceded a temporary block on the user's own account, which is in its description | **unmeasured** |
+| `surface_map` | web_surface | no fixture control | - | read | Maps what each path on a host does when nobody is signed in, with a control path and a sibling so a row can be read, and stops the host on the first rate-limit signal. Checked against a live host whose own bundle supplied the paths (`cases/surface-map-kartaview.json`); no fixture control yet | **unmeasured** |
 
 ## Counts
 
@@ -121,6 +124,6 @@ Computed from the rows below by `tests/test_docs_numbers.py`; a status change in
 | status | tools |
 | --- | --- |
 | green | 64 |
-| unmeasured | 3 |
+| unmeasured | 6 |
 | cannot_determine | 5 |
-| **total** | **72** |
+| **total** | **75** |
