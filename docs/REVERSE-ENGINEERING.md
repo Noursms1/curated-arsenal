@@ -140,6 +140,51 @@ cannot read `ptc-webapp` - and inventing the missing eight from a description wo
 be a claim rather than a carry. What is settled is that "Arsenal has none" is
 wrong, and that the endpoint half of that file is superseded rather than additive.
 
+## The failure this layer's gate exists to prevent
+
+A file in the same account, `ptc-webapp/engine/proving_ground.py`, is called a
+proving ground and proves nothing: it compiles the file, runs a static scan for
+critical patterns, and returns ok with "All tests passed". It never runs the tool.
+There is no fixture, no expected output and no target, so a tool that parses is
+declared proven. That is the exact defect this layer's gate is built against, and
+it is worth naming because it looks like verification from the outside.
+
+Every proving test here does the opposite: it invokes the registered tool through
+`engine/runner.py` against a sample whose contents were written in
+`tests/re_fixtures.py`, and compares the tool's answer with the builder's input.
+`engine/skills.py` refuses a skill whose proving test no longer exists, and
+`tests/test_re_skills.py` refuses a proving test that does not actually call the
+tool. A skill whose "check" is that the tool imports, parses or exits zero is a
+claim, and the gate treats it as one.
+
+## Containment, if an execution step is ever admitted
+
+`ptc-webapp/engine/security_lab.py` holds a containment design worth reading before
+anyone builds an execution environment from scratch: an allow-list of six read-only
+tools (identify, strings, headers, sections, symbols, disassemble) run in Docker
+with the target bind-mounted read-only, network disabled, a read-only root, `cap_drop
+ALL`, `no-new-privileges`, 256 MB of memory, 64 pids, a 60-second timeout and a
+512 MB input cap. It is described here from that description and not from the file,
+which this sandbox cannot read.
+
+What that design answers: whether a hostile input can reach the host, the network or
+the container's own filesystem while a static tool parses it. That is the containment
+question, and those settings are the right shape for it.
+
+What it does not answer, and what any admitted execution step would still need:
+
+- **whether the tool's answer is right** - containment says nothing about correctness,
+  and a sandboxed wrong answer is still a wrong answer;
+- **the program's rule** - a container has no opinion about whether the program permits
+  the run; that gate is ours and stays outside;
+- **the image** - it needs Docker and an image that is not in the repository, so the
+  supply chain, the pinning and the scan of that image are open questions;
+- **the tools a decompiler needs** - a read-only allow-list of six binary readers
+  cannot host a decompiler that writes project files or a debugger that needs
+  `ptrace`, which is where REA's providers and its Frida/GDB paths would land.
+
+Nothing here is adopted and no environment is built.
+
 ## Where the layer stops
 
 A recovered endpoint is not a finding. The last step of skills 1 and 3 is a request

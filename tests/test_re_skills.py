@@ -172,3 +172,26 @@ def test_a_planted_finding_is_caught_only_through_the_right_path():
         ["--bundle", str(path), "--rotation", "1", "--json"], timeout=60)["stdout"])
     assert [row["value"] for row in decoded["endpoints"]] == re_fixtures.OBF_TRUTH["reachable"]
     assert [row["value"] for row in decoded["unreachable"]] == re_fixtures.OBF_TRUTH["unreachable"]
+
+def test_every_proving_test_actually_invokes_the_tool_it_claims_to_prove():
+    """The proving_ground failure mode, guarded against mechanically.
+
+    A test that compiles the tool, or imports it, or checks that it exits zero
+    without running it on a sample, is a claim. Every proving test named by a skill
+    has to reach the tool: through the runner, or as a subprocess.
+    """
+    for skill in skills.load_skills():
+        path, _, function = skill["example"]["check"].partition("::")
+        source = (Path(BASE_DIR) / path).read_text(encoding="utf-8")
+        start = source.index("def %s(" % function)
+        rest = source[start + 1:]
+        end = rest.find("\ndef ")
+        body = rest[:end if end > 0 else len(rest)]
+        invokes = any(token in body for token in ("run_tool", "subprocess", "runner"))
+        if not invokes and "run(" in body:
+            # The file's own helper is allowed, as long as the helper reaches the runner.
+            helper = source[source.index("def run("):]
+            cut = helper.find("\ndef ", 1)
+            helper_body = helper[:cut if cut > 0 else 1200]
+            invokes = ("run_tool" in helper_body) or ("subprocess" in helper_body)
+        assert invokes, "%s: %s does not invoke the tool, so it proves nothing" % (skill["name"], function)
