@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### An execution environment for untrusted files, with its containment tripped rather than described
-`571476c` - `docker/security-lab/Dockerfile`, `docker/security-lab/harvest.sh`, `docker/security-lab/packages.txt`, `engine/security_lab.py`, `data/scripts/security_lab.py`, `data/reviews/security_lab.md`, `tests/test_security_lab.py`, `tests/test_security_lab_container.py`, `.github/workflows/ci.yml`, `app.py`, `engine/program_rules.py`, `config/program_rules.json`, `docs/SECURITY-LAB.md`, `docs/REVERSE-ENGINEERING.md`, `README.md`.
+`e126416` - `docker/security-lab/Dockerfile`, `docker/security-lab/harvest.sh`, `docker/security-lab/packages.txt`, `engine/security_lab.py`, `data/scripts/security_lab.py`, `data/reviews/security_lab.md`, `tests/test_security_lab.py`, `tests/test_security_lab_container.py`, `.github/workflows/ci.yml`, `app.py`, `engine/program_rules.py`, `config/program_rules.json`, `docs/SECURITY-LAB.md`, `docs/REVERSE-ENGINEERING.md`, `README.md`.
 
 The containment design this repository had only read about - six read-only readers
 in a container, with the target bind-mounted read-only, no network, a read-only
