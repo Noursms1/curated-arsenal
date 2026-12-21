@@ -254,7 +254,7 @@ def test_the_scope_is_set_per_request_and_cleared_after():
         program = (
             "import sys; sys.path.insert(0, %r)\n"
             "from engine import net_guard\n"
-            "net_guard.install(['other.test:1'])\n"
+            "net_guard.install(['other.test:1', %r])\n"
             "import requests\n"
             "net_guard.set_scope([%r])\n"
             "requests.get('http://%s/', timeout=3)\n"
@@ -272,7 +272,7 @@ def test_the_scope_is_set_per_request_and_cleared_after():
             "except Exception:\n"
             "    print('cleared scope refused')\n"
             % (os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-               inside_addr, inside_addr, inside_addr, inside_addr)
+               inside_addr, inside_addr, inside_addr, inside_addr, inside_addr)
         )
         outcome = subprocess.run([sys.executable, "-c", program], capture_output=True,
                                  text=True, timeout=60)
@@ -312,6 +312,47 @@ def test_a_name_in_scope_that_resolves_inward_never_reaches_the_server():
         assert result["exit_code"] != 0, "a name resolving to loopback was allowed"
         assert _Recorder.seen == [], (
             "a request reached loopback through a name: %r" % (_Recorder.seen,))
+    finally:
+        inside.shutdown()
+        inside.server_close()
+
+
+def test_a_scope_cannot_be_widened_past_what_the_process_was_installed_with():
+    """The coverage cannot be widened by the code it is covering.
+
+    install() is the authorization. set_scope() is a request narrowing inside it.
+    A set_scope carrying a host the process was never installed with is refused,
+    and so is one that widens after a clear - the ceiling does not come back down
+    because a request cleared its own scope.
+    """
+    inside, inside_addr = _serve()
+    try:
+        program = (
+            "import sys; sys.path.insert(0, %r)\n"
+            "from engine import net_guard\n"
+            "net_guard.install([%r])\n"
+            "net_guard.set_scope([%r])\n"
+            "print('narrow ok')\n"
+            "try:\n"
+            "    net_guard.set_scope([%r, 'evil.test:1'])\n"
+            "    print('widened')\n"
+            "except net_guard.ScopeWidened:\n"
+            "    print('widening refused')\n"
+            "net_guard.clear_scope()\n"
+            "try:\n"
+            "    net_guard.set_scope(['evil.test:1'])\n"
+            "    print('widened after clear')\n"
+            "except net_guard.ScopeWidened:\n"
+            "    print('widening refused after clear')\n"
+            % (os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+               inside_addr, inside_addr, inside_addr)
+        )
+        outcome = subprocess.run([sys.executable, "-c", program], capture_output=True,
+                                 text=True, timeout=60)
+        assert "narrow ok" in outcome.stdout, outcome.stdout + outcome.stderr[:400]
+        assert "widening refused" in outcome.stdout
+        assert "widening refused after clear" in outcome.stdout
+        assert "widened" not in outcome.stdout.replace("widening refused", "")
     finally:
         inside.shutdown()
         inside.server_close()

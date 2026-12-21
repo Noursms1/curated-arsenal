@@ -227,18 +227,65 @@ def check(host: Any, port: Optional[int], entries: Sequence[str],
 # this before it runs anything that reaches the network, and clears it after.
 # None means "no scope set", and that refuses every connection rather than
 # falling back to the list the patch was installed with.
-_CURRENT: Dict[str, Any] = {"entries": None}
+# "set" separates the two ways of having no request scope: never set, where the
+# install-time list applies, and cleared, where nothing does and every connection
+# is refused.
+_CURRENT: Dict[str, Any] = {"entries": None, "set": False}
+
+# The ceiling: the scope the patch was installed with, when it was given one. A
+# request may narrow inside it and never widen past it, because otherwise any
+# module can reopen the door the guard closed by calling set_scope with a longer
+# list.
+_CEILING: Dict[str, Any] = {"entries": None}
+
+
+class ScopeWidened(OutOfScope):
+    """A scope that would allow something the process was never authorised for."""
+
+
+def _entries(raw: Optional[Sequence[str]]) -> List[str]:
+    return [str(item) for item in (raw or []) if str(item or "").strip()]
+
+
+def _within(wanted: Sequence[str], ceiling: Sequence[str]) -> bool:
+    """Whether every entry wanted is already inside the ceiling."""
+    allowed = set(_entries(ceiling))
+    return all(entry in allowed for entry in _entries(wanted))
 
 
 def set_scope(entries: Optional[Sequence[str]]) -> None:
-    """Set the hosts this request may reach. An empty list refuses everything."""
-    _CURRENT["entries"] = [str(item) for item in (entries or [])
-                           if str(item or "").strip()]
+    """Set the hosts this request may reach. An empty list refuses everything.
+
+    Narrowing is allowed; widening is refused. A process installed with a scope
+    may only narrow inside it, and a process installed with none may set a scope
+    only when it has been cleared first - so a module cannot append a host to the
+    scope of the request it is serving.
+    """
+    wanted = _entries(entries)
+    ceiling = _CEILING["entries"]
+    if ceiling is not None:
+        if not _within(wanted, ceiling):
+            raise ScopeWidened(
+                "this process was installed with a scope that does not include %r, "
+                "and a request may narrow that scope but not widen it"
+                % [entry for entry in wanted if entry not in set(_entries(ceiling))]
+            )
+    elif _CURRENT["entries"] is not None:
+        current = _CURRENT["entries"]
+        if not _within(wanted, current):
+            raise ScopeWidened(
+                "the scope for this request is already set and %r is not inside it; "
+                "clear the scope first, so a widening is a decision and not a side "
+                "effect" % [entry for entry in wanted if entry not in set(current)]
+            )
+    _CURRENT["entries"] = wanted
+    _CURRENT["set"] = True
 
 
 def clear_scope() -> None:
     """Forget the scope, so the next connection is refused until one is set."""
     _CURRENT["entries"] = None
+    _CURRENT["set"] = True
 
 
 def current_scope() -> Optional[List[str]]:
@@ -247,10 +294,15 @@ def current_scope() -> Optional[List[str]]:
 
 
 def _active(installed: Sequence[str]) -> List[str]:
-    """The scope that applies: the request's when one is set, else the install's."""
-    current = _CURRENT["entries"]
-    if current is not None:
-        return list(current)
+    """The scope that applies.
+
+    A request that set its own scope is judged by that scope, and a request that
+    cleared it is judged by nothing - which refuses. Only a process that has
+    never set one falls back to the list the patch was installed with, which is
+    the child the runner starts.
+    """
+    if _CURRENT["set"]:
+        return list(_CURRENT["entries"] or [])
     return list(installed or [])
 
 
@@ -262,6 +314,7 @@ def install(entries: Optional[Sequence[str]] = None,
     second call keeps the first list, because a run has one scope.
     """
     allowed = list(entries if entries is not None else parse_entries(os.environ.get(SCOPE_ENV)))
+    _CEILING["entries"] = list(allowed) if allowed else None
     names = list(allowlist if allowlist is not None else load_allowlist())
     try:
         import http.client
