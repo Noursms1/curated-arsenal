@@ -21,15 +21,16 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import io
 import json
 import os
 import sys
 from typing import Any, Dict, List, Optional
 
-from flask import Flask, abort, current_app, render_template, request, send_from_directory
+from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
-from engine import (audit, contract, failures, findings as findings_model, history,
-                    pipeline, program_profiles, program_rules, recon, runner,
+from engine import (artefacts, audit, binding, contract, failures, findings as findings_model, history,
+                    identity, pipeline, program_profiles, program_rules, recon, runner,
                     scan_planner, sessions, validation, container)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
@@ -88,6 +89,10 @@ def registry() -> Registry:
 
 app = Flask(__name__)
 app.config.setdefault("JSON_SORT_KEYS", False)
+# The platform's own body ceiling stays a little above the cap intake enforces,
+# so an upload just over the cap is refused by our check, with a record and a
+# code, instead of by the host with an empty 413.
+app.config.setdefault("MAX_CONTENT_LENGTH", artefacts.MAX_ARTEFACT_BYTES + 64 * 1024)
 
 
 @functools.lru_cache(maxsize=1)
@@ -846,6 +851,29 @@ def _session_store() -> "sessions.SessionStore":
         return sessions.SessionStore()
     except sessions.SessionError as exc:
         raise ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
+
+
+def artefact_store() -> "artefacts.ArtefactStore":
+    """The quarantine store, or a refusal that names the decision outstanding."""
+    try:
+        return artefacts.store_from_env()
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+
+
+def _artefact_book() -> "artefacts.ArtefactBook":
+    try:
+        return artefacts.ArtefactBook()
+    except Exception as exc:  # noqa: BLE001 - an unreadable store is a 503, not a 500
+        raise ApiDenied("state_unavailable", "The artefact records could not be read: %s" % exc, 503)
+
+
+def _artefact(artefact_id: str) -> Dict[str, Any]:
+    record = _artefact_book().get(artefact_id)
+    if record is None:
+        raise ApiDenied("artefact_not_found", "No artefact with that id.", 404,
+                        {"reason": "artefact_not_found"})
+    return record
 
 
 def _session_failure(exc: "sessions.SessionError") -> "ApiDenied":
@@ -2737,6 +2765,127 @@ def _delete_session(call, store, label: str):
         404,
         {"label": tried[-1], "tried": tried},
     )
+
+
+@app.route("/api/artefacts", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_artefact_upload():
+    """Receive an artefact: hash it, store it, and do nothing else with it.
+
+    The bytes are never parsed here. Identity extraction is a separate request
+    (`POST /api/artefacts/<id>/identity`), which reads the stored copy under its
+    own caps. That separation is the whole point of the route: the request that
+    accepts untrusted bytes does not also hand them to a parser.
+    """
+    call = current_call()
+    upload = request.files.get("file")
+    if upload is None:
+        raise ApiDenied(
+            "file_required",
+            "Send the artefact as the multipart field 'file', with 'provenance' set to one of %s."
+            % (", ".join(artefacts.PROVENANCES),),
+            400,
+            {"reason": "file_required"},
+        )
+    data = upload.read(artefacts.MAX_ARTEFACT_BYTES + 1)
+    try:
+        record = artefacts.receive(
+            data,
+            provenance=(request.form.get("provenance") or "").strip(),
+            source_reference=(request.form.get("source_reference") or "").strip() or None,
+            filename=upload.filename,
+            declared_type=(request.form.get("declared_type") or "").strip() or None,
+            store=artefact_store(),
+        )
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+    _artefact_book().add(record)
+    return call.respond(result={"artefact": record})
+
+
+@app.route("/api/artefacts/<artefact_id>/identity", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_artefact_identity(artefact_id: str):
+    """Read the stored copy's identity, under caps, as its own step.
+
+    A parser refusal is `cannot_determine` with a reason, never a rejected
+    upload: the artefact is already in quarantine and the record stays honest
+    about what is known about it.
+    """
+    call = current_call()
+    record = _artefact(artefact_id)
+    result = identity.extract(record, store=artefact_store())
+    _artefact_book().update(artefact_id, {"identity": result})
+    return call.respond(result={"artefact_id": artefact_id, "identity": result})
+
+
+@app.route("/api/artefacts/<artefact_id>/bind", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_artefact_bind(artefact_id: str):
+    """Decide whether this artefact may reach an environment for this program.
+
+    The verdict is returned here and checked by the provisioning step, before
+    anything runs. A refusal after execution is not a refusal.
+    """
+    call = current_call()
+    body = _json_body()
+    record = _artefact(artefact_id)
+    reference = {
+        "package": (body.get("package") or "").strip() or None,
+        "signing_certificate_sha256": (body.get("signing_certificate_sha256") or "").strip() or None,
+        "source": (body.get("reference_source") or "").strip() or None,
+    }
+    verdict = binding.bind(
+        record,
+        record.get("identity"),
+        reference,
+        allow_unverified=bool(body.get("allow_unverified")),
+    )
+    _artefact_book().update(artefact_id, {"binding": verdict})
+    payload = {"artefact_id": artefact_id, "binding": verdict}
+    sentence = binding.bundle_sentence(verdict)
+    if sentence:
+        payload["bundle_sentence"] = sentence
+    return call.respond(result=payload)
+
+
+@app.route("/api/artefacts/<artefact_id>/fetch", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_artefact_fetch(artefact_id: str):
+    """Issue the short-lived signed URL the execution host fetches the bytes from."""
+    call = current_call()
+    record = _artefact(artefact_id)
+    try:
+        issued = artefacts.signed_fetch(record)
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+    return call.respond(result=issued)
+
+
+@app.route("/api/artefacts/<artefact_id>/content", methods=["GET"])
+@open_route()
+def api_artefact_content(artefact_id: str):
+    """Hand back the stored bytes to a holder of a valid, unexpired token.
+
+    This route takes no key: the token is the credential, it names this artefact
+    and its hash, and it expires. A key here would have to travel to the
+    execution host, which is the thing the signed fetch exists to avoid.
+    """
+    record = _artefact(artefact_id)
+    try:
+        expires = int(request.args.get("expires", ""))
+    except (TypeError, ValueError):
+        raise ApiDenied("fetch_denied", "The fetch URL is missing its expiry.", 403)
+    try:
+        artefacts.verify_fetch(record, request.args.get("token", ""), expires)
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+    try:
+        data = artefact_store().get(record["stored_key"])
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+    return send_file(io.BytesIO(data), mimetype="application/octet-stream",
+                     as_attachment=True, download_name=record.get("filename") or record["artefact_id"])
 
 
 @app.route("/api/validate/findings", methods=["POST"])
