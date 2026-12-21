@@ -9,6 +9,32 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The invariants get a state machine, breaking controls, and a generated document
+`PENDING` - `data/invariants.json`, `docs/INVARIANTS.md`, `scripts/invariants_doc.py`, `engine/invariant_checks.py`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_scope_read.py`, `scripts/presubmit.py`, `docs/VERIFICATION.md`.
+
+The lock had proved that a test is alive, not that it is strong: a test whose body is
+`assert True` passed every check. Each entry now carries two faces - the correct behaviour
+passes, and the broken behaviour is refused - and the three controls are written: an
+opener that does follow a redirect must reach the second local server, a tampered counter
+must be rejected, and a pre-HTTP row claiming the header was sent must fail validation.
+Each check lives in `engine/invariant_checks.py` so it can be fed a clean record and a
+dirty one.
+
+The states are `proven`, `locked` and `pending`, and the three entries that were locked
+under the earlier definition are recorded as a downgrade whose reason is the tightening of
+the definition - a row, not a silent edit, so a later reader does not think a behaviour
+broke. Promotion to `locked` needs a green CI on the merge commit and is the registry
+owner's, not the branch's. `docs/INVARIANTS.md` is now generated from
+`data/invariants.json` by `scripts/invariants_doc.py`, with a test that fails on a stale
+document, and every count in it is computed from the entries by state. The five behaviours
+still to come are in the registry as `pending`, with their scope, their planned breaking
+control and their blocker written out rather than left implicit.
+
+`scope_read` is classified by what it does, with a test: with every socket refused it still
+reads a saved scope page and a policy, so it is a local reader and not a target tool or a
+discovery source. Its slot in the recon source map is named `scope_reading` with that
+reason, added to the classification rather than exempted from it. `scripts/presubmit.py`
+runs the whole suite in one invocation, because a chunk boundary is not a suite.
 ### The locked behaviours get a gate, and the scope reader's registration turns CI red
 `f81cc1a` - `data/invariants.json`, `docs/INVARIANTS.md`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_grab_inventory_reconciliation.py`, `engine/sources/whattotest.py`, `tests/test_catalogue_consolidation.py`.
 

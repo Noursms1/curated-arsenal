@@ -1,78 +1,160 @@
 # -*- coding: utf-8 -*-
 """The gate on the locked behaviours.
 
-The registry is not documentation. A locked entry names a test, and this file makes the
-build fail if that test is missing, skipped, xfail'd or does not pass. An entry leaves
-locked only through an exit record with a reason, who decided, the date and what
-replaces it - and the old entry stays in the file, marked.
+The registry is not documentation. A locked entry names a proof and a breaking control, and
+this file fails the build if either is missing, skipped, xfail'd or does not pass. The
+document is generated from the registry, so the two cannot drift, and every count in it is
+computed from the entries by state.
+
+What the gate proves and what it does not: existence, a stable name, no skip and passing
+alone prove a test is alive and not order-dependent. They do not prove it is strong.
+Strength is the breaking control - the wrong behaviour has to be refused, and the refusal
+observed here rather than assumed.
 """
 
+import collections
+import copy
 import json
 import os
-import re
 import subprocess
 import sys
 
-import pytest
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+import invariants_doc  # noqa: E402
+from engine import invariant_checks  # noqa: E402
+
 REGISTRY = json.load(open(os.path.join(ROOT, "data", "invariants.json")))
 ENTRIES = REGISTRY["entries"]
-DOC = open(os.path.join(ROOT, "docs", "INVARIANTS.md"), encoding="utf-8").read()
-STATES = {"locked", "exited"}
+STATES = set(REGISTRY["states"])
+FIELDS = ("id", "statement", "scope", "state", "proof", "breaking_control",
+          "branch_or_commit", "blocker", "proven_at", "why_it_matters")
+ROWS = json.load(open(os.path.join(ROOT, "cases", "grab-inventory-rows.json")))
 
 
-def test_every_entry_is_well_formed():
+def _tampered(change):
+    body = copy.deepcopy(ROWS)
+    change(body)
+    return body
+
+
+# ------------------------------------------------------------------ the entries
+def test_every_entry_carries_every_field_and_no_field_is_implicit():
     seen = set()
     for entry in ENTRIES:
         assert entry["id"] not in seen, "duplicate id: %s" % entry["id"]
         seen.add(entry["id"])
-        assert entry["state"] in STATES, entry["id"]
-        assert entry["behaviour"].strip(), entry["id"]
-        assert entry["locked_at"], entry["id"]
+        for field in FIELDS:
+            assert field in entry, "%s has no %s field; an empty field is written empty, never left out" % (entry["id"], field)
+        assert entry["state"] in STATES, "%s has an unknown state %r" % (entry["id"], entry["state"])
+        assert entry["statement"].strip() and entry["scope"].strip(), entry["id"]
 
 
-def test_a_locked_entry_has_a_proof_that_exists():
+def test_a_proven_or_locked_entry_has_a_correct_face_that_exists():
     for entry in ENTRIES:
-        if entry["state"] != "locked":
+        if entry["state"] == "pending":
             continue
-        proof = entry.get("proof") or {}
-        node = proof.get("test")
-        assert node, "%s is locked with no proof: an entry with no proof is not an entry" % entry["id"]
+        node = (entry.get("proof") or {}).get("test")
+        assert node, "%s is %s with no proof" % (entry["id"], entry["state"])
         path, _, name = node.partition("::")
         assert os.path.isfile(os.path.join(ROOT, path)), "%s: %s is gone" % (entry["id"], path)
         source = open(os.path.join(ROOT, path), encoding="utf-8").read()
-        assert "def %s(" % name in source, "%s: the test %s was renamed or removed" % (entry["id"], name)
+        assert "def %s(" % name in source, "%s: %s was renamed or removed" % (entry["id"], name)
         window = source[source.find("def %s(" % name):]
         window = window[:window.find("\ndef ")] if "\ndef " in window else window
-        assert "skip" not in window, "%s: the test carries a skip" % entry["id"]
-        assert "xfail" not in window, "%s: the test carries an xfail" % entry["id"]
+        assert "skip" not in window and "xfail" not in window, "%s: %s is skipped or xfail'd" % (entry["id"], name)
 
 
-def test_every_locked_test_passes_on_its_own():
-    """The proof has to run, not merely exist. A weakened assertion fails here."""
+def test_a_proven_or_locked_entry_has_a_breaking_control():
     for entry in ENTRIES:
-        if entry["state"] != "locked":
+        if entry["state"] == "pending":
             continue
-        node = entry["proof"]["test"]
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", node, "-p", "no:cacheprovider"],
-            cwd=ROOT, capture_output=True, text=True, timeout=120,
-        )
-        assert result.returncode == 0, "%s: its proof does not pass\n%s\n%s" % (
-            entry["id"], result.stdout[-1500:], result.stderr[-800:])
+        control = entry.get("breaking_control") or {}
+        assert control.get("test"), "%s is %s with no breaking control: that is a lock on the name, not the meaning" % (
+            entry["id"], entry["state"])
+        assert control.get("why"), "%s: the breaking control does not say what it proves" % entry["id"]
 
 
-def test_an_exit_carries_its_reason_and_what_replaces_it():
+def test_every_face_of_a_proven_or_locked_entry_passes_on_its_own():
     for entry in ENTRIES:
-        if entry["state"] != "exited":
+        if entry["state"] == "pending":
             continue
-        exit_record = entry.get("exit") or {}
-        for field in ("reason", "decided_by", "date", "replaced_by"):
-            assert exit_record.get(field), "%s: the exit does not carry %s" % (entry["id"], field)
+        for node in (entry["proof"]["test"], entry["breaking_control"]["test"]):
+            result = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", node, "-p", "no:cacheprovider"],
+                cwd=ROOT, capture_output=True, text=True, timeout=180,
+            )
+            assert result.returncode == 0, "%s: %s does not pass\n%s" % (
+                entry["id"], node, result.stdout[-1200:])
 
 
-def test_the_document_lists_every_locked_id():
-    for entry in ENTRIES:
-        if entry["state"] == "locked":
-            assert "`%s`" % entry["id"] in DOC, "%s is locked but the document does not list it" % entry["id"]
+def test_every_change_to_the_bar_is_recorded_with_its_reason():
+    """A downgrade is a row, not a silent edit: a later reader must not think something broke."""
+    for row in REGISTRY.get("downgrades") or []:
+        for field in ("date", "reason", "decided_by", "from", "to", "entries", "note"):
+            assert row.get(field), "a downgrade row is missing %s" % field
+        for name in row["entries"]:
+            assert any(entry["id"] == name for entry in ENTRIES), "the downgrade names %s, which is not in the registry" % name
+
+
+# ------------------------------------------------------------- one source of truth
+def test_the_document_is_what_the_registry_renders():
+    committed = open(os.path.join(ROOT, "docs", "INVARIANTS.md"), encoding="utf-8").read()
+    assert committed == invariants_doc.render(REGISTRY), (
+        "docs/INVARIANTS.md is not what data/invariants.json renders: run scripts/invariants_doc.py --write")
+
+
+def test_the_counts_in_the_document_are_computed_from_the_rows():
+    by_state = collections.Counter(entry["state"] for entry in ENTRIES)
+    rendered = invariants_doc.render(REGISTRY)
+    for state, number in by_state.items():
+        assert "| %s | %d |" % (state, number) in rendered, "the %s count is not the one computed from the rows" % state
+    assert "| **total** | **%d** |" % len(ENTRIES) in rendered
+
+
+# ------------------------------------------------------- the checks, clean and tampered
+def test_a_clean_record_passes_the_count_check():
+    assert invariant_checks.count_violations(ROWS) == []
+
+
+def test_a_tampered_counter_is_refused():
+    body = _tampered(lambda doc: doc.__setitem__("requests_sent", 262))
+    assert invariant_checks.count_violations(body), "a bare counter was accepted"
+
+
+def test_a_counter_marked_as_evidence_is_refused():
+    body = _tampered(lambda doc: doc.__setitem__("requests_sent", {"value": 262, "is_evidence": True}))
+    assert invariant_checks.count_violations(body)
+
+
+def test_derived_numbers_that_disagree_with_the_rows_are_refused():
+    body = _tampered(lambda doc: doc["derived"].__setitem__("http_responses", doc["derived"]["http_responses"] + 1))
+    assert invariant_checks.count_violations(body)
+
+
+def test_a_clean_record_passes_the_header_claim_check():
+    assert invariant_checks.header_claim_violations(ROWS) == []
+
+
+def test_a_pre_http_row_claiming_the_header_was_sent_is_refused():
+    def tamper(doc):
+        for row in doc["rows"]:
+            if row.get("http_request") == "none sent":
+                row["identification_header"] = "sent with X-Bug-Bounty"
+                return
+        raise AssertionError("the record has no pre-HTTP row to tamper with")
+
+    assert invariant_checks.header_claim_violations(_tampered(tamper))
+
+
+def test_a_row_that_may_have_sent_a_request_cannot_claim_not_applicable():
+    def tamper(doc):
+        for row in doc["rows"]:
+            if row.get("http_request") == "sent":
+                row["identification_header"] = "not applicable: no HTTP request was sent"
+                return
+        raise AssertionError("the record has no sent row to tamper with")
+
+    assert invariant_checks.header_claim_violations(_tampered(tamper))

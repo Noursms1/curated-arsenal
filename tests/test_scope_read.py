@@ -134,3 +134,43 @@ def test_the_artefact_records_the_hash_of_every_input(tmp_path):
     assert [row["file"] for row in artefact["inputs"]] == [one, policy]
     assert all(len(row["sha256"]) == 64 for row in artefact["inputs"])
     assert artefact["program"] == "example"
+
+
+def test_it_works_with_the_network_blocked(tmp_path, monkeypatch):
+    """The classification is by behaviour, with a test: scope_read is a local reader.
+
+    If it were a discovery source it would need the allowlist and a token that never
+    reaches a log; if it were a target tool it would need the program header. It is
+    neither, and this proves it: with every socket refused, it still reads the saved
+    scope pages and policy and produces the artefact.
+    """
+    import socket
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("scope_read tried to open a socket: it is not a local reader after all")
+
+    monkeypatch.setattr(socket, "socket", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+    one = _write(tmp_path, "p1.json", PAGE_ONE)
+    policy = _write(tmp_path, "policy.txt", POLICY_WITH_EVERYTHING)
+    artefact = scope_read.read([one], policy_path=policy, program="example")
+
+    assert artefact["scope"]["assets_returned"] == 3
+    assert artefact["traffic_rules"]["header"]["name"] == "X-Bug-Bounty"
+
+
+def test_its_classification_slot_is_a_slot_not_an_exception():
+    """A new tool needs a classification, not an exemption.
+
+    The recon source map names it with a reason like every other not-for-a-target tool,
+    and the reason is the behaviour the network-block test above proves.
+    """
+    sys.path.insert(0, ROOT)
+    from engine.sources import whattotest
+
+    slots = [entry for entry in whattotest.NOT_FOR_A_TARGET
+             if "scope_read" in (entry.get("ids") or ())]
+    assert len(slots) == 1, "scope_read is in %d slots, expected exactly one" % len(slots)
+    assert slots[0]["capability"] == "scope_reading"
+    assert "saved" in slots[0]["why_not"] and "not a host" in slots[0]["why_not"]

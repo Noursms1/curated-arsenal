@@ -24,10 +24,11 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
 
     hits = []
     location = None
+    status = 302
 
     def do_GET(self):  # noqa: N802 - the base class names it
         type(self).hits.append(self.path)
-        self.send_response(302)
+        self.send_response(type(self).status)
         self.send_header("Location", type(self).location)
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -36,8 +37,8 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def _serve(location=None):
-    handler = type("H", (_Recorder,), {"hits": [], "location": location})
+def _serve(location=None, status=302):
+    handler = type("H", (_Recorder,), {"hits": [], "location": location, "status": status})
     server = http.server.HTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -77,3 +78,27 @@ def test_the_row_carries_the_destination_as_data():
     assert label == "redirect"
     assert location == destination_url
     assert destination_url in why
+
+
+def test_a_following_opener_does_reach_the_second_server():
+    """The breaking control: the measurement is real.
+
+    Without this, "the destination received zero requests" could mean a server that does
+    not record rather than a hop that did not happen. The same two servers, opened with
+    urllib's default opener, must produce a request on the second one.
+    """
+    import urllib.request
+
+    destination, destination_handler = _serve(status=200)
+    destination_url = "http://127.0.0.1:%d/reached" % destination.server_address[1]
+    source, _ = _serve(location=destination_url)
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/" % source.server_address[1], timeout=5) as response:
+            response.read()
+    finally:
+        source.shutdown()
+        destination.shutdown()
+
+    assert destination_handler.hits == ["/reached"], (
+        "a following opener did not reach the destination, so the no-redirect test proves nothing: %r"
+        % destination_handler.hits)

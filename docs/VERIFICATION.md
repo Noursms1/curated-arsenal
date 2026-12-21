@@ -91,3 +91,15 @@ This rule came out of two failures on the same night: a request count that was a
 rather than the rows, and a claim that a tool follows redirects when its opener is built
 on a handler that refuses to. Both were written from the call site, and both times the
 artefact disagreed.
+
+## A chunk boundary is not a suite
+
+A local run that stops before the end is not evidence about the tree, and the comment
+saying so was already in the test file that caught it. So the rule is a command:
+`python scripts/presubmit.py` runs the whole suite in one invocation, exactly as CI does,
+and exits non-zero on any failure. A push follows a clean run of it, or the push carries
+the reason it did not.
+
+Two classes of breakage it would have caught on the night it was written: a registry
+change that moved a count another test held, and a new tool that fell through to the
+unmapped reason in the recon source map.
