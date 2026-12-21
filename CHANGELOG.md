@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### The invariants get a state machine, breaking controls, and a generated document
-`PENDING` - `data/invariants.json`, `docs/INVARIANTS.md`, `scripts/invariants_doc.py`, `engine/invariant_checks.py`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_scope_read.py`, `scripts/presubmit.py`, `docs/VERIFICATION.md`.
+`0df2cb0` - `data/invariants.json`, `docs/INVARIANTS.md`, `scripts/invariants_doc.py`, `engine/invariant_checks.py`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_scope_read.py`, `scripts/presubmit.py`, `docs/VERIFICATION.md`.
 
 The lock had proved that a test is alive, not that it is strong: a test whose body is
 `assert True` passed every check. Each entry now carries two faces - the correct behaviour
