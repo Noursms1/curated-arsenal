@@ -9,6 +9,23 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The scope tail closed, and a program's traffic rules read before the first request
+`81df471` - `cases/epicgames-recon.json`, `cases/raw/epicgames-policy.txt`, `cases/raw/epicgames-structured-scopes-page1.json`, `cases/raw/epicgames-structured-scopes-page2.json`, `docs/HUNTING.md`.
+
+The second page of Epic Games' structured scopes was read and carries no next
+link, so the eligible set is now the whole set the call offers rather than the
+first page of it - counted from the saved responses, not from a sentence. Both
+pages and the program's policy are saved in `cases/raw/` with their hashes, so a
+reviewer recomputes every number from the bytes. The policy's own traffic rules
+are recorded with the sentence that states each one: the `X-Bug-Bounty:
+Hackerone-<username>` header, a test account whose username contains `sectest`,
+and the exclusion of automated-scanner output that arrives without analysis. No
+rate figure appears anywhere in that policy, and the record carries the search
+terms that establish the absence instead of asserting it. `docs/HUNTING.md` gains
+the rule that follows from it: a program's identification rule is read before the
+first request, because a script that bypasses the runner bypasses its headers with
+it. Nothing was sent to any Epic Games host.
+
 ### An execution environment for untrusted files, with its containment tripped rather than described
 `e126416` - `docker/security-lab/Dockerfile`, `docker/security-lab/harvest.sh`, `docker/security-lab/packages.txt`, `engine/security_lab.py`, `data/scripts/security_lab.py`, `data/reviews/security_lab.md`, `tests/test_security_lab.py`, `tests/test_security_lab_container.py`, `.github/workflows/ci.yml`, `app.py`, `engine/program_rules.py`, `config/program_rules.json`, `docs/SECURITY-LAB.md`, `docs/REVERSE-ENGINEERING.md`, `README.md`.
 
