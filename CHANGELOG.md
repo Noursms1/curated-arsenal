@@ -9,6 +9,35 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The ineligible-class filter was inert, and now it refuses to guess
+`4e5e899` - `engine/class_filter.py`, `config/program_profiles.json`,
+`config/ineligible_class_map.json`, `scripts/map_ineligible_classes.py`,
+`tests/test_class_filter_against_profiles.py`.
+
+The filter that decides whether a tool's output may be reported against a program read each
+program's out-of-scope list by a `class` key. No row of any profile had one, so the index came
+back empty for all eleven programs - 0 of Grab's 49 rows - and the two cases that do the
+excluding could never fire. A tool declared to produce `missing_security_header` came back
+`passes` for Grab while the sentence excluding that class sat in Grab's profile.
+
+Two changes. The mapping gives every row a class id or marks it `unmapped` with the reason no
+library class stands for it. The guard makes a `passes` conditional on the list being
+readable: `coverage()` reports rows, mapped, unmapped and unindexed, every decision carries it,
+and any unindexed row turns a pass into `needs_decision` naming the count. `filtered` and
+`partial` are unchanged.
+
+**Only Grab can run under this.** Across all eleven profiles the list is 284 rows, 2 mapped, 47
+unmapped, 235 unindexed, so the other ten programs return `needs_decision` for every tool until
+someone maps their rows. That is not a regression: before this they returned `passes` without
+ever reading their own list. It is the difference between a filter that said yes and a filter
+that says it does not know, and it stays visible until each profile's list is mapped or marked
+unmapped.
+
+Two rows stay deliberately unmapped. "Disclosure of known public files (e.g. robots.txt)" is not
+`exposed_file` - the policy excludes files that are already public, and the library's class is a
+file that is not, so mapping them would suppress a real finding. "Lack of cookie flags on
+non-sensitive cookies" is not `missing_security_header`, which is about response headers.
+
 ### A push is not done until its conclusion is read
 `6353645` - `docs/VERIFICATION.md`.
 
