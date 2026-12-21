@@ -85,9 +85,23 @@ is measurable rather than a feeling.
 | cycle | target | mirrors (all in scope) | divergences | hypotheses formed | requests sent | leads | outcome |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | snapchat, epicgames, airbnb | 81 in-scope URL assets read, 18 probed | 0 inside a family | 0 | 18 | 0 | no lead; see `docs/HUNT-STATE.md` |
+| 2 | discourse (repository) | no mirrors: a repository, not a host | 0 | 1 (the missing guard) | 0 | 0 | no lead; the guard question needs a call graph the tool does not have for Ruby |
+| 3 | shopify | 6 surfaces probed | 0 survived explanation | 1 | 18 | 0 | no lead; `cases/shopify-recon.json` |
+| 4 | goldmansachs | 3 surfaces probed | 0 - no comparable pair | 0 | 9 | 0 | no lead; the control gate closed it, `cases/goldmansachs-recon.json` |
+| 5 | rockstargames | 3 surfaces probed | 3 measured, 0 reaching impact | 2 | 15 | 0 | no lead; `cases/rockstargames-recon.json` |
 
 The mirror count and the divergence count are reported every cycle next to the lead count, so the
 three-cycle verdict rests on numbers and not on a recollection of how it felt.
+
+**The verdict, applied to itself.** The condition has been met and passed: five cycles, zero leads,
+every divergence explained before it reached impact. By this document's own rule the differential
+method is a failed method for the programs it was pointed at, and saying otherwise would be the kind of
+recollection this table exists to prevent. What the cycles did establish is narrower and still worth
+keeping: the control gate reliably removes catch-alls and unresponsive hosts, and equivalence can be
+proven cheaply by body hash. What they did not establish is a single candidate worth an impact
+question. The honest next step is the rotation in `scripts/investigate.py` on the next program rather
+than a sixth differential sweep, unless the method is changed first - for example by pointing it at
+code in scope rather than at page shells.
 
 ## What it cannot do
 

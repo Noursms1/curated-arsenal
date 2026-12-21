@@ -473,6 +473,32 @@ comparison was made, so nothing reached the impact step and **Blackbox was not i
 the method's own control gate closed it first, and the report says so rather than crediting the tool.
 Next in the order is rockstargames.
 
+### Cycle 8: rockstargames, one proven equivalence, and the method's own verdict
+
+rockstargames is sixth in the order. Its scope holds 7 in-scope URLs; the `rockstargames.com` family
+has five, of which three were probed.
+
+**Equivalence was proven before anything was compared.** `www.rockstargames.com` and
+`socialclub.rockstargames.com` return the identical 3546-byte body with the same hash at `/`, and both
+refuse the control path with a 404, so the equality is between two responses and not between two
+shells. That equivalence holds at the root and nowhere else: on `/login`, socialclub answers 302 with a
+route and `www` answers 404 with the same bytes it gives for a path that cannot exist, which means
+`www` cannot serve as a comparison surface for any other path.
+
+Three divergences were measured and all three were explained before impact: two different robots files
+with different header sets, HSTS present at `/` and absent at `/robots.txt` on the same host, and two
+different unknown-path handlers. None is a finding, and each is recorded with the reason it is not.
+
+Numbers: 3 surfaces probed, 1 equivalent pair proven, 3 divergences, 2 hypotheses, 15 requests,
+**0 leads**. Blackbox was not invoked: nothing reached the impact step.
+
+**The method's verdict, applied to itself.** `docs/METHOD.md` sets its own failure condition: no lead
+across three cycles and the method is dropped. The table now carries every cycle, and the count is five
+cycles with zero leads, every divergence explained before impact. By its own rule the differential
+method has failed for these programs. What survives is narrower: the control gate removes catch-alls and
+unresponsive hosts reliably, and equivalence is cheap to prove by body hash. What it never produced is a
+candidate worth an impact question, which is the thing the method exists for.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that

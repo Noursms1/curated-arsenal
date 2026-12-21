@@ -1,0 +1,76 @@
+{
+ "recorded": "hand-written evidence, not generated; rows are in cases/rockstargames-mirrors.json",
+ "program": "rockstargames",
+ "probed_at": "2026-12-21T11:58 EET",
+ "order_position": "6th in docs/PROGRAM-ORDER-COMPETITION.md",
+ "scope": {
+  "in_scope_urls": 7,
+  "families": {
+   "rockstargames.com": 5,
+   "rockstarnorth.com": 1,
+   "circolocorecords.com": 1
+  }
+ },
+ "conditions_met": {
+  "1_equivalence_before_comparison": "established for one pair and only at one path: www.rockstargames.com and socialclub.rockstargames.com return the identical 3546-byte body with the same sha256 at /. Both refuse the control path with a 404, so neither is a catch-all and the equality is a real equality of response, not of shell. prod.ros was probed but has no sibling: its / and its control both return the same 1245-byte 404, so it distinguishes nothing.",
+  "2_no_security_conclusion_from_429_or_403": "no 429 or 403 appeared on these hosts. The 404s are used only to test catch-all status.",
+  "3_size_or_header_difference_is_not_a_vulnerability": "three measurable differences were found and each carries an explanation that does not reach a vulnerability; none is reported as a finding.",
+  "4_scope_and_rate": "all hosts are in the structured scope; three surfaces, three requests each, 1.5s pause, one pass. support.rockstargames.com timed out in the first listing and was excluded rather than retried."
+ },
+ "equivalence": {
+  "pair": [
+   "https://www.rockstargames.com/",
+   "https://socialclub.rockstargames.com/"
+  ],
+  "basis": "identical sha256 4a1798744258f9ad, identical 3546-byte body at /, both 404 on the control path",
+  "scope_of_equivalence": "the root path only: the two hosts diverge on every other path measured, so they are one application at / and not one application overall"
+ },
+ "divergences": [
+  {
+   "what": "/robots.txt",
+   "www": "200, 311 bytes, HSTS present, no X-Frame-Options",
+   "socialclub": "200, 608 bytes, HSTS absent, X-Frame-Options present",
+   "explanation": "two different files served by two different routes: the sizes differ, so the content differs, and the header sets differ with them",
+   "is_vulnerability": false,
+   "why_not": "a robots file is public by definition and carries no credentials or session; a missing HSTS on one public text file changes no attack surface"
+  },
+  {
+   "what": "HSTS on the same host across paths",
+   "finding": "socialclub sends HSTS at / and not at /robots.txt",
+   "explanation": "the static path is answered by a different backend that does not add the header, which the differing 404 bodies on the same host corroborate",
+   "is_vulnerability": false,
+   "why_not": "HSTS is a per-response header and a browser that has seen the host's / response already holds the policy; nothing here downgrades a request"
+  },
+  {
+   "what": "unknown-path handler",
+   "www": "404, 2447 bytes, no X-Frame-Options",
+   "socialclub": "404, 12205 bytes, X-Frame-Options present",
+   "explanation": "the two hosts answer unknown paths from different applications even though / is the same bytes",
+   "is_vulnerability": false,
+   "why_not": "a difference between two error pages is a routing fact; nothing in either response is attacker-controlled in a way that was tested"
+  }
+ ],
+ "numbers": {
+  "in_scope_urls": 7,
+  "surfaces_probed": 3,
+  "equivalent_pairs_proven": 1,
+  "divergences": 3,
+  "divergences_that_reached_impact": 0,
+  "leads": 0,
+  "hypotheses_formed": 2,
+  "requests_sent": 15
+ },
+ "blackbox": "not invoked: no candidate reached the impact step. All three divergences were explained as routing and header facts before any impact question arose.",
+ "died_at_explanation": "every divergence: the equivalence held only for the root path, and the differences found were two static files and two error pages, none of which carries a state an attacker could act on",
+ "next": "the next program in the order is grab (7th); rockstargames has one proven equivalence that stops at the root, and would need a path the application actually handles to go further",
+ "hypothesis_2": {
+  "formed": "if www and socialclub are one application at /, a path the application handles should behave the same on both",
+  "tested_with": "/login on both hosts, one request each",
+  "result": {
+   "socialclub": "302, 135 bytes, HSTS and X-Frame-Options present - a route that redirects",
+   "www": "404, 2447 bytes, sha256 identical to www's own control-path 404"
+  },
+  "reading": "www answers every non-root path with one uniform error page, so on www a path and a non-path are indistinguishable; socialclub has routes. The equivalence therefore holds at / only, and www cannot be used as a comparison surface for any other path.",
+  "lead": false
+ }
+}

@@ -1,0 +1,217 @@
+{
+ "handle": "rockstargames",
+ "in_scope_urls": 7,
+ "tested": 2,
+ "family": "rockstargames.com",
+ "families": {
+  "rockstargames.com": 5,
+  "rockstarnorth.com": 1,
+  "circolocorecords.com": 1
+ },
+ "rows": [
+  {
+   "url": "https://socialclub.rockstargames.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 3546,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en_us\">\n<head>\n<base href=\"\">\n<meta charset=\"utf-8\">\n<title>Rockstar Games</title>\n<link href=\"https://www.rockstargames.com\" rel=\"canonical\">\n<link rel=\"icon\" type=\"image/x-icon\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon.ico\">\n<link rel=\"icon\" type=\"image/png\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favi",
+   "sha256": "4a1798744258f9ad",
+   "server": null,
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; preload;",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://socialclub.rockstargames.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 608,
+   "body_head": "User-agent: archive.org_bot\r\nDisallow: /member/\r\nDisallow: /crew/\r\nDisallow: /photo/\r\nDisallow: /job/\r\nDisallow: /video/\r\n\r\nUser-agent: ia_archiver\r\nDisallow: /member/\r\nDisallow: /crew/\r\nDisallow: /photo/\r\nDisallow: /job/\r\nDisallow: /video/\r\n\r\nUser-agent: ia_archiver\r\nDisallow: /\r\n\r\nUser-agent: Applebot-Extended \r\nDisallow: /\r\n\r\nUser-agent: CCBot\r\nDisallow: /\r\n\r\nUser-agent: cohere-ai\r\nDisallow: /\r",
+   "sha256": "a0f3381a8cd772ab",
+   "server": null,
+   "content_type": "text/plain",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://prod.ros.rockstargames.com/",
+   "method": "GET",
+   "status": 404,
+   "bytes": 1245,
+   "body_head": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\r\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=iso-8859-1\"/>\r\n<title>404 - File or directory not found.</title>\r\n<style type=\"text/css\">\r\n<!--\r\nbody{margin:0;font-size:.7em;font-family:Verdana, Arial, Helvetica, sans-serif;",
+   "sha256": "dc1d54dab6ec8c00",
+   "server": "Microsoft-IIS/10.0",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://prod.ros.rockstargames.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 29,
+   "body_head": "\ufeffUser-agent: *\r\nDisallow: /",
+   "sha256": "7e66c29e5f3dc0c3",
+   "server": "Microsoft-IIS/10.0",
+   "content_type": "text/plain",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://www.rockstargames.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 3546,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en_us\">\n<head>\n<base href=\"\">\n<meta charset=\"utf-8\">\n<title>Rockstar Games</title>\n<link href=\"https://www.rockstargames.com\" rel=\"canonical\">\n<link rel=\"icon\" type=\"image/x-icon\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon.ico\">\n<link rel=\"icon\" type=\"image/png\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favi",
+   "sha256": "4a1798744258f9ad",
+   "server": null,
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; preload;",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://www.rockstargames.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 311,
+   "body_head": "User-agent: ia_archiver\nDisallow: /\n\nUser-agent: Applebot-Extended \nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: cohere-ai\nDisallow: /\n\nUser-agent: cohere-training-data-crawler\nDisallow: /\n\nUser-agent: ClaudeBot\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: Meta-ExternalAgent\nDisallow: /\n",
+   "sha256": "5912fa009c90e254",
+   "server": null,
+   "content_type": "text/plain; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; preload;",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://socialclub.rockstargames.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 404,
+   "bytes": 12205,
+   "body_head": "\r\n\r\n<!doctype html>\r\n\r\n\r\n\r\n<html\r\n    class=\"no-js \"\r\n    lang=\"en-US\"\r\n    data-agent=\"arsenal-mirror-scan/1\"\r\n    >\r\n\r\n<head data-template-set=\"html5-reset\">\r\n\r\n    <meta charset=\"utf-8\">\r\n    <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\">\r\n    <title data-rh=\"\">Page Not Found - Rockstar Games</title>\r\n    <meta name=\"title\" content=\"Page Not Found - Rockstar Games\" data-rh=\"\">\r\n    <meta",
+   "sha256": "90dac26570928b9d",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000",
+    "content-security-policy": null,
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://prod.ros.rockstargames.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 404,
+   "bytes": 1245,
+   "body_head": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\r\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=iso-8859-1\"/>\r\n<title>404 - File or directory not found.</title>\r\n<style type=\"text/css\">\r\n<!--\r\nbody{margin:0;font-size:.7em;font-family:Verdana, Arial, Helvetica, sans-serif;",
+   "sha256": "dc1d54dab6ec8c00",
+   "server": "Microsoft-IIS/10.0",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://www.rockstargames.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 404,
+   "bytes": 2447,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en_us\">\n<head>\n<base href=\"\">\n<meta charset=\"utf-8\">\n<title>Rockstar Games</title>\n<link rel=\"icon\" type=\"image/x-icon\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon.ico\">\n<link rel=\"icon\" type=\"image/png\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png\">\n<meta name=\"author\" content=\"Rockstar Game",
+   "sha256": "7928ae082dc78338",
+   "server": null,
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; preload;",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://socialclub.rockstargames.com/login",
+   "method": "GET",
+   "status": 302,
+   "bytes": 135,
+   "body_head": "<html><head><title>Object moved</title></head><body>\r\n<h2>Object moved to <a href=\"/Blocker/AuthCheck\">here</a>.</h2>\r\n</body></html>\r\n",
+   "sha256": "eb527eab4ab99d98",
+   "server": null,
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000",
+    "content-security-policy": null,
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://www.rockstargames.com/login",
+   "method": "GET",
+   "status": 404,
+   "bytes": 2447,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en_us\">\n<head>\n<base href=\"\">\n<meta charset=\"utf-8\">\n<title>Rockstar Games</title>\n<link rel=\"icon\" type=\"image/x-icon\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon.ico\">\n<link rel=\"icon\" type=\"image/png\" href=\"https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png\">\n<meta name=\"author\" content=\"Rockstar Game",
+   "sha256": "7928ae082dc78338",
+   "server": null,
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; preload;",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  }
+ ],
+ "distinct_bodies": 7,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 0 shell row(s) excluded",
+ "divergent_in_family": true
+}

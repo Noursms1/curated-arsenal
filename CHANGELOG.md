@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Cycle 8: rockstargames compared, and the method's own verdict reached
+`PENDING` - `cases/rockstargames-recon.json`, `cases/rockstargames-mirrors.json`, `docs/METHOD.md`, `docs/HUNT-STATE.md`. rockstargames produced the first proven equivalence in the hunt - two hosts returning the identical body and hash at the root, neither of them a catch-all - and it held only at the root: one host answers every other path with a single uniform error page, so it cannot be a comparison surface. Three divergences were measured, all explained before impact, none a finding. The method table now carries every cycle, and it reaches the document's own failure condition: five cycles, zero leads, every divergence explained before it could reach impact. The method is recorded as failed for these programs, with what it did establish - the control gate and cheap equivalence by hash - kept and named separately from what it never produced.
+
+
 ### Cycle 7: goldmansachs, and a control gate that closed the cycle before any comparison
 `PENDING` - `cases/goldmansachs-recon.json`, `cases/goldmansachs-mirrors.json`, `docs/HUNT-STATE.md`. goldmansachs was next in the order and produced no comparison, which is recorded as the result rather than as a shortage: one surface in its family is a catch-all that answers any path with the same body, one answered nothing at three paths, and the third has no sibling to be compared with. The two single-surface assets are recorded as negatives with their reasons - an address that exists in the program's own zone and refuses connections is a service state, and a name with no DNS record and no dangling CNAME is not a takeover path. No comparison means nothing reached impact, so the cycle states that the tool was not invoked rather than crediting it with a rejection the control gate made. The four conditions set for this program are recorded one by one with how each was met.
 
