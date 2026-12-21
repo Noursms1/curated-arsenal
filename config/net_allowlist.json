@@ -1,0 +1,13 @@
+{
+  "_comment": "Source services a run may always reach, by exact host or an explicit dotted suffix. A discovery source is permitted here and is never given a program header: the allowlist permits the connection, it does not identify it. Nothing here is a wildcard over a program's estate, and a bare domain is never an entry.",
+  "version": 1,
+  "hosts": [
+    "crt.sh",
+    ".crt.sh",
+    "urlscan.io",
+    ".urlscan.io",
+    "index.commoncrawl.org",
+    "web.archive.org",
+    "api.hackertarget.com"
+  ]
+}

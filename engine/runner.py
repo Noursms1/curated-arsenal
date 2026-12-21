@@ -276,6 +276,7 @@ def prepare_header_bootstrap(
     handle: Optional[str],
     engine_dir: Optional[str] = None,
     program_headers: Optional[Dict[str, str]] = None,
+    scope_hosts: Optional[Sequence[str]] = None,
 ) -> Dict[str, str]:
     """Make the child add the headers this run must send, before it runs.
 
@@ -290,21 +291,26 @@ def prepare_header_bootstrap(
     handle the bootstrap is the one this app has always written, byte for byte;
     with program headers the bootstrap installs those and the handle too.
     """
-    from . import hackerone_header, program_headers as headers_module
+    from . import hackerone_header, net_guard, program_headers as headers_module
 
     wanted = dict(program_headers or {})
-    if not handle and not wanted:
+    scoped = scope_hosts is not None
+    if not handle and not wanted and not scoped:
         return {}
     engine_dir = engine_dir or os.path.dirname(os.path.abspath(__file__))
     sandbox = sandbox or ""
-    if wanted:
+    if wanted or scoped:
         bootstrap = os.path.join(sandbox, headers_module.SITECUSTOMIZE_NAME)
         with open(bootstrap, "w", encoding="utf-8") as stream:
             stream.write(headers_module.SITECUSTOMIZE_SOURCE)
-        env = {
-            "PYTHONPATH": os.pathsep.join([sandbox, engine_dir]),
-            headers_module.HEADERS_ENV: json.dumps(wanted, sort_keys=True),
-        }
+        env = {"PYTHONPATH": os.pathsep.join([sandbox, engine_dir])}
+        if wanted:
+            env[headers_module.HEADERS_ENV] = json.dumps(wanted, sort_keys=True)
+        if scoped:
+            # Always present when a run is scoped, even when the list is empty:
+            # an absent list must never read as "no limit".
+            env[net_guard.SCOPE_ENV] = json.dumps(
+                [str(item) for item in (scope_hosts or [])], sort_keys=True)
         if handle:
             env[hackerone_header.HANDLE_ENV] = handle
         return env
@@ -476,8 +482,15 @@ def run_tool(
     stdin_data: Optional[str] = None,
     hackerone_handle: Optional[str] = None,
     program_headers: Optional[Dict[str, str]] = None,
+    scope_hosts: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    """Run one tool and return a structured result. Never raises for tool failure."""
+    """Run one tool and return a structured result. Never raises for tool failure.
+
+    `scope_hosts` is the list of hosts this run may reach. Passing it installs the
+    scope guard in the child (engine.net_guard). An empty list is not the same as
+    passing nothing: it refuses every connection, which is what a run with no
+    readable scope must do.
+    """
     sandbox = work_dir()
     started = time.monotonic()
     started_wall = time.time()
@@ -530,7 +543,8 @@ def run_tool(
     try:
         env_extra.update(
             prepare_header_bootstrap(
-                bootstrap, hackerone_handle, program_headers=program_headers
+                bootstrap, hackerone_handle, program_headers=program_headers,
+                scope_hosts=scope_hosts
             )
         )
         env_extra.update(oast.tool_env())

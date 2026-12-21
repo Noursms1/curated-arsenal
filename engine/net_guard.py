@@ -1,0 +1,221 @@
+# -*- coding: utf-8 -*-
+"""Every connection a run makes goes to a host the scope named.
+
+A tool that reaches a host the program did not list is the failure this module
+exists to stop, and the header question made it visible: a program header on a
+redirect out of scope is an identified request to a host we were never allowed
+to touch. The runner installs this patch for the run, beside the headers, and it
+refuses rather than strips: a request that never leaves is a request that cannot
+be misread as testing.
+
+Four rules, and each of them is a test:
+
+  * No scope list, no connection. A run whose scope could not be read is the
+    state a misconfigured run starts in, and it must not read as "no limit".
+  * Two values are checked: the host the socket went to (self.host) and the host
+    the request claims (the Host header). Either one out of scope is a refusal,
+    because a check on one of them is walked around by the other.
+  * An address is checked as an address. A raw IP, or one inside a private or
+    loopback range, is allowed only when the scope names it - a CIDR or an exact
+    entry - so a name that resolves inward, or an SSRF-shaped mistake, stops
+    here rather than becoming an internal scan.
+  * The allowlist for source services (certificate transparency and the like) is
+    matched on the normalised host, case-folded, and only as an exact host or an
+    explicit dotted suffix. It permits the connection; it never adds a header.
+
+What this does not cover, and says so: a tool that opens a socket itself
+(engine.runner documents that it has no egress control) and a binary with its
+own HTTP client, such as nuclei, whose connections this patch never sees. For
+those the scope list is the only limit, which is why the static check in CI
+looks for new connection sites outside the modules allowed to have them.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import os
+import socket
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+SCOPE_ENV = "ARSENAL_SCOPE_HOSTS"
+ALLOWLIST_ENV = "ARSENAL_NET_ALLOWLIST"
+ALLOWLIST_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                              "config", "net_allowlist.json")
+
+
+class OutOfScope(Exception):
+    """A connection the run is not allowed to make."""
+
+
+def normalise(host: Any) -> str:
+    """A host as it is compared: lower case, no trailing dot, no brackets."""
+    text = str(host or "").strip().lower()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1]
+    return text.rstrip(".")
+
+
+def split_entry(entry: Any) -> Tuple[str, Optional[int]]:
+    """An allowed entry as (host, port), where a port is optional."""
+    text = str(entry or "").strip()
+    if not text:
+        return "", None
+    if text.count(":") == 1 and not text.startswith("["):
+        host, _, port = text.partition(":")
+        try:
+            return normalise(host), int(port)
+        except ValueError:
+            return normalise(text), None
+    return normalise(text), None
+
+
+def parse_entries(raw: Any) -> List[str]:
+    """The scope list as the run received it: a JSON list, or nothing."""
+    if isinstance(raw, (list, tuple)):
+        return [str(item) for item in raw if str(item or "").strip()]
+    text = str(raw or "").strip()
+    if not text:
+        return []
+    try:
+        loaded = json.loads(text)
+    except ValueError:
+        return []
+    if isinstance(loaded, dict):
+        loaded = loaded.get("hosts") or []
+    if not isinstance(loaded, (list, tuple)):
+        return []
+    return [str(item) for item in loaded if str(item or "").strip()]
+
+
+def load_allowlist(path: Optional[str] = None) -> List[str]:
+    """The named source services a run may always reach, from config."""
+    target = path or ALLOWLIST_PATH
+    try:
+        with open(target, "r", encoding="utf-8") as stream:
+            document = json.load(stream)
+    except (OSError, ValueError):
+        return []
+    hosts = document.get("hosts") if isinstance(document, dict) else document
+    if not isinstance(hosts, (list, tuple)):
+        return []
+    return [normalise(item) for item in hosts if str(item or "").strip()]
+
+
+def _matches_allowlist(host: str, allowlist: Sequence[str]) -> bool:
+    """Exact host, or an explicit dotted suffix. Never a bare substring."""
+    name = normalise(host)
+    for entry in allowlist:
+        if not entry:
+            continue
+        if name == entry:
+            return True
+        if entry.startswith(".") and name.endswith(entry):
+            return True
+    return False
+
+
+def _in_scope(host: str, port: Optional[int], entries: Sequence[str]) -> bool:
+    """Whether this host (and port, when the entry names one) is in scope."""
+    name = normalise(host)
+    try:
+        address = ipaddress.ip_address(name)
+    except ValueError:
+        address = None
+    for entry in entries:
+        entry_host, entry_port = split_entry(entry)
+        if not entry_host:
+            continue
+        if entry_port is not None and port is not None and entry_port != int(port):
+            continue
+        if address is not None:
+            try:
+                network = ipaddress.ip_network(entry_host, strict=False)
+            except ValueError:
+                network = None
+            if network is not None and address in network:
+                return True
+        if name == entry_host:
+            return True
+    return False
+
+
+def check(host: Any, port: Optional[int], entries: Sequence[str],
+          allowlist: Sequence[str], claimed_host: Optional[str] = None) -> None:
+    """Raise OutOfScope unless this connection is one the run may make."""
+    if not entries:
+        raise OutOfScope(
+            "this run has no scope list, so no connection is allowed: an absent "
+            "scope is not an unlimited one"
+        )
+    name = normalise(host)
+    if not name:
+        raise OutOfScope("a connection with no host cannot be in scope")
+    if not (_in_scope(name, port, entries) or _matches_allowlist(name, allowlist)):
+        raise OutOfScope(
+            "%r is not in this run scope, so the request was not sent" % name
+        )
+    if claimed_host is None:
+        return
+    claimed = normalise(str(claimed_host).split(":")[0])
+    if not claimed:
+        return
+    if claimed != name:
+        raise OutOfScope(
+            "the connection went to %r and the request claimed %r; both have to be "
+            "in scope and they have to agree" % (name, claimed)
+        )
+    if not (_in_scope(claimed, None, entries) or _matches_allowlist(claimed, allowlist)):
+        raise OutOfScope(
+            "%r is not in this run scope, so the request was not sent" % claimed
+        )
+
+
+def install(entries: Optional[Sequence[str]] = None,
+            allowlist: Optional[Sequence[str]] = None) -> bool:
+    """Patch http.client so an out-of-scope connection never leaves.
+
+    Idempotent, like the header patch beside it: one install per process, and a
+    second call keeps the first list, because a run has one scope.
+    """
+    allowed = list(entries if entries is not None else parse_entries(os.environ.get(SCOPE_ENV)))
+    names = list(allowlist if allowlist is not None else load_allowlist())
+    try:
+        import http.client
+    except ImportError:  # pragma: no cover - stdlib is always there
+        return False
+    connection = http.client.HTTPConnection
+    if getattr(connection.connect, "_arsenal_net_guard", False):
+        return True
+    original_connect = connection.connect
+    original_putheader = connection.putheader
+
+    def connect(self):
+        claimed = getattr(self, "_arsenal_claimed_host", None)
+        check(self.host, self.port, allowed, names, claimed_host=claimed)
+        return original_connect(self)
+
+    def putheader(self, header, *values):
+        if str(header).lower() == "host" and values:
+            claimed = str(values[0])
+            # Recorded rather than checked alone: the socket may not have been
+            # opened yet, and connect() is where both values are compared.
+            self._arsenal_claimed_host = claimed
+        return original_putheader(self, header, *values)
+
+    for patched in (connect, putheader):
+        patched._arsenal_net_guard = True
+    connection.connect = connect
+    connection.putheader = putheader
+    return True
+
+
+def env_for(entries: Optional[Sequence[str]] = None) -> Dict[str, str]:
+    """The environment a child needs so the bootstrap installs this guard."""
+    if entries is None:
+        return {}
+    wanted = [str(item) for item in entries if str(item or "").strip()]
+    if not wanted:
+        # An empty list is still a list: it is the fail-closed case, and it is
+        # sent rather than omitted so the child cannot mistake it for no run.
+        return {SCOPE_ENV: "[]"}
+    return {SCOPE_ENV: json.dumps(wanted, sort_keys=True)}

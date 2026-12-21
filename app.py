@@ -817,6 +817,7 @@ def _run_one(
     tool: Dict[str, Any], argv: List[str], hackerone_handle: Optional[str] = None,
     extra_env: Optional[Dict[str, str]] = None,
     program_headers: Optional[Dict[str, str]] = None,
+    scope_hosts: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     try:
         script = registry().script_path(tool)
@@ -829,7 +830,8 @@ def _run_one(
             "stderr": "",
         }
     return runner.run_tool(script, argv, hackerone_handle=hackerone_handle,
-                           extra_env=extra_env, program_headers=program_headers)
+                           extra_env=extra_env, program_headers=program_headers,
+                           scope_hosts=scope_hosts)
 
 
 def history_book():
@@ -1325,8 +1327,12 @@ def api_run_tool(tool_id: str):
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
         _note_tools(call, [{"id": tool.get("id"), "used": bool(_took.get("used"))}])
+    # The hosts this run may reach. A run with no targets still passes the list,
+    # empty: the guard then refuses every connection rather than reading an
+    # absent list as no limit.
     result = _run_one(tool, argv, handle, extra_env=_env,
-                      program_headers=required_headers)
+                      program_headers=required_headers,
+                      scope_hosts=list(targets or []))
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200,
             handle, program_headers=required_headers)
     payload = _tool_payload(
