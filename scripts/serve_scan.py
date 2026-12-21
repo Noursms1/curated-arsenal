@@ -188,6 +188,46 @@ def scan_url(url, max_scripts, pause, wellknown):
     return batch
 
 
+def probe_paths(base_url, paths, pause):
+    """Ask a host what its own bundles say exists: one request per path, control first.
+
+    A status is a status. 200 with a JSON body is an endpoint that answered; 403 and 429 are the
+    host refusing and are never turned into a conclusion. The control path proves the host does not
+    answer everything with 200, because a catch-all would make every row below meaningless.
+    """
+    rows = []
+    control = fetch(base_url.rstrip("/") + CONTROL)
+    rows.append({"path": CONTROL, "role": "control", "status": control.get("status"),
+                 "bytes": control.get("bytes"), "sha256": control.get("sha256"),
+                 "content_type": (control.get("headers") or {}).get("content-type")})
+    control_is_catch_all = control.get("status") == 200
+    for path in paths:
+        time.sleep(pause)
+        res = fetch(base_url.rstrip("/") + path)
+        row = {"path": path, "status": res.get("status"), "bytes": res.get("bytes"),
+               "sha256": res.get("sha256"), "error": res.get("error"),
+               "content_type": (res.get("headers") or {}).get("content-type")}
+        body = res.get("body") or b""
+        if res.get("status") == 200 and body[:1] in (b"{", b"["):
+            try:
+                parsed = json.loads(body.decode("utf-8", "replace"))
+                if isinstance(parsed, dict):
+                    row["json_keys"] = sorted(parsed)[:12]
+                elif isinstance(parsed, list):
+                    row["json_list_len"] = len(parsed)
+                    if parsed and isinstance(parsed[0], dict):
+                        row["json_item_keys"] = sorted(parsed[0])[:12]
+            except Exception:
+                row["json_error"] = "body starts with a brace but does not parse"
+        if control_is_catch_all and res.get("status") == 200 and res.get("sha256") == control.get("sha256"):
+            row["void"] = "identical to the control: the host answers any path"
+        rows.append(row)
+        if res.get("status") == 429:
+            rows[-1]["stopped"] = "rate limited: stopping this host"
+            break
+    return {"base": base_url, "control_is_catch_all": control_is_catch_all, "rows": rows}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", action="append", required=True)
@@ -195,13 +235,25 @@ def main():
     ap.add_argument("--max-scripts", type=int, default=12)
     ap.add_argument("--pause", type=float, default=1.5)
     ap.add_argument("--wellknown", action="store_true")
+    ap.add_argument("--paths", action="append", default=[],
+                    help="paths to probe on the host, usually taken from the bundles' own references")
     ap.add_argument("--out", default=None)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
 
     batches = [scan_url(u, args.max_scripts, args.pause, args.wellknown) for u in args.url]
+    probes = [probe_paths(u, args.paths, args.pause) for u in args.url] if args.paths else []
     doc = {"generator": "scripts/serve_scan.py", "program": args.program,
            "scanned_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "batches": batches}
+    if probes:
+        doc["probes"] = probes
+        for probe in probes:
+            print("probe %s control=%s catch_all=%s" % (
+                probe["base"], probe["rows"][0]["status"], probe["control_is_catch_all"]))
+            for row in probe["rows"][1:]:
+                print("   %-45s %-4s %-7s %s %s" % (row["path"][:45], row["status"], row["bytes"],
+                                                   (row.get("content_type") or "")[:24],
+                                                   row.get("json_keys") or row.get("json_item_keys") or ""))
     for b in batches:
         print("%-34s status=%-4s scripts=%d/%d maps=%d hits=%d refused=%s canary=%s" % (
             b["url"][:34], (b.get("page") or {}).get("status"), len(b.get("scripts") or []),

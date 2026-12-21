@@ -1944,7 +1944,9 @@
   "refused_by_class": {
    "ci_variable_expansion": 7,
    "other": 2
-  }
+  },
+  "bundle_endpoints_probed": 6,
+  "bundle_endpoints_live": 0
  },
  "notes": [
   "manage.grab.co and gamma.grab.co: 403 on the root. Recorded as refuses, not as a conclusion.",
@@ -1953,5 +1955,57 @@
   "Every .js.map request on gifts.grab.com returned 200 with a 2,284-byte HTML fallback, so there are no source maps there and the count says zero real maps rather than ten.",
   "A canary was found in every batch, so each zero is a measured silence.",
   "No credential was used, verified or exercised; there was nothing to use."
+ ],
+ "probes": [
+  {
+   "host": "https://grab.careers/",
+   "source": "the paths came from the host's own bundle, rs/phb/app.js.v28648be3b2360f6afc14c65492dd7addfb46996a, not from a wordlist",
+   "contract_read_from_the_bundle": "sendHttpRequest(method,url) calls fetch(url,{method,headers:{'x-ph':'internal'}}), and the query string is built from a culture param plus the element's data-* attributes; the three urls are /umbraco/jobboard/CandidateJobs/GetRecentJobs, /umbraco/jobboard/LatestJobs/GetJobs and the same LatestJobs path again for recommendations",
+   "requests": [
+    {
+     "request": "GET /umbraco/jobboard/CandidateJobs/GetRecentJobs",
+     "status": 404,
+     "bytes": 84,
+     "content_type": "text/plain"
+    },
+    {
+     "request": "GET /umbraco/jobboard/LatestJobs/GetJobs",
+     "status": 404,
+     "bytes": 75,
+     "content_type": "text/plain"
+    },
+    {
+     "request": "GET /JobsApi/",
+     "status": 404,
+     "bytes": 2018,
+     "content_type": "text/html"
+    },
+    {
+     "request": "GET /umbraco/",
+     "status": 200,
+     "bytes": 6859,
+     "content_type": "text/html",
+     "note": "the CMS backoffice login page, which is public by design"
+    },
+    {
+     "request": "GET /umbraco/jobboard/LatestJobs/GetJobs?culture=en",
+     "status": 404,
+     "bytes": 0
+    },
+    {
+     "request": "GET /umbraco/jobboard/LatestJobs/GetJobs?culture=en with header x-ph: internal",
+     "status": 404,
+     "bytes": 0
+    },
+    {
+     "request": "GET /control-cannot-exist-9f2c (control)",
+     "status": 404,
+     "bytes": 0
+    }
+   ],
+   "control": "the control path answers 404, so the host is not a catch-all and a 404 here is a real absence",
+   "verdict": "the bundle's endpoints are stale: with the method, header and culture parameter read from the code, the path still answers 404 with an empty body, identical to the control. Not a lead.",
+   "why_it_is_recorded": "the contract itself is the finding-shaped part - a client-supplied header named x-ph with the value internal, and a query string built from arbitrary data-* attributes - and it is worth knowing it exists even though this route is dead"
+  }
  ]
 }

@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### grab: the bundle's own API contract, read and then tested, and the route is dead
+`PENDING` - `scripts/serve_scan.py`, `cases/grab-serve-scan.json`. The depth track's first real hypothesis came from code rather than from a wordlist: grab.careers' bundle calls `/umbraco/jobboard/...` with a client-supplied header `x-ph: internal` and a query string built from the element's data attributes. The scanner can now probe paths with a control first, so the endpoints were tested with the method, header and parameter the code itself uses - and they answer 404 with an empty body, identical to the control path, which is a real absence on a host that is not a catch-all. Recorded as a stale reference rather than a lead, with the contract kept because a client-supplied header that gates a route is worth knowing about even when this one is dead.
+
+
 ### A verdict says which certificate bound the run and which one was only observed
 `5a2ff5c`, `73d5dcc` - `engine/binding.py`, `tests/test_signing_proof.py`. The verdict's identity block now carries the verified fingerprint as `signing_certificate_sha256`, a `signing_certificate_verified` flag, and the certificate our own parse read as `signing_certificate_extracted_sha256`. The naming is asymmetric on purpose: the verified one is the fingerprint, the unverified one is named as extracted, and a reader can see which one bound the run. A test proves both fields, and proves that an artefact without a proof leaves the fingerprint null and the verdict at `cannot_determine` rather than falling back to the observed certificate.
 
