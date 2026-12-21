@@ -90,21 +90,33 @@ def mask(text: str, keep: Optional[Iterable[str]] = None) -> Dict[str, Any]:
 
 
 def redact_file(raw_path: str, redacted_path: str, keep: Optional[Iterable[str]] = None) -> Dict[str, Any]:
-    """Write a masked copy and leave the raw file exactly as it was."""
+    """Write a masked copy and leave the raw file exactly as it was.
+
+    The record carries the raw file's hash as taken here, at verification time,
+    and names it that way. It carries no preservation verdict: no hash of this
+    file was recorded before redaction, by capture or by intake, in a place this
+    function cannot reach, so a comparison written here would compare the file
+    with itself. The verdict was removed rather than repaired for that reason,
+    and because a boolean has to answer true in the case nobody knows, which is
+    the case that matters.
+    """
     with open(raw_path, "r", encoding="utf-8", errors="replace") as handle:
         original = handle.read()
     masked = mask(original, keep)
     with open(redacted_path, "w", encoding="utf-8") as handle:
         handle.write(masked["text"])
     return {
-        "raw": {"location": raw_path, "sha256": sha256_of(raw_path), "leaves_sandbox": False},
+        "raw": {
+            "location": raw_path,
+            "sha256_at_verification": sha256_of(raw_path),
+            "leaves_sandbox": False,
+        },
         "redacted": {
             "location": redacted_path,
             "sha256": sha256_of(redacted_path),
             "leaves_sandbox": True,
             "masked": masked["masked"],
         },
-        "raw_preserved": sha256_of(raw_path) == sha256_of(raw_path),
     }
 
 
