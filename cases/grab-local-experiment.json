@@ -1,9 +1,9 @@
 {
  "generator": "scripts/local_proof_record.py",
  "what_this_is": "the local proof of the guard, the program header and the inventory script, run against a recorder on 127.0.0.1. It is not the library matrix and it does not re-prove header-stays-in-scope: that entry stays pending until the matrix exists.",
- "written_on_top_of_commit": "10b21d192ac66a2f9c306631d967dde7cea77f08",
+ "written_on_top_of_commit": "7758c6e26506748ddd27bb6834379082db2d515d",
  "which_commit_carries_it": "named in CHANGELOG.md: a record cannot name the commit that adds it",
- "written_at": "2026-12-21T21:22:25+02:00",
+ "written_at": "2026-12-21T21:24:36+02:00",
  "target": "127.0.0.1 by literal, on an ephemeral port, started by the test itself",
  "traffic_to_the_program": {
   "requests_sent_to_a_grab_host": 0,
@@ -46,8 +46,18 @@
    "outcome": "ran and passed"
   },
   "nuclei": {
-   "outcome": "did not run",
-   "reason": "tests/test_local_proof.py:169: no nuclei binary on this host: the scanner face did not run here"
+   "outcome": "not run on this host",
+   "reason": "tests/test_local_proof.py:169: no nuclei binary on this host: the scanner face did not run here",
+   "run_elsewhere": {
+    "commit": "6ce441c",
+    "date": "2026-12-21",
+    "harness": "scripts/local_header_scope_run.py",
+    "document": "docs/LOCAL-HEADER-SCOPE-RUN.md",
+    "what_it_shows": "the request nuclei itself made carried X-Bug-Bounty: HackerOne-local-test, and the run's own headers_sent block records it; the face is proven on the request nuclei made, not on the probe this tool sends",
+    "breaker": "a template whose path redirects to a second server produced zero requests at the destination",
+    "bounded_by": "the argument list, not a guard: the destination recorded zero because nuclei does not follow redirects unless told to and the wrapper does not tell it, so a template that names a second host would be refused by nothing",
+    "and_still_true": "a compiled scanner's socket is outside the Python guard, so on this face the protection is the command the wrapper builds"
+   }
   }
  },
  "what_it_proves": [

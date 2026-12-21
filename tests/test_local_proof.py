@@ -212,8 +212,12 @@ def test_a_face_that_did_not_run_is_never_recorded_as_a_pass():
     record = json.load(open(os.path.join(ROOT, "cases", "grab-local-experiment.json"), encoding="utf-8"))
     assert set(record["faces"]) == {"python", "inventory", "nuclei"}
     for name, face in record["faces"].items():
-        assert face["outcome"] in ("ran and passed", "ran and failed", "did not run"), (name, face)
-        if face["outcome"] == "did not run":
+        assert face["outcome"] in ("ran and passed", "ran and failed", "did not run", "not run on this host"), (name, face)
+        if face["outcome"] in ("did not run", "not run on this host"):
             assert face.get("reason"), "%s did not run and does not say why" % name
+        if face["outcome"] == "not run on this host":
+            cited = face.get("run_elsewhere") or {}
+            assert cited.get("commit") and cited.get("document"), (
+                "%s did not run here and cites no run elsewhere: a face absent from this host is not a face absent" % name)
         if face["outcome"] == "ran and failed":
             raise AssertionError("%s is recorded as failing: %r" % (name, face.get("output", "")[-300:]))

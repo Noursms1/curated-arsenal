@@ -193,7 +193,7 @@ A redirect whose destination is inside the program's scope is a new attempt, sch
 - **blocker**: not_written - not written: the policy is recorded in the case file, the mechanism is not
 - **requirement**: a depth limit and loop detection, so a chain cannot walk the estate
 - **requirement**: an https to http downgrade is refused
-- **requirement**: an out-of-scope entry beats a wildcard when both would match, and the exclusion's shape decides what it covers: wildcard yes, exact only the literal host (tests/test_grab_host_matching.py)
+- **requirement**: an out-of-scope entry beats a wildcard when both would match, and the exclusion's shape decides what it covers: wildcard yes, exact only the literal host (tests/test_grab_host_matching.py); the test states what our matcher does and makes no claim about Grab's scope, because no committed evidence lists a qms exclusion
 - **requirement**: a destination that resolves to a private or loopback address is refused
 - **requirement**: the new attempt counts against the rate limit and is linked to the parent row that produced it
 - **proven**: _not yet_

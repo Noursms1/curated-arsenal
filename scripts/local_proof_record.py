@@ -32,6 +32,26 @@ FACES = {
     "nuclei": "test_the_nuclei_face_carries_the_header",
 }
 
+# The nuclei face was run by the agent that built the scanner wrapper, on a host with the
+# binary, and its evidence is in the tree. A face that ran elsewhere is cited, not marked
+# absent: a record that says "not run" when a run exists is as wrong as one that says
+# "passed" when none does.
+NUCLEI_RUN_ELSEWHERE = {
+    "commit": "6ce441c",
+    "date": "2026-12-21",
+    "harness": "scripts/local_header_scope_run.py",
+    "document": "docs/LOCAL-HEADER-SCOPE-RUN.md",
+    "what_it_shows": ("the request nuclei itself made carried X-Bug-Bounty: HackerOne-local-test, and the run's own "
+                      "headers_sent block records it; the face is proven on the request nuclei made, not on the probe "
+                      "this tool sends"),
+    "breaker": ("a template whose path redirects to a second server produced zero requests at the destination"),
+    "bounded_by": ("the argument list, not a guard: the destination recorded zero because nuclei does not follow "
+                   "redirects unless told to and the wrapper does not tell it, so a template that names a second host "
+                   "would be refused by nothing"),
+    "and_still_true": ("a compiled scanner's socket is outside the Python guard, so on this face the protection is the "
+                       "command the wrapper builds"),
+}
+
 
 def _sha256(path):
     digest = hashlib.sha256()
@@ -56,6 +76,17 @@ def _face(node):
     if completed.returncode == 0:
         return {"outcome": "ran and passed"}
     return {"outcome": "ran and failed", "output": text[-1200:]}
+
+
+def _faces():
+    faces = {}
+    for name, node in FACES.items():
+        face = _face(node)
+        if name == "nuclei" and face["outcome"] == "did not run":
+            face["outcome"] = "not run on this host"
+            face["run_elsewhere"] = NUCLEI_RUN_ELSEWHERE
+        faces[name] = face
+    return faces
 
 
 def main():
@@ -108,7 +139,7 @@ def main():
             "version": grab["scope_reference"].get("version") or "one page of 33 assets, no next link",
             "live_read": grab["scope_reference"]["live_read_needs_the_token"],
         },
-        "faces": {name: _face(node) for name, node in FACES.items()},
+        "faces": _faces(),
         "what_it_proves": [
             "a request from requests, which is built on urllib3, carries the program header and reaches the in-scope host",
             "a request from the same client to a host outside the scope never reaches the server",

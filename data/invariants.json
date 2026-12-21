@@ -326,7 +326,7 @@
       "requirements": [
         "a depth limit and loop detection, so a chain cannot walk the estate",
         "an https to http downgrade is refused",
-        "an out-of-scope entry beats a wildcard when both would match, and the exclusion's shape decides what it covers: wildcard yes, exact only the literal host (tests/test_grab_host_matching.py)",
+        "an out-of-scope entry beats a wildcard when both would match, and the exclusion's shape decides what it covers: wildcard yes, exact only the literal host (tests/test_grab_host_matching.py); the test states what our matcher does and makes no claim about Grab's scope, because no committed evidence lists a qms exclusion",
         "a destination that resolves to a private or loopback address is refused",
         "the new attempt counts against the rate limit and is linked to the parent row that produced it"
       ]
