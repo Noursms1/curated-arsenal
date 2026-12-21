@@ -1,0 +1,162 @@
+{
+ "epicgames": {
+  "disclosed": 50,
+  "awarded": 40,
+  "sum": 93100,
+  "max": 50000,
+  "recent12m": 49,
+  "recent_awarded": 40
+ },
+ "airbnb": {
+  "disclosed": 50,
+  "awarded": 12,
+  "sum": 55950,
+  "max": 22550,
+  "recent12m": 37,
+  "recent_awarded": 12
+ },
+ "snapchat": {
+  "disclosed": 50,
+  "awarded": 12,
+  "sum": 110725,
+  "max": 25000,
+  "recent12m": 22,
+  "recent_awarded": 10
+ },
+ "rockstargames": {
+  "disclosed": 50,
+  "awarded": 18,
+  "sum": 11100,
+  "max": 1250,
+  "recent12m": 9,
+  "recent_awarded": 1
+ },
+ "xiaomi": {
+  "disclosed": 50,
+  "awarded": 12,
+  "sum": 6280,
+  "max": 4000,
+  "recent12m": 50,
+  "recent_awarded": 12
+ },
+ "portswigger": {
+  "disclosed": 50,
+  "awarded": 21,
+  "sum": 22500,
+  "max": 6000,
+  "recent12m": 32,
+  "recent_awarded": 15
+ },
+ "grab": {
+  "disclosed": 50,
+  "awarded": 15,
+  "sum": 24810,
+  "max": 3500,
+  "recent12m": 50,
+  "recent_awarded": 15
+ },
+ "coinbase": {
+  "disclosed": 50,
+  "awarded": 13,
+  "sum": 41600,
+  "max": 15000,
+  "recent12m": 50,
+  "recent_awarded": 13
+ },
+ "files": {
+  "disclosed": 50,
+  "awarded": 26,
+  "sum": 9250,
+  "max": 1000,
+  "recent12m": 50,
+  "recent_awarded": 26
+ },
+ "automattic": {
+  "disclosed": 50,
+  "awarded": 0,
+  "sum": 0,
+  "max": 0,
+  "recent12m": 50,
+  "recent_awarded": 0
+ },
+ "goldmansachs": {
+  "disclosed": 50,
+  "awarded": 16,
+  "sum": 26138,
+  "max": 15000,
+  "recent12m": 47,
+  "recent_awarded": 15
+ },
+ "spacexsi": {
+  "disclosed": 50,
+  "awarded": 26,
+  "sum": 19100,
+  "max": 5000,
+  "recent12m": 50,
+  "recent_awarded": 26
+ },
+ "gitlab": {
+  "disclosed": 50,
+  "awarded": 20,
+  "sum": 41080,
+  "max": 11320,
+  "recent12m": 50,
+  "recent_awarded": 20
+ },
+ "uber": {
+  "disclosed": 50,
+  "awarded": 7,
+  "sum": 11101,
+  "max": 4369,
+  "recent12m": 45,
+  "recent_awarded": 7
+ },
+ "eternal": {
+  "disclosed": 50,
+  "awarded": 9,
+  "sum": 4624,
+  "max": 1000,
+  "recent12m": 49,
+  "recent_awarded": 9
+ },
+ "shopify": {
+  "disclosed": 50,
+  "awarded": 21,
+  "sum": 72300,
+  "max": 27000,
+  "recent12m": 44,
+  "recent_awarded": 17
+ },
+ "discourse": {
+  "disclosed": 50,
+  "awarded": 4,
+  "sum": 2048,
+  "max": 512,
+  "recent12m": 47,
+  "recent_awarded": 4
+ },
+ "cloudflare": {
+  "disclosed": 50,
+  "awarded": 37,
+  "sum": 28325,
+  "max": 3000,
+  "recent12m": 48,
+  "recent_awarded": 35
+ },
+ "spotify": {
+  "disclosed": 50,
+  "awarded": 18,
+  "sum": 18750,
+  "max": 4000,
+  "recent12m": 45,
+  "recent_awarded": 18
+ },
+ "linkedin": {
+  "disclosed": 50,
+  "awarded": 0,
+  "sum": 0,
+  "max": 0,
+  "recent12m": 46,
+  "recent_awarded": 0
+ }
+}

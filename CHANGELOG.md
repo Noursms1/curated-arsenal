@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The order with competition in it, and the three programs to go deep on
+`PENDING` - `scripts/program_competition.py`, `docs/PROGRAM-ORDER-COMPETITION.md`, `data/hackerone-hacktivity-2026-12-21.json`. Read live from the HackerOne API: the API gives real money per disclosed report (`total_awarded_amount` with dates) but has **no** paid-report total, **no** bounty range and **no** response time, so response time is named unmeasurable rather than guessed, and disclosed volume is a floor on competition, not the program's real report count. The page caps at 50 rows, so every count is "of the 50 most recent". On those numbers the three to go deep on are **snapchat** ($2,214 per disclosed report, 22 disclosed in the last year), **epicgames** ($1,862, 69 in-scope assets) and **airbnb** ($1,119, the highest policy figure of the three). The policy text and the disclosed awards disagree for several programs - `snapchat` pays $25,000 against a stated $15,000, `shopify` $27,000 against a stated $500 - and where they disagree the disclosed award is the evidence.
+
+
 ### The reviewer is appointed, and reports are numbered claims
 `PENDING` - `docs/VERIFICATION.md`. A separate agent now tries to break each claim from the repository and answers CONFIRMED, BROKEN or UNCHECKABLE with the file or command behind it. Every cycle report is written as numbered claims, each checkable from the repo with a commit SHA; a claim that cannot be written that way is not ready to leave. The unverified line stays only on reports the reviewer has not seen.
 
