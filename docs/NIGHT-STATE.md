@@ -1,6 +1,7 @@
 # The night's state
 
-Written for the morning read. Every number here is counted from the case files in `cases/`
+Written for the morning read of 2026-12-21. Every count in it is that night's, from
+`cases/*.json` as they stood then. Every number here is counted from the case files in `cases/`
 and the tool reports in `docs/BENCHMARK.md`, not from memory.
 
 ## Is there a proven candidate?

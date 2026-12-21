@@ -29,9 +29,9 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
-from engine import (artefacts, audit, binding, contract, failures, findings as findings_model, history,
-                    identity, pipeline, program_profiles, program_rules, recon, runner,
-                    scan_planner, sessions, validation, container)
+from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
+                    findings as findings_model, history, identity, pipeline, program_profiles,
+                    program_rules, recon, runner, scan_planner, sessions, validation, container)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -3387,6 +3387,29 @@ def api_tools():
             "tools": listing,
             "total": len(listing),
             "groups": sorted(registry().groups().keys()),
+        }
+    )
+
+
+@app.route("/api/counts")
+@open_route()
+def api_counts():
+    """Every count the project states, computed from the rows it is about.
+
+    The panel, the README and the docs read their numbers from `engine/tally.py`; this
+    route serves the same table, so a page cannot hold a second copy that drifts.
+    """
+    call = current_call()
+    table = tally_module.counts()
+    return call.respond(
+        result={
+            "counts": [
+                {"name": name, "value": table[name]["value"],
+                 "predicate": table[name]["predicate"], "source": table[name]["source"]}
+                for name in tally_module.NAMES
+            ],
+            "decompositions": tally_module.decompositions(table),
+            "document": "docs/NUMBERS.md",
         }
     )
 

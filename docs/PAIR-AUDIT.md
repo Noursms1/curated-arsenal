@@ -1,7 +1,8 @@
 # The pair audit
 
-Measured 2026-12-20 against every tool in the registry that has a control in
-`engine/controls.py`. The question is not whether a tool detects something; it is
+Measured 2026-12-20 at `6f8b918`, against every tool in the registry that has a control in
+`engine/controls.py`. The numbers below are the rows at that commit; today's are in
+`docs/NUMBERS.md`. The question is not whether a tool detects something; it is
 whether a finding it raises can be **judged**, which requires both halves of the
 wire: a request line with its `Host`, and the status line that answered it.
 
@@ -22,9 +23,10 @@ a `pair` whose two halves decode to a request line and a status line.
 | could not run against their control | 1 |
 | **never exercised (no control exists)** | **61** |
 
-The catalogue file `data/tools.json` holds 153 entries; 72 of them are live in the
-registry and the rest are deprecated or merged into a canonical tool. Every number
-here is about the 72.
+The catalogue file `data/tools.json` held 153 entries at `6f8b918`: 72 tools live in the
+registry, 81 ids kept as aliases because a canonical tool had replaced them. Every number
+here is about the 72 tools that were live. The registry has grown since - twelve tools were
+registered after this measurement - so `docs/NUMBERS.md` is where today's numbers are.
 
 ## The 11 with controls
 

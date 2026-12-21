@@ -102,7 +102,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `xss_reflected` | Web | - | Web | url | reached by the angle `reflected_input` |
 | `xss_stored` | Web | - | Web | url | reached by the angle `stored_input` |
 
-prose-counts baseline: 22
+prose-counts baseline: 26
 
 ## The gaps, by cause
 

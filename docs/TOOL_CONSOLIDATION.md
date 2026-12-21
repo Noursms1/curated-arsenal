@@ -4,6 +4,10 @@
 lot of near-duplicates: the same check written five times, or a v1 and a v41 of the same
 scanner. This is the grouping, what was merged, and what was left alone on purpose.
 
+Every number in this document is the state at `6f8b918`, the commit the consolidation was
+measured at; today's counts are in `docs/NUMBERS.md`. Tools registered after it are not in
+these tables.
+
 ## Counts
 
 | measure | before | after |
@@ -105,7 +109,7 @@ retire a capability rather than a duplicate.
 | `gql_assessor` | Finds GraphQL endpoints under a base URL before testing introspection. The keeper tests an endpoint you already have, and does not discover one. |
 | `jwt_forge` | Re-signs and forges tokens against a wordlist, which is an attack the tester does not perform. `jwt_tester` checks a token's signing; this one makes them. |
 | `password_strength_analyzer` | Scores with zxcvbn, a real model of guessability. |
-| `pwd_strength_analyzer1` | Scores with entropy, character classes and a common-password list, and can generate candidates. Neither covers the other, so both stay; a merge here would lose a scoring method. |
+| `pwd_strength_analyzer1` | Scores with entropy, character classes and a common-password list, and can generate candidates. Neither covered the other at this commit, so both stayed. **Retired since** in favour of `password_strength_analyzer` (`docs/TOOL-WIRING.md`), which is why this table now lists one tool fewer than it did. |
 | `advanced_scanner` | Host recon: open ports, headers, TLS, WordPress paths, CORS. |
 | `websecscanner` | URL-level checks: CORS, allowed methods, security headers. Different input, different findings, so it is not a subset of the scanner above. |
 

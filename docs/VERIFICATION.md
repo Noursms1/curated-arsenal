@@ -14,7 +14,7 @@ reproduces the same mistake in the same place.
 
 ## What a verifier is given
 
-1. **The claims, as numbers.** Each one isolated: "6 of 72 canonical tools are reachable", "the
+1. **The claims, as numbers.** Each one isolated: "6 of 72 canonical tools are reachable at `dd671be`", "the
    suite is green", "zero errors in 64 samples". A claim the verifier has to extract from prose is a
    claim it cannot fail.
 2. **The commit.** The SHA on `main`, not a working tree. A claim that holds only in an uncommitted

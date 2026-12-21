@@ -1,6 +1,9 @@
 # Tool audit
 
-Every canonical tool in `data/tools.json` was read, run, and judged. The machine-readable result is `data/tool_contracts.json`, one record per tool, and this is the same thing for a person. The verdicts here are decisions; the evidence behind each one is in the manifest next to it.
+Measured 2026-12-20 at `6f8b918`, when the registry held 72 canonical tools. Twelve tools
+have been registered since and are not in this audit; the live set is in `docs/NUMBERS.md`.
+
+Every canonical tool in `data/tools.json` at that commit was read, run, and judged. The machine-readable result is `data/tool_contracts.json`, one record per tool, and this is the same thing for a person. The verdicts here are decisions; the evidence behind each one is in the manifest next to it.
 
 Nothing in this audit changes how a tool behaves. It is the inventory that the batches of fixes below are worked from.
 

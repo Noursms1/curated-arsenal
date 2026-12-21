@@ -1,5 +1,8 @@
 # Control plan for the 61
 
+Measured 2026-12-20 at `6f8b918`, when the registry held 72 live tools. The class sizes
+below are that audit's, not today's registry (`docs/NUMBERS.md`).
+
 `docs/PAIR-AUDIT.md` found 61 of the 72 live tools have no control: nobody has seen
 them fire. This is the plan to change that, and the honest split of which ones can be
 given one.

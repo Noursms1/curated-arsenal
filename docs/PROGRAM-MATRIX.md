@@ -9,8 +9,10 @@ look unknown when every one of them publishes submit-enabled assets.
 ## The count, reconciled
 
 84 classified, 66 `allowed`, **65 worked** (66 minus the excluded `fetlife`).
-The working figure of 72 has no derivation in the data; it is the site's canonical
-**tool** count, which is where it came from.
+The working figure of 72 that older notes quote is the site's canonical **tool** count at
+`6f8b918`, not a program count, and it has no derivation in the data below; the registry
+holds 84 live tools today (`docs/NUMBERS.md`). Neither number is a program number, and
+neither is used in this table.
 
 ## Verdicts across the 65
 

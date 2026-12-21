@@ -1,0 +1,310 @@
+# -*- coding: utf-8 -*-
+"""Every count the project states, computed from the rows it is about.
+
+A count in a sentence is a promise that whoever changes the rows will change the
+sentence. That promise is broken quietly. The README stated 153 ids in the
+registry while the registry held 165, because twelve tools were registered after
+the sentence was written and nothing recomputed it. A more careful reader is not
+the fix; one place that computes each number from its rows is, with the predicate
+that defines the set written beside it, and a test that fails when a sentence
+disagrees with it.
+
+Two counts that mean two different things are fine, and this module keeps them
+apart on purpose. `registry_records` (every id the catalogue has carried) and
+`live_tools` (the ones the site lists) are different sets. `live_tools` and
+`authored_forge` are the same total over different rows: 84 and 84, sharing 33.
+A reader who meets two numbers can look both up here and see which predicate
+defines each.
+
+The rule this module exists to keep:
+
+    A number a document states is either computed here, or it is the record of a
+    dated run, and the sentence says which.
+
+What is deliberately not here: reachability (which canonical tools the hunt loop
+can call). That count has its own owner and its own generator,
+`scripts/wiring_audit.py` and `docs/WIRING-AUDIT.md`, because it is computed
+from the angle list rather than from the registry, and two owners for one number
+is the defect this module is meant to remove.
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+import subprocess
+from typing import Any, Callable, Dict, Iterable, List, Sequence
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_JSON = "data/tools.json"
+SCRIPTS = "data/scripts"
+REVIEWS = "data/reviews"
+
+
+def _live(tool: Dict[str, Any]) -> bool:
+    return not tool.get("deprecated")
+
+
+def _retired(tool: Dict[str, Any]) -> bool:
+    return bool(tool.get("deprecated"))
+
+
+def _manual(tool: Dict[str, Any]) -> bool:
+    return bool(tool.get("is_manual"))
+
+
+def _author(tool: Dict[str, Any]) -> str:
+    return str(tool.get("author") or "")
+
+
+def _forge(tool: Dict[str, Any]) -> bool:
+    return _author(tool).startswith("Autonomous Forge")
+
+
+def _hunt(tool: Dict[str, Any]) -> bool:
+    return _author(tool).startswith("hunt agent")
+
+
+def _nsmso(tool: Dict[str, Any]) -> bool:
+    return _author(tool) == "NSMSO"
+
+
+def _basename(path: str) -> str:
+    return os.path.basename(path)
+
+
+class Rows:
+    """The rows every count is computed from: the registry, the scripts, the reviews.
+
+    `from_worktree` reads them from a checkout; `from_commit` reads them from a
+    commit, so a document that records a past measurement can be checked against
+    the rows that measurement was taken on.
+    """
+
+    def __init__(self, tools: Sequence[Dict[str, Any]], scripts: Sequence[str],
+                 reviews: Sequence[str]):
+        self.tools = list(tools)
+        self.scripts = list(scripts)
+        self.reviews = list(reviews)
+
+    @classmethod
+    def from_worktree(cls, root: str | None = None) -> "Rows":
+        root = os.path.abspath(root or ROOT)
+        with open(os.path.join(root, TOOLS_JSON), "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        tools = payload.get("tools", []) if isinstance(payload, dict) else payload
+        scripts = sorted(glob.glob(os.path.join(root, SCRIPTS, "*.py")))
+        reviews = sorted(glob.glob(os.path.join(root, REVIEWS, "*.md")))
+        relative = lambda paths: [os.path.relpath(p, root).replace(os.sep, "/") for p in paths]
+        return cls(tools, relative(scripts), relative(reviews))
+
+    @classmethod
+    def from_commit(cls, sha: str, root: str | None = None) -> "Rows":
+        root = os.path.abspath(root or ROOT)
+
+        def git(*args: str) -> str:
+            return subprocess.run(
+                ["git", "-C", root] + list(args),
+                capture_output=True, text=True, check=True,
+            ).stdout
+
+        payload = json.loads(git("show", "%s:%s" % (sha, TOOLS_JSON)))
+        tools = payload.get("tools", []) if isinstance(payload, dict) else payload
+        tree = git("ls-tree", "-r", "--name-only", sha, SCRIPTS, REVIEWS).split("\n")
+        scripts = [p for p in tree if p.startswith(SCRIPTS + "/") and p.endswith(".py")]
+        reviews = [p for p in tree if p.startswith(REVIEWS + "/") and p.endswith(".md")]
+        return cls(tools, scripts, reviews)
+
+
+# (name, what it counts, the rows it is counted from, how it is counted)
+DEFINITIONS: Sequence[tuple] = (
+    ("registry_records",
+     "every record in the registry, live and retired: one per id the catalogue has "
+     "ever carried. This is the number the README means by \"ids in the registry\"",
+     TOOLS_JSON, lambda r: len(r.tools)),
+    ("live_tools",
+     "records whose `deprecated` is not true: the tools the site lists and the "
+     "pipeline can call. This is the number a visitor meets on the page",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _live(t))),
+    ("retired_aliases",
+     "records whose `deprecated` is true: ids kept so an old link still resolves, "
+     "each naming the tool that replaced it in `replaced_by`",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _retired(t))),
+    ("manual_tools",
+     "records whose `is_manual` is true: written by hand rather than generated, "
+     "badged Custom on the site. Live and retired together",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _manual(t))),
+    ("live_manual",
+     "live records whose `is_manual` is true",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _live(t) and _manual(t))),
+    ("retired_manual",
+     "retired records whose `is_manual` is true",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _retired(t) and _manual(t))),
+    ("live_generated",
+     "live records that are not marked manual",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _live(t) and not _manual(t))),
+    ("retired_generated",
+     "retired records that are not marked manual",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _retired(t) and not _manual(t))),
+    ("authored_forge",
+     "records whose `author` starts with \"Autonomous Forge\": generated by the "
+     "forge, live and retired together",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _forge(t))),
+    ("authored_nsmso",
+     "records whose `author` is \"NSMSO\"",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _nsmso(t))),
+    ("authored_hunt",
+     "records whose `author` starts with \"hunt agent\": the hunt agent's tools",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _hunt(t))),
+    ("authored_not_forge",
+     "records not authored by the forge: NSMSO's tools and the hunt agent's, live "
+     "and retired together",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if not _forge(t))),
+    ("live_forge_authored",
+     "live records authored by the forge",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _live(t) and _forge(t))),
+    ("live_other_authored",
+     "live records not authored by the forge",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _live(t) and not _forge(t))),
+    ("retired_forge_authored",
+     "retired records authored by the forge",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _retired(t) and _forge(t))),
+    ("retired_other_authored",
+     "retired records not authored by the forge",
+     TOOLS_JSON, lambda r: sum(1 for t in r.tools if _retired(t) and not _forge(t))),
+    ("tool_scripts",
+     "files in `data/scripts` ending in `.py` whose name does not start with an "
+     "underscore: the files that are tools",
+     SCRIPTS, lambda r: sum(1 for p in r.scripts if not _basename(p).startswith("_"))),
+    ("shared_modules",
+     "files in `data/scripts` whose name starts with an underscore: modules the "
+     "tools import, which have no entry point and no registry record",
+     SCRIPTS, lambda r: sum(1 for p in r.scripts if _basename(p).startswith("_"))),
+    ("script_files",
+     "every `.py` file in `data/scripts`, tools and shared modules together",
+     SCRIPTS, lambda r: len(r.scripts)),
+    ("review_files",
+     "every `.md` file in `data/reviews`",
+     REVIEWS, lambda r: len(r.reviews)),
+    ("scripts_with_two_ids",
+     "scripts that more than one registry record points at, which is why there are "
+     "more ids than scripts",
+     TOOLS_JSON, lambda r: sum(
+         1 for path in {t.get("file_path") for t in r.tools}
+         if sum(1 for t in r.tools if t.get("file_path") == path) > 1)),
+    ("function_groups",
+     "distinct `function_group` values across every record, live and retired",
+     TOOLS_JSON, lambda r: len({t.get("function_group") for t in r.tools})),
+    ("live_function_groups",
+     "distinct `function_group` values across the live records",
+     TOOLS_JSON, lambda r: len({t.get("function_group") for t in r.tools if _live(t)})),
+    ("categories",
+     "distinct `category` values across every record",
+     TOOLS_JSON, lambda r: len({t.get("category") for t in r.tools})),
+    ("live_with_script",
+     "live records whose `file_path` is a script on disk",
+     TOOLS_JSON, lambda r: sum(
+         1 for t in r.tools if _live(t) and t.get("file_path") in set(r.scripts))),
+    ("live_with_review",
+     "live records whose `review_path` is a review on disk",
+     TOOLS_JSON, lambda r: sum(
+         1 for t in r.tools if _live(t) and t.get("review_path") in set(r.reviews))),
+)
+
+NAMES: Sequence[str] = tuple(name for name, _, _, _ in DEFINITIONS)
+
+
+def counts(rows: Rows | None = None) -> Dict[str, Dict[str, Any]]:
+    """Every count, with the predicate and the rows it was computed from."""
+    rows = rows or Rows.from_worktree()
+    out: Dict[str, Dict[str, Any]] = {}
+    for name, predicate, source, compute in DEFINITIONS:
+        out[name] = {"value": int(compute(rows)), "predicate": predicate, "source": source}
+    return out
+
+
+def value(name: str, rows: Rows | None = None) -> int:
+    """One count, by name. Raises KeyError for a name that is not defined here."""
+    table = counts(rows)
+    if name not in table:
+        raise KeyError("no count named %r; the names are: %s" % (name, ", ".join(NAMES)))
+    return table[name]["value"]
+
+
+# Arithmetic the table must satisfy, so a decomposition is checked rather than typed.
+DECOMPOSITIONS: Sequence[tuple] = (
+    ("registry_records", ("live_tools", "retired_aliases")),
+    ("registry_records", ("authored_forge", "authored_not_forge")),
+    ("live_tools", ("live_generated", "live_manual")),
+    ("retired_aliases", ("retired_generated", "retired_manual")),
+    ("live_tools", ("live_forge_authored", "live_other_authored")),
+    ("retired_aliases", ("retired_forge_authored", "retired_other_authored")),
+    ("authored_forge", ("live_forge_authored", "retired_forge_authored")),
+    ("authored_not_forge", ("live_other_authored", "retired_other_authored")),
+    ("script_files", ("tool_scripts", "shared_modules")),
+)
+
+
+def decompositions(table: Dict[str, Dict[str, Any]] | None = None) -> List[Dict[str, Any]]:
+    """Each decomposition with its arithmetic, and whether the arithmetic holds."""
+    table = table or counts()
+    out = []
+    for whole, parts in DECOMPOSITIONS:
+        total = table[whole]["value"]
+        terms = [table[part]["value"] for part in parts]
+        out.append({
+            "statement": "%s = %s" % (whole, " + ".join(parts)),
+            "arithmetic": "%d = %s" % (total, " + ".join(str(n) for n in terms)),
+            "holds": total == sum(terms),
+            "whole": whole,
+            "parts": list(parts),
+        })
+    return out
+
+
+SNAPSHOT_PATH = os.path.join("docs", ".counts-snapshots.json")
+
+
+def snapshot(sha: str, root: str | None = None) -> Dict[str, Any]:
+    """The counts at a commit, with the ids it held, for a document that records a
+    measurement taken then."""
+    root = os.path.abspath(root or ROOT)
+    rows = Rows.from_commit(sha, root)
+    resolved = subprocess.run(
+        ["git", "-C", root, "rev-parse", sha], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    committed_at = subprocess.run(
+        ["git", "-C", root, "show", "-s", "--format=%cI", resolved],
+        capture_output=True, text=True, check=True).stdout.strip()
+    subject = subprocess.run(
+        ["git", "-C", root, "show", "-s", "--format=%s", resolved],
+        capture_output=True, text=True, check=True).stdout.strip()
+    table = counts(rows)
+    return {
+        "sha": resolved,
+        "committed_at": committed_at,
+        "subject": subject,
+        "counts": {name: table[name]["value"] for name in NAMES},
+        "ids": sorted(str(t.get("id")) for t in rows.tools),
+    }
+
+
+def load_snapshots(root: str | None = None) -> Dict[str, Any]:
+    path = os.path.join(os.path.abspath(root or ROOT), SNAPSHOT_PATH)
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r", encoding="utf-8") as handle:
+        return json.load(handle).get("commits", {})
+
+
+def snapshot_value(sha: str, name: str, root: str | None = None) -> int:
+    """A count as it stood at a commit. Raises KeyError with the command that fixes it."""
+    commits = load_snapshots(root)
+    if sha not in commits:
+        raise KeyError(
+            "no snapshot for %s; record it with: python3 scripts/tally.py --snapshot %s"
+            % (sha, sha))
+    recorded = commits[sha].get("counts", {})
+    if name not in recorded:
+        raise KeyError("snapshot %s does not record %r; regenerate it" % (sha, name))
+    return int(recorded[name])

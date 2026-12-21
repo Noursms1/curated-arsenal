@@ -26,7 +26,7 @@ library class stands for it; a row with neither makes `decide` refuse to pass,
 because silence about a row is the hole.
 
 Case 3 is load-bearing rather than an edge: the catalogue declares no output
-classes for any tool (165 tools, none with such a field), so every tool starts
+classes for any tool (no tool declares such a field), so every tool starts
 there until a declaration is written. See config/tool_output_classes.json.
 
 The override is the other half. An impact hypothesis as free text would pass
