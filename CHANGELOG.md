@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The grab ruling recorded, the breakdown corrected from the rows, and what the redo's record must carry
+`55f7714` - `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `docs/HUNTING.md`.
+
+The owner ruled on the grab inventory: the rows that never sent an HTTP request stay
+as they are, marked, with a field saying the identification header is not applicable
+because there was no request to carry it; the rows that did send one are redone,
+unknowns included, into a new record while the old rows stand; the DNS names stay if
+no contact with the host can be confirmed; and the inventory script runs under the
+same scope, header, rate and record layer as everything else or it does not run. All
+of that is in the case file, and the marking is now on each row.
+
+He also found that my per-bucket breakdown summed to fewer rows than it claimed to
+describe. It did, because the breakdown was written from an earlier summary rather
+than from the rows. The correction row in the case file carries the recomputed split,
+sorted by each row's own failure text, and the old breakdown stays in the record as
+wrong. The same pass records what the file cannot prove: the request counter and the
+row list disagree and no timestamp exists to settle it, so the redo's records carry a
+timestamp per request, a request count per host, and the redirect and retry structure
+that turns the disagreement into arithmetic. `docs/HUNTING.md` gains the two rules
+that came out of it: a ceiling is not a rate, and a counter kept beside a list cannot
+be reconciled with it afterwards.
 ### A program's policy is read before the first request, by a tool that cannot reach the network
 `1411356` - `data/scripts/scope_read.py`, `scripts/scope_read.py`, `data/reviews/scope_read.md`, `data/tools.json`, `data/tool_tests.json`, `data/tool_verification.json`, `config/program_rules.json`, `tests/test_scope_read.py`, `tests/test_registered_hunt_tools.py`, `tests/test_wiring_audit.py`, `docs/WIRING-AUDIT.md`, `docs/TOOL-MATRIX.md`, `scripts/apply_registry.py`.
 
