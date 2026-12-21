@@ -95,6 +95,9 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 07:15 21 Dec | www.files.com | injection on a manufactured `?q=`, at half a second between requests (its cap is two per second) | clean | `app.files.com` and the two assigned-subdomain assets need an account to exist at all, so they are cannot_determine by construction |
 
+| 07:48 21 Dec | about.gitlab.com, docs.gitlab.com | reflected input, injection on a manufactured `?q=` | clean on all four | gitlab is thirteenth in the ordering. Its policy disqualifies reports from automated tools that were not verified, which the loop already enforces |
+| 07:48 21 Dec | research.gs.com | reflected input, injection on a manufactured `?q=` | clean on both | goldmansachs caps automated scanning at 60 requests per second, far above what one question sends; the rest of its wildcards are untested |
+
 ## Other targets visited
 
 | when | target | outcome |

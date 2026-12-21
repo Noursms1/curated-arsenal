@@ -83,3 +83,9 @@
 2026-12-21T05:14:21Z target=wordpress.com path=/ program=automattic questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
 2026-12-21T05:15:22Z target=portswigger.net path=/ program=portswigger questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
 2026-12-21T05:15:48Z target=www.files.com path=/ params=q program=files questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=0 clean_on_manufactured=1 clean_on_unlabelled=0
+2026-12-21T05:49:02Z target=about.gitlab.com path=/ program=gitlab questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
+2026-12-21T05:49:08Z target=about.gitlab.com path=/ program=gitlab questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
+2026-12-21T05:49:21Z target=docs.gitlab.com path=/ program=gitlab questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
+2026-12-21T05:49:26Z target=docs.gitlab.com path=/ program=gitlab questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
+2026-12-21T05:49:43Z target=research.gs.com path=/ program=goldmansachs questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
+2026-12-21T05:49:52Z target=research.gs.com path=/ program=goldmansachs questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
