@@ -18,6 +18,14 @@ ENV DEBIAN_FRONTEND=noninteractive
 # `--no-install-recommends` matters here: the recommends of imagemagick are a
 # desktop's worth of delegates, and every one of them would be a program the
 # allow-list did not name.
+#
+# The package versions are not pinned on this line, and the reason is written
+# down rather than left to be guessed: a security update to imagemagick moves the
+# only version in the archive, so a hard pin is a build that stops working on a
+# day nobody chose. What pins the result is `packages.txt` in this directory: the
+# build records what it actually installed, and a test compares the image against
+# that file. A base or archive that changed underneath the image is then a failing
+# test rather than a silent change in what the boundary is made of.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         binutils \

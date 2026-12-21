@@ -368,20 +368,22 @@ def test_the_route_runs_it_through_the_runner_and_never_on_the_host(client, auth
                                                                    local_file, monkeypatch):
     """End to end: the gate lets it through, and the tool refuses for its environment.
 
-    Without a container runtime the tool must say so. A run that read the file on
-    the host instead would be the boundary gone, and this is the test that says
-    which one happened.
+    The tool is a child process, so nothing patched in this process reaches it: what
+    the child does is what a deployment would do. Two refusals are honest here and
+    they are the only two - a host with no runtime, and a host with a runtime but no
+    image, because a run never pulls one. A run that read the file on the host
+    instead would be the boundary gone, and this is the test that says which
+    happened.
     """
     import app as app_module
 
     monkeypatch.setattr(app_module, "_hackerone_lookup",
                         lambda: _fake_lookup("Automated scanning of in-scope assets is permitted."))
-    monkeypatch.setattr(security_lab.shutil, "which", lambda name: None)
+    monkeypatch.setenv(security_lab.IMAGE_ENV, "curated-arsenal/security-lab:absent-in-this-test")
     response = _run(client, auth, local_file, program="test-program")
     # The route answers a tool's non-zero exit with 502, the same as for every
-    # other tool in the catalogue: the run did not produce a result. What matters
-    # here is which refusal it carried, and that it read nothing.
+    # other tool in the catalogue: the run did not produce a result.
     assert response.status_code == 502, response.get_data(as_text=True)
     text = json.dumps(response.get_json())
-    assert "no_container_runtime" in text
+    assert ("no_container_runtime" in text) or ("image_absent" in text), text
     assert "Nothing was read" in text

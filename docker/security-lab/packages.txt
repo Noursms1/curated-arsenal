@@ -1,0 +1,4 @@
+binutils 2.40-2
+imagemagick 8:6.9.11.60+dfsg-1.6+deb12u16
+libc-bin 2.36-9+deb12u15
+libc6 2.36-9+deb12u15
