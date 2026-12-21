@@ -13,11 +13,13 @@ writable filesystem.
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 from typing import Any, Dict, Iterable, List, Optional
 
 from engine import access
+from engine import counts as counts_mod
 from engine import redact
 from engine.findings import SEVERITIES, SEVERITY_RANK, report_block, sort_findings
 from engine.scope import extract_host
@@ -43,14 +45,32 @@ def store_from_env():
     return access.FileStateStore(base.path + ".history.json")
 
 
-def counts(findings: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+def counts(findings: Iterable[Dict[str, Any]], *, population: Optional[str] = None,
+           window: Optional[str] = None) -> Dict[str, Any]:
+    """Findings counted with the population and window they were counted over.
+
+    A bare total reads as a clean target when it may mean nothing ran, so the
+    count carries what it counted and over what. A caller that cannot name the
+    population still gets a count, and it says the population is unknown.
+    """
     by_severity = {name: 0 for name in SEVERITIES}
     total = 0
     for finding in findings or []:
         total += 1
         severity = str(finding.get("severity") or "info").lower()
         by_severity[severity if severity in by_severity else "info"] += 1
-    return {"total": total, "by_severity": by_severity}
+    counted = counts_mod.counter(
+        "findings", total,
+        population=population or "findings in this run",
+        window=window,
+    )
+    return {
+        "total": total,
+        "by_severity": by_severity,
+        "population": counted["population"],
+        "window": counted["window"],
+        "completeness": counted["completeness"],
+    }
 
 
 def _comparison_target(target: Any) -> str:
@@ -128,7 +148,10 @@ def make_run(*, program: Optional[str], target: str, route: str,
              exit_code: Optional[int] = None,
              termination: Optional[Dict[str, Any]] = None,
              environment: Optional[Dict[str, Any]] = None,
-             artefact: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+             artefact: Optional[Dict[str, Any]] = None,
+             state: str = "finished",
+             verdict: Optional[str] = None,
+             verdict_reason: Optional[str] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
     A field this record cannot fill is written as null with the reason, never
@@ -153,6 +176,12 @@ def make_run(*, program: Optional[str], target: str, route: str,
         # the job id unless a caller has one of its own from the provisioning
         # side, so a tool run and an environment run are addressable the same way.
         "job_id": job_id or entry_run_id,
+        # Whether the run reached a terminal state, kept apart from any verdict:
+        # a run that died is a statement about our infrastructure, not about the
+        # target, and it must not be read as a verdict of any kind.
+        "state": state,
+        "verdict": verdict,
+        "verdict_reason": verdict_reason,
         "manifest_sha256": manifest_sha256 or None,
         "started_at": started_at,
         "finished_at": finished_at,
@@ -174,6 +203,25 @@ def make_run(*, program: Optional[str], target: str, route: str,
             "sha256": None,
             "authenticity": None,
         },
+    }
+    # Every count the record carries names what it counted and over what, so a
+    # zero can be read as a measured silence rather than as a clean target.
+    checks_run = sum(
+        1 for tool in entry["tools"]
+        if str(tool.get("status") or "ok") not in ("not_checked", "timeout", "error")
+    )
+    entry["counters"] = {
+        "findings": counts_mod.counter(
+            "findings", len(found), population="findings in this run", window=at),
+        "tools_run": counts_mod.counter(
+            "tools_run", len(entry["tools"]), population="tools invoked by this run",
+            window=at),
+        "checks_run": counts_mod.counter(
+            "checks_run", checks_run,
+            population="tool runs that produced a verdict in this run", window=at),
+        "checks_not_run": counts_mod.counter(
+            "checks_not_run", len(entry["tools"]) - checks_run,
+            population="tool runs with no verdict in this run", window=at),
     }
     if entry["duration_ms"] is None:
         # Never zero for an unmeasured run: zero is a measurement, and saying
@@ -220,6 +268,36 @@ def _tool_entry(tool: Dict[str, Any]) -> Dict[str, Any]:
         item["duration_ms"] = None
         item.setdefault("duration_unknown_reason", "not_measured")
     return item
+
+
+def _older_than(stamp: Optional[str], now: Optional[str], seconds: int) -> bool:
+    """Whether a recorded instant is older than `seconds` before `now`."""
+    if not stamp:
+        return True
+    if seconds <= 0:
+        return True
+    try:
+        then = datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+        reference = (datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ")
+                     if now else datetime.datetime.utcnow())
+    except (TypeError, ValueError):
+        return True
+    return (reference - then).total_seconds() >= seconds
+
+
+def is_clean(run: Optional[Dict[str, Any]]) -> bool:
+    """A run may be read as clean only if it finished, said ok, and found nothing.
+
+    A run that died, a run that was aborted and a run still running are all
+    "not clean" - none of them is evidence that the target is clean.
+    """
+    if not run:
+        return False
+    if run.get("state") != "finished":
+        return False
+    if str(run.get("status") or "") != "ok":
+        return False
+    return int(((run.get("counts") or {}).get("total") or 0)) == 0
 
 
 def _key(finding: Dict[str, Any]) -> str:
@@ -397,6 +475,60 @@ class History:
             self.store.save_doc(doc)
         except access.StateUnavailable as exc:
             raise HistoryError("the run history could not be written: %s" % exc)
+
+    def start(self, **kwargs: Any) -> Dict[str, Any]:
+        """Keep a run before it finishes, so a crash leaves a record to reconcile.
+
+        A run that started and never wrote anything is invisible, and a run that
+        stays "running" for ever reads as work in progress when the process is
+        long gone. This writes the entry at the start with `state: running`.
+        """
+        entry = make_run(state="running", **kwargs)
+        return self.append(entry)
+
+    def finish(self, run_id: str, **updates: Any) -> Optional[Dict[str, Any]]:
+        """Move a started run to its terminal state, keeping its place."""
+        doc = self._load()
+        for index, row in enumerate(doc["runs"]):
+            if str(row.get("run_id") or "") != str(run_id):
+                continue
+            finished = dict(row)
+            finished.update(updates)
+            finished["state"] = "finished"
+            doc["runs"][index] = finished
+            self._save(doc)
+            return finished
+        return None
+
+    def reconcile(self, *, now: Optional[str] = None,
+                  stale_seconds: int = 0) -> List[Dict[str, Any]]:
+        """Close runs whose process is gone, as `run_died`, at startup.
+
+        `run_died` is a statement about our own infrastructure, not a verdict
+        about the target, so a reconciled run carries no verdict and is never
+        read as clean.
+        """
+        doc = self._load()
+        closed: List[Dict[str, Any]] = []
+        changed = False
+        for index, row in enumerate(doc["runs"]):
+            if row.get("state") != "running":
+                continue
+            if stale_seconds and not _older_than(row.get("started_at") or row.get("at"),
+                                                now, stale_seconds):
+                continue
+            ended = dict(row)
+            ended["state"] = "run_died"
+            ended["verdict"] = None
+            ended["verdict_reason"] = "run_died_before_verdict"
+            ended["termination"] = {"exit_code": None, "reason": "process_gone"}
+            ended["reconciled_at"] = now
+            doc["runs"][index] = ended
+            closed.append(ended)
+            changed = True
+        if changed:
+            self._save(doc)
+        return closed
 
     def append(self, entry: Dict[str, Any],
                policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
