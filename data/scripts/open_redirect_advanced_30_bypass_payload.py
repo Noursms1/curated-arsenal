@@ -179,8 +179,18 @@ def verdict_for(attempt: Dict[str, Any]) -> Dict[str, Any]:
     status_code = answer.get("status")
     redirected = bool(status_code and 300 <= int(status_code) < 400)
     host = urllib.parse.urlparse(payload if "//" in payload else "//" + payload).netloc
-    vulnerable = bool(redirected and location and (
-        (host and host in location) or payload.strip("/") in location))
+    # The payload appearing anywhere in the Location is not a redirect to the payload's
+    # host. A locale redirect that carries the parameter along -
+    # `/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` -
+    # contains the payload twice and sends the browser nowhere. So the destination is
+    # read from the Location itself: a redirect is a finding only when the Location names
+    # another host, and that host is the one the payload asked for.
+    location_host = urllib.parse.urlparse(location).netloc.lower()
+    target_host = urllib.parse.urlparse(test_url).netloc.lower()
+    payload_host = (host or "").lower().lstrip(".")
+    off_site = bool(location_host) and location_host != target_host and bool(payload_host) \
+        and (location_host == payload_host or location_host.endswith("." + payload_host))
+    vulnerable = bool(redirected and off_site)
     return {
         "payload": payload,
         "test_url": test_url,

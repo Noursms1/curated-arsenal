@@ -60,7 +60,7 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 01:56 21 Dec | www.epicgames.com | preflight only | **cannot_determine** - HTTP 403 to a plain GET, so nothing after it would prove anything | whether the site is reachable at all without a browser session; not tested further |
 | 01:56 21 Dec | twinmotion.unrealengine.com | reflected input, stored input, injection, open redirect | reflected: clean, 28 requests; stored: clean, 4 requests; injection: clean on a manufactured `utm_*` URL; open redirect: clean on a manufactured `next=` URL | the three cleans marked manufactured say nothing about parameters the application actually reads - the bare host carries none |
-| 01:57 21 Dec | help.sketchfab.com | reflected input, stored input, injection, open redirect | reflected: clean, 1 attempt | stored: no form found, 0 requests; injection: no query parameter on the bare host; open redirect: no redirect-style parameter. A parameterised surface (its search) is the next angle |
+| 01:57 21 Dec | help.sketchfab.com | reflected input, stored input, injection, open redirect | reflected: clean on the bare host and on `?query=arsenal`; injection: clean on `?query=arsenal`; open redirect: clean on `?return_to=` with 46 payloads - **after a correction, see below** | stored input: no form found, 0 requests. The bare host answers with no query parameter at all |
 
 ## Other targets visited
 
@@ -77,6 +77,8 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 22:58 20 Dec | `github_secret_scanner_search_org_repos_f` reported `completed` with 0 repositories | the repository list had failed with a 401, so nothing was scanned. It now reports `not_checked` with the failure in the reason; the guard only covered "every repository failed", not "the list itself failed". |
 | 22:56 20 Dec | `gateway.superhuman.com` was recorded `clean` | its every path answers 404. A finding-free response from a page that does not exist is not a clean target. `scripts/investigate.py` now asks the target once before any payload and refuses the question with the status in the reason; `tests/test_hunt_preflight.py` holds it. |
 
+
+| 02:01 21 Dec | `help.sketchfab.com` was recorded **vulnerable** for an open redirect through `return_to` | the answer was `302` to `https://help.sketchfab.com/en/?return_to=//example.org/` - the same host, with the payload carried in the query. The tool called it a finding because the payload appeared in the Location; it never read the Location's host. It now does, and the same 46 payloads produce 0 findings. The wrong attempt stays in the case file marked superseded with the reason. |
 
 ## Cycle numbers
 

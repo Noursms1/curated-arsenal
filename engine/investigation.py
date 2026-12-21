@@ -100,7 +100,8 @@ class CaseFile:
         """
         return [{"tool": a.get("tool"), "angle": a.get("angle"),
                  "target": a.get("target") or self.data.get("target")}
-                for a in self.question(name).get("attempts") or []]
+                for a in self.question(name).get("attempts") or []
+                if not a.get("superseded")]
 
     def record(self, name: str, *, tool: str, angle: str, outcome: str,
                pair: bool, detail: str, target: Optional[str] = None,
@@ -126,10 +127,38 @@ class CaseFile:
         })
         self._settle(name)
 
+    def supersede(self, name: str, *, tool: str, angle: str, target: str,
+                  reason: str) -> int:
+        """Correct an attempt whose verdict the evidence underneath it does not support.
+
+        A tool can be wrong in a way that only shows up after the fact: the open-redirect
+        tool called a same-host locale redirect a finding because the payload appeared in
+        the Location's query string. The attempt is not deleted - the log has to show that
+        it happened - it is marked superseded with the reason, its outcome drops to
+        cannot_determine, and the same (tool, angle, target) becomes askable again so the
+        fixed tool can answer it.
+        """
+        entry = self.question(name)
+        changed = 0
+        for attempt in entry.get("attempts") or []:
+            same = (attempt.get("tool") == tool and attempt.get("angle") == angle
+                    and (attempt.get("target") or self.data.get("target")) == target)
+            if same and not attempt.get("superseded"):
+                attempt["superseded"] = reason
+                attempt["outcome"] = CANNOT_DETERMINE
+                attempt["pair"] = False
+                attempt["detail"] = "%s (superseded: %s)" % (attempt.get("detail"), reason)
+                changed += 1
+        self._settle(name)
+        self.save()
+        return changed
+
     def _settle(self, name: str) -> None:
         """Decide the verdict from the attempts, by the three-valued rule."""
         entry = self.question(name)
-        attempts = entry.get("attempts") or []
+        # A superseded attempt is history, not evidence: it stays in the file so the log
+        # can show it happened, and it plays no part in the verdict.
+        attempts = [a for a in (entry.get("attempts") or []) if not a.get("superseded")]
         if any(a["outcome"] == VULNERABLE and a["pair"] for a in attempts):
             entry["verdict"] = VULNERABLE
             entry["unknown"] = []

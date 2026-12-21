@@ -15,15 +15,28 @@
      "surface": "application",
      "target": "https://help.sketchfab.com/",
      "tool": "sql_injection_error_based_time_based_boo"
+    },
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-20T23:59:31Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 16,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/?query=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
     }
    ],
    "name": "injection",
-   "superseded": [],
-   "unknown": [
-    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test.",
-    "no attempt produced a finding-free answer from a proven check"
+   "superseded": [
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test."
    ],
-   "verdict": "cannot_determine"
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
   },
   "open_redirect": {
    "attempts": [
@@ -39,15 +52,56 @@
      "surface": "application",
      "target": "https://help.sketchfab.com/",
      "tool": "open_redirect_advanced_30_bypass_payload"
+    },
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-20T23:59:32Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/?query=arsenal",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    },
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-21T00:00:06Z",
+     "detail": "Open redirect through the return_to parameter (//evil.com) (superseded: the Location was https://help.sketchfab.com/en/?return_to=//example.org/ - same host, payload carried in the query, so the browser went nowhere; the tool now reads the Location's host instead of matching the payload as a substring)",
+     "kind": "finding",
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": "cannot_prove",
+     "requests_sent": 46,
+     "superseded": "the Location was https://help.sketchfab.com/en/?return_to=//example.org/ - same host, payload carried in the query, so the browser went nowhere; the tool now reads the Location's host instead of matching the payload as a substring",
+     "surface": "manufactured",
+     "target": "https://help.sketchfab.com/?return_to=https%3A%2F%2Fexample.org%2F",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    },
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-21T00:01:56Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 46,
+     "surface": "manufactured",
+     "target": "https://help.sketchfab.com/?return_to=https%3A%2F%2Fexample.org%2F",
+     "tool": "open_redirect_advanced_30_bypass_payload"
     }
    ],
    "name": "open_redirect",
-   "superseded": [],
-   "unknown": [
+   "superseded": [
     "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
-    "no attempt produced a finding-free answer from a proven check"
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing"
    ],
-   "verdict": "cannot_determine"
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
   },
   "reflected_input": {
    "attempts": [
@@ -62,6 +116,19 @@
      "requests_sent": 28,
      "surface": "application",
      "target": "https://help.sketchfab.com/",
+     "tool": "xss_reflected"
+    },
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-20T23:59:22Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 4,
+     "surface": "application",
+     "target": "https://help.sketchfab.com/?query=arsenal",
      "tool": "xss_reflected"
     }
    ],

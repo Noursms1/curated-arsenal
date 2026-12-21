@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### An open redirect that goes nowhere is not an open redirect
+`PENDING` - `data/scripts/open_redirect_advanced_30_bypass_payload.py`, `engine/investigation.py`, `docs/HUNT-LOG.md`. The tool called any `Location` that contained the payload a finding. A locale redirect that carries the parameter along - `/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` - contains it twice and sends the browser nowhere, and it was written down as a vulnerable open redirect on a live target before the evidence was read. The tool now reads the Location's host and reports a finding only when the redirect names another host, and that host is the payload's. The same 46 payloads produce 0 findings.
+
+### A wrong verdict gets a correction row, not a quiet edit
+`PENDING` - `engine/investigation.py`, `tests/test_supersede.py`. A case file can now mark an attempt superseded with the reason. The attempt stays in the file so the log shows it happened, it stops deciding the verdict, and the same (tool, angle, target) becomes askable again so a fixed tool can answer it. The help.sketchfab open redirect was corrected this way.
+
+
 ### A password with symbols is a password
 `8a10fa4` - `engine/secrets.py`, `scripts/secrets_fixture_control.py`, `tests/test_secrets_family_control.py`. The scan skipped any value with more than one character in ten outside letters, digits and a few symbols, so a password that is a third symbols was invisible: 4 of 12 random 24-character values at entropy 4.1-4.6 were refused for holding `%`, `@`, `#` or `!`. It now rejects the punctuation code is built from and leaves bare words to the entropy floor. Code assigned to a secret-shaped name is still not a secret.
 
