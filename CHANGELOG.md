@@ -9,6 +9,20 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A Grab profile, built from the committed policy text and nothing else
+`2711bae` - `config/program_profiles.json`, `tests/test_grab_profile.py`.
+
+The profile the redo gate needs now exists, and every quotation in it is checked against
+`data/policies/grab.md` by a test rather than trusted. The header is a template -
+`X-Bug-Bounty: HackerOne-<username>` - so it renders per request and a run with no handle
+refuses instead of sending the placeholder. The rate is the program's `not_stated` with our
+pace in a separate field that says it is ours. The automation stance is written precisely:
+what the policy rejects is a report produced by automated tools without additional
+analysis, and automated or scripted account creation, not automated scanning itself. The
+December holiday note is a capacity note carrying its date, not a standing rule. The source
+is the saved public snapshot with its read date, and it makes no claim that the API
+confirmed it. Staleness is enabled for this profile through the same mechanism as the
+others rather than a rewritten copy, and no handle is stored.
 ### A named program with no profile is a stop, not a silent no-op
 `19def1e` - `engine/program_profiles.py`, `engine/program_headers.py`, `tests/test_program_profile_required.py`.
 
