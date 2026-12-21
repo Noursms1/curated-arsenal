@@ -53,6 +53,31 @@ def test_a_tool_under_data_scripts_is_not_listed_one_by_one(tmp_path):
     assert net_sites.unlisted(str(tmp_path)) == []
 
 
+def test_every_known_unguarded_name_has_a_decision_row():
+    """The list is a snapshot, not a permission.
+
+    A module added to KNOWN_UNGUARDED in the commit that needs it would otherwise
+    be permitted by that commit. Each name has to carry a row saying what it is,
+    whether a run reaches it, and what was decided.
+    """
+    net_sites = _module()
+    rows = net_sites.load_decisions()
+    assert net_sites.undecided(BASE_DIR, decisions=rows) == []
+    decided = {row["module"]: row for row in rows}
+    assert set(decided) == set(net_sites.KNOWN_UNGUARDED)
+    for name, row in decided.items():
+        assert isinstance(row.get("reachable_from_run"), bool), name
+        assert str(row.get("decision") or "").strip(), name
+
+
+def test_a_name_added_without_a_row_is_reported(monkeypatch):
+    """The control: the gate fires on the sixteenth name."""
+    net_sites = _module()
+    monkeypatch.setitem(net_sites.KNOWN_UNGUARDED, "engine/new_scanner.py",
+                        "a module nobody decided about")
+    assert "engine/new_scanner.py" in net_sites.undecided(BASE_DIR)
+
+
 def test_the_known_unguarded_list_is_a_snapshot():
     """Recorded, not blessed: this list may shrink, never grow unnoticed."""
     net_sites = _module()

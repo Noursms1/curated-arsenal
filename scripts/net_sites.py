@@ -14,6 +14,7 @@ made on purpose.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -98,6 +99,33 @@ def find_sites(root=BASE_DIR):
     return found
 
 
+DECISIONS_PATH = os.path.join(BASE_DIR, "config", "net_sites_decisions.json")
+
+
+def load_decisions(path=None):
+    """The decision rows, one per module that opens its own connection."""
+    target = path or DECISIONS_PATH
+    try:
+        with open(target, "r", encoding="utf-8") as stream:
+            document = json.load(stream)
+    except (OSError, ValueError):
+        return []
+    rows = document.get("decisions") if isinstance(document, dict) else document
+    return [row for row in (rows or []) if isinstance(row, dict) and row.get("module")]
+
+
+def undecided(root=BASE_DIR, decisions=None):
+    """Names in KNOWN_UNGUARDED with no decision row: the list cannot grow quietly.
+
+    A module that opens its own connection and is added to KNOWN_UNGUARDED in the
+    same commit would otherwise be permitted by the commit that needs it. This is
+    what makes the list a snapshot and not a permission.
+    """
+    rows = load_decisions() if decisions is None else decisions
+    decided = {str(row.get("module")) for row in rows}
+    return sorted(name for name in KNOWN_UNGUARDED if name not in decided)
+
+
 def unlisted(root=BASE_DIR):
     """The sites nobody has made a decision about yet."""
     known = set(LISTED) | set(KNOWN_UNGUARDED)
@@ -111,10 +139,12 @@ def main(argv=None):
                         help="exit 1 when a module opens a connection and is not listed")
     parser.add_argument("--root", default=BASE_DIR)
     args = parser.parse_args(argv)
+    for name in undecided(args.root):
+        print("%s: opens a connection and has no decision row" % name)
     pending = unlisted(args.root)
     for path, modules in pending:
         print("%s: %s" % (path, ", ".join(modules)))
-    if args.check and pending:
+    if args.check and (pending or undecided(args.root)):
         print("\n%d module(s) open a connection and are not listed in "
               "scripts/net_sites.py: name each with the reason it may, or route it "
               "through the runner." % len(pending), file=sys.stderr)

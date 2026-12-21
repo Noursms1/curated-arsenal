@@ -1,0 +1,81 @@
+{
+  "_comment": "One row per module that opens its own connection. A name in KNOWN_UNGUARDED without a row here fails tests/test_net_sites.py, so the list cannot grow in the commit that needs it. reachable_from_run says whether a run can reach the module today; decision is what was decided about it, in one line.",
+  "version": 1,
+  "decisions": [
+    {
+      "module": "engine/credential_check.py",
+      "reachable_from_run": true,
+      "decision": "in-process preflight scanner; fires on every authenticated run (app.py:284)"
+    },
+    {
+      "module": "engine/exposure.py",
+      "reachable_from_run": false,
+      "decision": "no reachable caller today; a dead pointer in the inventory"
+    },
+    {
+      "module": "engine/hackerone_submit.py",
+      "reachable_from_run": false,
+      "decision": "submits to the platform API, not to a program host; belongs in the allowlist by name"
+    },
+    {
+      "module": "engine/redirects.py",
+      "reachable_from_run": true,
+      "decision": "in-process scanner through engine/pipeline.py (app.py:2207)"
+    },
+    {
+      "module": "engine/replay.py",
+      "reachable_from_run": true,
+      "decision": "requests are made inside the runner's child, where the guard is installed"
+    },
+    {
+      "module": "engine/surface.py",
+      "reachable_from_run": true,
+      "decision": "in-process scanner through engine/pipeline.py (app.py:2207)"
+    },
+    {
+      "module": "engine/takeover.py",
+      "reachable_from_run": false,
+      "decision": "no reachable caller today"
+    },
+    {
+      "module": "engine/sources/archive.py",
+      "reachable_from_run": true,
+      "decision": "discovery source through engine/recon.py (app.py:2023, app.py:2174)"
+    },
+    {
+      "module": "engine/sources/endpoints.py",
+      "reachable_from_run": true,
+      "decision": "discovery source through engine/recon.py (app.py:2023, app.py:2174)"
+    },
+    {
+      "module": "engine/sources/http.py",
+      "reachable_from_run": true,
+      "decision": "discovery source through engine/recon.py (app.py:2023, app.py:2174)"
+    },
+    {
+      "module": "scripts/investigate.py",
+      "reachable_from_run": false,
+      "decision": "operator script, run by hand"
+    },
+    {
+      "module": "scripts/snmp_control.py",
+      "reachable_from_run": false,
+      "decision": "operator control script, run by hand"
+    },
+    {
+      "module": "scripts/tls_control.py",
+      "reachable_from_run": false,
+      "decision": "operator control script, run by hand"
+    },
+    {
+      "module": "scripts/tunnel_control.py",
+      "reachable_from_run": false,
+      "decision": "operator control script, run by hand"
+    },
+    {
+      "module": "scripts/verify_tools.py",
+      "reachable_from_run": false,
+      "decision": "operator script, run by hand"
+    }
+  ]
+}
