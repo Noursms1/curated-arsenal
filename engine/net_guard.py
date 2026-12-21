@@ -206,6 +206,30 @@ def install(entries: Optional[Sequence[str]] = None,
         patched._arsenal_net_guard = True
     connection.connect = connect
     connection.putheader = putheader
+
+    # urllib3 defines its own connect(), so a patch on the stdlib class is not
+    # reached by anything built on it - and `requests` is built on it. The same
+    # check is installed on the subclasses, or the modules that use requests
+    # would be exactly the ones this guard does not see.
+    try:
+        import urllib3
+    except ImportError:
+        return True
+    for name in ("HTTPConnection", "HTTPSConnection"):
+        klass = getattr(urllib3.connection, name, None)
+        original = getattr(klass, "connect", None)
+        if klass is None or original is None:
+            continue
+        if getattr(original, "_arsenal_net_guard", False):
+            continue
+
+        def guarded_connect(self, original=original):
+            check(self.host, self.port, allowed, names,
+                  claimed_host=getattr(self, "_arsenal_claimed_host", None))
+            return original(self)
+
+        guarded_connect._arsenal_net_guard = True
+        klass.connect = guarded_connect
     return True
 
 
