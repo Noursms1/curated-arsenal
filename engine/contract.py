@@ -61,6 +61,21 @@ ERROR_CODES = (
     "dependency_missing",
     "upstream_unavailable",
     "internal_error",
+    # Artefact intake, identity, binding and fetch. Each one is a different
+    # refusal a caller acts on differently: an upload that is too large is not a
+    # bad request to retry, and a fetch token that expired is not a denial of
+    # the artefact's existence.
+    "file_required",
+    "provenance_required",
+    "empty_artefact",
+    "artefact_too_large",
+    "unsupported_type",
+    "artefact_not_found",
+    "artefact_missing",
+    "store_not_configured",
+    "fetch_secret_missing",
+    "fetch_denied",
+    "fetch_expired",
 )
 
 # Fields that carry a severity enum. Anything in here is rewritten to one of
