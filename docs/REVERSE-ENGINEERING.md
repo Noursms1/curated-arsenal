@@ -86,9 +86,43 @@ to be true before a skill reaches it.
 
 | candidate | what it is | what it would add | what has to be true first |
 | --- | --- | --- | --- |
-| `morluto/rea` ("Reverse Engineer Anything") | an MCP server for binary and runtime reverse engineering, MIT licensed, latest release `rea-agents-7.2.0` published 2026-12-17, with Ghidra backends documented for DOS, PPC, PSP, MIPS, raw binary, Go binaries and EVM bytecode | the decompilation this layer deliberately refuses to build: a skill would name an MCP tool and a sample, and the server would return a function body | its documentation has to show a proving step we can state - a second decompiler agreeing, or a runtime trace matching - and its licence and dependency weight have to be acceptable. Its integration point in `ptc-webapp/data/re_environment/` is an empty directory today |
+| `morluto/rea` | see the judgement below | | |
 | `ptc-webapp/engine/js_analyzer.py` | 150 lines: fetch a page, pull script sources, regex the raw JavaScript for sixteen secret families, extract endpoints with four patterns | the secret-pattern library and the endpoint regexes, as inputs to `bundle_extract`'s classifier | nothing: it is not the capability. It has no beautifier, no source map, no chunk graph, no AST and no deobfuscation, so everything above the pattern list is this layer's own work |
 | `ptc-webapp` `apk_analyzer.py` | androguard parsing, a twenty-two entry suspicious-permission map, secret patterns over extracted strings, and native library detection for frida, xposed, substrate, dobby and inlinehook; static only | a better starting point for the APK static skills than a manifest audit: the permission map and the instrumentation-library list are exactly the surface `elf_surface` reports around | the patterns and the permission map have to be carried over with their sources, and androguard has to be judged the way any dependency is - what it can say, and what it cannot |
+
+## Judged: REA, and what adopting an MCP server would cost
+
+`morluto/rea` ("Reverse Engineer Anything") is a local analysis server, MIT for its
+own code, latest release `rea-agents-7.2.0` published 2026-12-17. What it offers is
+real: functions and module relationships recovered from native binaries with a
+provider (Hopper, Ghidra, IDA or Kuna), JavaScript and Electron applications,
+websites, .NET assemblies, Android apps, firmware, and recorded runtime and network
+activity; Frida, GDB or Rizin for a program that is running. Every answer comes as
+Evidence with the limits of what was examined attached, which is the right shape.
+
+**The judgement is not to adopt it now**, and the reason is the one that is not in
+its documentation: an MCP server is an interface and a protocol, not a binary. What
+that costs this repository:
+
+| cost | what it means here |
+| --- | --- |
+| **The gate would be bypassed** | Every run in this repo passes `engine/runner.py`: argv validated, paths confined to the sandbox, a scrubbed environment, a timeout, and the program's own policy checked before the call. An MCP call does not pass through any of that, and REA's contract says plainly that it "does not require permission grants or per-call approval flags" and that tool annotations are "hints, not authorization controls". Adopting it as it stands means runs this registry cannot govern. |
+| **A second contract to keep** | 211 KB of MCP contracts: session identity, retained Evidence and its ids, bundles, result budgets, first-query deadlines, cancellation, schema advertisement, a tool catalog generated per revision. Pinning `rea-agents-7.2.0` pins a protocol surface, and a minor bump can change tool shapes. This layer's own contract is a JSON document from one tool; that one is a session. |
+| **A transport with its own exposure** | stdio by default, with an opt-in HTTP listener at `/mcp` that is plain HTTP with no TLS and no client authentication, and whose own documentation says a non-loopback bind makes the same tools and active analysis state reachable at that address. |
+| **A runtime and a licence chain** | Node, `npx rea-agents setup` writing agent configuration and able to install Hopper, and commercial decompilers (IDA, Hopper, JEB) that REA does not license. That is the execution environment whose provisioning was deliberately deferred, arriving through the front door. |
+| **An effect surface wider than decompilation** | The same server runs and drives code it does not own (processes, LLDB, Electron, a browser, native UI) and mutates an attached Android device (push, install, uninstall, start, stop). Static analysis would come with those reachable beside it. |
+
+**What would make it includable.** One wrapper tool registered here, and the only
+path to REA, so every call still passes the runner and the policy gate; the version
+pinned; the provider restricted to Ghidra, whose licence is Apache-2.0 and which
+this repository can carry; the process, device and browser tools disabled; the HTTP
+transport off. Then the proving step the layer requires: a constructed binary whose
+function is recovered by REA and compared against `elf_surface`'s own symbol and
+string map, with any disagreement recorded rather than resolved in REA's favour.
+
+That is a decision with a cost, not a refusal of the tool. Nothing here is adopted
+and nothing is vendored; its integration point in `ptc-webapp/data/re_environment/`
+is an empty directory today.
 
 ## Where the layer stops
 

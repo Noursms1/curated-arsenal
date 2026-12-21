@@ -239,7 +239,7 @@ def _elf_strtab(names):
     return blob, offsets
 
 
-def build_elf(pie=True, nx=True, canary=True, bind_now=True, relro=True):
+def build_elf(pie=True, nx=True, canary=True, bind_now=True, relro=True, needed_extra=()):
     """A 64-bit little-endian AArch64 shared object, with every field set by hand.
 
     Written rather than compiled so the ground truth is exact: the symbol table,
@@ -248,7 +248,7 @@ def build_elf(pie=True, nx=True, canary=True, bind_now=True, relro=True):
     only in those flags, which is what makes the differential control work.
     """
     imports = list(ELF_IMPORTS) + (["__stack_chk_fail"] if canary else [])
-    dyn_names = imports + ELF_EXPORTS + ELF_OBJECTS + ["libc.so"]
+    dyn_names = imports + ELF_EXPORTS + ELF_OBJECTS + ["libc.so"] + list(needed_extra)
     dynstr, dyn_off = _elf_strtab(dyn_names)
 
     text_off = 0x1000
@@ -273,6 +273,8 @@ def build_elf(pie=True, nx=True, canary=True, bind_now=True, relro=True):
 
     dynamic = b""
     dynamic += struct.pack("<QQ", 1, dyn_off["libc.so"])          # DT_NEEDED
+    for name in needed_extra:
+        dynamic += struct.pack("<QQ", 1, dyn_off[name])           # DT_NEEDED
     dynamic += struct.pack("<QQ", 5, dynstr_off)                   # DT_STRTAB
     dynamic += struct.pack("<QQ", 6, dynsym_off)                   # DT_SYMTAB
     dynamic += struct.pack("<QQ", 10, len(dynstr))                 # DT_STRSZ

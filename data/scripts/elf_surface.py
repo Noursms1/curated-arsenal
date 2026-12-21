@@ -59,6 +59,15 @@ DANGEROUS = {
     "fork": "starts a process",
 }
 
+# Instrumentation and hooking runtimes. A production app that links one is either
+# an analysis build or an app that expects to be instrumented; either way the
+# reader should be told, because it changes what a later dynamic step would meet.
+# The list is the one the APK analyser in his other repository carries, kept here
+# as names rather than code: frida, xposed, substrate, dobby and inlinehook.
+INSTRUMENTATION = (
+    "frida", "xposed", "substrate", "dobby", "inlinehook",
+)
+
 PEM = re.compile(r"-----BEGIN [A-Z ]+-----")
 KEY_SHAPED = re.compile(r"(?:pin-sha256:|AKIA[0-9A-Z]{12,}|AIza[0-9A-Za-z_-]{20,}|"
                         r"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|sk_live_[0-9A-Za-z]{10,})")
@@ -212,6 +221,17 @@ def parse(blob):
                 found.append({"value": value, "section": section["name"] or "segment",
                               "offset": start + match.start(), "kind": _kind(value)})
 
+    # The libraries the binary asks the loader for. A gadget is linked, not
+    # imported as a symbol, so the import list alone would miss it.
+    dynstr = next((section for section in sections if section["name"] == ".dynstr"), None)
+    needed = []
+    if dynstr:
+        for tag, value in dynamic:
+            if tag == 1:
+                name = _section_name(blob, dynstr["offset"], dynstr["size"], value)
+                if name:
+                    needed.append(name)
+
     stack = [header for header in program_headers if header["type"] == 0x6474E551]
     imports = [symbol["name"] for symbol in symbols if symbol["shndx"] == 0]
     exports = [symbol for symbol in symbols
@@ -227,6 +247,7 @@ def parse(blob):
         "exports": [{"name": symbol["name"], "type": "object" if symbol["type"] == 1 else "function",
                      "section": sections[symbol["shndx"]]["name"] if symbol["shndx"] < len(sections) else None}
                     for symbol in exports],
+        "needed": needed,
         "strings": found,
         "strings_total": total,
         "dynamic": dynamic,
@@ -262,6 +283,12 @@ def main(argv=None):
         return _refuse(*report["refusal"])
 
     jni = [item["name"] for item in report["exports"] if item["name"].startswith("Java_")]
+    # Imports first, then strings: a linked library is the strong signal, a string
+    # naming one is the weak one, and the report keeps them apart.
+    instrumented = sorted({name for name in list(report["imports"]) + list(report["needed"])
+                           if any(token in name.lower() for token in INSTRUMENTATION)})
+    instrumented_strings = sorted({item["value"] for item in report["strings"]
+                                   if any(token in item["value"].lower() for token in INSTRUMENTATION)})
     dangerous = sorted({name for name in report["imports"] if name in DANGEROUS})
     document = {
         "tool": "elf_surface",
@@ -283,9 +310,12 @@ def main(argv=None):
             "sections": len(report["sections"]),
         },
         "imports": sorted(set(report["imports"])),
+        "needed": report["needed"],
         "exports": report["exports"],
         "jni_exports": jni,
         "dangerous_imports": [{"name": name, "why": DANGEROUS[name]} for name in dangerous],
+        "instrumentation": {"imports": instrumented, "strings": instrumented_strings,
+                            "declared": list(INSTRUMENTATION)},
         "strings": report["strings"],
         "unrecovered": None,
     }
@@ -311,6 +341,8 @@ def main(argv=None):
         print("  jni  %s" % name)
     for item in document["dangerous_imports"]:
         print("  import  %-14s %s" % (item["name"], item["why"]))
+    if instrumented or instrumented_strings:
+        print("instrumentation: %s" % ", ".join(instrumented + instrumented_strings))
     for item in report["strings"][:20]:
         print("  %-11s %s  (%s+0x%x)" % (item["kind"], item["value"], item["section"], item["offset"]))
     if document["unrecovered"]:

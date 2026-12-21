@@ -274,14 +274,42 @@ def audit_manifest(path, network_config=None):
         'allow_backup_declared': declared_flag(app, 'allowBackup'),
         'uses_cleartext_traffic_declared': declared_flag(app, 'usesCleartextTraffic'),
         'components': groups,
+        'permissions': sorted(
+            node.get(ANDROID_NS + 'name') for node in root.findall('uses-permission')
+            if node.get(ANDROID_NS + 'name')
+        ),
         'network_config_referenced': app.get(ANDROID_NS + 'networkSecurityConfig') is not None,
         'network_config_review': network_summary(xml(bounded_read(network_config))) if network_config else None,
     }
 
 
+# Permissions that change what the app can do to the person using it, each with
+# the reason it is on the list. The manifest audit read exported components,
+# debuggable, backup and cleartext and never looked at permissions at all; this is
+# the gap the APK analyser in his other repository covers with a longer map, and
+# this list is the high-signal part of it, written here so the reason travels with
+# the name rather than being implied.
+SUSPICIOUS_PERMISSIONS = {
+    'android.permission.READ_SMS': 'reads the user\'s text messages',
+    'android.permission.RECEIVE_SMS': 'intercepts incoming text messages, including one-time codes',
+    'android.permission.SEND_SMS': 'sends text messages from the user\'s number',
+    'android.permission.READ_CALL_LOG': 'reads the call history',
+    'android.permission.PROCESS_OUTGOING_CALLS': 'observes and can redirect outgoing calls',
+    'android.permission.BIND_ACCESSIBILITY_SERVICE': 'reads and acts on everything on screen, including other apps',
+    'android.permission.SYSTEM_ALERT_WINDOW': 'draws over other apps, which is how a tap is captured',
+    'android.permission.REQUEST_INSTALL_PACKAGES': 'installs other packages',
+    'android.permission.MANAGE_EXTERNAL_STORAGE': 'reads every file on shared storage',
+    'android.permission.QUERY_ALL_PACKAGES': 'enumerates every app installed on the device',
+    'android.permission.BIND_DEVICE_ADMIN': 'holds device-administrator rights',
+    'android.permission.RECEIVE_BOOT_COMPLETED': 'starts itself at boot without being opened',
+}
+
 SEVERITY = {
     'debuggable': ('high', 'A debuggable build lets anyone with the device attach a '
                            'debugger and read the app memory, including tokens.'),
+    'dangerous_permission': ('medium', 'The permission is one the app has to justify: it '
+                             'reaches messages, calls, the screen, other packages or the whole '
+                             'storage, and a review that never listed it could not ask why it is there.'),
     'allow_backup': ('medium', 'Backup exposes the app data directory to adb backup and '
                                'to cloud restore.'),
     'cleartext': ('medium', 'Cleartext traffic means anything on the network path can '
@@ -335,6 +363,13 @@ def as_findings(report, target):
         add('exported', 'Exported components are reachable by other apps',
             ', '.join('%s: %d' % (kind, count) for kind, count in sorted(exported.items())),
             'components', ', '.join(sorted(exported)))
+
+    for permission in report.get('permissions') or []:
+        why = SUSPICIOUS_PERMISSIONS.get(permission)
+        if not why:
+            continue
+        add('dangerous_permission', 'App requests a permission that reaches the person using it',
+            '%s: %s' % (permission, why), 'uses-permission', permission)
 
     review = report.get('network_config_review')
     if isinstance(review, dict):
