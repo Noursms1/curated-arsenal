@@ -1813,133 +1813,169 @@
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "an error-message class; the library has none"
         },
         {
           "quote": "Exposure of third-party API keys with no significant security impact (eg. Google Maps API, Sentry keys).",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a credential-exposure class for third-party keys; the library has no credential class"
         },
         {
           "quote": "Open redirects. For the rare cases where the impact is higher, e.g. If you can leverage the open redirect to steal any sensitive information, perform an unauthorized action, chain with another vulnerability to bypass any restriction, etc., we do still want to hear about them.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "open_redirect"
         },
         {
           "quote": "Out-of-date software without demonstration of significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "an outdated-software class; the library has none"
         },
         {
           "quote": "Mis-configured host header with no significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a host-header class; the library has none"
         },
         {
           "quote": "Broken Link Hijacking with no significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a link-hijacking class; the library has none"
         },
         {
           "quote": "Disclosure of known public files or directories, (e.g. robots.txt).",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "the policy excludes disclosure of files that are already public, while the library's exposed_file is about a file that is not; mapping them would suppress a real finding"
         },
         {
           "quote": "Clickjacking/Tapjacking issues without working POC and without demonstrating a significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a clickjacking class; the library has none"
         },
         {
           "quote": "Comma Separated Values (CSV) injection without demonstrating a significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a CSV-injection class; the library has none"
         },
         {
           "quote": "Issues with prerequisite of MITM, physical or remote access to a victim's authenticated session.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a prerequisite rule, not a class the library models"
         },
         {
           "quote": "Cross-site Request Forgery with no significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a CSRF class; the library has none"
         },
         {
           "quote": "Lack of cookie flags on non-sensitive cookies.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a cookie-attribute class; the library's header class is about response headers, not cookie attributes"
         },
         {
           "quote": "Issue related to HTTP \"OPTIONS\" method.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a method-handling class; the library has none"
         },
         {
           "quote": "Content spoofing/text injection",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a content-spoofing class; the library has none"
         },
         {
           "quote": "Issues exploitable only on outdated browsers.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a client-version rule, not a class the library models"
         },
         {
           "quote": "Best practice concerns without demonstrating an exploitable vulnerability.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a catch-all for unevidenced practice; the library has no such class, so the row is a bar rather than a class"
         },
         {
           "quote": "Reverse Tabnabbing related issues.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a tabnabbing class; the library has none"
         },
         {
           "quote": "Missing HTTP security headers with no significant security impact.",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "missing_security_header"
         },
         {
           "quote": "Infrastructure vulnerabilities, including:",
           "section": "Out-of-Scope Vulnerabilities",
           "applies_to": "web",
           "role": "parent",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "the parent row that introduces the infrastructure list; the library has no infrastructure class and the children carry their own rows"
         },
         {
           "quote": "Issues related to weak TLS/SSL versions & ciphers.",
@@ -1947,7 +1983,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "an infrastructure class; the library has none"
         },
         {
           "quote": "Mail server misconfiguration, spoofing, SPF, DMARC, etc.",
@@ -1955,7 +1993,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "an infrastructure class; the library has none"
         },
         {
           "quote": "Server misconfiguration issues (i.e., open ports, TLS, etc.)",
@@ -1963,7 +2003,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "an infrastructure class; the library has none"
         },
         {
           "quote": "Most vulnerabilities within our sandbox, uat, or staging environments.",
@@ -1971,7 +2013,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "an environment scope rule, not a class the library models"
         },
         {
           "quote": "Vulnerability requiring installation or use of 3rd party apps/ tools/ plugins for successful exploitation.",
@@ -1979,7 +2023,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a prerequisite rule about third-party tooling, not a class"
         },
         {
           "quote": "Issues with a prerequisite of phishing or controlling a victim's email account, social media accounts, etc.",
@@ -1987,7 +2033,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a prerequisite rule, not a class the library models"
         },
         {
           "quote": "Most issues requiring brute force.",
@@ -1995,7 +2043,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a technique rule, not a class the library models"
         },
         {
           "quote": "Denial of service.",
@@ -2003,7 +2053,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a DoS class; the library has none"
         },
         {
           "quote": "Spamming.",
@@ -2011,7 +2063,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a spam class; the library has none"
         },
         {
           "quote": "Insufficient rate limiting.",
@@ -2019,7 +2073,9 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a rate-limiting class; the library has none"
         },
         {
           "quote": "Disclosure of private IP addresses or domains pointing to private IP addresses.",
@@ -2027,140 +2083,180 @@
           "applies_to": "web",
           "role": "child",
           "origin": "snapshot",
-          "parent": "Infrastructure vulnerabilities, including:"
+          "parent": "Infrastructure vulnerabilities, including:",
+          "class": "unmapped",
+          "unmapped_reason": "a disclosure class about addresses; the library has none"
         },
         {
           "quote": "Any URIs leaked because a malicious app has permission to view URIs opened",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Absence of certificate pinning",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Sensitive data in URLs/request bodies when protected by TLS",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "User data stored unencrypted on external storage",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Lack of obfuscation is out of scope",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Any kind of sensitive data stored in-app private directory",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Lack of binary protection control in the android app",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
           "section": "Out of Scope bugs for Android apps",
           "applies_to": "android",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Lack of Exploit mitigations i.e., PIE, ARC, or Stack Canaries",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Absence of certificate pinning",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Path disclosure in the binary",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "User data stored unencrypted on the file system",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Lack of obfuscation is out of scope",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Lack of jailbreak detection is out of scope",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Crashes due to malformed URL Schemes",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Lack of binary protection (anti-debugging) controls",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Snapshot/Pasteboard leakage",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         },
         {
           "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
           "section": "Out of Scope bugs for iOS apps",
           "applies_to": "ios",
           "role": "standalone",
-          "origin": "snapshot"
+          "origin": "snapshot",
+          "class": "unmapped",
+          "unmapped_reason": "a mobile class; the library has no mobile class"
         }
       ],
       "source": {

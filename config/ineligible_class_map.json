@@ -1,0 +1,300 @@
+{
+  "version": 1,
+  "_comment": "One entry per line of a program's out-of-scope section, keyed by applies_to and quote, because the same line appears under two sections (certificate pinning, obfuscation, runtime hacking). 'unmapped' means a person decided that no library class stands for the line, and the reason says why. A line with no entry is unindexed, and the filter refuses to pass against it.",
+  "entries": [
+    {
+      "applies_to": "web",
+      "quote": "Descriptive error messages that do not reveal any sensitive information (e.g. Stack Traces, application or server errors).",
+      "class": "unmapped",
+      "reason": "an error-message class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Exposure of third-party API keys with no significant security impact (eg. Google Maps API, Sentry keys).",
+      "class": "unmapped",
+      "reason": "a credential-exposure class for third-party keys; the library has no credential class"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Open redirects. For the rare cases where the impact is higher, e.g. If you can leverage the open redirect to steal any sensitive information, perform an unauthorized action, chain with another vulnerability to bypass any restriction, etc., we do still want to hear about them.",
+      "class": "open_redirect",
+      "reason": "the policy excludes open redirects; the row itself keeps the exception for demonstrated impact, which is what an override is for"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Out-of-date software without demonstration of significant security impact.",
+      "class": "unmapped",
+      "reason": "an outdated-software class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Mis-configured host header with no significant security impact.",
+      "class": "unmapped",
+      "reason": "a host-header class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Broken Link Hijacking with no significant security impact.",
+      "class": "unmapped",
+      "reason": "a link-hijacking class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Disclosure of known public files or directories, (e.g. robots.txt).",
+      "class": "unmapped",
+      "reason": "the policy excludes disclosure of files that are already public, while the library's exposed_file is about a file that is not; mapping them would suppress a real finding"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Clickjacking/Tapjacking issues without working POC and without demonstrating a significant security impact.",
+      "class": "unmapped",
+      "reason": "a clickjacking class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Comma Separated Values (CSV) injection without demonstrating a significant security impact.",
+      "class": "unmapped",
+      "reason": "a CSV-injection class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Issues with prerequisite of MITM, physical or remote access to a victim's authenticated session.",
+      "class": "unmapped",
+      "reason": "a prerequisite rule, not a class the library models"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Cross-site Request Forgery with no significant security impact.",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Lack of cookie flags on non-sensitive cookies.",
+      "class": "unmapped",
+      "reason": "a cookie-attribute class; the library's header class is about response headers, not cookie attributes"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Issue related to HTTP \"OPTIONS\" method.",
+      "class": "unmapped",
+      "reason": "a method-handling class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Content spoofing/text injection",
+      "class": "unmapped",
+      "reason": "a content-spoofing class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Issues exploitable only on outdated browsers.",
+      "class": "unmapped",
+      "reason": "a client-version rule, not a class the library models"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Best practice concerns without demonstrating an exploitable vulnerability.",
+      "class": "unmapped",
+      "reason": "a catch-all for unevidenced practice; the library has no such class, so the row is a bar rather than a class"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Reverse Tabnabbing related issues.",
+      "class": "unmapped",
+      "reason": "a tabnabbing class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Missing HTTP security headers with no significant security impact.",
+      "class": "missing_security_header",
+      "reason": "the policy excludes missing HTTP security headers with no impact; the library's class is exactly that"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Infrastructure vulnerabilities, including:",
+      "class": "unmapped",
+      "reason": "the parent row that introduces the infrastructure list; the library has no infrastructure class and the children carry their own rows"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Issues related to weak TLS/SSL versions & ciphers.",
+      "class": "unmapped",
+      "reason": "an infrastructure class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Mail server misconfiguration, spoofing, SPF, DMARC, etc.",
+      "class": "unmapped",
+      "reason": "an infrastructure class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Server misconfiguration issues (i.e., open ports, TLS, etc.)",
+      "class": "unmapped",
+      "reason": "an infrastructure class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Most vulnerabilities within our sandbox, uat, or staging environments.",
+      "class": "unmapped",
+      "reason": "an environment scope rule, not a class the library models"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Vulnerability requiring installation or use of 3rd party apps/ tools/ plugins for successful exploitation.",
+      "class": "unmapped",
+      "reason": "a prerequisite rule about third-party tooling, not a class"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Issues with a prerequisite of phishing or controlling a victim's email account, social media accounts, etc.",
+      "class": "unmapped",
+      "reason": "a prerequisite rule, not a class the library models"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Most issues requiring brute force.",
+      "class": "unmapped",
+      "reason": "a technique rule, not a class the library models"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Denial of service.",
+      "class": "unmapped",
+      "reason": "a DoS class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Spamming.",
+      "class": "unmapped",
+      "reason": "a spam class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Insufficient rate limiting.",
+      "class": "unmapped",
+      "reason": "a rate-limiting class; the library has none"
+    },
+    {
+      "applies_to": "web",
+      "quote": "Disclosure of private IP addresses or domains pointing to private IP addresses.",
+      "class": "unmapped",
+      "reason": "a disclosure class about addresses; the library has none"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Any URIs leaked because a malicious app has permission to view URIs opened",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Absence of certificate pinning",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Sensitive data in URLs/request bodies when protected by TLS",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "User data stored unencrypted on external storage",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Lack of obfuscation is out of scope",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Any kind of sensitive data stored in-app private directory",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Lack of binary protection control in the android app",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "android",
+      "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Lack of Exploit mitigations i.e., PIE, ARC, or Stack Canaries",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Absence of certificate pinning",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Path disclosure in the binary",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "User data stored unencrypted on the file system",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Lack of obfuscation is out of scope",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Lack of jailbreak detection is out of scope",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Crashes due to malformed URL Schemes",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Lack of binary protection (anti-debugging) controls",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Snapshot/Pasteboard leakage",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": "ios",
+      "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+      "class": "unmapped",
+      "reason": "a mobile class; the library has no mobile class"
+    }
+  ]
+}

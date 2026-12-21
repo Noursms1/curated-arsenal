@@ -20,6 +20,11 @@ Four cases, and the fourth is not about output at all:
      account-creator can produce a clean-looking finding; the action is the
      thing the program refused.
 
+A list the filter cannot read is not a clear list. Every row of a program's
+ineligible list carries a class id, or is marked UNMAPPED with the reason no
+library class stands for it; a row with neither makes `decide` refuse to pass,
+because silence about a row is the hole.
+
 Case 3 is load-bearing rather than an edge: the catalogue declares no output
 classes for any tool (165 tools, none with such a field), so every tool starts
 there until a declaration is written. See config/tool_output_classes.json.
@@ -43,6 +48,11 @@ FILTERED = "filtered"
 PASSES = "passes"
 PARTIAL = "partial"
 NEEDS_DECISION = "needs_decision"
+
+# A row the program's list carries, with no library class standing for it. It is
+# accounted for and it matches nothing; a row with no class key at all is a
+# different thing, and it is a defect rather than a decision.
+UNMAPPED = "unmapped"
 
 # The fields an override carries. One missing field is a refusal, because a
 # hypothesis that does not name what it presumes, where, and what would prove it
@@ -69,16 +79,42 @@ def load_declarations(path: Optional[str] = None) -> Dict[str, Any]:
     return document
 
 
+def _row_class(row: Any) -> str:
+    """The class id a row carries, or an empty string when it carries none."""
+    if not isinstance(row, dict):
+        return ""
+    return str(row.get("class") or row.get("id") or "").strip().lower()
+
+
 def _rejected_rows(ineligible: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    """The program's rejected classes, keyed by class id, with their quotes."""
+    """The program's rejected classes, keyed by class id, with their quotes.
+
+    A row marked UNMAPPED is accounted for and matches nothing: a person decided
+    that no library class stands for it. A row with no class key at all is not
+    accounted for, and `coverage` counts it so `decide` can refuse to pass.
+    """
     rows = {}
     for row in ineligible or []:
         if not isinstance(row, dict):
             continue
-        key = str(row.get("class") or row.get("id") or "").strip().lower()
-        if key:
+        key = _row_class(row)
+        if key and key != UNMAPPED:
             rows[key] = row
     return rows
+
+
+def coverage(ineligible: Sequence[Dict[str, Any]]) -> Dict[str, int]:
+    """How much of the program's list the filter can actually use.
+
+    `unindexed` is the number that matters: rows the filter cannot read, and
+    therefore rows that could hide the very class a tool produces.
+    """
+    rows = [row for row in (ineligible or []) if isinstance(row, dict)]
+    mapped = [row for row in rows if _row_class(row) not in ("", UNMAPPED)]
+    unmapped = [row for row in rows if _row_class(row) == UNMAPPED]
+    unindexed = [row for row in rows if not _row_class(row)]
+    return {"rows": len(rows), "mapped": len(mapped),
+            "unmapped": len(unmapped), "unindexed": len(unindexed)}
 
 
 def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
@@ -87,8 +123,38 @@ def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
     """What to do with this tool against this program, and why.
 
     Returns a decision with its reason, the quote that decided it when one did,
-    and the override it honoured when one did.
+    the override it honoured when one did, and the coverage of the list it was
+    decided against.
+
+    A pass is only a pass when the list could be read. If any row of the
+    program's list carries no class id, the filter cannot tell whether one of
+    those rows is the class this tool produces, so the answer is a question for
+    a person rather than a pass. Filtering and partial decisions stand as they
+    are: they do not depend on the missing rows.
     """
+    decision = _decide(tool_id, ineligible, declarations, override)
+    cov = coverage(ineligible)
+    decision["coverage"] = cov
+    if decision["decision"] == PASSES and cov["unindexed"]:
+        return {
+            "decision": NEEDS_DECISION,
+            "tool": tool_id,
+            "reason": ("%d of the %d row(s) in this program's list carry no class id, so "
+                       "%r cannot be cleared against it: an unindexed row is a question for "
+                       "a person, not a pass" % (cov["unindexed"], cov["rows"], tool_id)),
+            "classes": decision.get("classes") or [],
+            "suppressed": [],
+            "quote": None,
+            "override": None,
+            "coverage": cov,
+        }
+    return decision
+
+
+def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
+            declarations: Optional[Dict[str, Any]] = None,
+            override: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The decision before the coverage guard: what the classes say, and nothing else."""
     declared = (declarations or load_declarations()).get("tools") or {}
     prohibited = [str(item).strip().lower()
                   for item in (declarations or load_declarations()).get("prohibited_actions") or []]
