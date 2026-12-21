@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The loop runs a secret detector, not just a capability that names one
+`PENDING` - `scripts/investigate.py`, `docs/HUNT-LOG.md`. Six secret detectors are green and wired to a capability, and none of them was an angle in the loop, so nothing in the rotation called one - the wiring map said `secrets` reaches five tools while the loop's question table held four angles, none of them a secret check. `secret_exposure` is now a fifth angle, using `target_secret_exposure` (a URL, which is what the loop hands a tool). `api_key_leak_v5` stays the source-tree tool for the four programs whose scope names a repository.
+
+
 ### A published rate limit is enforced under the tools, not by trusting them
 `PENDING` - `sitecustomize.py`, `scripts/investigate.py`, `tests/test_rate_limit_sitecustomize.py`, `docs/HUNT-LOG.md`. Two programs in the rotation publish a rate limit - portswigger asks for one request per second, files for two - and several tools make their own burst inside one invocation, so a per-tool rate limit would be wrong in some tool. The pace now lives at the transport: when `ARSENAL_MIN_REQUEST_INTERVAL` is set, `sitecustomize.py` spaces every `requests` call by that interval, and with the variable unset nothing is patched. `portswigger.net` was tested clean on reflected input under it - 28 requests over 40 seconds, which is the pace made visible in the run duration. A test runs two real subprocesses against a local server and asserts the spacing applies when asked for and not otherwise.
 

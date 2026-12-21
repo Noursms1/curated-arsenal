@@ -145,6 +145,8 @@ a detector matching a word instead of reading what the line does. That is one re
 a rate - the honest statement is two leads checked, two rejected, one repository.
 
 
+| 08:06 21 Dec | www.files.com | secret exposure, the loop's new fifth angle | clean - no credential-shaped value in the page or the bundles it serves, 7 requests | `target_secret_exposure` reads with `engine/secrets.py` and records provenance per value; this is the first time the rotation has run a secret detector at all |
+
 ## Other targets visited
 
 | when | target | outcome |

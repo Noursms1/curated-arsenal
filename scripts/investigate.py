@@ -34,6 +34,10 @@ QUESTIONS = {
         {"tool": "sql_injection_error_based_time_based_boo",
          "angle": "send a quote in a parameter and compare against a noise baseline"},
     ],
+    "secret_exposure": [
+        {"tool": "target_secret_exposure",
+         "angle": "read the page and the bundles it serves for a credential-shaped value, with provenance per value"},
+    ],
     "open_redirect": [
         {"tool": "open_redirect_advanced_30_bypass_payload",
          "angle": "ask the redirect parameter for another host and read the Location"},
