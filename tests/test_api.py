@@ -759,6 +759,84 @@ def test_a_program_with_no_required_headers_sends_none(client, monkeypatch):
     assert captured["program_headers"] == {}
 
 
+def test_a_placeholder_header_is_rendered_from_the_handle_and_recorded(
+    client, monkeypatch
+):
+    """A program writes its requirement as "HackerOne-<username>".
+
+    The handle arrives with the request, so the value is rendered for this run
+    rather than baked into the profile, where it would go stale the day he
+    changes his username. And the record carries it by value: a report made from
+    this run has to be able to show what identified its traffic.
+    """
+    import app as app_module
+    from engine import program_profiles, runner
+
+    profile = {
+        "program": PROGRAM,
+        "required_headers": {
+            "headers": {"X-Bug-Bounty": "HackerOne-<username>"},
+            "problems": [],
+        },
+    }
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: profile)
+    captured = {}
+    recorded = {}
+
+    def fake_run_tool(script, args=None, **kwargs):
+        captured.update(kwargs)
+        return {"status": "ok", "exit_code": 0, "stdout": "", "stderr": "",
+                "timed_out": False, "duration_ms": 0}
+
+    def fake_record_run(**kwargs):
+        recorded.update(kwargs)
+        return kwargs
+
+    monkeypatch.setattr(runner, "run_tool", fake_run_tool)
+    monkeypatch.setattr(app_module.audit, "record_run", fake_record_run)
+    response = client.post(
+        "/api/run_tool/http_security_header_scanner",
+        json={"allow_attested": True, "args": ["https://%s" % SCOPE_HOST],
+              "program": PROGRAM, "hackerone_handle": "nour-h1"},
+        headers={"X-Arsenal-Key": TEST_KEY},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert captured["program_headers"] == {"X-Bug-Bounty": "HackerOne-nour-h1"}
+    assert recorded["extra"]["program_headers"] == {"X-Bug-Bounty": "HackerOne-nour-h1"}
+
+
+def test_a_header_that_cannot_be_formed_refuses_the_run(client, monkeypatch):
+    """No handle, so the placeholder cannot be filled: refuse, do not send it.
+
+    Sending the literal "<username>" would look identified to nobody, and the
+    program asked to be able to tell this traffic apart. So the run does not
+    start, and the reason names the header.
+    """
+    from engine import program_profiles, runner
+
+    profile = {
+        "program": PROGRAM,
+        "required_headers": {
+            "headers": {"X-Bug-Bounty": "HackerOne-<username>"},
+            "problems": [],
+        },
+    }
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: profile)
+    monkeypatch.delenv("ARSENAL_HACKERONE_HANDLE", raising=False)
+    started = []
+    monkeypatch.setattr(runner, "run_tool", lambda *a, **k: started.append(1) or {})
+    response = client.post(
+        "/api/run_tool/http_security_header_scanner",
+        json={"allow_attested": True, "args": ["https://%s" % SCOPE_HOST], "program": PROGRAM},
+        headers={"X-Arsenal-Key": TEST_KEY},
+    )
+    assert response.status_code == 403, response.get_data(as_text=True)
+    detail = response.get_json()["error"]["detail"]
+    assert detail["reason"] == "program_header_unreadable"
+    assert "X-Bug-Bounty" in detail["problems"][0]
+    assert started == [], "the run started with a header it could not form"
+
+
 def test_the_run_route_applies_the_policy_gate_the_panel_applies(client, auth, monkeypatch):
     """A direct run is refused where the panel would refuse, not only where the scope fails.
 

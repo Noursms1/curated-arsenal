@@ -237,7 +237,8 @@ def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
     return endpoint
 
 
-def gate_for(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def gate_for(profile: Optional[Dict[str, Any]],
+             handle: Optional[str] = None) -> Dict[str, Any]:
     """What the program's own profile says about automated testing.
 
     Three things can come out of a profile, and each is the program's own
@@ -250,7 +251,7 @@ def gate_for(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     * no safe harbour: not a refusal, but recorded, because a run under a
       program that waives nothing carries a risk the run record should name.
     """
-    headers = program_profiles.required_headers(profile)
+    headers = program_profiles.required_headers(profile, handle=handle)
     verdict = program_profiles.automation_verdict(profile) if profile else None
     gate: Dict[str, Any] = {"status": "unstated", "message": None, "quote": None}
     if verdict is not None:

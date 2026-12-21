@@ -500,8 +500,16 @@ def _record(
     status: str,
     http_status: int,
     hackerone_handle: Optional[str] = None,
+    program_headers: Optional[Dict[str, str]] = None,
 ) -> None:
-    """Write the run record for one tool run."""
+    """Write the run record for one tool run.
+
+    The record carries the headers the run sent, by name and value, not only the
+    HackerOne handle: a report made from this run has to be able to show what
+    identified its traffic, and the validation summary is a different record.
+    """
+    from engine import program_headers as program_headers_module
+
     authorization = call.authorization
     audit.record_run(
         scan_id=call.scan_id,
@@ -517,6 +525,9 @@ def _record(
         http_status=http_status,
         extra={
             "hackerone_handle": hackerone_handle,
+            # By value where the value is the identification, by name and a
+            # digest where the value is a credential.
+            "program_headers": program_headers_module.record_safe(program_headers),
             "scope_mode": authorization.scope_mode if authorization else None,
             "asset": authorization.asset if authorization else None,
             # A run that stood on a last-known permission says so here, with the
@@ -1295,14 +1306,29 @@ def api_run_tool(tool_id: str):
     required_headers: Dict[str, str] = {}
     if targets:
         profile, _program_record = _program_profile(body, program)
-        required_headers = dict(program_profiles.required_headers(profile)["headers"])
+        # The handle arrives with the request and the profile keeps the
+        # placeholder, so the value is rendered here. A header the run cannot
+        # form is a refusal, not a run that goes out unidentified: the program
+        # asked to be able to tell this traffic from an attack.
+        header_block = program_profiles.required_headers(profile, handle=handle)
+        if header_block["problems"]:
+            raise ApiDenied(
+                "scope_denied",
+                "this program requires a header this run cannot form: %s"
+                % "; ".join(header_block["problems"]),
+                403,
+                {"reason": "program_header_unreadable",
+                 "problems": header_block["problems"]},
+            )
+        required_headers = dict(header_block["headers"])
     _attach_session(call, body, targets[0] if targets else None, tool)
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
         _note_tools(call, [{"id": tool.get("id"), "used": bool(_took.get("used"))}])
     result = _run_one(tool, argv, handle, extra_env=_env,
                       program_headers=required_headers)
-    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200, handle)
+    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200,
+            handle, program_headers=required_headers)
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else None,
         asset=_scope_asset(call), scan_id=call.scan_id,
@@ -2467,7 +2493,7 @@ def api_intigriti_program(program_id: str):
     # The gate and the rate are the pipeline's own readings, not a second
     # calculation of the same fields: what this route shows is what a scan
     # against this program would run under.
-    gate = pipeline.gate_for(profile)
+    gate = pipeline.gate_for(profile, handle=username)
     rate = pipeline.rate_for(profile, None)
     result = {
         "source": "intigriti",
@@ -2744,7 +2770,7 @@ def _validation_headers(call, body: Dict[str, Any]) -> Tuple[Dict[str, str], str
         return {}, "unavailable"
     if not profile:
         return {}, "no_profile"
-    gate = pipeline.gate_for(profile)
+    gate = pipeline.gate_for(profile, handle=_hackerone_handle(body))
     headers = dict(gate.get("required_headers") or {})
     return headers, "program"
 

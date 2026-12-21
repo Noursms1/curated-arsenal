@@ -27,6 +27,7 @@ Two things this module will not do:
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict, List, Tuple
 
 HEADERS_ENV = "ARSENAL_PROGRAM_HEADERS"
@@ -156,6 +157,55 @@ def install(headers: Dict[str, str]) -> bool:
     connection.putheader = putheader
     connection.endheaders = endheaders
     return True
+
+
+# A header whose value is a credential. The run record keeps its name and a
+# digest, never the value: a report has to show what identified the traffic, and
+# a session cookie is not what identified it, it is what authorised it.
+SECRET_HEADER_RE = re.compile(r"(?i)authori[sz]ation|cookie|token|api[-_]?key|secret|session|passw")
+
+
+def record_safe(headers: Optional[Dict[str, str]]) -> Dict[str, str]:
+    """The headers a run record may carry: values, or a name and a digest."""
+    import hashlib
+
+    recorded: Dict[str, str] = {}
+    for name, value in (headers or {}).items():
+        text = str(name or "").strip()
+        if not text:
+            continue
+        if SECRET_HEADER_RE.search(text):
+            recorded[text] = "sha256:" + hashlib.sha256(
+                str(value if value is not None else "").encode("utf-8")
+            ).hexdigest()[:16]
+        else:
+            recorded[text] = str(value if value is not None else "")
+    return recorded
+
+
+def install_for_program(program: str, handle: Optional[str] = None) -> bool:
+    """Install a program's required headers for a script the runner did not start.
+
+    A tool started by engine.runner gets a bootstrap written for it. A script run
+    by hand - an inventory pass, a bundle fetch - gets nothing, and that is how
+    three hours of traffic went out with no program header at all. One call at
+    the top of such a script is the fix:
+
+        from engine import program_headers
+        program_headers.install_for_program("grab", handle="nour-h1")
+
+    Raises ValueError when the program requires a header this run cannot form,
+    because sending the placeholder instead is worse than stopping.
+    """
+    from . import program_profiles
+
+    profile = program_profiles.get_profile(program)
+    if not profile:
+        return False
+    block = program_profiles.required_headers(profile, handle=handle)
+    if block["problems"]:
+        raise ValueError("; ".join(block["problems"]))
+    return install(block["headers"])
 
 
 def env_for(headers: Dict[str, str]) -> Dict[str, str]:
