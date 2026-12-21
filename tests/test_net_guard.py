@@ -95,6 +95,56 @@ def test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reache
             server.server_close()
 
 
+def test_the_out_of_scope_server_does_record_a_request_when_one_is_sent():
+    """The control for the zero above: that server is recording, not deaf.
+
+    Without this, "zero requests" would be satisfied by a server that never
+    recorded anything, and the guard's best test would mean nothing.
+    """
+    inside, inside_addr = _serve()
+    outside, outside_addr = _serve()
+    try:
+        _Recorder.seen.clear()
+        # No scope guard at all: the out-of-scope host is in scope for this run.
+        result = runner.run_tool(
+            _write_tool(_script(outside_addr), name="control.py"),
+            [],
+            timeout=30,
+            scope_hosts=[outside_addr],
+        )
+        assert result["exit_code"] == 0, result["stderr"][:400]
+        arrived = [row for row in _Recorder.seen if row["host"] == outside_addr]
+        assert arrived, "the control server recorded nothing even when reached"
+    finally:
+        for server in (inside, outside):
+            server.shutdown()
+            server.server_close()
+
+
+def test_a_request_with_no_program_header_arrives_without_it():
+    """The control for the header test: a run with no headers sends none.
+
+    So the header the in-scope server saw above came from the program's
+    requirement and not from something the tool always sends.
+    """
+    inside, inside_addr = _serve()
+    try:
+        _Recorder.seen.clear()
+        result = runner.run_tool(
+            _write_tool(_script(inside_addr), name="plain.py"),
+            [],
+            timeout=30,
+            scope_hosts=[inside_addr],
+        )
+        assert result["exit_code"] == 0, result["stderr"][:400]
+        arrived = [row for row in _Recorder.seen if row["host"] == inside_addr]
+        assert arrived, "the in-scope request never arrived: %r" % (_Recorder.seen,)
+        assert arrived[0]["x-bug-bounty"] is None
+    finally:
+        inside.shutdown()
+        inside.server_close()
+
+
 def test_no_scope_list_refuses_every_connection():
     inside, inside_addr = _serve()
     try:
@@ -126,6 +176,31 @@ def test_a_request_that_claims_another_host_is_refused():
         assert result["exit_code"] != 0, "a request claiming another host was allowed"
         assert _Recorder.seen == [], (
             "the request arrived despite claiming another host: %r" % (_Recorder.seen,))
+    finally:
+        inside.shutdown()
+        inside.server_close()
+
+
+def test_a_header_value_carrying_a_newline_never_reaches_the_server():
+    """The handle-validation control, at the wire.
+
+    A handle is user input and a header value is where it lands, so the check is
+    not "the render refused" but "the server saw nothing": a value that ends the
+    header and starts another must not arrive at all.
+    """
+    inside, inside_addr = _serve()
+    try:
+        _Recorder.seen.clear()
+        result = runner.run_tool(
+            _write_tool(_script(inside_addr), name="injected.py"),
+            [],
+            timeout=30,
+            program_headers={"X-Bug-Bounty": "nour\r\nX-Injected: 1"},
+            scope_hosts=[inside_addr],
+        )
+        assert result["exit_code"] != 0, "a header value with a newline was sent"
+        assert _Recorder.seen == [], (
+            "a request carrying an injected header arrived: %r" % (_Recorder.seen,))
     finally:
         inside.shutdown()
         inside.server_close()

@@ -196,6 +196,22 @@ def test_the_record_keeps_an_identifying_value_and_never_a_credential():
     assert "sha256" not in str(recorded)
 
 
+def test_a_credential_recorded_as_its_value_is_rejected():
+    """The control for the record test: the wrong record has to fail a check.
+
+    Without this, "present" is only the shape the current code happens to
+    produce, and a change that started writing the cookie's value would pass a
+    test that only asserts the current output.
+    """
+    assert program_headers.record_is_safe(
+        program_headers.record_safe({"X-Bug-Bounty": "HackerOne-nour", "Cookie": "sid=1"})) == []
+    leaked = {"X-Bug-Bounty": "HackerOne-nour", "Cookie": "sid=1"}
+    problems = program_headers.record_is_safe(leaked)
+    assert problems and "Cookie" in problems[0]
+    # And a digest is not an acceptable substitute: it is the secret, hashed.
+    assert program_headers.record_is_safe({"Cookie": "sha256:abcdef0123456789"})
+
+
 def test_install_is_idempotent():
     import http.client
 
