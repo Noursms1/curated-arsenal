@@ -9,8 +9,13 @@ permissions:
   contents: read
 
 concurrency:
+  # A push to main has to reach a verdict on its own commit, so runs on main
+  # queue behind each other instead of cancelling. With cancel-in-progress true
+  # everywhere, a burst of pushes left every commit on main cancelled and none
+  # of them tested, which is the same as having no CI. On a branch the newer
+  # commit really does supersede the older one, so cancelling stays on there.
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
