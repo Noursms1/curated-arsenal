@@ -1,0 +1,145 @@
+{
+ "handle": "goldmansachs",
+ "in_scope_urls": 5,
+ "tested": 3,
+ "family": "gs.com",
+ "families": {
+  "gs.com": 3,
+  "goldmansachsindices.com": 1,
+  "foliofn.com": 1
+ },
+ "rows": [
+  {
+   "url": "https://research.gs.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 336,
+   "body_head": "<!doctype html><html lang=\"en\"><head><link rel=\"icon\" href=\"/signin/assets/favicon.ico\"/><meta charset=\"utf-8\"/><title>GoldmanSachs - Login</title><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><script defer=\"defer\" src=\"signin/main.ba2c5ffc8ea947254aea.js\"></script></head><body><div id=\"root\"></div></body></html>",
+   "sha256": "cc8a43139ca88070",
+   "server": null,
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=600",
+    "content-security-policy": "default-src 'none'; font-src 'self' https://*.gs.com https://*.cft.gs https://*.sandbox.gs; img-src 'self' https://*.gs.com https://*.cft.gs https://*.sandbox.gs data:; script-src 'self'; script-src-elem 'self' 'unsafe-inline' https://*.px-cloud.net; style-src 'self' 'unsafe-inline' https://*.px-cloud.net https://*.gs.com https://*.cft.gs https://*.sandbox.gs; child-src 'self'; frame-src 'self' ; connect-src 'self' https://gs-analytics.url.gs.com:8443 https://*.px-cloud.net https://*.pxchk.net https://*.px-cdn.net https://cdn.gs.com; form-action 'self'; frame-ancestors 'self' https://etask.gs.com https://advisor-desktop.site.gs.com https://wealth.concert.site.gs.com https://ibdweb.site.gs.com https://marquee.gs.com; upgrade-insecure-requests; worker-src 'self';",
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": true
+  },
+  {
+   "url": "https://research.gs.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 336,
+   "body_head": "<!doctype html><html lang=\"en\"><head><link rel=\"icon\" href=\"/signin/assets/favicon.ico\"/><meta charset=\"utf-8\"/><title>GoldmanSachs - Login</title><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><script defer=\"defer\" src=\"signin/main.ba2c5ffc8ea947254aea.js\"></script></head><body><div id=\"root\"></div></body></html>",
+   "sha256": "cc8a43139ca88070",
+   "server": null,
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=600",
+    "content-security-policy": "default-src 'none'; font-src 'self' https://*.gs.com https://*.cft.gs https://*.sandbox.gs; img-src 'self' https://*.gs.com https://*.cft.gs https://*.sandbox.gs data:; script-src 'self'; script-src-elem 'self' 'unsafe-inline' https://*.px-cloud.net; style-src 'self' 'unsafe-inline' https://*.px-cloud.net https://*.gs.com https://*.cft.gs https://*.sandbox.gs; child-src 'self'; frame-src 'self' ; connect-src 'self' https://gs-analytics.url.gs.com:8443 https://*.px-cloud.net https://*.pxchk.net https://*.px-cdn.net https://cdn.gs.com; form-action 'self'; frame-ancestors 'self' https://etask.gs.com https://advisor-desktop.site.gs.com https://wealth.concert.site.gs.com https://ibdweb.site.gs.com https://marquee.gs.com; upgrade-insecure-requests; worker-src 'self';",
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": true
+  },
+  {
+   "url": "https://developer.gs.com/",
+   "method": "GET",
+   "error": "TimeoutError: The read operation timed out"
+  },
+  {
+   "url": "https://developer.gs.com/robots.txt",
+   "method": "GET",
+   "error": "TimeoutError: The read operation timed out"
+  },
+  {
+   "url": "https://marquee.gs.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 479,
+   "body_head": "<!DOCTYPE html><html><head>  <title>Marquee</title>  <meta name=\"robots\" content=\"noindex\">  <script>    (function redirect() {      const t = setTimeout(() => window.location.assign('/welcome'), 2000);      fetch('/v1/users/self')        .then((res) => {          clearTimeout(t);          if (res.status === 200) {            window.location.assign('/s/');          } else {            window.locat",
+   "sha256": "146802c68a722247",
+   "server": "webserver",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' *.gs.com:* https://gsgir.122.2o7.net https://*.tt.omtrdc.net https://view.ceros.com https://cdnjs.cloudflare.com ir-vh.akamaihd.net https://amp.akamaized.net goldmansachsindices.com:* *.goldmansachsindices.com:* https://cdn.appdynamics.com https://consent.truste.com https://consent.trustarc.com https://gs.symphony.com https://appsforoffice.microsoft.com https://assets.adobedtm.com https://*.adobe.com https://*.adobe.io https://*.adobedc.net https://*.adobedtm.com https://*.adobetag.com https://*.demdex.net https://*.omtrdc.net https://snap.licdn.com https://www.googletagmanager.com ; connect-src 'self' wss://*.gs.com:* https://cdn.plot.ly http://localhost.gs.com:12030 *.gs.com:* wss://*.goldmansachsindices.com:* *.goldmansachsindices.com:* wss://goldmansachsindices.com:* goldmansachsindices.com:* https://marqueevod-vh.akamaihd.net https://assets.adobedtm.com https://gsgir.122.2o7.net https://*.tt.omtrdc.net https://view.ceros.com https://cdnjs.cloudflare.com ir-vh.akamaihd.net https://amp.akamaized.net *.launchdarkly.com https://goldmansachs.my.sentry.io https://*.openfin.co https://col.eum-appdynamics.com https://girprod.akamaized.net https://irqa.akamaized.net https://video.goldmansachs.com https://*.qualtrics.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://browser-intake-datadoghq.com https://dataplane.rum.us-east-1.amazonaws.com https://content.goldman.com https://consent.trustarc.com https://consent-pref.trustarc.com https://*.adobe.com https://*.adobe.io https://*.adobedc.net https://*.adobedtm.com https://*.adobetag.com https://*.demdex.net https://*.omtrdc.net https://www.googletagmanager.com https://www.google.com https://px.ads.linkedin.com ; img-src 'self' *.gs.com:* goldmansachsindices.com:* *.goldmansachsindices.com:* *.goldmansachs.com:* https://github.com:* https://gsgir.122.2o7.net data: blob: https://col.eum-appdynamics.com https://*.qualtrics.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://ad.doubleclick.net https://adservice.google.com http://assets.storyports.com https://consent.truste.com https://consent.trustarc.com https://consent-pref.trustarc.com https://*.adobe.io https://*.adobe.com https://*.adobedc.net https://*.adobedtm.com https://*.omtrdc.net https://*.demdex.net https://tools.applemediaservices.com https://toolbox.marketingtools.apple.com https://play.google.com https://www.googletagmanager.com https://www.google.com https://px.ads.linkedin.com https://www.linkedin.com https://t0.gstatic.com https://t1.gstatic.com https://t2.gstatic.com https://t3.gstatic.com ; style-src 'self' 'unsafe-inline' *.gs.com:* goldmansachsindices.com:* *.goldmansachsindices.com:* https://*.goldmansachs.com:* https://fast.fonts.net https://fonts.googleapis.com https://fonts.gstatic.com ; media-src 'self' *.gs.com goldmansachsindices.com *.goldmansachsindices.com https://marqueevod-vh.akamaihd.net ir-vh.akamaihd.net blob: data: https://girprod.akamaized.net https://irqa.akamaized.net https://*.goldmansachs.com https://content.goldman.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://d1dcos0peonbph.cloudfront.net https://d3bl9er98bed8y.cloudfront.net ; frame-ancestors 'self' https://secdiv.web.gs.com *.gs.com:* https://goldmansachs.experiencecloud.adobe.com:* https://*.adobe.com https://*.adobe.io ; worker-src blob: https://marquee.gs.com:* https://*.marquee.gs.com:* ; form-action 'self' ;",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://marquee.gs.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 367,
+   "body_head": "# Everything is allowed by default\n# Block google image/video search and adbots\n# https://developers.google.com/search/reference/robots_txt\nUser-agent: Googlebot-Image\nUser-agent: Googlebot-Video\nDisallow: /\n\n# Block /desktop/,/platforms/ from all crawlers\nUser-agent: *\nDisallow: /desktop/\nDisallow: /platforms/\n\n\nSitemap: https://marquee.gs.com/welcome/sitemap.xml\n",
+   "sha256": "0a730374dab8c98d",
+   "server": "webserver",
+   "content_type": "text/plain",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' *.gs.com:* https://gsgir.122.2o7.net https://*.tt.omtrdc.net https://view.ceros.com https://cdnjs.cloudflare.com ir-vh.akamaihd.net https://amp.akamaized.net goldmansachsindices.com:* *.goldmansachsindices.com:* https://cdn.appdynamics.com https://consent.truste.com https://consent.trustarc.com https://gs.symphony.com https://appsforoffice.microsoft.com https://assets.adobedtm.com https://*.adobe.com https://*.adobe.io https://*.adobedc.net https://*.adobedtm.com https://*.adobetag.com https://*.demdex.net https://*.omtrdc.net https://snap.licdn.com https://www.googletagmanager.com ; connect-src 'self' wss://*.gs.com:* https://cdn.plot.ly http://localhost.gs.com:12030 *.gs.com:* wss://*.goldmansachsindices.com:* *.goldmansachsindices.com:* wss://goldmansachsindices.com:* goldmansachsindices.com:* https://marqueevod-vh.akamaihd.net https://assets.adobedtm.com https://gsgir.122.2o7.net https://*.tt.omtrdc.net https://view.ceros.com https://cdnjs.cloudflare.com ir-vh.akamaihd.net https://amp.akamaized.net *.launchdarkly.com https://goldmansachs.my.sentry.io https://*.openfin.co https://col.eum-appdynamics.com https://girprod.akamaized.net https://irqa.akamaized.net https://video.goldmansachs.com https://*.qualtrics.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://browser-intake-datadoghq.com https://dataplane.rum.us-east-1.amazonaws.com https://content.goldman.com https://consent.trustarc.com https://consent-pref.trustarc.com https://*.adobe.com https://*.adobe.io https://*.adobedc.net https://*.adobedtm.com https://*.adobetag.com https://*.demdex.net https://*.omtrdc.net https://www.googletagmanager.com https://www.google.com https://px.ads.linkedin.com ; img-src 'self' *.gs.com:* goldmansachsindices.com:* *.goldmansachsindices.com:* *.goldmansachs.com:* https://github.com:* https://gsgir.122.2o7.net data: blob: https://col.eum-appdynamics.com https://*.qualtrics.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://ad.doubleclick.net https://adservice.google.com http://assets.storyports.com https://consent.truste.com https://consent.trustarc.com https://consent-pref.trustarc.com https://*.adobe.io https://*.adobe.com https://*.adobedc.net https://*.adobedtm.com https://*.omtrdc.net https://*.demdex.net https://tools.applemediaservices.com https://toolbox.marketingtools.apple.com https://play.google.com https://www.googletagmanager.com https://www.google.com https://px.ads.linkedin.com https://www.linkedin.com https://t0.gstatic.com https://t1.gstatic.com https://t2.gstatic.com https://t3.gstatic.com ; style-src 'self' 'unsafe-inline' *.gs.com:* goldmansachsindices.com:* *.goldmansachsindices.com:* https://*.goldmansachs.com:* https://fast.fonts.net https://fonts.googleapis.com https://fonts.gstatic.com ; media-src 'self' *.gs.com goldmansachsindices.com *.goldmansachsindices.com https://marqueevod-vh.akamaihd.net ir-vh.akamaihd.net blob: data: https://girprod.akamaized.net https://irqa.akamaized.net https://*.goldmansachs.com https://content.goldman.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://d1dcos0peonbph.cloudfront.net https://d3bl9er98bed8y.cloudfront.net ; frame-ancestors 'self' https://secdiv.web.gs.com *.gs.com:* https://goldmansachs.experiencecloud.adobe.com:* https://*.adobe.com https://*.adobe.io ; worker-src blob: https://marquee.gs.com:* https://*.marquee.gs.com:* ; form-action 'self' ;",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://research.gs.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 200,
+   "bytes": 336,
+   "body_head": "<!doctype html><html lang=\"en\"><head><link rel=\"icon\" href=\"/signin/assets/favicon.ico\"/><meta charset=\"utf-8\"/><title>GoldmanSachs - Login</title><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><script defer=\"defer\" src=\"signin/main.ba2c5ffc8ea947254aea.js\"></script></head><body><div id=\"root\"></div></body></html>",
+   "sha256": "cc8a43139ca88070",
+   "server": null,
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=600",
+    "content-security-policy": "default-src 'none'; font-src 'self' https://*.gs.com https://*.cft.gs https://*.sandbox.gs; img-src 'self' https://*.gs.com https://*.cft.gs https://*.sandbox.gs data:; script-src 'self'; script-src-elem 'self' 'unsafe-inline' https://*.px-cloud.net; style-src 'self' 'unsafe-inline' https://*.px-cloud.net https://*.gs.com https://*.cft.gs https://*.sandbox.gs; child-src 'self'; frame-src 'self' ; connect-src 'self' https://gs-analytics.url.gs.com:8443 https://*.px-cloud.net https://*.pxchk.net https://*.px-cdn.net https://cdn.gs.com; form-action 'self'; frame-ancestors 'self' https://etask.gs.com https://advisor-desktop.site.gs.com https://wealth.concert.site.gs.com https://ibdweb.site.gs.com https://marquee.gs.com; upgrade-insecure-requests; worker-src 'self';",
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://developer.gs.com/control-cannot-exist-9f2c",
+   "control": true,
+   "error": "TimeoutError: The read operation timed out"
+  },
+  {
+   "url": "https://marquee.gs.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 401,
+   "bytes": 324,
+   "body_head": "\u001f\ufffd\b\u0000\u0000\u0000\u0000\u0000\u0002\u0003<\ufffdoK\ufffd0\u0010\u01bf\ufffd\b\ufffd/\u01ba\ufffd\u0764\ufffd \"\ufffdj\ufffd\f\ufffdJ$\ufffd\ufffdu\u000b\ufffdI\ufffdKe*~w\ufffdE\r\t\ufffdy\ufffdp\ufffd\ufffd}\t\n\u0010F\ufffdw\r\ufffd\ufffdL\ufffd\ufffd\ufffd\b\ufffd\ufffd\ufffd\ufffd\u0003\ufffd%\ufffd\u0016\ufffdpv\ufffd|b#\ufffd\"\ufffd\ufffdM\ufffd\u079d\ufffd]\u001c\ufffd2\u001a?\u0007=\u0012\ufffd\tI\ufffd\ufffdS\u0018sz<\ufffd\ufffd\ufffd9\ufffd\ufffd\ufffd$1MK\ufffd\u0013m\ufffd\ufffd\u0013\ufffd\ufffd(\u0004\ufffd\ufffd\ufffdM2\ufffd\ufffdH\ufffd\ufffd\ufffd*|\f(53E\ufffdV\ufffdJ\ufffd\ufffd\ufffdjp\u0014\"\ufffd\u0019\ufffdA\ufffdF6iV\u0014[\ufffd\ufffd\u0012\ufffd2+o*\ufffd\ufffd\u05d4[I+h\ufffd\ufffd\ufffd\u0012\r3\ufffdFo\u4333,\ufffd\ufffd\u0003\ufffd\u001e\ufffdeD\ufffd\ufffdb#\ufffd7\ufffdso\u0011i\ufffd\u0010|\ufffdi\ufffdiJ(\ufffd\ufffdv6x\ufffd\ufffd\u001a\ufffdu!\u01ab\ufffd\u0010Wm\ufffd#\ufffd^\ufffdC7\"\ufffd\"\ufffd\u0015\ufffdpU<\u0011\ufffd\ufffde;\ufffd\ufffd5\ufffdH\ufffd?\ufffd\u001e,G~\ufffd?`\ufffdx9\u0012\ufffd\ufffd:\ufffdQ\ufffd\ufffdk%^\ufffd\u007f\u0000\u0000\u0000\ufffd\ufffd\u0003\u0000\ufffd\ufffdN\n\ufffd\u0001\u0000\u0000",
+   "sha256": "b3356bb78f48b325",
+   "server": "webserver",
+   "content_type": "application/json;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "script-src 'self' 'unsafe-inline' 'unsafe-eval' *.gs.com:* https://gsgir.122.2o7.net https://*.tt.omtrdc.net https://view.ceros.com https://cdnjs.cloudflare.com ir-vh.akamaihd.net https://amp.akamaized.net goldmansachsindices.com:* *.goldmansachsindices.com:* https://cdn.appdynamics.com https://consent.truste.com https://consent.trustarc.com https://gs.symphony.com https://appsforoffice.microsoft.com https://assets.adobedtm.com https://*.adobe.com https://*.adobe.io https://*.adobedc.net https://*.adobedtm.com https://*.adobetag.com https://*.demdex.net https://*.omtrdc.net https://snap.licdn.com https://www.googletagmanager.com ; connect-src 'self' wss://*.gs.com:* https://cdn.plot.ly http://localhost.gs.com:12030 *.gs.com:* wss://*.goldmansachsindices.com:* *.goldmansachsindices.com:* wss://goldmansachsindices.com:* goldmansachsindices.com:* https://marqueevod-vh.akamaihd.net https://assets.adobedtm.com https://gsgir.122.2o7.net https://*.tt.omtrdc.net https://view.ceros.com https://cdnjs.cloudflare.com ir-vh.akamaihd.net https://amp.akamaized.net *.launchdarkly.com https://goldmansachs.my.sentry.io https://*.openfin.co https://col.eum-appdynamics.com https://girprod.akamaized.net https://irqa.akamaized.net https://video.goldmansachs.com https://*.qualtrics.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://browser-intake-datadoghq.com https://dataplane.rum.us-east-1.amazonaws.com https://content.goldman.com https://consent.trustarc.com https://consent-pref.trustarc.com https://*.adobe.com https://*.adobe.io https://*.adobedc.net https://*.adobedtm.com https://*.adobetag.com https://*.demdex.net https://*.omtrdc.net https://www.googletagmanager.com https://www.google.com https://px.ads.linkedin.com ; img-src 'self' *.gs.com:* goldmansachsindices.com:* *.goldmansachsindices.com:* *.goldmansachs.com:* https://github.com:* https://gsgir.122.2o7.net data: blob: https://col.eum-appdynamics.com https://*.qualtrics.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://ad.doubleclick.net https://adservice.google.com http://assets.storyports.com https://consent.truste.com https://consent.trustarc.com https://consent-pref.trustarc.com https://*.adobe.io https://*.adobe.com https://*.adobedc.net https://*.adobedtm.com https://*.omtrdc.net https://*.demdex.net https://tools.applemediaservices.com https://toolbox.marketingtools.apple.com https://play.google.com https://www.googletagmanager.com https://www.google.com https://px.ads.linkedin.com https://www.linkedin.com https://t0.gstatic.com https://t1.gstatic.com https://t2.gstatic.com https://t3.gstatic.com ; style-src 'self' 'unsafe-inline' *.gs.com:* goldmansachsindices.com:* *.goldmansachsindices.com:* https://*.goldmansachs.com:* https://fast.fonts.net https://fonts.googleapis.com https://fonts.gstatic.com ; media-src 'self' *.gs.com goldmansachsindices.com *.goldmansachsindices.com https://marqueevod-vh.akamaihd.net ir-vh.akamaihd.net blob: data: https://girprod.akamaized.net https://irqa.akamaized.net https://*.goldmansachs.com https://content.goldman.com https://d3rs803rx9tc61.cloudfront.net https://d31gngh28ven14.cloudfront.net https://qa.assets.gspublishing.com https://d2wot7r5hbi9xl.cloudfront.net https://assets.gspublishing.com https://d1dcos0peonbph.cloudfront.net https://d3bl9er98bed8y.cloudfront.net ; frame-ancestors 'self' https://secdiv.web.gs.com *.gs.com:* https://goldmansachs.experiencecloud.adobe.com:* https://*.adobe.com https://*.adobe.io ; worker-src blob: https://marquee.gs.com:* https://*.marquee.gs.com:* ; form-action 'self' ;",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  }
+ ],
+ "control_path": "/control-cannot-exist-9f2c",
+ "catch_all": [
+  "research.gs.com"
+ ],
+ "distinct_bodies": 2,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 2 shell row(s) excluded",
+ "divergent_in_family": true
+}

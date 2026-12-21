@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Cycle 7: goldmansachs, and a control gate that closed the cycle before any comparison
+`PENDING` - `cases/goldmansachs-recon.json`, `cases/goldmansachs-mirrors.json`, `docs/HUNT-STATE.md`. goldmansachs was next in the order and produced no comparison, which is recorded as the result rather than as a shortage: one surface in its family is a catch-all that answers any path with the same body, one answered nothing at three paths, and the third has no sibling to be compared with. The two single-surface assets are recorded as negatives with their reasons - an address that exists in the program's own zone and refuses connections is a service state, and a name with no DNS record and no dangling CNAME is not a takeover path. No comparison means nothing reached impact, so the cycle states that the tool was not invoked rather than crediting it with a rejection the control gate made. The four conditions set for this program are recorded one by one with how each was met.
+
+
 ### The method document separates what the method decides from what the tool proves
 `PENDING` - `docs/METHOD.md`. The method decides what is worth analysing, the control gate decides whether a comparison is valid enough to move on, and Blackbox analyses the impact of what reaches it without granting legitimacy to a result that preceded its analysis. The document now says that in those terms, together with the two reporting rules that follow: no cycle is described as one the tool prevented from producing a false finding unless a candidate actually reached the impact step and the tool killed it, and a cycle where nothing reached impact says plainly that the tool was not invoked. No measured number changed.
 

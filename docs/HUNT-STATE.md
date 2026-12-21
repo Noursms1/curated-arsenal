@@ -452,6 +452,27 @@ explanation, **0 leads**. Nothing reached the impact step because nothing surviv
 shopify has no family of like surfaces left worth a cycle, and the next program in the order is
 goldmansachs.
 
+### Cycle 7: goldmansachs, where the control gate closed the cycle before any comparison
+
+goldmansachs is fifth in the order. Its scope holds 5 in-scope URLs; the `gs.com` family has three
+surfaces, and **none of them can be compared**, which is the whole result.
+
+- **`research.gs.com` is a catch-all.** The control path answers with the same 336-byte body as `/`, and
+  `/robots.txt` does too. Nothing measured there distinguishes a path from a non-path, so it is dropped.
+- **`developer.gs.com` answered nothing.** Three paths, all timeouts, including a second attempt at `/`,
+  and no further retries under the rate condition. Dropped.
+- **`marquee.gs.com` is a real surface and has no sibling.** `/` 200, `/robots.txt` 200, control 401. The
+  401 says only that the host is not a catch-all; it is not a statement about any path.
+
+The other two assets are single-surface families. `goldmansachsindices.com` resolves to an address in
+the program's own zone and refuses connections, which is a service state and not a takeover path;
+`apigw.foliofn.com` is NXDOMAIN with no dangling record, which is a negative and not a lead.
+
+Numbers: 5 in-scope URLs, 3 surfaces probed, 0 comparable pairs, 0 divergences, **0 leads**. No
+comparison was made, so nothing reached the impact step and **Blackbox was not invoked in this cycle** -
+the method's own control gate closed it first, and the report says so rather than crediting the tool.
+Next in the order is rockstargames.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that

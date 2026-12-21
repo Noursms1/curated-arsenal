@@ -1,0 +1,69 @@
+{
+ "recorded": "hand-written evidence, not generated; rows are in cases/goldmansachs-mirrors.json",
+ "program": "goldmansachs",
+ "probed_at": "2026-12-21T11:36 EET",
+ "order_position": "5th in docs/PROGRAM-ORDER-COMPETITION.md",
+ "scope": {
+  "in_scope_urls": 5,
+  "assets": [
+   "https://research.gs.com/",
+   "https://developer.gs.com/",
+   "https://marquee.gs.com/",
+   "https://goldmansachsindices.com/",
+   "https://apigw.foliofn.com/"
+  ],
+  "families": {
+   "gs.com": 3,
+   "goldmansachsindices.com": 1,
+   "foliofn.com": 1
+  }
+ },
+ "conditions_met": {
+  "1_equivalence_before_comparison": "not established for any pair, so no comparison was made. research.gs.com is a catch-all (control answered with the same 336-byte body as /), developer.gs.com answered nothing, marquee.gs.com is a single real surface. All three are recorded and none was compared.",
+  "2_no_security_conclusion_from_429_or_403": "marquee.gs.com answered the control path with 401. That is used only to say the host is not a catch-all; it is not a statement about any path, and it is recorded as undetermined about routing.",
+  "3_size_or_header_difference_is_not_a_vulnerability": "research (336 bytes, no server header, no X-Frame-Options) and marquee (479 bytes, webserver, X-Frame-Options present) differ in size, server and one header. Both were dropped before comparison, so the difference is recorded as a difference between two surfaces that are not the same application and is not a finding.",
+  "4_scope_and_rate": "all requests went to hosts in the program's structured scope. Three requests per surface, 1.5s pause between them, one pass. developer.gs.com timed out on all three paths including a second attempt at / and was not retried again."
+ },
+ "per_surface": {
+  "research.gs.com": {
+   "root": "200, 336 bytes, no server header, hsts+csp, no xfo",
+   "robots": "200, 336 bytes, same hash as /",
+   "control": "200, 336 bytes, same hash as / - a catch-all",
+   "verdict": "dropped: nothing measured here distinguishes a path from a non-path"
+  },
+  "developer.gs.com": {
+   "root": "timeout",
+   "robots": "timeout",
+   "control": "timeout",
+   "dns": "CNAME developer.gs.com.edgekey.net. (Akamai)",
+   "verdict": "dropped: no response, and not retried further under the rate condition"
+  },
+  "marquee.gs.com": {
+   "root": "200, 479 bytes, webserver, hsts+csp+xfo",
+   "robots": "200, 367 bytes",
+   "control": "401, 324 bytes",
+   "dns": "CNAME marquee.gs.com.edgekey.net. (Akamai)",
+   "verdict": "the only real surface; nothing to compare it against"
+  },
+  "goldmansachsindices.com": {
+   "connection": "refused on 443",
+   "dns": "A 204.74.99.100, NS ns1.gs.com and siblings - the domain is served by the program's own nameservers",
+   "verdict": "undetermined: the address exists and belongs to the program's zone, so a refused connection is a service state, not a takeover path"
+  },
+  "apigw.foliofn.com": {
+   "connection": "name did not resolve",
+   "dns": "no A, no CNAME, no NS - NXDOMAIN",
+   "verdict": "does not exist in DNS; with no dangling record pointing at a deprovisioned service there is no takeover path from this name, which is a negative and not a lead"
+  }
+ },
+ "numbers": {
+  "in_scope_urls": 5,
+  "surfaces_probed": 3,
+  "comparable_pairs": 0,
+  "divergences": 0,
+  "leads": 0
+ },
+ "blackbox": "not invoked: no candidate reached the impact step, because no comparison was valid",
+ "why_no_comparison": "the gs.com family holds three surfaces and none is comparable: one is a catch-all, one does not answer, one has no sibling. The other two assets are single-surface families.",
+ "next": "the next program in the order is rockstargames (6th); goldmansachs has no comparable family and should not be revisited until its surfaces answer differently"
+}
