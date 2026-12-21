@@ -15,15 +15,28 @@
      "surface": "application",
      "target": "https://metahuman.unrealengine.com/",
      "tool": "sql_injection_error_based_time_based_boo"
+    },
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-21T00:08:28Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 15,
+     "surface": "manufactured",
+     "target": "https://metahuman.unrealengine.com/?utm_source=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
     }
    ],
    "name": "injection",
-   "superseded": [],
-   "unknown": [
-    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test.",
-    "no attempt produced a finding-free answer from a proven check"
+   "superseded": [
+    "sql_injection_error_based_time_based_boo (send a quote in a parameter and compare against a noise baseline): the check did not run: No query parameters to test."
    ],
-   "verdict": "cannot_determine"
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
   },
   "reflected_input": {
    "attempts": [

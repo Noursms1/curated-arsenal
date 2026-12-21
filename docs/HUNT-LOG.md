@@ -62,6 +62,11 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 01:56 21 Dec | twinmotion.unrealengine.com | reflected input, stored input, injection, open redirect | reflected: clean, 28 requests; stored: clean, 4 requests; injection: clean on a manufactured `utm_*` URL; open redirect: clean on a manufactured `next=` URL | the three cleans marked manufactured say nothing about parameters the application actually reads - the bare host carries none |
 | 01:57 21 Dec | help.sketchfab.com | reflected input, stored input, injection, open redirect | reflected: clean on the bare host and on `?query=arsenal`; injection: clean on `?query=arsenal`; open redirect: clean on `?return_to=` with 46 payloads - **after a correction, see below** | stored input: no form found, 0 requests. The bare host answers with no query parameter at all |
 
+| 02:08 21 Dec | metahuman.unrealengine.com | injection on a manufactured `utm_*` URL | clean, 2 attempts | nothing further on the bare host, which carries no parameter |
+| 02:08 21 Dec | dev.epicgames.com | reflected input, injection, stored input | reflected: clean, 1 attempt | injection: no query parameter on the bare host; stored input: the run did not finish in 90 seconds, so it is not tested, not clean |
+| 02:08 21 Dec | sketchfab.com | reflected input, injection, stored input | reflected: clean; stored input: clean | injection: no query parameter on the bare host |
+| 02:08 21 Dec | www.unrealengine.com, www.artstation.com | preflight only | **cannot_determine** - HTTP 403 to a plain GET | not tested further |
+
 ## Other targets visited
 
 | when | target | outcome |
