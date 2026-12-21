@@ -178,6 +178,24 @@ def install(headers: Dict[str, str]) -> bool:
 SECRET_HEADER_RE = re.compile(r"(?i)authori[sz]ation|cookie|token|api[-_]?key|secret|session|passw")
 
 
+def record_is_safe(record: Optional[Dict[str, str]]) -> list:
+    """The problems with a header record, so a bad one fails rather than looks fine.
+
+    This is the control beside record_safe: a record that carries a credential's
+    value is rejected here, which is what makes "present" a refusal rather than
+    just the shape the current code happens to produce.
+    """
+    problems = []
+    for name, value in (record or {}).items():
+        text = str(name or "")
+        if SECRET_HEADER_RE.search(text) and str(value) != "present":
+            problems.append(
+                "the header %r is a credential and the record carries %r instead of "
+                "'present'" % (text, value)
+            )
+    return problems
+
+
 def record_safe(headers: Optional[Dict[str, str]]) -> Dict[str, str]:
     """The headers a run record may carry: the value, or the word "present".
 
