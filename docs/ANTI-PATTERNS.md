@@ -41,6 +41,27 @@ single host is exploitable, and nothing in it was verified. This is the same
 mistake as the four above, at scale: a number that counts matches, dressed as a
 count of findings.
 
+**The open redirect that contained its own payload.** `help.sketchfab.com` answered
+`302` to `https://help.sketchfab.com/en/?return_to=//example.org/` - the same host,
+with the payload carried along in the query - and three redirect tools called it a
+finding, because the payload appeared in the `Location`. A browser sent there goes
+nowhere. All three now read the destination host: a finding needs another host, and
+that host has to be the one the payload asked for. One of them had been counting a
+payload in the *body* as a redirect, which no page can be.
+
+**The reflected string that was not a script.** The reflected-XSS check found its own
+payload in the body and called it a reflection. The payload that survived was
+`%3Cscript%3Ealert(1)%3C%2Fscript%3E`, which the tool sends double-encoded, so the
+server received literal percent signs and echoed them unchanged; a `javascript:` URL
+echoed as text was the same shape. A payload sent encoded that comes back encoded, a
+`javascript:` URL outside an attribute, and a tag that came back encoded are inert now.
+This one was the benchmark's only false positive, and the twin that caught it was
+built to be clean.
+
+Both cases share a shape worth naming: **a tool matched its own input as a substring
+instead of reading what the answer did with it.** When a third appears, treat it as
+the class and sweep the matchers rather than fixing one tool at a time.
+
 ## The rules
 
 Each is stated so the code can hold a run to it, and each is implemented in
