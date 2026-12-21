@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The three owed repo items: sentence-keyed baseline, a ceiling in the audit, and an honest README claim
+`PENDING` - `tests/test_docs_numbers.py`, `docs/.prose-counts-baseline.txt`, `docs/WIRING-AUDIT.md`, `README.md`. The baseline is keyed by a hash of the sentence rather than its line number, so inserting a line no longer reads as a new violation; a fixed sentence must be removed from the list or the test fails. The generated audit records the baseline length, and a test asserts the recorded number equals the list and never exceeds a ceiling set in the test file - so raising it means editing code a reviewer can see, not a text file. The README no longer claims every number is read from a file; it describes the mechanism that exists: counts in generated tables, a test that fails on counts in prose, and a list that may only shrink.
+
+
 ### The control path, the nine-surface table, and the two header absences tested
 `PENDING` - `docs/HUNT-STATE.md`, `scripts/hunt_state.py`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. The mirror table is now generated from the case files, so it cannot go stale, and it covers every surface of every family probed rather than a hand-picked three. A control path that cannot exist runs on every surface: `www` and `next` answer it 404, while `m` and `one` answer 200 with the application shell - so on those two a 200 means nothing, and the control is what makes that visible. The two header absences the reviewer flagged were tested instead of explained: `callbacks.airbnb.com` does not answer over plain HTTP at all and returns zero-byte 404s, so its missing X-Frame-Options protects nothing; `assets.airbnb.com` answers plain HTTP with a 403 and no redirect while `www` and `api` both 301 to HTTPS, which is a real difference with low impact, recorded as a measurable difference and not as a finding. Grouping now refuses to treat a two-label public suffix as a family, and a test pins that `main()` goes through `plan()` so removing the grouping cannot leave the suite green.
 

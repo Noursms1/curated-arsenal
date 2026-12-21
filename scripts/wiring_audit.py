@@ -245,7 +245,11 @@ def main() -> int:
     needs_input = sum(1 for r in rows if not r["reached"] and "cannot hand it" in r["gap"])
     reached_list = ", ".join("`%s`" % r["tool"] for r in rows if r["reached"])
     questions, question_list = _questions()
-    text = markdown(rows) + ORDER.format(reached=reached, no_angle=no_angle,
+    baseline = os.path.join(ROOT, "docs", ".prose-counts-baseline.txt")
+    n_baseline = 0
+    if os.path.exists(baseline):
+        n_baseline = len([l for l in open(baseline) if l.strip() and not l.startswith("#")])
+    text = markdown(rows) + "\nprose-counts baseline: %d\n" % n_baseline + ORDER.format(reached=reached, no_angle=no_angle,
                                          needs_input=needs_input, reached_list=reached_list,
                                          questions=questions, question_list=question_list)
     print(text)

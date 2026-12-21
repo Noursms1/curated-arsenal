@@ -2,52 +2,758 @@
  "handle": "snapchat",
  "in_scope_urls": 30,
  "tested": 6,
+ "family": "snapchat.com",
+ "families": {
+  "bitmoji.com": 1,
+  "bitstrips.com": 1,
+  "snapchat.com": 15,
+  "spectacles.com": 1,
+  "playcanvas.com": 11,
+  "playcanv.as": 1
+ },
  "rows": [
-  {
-   "url": "https://www.bitmoji.com/",
-   "status": 200,
-   "bytes": 6940,
-   "sha256": "4eb7c6364a202b5d",
-   "server": "AmazonS3",
-   "content_type": "text/html; charset=utf-8"
-  },
-  {
-   "url": "https://www.bitstrips.com/",
-   "status": 200,
-   "bytes": 6940,
-   "sha256": "4eb7c6364a202b5d",
-   "server": "AmazonS3",
-   "content_type": "text/html; charset=utf-8"
-  },
   {
    "url": "https://scan.snapchat.com",
    "error": "HTTPError: HTTP Error 308: Resume Incomplete"
   },
   {
-   "url": "https://kit.snapchat.com/",
+   "url": "https://scan.snapchat.com/robots.txt",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://scan.snapchat.com/login",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://scan.snapchat.com/api/v1/",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://kit.snapchat.com/robots.txt",
    "status": 200,
    "bytes": 27539,
    "sha256": "7b137f27182464b6",
    "server": "Google Frontend",
-   "content_type": "text/html; charset=utf-8"
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+    "content-security-policy": "base-uri 'self';object-src 'self';default-src 'self';frame-src 'self' https://www.youtube.com https://player.vimeo.com https://td.doubleclick.net https://docs.google.com https://form.asana.com;media-src 'self' https://storage.googleapis.com;block-all-mixed-content;style-src 'self' 'unsafe-inline' blob: https://*.sc-cdn.net https://storage.googleapis.com https://fonts.googleapis.com https://web-platform.snap.com https://ka-p.fontawesome.com https://form.asana.com;img-src 'self' https://www.google-analytics.com https://storage.googleapis.com https://www.snapchat.com data: https://storage.cloud.google.com https://images.ctfassets.net https://cf-st.sc-cdn.net https://lens-preview-storage.storage.googleapis.com https://img.youtube.com https://i.vimeocdn.com;script-src 'self' 'unsafe-inline' https://esm.sh https://snap.licdn.com https://tagmanager.google.com https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://static.ads-twitter.com https://www.googleadservices.com https://kit.fontawesome.com;connect-src 'self' data: https://gcp.api.snapchat.com https://staging-gcp.api.snapchat https://sentry.sc-prod.net https://www.snap.com https://www.snapchat.com https://www.google-analytics.com https://analytics.google.com https://*.supabase.co https://*.snapcloud.dev wss://*.supabase.co wss://*.snapcloud.dev https://devsnapchat.appspot.com https://kzxzz1h3kt-dsn.algolia.net https://graphql.contentful.com https://cdn.contentful.com https://api.airtable.com https://camera-kit-api.snapar.com https://ka-p.fontawesome.com https://stats.g.doubleclick.net https://app.posthog.com;font-src 'self' https://*.sc-cdn.net https://storage.googleapis.com/snap-design-system/ https://fonts.gstatic.com https://web-platform.snap.com https://kit.fontawesome.com https://ka-p.fontawesome.com;report-uri https://csp-central.appspot.com/report_csp",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
   },
   {
-   "url": "https://snappublisher.snapchat.com/",
+   "url": "https://kit.snapchat.com/login",
    "status": 200,
-   "bytes": 5767,
-   "sha256": "56f24e19f44f64f3",
+   "bytes": 27539,
+   "sha256": "7b137f27182464b6",
    "server": "Google Frontend",
-   "content_type": "text/html"
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+    "content-security-policy": "base-uri 'self';object-src 'self';default-src 'self';frame-src 'self' https://www.youtube.com https://player.vimeo.com https://td.doubleclick.net https://docs.google.com https://form.asana.com;media-src 'self' https://storage.googleapis.com;block-all-mixed-content;style-src 'self' 'unsafe-inline' blob: https://*.sc-cdn.net https://storage.googleapis.com https://fonts.googleapis.com https://web-platform.snap.com https://ka-p.fontawesome.com https://form.asana.com;img-src 'self' https://www.google-analytics.com https://storage.googleapis.com https://www.snapchat.com data: https://storage.cloud.google.com https://images.ctfassets.net https://cf-st.sc-cdn.net https://lens-preview-storage.storage.googleapis.com https://img.youtube.com https://i.vimeocdn.com;script-src 'self' 'unsafe-inline' https://esm.sh https://snap.licdn.com https://tagmanager.google.com https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://static.ads-twitter.com https://www.googleadservices.com https://kit.fontawesome.com;connect-src 'self' data: https://gcp.api.snapchat.com https://staging-gcp.api.snapchat https://sentry.sc-prod.net https://www.snap.com https://www.snapchat.com https://www.google-analytics.com https://analytics.google.com https://*.supabase.co https://*.snapcloud.dev wss://*.supabase.co wss://*.snapcloud.dev https://devsnapchat.appspot.com https://kzxzz1h3kt-dsn.algolia.net https://graphql.contentful.com https://cdn.contentful.com https://api.airtable.com https://camera-kit-api.snapar.com https://ka-p.fontawesome.com https://stats.g.doubleclick.net https://app.posthog.com;font-src 'self' https://*.sc-cdn.net https://storage.googleapis.com/snap-design-system/ https://fonts.gstatic.com https://web-platform.snap.com https://kit.fontawesome.com https://ka-p.fontawesome.com;report-uri https://csp-central.appspot.com/report_csp",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
   },
   {
-   "url": "https://geofilters.snapchat.com/",
+   "url": "https://kit.snapchat.com/api/v1/",
+   "status": 308,
+   "bytes": 7,
+   "sha256": "b969bf5c019ee230",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/robots.txt",
+   "status": 404,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "server": "Google Frontend",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/login",
+   "status": 404,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "server": "Google Frontend",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/api/v1/",
+   "status": 500,
+   "bytes": 206,
+   "sha256": "0977afa871dad01c",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://geofilters.snapchat.com/robots.txt",
+   "status": 200,
+   "bytes": 45,
+   "sha256": "ed4bda2309e29dd8",
+   "server": "Google Frontend",
+   "content_type": "text/plain",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://geofilters.snapchat.com/login",
    "status": 200,
    "bytes": 396716,
    "sha256": "bfc02a9fda99d9b1",
    "server": "sfdcedge",
-   "content_type": "text/html;charset=UTF-8"
+   "content_type": "text/html;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "upgrade-insecure-requests",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://geofilters.snapchat.com/api/v1/",
+   "status": 200,
+   "bytes": 396716,
+   "sha256": "bfc02a9fda99d9b1",
+   "server": "sfdcedge",
+   "content_type": "text/html;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "upgrade-insecure-requests",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://accounts.snapchat.com/robots.txt",
+   "status": 200,
+   "bytes": 134,
+   "sha256": "94ff7e3d7051bd84",
+   "server": "API Gateway",
+   "content_type": "text/plain; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://accounts.snapchat.com/login",
+   "status": 404,
+   "bytes": 746,
+   "sha256": "6888867e9ecaed11",
+   "server": "API Gateway",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubdomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.snapchat.com 'sha256-93ejg12EAT+6aW5hUFXASC0su+RZ+zOjgnJgLqJaLmY=' https://sc-static.net https://www.google-analytics.com https://www.googletagmanager.com https://snap-api.arkoselabs.com/ https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.google.com/js https://www.gstatic.com/ https://apis.google.com/ https://tr.snapchat.com/config/com/49966cac-c23c-49c7-9ff9-c7f8f6f771ba.js; font-src 'self' https://snapnet-cdn.storage.googleapis.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/fonts/ data: https://static.snapchat.com; style-src 'self' 'unsafe-inline' https://snapnet-cdn.storage.googleapis.com https://static.snapchat.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/ blob:; frame-src 'self' https://iframe.arkoselabs.com https://snap-api.arkoselabs.com https://tr.snapchat.com https://www.google.com/ https://client-api.arkoselabs.com/ https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://graphql.contentful.com/content/v1/spaces/kp51zybwznx4/environments/master https://static.snapchat.com https://snap-api.arkoselabs.com/ https://tr.snapchat.com https://www.snapchat.com https://accounts.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://us-central1-gcp.api.snapchat.com https://staging-us-central1-gcp.api.snapchat.com https://www.google-analytics.com https://sentry.sc-prod.net https://cdn.contentful.com/spaces/kp51zybwznx4/ https://accounts.snap.com/ https://web.snapchat.com/ https://gcp.api.snapchat.com https://story.snapchat.com https://aws.api.snapchat.com/snapchat.cdp.cof.CircumstancesService/targetingQuery https://aws.api.snapchat.com/snapchat.ab.exposure_service.ExposureService/BatchUpdateAbExposure https://chat-gold.sc-corp.net https://session.snapchat.com https://www.google.com/recaptcha/; img-src 'self' data: https://ssl.gstatic.com https://www.snapchat.com https://static.snapchat.com https://storage.googleapis.com https://www.google-analytics.com https://images.ctfassets.net https://sdk.bitmoji.com https://cf-st.sc-cdn.net; media-src 'self' https://static.snapchat.com https://storage.googleapis.com/accounts-resources; form-action 'self' https://*.snap.com https://*.snapchat.com https://*.snap-dev.net https://*.sc-corp.net https://localhost:3000; frame-ancestors https://iframe.arkoselabs.com https://profile.softserve-local-prod.snap-dev.net https://preproduction-dot-snap-profile-manager.snapchat.com https://hotfix-dot-snap-profile-manager.snapchat.com https://snap-profile-manager.snapchat.com https://profile-preprod.snapchat.com https://business-preprod.snapchat.com https://profile.snapchat.com https://business.snapchat.com https://enterprise.snap.com https://preproduction-dot-softserve.snapchat.com https://hotfix-dot-softserve.snapchat.com http://softserve.snapchat.com https://ads-preprod.snapchat.com https://ads.snapchat.com;",
+    "x-frame-options": "allow-from https://iframe.arkoselabs.com",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://accounts.snapchat.com/api/v1/",
+   "status": 404,
+   "bytes": 746,
+   "sha256": "6888867e9ecaed11",
+   "server": "API Gateway",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubdomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.snapchat.com 'sha256-93ejg12EAT+6aW5hUFXASC0su+RZ+zOjgnJgLqJaLmY=' https://sc-static.net https://www.google-analytics.com https://www.googletagmanager.com https://snap-api.arkoselabs.com/ https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.google.com/js https://www.gstatic.com/ https://apis.google.com/ https://tr.snapchat.com/config/com/49966cac-c23c-49c7-9ff9-c7f8f6f771ba.js; font-src 'self' https://snapnet-cdn.storage.googleapis.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/fonts/ data: https://static.snapchat.com; style-src 'self' 'unsafe-inline' https://snapnet-cdn.storage.googleapis.com https://static.snapchat.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/ blob:; frame-src 'self' https://iframe.arkoselabs.com https://snap-api.arkoselabs.com https://tr.snapchat.com https://www.google.com/ https://client-api.arkoselabs.com/ https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://graphql.contentful.com/content/v1/spaces/kp51zybwznx4/environments/master https://static.snapchat.com https://snap-api.arkoselabs.com/ https://tr.snapchat.com https://www.snapchat.com https://accounts.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://us-central1-gcp.api.snapchat.com https://staging-us-central1-gcp.api.snapchat.com https://www.google-analytics.com https://sentry.sc-prod.net https://cdn.contentful.com/spaces/kp51zybwznx4/ https://accounts.snap.com/ https://web.snapchat.com/ https://gcp.api.snapchat.com https://story.snapchat.com https://aws.api.snapchat.com/snapchat.cdp.cof.CircumstancesService/targetingQuery https://aws.api.snapchat.com/snapchat.ab.exposure_service.ExposureService/BatchUpdateAbExposure https://chat-gold.sc-corp.net https://session.snapchat.com https://www.google.com/recaptcha/; img-src 'self' data: https://ssl.gstatic.com https://www.snapchat.com https://static.snapchat.com https://storage.googleapis.com https://www.google-analytics.com https://images.ctfassets.net https://sdk.bitmoji.com https://cf-st.sc-cdn.net; media-src 'self' https://static.snapchat.com https://storage.googleapis.com/accounts-resources; form-action 'self' https://*.snap.com https://*.snapchat.com https://*.snap-dev.net https://*.sc-corp.net https://localhost:3000; frame-ancestors https://iframe.arkoselabs.com https://profile.softserve-local-prod.snap-dev.net https://preproduction-dot-snap-profile-manager.snapchat.com https://hotfix-dot-snap-profile-manager.snapchat.com https://snap-profile-manager.snapchat.com https://profile-preprod.snapchat.com https://business-preprod.snapchat.com https://profile.snapchat.com https://business.snapchat.com https://enterprise.snap.com https://preproduction-dot-softserve.snapchat.com https://hotfix-dot-softserve.snapchat.com http://softserve.snapchat.com https://ads-preprod.snapchat.com https://ads.snapchat.com;",
+    "x-frame-options": "allow-from https://iframe.arkoselabs.com",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://app.snapchat.com/robots.txt",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://app.snapchat.com/login",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://app.snapchat.com/api/v1/",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://scan.snapchat.com/arsenal-control-9f3a2b",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
+  },
+  {
+   "url": "https://kit.snapchat.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 27539,
+   "sha256": "7b137f27182464b6",
+   "server": "Google Frontend",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+    "content-security-policy": "base-uri 'self';object-src 'self';default-src 'self';frame-src 'self' https://www.youtube.com https://player.vimeo.com https://td.doubleclick.net https://docs.google.com https://form.asana.com;media-src 'self' https://storage.googleapis.com;block-all-mixed-content;style-src 'self' 'unsafe-inline' blob: https://*.sc-cdn.net https://storage.googleapis.com https://fonts.googleapis.com https://web-platform.snap.com https://ka-p.fontawesome.com https://form.asana.com;img-src 'self' https://www.google-analytics.com https://storage.googleapis.com https://www.snapchat.com data: https://storage.cloud.google.com https://images.ctfassets.net https://cf-st.sc-cdn.net https://lens-preview-storage.storage.googleapis.com https://img.youtube.com https://i.vimeocdn.com;script-src 'self' 'unsafe-inline' https://esm.sh https://snap.licdn.com https://tagmanager.google.com https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://static.ads-twitter.com https://www.googleadservices.com https://kit.fontawesome.com;connect-src 'self' data: https://gcp.api.snapchat.com https://staging-gcp.api.snapchat https://sentry.sc-prod.net https://www.snap.com https://www.snapchat.com https://www.google-analytics.com https://analytics.google.com https://*.supabase.co https://*.snapcloud.dev wss://*.supabase.co wss://*.snapcloud.dev https://devsnapchat.appspot.com https://kzxzz1h3kt-dsn.algolia.net https://graphql.contentful.com https://cdn.contentful.com https://api.airtable.com https://camera-kit-api.snapar.com https://ka-p.fontawesome.com https://stats.g.doubleclick.net https://app.posthog.com;font-src 'self' https://*.sc-cdn.net https://storage.googleapis.com/snap-design-system/ https://fonts.gstatic.com https://web-platform.snap.com https://kit.fontawesome.com https://ka-p.fontawesome.com;report-uri https://csp-central.appspot.com/report_csp",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "server": "Google Frontend",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://geofilters.snapchat.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 396716,
+   "sha256": "bfc02a9fda99d9b1",
+   "server": "sfdcedge",
+   "content_type": "text/html;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "upgrade-insecure-requests",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://accounts.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 746,
+   "sha256": "6888867e9ecaed11",
+   "server": "API Gateway",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubdomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.snapchat.com 'sha256-93ejg12EAT+6aW5hUFXASC0su+RZ+zOjgnJgLqJaLmY=' https://sc-static.net https://www.google-analytics.com https://www.googletagmanager.com https://snap-api.arkoselabs.com/ https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.google.com/js https://www.gstatic.com/ https://apis.google.com/ https://tr.snapchat.com/config/com/49966cac-c23c-49c7-9ff9-c7f8f6f771ba.js; font-src 'self' https://snapnet-cdn.storage.googleapis.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/fonts/ data: https://static.snapchat.com; style-src 'self' 'unsafe-inline' https://snapnet-cdn.storage.googleapis.com https://static.snapchat.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/ blob:; frame-src 'self' https://iframe.arkoselabs.com https://snap-api.arkoselabs.com https://tr.snapchat.com https://www.google.com/ https://client-api.arkoselabs.com/ https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://graphql.contentful.com/content/v1/spaces/kp51zybwznx4/environments/master https://static.snapchat.com https://snap-api.arkoselabs.com/ https://tr.snapchat.com https://www.snapchat.com https://accounts.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://us-central1-gcp.api.snapchat.com https://staging-us-central1-gcp.api.snapchat.com https://www.google-analytics.com https://sentry.sc-prod.net https://cdn.contentful.com/spaces/kp51zybwznx4/ https://accounts.snap.com/ https://web.snapchat.com/ https://gcp.api.snapchat.com https://story.snapchat.com https://aws.api.snapchat.com/snapchat.cdp.cof.CircumstancesService/targetingQuery https://aws.api.snapchat.com/snapchat.ab.exposure_service.ExposureService/BatchUpdateAbExposure https://chat-gold.sc-corp.net https://session.snapchat.com https://www.google.com/recaptcha/; img-src 'self' data: https://ssl.gstatic.com https://www.snapchat.com https://static.snapchat.com https://storage.googleapis.com https://www.google-analytics.com https://images.ctfassets.net https://sdk.bitmoji.com https://cf-st.sc-cdn.net; media-src 'self' https://static.snapchat.com https://storage.googleapis.com/accounts-resources; form-action 'self' https://*.snap.com https://*.snapchat.com https://*.snap-dev.net https://*.sc-corp.net https://localhost:3000; frame-ancestors https://iframe.arkoselabs.com https://profile.softserve-local-prod.snap-dev.net https://preproduction-dot-snap-profile-manager.snapchat.com https://hotfix-dot-snap-profile-manager.snapchat.com https://snap-profile-manager.snapchat.com https://profile-preprod.snapchat.com https://business-preprod.snapchat.com https://profile.snapchat.com https://business.snapchat.com https://enterprise.snap.com https://preproduction-dot-softserve.snapchat.com https://hotfix-dot-softserve.snapchat.com http://softserve.snapchat.com https://ads-preprod.snapchat.com https://ads.snapchat.com;",
+    "x-frame-options": "allow-from https://iframe.arkoselabs.com",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://app.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
+  },
+  {
+   "url": "https://scan.snapchat.com/robots.txt",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://scan.snapchat.com/login",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://scan.snapchat.com/api/v1/",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://kit.snapchat.com/robots.txt",
+   "status": 200,
+   "bytes": 27539,
+   "sha256": "7b137f27182464b6",
+   "server": "Google Frontend",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+    "content-security-policy": "base-uri 'self';object-src 'self';default-src 'self';frame-src 'self' https://www.youtube.com https://player.vimeo.com https://td.doubleclick.net https://docs.google.com https://form.asana.com;media-src 'self' https://storage.googleapis.com;block-all-mixed-content;style-src 'self' 'unsafe-inline' blob: https://*.sc-cdn.net https://storage.googleapis.com https://fonts.googleapis.com https://web-platform.snap.com https://ka-p.fontawesome.com https://form.asana.com;img-src 'self' https://www.google-analytics.com https://storage.googleapis.com https://www.snapchat.com data: https://storage.cloud.google.com https://images.ctfassets.net https://cf-st.sc-cdn.net https://lens-preview-storage.storage.googleapis.com https://img.youtube.com https://i.vimeocdn.com;script-src 'self' 'unsafe-inline' https://esm.sh https://snap.licdn.com https://tagmanager.google.com https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://static.ads-twitter.com https://www.googleadservices.com https://kit.fontawesome.com;connect-src 'self' data: https://gcp.api.snapchat.com https://staging-gcp.api.snapchat https://sentry.sc-prod.net https://www.snap.com https://www.snapchat.com https://www.google-analytics.com https://analytics.google.com https://*.supabase.co https://*.snapcloud.dev wss://*.supabase.co wss://*.snapcloud.dev https://devsnapchat.appspot.com https://kzxzz1h3kt-dsn.algolia.net https://graphql.contentful.com https://cdn.contentful.com https://api.airtable.com https://camera-kit-api.snapar.com https://ka-p.fontawesome.com https://stats.g.doubleclick.net https://app.posthog.com;font-src 'self' https://*.sc-cdn.net https://storage.googleapis.com/snap-design-system/ https://fonts.gstatic.com https://web-platform.snap.com https://kit.fontawesome.com https://ka-p.fontawesome.com;report-uri https://csp-central.appspot.com/report_csp",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://kit.snapchat.com/login",
+   "status": 200,
+   "bytes": 27539,
+   "sha256": "7b137f27182464b6",
+   "server": "Google Frontend",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+    "content-security-policy": "base-uri 'self';object-src 'self';default-src 'self';frame-src 'self' https://www.youtube.com https://player.vimeo.com https://td.doubleclick.net https://docs.google.com https://form.asana.com;media-src 'self' https://storage.googleapis.com;block-all-mixed-content;style-src 'self' 'unsafe-inline' blob: https://*.sc-cdn.net https://storage.googleapis.com https://fonts.googleapis.com https://web-platform.snap.com https://ka-p.fontawesome.com https://form.asana.com;img-src 'self' https://www.google-analytics.com https://storage.googleapis.com https://www.snapchat.com data: https://storage.cloud.google.com https://images.ctfassets.net https://cf-st.sc-cdn.net https://lens-preview-storage.storage.googleapis.com https://img.youtube.com https://i.vimeocdn.com;script-src 'self' 'unsafe-inline' https://esm.sh https://snap.licdn.com https://tagmanager.google.com https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://static.ads-twitter.com https://www.googleadservices.com https://kit.fontawesome.com;connect-src 'self' data: https://gcp.api.snapchat.com https://staging-gcp.api.snapchat https://sentry.sc-prod.net https://www.snap.com https://www.snapchat.com https://www.google-analytics.com https://analytics.google.com https://*.supabase.co https://*.snapcloud.dev wss://*.supabase.co wss://*.snapcloud.dev https://devsnapchat.appspot.com https://kzxzz1h3kt-dsn.algolia.net https://graphql.contentful.com https://cdn.contentful.com https://api.airtable.com https://camera-kit-api.snapar.com https://ka-p.fontawesome.com https://stats.g.doubleclick.net https://app.posthog.com;font-src 'self' https://*.sc-cdn.net https://storage.googleapis.com/snap-design-system/ https://fonts.gstatic.com https://web-platform.snap.com https://kit.fontawesome.com https://ka-p.fontawesome.com;report-uri https://csp-central.appspot.com/report_csp",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://kit.snapchat.com/api/v1/",
+   "status": 308,
+   "bytes": 7,
+   "sha256": "b969bf5c019ee230",
+   "server": "API Gateway",
+   "content_type": null,
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/robots.txt",
+   "status": 404,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "server": "Google Frontend",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/login",
+   "status": 404,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "server": "Google Frontend",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/api/v1/",
+   "status": 500,
+   "bytes": 206,
+   "sha256": "0977afa871dad01c",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://geofilters.snapchat.com/robots.txt",
+   "status": 200,
+   "bytes": 45,
+   "sha256": "ed4bda2309e29dd8",
+   "server": "Google Frontend",
+   "content_type": "text/plain",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://geofilters.snapchat.com/login",
+   "status": 200,
+   "bytes": 396716,
+   "sha256": "bfc02a9fda99d9b1",
+   "server": "sfdcedge",
+   "content_type": "text/html;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "upgrade-insecure-requests",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://geofilters.snapchat.com/api/v1/",
+   "status": 200,
+   "bytes": 396716,
+   "sha256": "bfc02a9fda99d9b1",
+   "server": "sfdcedge",
+   "content_type": "text/html;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "upgrade-insecure-requests",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://accounts.snapchat.com/robots.txt",
+   "status": 200,
+   "bytes": 134,
+   "sha256": "94ff7e3d7051bd84",
+   "server": "API Gateway",
+   "content_type": "text/plain; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://accounts.snapchat.com/login",
+   "status": 404,
+   "bytes": 746,
+   "sha256": "6888867e9ecaed11",
+   "server": "API Gateway",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubdomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.snapchat.com 'sha256-93ejg12EAT+6aW5hUFXASC0su+RZ+zOjgnJgLqJaLmY=' https://sc-static.net https://www.google-analytics.com https://www.googletagmanager.com https://snap-api.arkoselabs.com/ https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.google.com/js https://www.gstatic.com/ https://apis.google.com/ https://tr.snapchat.com/config/com/49966cac-c23c-49c7-9ff9-c7f8f6f771ba.js; font-src 'self' https://snapnet-cdn.storage.googleapis.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/fonts/ data: https://static.snapchat.com; style-src 'self' 'unsafe-inline' https://snapnet-cdn.storage.googleapis.com https://static.snapchat.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/ blob:; frame-src 'self' https://iframe.arkoselabs.com https://snap-api.arkoselabs.com https://tr.snapchat.com https://www.google.com/ https://client-api.arkoselabs.com/ https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://graphql.contentful.com/content/v1/spaces/kp51zybwznx4/environments/master https://static.snapchat.com https://snap-api.arkoselabs.com/ https://tr.snapchat.com https://www.snapchat.com https://accounts.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://us-central1-gcp.api.snapchat.com https://staging-us-central1-gcp.api.snapchat.com https://www.google-analytics.com https://sentry.sc-prod.net https://cdn.contentful.com/spaces/kp51zybwznx4/ https://accounts.snap.com/ https://web.snapchat.com/ https://gcp.api.snapchat.com https://story.snapchat.com https://aws.api.snapchat.com/snapchat.cdp.cof.CircumstancesService/targetingQuery https://aws.api.snapchat.com/snapchat.ab.exposure_service.ExposureService/BatchUpdateAbExposure https://chat-gold.sc-corp.net https://session.snapchat.com https://www.google.com/recaptcha/; img-src 'self' data: https://ssl.gstatic.com https://www.snapchat.com https://static.snapchat.com https://storage.googleapis.com https://www.google-analytics.com https://images.ctfassets.net https://sdk.bitmoji.com https://cf-st.sc-cdn.net; media-src 'self' https://static.snapchat.com https://storage.googleapis.com/accounts-resources; form-action 'self' https://*.snap.com https://*.snapchat.com https://*.snap-dev.net https://*.sc-corp.net https://localhost:3000; frame-ancestors https://iframe.arkoselabs.com https://profile.softserve-local-prod.snap-dev.net https://preproduction-dot-snap-profile-manager.snapchat.com https://hotfix-dot-snap-profile-manager.snapchat.com https://snap-profile-manager.snapchat.com https://profile-preprod.snapchat.com https://business-preprod.snapchat.com https://profile.snapchat.com https://business.snapchat.com https://enterprise.snap.com https://preproduction-dot-softserve.snapchat.com https://hotfix-dot-softserve.snapchat.com http://softserve.snapchat.com https://ads-preprod.snapchat.com https://ads.snapchat.com;",
+    "x-frame-options": "allow-from https://iframe.arkoselabs.com",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://accounts.snapchat.com/api/v1/",
+   "status": 404,
+   "bytes": 746,
+   "sha256": "6888867e9ecaed11",
+   "server": "API Gateway",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubdomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.snapchat.com 'sha256-93ejg12EAT+6aW5hUFXASC0su+RZ+zOjgnJgLqJaLmY=' https://sc-static.net https://www.google-analytics.com https://www.googletagmanager.com https://snap-api.arkoselabs.com/ https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.google.com/js https://www.gstatic.com/ https://apis.google.com/ https://tr.snapchat.com/config/com/49966cac-c23c-49c7-9ff9-c7f8f6f771ba.js; font-src 'self' https://snapnet-cdn.storage.googleapis.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/fonts/ data: https://static.snapchat.com; style-src 'self' 'unsafe-inline' https://snapnet-cdn.storage.googleapis.com https://static.snapchat.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/ blob:; frame-src 'self' https://iframe.arkoselabs.com https://snap-api.arkoselabs.com https://tr.snapchat.com https://www.google.com/ https://client-api.arkoselabs.com/ https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://graphql.contentful.com/content/v1/spaces/kp51zybwznx4/environments/master https://static.snapchat.com https://snap-api.arkoselabs.com/ https://tr.snapchat.com https://www.snapchat.com https://accounts.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://us-central1-gcp.api.snapchat.com https://staging-us-central1-gcp.api.snapchat.com https://www.google-analytics.com https://sentry.sc-prod.net https://cdn.contentful.com/spaces/kp51zybwznx4/ https://accounts.snap.com/ https://web.snapchat.com/ https://gcp.api.snapchat.com https://story.snapchat.com https://aws.api.snapchat.com/snapchat.cdp.cof.CircumstancesService/targetingQuery https://aws.api.snapchat.com/snapchat.ab.exposure_service.ExposureService/BatchUpdateAbExposure https://chat-gold.sc-corp.net https://session.snapchat.com https://www.google.com/recaptcha/; img-src 'self' data: https://ssl.gstatic.com https://www.snapchat.com https://static.snapchat.com https://storage.googleapis.com https://www.google-analytics.com https://images.ctfassets.net https://sdk.bitmoji.com https://cf-st.sc-cdn.net; media-src 'self' https://static.snapchat.com https://storage.googleapis.com/accounts-resources; form-action 'self' https://*.snap.com https://*.snapchat.com https://*.snap-dev.net https://*.sc-corp.net https://localhost:3000; frame-ancestors https://iframe.arkoselabs.com https://profile.softserve-local-prod.snap-dev.net https://preproduction-dot-snap-profile-manager.snapchat.com https://hotfix-dot-snap-profile-manager.snapchat.com https://snap-profile-manager.snapchat.com https://profile-preprod.snapchat.com https://business-preprod.snapchat.com https://profile.snapchat.com https://business.snapchat.com https://enterprise.snap.com https://preproduction-dot-softserve.snapchat.com https://hotfix-dot-softserve.snapchat.com http://softserve.snapchat.com https://ads-preprod.snapchat.com https://ads.snapchat.com;",
+    "x-frame-options": "allow-from https://iframe.arkoselabs.com",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   }
+  },
+  {
+   "url": "https://app.snapchat.com/robots.txt",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://app.snapchat.com/login",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://app.snapchat.com/api/v1/",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   }
+  },
+  {
+   "url": "https://scan.snapchat.com/arsenal-control-9f3a2b",
+   "status": 308,
+   "bytes": 66,
+   "sha256": "83e747f0002a5f8e",
+   "server": "Google Frontend",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
+  },
+  {
+   "url": "https://kit.snapchat.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 27539,
+   "sha256": "7b137f27182464b6",
+   "server": "Google Frontend",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+    "content-security-policy": "base-uri 'self';object-src 'self';default-src 'self';frame-src 'self' https://www.youtube.com https://player.vimeo.com https://td.doubleclick.net https://docs.google.com https://form.asana.com;media-src 'self' https://storage.googleapis.com;block-all-mixed-content;style-src 'self' 'unsafe-inline' blob: https://*.sc-cdn.net https://storage.googleapis.com https://fonts.googleapis.com https://web-platform.snap.com https://ka-p.fontawesome.com https://form.asana.com;img-src 'self' https://www.google-analytics.com https://storage.googleapis.com https://www.snapchat.com data: https://storage.cloud.google.com https://images.ctfassets.net https://cf-st.sc-cdn.net https://lens-preview-storage.storage.googleapis.com https://img.youtube.com https://i.vimeocdn.com;script-src 'self' 'unsafe-inline' https://esm.sh https://snap.licdn.com https://tagmanager.google.com https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://static.ads-twitter.com https://www.googleadservices.com https://kit.fontawesome.com;connect-src 'self' data: https://gcp.api.snapchat.com https://staging-gcp.api.snapchat https://sentry.sc-prod.net https://www.snap.com https://www.snapchat.com https://www.google-analytics.com https://analytics.google.com https://*.supabase.co https://*.snapcloud.dev wss://*.supabase.co wss://*.snapcloud.dev https://devsnapchat.appspot.com https://kzxzz1h3kt-dsn.algolia.net https://graphql.contentful.com https://cdn.contentful.com https://api.airtable.com https://camera-kit-api.snapar.com https://ka-p.fontawesome.com https://stats.g.doubleclick.net https://app.posthog.com;font-src 'self' https://*.sc-cdn.net https://storage.googleapis.com/snap-design-system/ https://fonts.gstatic.com https://web-platform.snap.com https://kit.fontawesome.com https://ka-p.fontawesome.com;report-uri https://csp-central.appspot.com/report_csp",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "server": "Google Frontend",
+   "content_type": "text/html",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-eval' https://www.google-analytics.com/analytics.js; connect-src 'self' https://sentry.sc-prod.net https://accounts.snapchat.com https://snappublisher.sc-cdn.net https://storage.googleapis.com/ https://www.snapchat.com https://vis-dot-creativesuite-prod.appspot.com https://ads-interfaces.sc-cdn.net blob:; style-src 'self' 'unsafe-inline' https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; img-src * data: blob:; media-src * data: blob:; frame-ancestors 'self' ads.snapchat.com ads-preprod.snapchat.com earn.snapchat.com publish.snapchat.com softserve-local-prod softserve.snapchat.com preproduction-dot-softserve.snapchat.com hotfix-dot-softserve.snapchat.com ads.sc-corp.net ads-hotfix.sc-corp.net ads-preprod.sc-corp.net business.sc-corp.net business-hotfix.sc-corp.net business-preprod.sc-corp.net profile.sc-corp.net profile-hotfix.sc-corp.net profile-preprod.sc-corp.net; font-src 'self' data: https://ads-interfaces.sc-cdn.net https://snap-design-system.storage.googleapis.com; worker-src 'self' data: blob:; block-all-mixed-content; report-uri https://csp-central.appspot.com/report_csp;",
+    "x-frame-options": "sameorigin",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://geofilters.snapchat.com/arsenal-control-9f3a2b",
+   "status": 200,
+   "bytes": 396716,
+   "sha256": "bfc02a9fda99d9b1",
+   "server": "sfdcedge",
+   "content_type": "text/html;charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "upgrade-insecure-requests",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://accounts.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 746,
+   "sha256": "6888867e9ecaed11",
+   "server": "API Gateway",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=31536000; includeSubdomains",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.snapchat.com 'sha256-93ejg12EAT+6aW5hUFXASC0su+RZ+zOjgnJgLqJaLmY=' https://sc-static.net https://www.google-analytics.com https://www.googletagmanager.com https://snap-api.arkoselabs.com/ https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.google.com/js https://www.gstatic.com/ https://apis.google.com/ https://tr.snapchat.com/config/com/49966cac-c23c-49c7-9ff9-c7f8f6f771ba.js; font-src 'self' https://snapnet-cdn.storage.googleapis.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/fonts/ data: https://static.snapchat.com; style-src 'self' 'unsafe-inline' https://snapnet-cdn.storage.googleapis.com https://static.snapchat.com *.sc-cdn.net https://storage.googleapis.com/snap-design-system/ blob:; frame-src 'self' https://iframe.arkoselabs.com https://snap-api.arkoselabs.com https://tr.snapchat.com https://www.google.com/ https://client-api.arkoselabs.com/ https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://graphql.contentful.com/content/v1/spaces/kp51zybwznx4/environments/master https://static.snapchat.com https://snap-api.arkoselabs.com/ https://tr.snapchat.com https://www.snapchat.com https://accounts.snapchat.com https://web-frontend-dot-sc-analytics.appspot.com https://us-central1-gcp.api.snapchat.com https://staging-us-central1-gcp.api.snapchat.com https://www.google-analytics.com https://sentry.sc-prod.net https://cdn.contentful.com/spaces/kp51zybwznx4/ https://accounts.snap.com/ https://web.snapchat.com/ https://gcp.api.snapchat.com https://story.snapchat.com https://aws.api.snapchat.com/snapchat.cdp.cof.CircumstancesService/targetingQuery https://aws.api.snapchat.com/snapchat.ab.exposure_service.ExposureService/BatchUpdateAbExposure https://chat-gold.sc-corp.net https://session.snapchat.com https://www.google.com/recaptcha/; img-src 'self' data: https://ssl.gstatic.com https://www.snapchat.com https://static.snapchat.com https://storage.googleapis.com https://www.google-analytics.com https://images.ctfassets.net https://sdk.bitmoji.com https://cf-st.sc-cdn.net; media-src 'self' https://static.snapchat.com https://storage.googleapis.com/accounts-resources; form-action 'self' https://*.snap.com https://*.snapchat.com https://*.snap-dev.net https://*.sc-corp.net https://localhost:3000; frame-ancestors https://iframe.arkoselabs.com https://profile.softserve-local-prod.snap-dev.net https://preproduction-dot-snap-profile-manager.snapchat.com https://hotfix-dot-snap-profile-manager.snapchat.com https://snap-profile-manager.snapchat.com https://profile-preprod.snapchat.com https://business-preprod.snapchat.com https://profile.snapchat.com https://business.snapchat.com https://enterprise.snap.com https://preproduction-dot-softserve.snapchat.com https://hotfix-dot-softserve.snapchat.com http://softserve.snapchat.com https://ads-preprod.snapchat.com https://ads.snapchat.com;",
+    "x-frame-options": "allow-from https://iframe.arkoselabs.com",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true
+  },
+  {
+   "url": "https://app.snapchat.com/arsenal-control-9f3a2b",
+   "status": 404,
+   "bytes": 194,
+   "sha256": "b065d034885cfc79",
+   "server": "Google Frontend",
+   "content_type": "text/html;charset=utf-8",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true
   }
  ],
- "distinct_bodies": 4,
- "divergent": true
+ "control_path": "/arsenal-control-9f3a2b",
+ "catch_all": [
+  "geofilters.snapchat.com",
+  "kit.snapchat.com"
+ ],
+ "distinct_bodies": 10,
+ "divergent_in_family": true
 }

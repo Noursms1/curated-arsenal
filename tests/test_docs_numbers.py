@@ -42,24 +42,38 @@ def _prose(path):
     return text
 
 
+def _sentence_hash(path, line):
+    """Keyed by the sentence, not its line number: inserting a line must not read as a new count."""
+    import hashlib
+    rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+    return hashlib.sha256(("%s\n%s" % (rel, line.strip())).encode()).hexdigest()[:12]
+
+
 def violations():
-    found = []
+    """One entry per sentence that still states a count, keyed by a hash of the sentence."""
+    found = {}
     for path in _documents():
-        for i, line in enumerate(_prose(path).split("\n"), 1):
+        for line in _prose(path).split("\n"):
             if line.lstrip().startswith("|"):
                 continue
-            for m in COUNT_RE.finditer(line):
-                found.append("%s:%d %s %s" % (os.path.relpath(path, ROOT).replace(os.sep, "/"),
-                                              i, m.group(1), m.group(2)))
-    return sorted(found)
+            if COUNT_RE.search(line):
+                found[_sentence_hash(path, line)] = "%s: %s" % (
+                    os.path.relpath(path, ROOT).replace(os.sep, "/"), line.strip()[:110])
+    return found
 
 
 def test_no_new_count_in_prose():
     assert os.path.exists(BASELINE), "docs/.prose-counts-baseline.txt is missing"
-    baseline = {l.strip() for l in open(BASELINE) if l.strip()}
-    current = set(violations())
-    new = sorted(current - baseline)
-    stale = sorted(baseline - current)
+    baseline = {}
+    for raw in open(BASELINE):
+        raw = raw.strip()
+        if not raw or raw.startswith("#"):
+            continue
+        key, _, text = raw.partition(" ")
+        baseline[key] = text
+    current = violations()
+    new = sorted("%s %s" % (k, current[k]) for k in set(current) - set(baseline))
+    stale = sorted("%s %s" % (k, baseline[k]) for k in set(baseline) - set(current))
     assert not new, "prose that states a count (move it into a generated table):\n" + "\n".join(new)
     assert not stale, ("these no longer state a count - remove them from the baseline:\n"
                        + "\n".join(stale))
@@ -90,6 +104,21 @@ def test_the_tool_matrix_lists_only_live_tools():
     assert len(listed) == len(wiring_audit.audit()), (
         "the matrix lists %d tools, the registry has %d canonical"
         % (len(listed), len(wiring_audit.audit())))
+
+
+BASELINE_CEILING = 22
+
+
+def test_the_baseline_can_only_shrink():
+    """The audit records the baseline length, and it may never exceed the ceiling set here."""
+    recorded = re.search(r"prose-counts baseline: (\d+)",
+                         open(os.path.join(ROOT, "docs", "WIRING-AUDIT.md")).read())
+    assert recorded, "docs/WIRING-AUDIT.md does not record the baseline length"
+    n = int(recorded.group(1))
+    actual = len([l for l in open(BASELINE) if l.strip() and not l.startswith("#")])
+    assert n == actual, "the audit says %d, the baseline holds %d - regenerate the audit" % (n, actual)
+    assert n <= BASELINE_CEILING, (
+        "the baseline grew to %d, above the ceiling of %d" % (n, BASELINE_CEILING))
 
 
 def test_the_generated_audit_is_current():

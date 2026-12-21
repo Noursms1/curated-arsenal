@@ -1,24 +1,24 @@
-README.md:25 152 scripts
-README.md:25 153 ids
-README.md:28 72 canonical
-README.md:29 81 retired
-docs/BENCHMARK.md:111 13 tools
-docs/CONTROL-PLAN.md:91 20 tools
-docs/CONTROL-PLAN.md:94 21 tools
-docs/CONTROL-PLAN.md:97 20 tools
-docs/NIGHT-STATE.md:25 77 questions
-docs/PAIR-AUDIT.md:25 153 entries
-docs/TARGET-TYPES.md:43 0 tools
-docs/TARGET-TYPES.md:51 54 tools
-docs/TARGET-TYPES.md:53 6 tools
-docs/TARGET-TYPES.md:54 4 tools
-docs/TARGET-TYPES.md:55 6 tools
-docs/TARGET-TYPES.md:56 8 tools
-docs/TARGET-TYPES.md:59 0 tools
-docs/TOOL-WIRING.md:103 8 tools
-docs/TOOL-WIRING.md:33 72 tools
-docs/TOOL-WIRING.md:89 72 rows
-docs/TOOL_AUDIT.md:288 2 tools
-docs/TOOL_CONSOLIDATION.md:3 152 scripts
-docs/TOOL_CONSOLIDATION.md:3 153 ids
-docs/VERIFICATION.md:17 72 canonical
+# One sentence per line that still states a count, keyed by a hash of the sentence.
+# This list may only shrink: a new count fails the test, and a fixed one must be removed.
+089ff3ffd46e README.md: tools and 81 retired ids kept as aliases, so an old id still resolves and a
+1142a9e38536 docs/TARGET-TYPES.md: 2. **binary - 15 programs, 6 tools, 0 proven.** Real demand, no proof at all.
+1fabade4dd7e docs/TARGET-TYPES.md: 3. **source - 14 programs, 4 tools, 0 proven.** Cheap to control: a fixture, not a server.
+2b11c1956cbb docs/VERIFICATION.md: 1. **The claims, as numbers.** Each one isolated: "6 of 72 canonical tools are reachable", "the
+3086cb4a8cab docs/TARGET-TYPES.md: 1. **web - 65 programs, 54 tools, 7 proven (13%).** The largest demand, and 47 of its own tools
+3298d089701b docs/TOOL-WIRING.md: families that had no route at all - `chain` (8 tools), `malware` (6), `password_hash` (2), `osint`
+468138e32b7c docs/TOOL-WIRING.md: Measured again on the same 72 rows after the work, with the same rule.
+568a7427cc02 docs/TOOL-WIRING.md: **24 of 72 tools are green and nothing in the pipeline calls them.** The middle state is the one that
+57d28f67e9d2 docs/TARGET-TYPES.md: 5. **on-chain - 1 program, 8 tools, 0 proven.** Smallest demand here; fixed after the rest because
+6136ba272c00 README.md: - 13 functional groups, consolidated to one canonical tool per job: 72 canonical
+63319977b8e9 docs/PAIR-AUDIT.md: The catalogue file `data/tools.json` holds 153 entries; 72 of them are live in the
+6523b0909c1d README.md: - 153 ids in the registry (`data/tools.json`), from 152 scripts in
+66c2725fefe5 docs/CONTROL-PLAN.md: 1. **Class A first** (20 tools): a fixture per tool, then run it the way the sweep does and
+75e219200adf docs/TARGET-TYPES.md: Mobile (46 programs, 0 tools) is out of reach in this environment and is not ordered at all.
+93aac8dff24b docs/TOOL_AUDIT.md: 2 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`, `subdomain_f
+c1af50146bd1 docs/CONTROL-PLAN.md: 2. **Class B next** (21 tools): extend `engine/controls.py` with the endpoint each needs. The
+d22a918a6073 docs/TARGET-TYPES.md: The bigger uncovered number is **mobile: 46 programs, 0 tools**. It is not a gap this environment
+db4eb29edca2 docs/TARGET-TYPES.md: 4. **network - 2 programs, 6 tools, 0 proven.** Small demand.
+ecdfc4a1cdd7 docs/NIGHT-STATE.md: Counted from `cases/*.json` at 06:05 EET: **34 case files, 77 questions answered - 58 clean,
+f886120475f0 docs/BENCHMARK.md: - **Precision and the false positive rate cover 13 tools**, the ones with a negative twin. The other 60 have a
+fb55387cf05c docs/TOOL_CONSOLIDATION.md: 153 ids were generated across many iterations, from 152 scripts, so the registry carried a
+fcd8c9d95598 docs/CONTROL-PLAN.md: 3. **Class C** (20 tools): no control. Record, per tool, that it is unmeasurable locally and

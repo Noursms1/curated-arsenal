@@ -156,7 +156,8 @@ def main() -> int:
     if os.path.exists(path):
         try:
             old = json.load(open(path))
-            state["rows"] = list(old.get("rows", []))
+            state["rows"] = [r for r in old.get("rows", [])
+                             if "headers" in r or "error" in r]
         except ValueError:
             pass
     paths = [x.strip() for x in args.path.split(",") if x.strip()]
