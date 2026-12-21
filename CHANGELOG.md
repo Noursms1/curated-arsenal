@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A reflected string is not a reflected script
+`81b7ae5` - `data/scripts/xss_reflected.py`, `docs/BENCHMARK.md`, `tests/test_xss_reflection_context.py`. The benchmark's one false positive: the tool fired on a twin built to be clean, because the payload it sends percent-encoded came back still encoded - literal percent signs, echoed as text, nothing executed. A payload sent encoded that returns encoded, a `javascript:` URL echoed as text rather than placed in an `href`, and a tag that came back encoded are all inert now. A payload that returns decoded, or a `javascript:` URL inside an attribute, is still a finding. Re-measured: **16 true positives, 0 misses, 13 true negatives, 0 false positives**, 1 run failure, 4 cannot_determine. Zero errors in 13 samples is not a zero error rate; the 95% upper bound is 21.5%.
+
+
 ### An open redirect that goes nowhere is not an open redirect
 `PENDING` - `data/scripts/open_redirect_advanced_30_bypass_payload.py`, `engine/investigation.py`, `docs/HUNT-LOG.md`. The tool called any `Location` that contained the payload a finding. A locale redirect that carries the parameter along - `/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` - contains it twice and sends the browser nowhere, and it was written down as a vulnerable open redirect on a live target before the evidence was read. The tool now reads the Location's host and reports a finding only when the redirect names another host, and that host is the payload's. The same 46 payloads produce 0 findings.
 
