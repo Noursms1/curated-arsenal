@@ -1,9 +1,9 @@
 {
  "generator": "scripts/local_proof_record.py",
  "what_this_is": "the local proof of the guard, the program header and the inventory script, run against a recorder on 127.0.0.1. It is not the library matrix and it does not re-prove header-stays-in-scope: that entry stays pending until the matrix exists.",
- "written_on_top_of_commit": "7758c6e26506748ddd27bb6834379082db2d515d",
+ "written_on_top_of_commit": "bccd8ee263eb62e780a3766b0fed32953daec1c6",
  "which_commit_carries_it": "named in CHANGELOG.md: a record cannot name the commit that adds it",
- "written_at": "2026-12-21T21:24:36+02:00",
+ "written_at": "2026-12-21T22:12:15+02:00",
  "target": "127.0.0.1 by literal, on an ephemeral port, started by the test itself",
  "traffic_to_the_program": {
   "requests_sent_to_a_grab_host": 0,
@@ -11,8 +11,8 @@
  },
  "profile": {
   "file": "config/program_profiles.json",
-  "file_sha256": "8f3a572263aff40917232826828687843c8ca7f330f4bd7fd5dba45c04500db6",
-  "programs_grab_sha256": "7e2f47c643ea727be356d833cac4ae53266c88f875dfbd6d12ff6c8b03647768",
+  "file_sha256": "761014ea19d7b6bfafdebfb411619af03a3a9e594d426ada8401a13b3254fc23",
+  "programs_grab_sha256": "3499d91b7ab7c027678203e1911defc8c874065b738dee155355ed40112b8e68",
   "hashed_as": "the grab object, json with sorted keys and utf-8"
  },
  "snapshot": {
