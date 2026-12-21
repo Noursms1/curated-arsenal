@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import datetime
 import time
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -119,6 +120,13 @@ def _check_path_token(token: str, sandbox: str) -> None:
         raise ArgError(
             "Path arguments must stay inside the tool sandbox directory."
         )
+
+
+def _iso(when: float) -> str:
+    """A wall-clock instant the durable record can be read against."""
+    return datetime.datetime.fromtimestamp(when, datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
 
 
 def validate_argv(args: Optional[Sequence[str]], sandbox: Optional[str] = None) -> List[str]:
@@ -472,6 +480,7 @@ def run_tool(
     """Run one tool and return a structured result. Never raises for tool failure."""
     sandbox = work_dir()
     started = time.monotonic()
+    started_wall = time.time()
     result: Dict[str, Any] = {
         "status": "ok",
         "exit_code": None,
@@ -479,7 +488,13 @@ def run_tool(
         "stderr": "",
         "timed_out": False,
         "missing_dependency": None,
-        "duration_ms": 0,
+        # Unmeasured is null with a reason, never zero: zero is a measurement,
+        # and a durable record that says a run took no time is a claim nothing
+        # supports. Every measured path below replaces both fields.
+        "duration_ms": None,
+        "duration_unknown_reason": "not_measured",
+        "started_at": _iso(started_wall),
+        "finished_at": None,
         "stdout_truncated": False,
         "stderr_truncated": False,
     }
@@ -539,6 +554,8 @@ def run_tool(
                 message="Tool did not finish within %d seconds." % limit,
                 timed_out=True,
                 duration_ms=int((time.monotonic() - started) * 1000),
+                duration_unknown_reason=None,
+                finished_at=_iso(time.time()),
             )
             return result
         except (OSError, ValueError) as exc:
@@ -559,6 +576,8 @@ def run_tool(
         stderr_truncated=err_cut,
         missing_dependency=missing,
         duration_ms=int((time.monotonic() - started) * 1000),
+        duration_unknown_reason=None,
+        finished_at=_iso(time.time()),
     )
     if missing:
         result.update(

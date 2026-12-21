@@ -18,6 +18,7 @@ import json
 from typing import Any, Dict, Iterable, List, Optional
 
 from engine import access
+from engine import redact
 from engine.findings import SEVERITIES, SEVERITY_RANK, report_block, sort_findings
 from engine.scope import extract_host
 
@@ -117,11 +118,27 @@ def make_run(*, program: Optional[str], target: str, route: str,
              status: str = "ok",
              route_checks: Optional[Dict[str, Any]] = None,
              context: Optional[Iterable[Dict[str, Any]]] = None,
-             session: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """One run record, ready to append."""
+             session: Optional[Dict[str, Any]] = None,
+             job_id: Optional[str] = None,
+             manifest_sha256: Optional[str] = None,
+             started_at: Optional[str] = None,
+             finished_at: Optional[str] = None,
+             duration_ms: Optional[int] = None,
+             duration_unknown_reason: Optional[str] = None,
+             exit_code: Optional[int] = None,
+             termination: Optional[Dict[str, Any]] = None,
+             environment: Optional[Dict[str, Any]] = None,
+             artefact: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """One run record, ready to append.
+
+    A field this record cannot fill is written as null with the reason, never
+    left out and never defaulted to zero: a reader has to be able to tell "not
+    applicable to this kind of run" from "we did not record it".
+    """
     found = sort_findings(findings or [])
+    entry_run_id = _run_id(program or "", target, at, found)
     entry = {
-        "run_id": _run_id(program or "", target, at, found),
+        "run_id": entry_run_id,
         "at": at,
         "route": route,
         "program": program or None,
@@ -129,10 +146,39 @@ def make_run(*, program: Optional[str], target: str, route: str,
         "target_raw": target,
         "status": status,
         "scope": dict(scope or {}),
-        "tools": [dict(tool) for tool in tools or []],
+        "tools": [_tool_entry(tool) for tool in tools or []],
         "findings": found,
         "counts": counts(found),
+        # Job identity and what the run was authorised against. The run id is
+        # the job id unless a caller has one of its own from the provisioning
+        # side, so a tool run and an environment run are addressable the same way.
+        "job_id": job_id or entry_run_id,
+        "manifest_sha256": manifest_sha256 or None,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "duration_ms": int(duration_ms) if duration_ms is not None else None,
+        "termination": dict(termination) if termination else {
+            "exit_code": exit_code,
+            "reason": None if exit_code is not None else "no_exit_code",
+        },
+        "environment": dict(environment) if environment else {
+            "applicable": False,
+            "reason": "tool_run_has_no_environment",
+            "image_digest": None,
+            "backend": None,
+            "provider_version": None,
+        },
+        "artefact": dict(artefact) if artefact else {
+            "applicable": False,
+            "reason": "run_named_no_artefact",
+            "sha256": None,
+            "authenticity": None,
+        },
     }
+    if entry["duration_ms"] is None:
+        # Never zero for an unmeasured run: zero is a measurement, and saying
+        # nothing took no time is a claim the record cannot support.
+        entry["duration_unknown_reason"] = duration_unknown_reason or "not_measured"
     kept_context = [dict(item) for item in context or []]
     if kept_context:
         # Facts about the target that are not findings: same title, detail and
@@ -154,6 +200,26 @@ def make_run(*, program: Optional[str], target: str, route: str,
             **({"reason": session["reason"]} if session.get("reason") else {}),
         }
     return entry
+
+
+def _tool_entry(tool: Dict[str, Any]) -> Dict[str, Any]:
+    """One tool's contribution, with its argv redacted before it is kept.
+
+    The argv is what shows whether a run stayed inside scope, so it is kept with
+    its flags and its targets intact. A secret value on the same command line is
+    removed, and an argument that cannot be redacted safely is not kept at all.
+    """
+    item = dict(tool)
+    if "argv" in item:
+        outcome = redact.redact_argv(item.get("argv"))
+        item["argv"] = outcome["argv"]
+        item["argv_redacted"] = outcome["redacted"]
+        if outcome["reason"]:
+            item["argv_not_recorded"] = outcome["reason"]
+    if item.get("duration_ms") is None:
+        item["duration_ms"] = None
+        item.setdefault("duration_unknown_reason", "not_measured")
+    return item
 
 
 def _key(finding: Dict[str, Any]) -> str:
