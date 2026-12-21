@@ -236,7 +236,6 @@ def _signing(data: bytes, archive: zipfile.ZipFile, names, budget: _Budget) -> D
 
 
 def extract(record: Dict[str, Any], *, provider: Optional[artefacts.StorageProvider] = None,
-            store: Optional[artefacts.StorageProvider] = None,
             max_bytes: int = MAX_IDENTITY_BYTES,
             max_seconds: float = MAX_IDENTITY_SECONDS) -> Dict[str, Any]:
     """Read the stored copy and return the identity, or say why it cannot.
@@ -265,7 +264,7 @@ def extract(record: Dict[str, Any], *, provider: Optional[artefacts.StorageProvi
         base["reason"] = "artefact_over_identity_budget"
         return base
     try:
-        provider = provider or store or artefacts.storage_from_env()
+        provider = provider or artefacts.storage_from_env()
         data = provider.get(record.get("area") or artefacts.QUARANTINE,
                             record.get("stored_key") or record.get("sha256"))
     except artefacts.ArtefactError as exc:

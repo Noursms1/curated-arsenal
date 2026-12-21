@@ -226,41 +226,6 @@ def storage_from_env() -> StorageProvider:
     )
 
 
-# Temporary: the provider replaced the store in one commit, and the callers and
-# tests move to the provider name in the next two. This adapter keeps the tree
-# green between them, and it goes in the change that removes the old names.
-ArtefactStore = StorageProvider
-
-
-class LocalArtefactStore(LocalStorageProvider):
-    """The old name and the old argument order, for the commits that still use them."""
-
-    def put(self, area_or_key, key_or_data, data=None) -> None:
-        if data is None:
-            return super().put(QUARANTINE, area_or_key, key_or_data)
-        return super().put(area_or_key, key_or_data, data)
-
-    def get(self, area_or_key, key=None) -> bytes:
-        if key is None:
-            return super().get(QUARANTINE, area_or_key)
-        return super().get(area_or_key, key)
-
-    def size(self, area_or_key, key=None) -> int:
-        if key is None:
-            return super().size(QUARANTINE, area_or_key)
-        return super().size(area_or_key, key)
-
-    def delete(self, area_or_key, key=None) -> None:
-        if key is None:
-            return super().delete(QUARANTINE, area_or_key)
-        return super().delete(area_or_key, key)
-
-
-def store_from_env() -> "LocalArtefactStore":
-    provider = storage_from_env()
-    return LocalArtefactStore(provider.path)
-
-
 def lifecycle_rules() -> Dict[str, Any]:
     """The retention, as data, so a backend can be configured from it.
 
@@ -391,7 +356,6 @@ def receive(
     filename: Optional[str] = None,
     declared_type: Optional[str] = None,
     provider: Optional[StorageProvider] = None,
-    store: Optional[StorageProvider] = None,
     now: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Hash, store and describe the bytes. Nothing here opens the artefact.
@@ -426,7 +390,7 @@ def receive(
         declared_note = None
 
     digest = sha256_of(data)
-    provider = provider or store or storage_from_env()
+    provider = provider or storage_from_env()
     provider.put(QUARANTINE, digest, data)
     received_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now if now is not None else time.time()))
     record = {
