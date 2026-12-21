@@ -21,6 +21,7 @@ def _record(**overrides):
         target="api.any-program.test",
         status="ok",
         http_status=200,
+        verdict="found",
     )
     payload.update(overrides)
     return audit.record_run(**payload)

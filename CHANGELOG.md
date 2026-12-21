@@ -9,6 +9,44 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Every run is recorded with a verdict, and a run that examined nothing cannot be billed
+`VERDICT_COMMIT` - `engine/verdict.py`, `engine/audit.py`, `app.py`,
+`static/js/arsenal-client.js`, `templates/index.html`, `templates/tool_detail.html`,
+`static/css/style.css`, `docs/VERDICTS.md`, `tests/test_verdict.py`,
+`tests/fixtures/verdict_control/`.
+
+An empty finding list has two meanings that looked the same: the target is
+clean, or the check never examined anything. The second one was being reported,
+stored and read as the first, which is the worst kind of wrong result because it
+sells confidence that was never earned. Every run now ends with one of three
+verdicts: `found` (a finding carrying the exchange that produced it),
+`clean-checked` (the run counted what it examined and found nothing), or
+`not-checked` (everything else, with the reason named). Only the first two can be
+billed.
+
+The rule is one number, not a per-tool declaration. `requests_sent` is counted by
+`_contract.count_requests()` at `http.client`, so a tool cannot type it; a tool
+whose script never calls the counter cannot be clean-checked, because a number it
+printed is a claim. That check reads the tool's syntax tree, so it is enforced
+for every tool the same way rather than trusted per tool.
+
+The gate sits where runs are recorded: `audit.record_run` takes `verdict` as a
+required argument and refuses a record without one, the payload builder attaches
+it to every result, the run routes put it on the envelope, and the kept run
+history carries it per tool so an order can show which runs were billable.
+
+The control is seven small scripts that run through the real runner and the
+app's own payload builder: a counted run with nothing found, a counted zero, a
+clean-looking payload with no count, a count the tool typed itself, a finding
+with its exchange, a tentative detection, and a run that did not finish. Each
+must come out as the table in `docs/VERDICTS.md` says, so the layer can be
+caught calling silence clean or calling work unproven.
+
+Honest state: 63 of the 85 live tools keep the counter and 22 never do. The
+local-file and raw-socket tools among the 63 count zero or only part of their
+traffic, so their clean runs read `not-checked` until they count what they do.
+That list is the to-do, not a bug in the verdict.
+
 ### A value's path from a source to a sink is now a tool, with a control
 `76c2c17` - `data/scripts/taint_flow.py`, `engine/controls.py`,
 `tests/test_taint_flow.py`, `tests/fixtures/taint_flow/`, `data/tools.json`,

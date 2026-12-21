@@ -31,7 +31,8 @@ from flask import Flask, abort, current_app, render_template, request, send_file
 
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pipeline, program_profiles,
-                    program_rules, recon, runner, scan_planner, sessions, validation, container)
+                    program_rules, recon, runner, scan_planner, sessions, validation, container,
+                    verdict as verdict_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -499,6 +500,7 @@ def _record(
     target: Optional[str],
     status: str,
     http_status: int,
+    verdict: Any,
     hackerone_handle: Optional[str] = None,
     program_headers: Optional[Dict[str, str]] = None,
 ) -> None:
@@ -507,9 +509,15 @@ def _record(
     The record carries the headers the run sent, by name and value, not only the
     HackerOne handle: a report made from this run has to be able to show what
     identified its traffic, and the validation summary is a different record.
+
+    It also carries the verdict, and it is the one field this record will not be
+    written without. `verdict` is the whole verdict block a payload carries, so
+    the reason travels with the word rather than being reconstructed later from
+    a status field that means something else.
     """
     from engine import program_headers as program_headers_module
 
+    block = verdict if isinstance(verdict, dict) else {"verdict": verdict}
     authorization = call.authorization
     audit.record_run(
         scan_id=call.scan_id,
@@ -523,6 +531,8 @@ def _record(
         target=target,
         status=status,
         http_status=http_status,
+        verdict=block.get("verdict"),
+        verdict_reason=str(block.get("reason") or ""),
         extra={
             "hackerone_handle": hackerone_handle,
             # By value where the value is the identification, by name and a
@@ -743,6 +753,11 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
     payload["error_label"] = failures.output_label(result.get("stderr"))
     if scan_id:
         payload["trace"] = {"scan_id": scan_id, "duration_ms": payload.get("duration_ms")}
+    # The verdict every result leaves with: what this run was worth, decided from
+    # the payload above and not from the tool's own word. A result that examined
+    # nothing leaves as not-checked, and that is the word the record carries and
+    # the panel shows (engine/verdict.py).
+    verdict_model.attach(payload, tool=tool)
     return payload
 
 
@@ -1342,12 +1357,12 @@ def api_run_tool(tool_id: str):
     result = _run_one(tool, argv, handle, extra_env=_env,
                       program_headers=required_headers,
                       scope_hosts=list(targets or []))
-    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200,
-            handle, program_headers=required_headers)
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else None,
         asset=_scope_asset(call), scan_id=call.scan_id,
     )
+    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200,
+            payload["verdict"], handle, program_headers=required_headers)
     if class_decision:
         payload["class_filter"] = class_decision
     if call.fields.get("session"):
@@ -1357,6 +1372,14 @@ def api_run_tool(tool_id: str):
     # Nothing the session carried may come back out in readable form; its own
     # label, program and host are not material and stay readable.
     payload = sessions.scrub_document(payload, _session_secrets(call), _session_keep(call))
+    # The verdict travels on the envelope as well as inside the result, so a
+    # program reading the response does not have to know where in the payload to
+    # look for whether this run can be billed.
+    _run_extra = {
+        "hackerone_handle": handle,
+        "verdict": (payload.get("verdict") or {}).get("verdict"),
+        "billable": bool((payload.get("verdict") or {}).get("billable")),
+    }
     # A single tool run produces findings that have to be validated and has to
     # be visible in the target's history, so it keeps a run record like a smart
     # scan does. A run with no target and no findings says nothing about any
@@ -1366,6 +1389,10 @@ def api_run_tool(tool_id: str):
         payload.get("findings") or [],
         [{"id": tool.get("id"), "version": call.tool_version,
           "status": payload.get("status"),
+          # What the run was worth, so a kept run says which of its tools can be
+          # billed without re-reading the payload.
+          "verdict": (payload.get("verdict") or {}).get("verdict"),
+          "verdict_reason": (payload.get("verdict") or {}).get("reason"),
           # What the record needs and the stub did not carry: the arguments that
           # decide whether the run stayed in scope, and the measured duration.
           "argv": argv,
@@ -1407,7 +1434,7 @@ def api_run_tool(tool_id: str):
                 },
             ),
             http_status=504,
-            extra={"hackerone_handle": handle},
+            extra=_run_extra,
         )
     if result.get("error_code") == "dependency_missing":
         return call.respond(
@@ -1426,7 +1453,7 @@ def api_run_tool(tool_id: str):
                 },
             ),
             http_status=500,
-            extra={"hackerone_handle": handle},
+            extra=_run_extra,
         )
     if result.get("status") != "ok":
         # The message is the cause, not a shrug: the diagnosis names a missing
@@ -1452,9 +1479,9 @@ def api_run_tool(tool_id: str):
                 },
             ),
             http_status=502,
-            extra={"hackerone_handle": handle},
+            extra=_run_extra,
         )
-    return call.respond(result=payload, extra={"hackerone_handle": handle})
+    return call.respond(result=payload, extra=_run_extra)
 
 
 # --------------------------------------------------------------------------
@@ -2083,6 +2110,8 @@ def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[
                 "id": scan.get("tool_id"),
                 "version": scan.get("tool_version"),
                 "status": scan.get("status"),
+                "verdict": (scan.get("verdict") or {}).get("verdict"),
+                "verdict_reason": (scan.get("verdict") or {}).get("reason"),
             }
         )
     return tools
@@ -2181,14 +2210,22 @@ def api_workflow_recon():
             "No check ran on any host, and this is not a clean result."
             % (report.get("apex") or target, step.get("sentence") or "")
         ).strip()
-        _record(call, scanner, target, "not_checked", 200, handle)
+        _record(call, scanner, target, "not_checked", 200,
+                verdict_model.not_checked(
+                    "nothing_to_scan",
+                    "Not checked: no host under the target resolved, so no check ran."),
+                handle)
     elif scanner is None:
         result["state"] = "nothing_to_scan"
         result["message"] = (
             "%d host(s) resolved, but no web scanner is registered, so nothing was "
             "scanned. This is not a clean result." % len(live)
         )
-        _record(call, None, target, "not_checked", 200, handle)
+        _record(call, None, target, "not_checked", 200,
+                verdict_model.not_checked(
+                    "nothing_to_scan",
+                    "Not checked: no web scanner is registered, so no check ran."),
+                handle)
     else:
         call.tool_id = scanner.get("id")
         call.tool_version = registry().version_of(scanner)
@@ -2199,9 +2236,11 @@ def api_workflow_recon():
                 skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
                 continue
             run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner))
-            _record(call, scanner, host, run.get("status", "ok"), 200, handle)
-            scans.append(_tool_payload(scanner, run, target=host, asset=asset,
-                                       scan_id=call.scan_id))
+            scan = _tool_payload(scanner, run, target=host, asset=asset,
+                                 scan_id=call.scan_id)
+            _record(call, scanner, host, run.get("status", "ok"), 200,
+                    scan["verdict"], handle)
+            scans.append(scan)
         result["step2_scans"] = scans
         if skipped:
             result["step2_skipped_out_of_scope"] = skipped
@@ -2225,6 +2264,10 @@ def api_workflow_recon():
             )
 
     result["findings"] = _workflow_findings(report, scans)
+    # The order's own count: which of its runs examined something and which did
+    # not, kept apart so a scan of three hosts cannot read as three results when
+    # only one of them looked.
+    result["verdicts"] = verdict_model.tally([scan.get("verdict") for scan in scans])
     # Context, not findings: the host list, the edge in front of it and the
     # networks behind it stay visible without inflating what there is to fix.
     result["context"] = list(report.get("context") or [])
@@ -2374,9 +2417,10 @@ def api_smart_scan():
         took, env = _session_for_tool(call, tool)
         session_tools.append({"id": tool.get("id"), "used": bool(took.get("used"))})
         run = _run_one(tool, plan["argv"], handle, extra_env=env)
-        _record(call, tool, target, run.get("status", "ok"), 200, handle)
         payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call),
                                  scan_id=call.scan_id)
+        _record(call, tool, target, run.get("status", "ok"), 200,
+                payload["verdict"], handle)
         if (call.fields or {}).get("session"):
             payload["session"] = dict(took)
         results.append(payload)
@@ -2397,8 +2441,14 @@ def api_smart_scan():
     run_id = _record_history(
         call, target, "smart_scan", collected,
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
-          "status": item.get("status")} for item in results],
+          "status": item.get("status"),
+          "verdict": (item.get("verdict") or {}).get("verdict"),
+          "verdict_reason": (item.get("verdict") or {}).get("reason")}
+         for item in results],
     )
+    # What the whole order of runs was worth: the runs that can be billed, the
+    # ones that examined nothing, and never one number for both.
+    verdicts = verdict_model.tally([item.get("verdict") for item in results])
     decorated = sessions.scrub_document(
         _decorate_result({"findings": collected, "results": results}, "the scan"),
         _session_secrets(call), _session_keep(call))
@@ -2422,6 +2472,7 @@ def api_smart_scan():
             "checks_not_run": sum(
                 1 for item in results if item.get("status") == "not_checked"
             ),
+            "verdicts": verdicts,
             "results": results,
         },
         extra={"hackerone_handle": handle},

@@ -2333,6 +2333,43 @@
         const head = el("p", "result-summary" + (data.failed ? " is-failed" : ""), summaryText);
         container.appendChild(head);
 
+        /* 1a. what the run was worth. Three words, and the sentence that says
+         * why: a result that examined nothing is not a clean target, and the
+         * reader should not have to infer that from an empty list. */
+        const verdictBlock = data.verdict || null;
+        if (verdictBlock && verdictBlock.verdict) {
+            const billable = Boolean(verdictBlock.billable);
+            container.appendChild(el("p",
+                "result-verdict" + (billable ? " is-billable" : " is-not-billable"),
+                "Verdict: " + verdictBlock.verdict +
+                (billable ? " · billable" : " · not billable")));
+            if (verdictBlock.sentence) {
+                container.appendChild(el("p", "result-verdict-why", verdictBlock.sentence));
+            }
+        }
+        /* the order: every run this scan made, counted once, and never one
+         * number for runs that examined something and runs that did not */
+        const order = data.verdicts || null;
+        if (order && order.counts) {
+            container.appendChild(el("p", "result-verdict order", order.sentence || ""));
+        }
+        const rows = data.verdict_rows || [];
+        if (rows.length) {
+            const table = el("table", "verdict-table");
+            const tableHead = el("tr", null);
+            ["tool", "verdict"].forEach(function (label) {
+                tableHead.appendChild(el("th", null, label));
+            });
+            table.appendChild(tableHead);
+            rows.forEach(function (row) {
+                const line = el("tr", row.billable ? "is-billable" : "is-not-billable");
+                line.appendChild(el("td", null, row.tool || ""));
+                line.appendChild(el("td", null, row.verdict || ""));
+                table.appendChild(line);
+            });
+            container.appendChild(table);
+        }
+
         /* the scan id belongs under the message, not in it */
         const trace = data.trace || {};
         const traceBits = [];

@@ -410,6 +410,12 @@
                     out.style.display = "none";
                     arsenal.renderRun(document.getElementById('wfFindings'), {
                         summary: result.summary,
+                        verdicts: result.verdicts,
+                        verdict_rows: (result.step2_scans || []).map(function (item) {
+                            const block = item.verdict || {};
+                            return {tool: item.tool_id, verdict: block.verdict || "",
+                                    billable: Boolean(block.billable)};
+                        }),
                         target: target,
                         program: program,
                         run_id: result.run_id || "",
@@ -659,6 +665,12 @@
                 if (historyField && data.target) { historyField.value = data.target; }
                 arsenal.renderRun(document.getElementById('smartFindings'), {
                     summary: data.summary,
+                    verdicts: data.verdicts,
+                    verdict_rows: (data.results || []).map(function (item) {
+                        const block = item.verdict || {};
+                        return {tool: item.tool_id, verdict: block.verdict || "",
+                                billable: Boolean(block.billable)};
+                    }),
                     target: data.target || target,
                     program: program,
                     run_id: data.run_id || "",
