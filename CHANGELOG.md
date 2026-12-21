@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The ineligible filter is the whole out-of-scope section, not a sample
+`bf93fa9` - `config/program_profiles.json`, `tests/test_grab_profile.py`.
+
+The Grab profile carried two ineligible classes against a section that excludes far more,
+and a filter holding a sample is not a filter: it is the one part of the chain whose whole
+job is to stop a run against an excluded class. Every class line in the policy's
+Out-of-Scope Vulnerabilities section - including its Android and iOS sub-sections, and the
+parent class that introduces the infrastructure list - is now an entry, transcribed from
+`data/policies/grab.md` with the line itself as its quote, so nothing is paraphrased and
+the snapshot check holds for all of them by construction.
+
+The guard is structural: a test re-reads the section from the snapshot and fails if a line
+the policy excludes is missing from the list. The state is `complete` with what that means
+written beside it, and the scope reference now says the live read needs the user's token
+while the saved read - nine wildcards and nine named URLs in the case file - governs until
+he places it. The qms case stays a matcher test, not a rule the profile attributes to Grab.
 ### The Grab profile says where it sends as well as how, and its permission is the snapshot's silence
 `5092917` - `engine/program_profiles.py`, `config/program_profiles.json`, `tests/test_grab_profile.py`.
 
