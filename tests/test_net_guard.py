@@ -240,6 +240,52 @@ def test_requests_is_refused_too_not_only_the_stdlib_client():
         inside.server_close()
 
 
+def test_the_scope_is_set_per_request_and_cleared_after():
+    """One process serves many requests, so the install-time list cannot answer.
+
+    The child proves the three states in one run: a set scope allows the host it
+    names, an empty scope refuses, and a cleared scope refuses - which is the
+    fail-closed case, because a request that clears the scope must not fall back
+    to whatever the process was installed with.
+    """
+    inside, inside_addr = _serve()
+    try:
+        _Recorder.seen.clear()
+        program = (
+            "import sys; sys.path.insert(0, %r)\n"
+            "from engine import net_guard\n"
+            "net_guard.install(['other.test:1'])\n"
+            "import requests\n"
+            "net_guard.set_scope([%r])\n"
+            "requests.get('http://%s/', timeout=3)\n"
+            "print('allowed')\n"
+            "net_guard.set_scope([])\n"
+            "try:\n"
+            "    requests.get('http://%s/', timeout=3)\n"
+            "    print('empty scope sent')\n"
+            "except Exception:\n"
+            "    print('empty scope refused')\n"
+            "net_guard.clear_scope()\n"
+            "try:\n"
+            "    requests.get('http://%s/', timeout=3)\n"
+            "    print('cleared scope sent')\n"
+            "except Exception:\n"
+            "    print('cleared scope refused')\n"
+            % (os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+               inside_addr, inside_addr, inside_addr, inside_addr)
+        )
+        outcome = subprocess.run([sys.executable, "-c", program], capture_output=True,
+                                 text=True, timeout=60)
+        assert "allowed" in outcome.stdout, outcome.stdout + outcome.stderr[:400]
+        assert "empty scope refused" in outcome.stdout
+        assert "cleared scope refused" in outcome.stdout
+        assert len(_Recorder.seen) == 1, (
+            "only the in-scope request should have arrived: %r" % (_Recorder.seen,))
+    finally:
+        inside.shutdown()
+        inside.server_close()
+
+
 def test_the_allowlist_permits_a_source_service_and_nothing_under_a_bare_name():
     entries = ["in-scope.test"]
     allowlist = ["crt.sh", ".crt.sh"]
