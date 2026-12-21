@@ -84,9 +84,15 @@ def _runner(target):
         argv = [sys.executable, tool["file_path"], target]
         if tool_id == "oauth_2_0_misconfig_tester_redirect_uri":
             argv = [sys.executable, tool["file_path"], "--endpoint", target]
+        env = dict(os.environ)
+        # The rate a program publishes is enforced at the transport, not in the tool: see
+        # sitecustomize.py. PYTHONPATH has to carry the repo so the child imports it.
+        interval = os.environ.get("ARSENAL_MIN_REQUEST_INTERVAL")
+        if interval:
+            env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         try:
             done = subprocess.run(argv, capture_output=True, text=True, timeout=90,
-                                  cwd=ROOT)
+                                  cwd=ROOT, env=env)
             result = {"status": "ok" if done.returncode == 0 else "error",
                       "stdout": done.stdout, "stderr": done.stderr,
                       "exit_code": done.returncode, "timed_out": False}

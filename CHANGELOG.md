@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A published rate limit is enforced under the tools, not by trusting them
+`PENDING` - `sitecustomize.py`, `scripts/investigate.py`, `tests/test_rate_limit_sitecustomize.py`, `docs/HUNT-LOG.md`. Two programs in the rotation publish a rate limit - portswigger asks for one request per second, files for two - and several tools make their own burst inside one invocation, so a per-tool rate limit would be wrong in some tool. The pace now lives at the transport: when `ARSENAL_MIN_REQUEST_INTERVAL` is set, `sitecustomize.py` spaces every `requests` call by that interval, and with the variable unset nothing is patched. `portswigger.net` was tested clean on reflected input under it - 28 requests over 40 seconds, which is the pace made visible in the run duration. A test runs two real subprocesses against a local server and asserts the spacing applies when asked for and not otherwise.
+
+
 ### A page larger than the tool's own body cap looked like an injection
 `PENDING` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sqli_body_cap.py`, `docs/HUNT-LOG.md`. Two live documentation pages were reported as boolean SQL injection. The cause was not the boolean arithmetic: the payload answers come back through the replay transport, which caps a body at `replay.BODY_LIMIT` (20000 bytes), while the baseline came from the tool's own request uncapped. A page larger than the cap therefore differed from itself by the missing tail on every payload, and both payloads differed from the baseline by the same amount - the signature that was read as a database answering. The baseline is capped the same way now. `developer.playcanvas.com` and `kit.snapchat.com` both produce 0 findings, the tool's own positive control still fires, and a regression test holds a page larger than the cap that ignores its parameter. The earlier mitigation stays: a tentative detection is still recorded as a lead, never a verdict.
 

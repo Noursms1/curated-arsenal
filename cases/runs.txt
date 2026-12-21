@@ -81,3 +81,4 @@
 2026-12-21T05:14:00Z target=www.automattic.com path=/ program=automattic questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
 2026-12-21T05:14:16Z target=wordpress.com path=/ program=automattic questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
 2026-12-21T05:14:21Z target=wordpress.com path=/ program=automattic questions=2 vulnerable=0 clean=2 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=1 clean_on_unlabelled=0
+2026-12-21T05:15:22Z target=portswigger.net path=/ program=portswigger questions=1 vulnerable=0 clean=1 cannot_determine=0 proven=0 clean_on_application=1 clean_on_manufactured=0 clean_on_unlabelled=0
