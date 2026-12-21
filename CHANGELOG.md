@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The invariants schema becomes structural: collected proofs, blocker codes, commit hashes, exited in the definition
+`5a59a4f` - `data/invariants.json`, `docs/INVARIANTS.md`, `scripts/invariants_doc.py`, `tests/test_invariants.py`.
+
+Five guards that only looked structural are now enforced by the build. Every proof and
+every breaking control in a non-pending entry is a pytest node that must collect and must
+not be skipped, so free text is no longer the evidence and a word list no longer holds the
+line. The commit field is a list of short hashes, with a test that refuses a sentence, and
+a branch reference lives beside the proof where a moving reference belongs. Blockers are
+codes from an enumeration in the file - `awaiting_merge`, `awaiting_ci`, `awaiting_matrix`,
+`not_written`, `awaiting_owner` - with a note beside the code, so a blocker that has gone
+stale is visible instead of authoritative. `exited` is now one of the defined states, so
+the first real exit cannot pass outside the definition or break the partition test. And the
+proof field is a list of tests, because several claims were wider than the single test that
+carried them - the schema had the same "evidence narrower than the claim" problem the
+registry exists to catch.
+
+The redirect row gains the five requirements it was missing: a depth limit and loop
+detection, no https-to-http downgrade, the qms exception beating the wildcard, a
+destination resolving inward refused, and the new attempt counting against the rate limit
+and linked to the row that produced it.
 ### A known deviation: the red-build fix and the invariants feature landed in one commit
 `f81cc1a` - one commit, two things.
 
