@@ -1,0 +1,35 @@
+{
+ "program": "grab",
+ "stage": "plan only: no request has been sent by this agent",
+ "written_at": "2026-12-21T16:46 EET",
+ "why_this_host": "grab.careers is one of the nine URL assets the program's own scope returned, so it is named rather than derived, and a marketing site is the likeliest host in that list to serve a JavaScript bundle. It is not a wildcard guess and it is not a certificate-transparency name.",
+ "host": "grab.careers",
+ "what_would_be_fetched": [
+  "the page itself, once, to read the script sources it names",
+  "at most two bundles the page names, once each",
+  "nothing else: no path guessing, no source-map fetch, no follow-up on a redirect to a host the scope does not name"
+ ],
+ "requests_planned": 3,
+ "rate_plan": {
+  "source": "cases/grab-inventory.json, the estate-wide plan already recorded for this program",
+  "per_minute": 12,
+  "per_host": "one request, plus the scripts that page itself names",
+  "human_comparison": "a person opening one page produces around twenty asset requests in a few seconds; three requests over two intervals is below one page load",
+  "stop_condition": "any 429 or rate-limit signal ends the run and is recorded, rather than continuing"
+ },
+ "permission": {
+  "status": "not_in_hand",
+  "what_is_missing": "the program's own sentence on automated requests, read from the policy the app fetches with the user's HackerOne token",
+  "why_this_blocks": "the scope says where a run may go; the program's own rule says whether this kind of run is allowed at all. Both gates have to open, and the second one is not something a rate plan substitutes for.",
+  "how_it_is_recorded": "scripts/bundle_pull.py refuses without --policy-sentence and --automation-allowed, and writes both into the record beside every request"
+ },
+ "record_fields": ["fetched_at", "url", "host", "status", "bytes", "sha256", "duration_ms"],
+ "tools": {
+  "fetch": "scripts/bundle_pull.py",
+  "extract": "data/scripts/bundle_extract.py",
+  "decode_if_table": "data/scripts/string_table_decode.py",
+  "map_if_named": "data/scripts/sourcemap_recover.py"
+ },
+ "what_a_null_result_would_mean": "a page with no script source, or bundles whose endpoints are all in a string table and reported as unreachable, is a statement about that page, not about grab. The case file would say which page, which bundles, and what the extractor returned before the absence is read as anything.",
+ "next": "read the policy through the app, paste its sentence into the run, then one window of three requests. The extraction is the same command whether the bundle is 20 KB or 4 MB."
+}
