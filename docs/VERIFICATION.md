@@ -57,3 +57,25 @@ Verification checks numbers against the repository. It does not check that the r
 the right thing: a verifier can confirm "6 of 72" and still be looking at a count that does not
 matter. That judgement stays with him, which is why the report leads with what changed, not with how
 much was visited.
+
+## The reviewer, and the shape a report takes
+
+A separate agent is appointed for this (first appointment, 21 Dec 08:25 EET): a task agent whose
+only job is to try to break claims from the repository. It answers **CONFIRMED**, **BROKEN** or
+**UNCHECKABLE** per claim, with the file or command behind each answer.
+
+So every cycle report is written as numbered claims, each one checkable from the repository with a
+commit SHA:
+
+```
+1. 6 of 72 canonical tools are reachable from the loop. `dd671be`, docs/WIRING-AUDIT.md, table
+   "The count".
+2. The suite is green on the rebased tree. `dd671be`, the run before the push.
+```
+
+A claim that cannot be written in that shape is not ready to leave. A report that has been through
+the reviewer does not carry the unverified line; a report it has not seen does.
+
+The writer cannot message the reviewer directly - the parent routes the batch. That is deliberate:
+the writer does not get to frame the question, and does not get to hear the answer before the
+report is written.

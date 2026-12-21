@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The reviewer is appointed, and reports are numbered claims
+`PENDING` - `docs/VERIFICATION.md`. A separate agent now tries to break each claim from the repository and answers CONFIRMED, BROKEN or UNCHECKABLE with the file or command behind it. Every cycle report is written as numbered claims, each checkable from the repo with a commit SHA; a claim that cannot be written that way is not ready to leave. The unverified line stays only on reports the reviewer has not seen.
+
+
 ### Independent verification of every report
 `PENDING` - `docs/VERIFICATION.md`. His rule, written down: the reviewer is not the writer, and the writer is not the approver. Before a report leaves, a party that did not write it tries to disprove its numbers from the repository - given the claims as numbers, the commit SHA and the artefacts, and nothing about how the work was done. A BROKEN verdict forces the order: the report waits, the fix lands, the verifier re-checks, then it leaves. Where no independent reviewer is available the report says "unverified, no independent reviewer" rather than treating self-review as a pass.
 
