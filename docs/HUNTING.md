@@ -29,6 +29,14 @@ mood of the ticket.
 - Stop and report on: personal data, another user's data, a sign that a host is
   internal infrastructure that should not be public.
 
+Traffic identifies itself before it is sent. A program's rules say how its requests
+must be marked, and that rule sits beside the scope rather than in a note: a header
+naming the program and the hunter's handle, a phrase that has to appear in a test
+account's username, or a line putting automated traffic out of scope. A script that
+bypasses the runner bypasses those headers with it, so the identification rule is
+read before the first request and the header is proven on the wire, not assumed from
+the code.
+
 ## 3. Rate
 
 The **estate-wide** rate is computed before the first request and written into the

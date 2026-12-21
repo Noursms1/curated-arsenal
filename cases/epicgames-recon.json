@@ -12,7 +12,39 @@
    "URL": 85,
    "OTHER": 7
   },
-  "tail": "the response carries a next link, so the eligible set is larger than this page. Recorded as a gap with the link, not as a total"
+  "pages_read": 2,
+  "assets_returned": 189,
+  "eligible": 86,
+  "by_type_all": {
+   "APPLE_STORE_APP_ID": 3,
+   "DOWNLOADABLE_EXECUTABLES": 10,
+   "OTHER": 15,
+   "OTHER_APK": 1,
+   "SOURCE_CODE": 1,
+   "URL": 154,
+   "WILDCARD": 5
+  },
+  "by_type_eligible": {
+   "APPLE_STORE_APP_ID": 2,
+   "DOWNLOADABLE_EXECUTABLES": 8,
+   "OTHER": 6,
+   "OTHER_APK": 1,
+   "URL": 66,
+   "WILDCARD": 3
+  },
+  "next_link_after_page_2": null,
+  "tail": "closed at 19:52 EET: page 2 was read and carries no next link, so the eligible set is the whole set the scope call offers",
+  "page_1_note": "page 1 was read at 15:31 EET and re-read at 19:54 EET into cases/raw so that both pages are bytes a verifier can hash, not a count in a sentence",
+  "raw": [
+   {
+    "file": "cases/raw/epicgames-structured-scopes-page1.json",
+    "sha256": "4289d2eeaf83c87697c4c9dd00db8b865f78d218da0d8fe1faf590765f085027"
+   },
+   {
+    "file": "cases/raw/epicgames-structured-scopes-page2.json",
+    "sha256": "6b108f9dee6a15fb75374d2f8206d43661f2aee82224b6340c7585698a99943d"
+   }
+  ]
  },
  "first_host": {
   "host": "metahuman.unrealengine.com",
@@ -31,8 +63,97 @@
   "reading": "the API base is gated: three documented reads answer 401 with a JSON body and the metrics endpoint refuses. Nothing here is a finding, and the shell at /health-check is not a surface"
  },
  "next": [
-  "close the scope tail: page 2 of the structured scopes call",
-  "map twinmotion.unrealengine.com, the other host whose endpoints the program documents",
+  "build the offline scope reader (no network, reads a saved scope page and a saved policy) so the traffic rules are extracted by a program rather than by hand, which is the defect that stopped the grab inventory",
+  "a test account with 'sectest' in the username is a prerequisite for anything that needs a signed-in session, and creating one needs the owner's decision, not mine",
   "then a wildcard host: read its bundles and map what the client itself calls, which is what the mapper was built for"
- ]
+ ],
+ "program_traffic_rules": {
+  "read_from": "cases/raw/epicgames-policy.txt",
+  "policy_chars": 16850,
+  "policy_sha256": "d93b0695c95c6434a2063b2708374ec11daccea28d54104edabeebeee6abd927",
+  "header": {
+   "requirement": "X-Bug-Bounty: Hackerone-<username>",
+   "quote": {
+    "matched": "X-Bug-Bounty: Hackerone-<username>",
+    "in_context": "able, you should use the following custom HTTP header during testing: X-Bug-Bounty: Hackerone-<username> to differentiate your requests from those from normal users. Example: X-Bug-Bounty: Hackerone-FlyingToasters. Additional custom headers may be adde"
+   },
+   "how_it_reads": "the program says 'where applicable, you should use' it, so it is a should and not a must; the same sentence gives the example value form Hackerone-FlyingToasters, which is the format grab states as a requirement"
+  },
+  "test_account": {
+   "rule": "the username of any account created for testing must contain 'sectest'",
+   "quote": {
+    "matched": "test account must include the phrase",
+    "in_context": "eated for security testing when demonstrating a vulnerability. ==Your test account must include the phrase “**sectest**” in the username.== * Where applicable, you should use the following custom HTTP header during testing: X-Bug-Bounty: Hackerone-<usernam"
+   }
+  },
+  "rate": {
+   "stated": null,
+   "terms_searched": [
+    "rate limit",
+    "requests per second",
+    "per second",
+    "throttl",
+    "load test",
+    "requests per minute"
+   ],
+   "note": "no rate limit, requests-per-second figure, throttling rule or load-testing allowance appears in the policy text: the search terms above each return nothing that states one, so the rate is ours and is recorded as ours"
+  },
+  "automated_scanner_exclusion": {
+   "quote": {
+    "matched": "automated scanners without additional analysis",
+    "in_context": "______________________________________________ * Vulnerabilities from automated scanners without additional analysis * Vulnerabilities relying on out of date browsers/software * Clickjacking/UI-redressing * XSS only affecting old browser versions * Missing or miscon"
+   }
+  }
+ },
+ "identifier_quirks": {
+  "count": 5,
+  "rows": [
+   {
+    "asset": "EpicGamesLauncher.exe    ",
+    "type": "DOWNLOADABLE_EXECUTABLES",
+    "quirk": "leading or trailing whitespace"
+   },
+   {
+    "asset": "v1staging.kidswebservices.com ",
+    "type": "OTHER",
+    "quirk": "leading or trailing whitespace"
+   },
+   {
+    "asset": "*.epicgames.dev",
+    "types": [
+     "URL",
+     "WILDCARD"
+    ],
+    "quirk": "the same identifier is listed under more than one asset type"
+   },
+   {
+    "asset": "*.bandcamp.com",
+    "types": [
+     "OTHER",
+     "WILDCARD"
+    ],
+    "quirk": "the same identifier is listed under more than one asset type"
+   },
+   {
+    "asset": "*.bcbits.com",
+    "types": [
+     "URL",
+     "WILDCARD"
+    ],
+    "quirk": "the same identifier is listed under more than one asset type"
+   }
+  ],
+  "why_it_matters": "a name is copied from these identifiers into DNS and HTTP tooling, so a trailing space or an identifier listed under two asset types becomes a different name or two rows for one asset",
+  "checked_and_not_flagged": "a URL-type asset whose identifier is a bare hostname with no scheme. That is the normal shape on this program and not a defect; the first version of this check flagged every one of them, which is the same defect as a tool counting its own fallback page as a real resource"
+ },
+ "twinmotion": {
+  "wildcard_in_scope": "*.twinmotion.com is an eligible wildcard on page 2",
+  "gap_still_open": "the host the program documents, twinmotion.unrealengine.com, is under a different domain and is not covered by that wildcard; it stays unmapped"
+ },
+ "provenance": {
+  "kind": "hand-written evidence",
+  "what_that_means": "the numbers in this file are computed from the raw API responses saved beside it and hashed above, but the transform that produced them is a one-off run, not a committed generator; a verifier recomputes them from the raw files",
+  "decided_at": "2026-12-21T20:08 EET",
+  "why_not_a_generator": "a generator for this belongs in the registry as an offline tool that reads a saved scope page and a saved policy and emits the scope facts and the traffic rules; that is the next build, because the grab stop happened in exactly the gap this file had to fill by hand"
+ }
 }
