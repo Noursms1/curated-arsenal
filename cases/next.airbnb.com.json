@@ -1,0 +1,99 @@
+{
+ "program": "airbnb",
+ "questions": {
+  "injection": {
+   "attempts": [
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-21T00:33:13Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 11,
+     "surface": "manufactured",
+     "target": "https://next.airbnb.com/?q=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
+    }
+   ],
+   "name": "injection",
+   "superseded": [],
+   "surface": "manufactured",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-21T00:32:59Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://next.airbnb.com/",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "superseded": [],
+   "unknown": [
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
+  "reflected_input": {
+   "attempts": [
+    {
+     "angle": "put the payload in a query parameter and read the same response",
+     "at": "2026-12-21T00:31:26Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 32,
+     "surface": "application",
+     "target": "https://next.airbnb.com/",
+     "tool": "xss_reflected"
+    }
+   ],
+   "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "stored_input": {
+   "attempts": [
+    {
+     "angle": "submit through a form and re-read the page that serves it",
+     "at": "2026-12-21T00:32:57Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": null,
+     "surface": "application",
+     "target": "https://next.airbnb.com/",
+     "tool": "xss_stored"
+    }
+   ],
+   "name": "stored_input",
+   "superseded": [],
+   "unknown": [
+    "xss_stored (submit through a form and re-read the page that serves it): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  }
+ },
+ "target": "https://next.airbnb.com/",
+ "version": 1
+}
