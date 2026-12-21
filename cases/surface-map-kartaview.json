@@ -1,0 +1,8442 @@
+{
+ "host": "https://api.kartaview.org",
+ "control": {
+  "url": "https://api.kartaview.org/__surface_map_control_a259cc4b5168",
+  "status": 404
+ },
+ "control_status": 404,
+ "sibling": {
+  "url": "https://api.kartaview.org/1.0/sequence/",
+  "status": 401
+ },
+ "rows": [
+  {
+   "url": "https://api.kartaview.org",
+   "path": "/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0",
+   "path": "/1.0",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0/sequence/",
+   "path": "/1.0/sequence/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 401,
+     "bytes": 82,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 401,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 401
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "refused, and the sibling real path is refused too, so the refusal is the front door rather than routing"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0/sequence/finished-uploading/",
+   "path": "/1.0/sequence/finished-uploading/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0/user/details-lite/",
+   "path": "/1.0/user/details-lite/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0/user/gamification/",
+   "path": "/1.0/user/gamification/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0/user/rank/",
+   "path": "/1.0/user/rank/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/1.0/video/",
+   "path": "/1.0/video/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 401,
+     "bytes": 82,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 401,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 401
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "refused, and the sibling real path is refused too, so the refusal is the front door rather than routing"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0",
+   "path": "/2.0",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/",
+   "path": "/2.0/photo/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 162,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 0
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/1623585577",
+   "path": "/2.0/photo/1623585577",
+   "params": {
+    "(path segment, numeric)": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 2813,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "object",
+        "fields": {
+         "autoImgProcessingResult": {
+          "kind": "string"
+         },
+         "autoImgProcessingStatus": {
+          "kind": "string"
+         },
+         "cameraParameters": {
+          "kind": "null"
+         },
+         "dateAdded": {
+          "kind": "string"
+         },
+         "dateProcessed": {
+          "kind": "string"
+         },
+         "distance": {
+          "kind": "string"
+         },
+         "fieldOfView": {
+          "kind": "string"
+         },
+         "filepath": {
+          "kind": "string"
+         },
+         "filepathLTh": {
+          "kind": "string"
+         },
+         "filepathProc": {
+          "kind": "string"
+         },
+         "filepathTh": {
+          "kind": "string"
+         },
+         "fileurl": {
+          "kind": "string"
+         },
+         "fileurlLTh": {
+          "kind": "string"
+         },
+         "fileurlProc": {
+          "kind": "string"
+         },
+         "fileurlTh": {
+          "kind": "string"
+         },
+         "from": {
+          "kind": "string"
+         },
+         "gpsAccuracy": {
+          "kind": "string"
+         },
+         "hasObd": {
+          "kind": "string"
+         },
+         "headers": {
+          "kind": "string"
+         },
+         "heading": {
+          "kind": "string"
+         },
+         "height": {
+          "kind": "string"
+         },
+         "id": {
+          "kind": "string"
+         },
+         "imageLthUrl": {
+          "kind": "string"
+         },
+         "imagePartProjection": {
+          "kind": "string"
+         },
+         "imageProcUrl": {
+          "kind": "string"
+         },
+         "imageThUrl": {
+          "kind": "string"
+         },
+         "isUnwrapped": {
+          "kind": "string"
+         },
+         "isWrapped": {
+          "kind": "string"
+         },
+         "lat": {
+          "kind": "string"
+         },
+         "lng": {
+          "kind": "string"
+         },
+         "matchLat": {
+          "kind": "string"
+         },
+         "matchLng": {
+          "kind": "string"
+         },
+         "matchSegmentId": {
+          "kind": "string"
+         },
+         "name": {
+          "kind": "string"
+         },
+         "orgCode": {
+          "kind": "string"
+         },
+         "projection": {
+          "kind": "string"
+         },
+         "projectionYaw": {
+          "kind": "string"
+         },
+         "qualityDetails": {
+          "kind": "array",
+          "len": 5,
+          "of": {
+           "kind": "object",
+           "fields": {
+            "label": {
+             "kind": "number"
+            },
+            "confidence": {
+             "kind": "number"
+            },
+            "presence_level": {
+             "kind": "number"
+            }
+           }
+          }
+         },
+         "qualityLevel": {
+          "kind": "string"
+         },
+         "qualityStatus": {
+          "kind": "string"
+         },
+         "rawDataId": {
+          "kind": "string"
+         },
+         "sequenceId": {
+          "kind": "string"
+         },
+         "sequenceIndex": {
+          "kind": "string"
+         },
+         "shotDate": {
+          "kind": "string"
+         },
+         "status": {
+          "kind": "string"
+         },
+         "storage": {
+          "kind": "string"
+         },
+         "to": {
+          "kind": "string"
+         },
+         "unwrapVersion": {
+          "kind": "string"
+         },
+         "videoId": {
+          "kind": "string"
+         },
+         "videoIndex": {
+          "kind": "string"
+         },
+         "visibility": {
+          "kind": "string"
+         },
+         "wayId": {
+          "kind": "string"
+         },
+         "width": {
+          "kind": "string"
+         },
+         "wrapVersion": {
+          "kind": "string"
+         },
+         "storageAccount": {
+          "kind": "string"
+         },
+         "additionalInformation": {
+          "kind": "null"
+         },
+         "sequence": {
+          "kind": "null"
+         },
+         "rawData": {
+          "kind": "null"
+         },
+         "video": {
+          "kind": "null"
+         },
+         "storageContainer": {
+          "kind": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data.id",
+    "result.data.matchSegmentId",
+    "result.data.rawDataId",
+    "result.data.sequenceId",
+    "result.data.videoId",
+    "result.data.wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data.name"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?dateFrom=2023-01-01&dateTo=2023-12-31",
+   "path": "/2.0/photo/",
+   "params": {
+    "dateFrom": "other",
+    "dateTo": "other"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 162,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 0
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?lat=&#123;latitude&#125;&lng=&#123;longitude&#125;&zoomLevel=&#123;zoomLevel&#125;&join=&#123;joinType&#125;&orderBy=&#123;orderField&#125;&orderDirect",
+   "path": "/2.0/photo/",
+   "params": {
+    "lat": "coordinate"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 162,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 0
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?lat=-6.1939&lng=106.8494&zoomLevel=15",
+   "path": "/2.0/photo/",
+   "params": {
+    "lat": "coordinate",
+    "lng": "coordinate",
+    "zoomLevel": "coordinate"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 153348,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 70,
+        "of": {
+         "kind": "object",
+         "fields": {
+          "id": {
+           "kind": "string"
+          },
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "null"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "user": {
+           "kind": "null"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "sequence": {
+           "kind": "null"
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 0
+          },
+          "additionalInformation": {
+           "kind": "null"
+          }
+         }
+        }
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data[].id",
+    "result.data[].matchSegmentId",
+    "result.data[].rawDataId",
+    "result.data[].sequenceId",
+    "result.data[].videoId",
+    "result.data[].wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data[].name"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?lat=-6.193932715082624&lng=106.84937065233879&zoomLevel=15&join=sequence&orderBy=id&orderDirection=desc",
+   "path": "/2.0/photo/",
+   "params": {
+    "lat": "coordinate",
+    "lng": "coordinate",
+    "zoomLevel": "coordinate",
+    "join": "other",
+    "orderBy": "other",
+    "orderDirection": "other"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 258268,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 75,
+        "of": {
+         "kind": "object",
+         "fields": {
+          "id": {
+           "kind": "string"
+          },
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "null"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "user": {
+           "kind": "null"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "sequence": {
+           "kind": "object",
+           "fields": {
+            "id": {
+             "kind": "string"
+            },
+            "userId": {
+             "kind": "string"
+            },
+            "dateAdded": {
+             "kind": "string"
+            },
+            "dateProcessed": {
+             "kind": "string"
+            },
+            "imageProcessingStatus": {
+             "kind": "string"
+            },
+            "isVideo": {
+             "kind": "string"
+            },
+            "currentLat": {
+             "kind": "string"
+            },
+            "currentLng": {
+             "kind": "string"
+            },
+            "countryCode": {
+             "kind": "string"
+            },
+            "stateCode": {
+             "kind": "string"
+            },
+            "address": {
+             "kind": "string"
+            },
+            "sequenceType": {
+             "kind": "string"
+            },
+            "countActivePhotos": {
+             "kind": "string"
+            },
+            "distance": {
+             "kind": "string"
+            },
+            "metaDataFilename": {
+             "kind": "string"
+            },
+            "clientTotal": {
+             "kind": "string"
+            },
+            "obdInfo": {
+             "kind": "string"
+            },
+            "deviceName": {
+             "kind": "string"
+            },
+            "platformName": {
+             "kind": "string"
+            },
+            "platformVersion": {
+             "kind": "string"
+            },
+            "appVersion": {
+             "kind": "string"
+            },
+            "matched": {
+             "kind": "string"
+            },
+            "uploadSource": {
+             "kind": "string"
+            },
+            "storage": {
+             "kind": "string"
+            },
+            "countMetadataPhotos": {
+             "kind": "string"
+            },
+            "uploadStatus": {
+             "kind": "string"
+            },
+            "processingStatus": {
+             "kind": "string"
+            },
+            "metadataStatus": {
+             "kind": "string"
+            },
+            "hasRawData": {
+             "kind": "string"
+            },
+            "countMetadataVideos": {
+             "kind": "string"
+            },
+            "qualityStatus": {
+             "kind": "string"
+            },
+            "quality": {
+             "kind": "string"
+            },
+            "cameraParameters": {
+             "kind": "object",
+             "fields": {
+              "vFoV": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "hFoV": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "fLen": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "aperture": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "width": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "height": {
+               "kind": "truncated",
+               "depth": 6
+              }
+             }
+            },
+            "blurVersion": {
+             "kind": "string"
+            },
+            "blurBuild": {
+             "kind": "string"
+            },
+            "status": {
+             "kind": "string"
+            },
+            "matchStatus": {
+             "kind": "string"
+            },
+            "orgCode": {
+             "kind": "string"
+            },
+            "nwLat": {
+             "kind": "string"
+            },
+            "nwLng": {
+             "kind": "string"
+            },
+            "seLat": {
+             "kind": "string"
+            },
+            "seLng": {
+             "kind": "string"
+            },
+            "fieldOfView": {
+             "kind": "string"
+            },
+            "refKey": {
+             "kind": "string"
+            },
+            "refValue": {
+             "kind": "string"
+            },
+            "deviceId": {
+             "kind": "string"
+            },
+            "rtkEnabled": {
+             "kind": "boolean"
+            },
+            "drEnabled": {
+             "kind": "boolean"
+            },
+            "transportationMode": {
+             "kind": "string"
+            },
+            "mountDeviceHeight": {
+             "kind": "string"
+            },
+            "additionalInformation": {
+             "kind": "null"
+            }
+           }
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 5,
+           "of": {
+            "kind": "object",
+            "fields": {
+             "label": {
+              "kind": "truncated",
+              "depth": 6
+             },
+             "confidence": {
+              "kind": "truncated",
+              "depth": 6
+             },
+             "presence_level": {
+              "kind": "truncated",
+              "depth": 6
+             }
+            }
+           }
+          },
+          "additionalInformation": {
+           "kind": "null"
+          }
+         }
+        }
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data[].id",
+    "result.data[].matchSegmentId",
+    "result.data[].rawDataId",
+    "result.data[].sequence.deviceId",
+    "result.data[].sequence.id",
+    "result.data[].sequence.mountDeviceHeight",
+    "result.data[].sequence.userId",
+    "result.data[].sequenceId",
+    "result.data[].videoId",
+    "result.data[].wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data[].name",
+    "result.data[].sequence.address",
+    "result.data[].sequence.countActivePhotos",
+    "result.data[].sequence.countMetadataPhotos",
+    "result.data[].sequence.deviceName",
+    "result.data[].sequence.metaDataFilename",
+    "result.data[].sequence.platformName"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?lat=40.7580&lng=-73.9855&radius=1000&dateFrom=2023-06-01",
+   "path": "/2.0/photo/",
+   "params": {
+    "lat": "coordinate",
+    "lng": "coordinate",
+    "radius": "coordinate",
+    "dateFrom": "other"
+   },
+   "methods": {
+    "GET": {
+     "status": 400,
+     "bytes": 130,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 400,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 400
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?lat=40.7580&lng=-73.9855&radius=500",
+   "path": "/2.0/photo/",
+   "params": {
+    "lat": "coordinate",
+    "lng": "coordinate",
+    "radius": "coordinate"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 80905,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 36,
+        "of": {
+         "kind": "object",
+         "fields": {
+          "id": {
+           "kind": "string"
+          },
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "null"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "user": {
+           "kind": "null"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "sequence": {
+           "kind": "null"
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 0
+          },
+          "additionalInformation": {
+           "kind": "null"
+          }
+         }
+        }
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data[].id",
+    "result.data[].matchSegmentId",
+    "result.data[].rawDataId",
+    "result.data[].sequenceId",
+    "result.data[].videoId",
+    "result.data[].wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data[].name"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?lat=47.6097&lng=-122.3331&radius=500",
+   "path": "/2.0/photo/",
+   "params": {
+    "lat": "coordinate",
+    "lng": "coordinate",
+    "radius": "coordinate"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 105013,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 48,
+        "of": {
+         "kind": "object",
+         "fields": {
+          "id": {
+           "kind": "string"
+          },
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "null"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "user": {
+           "kind": "null"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "sequence": {
+           "kind": "null"
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 0
+          },
+          "additionalInformation": {
+           "kind": "null"
+          }
+         }
+        }
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data[].id",
+    "result.data[].matchSegmentId",
+    "result.data[].rawDataId",
+    "result.data[].sequenceId",
+    "result.data[].videoId",
+    "result.data[].wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data[].name"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?sequenceId=6187609&page=5&itemsPerPage=150",
+   "path": "/2.0/photo/",
+   "params": {
+    "sequenceId": "identifier",
+    "page": "page",
+    "itemsPerPage": "page"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 388345,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 150,
+        "of": {
+         "kind": "object",
+         "fields": {
+          "id": {
+           "kind": "string"
+          },
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "null"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "user": {
+           "kind": "null"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "sequence": {
+           "kind": "null"
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 5,
+           "of": {
+            "kind": "object",
+            "fields": {
+             "label": {
+              "kind": "truncated",
+              "depth": 6
+             },
+             "confidence": {
+              "kind": "truncated",
+              "depth": 6
+             },
+             "presence_level": {
+              "kind": "truncated",
+              "depth": 6
+             }
+            }
+           }
+          },
+          "additionalInformation": {
+           "kind": "null"
+          }
+         }
+        }
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data[].id",
+    "result.data[].matchSegmentId",
+    "result.data[].rawDataId",
+    "result.data[].sequenceId",
+    "result.data[].videoId",
+    "result.data[].wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data[].name"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?sequenceId=[sequenceId]&page=[page]&itemsPerPage=[itemsPerPage]",
+   "path": "/2.0/photo/",
+   "params": {
+    "sequenceId": "identifier",
+    "page": "page",
+    "itemsPerPage": "page"
+   },
+   "methods": {
+    "GET": {
+     "status": 400,
+     "bytes": 132,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 400,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 400
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/?userId=12345",
+   "path": "/2.0/photo/",
+   "params": {
+    "userId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 162,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 0
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/photo/[photoId]",
+   "path": "/2.0/photo/[photoId]",
+   "params": {
+    "photoId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 400,
+     "bytes": 133,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 400,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 400
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/6187609",
+   "path": "/2.0/sequence/6187609",
+   "params": {
+    "(path segment, numeric)": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 1420,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "object",
+        "fields": {
+         "address": {
+          "kind": "string"
+         },
+         "appVersion": {
+          "kind": "string"
+         },
+         "blurBuild": {
+          "kind": "string"
+         },
+         "blurVersion": {
+          "kind": "string"
+         },
+         "cameraParameters": {
+          "kind": "object",
+          "fields": {
+           "vFoV": {
+            "kind": "number"
+           },
+           "hFoV": {
+            "kind": "number"
+           },
+           "fLen": {
+            "kind": "number"
+           },
+           "aperture": {
+            "kind": "number"
+           },
+           "width": {
+            "kind": "number"
+           },
+           "height": {
+            "kind": "number"
+           }
+          }
+         },
+         "clientTotal": {
+          "kind": "string"
+         },
+         "countActivePhotos": {
+          "kind": "string"
+         },
+         "countMetadataPhotos": {
+          "kind": "string"
+         },
+         "countMetadataVideos": {
+          "kind": "string"
+         },
+         "countryCode": {
+          "kind": "string"
+         },
+         "currentLat": {
+          "kind": "string"
+         },
+         "currentLng": {
+          "kind": "string"
+         },
+         "dateAdded": {
+          "kind": "string"
+         },
+         "dateProcessed": {
+          "kind": "string"
+         },
+         "deviceId": {
+          "kind": "string"
+         },
+         "deviceName": {
+          "kind": "string"
+         },
+         "distance": {
+          "kind": "string"
+         },
+         "fieldOfView": {
+          "kind": "string"
+         },
+         "hasRawData": {
+          "kind": "string"
+         },
+         "id": {
+          "kind": "string"
+         },
+         "imageProcessingStatus": {
+          "kind": "string"
+         },
+         "isVideo": {
+          "kind": "string"
+         },
+         "matchStatus": {
+          "kind": "string"
+         },
+         "matched": {
+          "kind": "string"
+         },
+         "metaDataFilename": {
+          "kind": "string"
+         },
+         "metadataFilePath": {
+          "kind": "string"
+         },
+         "metadataFileUrl": {
+          "kind": "string"
+         },
+         "metadataStatus": {
+          "kind": "string"
+         },
+         "nwLat": {
+          "kind": "string"
+         },
+         "nwLng": {
+          "kind": "string"
+         },
+         "obdInfo": {
+          "kind": "string"
+         },
+         "orgCode": {
+          "kind": "string"
+         },
+         "platformName": {
+          "kind": "string"
+         },
+         "platformVersion": {
+          "kind": "string"
+         },
+         "processingStatus": {
+          "kind": "string"
+         },
+         "quality": {
+          "kind": "string"
+         },
+         "qualityStatus": {
+          "kind": "string"
+         },
+         "refKey": {
+          "kind": "string"
+         },
+         "refValue": {
+          "kind": "string"
+         },
+         "seLat": {
+          "kind": "string"
+         },
+         "seLng": {
+          "kind": "string"
+         },
+         "sequenceType": {
+          "kind": "string"
+         },
+         "stateCode": {
+          "kind": "string"
+         },
+         "status": {
+          "kind": "string"
+         },
+         "storage": {
+          "kind": "string"
+         },
+         "uploadSource": {
+          "kind": "string"
+         },
+         "uploadStatus": {
+          "kind": "string"
+         },
+         "userId": {
+          "kind": "string"
+         },
+         "additionalInformation": {
+          "kind": "null"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data.deviceId",
+    "result.data.id",
+    "result.data.userId"
+   ],
+   "personal_attribute_fields": [
+    "result.data.address",
+    "result.data.countActivePhotos",
+    "result.data.countMetadataPhotos",
+    "result.data.deviceName",
+    "result.data.metaDataFilename",
+    "result.data.platformName"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/6187609/photos",
+   "path": "/2.0/sequence/6187609/photos",
+   "params": {
+    "(path segment, numeric)": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 269412,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "object",
+      "fields": {
+       "data": {
+        "kind": "array",
+        "len": 100,
+        "of": {
+         "kind": "object",
+         "fields": {
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "object",
+           "fields": {
+            "vFoV": {
+             "kind": "number"
+            },
+            "hFoV": {
+             "kind": "number"
+            },
+            "fLen": {
+             "kind": "number"
+            },
+            "aperture": {
+             "kind": "number"
+            },
+            "width": {
+             "kind": "number"
+            },
+            "height": {
+             "kind": "number"
+            }
+           }
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "id": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 5,
+           "of": {
+            "kind": "object",
+            "fields": {
+             "label": {
+              "kind": "truncated",
+              "depth": 6
+             },
+             "confidence": {
+              "kind": "truncated",
+              "depth": 6
+             },
+             "presence_level": {
+              "kind": "truncated",
+              "depth": 6
+             }
+            }
+           }
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "storageAccount": {
+           "kind": "string"
+          },
+          "additionalInformation": {
+           "kind": "null"
+          },
+          "sequence": {
+           "kind": "null"
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "storageContainer": {
+           "kind": "string"
+          }
+         }
+        }
+       },
+       "hasMoreData": {
+        "kind": "boolean"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [
+    "result.data[].id",
+    "result.data[].matchSegmentId",
+    "result.data[].rawDataId",
+    "result.data[].sequenceId",
+    "result.data[].videoId",
+    "result.data[].wayId"
+   ],
+   "personal_attribute_fields": [
+    "result.data[].name"
+   ],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/?sequenceId=",
+   "path": "/2.0/sequence/",
+   "params": {
+    "sequenceId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 154,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "result": {
+      "kind": "object",
+      "fields": {}
+     },
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/?sequenceId=12345",
+   "path": "/2.0/sequence/",
+   "params": {
+    "sequenceId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 155,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "result": {
+      "kind": "object",
+      "fields": {}
+     },
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/?userId=12345",
+   "path": "/2.0/sequence/",
+   "params": {
+    "userId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 168,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "result": {
+      "kind": "object",
+      "fields": {}
+     },
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       }
+      }
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/[sequenceId]",
+   "path": "/2.0/sequence/[sequenceId]",
+   "params": {
+    "sequenceId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 400,
+     "bytes": 136,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 400,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 400
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/[sequenceId]/photos",
+   "path": "/2.0/sequence/[sequenceId]/photos",
+   "params": {
+    "sequenceId": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 400,
+     "bytes": 144,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 400,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 400
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "code": {
+      "kind": "number"
+     },
+     "reason": {
+      "kind": "string"
+     },
+     "message": {
+      "kind": "string"
+     },
+     "metadata": {
+      "kind": "object",
+      "fields": {}
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/tiles/",
+   "path": "/2.0/sequence/tiles/",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/sequence/tiles/26110/16949/15.png",
+   "path": "/2.0/sequence/tiles/26110/16949/15.png",
+   "params": {
+    "(path segment, numeric)": "identifier"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 9870,
+     "content_type": "image/png",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/user/profile",
+   "path": "/2.0/user/profile",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 136,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "null"
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/2.0/user/profile?username=alex_illsei",
+   "path": "/2.0/user/profile",
+   "params": {
+    "username": "other"
+   },
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 136,
+     "content_type": "application/json",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "object",
+      "fields": {
+       "apiCode": {
+        "kind": "number"
+       },
+       "apiMessage": {
+        "kind": "string"
+       },
+       "httpCode": {
+        "kind": "number"
+       },
+       "httpMessage": {
+        "kind": "string"
+       },
+       "executionTime": {
+        "kind": "number"
+       }
+      }
+     },
+     "result": {
+      "kind": "null"
+     }
+    }
+   },
+   "records": 1,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://api.kartaview.org/auth/&#123;platform-name&#125;/client_auth",
+   "path": "/auth/&",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/auth/google/client_auth",
+   "path": "/auth/google/client_auth",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  },
+  {
+   "url": "https://api.kartaview.org/my-list",
+   "path": "/my-list",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 404,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": null,
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 404,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+  }
+ ],
+ "budget": 109,
+ "stopped": null,
+ "ranked": [
+  {
+   "score": 100,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?sequenceId=6187609&page=5&itemsPerPage=150",
+    "path": "/2.0/photo/",
+    "params": {
+     "sequenceId": "identifier",
+     "page": "page",
+     "itemsPerPage": "page"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 388345,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 150,
+         "of": {
+          "kind": "object",
+          "fields": {
+           "id": {
+            "kind": "string"
+           },
+           "autoImgProcessingResult": {
+            "kind": "string"
+           },
+           "autoImgProcessingStatus": {
+            "kind": "string"
+           },
+           "cameraParameters": {
+            "kind": "null"
+           },
+           "dateAdded": {
+            "kind": "string"
+           },
+           "dateProcessed": {
+            "kind": "string"
+           },
+           "distance": {
+            "kind": "string"
+           },
+           "fieldOfView": {
+            "kind": "string"
+           },
+           "filepath": {
+            "kind": "string"
+           },
+           "filepathLTh": {
+            "kind": "string"
+           },
+           "filepathProc": {
+            "kind": "string"
+           },
+           "filepathTh": {
+            "kind": "string"
+           },
+           "fileurl": {
+            "kind": "string"
+           },
+           "fileurlLTh": {
+            "kind": "string"
+           },
+           "fileurlProc": {
+            "kind": "string"
+           },
+           "fileurlTh": {
+            "kind": "string"
+           },
+           "from": {
+            "kind": "string"
+           },
+           "gpsAccuracy": {
+            "kind": "string"
+           },
+           "hasObd": {
+            "kind": "string"
+           },
+           "headers": {
+            "kind": "string"
+           },
+           "heading": {
+            "kind": "string"
+           },
+           "height": {
+            "kind": "string"
+           },
+           "imageLthUrl": {
+            "kind": "string"
+           },
+           "imagePartProjection": {
+            "kind": "string"
+           },
+           "imageProcUrl": {
+            "kind": "string"
+           },
+           "imageThUrl": {
+            "kind": "string"
+           },
+           "isUnwrapped": {
+            "kind": "string"
+           },
+           "isWrapped": {
+            "kind": "string"
+           },
+           "lat": {
+            "kind": "string"
+           },
+           "lng": {
+            "kind": "string"
+           },
+           "matchLat": {
+            "kind": "string"
+           },
+           "matchLng": {
+            "kind": "string"
+           },
+           "matchSegmentId": {
+            "kind": "string"
+           },
+           "name": {
+            "kind": "string"
+           },
+           "orgCode": {
+            "kind": "string"
+           },
+           "projection": {
+            "kind": "string"
+           },
+           "projectionYaw": {
+            "kind": "string"
+           },
+           "qualityLevel": {
+            "kind": "string"
+           },
+           "qualityStatus": {
+            "kind": "string"
+           },
+           "rawDataId": {
+            "kind": "string"
+           },
+           "sequenceId": {
+            "kind": "string"
+           },
+           "sequenceIndex": {
+            "kind": "string"
+           },
+           "shotDate": {
+            "kind": "string"
+           },
+           "status": {
+            "kind": "string"
+           },
+           "storage": {
+            "kind": "string"
+           },
+           "to": {
+            "kind": "string"
+           },
+           "unwrapVersion": {
+            "kind": "string"
+           },
+           "user": {
+            "kind": "null"
+           },
+           "videoId": {
+            "kind": "string"
+           },
+           "videoIndex": {
+            "kind": "string"
+           },
+           "visibility": {
+            "kind": "string"
+           },
+           "wayId": {
+            "kind": "string"
+           },
+           "width": {
+            "kind": "string"
+           },
+           "wrapVersion": {
+            "kind": "string"
+           },
+           "sequence": {
+            "kind": "null"
+           },
+           "rawData": {
+            "kind": "null"
+           },
+           "video": {
+            "kind": "null"
+           },
+           "qualityDetails": {
+            "kind": "array",
+            "len": 5,
+            "of": {
+             "kind": "object",
+             "fields": {
+              "label": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "confidence": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "presence_level": {
+               "kind": "truncated",
+               "depth": 6
+              }
+             }
+            }
+           },
+           "additionalInformation": {
+            "kind": "null"
+           }
+          }
+         }
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data[].id",
+     "result.data[].matchSegmentId",
+     "result.data[].rawDataId",
+     "result.data[].sequenceId",
+     "result.data[].videoId",
+     "result.data[].wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data[].name"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 100,
+   "path": "/2.0/photo/1623585577",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/1623585577",
+    "path": "/2.0/photo/1623585577",
+    "params": {
+     "(path segment, numeric)": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 2813,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "object",
+         "fields": {
+          "autoImgProcessingResult": {
+           "kind": "string"
+          },
+          "autoImgProcessingStatus": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "null"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "filepath": {
+           "kind": "string"
+          },
+          "filepathLTh": {
+           "kind": "string"
+          },
+          "filepathProc": {
+           "kind": "string"
+          },
+          "filepathTh": {
+           "kind": "string"
+          },
+          "fileurl": {
+           "kind": "string"
+          },
+          "fileurlLTh": {
+           "kind": "string"
+          },
+          "fileurlProc": {
+           "kind": "string"
+          },
+          "fileurlTh": {
+           "kind": "string"
+          },
+          "from": {
+           "kind": "string"
+          },
+          "gpsAccuracy": {
+           "kind": "string"
+          },
+          "hasObd": {
+           "kind": "string"
+          },
+          "headers": {
+           "kind": "string"
+          },
+          "heading": {
+           "kind": "string"
+          },
+          "height": {
+           "kind": "string"
+          },
+          "id": {
+           "kind": "string"
+          },
+          "imageLthUrl": {
+           "kind": "string"
+          },
+          "imagePartProjection": {
+           "kind": "string"
+          },
+          "imageProcUrl": {
+           "kind": "string"
+          },
+          "imageThUrl": {
+           "kind": "string"
+          },
+          "isUnwrapped": {
+           "kind": "string"
+          },
+          "isWrapped": {
+           "kind": "string"
+          },
+          "lat": {
+           "kind": "string"
+          },
+          "lng": {
+           "kind": "string"
+          },
+          "matchLat": {
+           "kind": "string"
+          },
+          "matchLng": {
+           "kind": "string"
+          },
+          "matchSegmentId": {
+           "kind": "string"
+          },
+          "name": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "projection": {
+           "kind": "string"
+          },
+          "projectionYaw": {
+           "kind": "string"
+          },
+          "qualityDetails": {
+           "kind": "array",
+           "len": 5,
+           "of": {
+            "kind": "object",
+            "fields": {
+             "label": {
+              "kind": "number"
+             },
+             "confidence": {
+              "kind": "number"
+             },
+             "presence_level": {
+              "kind": "number"
+             }
+            }
+           }
+          },
+          "qualityLevel": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "rawDataId": {
+           "kind": "string"
+          },
+          "sequenceId": {
+           "kind": "string"
+          },
+          "sequenceIndex": {
+           "kind": "string"
+          },
+          "shotDate": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "to": {
+           "kind": "string"
+          },
+          "unwrapVersion": {
+           "kind": "string"
+          },
+          "videoId": {
+           "kind": "string"
+          },
+          "videoIndex": {
+           "kind": "string"
+          },
+          "visibility": {
+           "kind": "string"
+          },
+          "wayId": {
+           "kind": "string"
+          },
+          "width": {
+           "kind": "string"
+          },
+          "wrapVersion": {
+           "kind": "string"
+          },
+          "storageAccount": {
+           "kind": "string"
+          },
+          "additionalInformation": {
+           "kind": "null"
+          },
+          "sequence": {
+           "kind": "null"
+          },
+          "rawData": {
+           "kind": "null"
+          },
+          "video": {
+           "kind": "null"
+          },
+          "storageContainer": {
+           "kind": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data.id",
+     "result.data.matchSegmentId",
+     "result.data.rawDataId",
+     "result.data.sequenceId",
+     "result.data.videoId",
+     "result.data.wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data.name"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 100,
+   "path": "/2.0/sequence/6187609",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/6187609",
+    "path": "/2.0/sequence/6187609",
+    "params": {
+     "(path segment, numeric)": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 1420,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "object",
+         "fields": {
+          "address": {
+           "kind": "string"
+          },
+          "appVersion": {
+           "kind": "string"
+          },
+          "blurBuild": {
+           "kind": "string"
+          },
+          "blurVersion": {
+           "kind": "string"
+          },
+          "cameraParameters": {
+           "kind": "object",
+           "fields": {
+            "vFoV": {
+             "kind": "number"
+            },
+            "hFoV": {
+             "kind": "number"
+            },
+            "fLen": {
+             "kind": "number"
+            },
+            "aperture": {
+             "kind": "number"
+            },
+            "width": {
+             "kind": "number"
+            },
+            "height": {
+             "kind": "number"
+            }
+           }
+          },
+          "clientTotal": {
+           "kind": "string"
+          },
+          "countActivePhotos": {
+           "kind": "string"
+          },
+          "countMetadataPhotos": {
+           "kind": "string"
+          },
+          "countMetadataVideos": {
+           "kind": "string"
+          },
+          "countryCode": {
+           "kind": "string"
+          },
+          "currentLat": {
+           "kind": "string"
+          },
+          "currentLng": {
+           "kind": "string"
+          },
+          "dateAdded": {
+           "kind": "string"
+          },
+          "dateProcessed": {
+           "kind": "string"
+          },
+          "deviceId": {
+           "kind": "string"
+          },
+          "deviceName": {
+           "kind": "string"
+          },
+          "distance": {
+           "kind": "string"
+          },
+          "fieldOfView": {
+           "kind": "string"
+          },
+          "hasRawData": {
+           "kind": "string"
+          },
+          "id": {
+           "kind": "string"
+          },
+          "imageProcessingStatus": {
+           "kind": "string"
+          },
+          "isVideo": {
+           "kind": "string"
+          },
+          "matchStatus": {
+           "kind": "string"
+          },
+          "matched": {
+           "kind": "string"
+          },
+          "metaDataFilename": {
+           "kind": "string"
+          },
+          "metadataFilePath": {
+           "kind": "string"
+          },
+          "metadataFileUrl": {
+           "kind": "string"
+          },
+          "metadataStatus": {
+           "kind": "string"
+          },
+          "nwLat": {
+           "kind": "string"
+          },
+          "nwLng": {
+           "kind": "string"
+          },
+          "obdInfo": {
+           "kind": "string"
+          },
+          "orgCode": {
+           "kind": "string"
+          },
+          "platformName": {
+           "kind": "string"
+          },
+          "platformVersion": {
+           "kind": "string"
+          },
+          "processingStatus": {
+           "kind": "string"
+          },
+          "quality": {
+           "kind": "string"
+          },
+          "qualityStatus": {
+           "kind": "string"
+          },
+          "refKey": {
+           "kind": "string"
+          },
+          "refValue": {
+           "kind": "string"
+          },
+          "seLat": {
+           "kind": "string"
+          },
+          "seLng": {
+           "kind": "string"
+          },
+          "sequenceType": {
+           "kind": "string"
+          },
+          "stateCode": {
+           "kind": "string"
+          },
+          "status": {
+           "kind": "string"
+          },
+          "storage": {
+           "kind": "string"
+          },
+          "uploadSource": {
+           "kind": "string"
+          },
+          "uploadStatus": {
+           "kind": "string"
+          },
+          "userId": {
+           "kind": "string"
+          },
+          "additionalInformation": {
+           "kind": "null"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data.deviceId",
+     "result.data.id",
+     "result.data.userId"
+    ],
+    "personal_attribute_fields": [
+     "result.data.address",
+     "result.data.countActivePhotos",
+     "result.data.countMetadataPhotos",
+     "result.data.deviceName",
+     "result.data.metaDataFilename",
+     "result.data.platformName"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 100,
+   "path": "/2.0/sequence/6187609/photos",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/6187609/photos",
+    "path": "/2.0/sequence/6187609/photos",
+    "params": {
+     "(path segment, numeric)": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 269412,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 100,
+         "of": {
+          "kind": "object",
+          "fields": {
+           "autoImgProcessingResult": {
+            "kind": "string"
+           },
+           "autoImgProcessingStatus": {
+            "kind": "string"
+           },
+           "cameraParameters": {
+            "kind": "object",
+            "fields": {
+             "vFoV": {
+              "kind": "number"
+             },
+             "hFoV": {
+              "kind": "number"
+             },
+             "fLen": {
+              "kind": "number"
+             },
+             "aperture": {
+              "kind": "number"
+             },
+             "width": {
+              "kind": "number"
+             },
+             "height": {
+              "kind": "number"
+             }
+            }
+           },
+           "dateAdded": {
+            "kind": "string"
+           },
+           "dateProcessed": {
+            "kind": "string"
+           },
+           "distance": {
+            "kind": "string"
+           },
+           "fieldOfView": {
+            "kind": "string"
+           },
+           "filepath": {
+            "kind": "string"
+           },
+           "filepathLTh": {
+            "kind": "string"
+           },
+           "filepathProc": {
+            "kind": "string"
+           },
+           "filepathTh": {
+            "kind": "string"
+           },
+           "fileurl": {
+            "kind": "string"
+           },
+           "fileurlLTh": {
+            "kind": "string"
+           },
+           "fileurlProc": {
+            "kind": "string"
+           },
+           "fileurlTh": {
+            "kind": "string"
+           },
+           "from": {
+            "kind": "string"
+           },
+           "gpsAccuracy": {
+            "kind": "string"
+           },
+           "hasObd": {
+            "kind": "string"
+           },
+           "headers": {
+            "kind": "string"
+           },
+           "heading": {
+            "kind": "string"
+           },
+           "height": {
+            "kind": "string"
+           },
+           "id": {
+            "kind": "string"
+           },
+           "imageLthUrl": {
+            "kind": "string"
+           },
+           "imagePartProjection": {
+            "kind": "string"
+           },
+           "imageProcUrl": {
+            "kind": "string"
+           },
+           "imageThUrl": {
+            "kind": "string"
+           },
+           "isUnwrapped": {
+            "kind": "string"
+           },
+           "isWrapped": {
+            "kind": "string"
+           },
+           "lat": {
+            "kind": "string"
+           },
+           "lng": {
+            "kind": "string"
+           },
+           "matchLat": {
+            "kind": "string"
+           },
+           "matchLng": {
+            "kind": "string"
+           },
+           "matchSegmentId": {
+            "kind": "string"
+           },
+           "name": {
+            "kind": "string"
+           },
+           "orgCode": {
+            "kind": "string"
+           },
+           "projection": {
+            "kind": "string"
+           },
+           "projectionYaw": {
+            "kind": "string"
+           },
+           "qualityDetails": {
+            "kind": "array",
+            "len": 5,
+            "of": {
+             "kind": "object",
+             "fields": {
+              "label": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "confidence": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "presence_level": {
+               "kind": "truncated",
+               "depth": 6
+              }
+             }
+            }
+           },
+           "qualityLevel": {
+            "kind": "string"
+           },
+           "qualityStatus": {
+            "kind": "string"
+           },
+           "rawDataId": {
+            "kind": "string"
+           },
+           "sequenceId": {
+            "kind": "string"
+           },
+           "sequenceIndex": {
+            "kind": "string"
+           },
+           "shotDate": {
+            "kind": "string"
+           },
+           "status": {
+            "kind": "string"
+           },
+           "storage": {
+            "kind": "string"
+           },
+           "to": {
+            "kind": "string"
+           },
+           "unwrapVersion": {
+            "kind": "string"
+           },
+           "videoId": {
+            "kind": "string"
+           },
+           "videoIndex": {
+            "kind": "string"
+           },
+           "visibility": {
+            "kind": "string"
+           },
+           "wayId": {
+            "kind": "string"
+           },
+           "width": {
+            "kind": "string"
+           },
+           "wrapVersion": {
+            "kind": "string"
+           },
+           "storageAccount": {
+            "kind": "string"
+           },
+           "additionalInformation": {
+            "kind": "null"
+           },
+           "sequence": {
+            "kind": "null"
+           },
+           "rawData": {
+            "kind": "null"
+           },
+           "video": {
+            "kind": "null"
+           },
+           "storageContainer": {
+            "kind": "string"
+           }
+          }
+         }
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data[].id",
+     "result.data[].matchSegmentId",
+     "result.data[].rawDataId",
+     "result.data[].sequenceId",
+     "result.data[].videoId",
+     "result.data[].wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data[].name"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 90,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?userId=12345",
+    "path": "/2.0/photo/",
+    "params": {
+     "userId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 162,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 0
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 90,
+   "path": "/2.0/sequence/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/?sequenceId=",
+    "path": "/2.0/sequence/",
+    "params": {
+     "sequenceId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 154,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "result": {
+       "kind": "object",
+       "fields": {}
+      },
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 90,
+   "path": "/2.0/sequence/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/?sequenceId=12345",
+    "path": "/2.0/sequence/",
+    "params": {
+     "sequenceId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 155,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "result": {
+       "kind": "object",
+       "fields": {}
+      },
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 90,
+   "path": "/2.0/sequence/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/?userId=12345",
+    "path": "/2.0/sequence/",
+    "params": {
+     "userId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 168,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "result": {
+       "kind": "object",
+       "fields": {}
+      },
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 85,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?lat=-6.1939&lng=106.8494&zoomLevel=15",
+    "path": "/2.0/photo/",
+    "params": {
+     "lat": "coordinate",
+     "lng": "coordinate",
+     "zoomLevel": "coordinate"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 153348,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 70,
+         "of": {
+          "kind": "object",
+          "fields": {
+           "id": {
+            "kind": "string"
+           },
+           "autoImgProcessingResult": {
+            "kind": "string"
+           },
+           "autoImgProcessingStatus": {
+            "kind": "string"
+           },
+           "cameraParameters": {
+            "kind": "null"
+           },
+           "dateAdded": {
+            "kind": "string"
+           },
+           "dateProcessed": {
+            "kind": "string"
+           },
+           "distance": {
+            "kind": "string"
+           },
+           "fieldOfView": {
+            "kind": "string"
+           },
+           "filepath": {
+            "kind": "string"
+           },
+           "filepathLTh": {
+            "kind": "string"
+           },
+           "filepathProc": {
+            "kind": "string"
+           },
+           "filepathTh": {
+            "kind": "string"
+           },
+           "fileurl": {
+            "kind": "string"
+           },
+           "fileurlLTh": {
+            "kind": "string"
+           },
+           "fileurlProc": {
+            "kind": "string"
+           },
+           "fileurlTh": {
+            "kind": "string"
+           },
+           "from": {
+            "kind": "string"
+           },
+           "gpsAccuracy": {
+            "kind": "string"
+           },
+           "hasObd": {
+            "kind": "string"
+           },
+           "headers": {
+            "kind": "string"
+           },
+           "heading": {
+            "kind": "string"
+           },
+           "height": {
+            "kind": "string"
+           },
+           "imageLthUrl": {
+            "kind": "string"
+           },
+           "imagePartProjection": {
+            "kind": "string"
+           },
+           "imageProcUrl": {
+            "kind": "string"
+           },
+           "imageThUrl": {
+            "kind": "string"
+           },
+           "isUnwrapped": {
+            "kind": "string"
+           },
+           "isWrapped": {
+            "kind": "string"
+           },
+           "lat": {
+            "kind": "string"
+           },
+           "lng": {
+            "kind": "string"
+           },
+           "matchLat": {
+            "kind": "string"
+           },
+           "matchLng": {
+            "kind": "string"
+           },
+           "matchSegmentId": {
+            "kind": "string"
+           },
+           "name": {
+            "kind": "string"
+           },
+           "orgCode": {
+            "kind": "string"
+           },
+           "projection": {
+            "kind": "string"
+           },
+           "projectionYaw": {
+            "kind": "string"
+           },
+           "qualityLevel": {
+            "kind": "string"
+           },
+           "qualityStatus": {
+            "kind": "string"
+           },
+           "rawDataId": {
+            "kind": "string"
+           },
+           "sequenceId": {
+            "kind": "string"
+           },
+           "sequenceIndex": {
+            "kind": "string"
+           },
+           "shotDate": {
+            "kind": "string"
+           },
+           "status": {
+            "kind": "string"
+           },
+           "storage": {
+            "kind": "string"
+           },
+           "to": {
+            "kind": "string"
+           },
+           "unwrapVersion": {
+            "kind": "string"
+           },
+           "user": {
+            "kind": "null"
+           },
+           "videoId": {
+            "kind": "string"
+           },
+           "videoIndex": {
+            "kind": "string"
+           },
+           "visibility": {
+            "kind": "string"
+           },
+           "wayId": {
+            "kind": "string"
+           },
+           "width": {
+            "kind": "string"
+           },
+           "wrapVersion": {
+            "kind": "string"
+           },
+           "sequence": {
+            "kind": "null"
+           },
+           "rawData": {
+            "kind": "null"
+           },
+           "video": {
+            "kind": "null"
+           },
+           "qualityDetails": {
+            "kind": "array",
+            "len": 0
+           },
+           "additionalInformation": {
+            "kind": "null"
+           }
+          }
+         }
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data[].id",
+     "result.data[].matchSegmentId",
+     "result.data[].rawDataId",
+     "result.data[].sequenceId",
+     "result.data[].videoId",
+     "result.data[].wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data[].name"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 85,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?lat=-6.193932715082624&lng=106.84937065233879&zoomLevel=15&join=sequence&orderBy=id&orderDirection=desc",
+    "path": "/2.0/photo/",
+    "params": {
+     "lat": "coordinate",
+     "lng": "coordinate",
+     "zoomLevel": "coordinate",
+     "join": "other",
+     "orderBy": "other",
+     "orderDirection": "other"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 258268,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 75,
+         "of": {
+          "kind": "object",
+          "fields": {
+           "id": {
+            "kind": "string"
+           },
+           "autoImgProcessingResult": {
+            "kind": "string"
+           },
+           "autoImgProcessingStatus": {
+            "kind": "string"
+           },
+           "cameraParameters": {
+            "kind": "null"
+           },
+           "dateAdded": {
+            "kind": "string"
+           },
+           "dateProcessed": {
+            "kind": "string"
+           },
+           "distance": {
+            "kind": "string"
+           },
+           "fieldOfView": {
+            "kind": "string"
+           },
+           "filepath": {
+            "kind": "string"
+           },
+           "filepathLTh": {
+            "kind": "string"
+           },
+           "filepathProc": {
+            "kind": "string"
+           },
+           "filepathTh": {
+            "kind": "string"
+           },
+           "fileurl": {
+            "kind": "string"
+           },
+           "fileurlLTh": {
+            "kind": "string"
+           },
+           "fileurlProc": {
+            "kind": "string"
+           },
+           "fileurlTh": {
+            "kind": "string"
+           },
+           "from": {
+            "kind": "string"
+           },
+           "gpsAccuracy": {
+            "kind": "string"
+           },
+           "hasObd": {
+            "kind": "string"
+           },
+           "headers": {
+            "kind": "string"
+           },
+           "heading": {
+            "kind": "string"
+           },
+           "height": {
+            "kind": "string"
+           },
+           "imageLthUrl": {
+            "kind": "string"
+           },
+           "imagePartProjection": {
+            "kind": "string"
+           },
+           "imageProcUrl": {
+            "kind": "string"
+           },
+           "imageThUrl": {
+            "kind": "string"
+           },
+           "isUnwrapped": {
+            "kind": "string"
+           },
+           "isWrapped": {
+            "kind": "string"
+           },
+           "lat": {
+            "kind": "string"
+           },
+           "lng": {
+            "kind": "string"
+           },
+           "matchLat": {
+            "kind": "string"
+           },
+           "matchLng": {
+            "kind": "string"
+           },
+           "matchSegmentId": {
+            "kind": "string"
+           },
+           "name": {
+            "kind": "string"
+           },
+           "orgCode": {
+            "kind": "string"
+           },
+           "projection": {
+            "kind": "string"
+           },
+           "projectionYaw": {
+            "kind": "string"
+           },
+           "qualityLevel": {
+            "kind": "string"
+           },
+           "qualityStatus": {
+            "kind": "string"
+           },
+           "rawDataId": {
+            "kind": "string"
+           },
+           "sequenceId": {
+            "kind": "string"
+           },
+           "sequenceIndex": {
+            "kind": "string"
+           },
+           "shotDate": {
+            "kind": "string"
+           },
+           "status": {
+            "kind": "string"
+           },
+           "storage": {
+            "kind": "string"
+           },
+           "to": {
+            "kind": "string"
+           },
+           "unwrapVersion": {
+            "kind": "string"
+           },
+           "user": {
+            "kind": "null"
+           },
+           "videoId": {
+            "kind": "string"
+           },
+           "videoIndex": {
+            "kind": "string"
+           },
+           "visibility": {
+            "kind": "string"
+           },
+           "wayId": {
+            "kind": "string"
+           },
+           "width": {
+            "kind": "string"
+           },
+           "wrapVersion": {
+            "kind": "string"
+           },
+           "sequence": {
+            "kind": "object",
+            "fields": {
+             "id": {
+              "kind": "string"
+             },
+             "userId": {
+              "kind": "string"
+             },
+             "dateAdded": {
+              "kind": "string"
+             },
+             "dateProcessed": {
+              "kind": "string"
+             },
+             "imageProcessingStatus": {
+              "kind": "string"
+             },
+             "isVideo": {
+              "kind": "string"
+             },
+             "currentLat": {
+              "kind": "string"
+             },
+             "currentLng": {
+              "kind": "string"
+             },
+             "countryCode": {
+              "kind": "string"
+             },
+             "stateCode": {
+              "kind": "string"
+             },
+             "address": {
+              "kind": "string"
+             },
+             "sequenceType": {
+              "kind": "string"
+             },
+             "countActivePhotos": {
+              "kind": "string"
+             },
+             "distance": {
+              "kind": "string"
+             },
+             "metaDataFilename": {
+              "kind": "string"
+             },
+             "clientTotal": {
+              "kind": "string"
+             },
+             "obdInfo": {
+              "kind": "string"
+             },
+             "deviceName": {
+              "kind": "string"
+             },
+             "platformName": {
+              "kind": "string"
+             },
+             "platformVersion": {
+              "kind": "string"
+             },
+             "appVersion": {
+              "kind": "string"
+             },
+             "matched": {
+              "kind": "string"
+             },
+             "uploadSource": {
+              "kind": "string"
+             },
+             "storage": {
+              "kind": "string"
+             },
+             "countMetadataPhotos": {
+              "kind": "string"
+             },
+             "uploadStatus": {
+              "kind": "string"
+             },
+             "processingStatus": {
+              "kind": "string"
+             },
+             "metadataStatus": {
+              "kind": "string"
+             },
+             "hasRawData": {
+              "kind": "string"
+             },
+             "countMetadataVideos": {
+              "kind": "string"
+             },
+             "qualityStatus": {
+              "kind": "string"
+             },
+             "quality": {
+              "kind": "string"
+             },
+             "cameraParameters": {
+              "kind": "object",
+              "fields": {
+               "vFoV": {
+                "kind": "truncated",
+                "depth": 6
+               },
+               "hFoV": {
+                "kind": "truncated",
+                "depth": 6
+               },
+               "fLen": {
+                "kind": "truncated",
+                "depth": 6
+               },
+               "aperture": {
+                "kind": "truncated",
+                "depth": 6
+               },
+               "width": {
+                "kind": "truncated",
+                "depth": 6
+               },
+               "height": {
+                "kind": "truncated",
+                "depth": 6
+               }
+              }
+             },
+             "blurVersion": {
+              "kind": "string"
+             },
+             "blurBuild": {
+              "kind": "string"
+             },
+             "status": {
+              "kind": "string"
+             },
+             "matchStatus": {
+              "kind": "string"
+             },
+             "orgCode": {
+              "kind": "string"
+             },
+             "nwLat": {
+              "kind": "string"
+             },
+             "nwLng": {
+              "kind": "string"
+             },
+             "seLat": {
+              "kind": "string"
+             },
+             "seLng": {
+              "kind": "string"
+             },
+             "fieldOfView": {
+              "kind": "string"
+             },
+             "refKey": {
+              "kind": "string"
+             },
+             "refValue": {
+              "kind": "string"
+             },
+             "deviceId": {
+              "kind": "string"
+             },
+             "rtkEnabled": {
+              "kind": "boolean"
+             },
+             "drEnabled": {
+              "kind": "boolean"
+             },
+             "transportationMode": {
+              "kind": "string"
+             },
+             "mountDeviceHeight": {
+              "kind": "string"
+             },
+             "additionalInformation": {
+              "kind": "null"
+             }
+            }
+           },
+           "rawData": {
+            "kind": "null"
+           },
+           "video": {
+            "kind": "null"
+           },
+           "qualityDetails": {
+            "kind": "array",
+            "len": 5,
+            "of": {
+             "kind": "object",
+             "fields": {
+              "label": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "confidence": {
+               "kind": "truncated",
+               "depth": 6
+              },
+              "presence_level": {
+               "kind": "truncated",
+               "depth": 6
+              }
+             }
+            }
+           },
+           "additionalInformation": {
+            "kind": "null"
+           }
+          }
+         }
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data[].id",
+     "result.data[].matchSegmentId",
+     "result.data[].rawDataId",
+     "result.data[].sequence.deviceId",
+     "result.data[].sequence.id",
+     "result.data[].sequence.mountDeviceHeight",
+     "result.data[].sequence.userId",
+     "result.data[].sequenceId",
+     "result.data[].videoId",
+     "result.data[].wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data[].name",
+     "result.data[].sequence.address",
+     "result.data[].sequence.countActivePhotos",
+     "result.data[].sequence.countMetadataPhotos",
+     "result.data[].sequence.deviceName",
+     "result.data[].sequence.metaDataFilename",
+     "result.data[].sequence.platformName"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 85,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?lat=40.7580&lng=-73.9855&radius=500",
+    "path": "/2.0/photo/",
+    "params": {
+     "lat": "coordinate",
+     "lng": "coordinate",
+     "radius": "coordinate"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 80905,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 36,
+         "of": {
+          "kind": "object",
+          "fields": {
+           "id": {
+            "kind": "string"
+           },
+           "autoImgProcessingResult": {
+            "kind": "string"
+           },
+           "autoImgProcessingStatus": {
+            "kind": "string"
+           },
+           "cameraParameters": {
+            "kind": "null"
+           },
+           "dateAdded": {
+            "kind": "string"
+           },
+           "dateProcessed": {
+            "kind": "string"
+           },
+           "distance": {
+            "kind": "string"
+           },
+           "fieldOfView": {
+            "kind": "string"
+           },
+           "filepath": {
+            "kind": "string"
+           },
+           "filepathLTh": {
+            "kind": "string"
+           },
+           "filepathProc": {
+            "kind": "string"
+           },
+           "filepathTh": {
+            "kind": "string"
+           },
+           "fileurl": {
+            "kind": "string"
+           },
+           "fileurlLTh": {
+            "kind": "string"
+           },
+           "fileurlProc": {
+            "kind": "string"
+           },
+           "fileurlTh": {
+            "kind": "string"
+           },
+           "from": {
+            "kind": "string"
+           },
+           "gpsAccuracy": {
+            "kind": "string"
+           },
+           "hasObd": {
+            "kind": "string"
+           },
+           "headers": {
+            "kind": "string"
+           },
+           "heading": {
+            "kind": "string"
+           },
+           "height": {
+            "kind": "string"
+           },
+           "imageLthUrl": {
+            "kind": "string"
+           },
+           "imagePartProjection": {
+            "kind": "string"
+           },
+           "imageProcUrl": {
+            "kind": "string"
+           },
+           "imageThUrl": {
+            "kind": "string"
+           },
+           "isUnwrapped": {
+            "kind": "string"
+           },
+           "isWrapped": {
+            "kind": "string"
+           },
+           "lat": {
+            "kind": "string"
+           },
+           "lng": {
+            "kind": "string"
+           },
+           "matchLat": {
+            "kind": "string"
+           },
+           "matchLng": {
+            "kind": "string"
+           },
+           "matchSegmentId": {
+            "kind": "string"
+           },
+           "name": {
+            "kind": "string"
+           },
+           "orgCode": {
+            "kind": "string"
+           },
+           "projection": {
+            "kind": "string"
+           },
+           "projectionYaw": {
+            "kind": "string"
+           },
+           "qualityLevel": {
+            "kind": "string"
+           },
+           "qualityStatus": {
+            "kind": "string"
+           },
+           "rawDataId": {
+            "kind": "string"
+           },
+           "sequenceId": {
+            "kind": "string"
+           },
+           "sequenceIndex": {
+            "kind": "string"
+           },
+           "shotDate": {
+            "kind": "string"
+           },
+           "status": {
+            "kind": "string"
+           },
+           "storage": {
+            "kind": "string"
+           },
+           "to": {
+            "kind": "string"
+           },
+           "unwrapVersion": {
+            "kind": "string"
+           },
+           "user": {
+            "kind": "null"
+           },
+           "videoId": {
+            "kind": "string"
+           },
+           "videoIndex": {
+            "kind": "string"
+           },
+           "visibility": {
+            "kind": "string"
+           },
+           "wayId": {
+            "kind": "string"
+           },
+           "width": {
+            "kind": "string"
+           },
+           "wrapVersion": {
+            "kind": "string"
+           },
+           "sequence": {
+            "kind": "null"
+           },
+           "rawData": {
+            "kind": "null"
+           },
+           "video": {
+            "kind": "null"
+           },
+           "qualityDetails": {
+            "kind": "array",
+            "len": 0
+           },
+           "additionalInformation": {
+            "kind": "null"
+           }
+          }
+         }
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data[].id",
+     "result.data[].matchSegmentId",
+     "result.data[].rawDataId",
+     "result.data[].sequenceId",
+     "result.data[].videoId",
+     "result.data[].wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data[].name"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 85,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?lat=47.6097&lng=-122.3331&radius=500",
+    "path": "/2.0/photo/",
+    "params": {
+     "lat": "coordinate",
+     "lng": "coordinate",
+     "radius": "coordinate"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 105013,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 48,
+         "of": {
+          "kind": "object",
+          "fields": {
+           "id": {
+            "kind": "string"
+           },
+           "autoImgProcessingResult": {
+            "kind": "string"
+           },
+           "autoImgProcessingStatus": {
+            "kind": "string"
+           },
+           "cameraParameters": {
+            "kind": "null"
+           },
+           "dateAdded": {
+            "kind": "string"
+           },
+           "dateProcessed": {
+            "kind": "string"
+           },
+           "distance": {
+            "kind": "string"
+           },
+           "fieldOfView": {
+            "kind": "string"
+           },
+           "filepath": {
+            "kind": "string"
+           },
+           "filepathLTh": {
+            "kind": "string"
+           },
+           "filepathProc": {
+            "kind": "string"
+           },
+           "filepathTh": {
+            "kind": "string"
+           },
+           "fileurl": {
+            "kind": "string"
+           },
+           "fileurlLTh": {
+            "kind": "string"
+           },
+           "fileurlProc": {
+            "kind": "string"
+           },
+           "fileurlTh": {
+            "kind": "string"
+           },
+           "from": {
+            "kind": "string"
+           },
+           "gpsAccuracy": {
+            "kind": "string"
+           },
+           "hasObd": {
+            "kind": "string"
+           },
+           "headers": {
+            "kind": "string"
+           },
+           "heading": {
+            "kind": "string"
+           },
+           "height": {
+            "kind": "string"
+           },
+           "imageLthUrl": {
+            "kind": "string"
+           },
+           "imagePartProjection": {
+            "kind": "string"
+           },
+           "imageProcUrl": {
+            "kind": "string"
+           },
+           "imageThUrl": {
+            "kind": "string"
+           },
+           "isUnwrapped": {
+            "kind": "string"
+           },
+           "isWrapped": {
+            "kind": "string"
+           },
+           "lat": {
+            "kind": "string"
+           },
+           "lng": {
+            "kind": "string"
+           },
+           "matchLat": {
+            "kind": "string"
+           },
+           "matchLng": {
+            "kind": "string"
+           },
+           "matchSegmentId": {
+            "kind": "string"
+           },
+           "name": {
+            "kind": "string"
+           },
+           "orgCode": {
+            "kind": "string"
+           },
+           "projection": {
+            "kind": "string"
+           },
+           "projectionYaw": {
+            "kind": "string"
+           },
+           "qualityLevel": {
+            "kind": "string"
+           },
+           "qualityStatus": {
+            "kind": "string"
+           },
+           "rawDataId": {
+            "kind": "string"
+           },
+           "sequenceId": {
+            "kind": "string"
+           },
+           "sequenceIndex": {
+            "kind": "string"
+           },
+           "shotDate": {
+            "kind": "string"
+           },
+           "status": {
+            "kind": "string"
+           },
+           "storage": {
+            "kind": "string"
+           },
+           "to": {
+            "kind": "string"
+           },
+           "unwrapVersion": {
+            "kind": "string"
+           },
+           "user": {
+            "kind": "null"
+           },
+           "videoId": {
+            "kind": "string"
+           },
+           "videoIndex": {
+            "kind": "string"
+           },
+           "visibility": {
+            "kind": "string"
+           },
+           "wayId": {
+            "kind": "string"
+           },
+           "width": {
+            "kind": "string"
+           },
+           "wrapVersion": {
+            "kind": "string"
+           },
+           "sequence": {
+            "kind": "null"
+           },
+           "rawData": {
+            "kind": "null"
+           },
+           "video": {
+            "kind": "null"
+           },
+           "qualityDetails": {
+            "kind": "array",
+            "len": 0
+           },
+           "additionalInformation": {
+            "kind": "null"
+           }
+          }
+         }
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [
+     "result.data[].id",
+     "result.data[].matchSegmentId",
+     "result.data[].rawDataId",
+     "result.data[].sequenceId",
+     "result.data[].videoId",
+     "result.data[].wayId"
+    ],
+    "personal_attribute_fields": [
+     "result.data[].name"
+    ],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "shape names a personal attribute",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 75,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/",
+    "path": "/2.0/photo/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 162,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 0
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 75,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?dateFrom=2023-01-01&dateTo=2023-12-31",
+    "path": "/2.0/photo/",
+    "params": {
+     "dateFrom": "other",
+     "dateTo": "other"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 162,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 0
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 75,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?lat=&#123;latitude&#125;&lng=&#123;longitude&#125;&zoomLevel=&#123;zoomLevel&#125;&join=&#123;joinType&#125;&orderBy=&#123;orderField&#125;&orderDirect",
+    "path": "/2.0/photo/",
+    "params": {
+     "lat": "coordinate"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 162,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "object",
+       "fields": {
+        "data": {
+         "kind": "array",
+         "len": 0
+        },
+        "hasMoreData": {
+         "kind": "boolean"
+        }
+       }
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 75,
+   "path": "/2.0/user/profile",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/user/profile",
+    "path": "/2.0/user/profile",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 136,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "null"
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 75,
+   "path": "/2.0/user/profile",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/user/profile?username=alex_illsei",
+    "path": "/2.0/user/profile",
+    "params": {
+     "username": "other"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 136,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "object",
+       "fields": {
+        "apiCode": {
+         "kind": "number"
+        },
+        "apiMessage": {
+         "kind": "string"
+        },
+        "httpCode": {
+         "kind": "number"
+        },
+        "httpMessage": {
+         "kind": "string"
+        },
+        "executionTime": {
+         "kind": "number"
+        }
+       }
+      },
+      "result": {
+       "kind": "null"
+      }
+     }
+    },
+    "records": 1,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "body carries 1 record(s)",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 50,
+   "path": "/2.0/sequence/tiles/26110/16949/15.png",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/tiles/26110/16949/15.png",
+    "path": "/2.0/sequence/tiles/26110/16949/15.png",
+    "params": {
+     "(path segment, numeric)": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 9870,
+      "content_type": "image/png",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)",
+    "takes an identifier-shaped parameter",
+    "sibling refuses while this path answers"
+   ]
+  },
+  {
+   "score": 15,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?sequenceId=[sequenceId]&page=[page]&itemsPerPage=[itemsPerPage]",
+    "path": "/2.0/photo/",
+    "params": {
+     "sequenceId": "identifier",
+     "page": "page",
+     "itemsPerPage": "page"
+    },
+    "methods": {
+     "GET": {
+      "status": 400,
+      "bytes": 132,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 400,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 400
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "takes an identifier-shaped parameter"
+   ]
+  },
+  {
+   "score": 15,
+   "path": "/2.0/photo/[photoId]",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/[photoId]",
+    "path": "/2.0/photo/[photoId]",
+    "params": {
+     "photoId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 400,
+      "bytes": 133,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 400,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 400
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "takes an identifier-shaped parameter"
+   ]
+  },
+  {
+   "score": 15,
+   "path": "/2.0/sequence/[sequenceId]",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/[sequenceId]",
+    "path": "/2.0/sequence/[sequenceId]",
+    "params": {
+     "sequenceId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 400,
+      "bytes": 136,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 400,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 400
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "takes an identifier-shaped parameter"
+   ]
+  },
+  {
+   "score": 15,
+   "path": "/2.0/sequence/[sequenceId]/photos",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/[sequenceId]/photos",
+    "path": "/2.0/sequence/[sequenceId]/photos",
+    "params": {
+     "sequenceId": "identifier"
+    },
+    "methods": {
+     "GET": {
+      "status": 400,
+      "bytes": 144,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 400,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 400
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "takes an identifier-shaped parameter"
+   ]
+  },
+  {
+   "score": 0,
+   "path": "/",
+   "row": {
+    "url": "https://api.kartaview.org",
+    "path": "/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0",
+   "row": {
+    "url": "https://api.kartaview.org/1.0",
+    "path": "/1.0",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0/sequence/",
+   "row": {
+    "url": "https://api.kartaview.org/1.0/sequence/",
+    "path": "/1.0/sequence/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 401,
+      "bytes": 82,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 401,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 401
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "refused, and the sibling real path is refused too, so the refusal is the front door rather than routing"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0/sequence/finished-uploading/",
+   "row": {
+    "url": "https://api.kartaview.org/1.0/sequence/finished-uploading/",
+    "path": "/1.0/sequence/finished-uploading/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0/user/details-lite/",
+   "row": {
+    "url": "https://api.kartaview.org/1.0/user/details-lite/",
+    "path": "/1.0/user/details-lite/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0/user/gamification/",
+   "row": {
+    "url": "https://api.kartaview.org/1.0/user/gamification/",
+    "path": "/1.0/user/gamification/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0/user/rank/",
+   "row": {
+    "url": "https://api.kartaview.org/1.0/user/rank/",
+    "path": "/1.0/user/rank/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/1.0/video/",
+   "row": {
+    "url": "https://api.kartaview.org/1.0/video/",
+    "path": "/1.0/video/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 401,
+      "bytes": 82,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 401,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 401
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "refused, and the sibling real path is refused too, so the refusal is the front door rather than routing"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/2.0",
+   "row": {
+    "url": "https://api.kartaview.org/2.0",
+    "path": "/2.0",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/2.0/photo/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/photo/?lat=40.7580&lng=-73.9855&radius=1000&dateFrom=2023-06-01",
+    "path": "/2.0/photo/",
+    "params": {
+     "lat": "coordinate",
+     "lng": "coordinate",
+     "radius": "coordinate",
+     "dateFrom": "other"
+    },
+    "methods": {
+     "GET": {
+      "status": 400,
+      "bytes": 130,
+      "content_type": "application/json",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 400,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 400
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "code": {
+       "kind": "number"
+      },
+      "reason": {
+       "kind": "string"
+      },
+      "message": {
+       "kind": "string"
+      },
+      "metadata": {
+       "kind": "object",
+       "fields": {}
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "the path's own answer"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/2.0/sequence/tiles/",
+   "row": {
+    "url": "https://api.kartaview.org/2.0/sequence/tiles/",
+    "path": "/2.0/sequence/tiles/",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/auth/&",
+   "row": {
+    "url": "https://api.kartaview.org/auth/&#123;platform-name&#125;/client_auth",
+    "path": "/auth/&",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/auth/google/client_auth",
+   "row": {
+    "url": "https://api.kartaview.org/auth/google/client_auth",
+    "path": "/auth/google/client_auth",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/my-list",
+   "row": {
+    "url": "https://api.kartaview.org/my-list",
+    "path": "/my-list",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 404,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": null,
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 404,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "indistinguishable from the control path (404), so the status is the host's, not the path's"
+   },
+   "why": []
+  }
+ ],
+ "generator": "scripts/surface_map.py",
+ "method": "read-only: GET, HEAD and OPTIONS per path, values never copied out of a body, a control path on the same host, a sibling real path, and the host stopped on the first rate-limit signal"
+}

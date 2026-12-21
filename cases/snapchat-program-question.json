@@ -73,6 +73,32 @@
   ],
   "effect_on_the_stop": "the stop is not mine to lift. The written answer removes one of the two things the stop was waiting for - whether the wildcard covers subdomains and whether HTTP requests are permitted - and leaves the other in place: no host-specific exclusion is confirmed either way, and the team explicitly declines to rule. The owner decides whether the program's general rules are enough to resume on a named host"
  },
+ "permission_after_the_answer": {
+  "decided_at": "2026-12-21T14:30 EET",
+  "decided_by": "the owner, through the main agent, after reading the program's answer",
+  "what_it_replaces": "the wide stop on *.sc-corp.net is lifted and replaced by this narrower permission, and by nothing wider",
+  "allowed": [
+   "passive enumeration only: certificate transparency logs, DNS resolution, publicly published pages, and response headers on a host's root"
+  ],
+  "not_allowed": [
+   "any active path probing on an sc-corp.net host",
+   "directory or file discovery",
+   "parameter testing",
+   "method probing",
+   "fuzzing",
+   "authentication attempts",
+   "a request to a guessed path: a 404 on a guessed path is already an active request and is out of bounds here"
+  ],
+  "program_conditions_quoted": "accounts you own only, no automated tools that generate significant traffic or could impair the service, no social engineering",
+  "obligation_quoted": "if you come across personal data or Snap data, stop and notify Snap, and do not keep it",
+  "how_the_work_runs": [
+   "enumerate from passive sources only: certificate transparency first, because it names hosts without touching the domain, then resolve what it turns up, which is a DNS query and not a request to the host",
+   "for each host that resolves, one request to its root, recording the status, the server header, the redirect target and the title, and nothing else",
+   "classify each host from that single response: a public application, a login page, a parked or default page, an internal-looking service that answers publicly, or nothing",
+   "stop and report if anything looks like it holds personal data, if a host looks like internal corporate infrastructure that should not be public, or if any host shows rate limiting"
+  ],
+  "why_the_boundary_is_recorded_here": "so the limit sits next to the work it governs, and a later cycle cannot read the old stop as the current rule or the new permission as the old one"
+ },
  "status_update_email": {
   "subject": "Status Update: Ticket 699834 - Scope clarification - *.sc-corp.net (asset type OTHER)",
   "from_address": "support@hackerone.com",
