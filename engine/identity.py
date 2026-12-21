@@ -32,6 +32,7 @@ import zipfile
 from typing import Any, Dict, Optional
 
 from engine import artefacts
+from engine import signing as signing_proof
 
 # The copy that may be read for identity. An artefact larger than this is not
 # refused at intake (the intake cap is separate); it simply cannot be identified
@@ -199,20 +200,38 @@ def read_manifest(data: bytes, budget: _Budget) -> Dict[str, Any]:
 
 
 def _certificate_fingerprint(blob: bytes) -> Dict[str, Any]:
-    """SHA-256 of the signing certificate, from a v1 PKCS#7 signature file."""
+    """The certificate in a v1 PKCS#7 signature file, as an observation only.
+
+    This digest is not a fingerprint binding may use. A file under `META-INF/`
+    can be copied from another APK and attached to this one, and reading a
+    certificate out of it does not prove that this archive was signed with that
+    certificate. The digest is kept because it is useful to a reader, and it is
+    named for what it is; the verified fingerprint comes from the analysis plane
+    (engine/signing.py), which verifies the signature over the whole file.
+    """
+    unverified = {
+        "scheme": "v1",
+        "certificate_sha256": None,
+        "verified": False,
+        "reason": "signing_not_verified",
+    }
     try:
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.serialization import pkcs7
     except ImportError:
-        return {"scheme": "v1", "certificate_sha256": None, "reason": "pkcs7_parser_unavailable"}
+        unverified["reason"] = "pkcs7_parser_unavailable"
+        return unverified
     try:
         certificates = pkcs7.load_der_pkcs7_certificates(blob)
     except Exception:  # noqa: BLE001 - any parser refusal is the same outcome
-        return {"scheme": "v1", "certificate_sha256": None, "reason": "signature_file_not_parsed"}
+        unverified["reason"] = "signature_file_not_parsed"
+        return unverified
     if not certificates:
-        return {"scheme": "v1", "certificate_sha256": None, "reason": "no_certificate_in_signature"}
+        unverified["reason"] = "no_certificate_in_signature"
+        return unverified
     first = certificates[0].public_bytes(serialization.Encoding.DER)
-    return {"scheme": "v1", "certificate_sha256": hashlib.sha256(first).hexdigest(), "reason": None}
+    unverified["extracted_certificate_sha256"] = hashlib.sha256(first).hexdigest()
+    return unverified
 
 
 def _signing(data: bytes, archive: zipfile.ZipFile, names, budget: _Budget) -> Dict[str, Any]:
@@ -230,12 +249,17 @@ def _signing(data: bytes, archive: zipfile.ZipFile, names, budget: _Budget) -> D
         return _certificate_fingerprint(blob)
     if SIG_BLOCK_MAGIC in data:
         # A v2 or v3 signature is not a file in the archive: the certificate is
-        # inside the signing block, which this build does not parse.
-        return {"scheme": "v2_or_later", "certificate_sha256": None, "reason": "signing_block_not_parsed"}
-    return {"scheme": "none", "certificate_sha256": None, "reason": "no_signature_found"}
+        # inside the signing block, and this build does not read it out of there.
+        # Reading it would not prove it signed this file, so the identity comes
+        # from the analysis plane's verifier or it is not established at all.
+        return {"scheme": "v2_or_later", "certificate_sha256": None, "verified": False,
+                "reason": "signing_not_verified"}
+    return {"scheme": "none", "certificate_sha256": None, "verified": False,
+            "reason": "no_signature_found"}
 
 
 def extract(record: Dict[str, Any], *, provider: Optional[artefacts.StorageProvider] = None,
+            proof: Optional[Dict[str, Any]] = None,
             max_bytes: int = MAX_IDENTITY_BYTES,
             max_seconds: float = MAX_IDENTITY_SECONDS) -> Dict[str, Any]:
     """Read the stored copy and return the identity, or say why it cannot.
@@ -301,6 +325,21 @@ def extract(record: Dict[str, Any], *, provider: Optional[artefacts.StorageProvi
     except ValueError as exc:
         base["reason"] = "manifest_not_parsed: %s" % exc
         return base
+    # The verified signing identity, when the analysis plane sent a proof for
+    # these exact bytes. A proof about a different file is refused inside
+    # verify_proof, and the refusal is carried as the reason rather than dropped.
+    if proof is not None:
+        established = signing_proof.verify_proof(proof, record)
+        if established.get("state") == "verified":
+            signing = signing_proof.identity_block(established)
+        else:
+            signing = {
+                "scheme": (signing or {}).get("scheme") or "v2_or_later",
+                "certificate_sha256": None,
+                "verified": False,
+                "reason": established.get("reason") or "signing_not_verified",
+                "proof_apk_sha256": established.get("proof_apk_sha256"),
+            }
     base.update(
         state="ok" if fields.get("package") else "cannot_determine",
         reason=None if fields.get("package") else "manifest_has_no_package",

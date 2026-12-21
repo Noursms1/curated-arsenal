@@ -44,6 +44,7 @@ REASONS = {
     "identity_cannot_determine": "identity extraction could not read the artefact",
     "certificate_not_extracted": "the reference names a certificate and the artefact's could not be read",
     "reference_incomplete": "the reference names neither a package nor a certificate",
+    "multiple_signers": "the artefact carries more than one signer, so one matching signer is not the artefact's identity",
 }
 
 
@@ -134,8 +135,18 @@ def bind(record: Dict[str, Any], identity: Optional[Dict[str, Any]],
     if wanted_package and identity.get("package") != wanted_package:
         return _verdict(REFUSED, "package_mismatch", allowed=False, basis="none",
                         record=record, identity=identity, reference=reference)
+    signing = identity.get("signing") or {}
+    if len(signing.get("signers") or []) > 1:
+        # More than one signer means the file is attested by more than one
+        # certificate. One of them matching the reference does not make the
+        # artefact the reference's application, so the match is not used.
+        return _verdict(REFUSED, "multiple_signers", allowed=False, basis="none",
+                        record=record, identity=identity, reference=reference)
     if wanted_cert:
-        got_cert = ((identity.get("signing") or {}).get("certificate_sha256") or "").lower() or None
+        # Only a verified fingerprint can satisfy the reference. An extracted
+        # one is an observation about a file inside the archive, not proof that
+        # this archive was signed with it.
+        got_cert = (signing.get("certificate_sha256") or "").lower() or None
         if got_cert is None:
             return _verdict(
                 CANNOT_DETERMINE, "certificate_not_extracted",

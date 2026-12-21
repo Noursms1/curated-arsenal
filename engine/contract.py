@@ -76,6 +76,15 @@ ERROR_CODES = (
     "fetch_secret_missing",
     "fetch_denied",
     "fetch_expired",
+    # The signing identity comes from a verifier, so its refusals are their own
+    # codes: a proof about another build is not the same as a file that does not
+    # verify, and neither is a store that could not be read.
+    "proof_malformed",
+    "proof_schema_unsupported",
+    "proof_apk_hash_mismatch",
+    "signing_not_verified",
+    "verifier_unavailable",
+    "verifier_timed_out",
 )
 
 # Fields that carry a severity enum. Anything in here is rewritten to one of
