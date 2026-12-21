@@ -61,8 +61,12 @@ Two further principles are added by this record:
 At the time of writing, the following are gaps, not foundations. Each is a
 prerequisite below, in the order given there.
 
-- There is no artefact intake. No upload route and no file input exist, so
-  receiving an APK or a file is not currently possible.
+- There was no artefact intake when this record was written. No upload route
+  and no file input existed, so receiving an APK or a file was not possible.
+  This is the one gap in this list that has since closed: intake, quarantined
+  storage, identity extraction and binding are on `main`. The prerequisite
+  below stays, because it covers what those steps do not: the verified signing
+  identity that this record now places in analysis.
 - The durable run record does not prove what ran. It carries no `argv`, and
   duration is recorded as zero. The `argv` is what shows whether a run stayed
   inside scope.
