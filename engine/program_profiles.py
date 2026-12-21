@@ -744,10 +744,15 @@ def required_headers(profile: Optional[Dict[str, Any]],
     for is testing the program asked not to receive.
     """
     if not profile:
-        return {"headers": {}, "problems": []}
+        # Not a clean-looking empty: a caller that checks "problems" must see that
+        # there was nothing to read, or a run wired to a program with no profile
+        # looks guarded and carries no identification at all.
+        return {"headers": {}, "problems": [
+            "no profile to read the required headers from: the run would carry no identification header"]}
     block = profile.get("required_headers")
     if not isinstance(block, dict):
-        return {"headers": {}, "problems": []}
+        return {"headers": {}, "problems": [
+            "the profile carries no required_headers block: the run would carry no identification header"]}
     headers: Dict[str, str] = {}
     problems = [str(item) for item in block.get("problems") or [] if str(item or "").strip()]
     for name, value in (block.get("headers") or {}).items():

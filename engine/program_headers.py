@@ -232,7 +232,11 @@ def install_for_program(program: str, handle: Optional[str] = None) -> bool:
 
     profile = program_profiles.get_profile(program)
     if not profile:
-        return False
+        # A named program with no profile is a stop, not a silent no-op: the caller
+        # asked for the program's identification and would otherwise send none.
+        raise ValueError(
+            "no profile for program %r: the run would carry no identification header, so it is refused "
+            "rather than sent unidentified" % program)
     block = program_profiles.required_headers(profile, handle=handle)
     if block["problems"]:
         raise ValueError("; ".join(block["problems"]))
