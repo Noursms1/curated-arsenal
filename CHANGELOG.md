@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The hunt state: before and after every hunt, and the policy it buys
+`PENDING` - `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `cases/*-mirrors.json`. Every hunt now ends with a four-dimension before/after - secrets, impact, mirrors, reverse engineering - and one decision line: what the delta means for the next cycle, written as policy. First run over snapchat, epicgames and airbnb: 81 in-scope URL assets read, 18 probed, and the honest result is **zero divergences inside a family**, because the six assets probed per program turned out to be different applications rather than mirrors of one. The policy that follows: compare inside families only, airbnb's `www`/`next`/`m` next, and drop the other two from the mirror half until their families are named from the asset list.
+
+
 ### The method gets a differential engine: same request, every in-scope mirror
 `PENDING` - `docs/METHOD.md`. The missing-guard method now runs behind a mirror differential: enumerate the surfaces that should behave identically (staging only where the scope names it, api/v1 against api/v2, www against app, sibling subdomains, tenants), send the same request to each, and record status, headers, body size and body hash. A divergence is a lead; Blackbox says which side has the guard and what the difference reaches; a real object confirms it. The hard rule sits at the top of the document, not in a footnote: every mirror must be named in the program's own scope, taken from the asset list and never from DNS discovery, because an out-of-scope mirror can get the account banned. Mirror count and divergence count are reported per cycle beside the lead count.
 

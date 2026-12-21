@@ -1,0 +1,53 @@
+{
+ "handle": "snapchat",
+ "in_scope_urls": 30,
+ "tested": 6,
+ "rows": [
+  {
+   "url": "https://www.bitmoji.com/",
+   "status": 200,
+   "bytes": 6940,
+   "sha256": "4eb7c6364a202b5d",
+   "server": "AmazonS3",
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://www.bitstrips.com/",
+   "status": 200,
+   "bytes": 6940,
+   "sha256": "4eb7c6364a202b5d",
+   "server": "AmazonS3",
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://scan.snapchat.com",
+   "error": "HTTPError: HTTP Error 308: Resume Incomplete"
+  },
+  {
+   "url": "https://kit.snapchat.com/",
+   "status": 200,
+   "bytes": 27539,
+   "sha256": "7b137f27182464b6",
+   "server": "Google Frontend",
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://snappublisher.snapchat.com/",
+   "status": 200,
+   "bytes": 5767,
+   "sha256": "56f24e19f44f64f3",
+   "server": "Google Frontend",
+   "content_type": "text/html"
+  },
+  {
+   "url": "https://geofilters.snapchat.com/",
+   "status": 200,
+   "bytes": 396716,
+   "sha256": "bfc02a9fda99d9b1",
+   "server": "sfdcedge",
+   "content_type": "text/html;charset=UTF-8"
+  }
+ ],
+ "distinct_bodies": 4,
+ "divergent": true
+}

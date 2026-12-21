@@ -1,0 +1,45 @@
+{
+ "handle": "epicgames",
+ "in_scope_urls": 41,
+ "tested": 6,
+ "rows": [
+  {
+   "url": "https://metahuman.unrealengine.com/",
+   "status": 200,
+   "bytes": 1677,
+   "sha256": "26be4a472a426f2f",
+   "server": null,
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://twinmotion.unrealengine.com/",
+   "status": 200,
+   "bytes": 3151,
+   "sha256": "5efe8832b9dc3ed2",
+   "server": null,
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://help.sketchfab.com/",
+   "status": 200,
+   "bytes": 115247,
+   "sha256": "85aa659886294da3",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://forum.sketchfab.com",
+   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1009)>"
+  },
+  {
+   "url": "https://fortnite.com",
+   "error": "HTTPError: HTTP Error 403: Forbidden"
+  },
+  {
+   "url": "https://hmxservices.com",
+   "error": "HTTPError: HTTP Error 522: <none>"
+  }
+ ],
+ "distinct_bodies": 3,
+ "divergent": true
+}

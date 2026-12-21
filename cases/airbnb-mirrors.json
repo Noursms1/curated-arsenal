@@ -1,0 +1,45 @@
+{
+ "handle": "airbnb",
+ "in_scope_urls": 10,
+ "tested": 6,
+ "rows": [
+  {
+   "url": "https://www.airbnb.com/",
+   "status": 200,
+   "bytes": 679064,
+   "sha256": "bd4f17ec5dc7cbe1",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8"
+  },
+  {
+   "url": "https://next.airbnb.com/",
+   "status": 200,
+   "bytes": 690610,
+   "sha256": "c069533218bb501c",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8"
+  },
+  {
+   "url": "https://api.airbnb.com",
+   "error": "HTTPError: HTTP Error 404: Not Found"
+  },
+  {
+   "url": "https://support-api.airbnb.com",
+   "error": "URLError: <urlopen error [Errno -2] Name or service not known>"
+  },
+  {
+   "url": "https://assets.airbnb.com",
+   "error": "HTTPError: HTTP Error 403: Forbidden"
+  },
+  {
+   "url": "https://m.airbnb.com/",
+   "status": 200,
+   "bytes": 691164,
+   "sha256": "7fb4b3e53d4e8d97",
+   "server": "envoy",
+   "content_type": "text/html;charset=utf-8"
+  }
+ ],
+ "distinct_bodies": 3,
+ "divergent": true
+}

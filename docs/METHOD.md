@@ -62,7 +62,7 @@ is measurable rather than a feeling.
 
 | cycle | target | mirrors (all in scope) | divergences | hypotheses formed | requests sent | leads | outcome |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | - | - | - | - | - | - | not yet run |
+| 1 | snapchat, epicgames, airbnb | 81 in-scope URL assets read, 18 probed | 0 inside a family | 0 | 18 | 0 | no lead; see `docs/HUNT-STATE.md` |
 
 The mirror count and the divergence count are reported every cycle next to the lead count, so the
 three-cycle verdict rests on numbers and not on a recollection of how it felt.
