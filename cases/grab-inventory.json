@@ -192,7 +192,6 @@
  "note": "This plan was written before the first root request. The count that follows is produced by inventory_scan.py at the rate above.",
  "classification_first_window": {
   "how": "data/scripts/inventory_scan.py, one root request per host, 12/min requested",
-  "measured_throughput_per_minute": 10.8,
   "classified": 11,
   "requests_sent": 2,
   "counts": {
@@ -202,6 +201,7 @@
    "refuses": 3
   },
   "note": "measured pace is slower than the plan's 12/min because request latency adds to the interval; the real figure is recorded here rather than the requested one",
-  "remaining": 506
+  "remaining": 506,
+  "timing": "not measured per row. Two passes of about 100 seconds each classified the hosts above; that is the only timing recorded, so no per-minute figure is claimed here"
  }
 }
