@@ -2,7 +2,11 @@
  "generator": "scripts/inventory_scan.py",
  "hosts_in_list": 517,
  "classified": 296,
- "requests_sent": 262,
+ "requests_sent": {
+  "value": 262,
+  "is_evidence": false,
+  "why": "a cumulative counter incremented beside the rows by resumed runs, then left behind when the rows were re-written by the re-labelling path. It cannot be reconciled with the rows and it is not quoted as a count. The counts below are derived from the rows themselves"
+ },
  "per_minute": 12.0,
  "implied_window_minutes": 43.1,
  "stopped": false,
@@ -4844,9 +4848,23 @@
   "unclassified": "a row the three categories above do not explain; if this is not zero the record is incomplete"
  },
  "correction": {
-  "recorded_at": "2026-12-21T20:20 EET",
-  "what_was_wrong": "the per-bucket breakdown I reported earlier (92 handshake, 139 answered, 39 sent-and-unanswered, 23 with no recorded reason, 3 other) does not come from these rows and does not sum to 296 with the right members. The owner found the arithmetic gap; the gap is in the breakdown, not in the rows",
-  "recomputed_from": "cases/grab-inventory-rows.json, by the failure text on each row",
-  "the_rule": "the evidence wins and the verdict gets a correction row, never a quiet edit: this is that row, and the earlier breakdown stands in the record as wrong"
+  "moved_to": "cases/grab-inventory.json field correction",
+  "why": "one correction row, in one place; a second copy here would drift from it"
+ },
+ "derived": {
+  "how": "counted from the rows in this file, never from a counter",
+  "rows": 296,
+  "http_responses": 139,
+  "documented_second_attempts": 1,
+  "attempts_floor": 140,
+  "request_lines": "unknown",
+  "why_unknown": "6 rows record a request that went out and was not answered, and 43 record a failure that could be either side of the request line. Neither set proves a request line was sent, so the number of request lines is not known from this file",
+  "buckets": {
+   "answered": 139,
+   "pre_http": 108,
+   "sent_no_response": 6,
+   "unknown": 43
+  },
+  "sums_to": 296
  }
 }

@@ -37,6 +37,12 @@ bypasses the runner bypasses those headers with it, so the identification rule i
 read before the first request and the header is proven on the wire, not assumed from
 the code.
 
+The header travels only inside the scope. A redirect is a request to whatever host the
+Location names, so a tool that follows one carries the header outside the program's
+estate and reaches a host the program never offered. Discovery sources - certificate
+transparency, DNS - are a named allowlist and are contacted with no program header at
+all; anything not on the list is not contacted for discovery.
+
 ## 3. Rate
 
 The **estate-wide** rate is computed before the first request and written into the

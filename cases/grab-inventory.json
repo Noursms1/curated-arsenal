@@ -199,7 +199,6 @@
  "classification_progress": {
   "classified": 296,
   "of_resolving": 517,
-  "requests_sent": 262,
   "counts": {
    "login page": 1,
    "no answer": 157,
@@ -210,7 +209,11 @@
   },
   "remaining": 221,
   "note": "'no answer' carries its transport reason per row. It is not 'nothing there'",
-  "stopped": "no further HTTP request to a grab host; DNS classification is complete for all 916 names, 517 of which resolve"
+  "stopped": "no further HTTP request to a grab host; DNS classification is complete for all 916 names, 517 of which resolve",
+  "http_responses": 139,
+  "attempts_floor": 140,
+  "request_lines": "unknown, see request_accounting",
+  "how_counted": "from the rows, not from a counter"
  },
  "next_stage": "nuclei through engine.runner and the policy gate, against the hosts that answer, with a pinned template version and the safe subset named in the record",
  "compliance": {
@@ -218,14 +221,14 @@
   "the_rule": "grab requires X-Bug-Bounty: HackerOne-<username> in all traffic, in every request",
   "what_we_sent": "User-Agent only. No X-Bug-Bounty header, and no HackerOne header either: the inventory ran as a script rather than through engine.runner, so even the runner's optional header was absent",
   "evidence": "the header set is one line in data/scripts/passive_enum.py: headers={\"User-Agent\": USER_AGENT}. The runner was not involved in any inventory request",
-  "requests_sent": 262,
   "hosts_classified": 296,
   "hosts_classified_after_19_22": 13,
   "nuclei": "not run. No nuclei request has been made against any grab host",
   "what_this_means": "every request this inventory made to a grab host was missing the identification the program requires. That is a policy problem with our traffic, not a finding about the target, and it is recorded here rather than argued",
   "rate": "the 12 per minute was our choice. grab's policy states no rate, so the figure is ours and is not to be presented as theirs",
   "reporting": "reports made of tool output are rejected, including anything produced or assisted by an AI agent. Nothing this inventory produces is a report until the owner has analysed it and written it",
-  "stopped": "no further request to any grab host until the owner says so"
+  "stopped": "no further request to any grab host until the owner says so",
+  "what_the_file_proves": "139 rows carry an HTTP response and 1 row documents a second attempt, so 140 is the floor on attempts. The number of request lines is unknown and is not stated"
  },
  "owner_ruling": {
   "recorded_at": "2026-12-21T20:22 EET",
@@ -260,20 +263,21 @@
   "why_they_are_not_marked_pre_http": "a plain urlopen timeout, an EOF while reading and a reset by peer can each happen before or after the request line, and the row does not say which. Marking them pre-HTTP would be the assumption the ruling forbids"
  },
  "request_accounting": {
-  "the_two_numbers": "requests_sent 262 in the file; 296 rows, one per host",
-  "the_arithmetic_that_does_not_work": "every row with an address cost at least one request, and one row carries the note that https failed at the certificate and the root was asked again over http, so the floor is 297. 262 cannot be the count of requests these rows cost",
-  "what_the_record_can_prove": "139 rows carry an HTTP status, so at least 139 requests were answered. One row records a second request over http. No row carries a timestamp, so nothing in the file can date a request or count requests per host",
-  "why_it_happened": "requests_sent is cumulative across resumed runs, written by the same generator that appends rows, and the rows were later rewritten by the re-labelling path. A counter and a row list written by different paths cannot be reconciled after the fact, and the file does not pretend they can",
+  "the_naming_fix": "what this file proves is 139 HTTP responses and 1 documented second attempt, which is a floor on attempts, not a count of HTTP requests. The number of request lines is unknown: 6 rows record a request that went out unanswered and 43 record a failure that could be either side of the request line, and neither set proves one was sent",
+  "attempts_floor": 140,
+  "request_lines": "unknown",
+  "the_counter": "the file used to carry requests_sent as a number. It is now marked is_evidence: false in cases/grab-inventory-rows.json, because a counter kept beside a list cannot be reconciled with it after the list is rewritten, and it is not quoted as a count anywhere",
+  "why_the_counter_disagreed": "it is cumulative across resumed runs and was written by the generator that appends rows, while the rows were later rewritten by the re-labelling path. Two writers, one file",
   "what_the_redo_must_carry": [
    "one record per request: timestamp with the offset, host, URL, method, the header names and values actually sent, the status or the transport error, and the elapsed time",
-   "a request count per host, written from those records rather than incremented beside them",
+   "a request count per host derived from those records rather than incremented beside them",
    "the redirect chain as separate records, so a redirect is a request with its own row",
-   "the retry structure: a retry is a record with the reason it happened, so the count against the host count becomes arithmetic"
+   "the retry structure: a retry is a record with the reason it happened"
   ]
  },
  "rate": {
   "ceiling": "12 requests a minute is the pacing the run was given, which makes it a ceiling and not a rate",
-  "measured": "262 requests recorded over about 35 minutes of wall clock is about 7.5 a minute, slower than the ceiling, and the record cannot separate the pacing from the time spent waiting on timeouts",
+  "measured": "the record cannot state a measured rate: there are no per-request timestamps, and the counter that used to be quoted here is not evidence. What is known is the pacing the run was given, twelve a minute, which is a ceiling, and the wall clock the runs occupied. The redo's records are what will make a rate measurable",
   "why_slower": "the generator sleeps one interval (five seconds) between hosts and waits up to fifteen seconds on a host that never answers. Of the 296 rows, the ones whose failure text is a timeout account for most of the wall clock",
   "the_redo_estimate": {
    "basis": "201 hosts was the owner's figure from my wrong breakdown; the redo set computed from the rows is answered + sent_no_response + unknown = 188 hosts",
@@ -297,5 +301,55 @@
   "not_in_the_redo": 108,
   "why": "no HTTP request was sent in those rows, so there was nothing for the header to travel on",
   "each_new_record_carries": "the fields under request_accounting.what_the_redo_must_carry, and the header it actually sent"
+ },
+ "orders": {
+  "recorded_at": "2026-12-21T20:05 EET",
+  "points": [
+   "297 is a floor on attempts, not a count of HTTP requests: write it that way",
+   "the cumulative counter stops being a source of truth: the count is derived from the rows, or a reconciliation test fails when the two disagree",
+   "sweep the repository: anywhere that still carries 92, 201 or 262 as a current number gets updated, and the old numbers stay only in the correction row",
+   "unchanged: 108 get marked, 188 get redone, the 43 stay unknown and are redone rather than marked in either direction",
+   "the header goes only to hosts inside the program's scope: neither carried to a host outside scope nor reaching one, with a named allowlist for source services such as certificate transparency logs"
+  ],
+  "the_redo_gate": {
+   "his": true,
+   "conditions": [
+    "CI is green on the head, not merely running",
+    "the header work, the Grab profile, the ineligible-class filter and the guard are all done",
+    "a full local run with the Grab profile against a local target proves the header arrives in Python, in nuclei, and in the inventory script itself"
+   ],
+   "what_it_means_for_this_side": "the inventory script has to be startable under the runner and has to report the headers it actually sent, or the gate cannot be met"
+  }
+ },
+ "inventory_script_defects": {
+  "recorded_at": "2026-12-21T20:06 EET",
+  "found_by": "reading scripts/inventory_scan.py against the rule that the header goes only to hosts inside scope",
+  "defects": [
+   {
+    "defect": "the root request follows redirects",
+    "evidence": "passive_enum.root_request uses urllib's default opener, which follows a 3xx to whatever host the Location names",
+    "why_it_matters": "once the header exists, a redirect to a host outside the program's scope would carry the header to that host and reach it, which is exactly what the rule forbids",
+    "fix": "a no-redirect opener that records the Location as data and sends nothing further to it"
+   },
+   {
+    "defect": "there is no allowlist for the source services",
+    "evidence": "the names come from certificate transparency and the resolution from DNS, and neither is named as an allowed source anywhere in the script",
+    "why_it_matters": "a rule that says which hosts may be contacted needs a list of the ones that may be, or the next reader has to infer it",
+    "fix": "a named list of source services in the script, asserted by a test, and no other host contacted for discovery"
+   },
+   {
+    "defect": "no record of the headers actually sent",
+    "evidence": "rows carry host, addresses, status, classification and why; the request headers are set in one constant and never recorded per request",
+    "why_it_matters": "the gate requires a local run that proves the header arrived, and a row that does not say what it sent cannot prove it",
+    "fix": "one record per request carrying the header names and values as sent, written before the row"
+   },
+   {
+    "defect": "it cannot be started under the runner",
+    "evidence": "the script takes --hosts and opens its own requests through passive_enum rather than through engine.runner, which is how the unidentified traffic happened",
+    "why_it_matters": "the structural fix the owner named: scope, headers, rate and record come from the shared layer or the script does not run",
+    "fix": "run under the guard the other agent is landing, and take the scope, the header and the rate from it"
+   }
+  ],
+  "state": "recorded, not fixed: the fixes belong with the guard that lands, and nothing here is changed while the stop stands"
  }
 }
