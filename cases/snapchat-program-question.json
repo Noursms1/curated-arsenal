@@ -1,0 +1,30 @@
+{
+ "status": "WAITING_FOR_OWNER_APPROVAL",
+ "note": "Two questions to the snapchat program team. Nothing is sent until the owner approves the exact wording. This file links the message, the reply, and the Blackbox evidence that justifies the question.",
+ "questions": [
+  "Is the *.sc-corp.net wildcard, listed with asset_type OTHER, a cover for URL-based probes of hosts under it?",
+  "How does a researcher obtain a test account for authenticated testing?"
+ ],
+ "blackbox_evidence": {
+  "file": "cases/snapchat-blackbox-question.json",
+  "answer": "no in-scope source serves snappublisher.snapchat.com/api/v1/; the program's only source-shaped assets are Lens Studio (a downloadable executable) and a Lens Studio API docs URL, neither of which is a repository",
+  "why_it_matters": "with no source to read, the missing-guard question cannot be answered from code, which is what makes asking the program justified rather than a guess"
+ },
+ "lead_under_question": {
+  "host": "snappublisher.snapchat.com",
+  "path": "/api/v1/",
+  "evidence": "cases/snapchat-mirrors.json",
+  "state": "open: 500 for GET, HEAD and OPTIONS on /api/v1/ and /api/v1/probe; 404 on /api/v1 without the slash; authenticated arm blocked on a test account"
+ },
+ "official_channel": {
+  "channel": "HackerOne Support Portal ticket",
+  "url": "https://support.hackerone.com",
+  "steps": "Sign up or sign in, Submit a ticket, under Get in Touch select Contact HackerOne, choose user type, describe the question, attach evidence, Submit",
+  "documented_at": "https://docs.hackerone.com/en/articles/8510318-using-the-support-portal",
+  "read_at": "2026-12-21T09:10 EET",
+  "why_this_one": "the snapchat policy names no contact address or channel anywhere in its 12,029 characters (cases/snapchat-policy.txt), and the HackerOne documentation reachable today documents the support portal as the route for a question; no per-program ask-a-question feature is documented in the pages fetched",
+  "alternative_rejected": "submitting a report to ask the question - it consumes a report against the program's signal, and a scope question is not a vulnerability report"
+ },
+ "message": {"draft": null, "sent_at": null, "hackerone_ticket_or_report_id": null},
+ "reply": {"received_at": null, "text": null, "outcome": null}
+}
