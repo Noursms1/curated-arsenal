@@ -82,5 +82,28 @@
   "cloud_browser_signed_in_to_hackerone": false,
   "cloud_browser_signed_in_to_support_portal": false,
   "missing": "a HackerOne platform login (username and password) for the account the tickets should be filed under"
+ },
+ "sign_in_attempts": {
+  "recorded": "hand-written evidence, not generated",
+  "portal": "https://support.hackerone.com/support/login",
+  "when": "2026-12-21T10:05 EET",
+  "browser": "cloud browser, config-b, lease L-4vg6stojssxdq6q6ewi23ec5bkkf67tu",
+  "attempts": [
+   {
+    "identifier": "nsmsos30@gmail.com",
+    "identifier_source": "owner, 10:04 EET",
+    "password": "vault entry 'HackerOne'",
+    "result": "refused: 'The email and password you entered does not match'"
+   },
+   {
+    "identifier": "nsmso",
+    "identifier_source": "owner, 10:04 EET",
+    "password": "not submitted",
+    "result": "form refused the value: 'Please enter valid email address'; the login field accepts only an email address"
+   }
+  ],
+  "stopped_because": "two attempts is the owner's limit; no reset, no sign-up, no third identifier",
+  "tickets_filed": 0,
+  "status": "READY_TO_SUBMIT_BLOCKED_ON_LOGIN"
  }
 }

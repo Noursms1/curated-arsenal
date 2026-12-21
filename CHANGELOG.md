@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The support portal refuses the account email, and the record names both attempts
+`PENDING` - `cases/snapchat-program-question.json`. The two approved program questions still cannot be filed. The owner supplied an email and a username, and both permitted attempts are recorded verbatim: the email with the vault password returned "The email and password you entered does not match", and the username was never submitted because the login field accepts only an email address and answered "Please enter valid email address". No reset, no sign-up, no third identifier. The case file carries the attempts, the exact text of both errors, the lease that made them, and the fact that no ticket was filed, so the next step does not depend on anyone's memory of this session.
+
+
 ### The secret detector learns the difference between a credential and a word that means one
 `PENDING` - `engine/secret_precision.py`, `tests/test_secret_precision.py`, `scripts/secret_precision_report.py`, `cases/discourse-secret-precision.json`, `docs/HUNT-STATE.md`. The scan over `discourse/discourse` reported a large number of hardcoded secrets and every one a human opened was a comment, a regex, a parameter or a Redis key whose name contained the word. The cause is a detector matching a token's name instead of reading the value, so the fix is precision: a provider prefix is accepted on sight, an assignment is accepted only when the right-hand side is a literal of credential length and entropy, and every other case is refused with its own reason. Measured against the reported entries and against every word-matching line in the flagged files, nothing is accepted, and a positive control requires real provider shapes to still pass so the zero cannot come from refusing everything. Recall stays unmeasured because the repository holds no live credential, and the case file says so.
 
