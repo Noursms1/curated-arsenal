@@ -7,6 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from engine.secret_precision import judge  # noqa: E402
+from engine.secrets import scan_text  # noqa: E402
 
 KNOWN_FALSE = [
     '# If we used "api_key", then our user provider would try to use the value for authentication',
@@ -85,3 +86,34 @@ def test_a_real_key_inside_a_discourse_line_is_still_accepted():
         'settings.stripe_key: "%s"' % _token("sk_live_", "51H8xQ2abcdefghijklmnop"),
     ):
         assert judge(line)["verdict"] == "accept", line
+
+
+# --- regressions from the positive-case measurement (scripts/secret_positive_cases.py) ---
+
+def test_a_random_value_that_starts_with_a_capital_is_not_a_constant():
+    """Before: the constant rule refused any value beginning with an uppercase letter."""
+    for line in ('token = "Zx8Yw7Vu6Ts5Rq4Po3Nm2Lk1Ji0Hg9Fe8Dc"',
+                 'PASSWORD = "Xk9#mQ2$vL7@pR4!nT8&wZ1"',
+                 'google = "AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q"'):
+        assert judge(line)["verdict"] == "accept", line
+
+
+def test_a_constant_name_is_still_refused():
+    """The other side of the same rule: a name is not a value, however long it is."""
+    for line in ('token = DEFAULT_ALLOWED_IPS_TOKEN',
+                 'secret = ApiKey',
+                 'password = SomeSetting'):
+        assert judge(line)["verdict"] == "refuse", line
+
+
+def test_a_pem_header_in_prose_is_not_a_key():
+    """Before: the provider-shape shortcut ran before the comment check, so prose scored a hit."""
+    assert judge('# never log a -----BEGIN RSA PRIVATE KEY-----')["verdict"] == "refuse"
+    assert judge('key = "-----BEGIN RSA PRIVATE KEY-----"')["verdict"] == "accept"
+
+
+def test_a_quoted_name_is_an_assignment_for_both_layers():
+    """Before: the discovery regex stopped at the closing quote, so a JSON credential was invisible."""
+    line = '"api_key": "Zx8Yw7Vu6Ts5Rq4Po3Nm2Lk1Ji0Hg9Fe8Dc"'
+    assert judge(line)["verdict"] == "accept", line
+    assert scan_text(line, path="<case>"), "the discovery layer did not find a quoted-name assignment"

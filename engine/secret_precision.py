@@ -34,7 +34,8 @@ MIN_LENGTH = 16
 MIN_ENTROPY = 3.0
 
 ASSIGNMENT = re.compile(
-    r"""(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:)\s*(?P<value>"[^"\n]*"|'[^'\n]*'|[^\s,;]+)""")
+    r"""["']?(?P<name>[A-Za-z_][A-Za-z0-9_]*)["']?\s*(?:=|:)\s*"""
+    r"""(?P<value>"[^"\n]*"|'[^'\n]*'|[^\s,;]+)""")
 REGEX_LITERAL = re.compile(r"(?<![\w/])/(?:\\.|[^/\n]){2,}/")
 PARAM = re.compile(r"\|[^|\n]*\b%s\b[^|\n]*\||def\s+\w+\s*\([^)\n]*\b%s\b")
 
@@ -56,6 +57,9 @@ def judge(line: str) -> Dict[str, Any]:
     """Accept or refuse one flagged line, with the reason either way."""
     shape = _provider_shape(line)
     if shape:
+        if shape == "private_key" and not ASSIGNMENT.search(line):
+            return {"verdict": "refuse",
+                    "reason": "the PEM header sits in prose, not in a value"}
         return {"verdict": "accept", "reason": "provider shape: %s" % shape}
 
     match = ASSIGNMENT.search(line)
@@ -94,10 +98,9 @@ def judge(line: str) -> Dict[str, Any]:
         return {"verdict": "refuse", "reason": "the value is an index, a symbol list or an expression"}
     if "." in value or "::" in value:
         return {"verdict": "refuse", "reason": "the value is a method call or a constant path"}
-    if value[:1].isupper():
-        return {"verdict": "refuse", "reason": "the value is a constant, not a literal"}
-    if value.replace("_", "").isalpha():
-        return {"verdict": "refuse", "reason": "the value is a bare word, not a credential"}
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value) and shannon_entropy(value) < 4.5:
+        return {"verdict": "refuse",
+                "reason": "the value is an identifier (a constant or a name), not a credential"}
     if re.fullmatch(r"[a-z0-9]+(?:[_-][a-z0-9]+)+", value):
         return {"verdict": "refuse", "reason": "the value is a snake_case identifier, not a key"}
     if value.startswith("/") and value.endswith("/"):

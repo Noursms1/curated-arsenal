@@ -43,7 +43,7 @@ SHAPES = (
 # it is a secret and the value is long enough to be one.
 ASSIGNMENT = re.compile(
     r"(?i)\b([A-Za-z0-9_]*(?:secret|token|password|passwd|api[_-]?key|apikey|access[_-]?key"
-    r"|private[_-]?key|client[_-]?secret)[A-Za-z0-9_]*)\s*[:=]\s*[\"']?([^\s\"',;]{12,})[\"']?")
+    r"|private[_-]?key|client[_-]?secret)[A-Za-z0-9_]*)[\"']?\s*[:=]\s*[\"']?([^\s\"',;]{12,})[\"']?")
 
 ENTROPY_THRESHOLD = 3.5
 MIN_ASSIGNMENT_ENTROPY = 3.0
