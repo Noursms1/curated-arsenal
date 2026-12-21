@@ -16,15 +16,26 @@
      "surface": "manufactured",
      "target": "https://developer.playcanvas.com//?q=arsenal",
      "tool": "sql_injection_error_based_time_based_boo"
+    },
+    {
+     "angle": "send a quote in a parameter and compare against a noise baseline",
+     "at": "2026-12-21T03:29:39Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 11,
+     "surface": "manufactured",
+     "target": "https://developer.playcanvas.com//?q=arsenal",
+     "tool": "sql_injection_error_based_time_based_boo"
     }
    ],
    "name": "injection",
    "superseded": [],
    "surface": "manufactured",
-   "unknown": [
-    "nothing has been tried yet"
-   ],
-   "verdict": "cannot_determine"
+   "unknown": [],
+   "verdict": "clean"
   }
  },
  "target": "https://developer.playcanvas.com//?q=arsenal",

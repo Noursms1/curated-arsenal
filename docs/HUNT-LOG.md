@@ -75,6 +75,8 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 03:06 21 Dec | spectacles.com, blog.playcanvas.com | reflected input | clean on both | snapchat is third in the ordering. Its policy forbids automated tools that generate significant traffic, so each question runs with its small payload set and nothing is batched |
 | 03:06 21 Dec | kit.snapchat.com, snappublisher.snapchat.com, developer.playcanvas.com, geofilters.snapchat.com | preflight only | answered, nothing asked yet | the next pass on snapchat |
 
+| 05:29 21 Dec | kit.snapchat.com, developer.playcanvas.com | injection re-asked with the fixed tool | **clean on both**, 2 attempts each | the superseded attempt is kept beside the new one, so the record shows the wrong verdict and the answer that replaced it |
+
 ## Other targets visited
 
 | when | target | outcome |
