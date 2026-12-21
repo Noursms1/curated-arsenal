@@ -619,7 +619,13 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
         "parsed": parsed,
         "timed_out": result.get("timed_out", False),
         "missing_dependency": result.get("missing_dependency"),
-        "duration_ms": result.get("duration_ms", 0),
+        # Measured, or null with the reason. A default of zero here is how every
+        # durable record came to say a run took no time.
+        "duration_ms": result.get("duration_ms"),
+        "duration_unknown_reason": result.get("duration_unknown_reason") or (
+            "not_measured" if result.get("duration_ms") is None else None),
+        "started_at": result.get("started_at"),
+        "finished_at": result.get("finished_at"),
     }
     # The container's rules are applied once, here, where every payload passes.
     # They run after the findings are built and after a proven callback has been
@@ -994,7 +1000,17 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
                     tools: List[Dict[str, Any]], status: str = "ok",
                     route_checks: Optional[Dict[str, Any]] = None,
                     context: Optional[List[Dict[str, Any]]] = None,
-                    skip_if_empty: bool = False) -> Optional[str]:
+                    skip_if_empty: bool = False,
+                    duration_ms: Optional[int] = None,
+                    duration_unknown_reason: Optional[str] = None,
+                    started_at: Optional[str] = None,
+                    finished_at: Optional[str] = None,
+                    exit_code: Optional[int] = None,
+                    termination: Optional[Dict[str, Any]] = None,
+                    environment: Optional[Dict[str, Any]] = None,
+                    artefact: Optional[Dict[str, Any]] = None,
+                    manifest_sha256: Optional[str] = None,
+                    job_id: Optional[str] = None) -> Optional[str]:
     """Keep this run so the target can be compared with it later.
 
     Returns the run's id when it was kept, so a caller can point at it later -
@@ -1016,6 +1032,12 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
             route_checks=route_checks, context=context,
+            duration_ms=duration_ms,
+            duration_unknown_reason=duration_unknown_reason,
+            started_at=started_at, finished_at=finished_at,
+            exit_code=exit_code, termination=termination,
+            environment=environment, artefact=artefact,
+            manifest_sha256=manifest_sha256, job_id=job_id,
         )
         return (entry or {}).get("run_id")
     except (history.HistoryError, ApiDenied):
@@ -1289,8 +1311,27 @@ def api_run_tool(tool_id: str):
         call, targets[0] if targets else None, "run_tool",
         payload.get("findings") or [],
         [{"id": tool.get("id"), "version": call.tool_version,
-          "status": payload.get("status")}],
+          "status": payload.get("status"),
+          # What the record needs and the stub did not carry: the arguments that
+          # decide whether the run stayed in scope, and the measured duration.
+          "argv": argv,
+          "duration_ms": payload.get("duration_ms"),
+          "duration_unknown_reason": payload.get("duration_unknown_reason"),
+          "exit_code": payload.get("exit_code"),
+          "timed_out": payload.get("timed_out"),
+          "started_at": payload.get("started_at"),
+          "finished_at": payload.get("finished_at")}],
         status=str(payload.get("status") or "ok"),
+        duration_ms=payload.get("duration_ms"),
+        duration_unknown_reason=payload.get("duration_unknown_reason"),
+        started_at=payload.get("started_at"),
+        finished_at=payload.get("finished_at"),
+        exit_code=payload.get("exit_code"),
+        termination=({"exit_code": payload.get("exit_code"), "reason": "timed_out"}
+                     if payload.get("timed_out")
+                     else {"exit_code": payload.get("exit_code"),
+                           "reason": None if payload.get("exit_code") is not None
+                           else "no_exit_code"}),
         skip_if_empty=True,
     )
     if aliased_from:
