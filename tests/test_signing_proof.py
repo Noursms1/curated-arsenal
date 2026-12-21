@@ -232,3 +232,27 @@ def test_identity_with_a_proof_for_another_build_is_not_bound(tmp_path):
 def _tmpdir():
     import tempfile
     return tempfile.mkdtemp()
+
+def test_the_verdict_names_the_verified_fingerprint_and_the_extracted_one_separately(tmp_path):
+    """A reader must be able to tell which certificate bound the run."""
+    data = apk_bytes(signing_block=True)
+    store, record = _stored(tmp_path, data)
+
+    extracted = identity.extract(record, provider=store, proof=_proof(data))
+    verdict = binding.bind(record, extracted, {"package": "com.example.app",
+                                               "signing_certificate_sha256": CERT_A})
+
+    assert verdict["identity"]["signing_certificate_sha256"] == CERT_A
+    assert verdict["identity"]["signing_certificate_verified"] is True
+    assert verdict["identity"]["signing_certificate_extracted_sha256"] is None
+
+    unverified = identity.extract(record, provider=store)
+    verdict = binding.bind(record, unverified, {"package": "com.example.app",
+                                                "signing_certificate_sha256": CERT_A})
+    assert verdict["verdict"] == "cannot_determine"
+    assert verdict["identity"]["signing_certificate_sha256"] is None
+    assert verdict["identity"]["signing_certificate_verified"] is False
+    # A v2 or v3 artefact carries no certificate we can even observe: there is
+    # nothing to read out of the archive, so both fields are empty and the
+    # verdict says cannot_determine rather than inventing a basis.
+    assert verdict["identity"]["signing_certificate_extracted_sha256"] is None
