@@ -226,5 +226,76 @@
   "rate": "the 12 per minute was our choice. grab's policy states no rate, so the figure is ours and is not to be presented as theirs",
   "reporting": "reports made of tool output are rejected, including anything produced or assisted by an AI agent. Nothing this inventory produces is a report until the owner has analysed it and written it",
   "stopped": "no further request to any grab host until the owner says so"
+ },
+ "owner_ruling": {
+  "recorded_at": "2026-12-21T20:22 EET",
+  "state": "grab stays stopped; nothing is redone until the header work lands on main and he says so",
+  "points": [
+   "the pre-HTTP rows stay as they are, marked as pre-HTTP observations, with a field saying the identification header is not applicable because there was no HTTP request to carry it - not 'no network traffic happened', but 'the header rule was not broken in them'",
+   "the rows that sent HTTP are redone, the unknowns included; the old rows stay exactly as they are and marked, and the redo writes a new record we rely on; it does not erase and does not repair the history",
+   "the DNS names stay if there genuinely was no direct contact with the host, which is to be confirmed rather than assumed",
+   "the inventory script goes under the same layer as everything else - scope, headers, rate and record - or it does not run; another agent is building that guard, so this side coordinates with what lands rather than building a second one"
+  ]
+ },
+ "correction": {
+  "recorded_at": "2026-12-21T20:22 EET",
+  "what_was_wrong": "the per-bucket breakdown I reported (92 pre-HTTP, 139 answered, 39 sent-and-unanswered, 23 with no recorded reason, 3 other) does not come from these rows. It summed to 293 against 296 classified, which is how the owner found it",
+  "recomputed": "cases/grab-inventory-rows.json, each row sorted by its own status and failure text",
+  "buckets": {
+   "answered": 139,
+   "pre_http": 108,
+   "sent_no_response": 6,
+   "unknown": 43
+  },
+  "sums_to": 296,
+  "why_the_old_split_was_wrong": "the failure text was bucketed by a summary I had written earlier rather than by the rows, and one bucket was carried forward after the rows were re-labelled. A summary of a file is not the file",
+  "the_rule": "the evidence wins and the verdict gets a correction row, never a quiet edit: this is that row"
+ },
+ "pre_http_marking": {
+  "field": "http_request and identification_header on each row of cases/grab-inventory-rows.json",
+  "rows": 108,
+  "what_it_says": "http_request: none sent; identification_header: not applicable, because no HTTP request was sent for the header to travel on",
+  "what_it_does_not_say": "that nothing happened on the network. A TCP connection was opened and a TLS handshake began or failed in each of these rows; what did not happen is an HTTP request",
+  "ambiguous_rows": 43,
+  "why_they_are_not_marked_pre_http": "a plain urlopen timeout, an EOF while reading and a reset by peer can each happen before or after the request line, and the row does not say which. Marking them pre-HTTP would be the assumption the ruling forbids"
+ },
+ "request_accounting": {
+  "the_two_numbers": "requests_sent 262 in the file; 296 rows, one per host",
+  "the_arithmetic_that_does_not_work": "every row with an address cost at least one request, and one row carries the note that https failed at the certificate and the root was asked again over http, so the floor is 297. 262 cannot be the count of requests these rows cost",
+  "what_the_record_can_prove": "139 rows carry an HTTP status, so at least 139 requests were answered. One row records a second request over http. No row carries a timestamp, so nothing in the file can date a request or count requests per host",
+  "why_it_happened": "requests_sent is cumulative across resumed runs, written by the same generator that appends rows, and the rows were later rewritten by the re-labelling path. A counter and a row list written by different paths cannot be reconciled after the fact, and the file does not pretend they can",
+  "what_the_redo_must_carry": [
+   "one record per request: timestamp with the offset, host, URL, method, the header names and values actually sent, the status or the transport error, and the elapsed time",
+   "a request count per host, written from those records rather than incremented beside them",
+   "the redirect chain as separate records, so a redirect is a request with its own row",
+   "the retry structure: a retry is a record with the reason it happened, so the count against the host count becomes arithmetic"
+  ]
+ },
+ "rate": {
+  "ceiling": "12 requests a minute is the pacing the run was given, which makes it a ceiling and not a rate",
+  "measured": "262 requests recorded over about 35 minutes of wall clock is about 7.5 a minute, slower than the ceiling, and the record cannot separate the pacing from the time spent waiting on timeouts",
+  "why_slower": "the generator sleeps one interval (five seconds) between hosts and waits up to fifteen seconds on a host that never answers. Of the 296 rows, the ones whose failure text is a timeout account for most of the wall clock",
+  "the_redo_estimate": {
+   "basis": "201 hosts was the owner's figure from my wrong breakdown; the redo set computed from the rows is answered + sent_no_response + unknown = 188 hosts",
+   "assumes": "a five second interval between hosts, a fifteen second timeout, and the same share of hosts that never answer as in this run",
+   "if_nothing_times_out": "about 17 minutes",
+   "if_the_timeout_share_repeats": "about 40 minutes",
+   "if_everything_times_out": "about 67 minutes",
+   "what_is_not_measured": "the per-request timestamps that would make any of these a measurement rather than an estimate from the pacing"
+  }
+ },
+ "dns_only_confirmed": {
+  "claim": "the names came from certificate transparency and were resolved with DNS, and no request was made to a host that did not resolve",
+  "code": "data/scripts/passive_enum.py, resolve(): socket.getaddrinfo(name, 443, proto=socket.IPPROTO_TCP) - a name lookup that opens no connection to the host",
+  "call_site": "scripts/inventory_scan.py sends its root request only after resolve() returns an address, so a name with no address cost a DNS query and nothing else",
+  "confirmed": "yes, from the code path and the rows: no row exists for a name without an address, and the 399 non-resolving names are kept in a separate count"
+ },
+ "redo_set": {
+  "state": "planned, not started; gated on the header work landing on main and on his word",
+  "hosts": 188,
+  "members": "the rows that answered, the rows whose request went out and the peer closed without answering, and the rows whose failure cannot be placed either side of the request line",
+  "not_in_the_redo": 108,
+  "why": "no HTTP request was sent in those rows, so there was nothing for the header to travel on",
+  "each_new_record_carries": "the fields under request_accounting.what_the_redo_must_carry, and the header it actually sent"
  }
 }

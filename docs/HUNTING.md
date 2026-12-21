@@ -49,6 +49,15 @@ requests in one day on one program's estate, and a temporary block on the user's
 account eight minutes after the last request. Per-host discipline was kept and the
 estate was not, and the estate is the unit the target measures.
 
+A ceiling is not a rate. A run given twelve a minute actually sent about seven and a
+half, because the interval is a floor on the gap between hosts and a host that never
+answers spends its timeout on top of it. So a redo estimate names three things or it
+is a wish: the interval, the timeout, and the share of hosts that never answer.
+
+A counter incremented beside a list cannot be reconciled with the list once anything
+rewrites it. The count of requests and the requests themselves have to be the same
+records, or the difference becomes a question nobody can answer later.
+
 ## 4. Trace states
 
 - Absence of evidence is not evidence of absence. A 401, 403 or 404 is a status,
@@ -93,3 +102,10 @@ him; the record carries them.
 - A tautological hash check, read as a pass.
 - A dead field, read as a measurement.
 - A classifier's own error, read as a finding.
+- A summary of a file, read as the file. A per-category breakdown that does not sum
+  to the rows it claims to describe is a finding about the summary.
+- A request count kept beside the rows instead of in them, so the two disagree and
+  neither can be repaired afterwards.
+- A transport failure placed on the wrong side of the request line: a handshake that
+  never completed carries no header and breaks no rule, and saying so is not the same
+  as saying nothing was sent.

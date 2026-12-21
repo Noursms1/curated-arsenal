@@ -26,7 +26,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "adminer.bbm.qms.grab.com",
@@ -39,7 +41,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "adminer.uat.qms.grab.com",
@@ -52,7 +56,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "ads-ui.grab.com",
@@ -68,7 +74,9 @@
    "title": "Grab Marketing Manager",
    "classification": "public application",
    "why": "the root answered 200 with a page",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "ai-home.grab.com",
@@ -84,7 +92,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "alphadog-ui.grab.com",
@@ -100,7 +110,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "aml-dashboard.ovo.id",
@@ -124,7 +136,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api-2.ap-southeast-1.internal.waypoint.myteksi.net",
@@ -139,7 +153,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.ap-southeast-1.internal.waypoint.myteksi.net",
@@ -154,7 +170,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.aws.sg.vault-pki.myteksi.net",
@@ -168,7 +186,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "api.aws.sg.vault-v2-oss.myteksi.net",
@@ -183,7 +203,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "api.aws.sg.vault-v2.myteksi.net",
@@ -198,7 +220,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "api.grabpay.com",
@@ -222,7 +246,9 @@
    "title": null,
    "classification": "redirect",
    "why": "the root redirects to https://grab.com/sg/grabpay",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.internal.waypoint.myteksi.net",
@@ -237,7 +263,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.jr.grab.com",
@@ -257,7 +285,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 502",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.ovo.id",
@@ -272,7 +302,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.waypoint.grab.com",
@@ -287,7 +319,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "api.waypoint.myteksi.net",
@@ -311,7 +345,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "asset.prd.ovofinansial.com",
@@ -335,7 +371,9 @@
    "title": null,
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "assets-mobile.grab.com",
@@ -351,7 +389,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "assets-staging.grab.com",
@@ -375,7 +415,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "assets.gifts.grab.com",
@@ -391,7 +433,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "assets.grab.com",
@@ -415,7 +459,9 @@
    "title": null,
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "aws-police-stg.internal-tools.myteksi.net",
@@ -429,7 +475,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "axis.qms.grab.com",
@@ -442,7 +490,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "axis2.qms.grab.com",
@@ -455,7 +505,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "b.cluster.aws.sg.vault-v2-oss.myteksi.net",
@@ -470,7 +522,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "b2b-waypoint-portal.grab.com",
@@ -486,7 +540,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "bangkok.qms.grab.com",
@@ -499,7 +555,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "bbm.kh.qms.grab.com",
@@ -512,7 +570,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "bbm.qms.grab.com",
@@ -525,7 +585,9 @@
    "title": null,
    "classification": "public application",
    "why": "the root answered 200 with a page",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "bluebird-hermes2.grabtaxi.com",
@@ -540,7 +602,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "cadvisor.bbm.qms.grab.com",
@@ -553,7 +617,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.echo1.qms.grab.com",
@@ -566,7 +632,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.echo2.qms.grab.com",
@@ -579,7 +647,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.gmc.qms.grab.com",
@@ -592,7 +662,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.kh.qms.grab.com",
@@ -605,7 +677,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cadvisor.kmt.qms.grab.com",
@@ -618,7 +692,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.kos.qms.grab.com",
@@ -631,7 +707,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.proxy-uat.qms.grab.com",
@@ -644,7 +722,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.seremban.qms.grab.com",
@@ -657,7 +737,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.southpark.qms.grab.com",
@@ -670,7 +752,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.stm.qms.grab.com",
@@ -684,7 +768,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
    "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cadvisor.uat.qms.grab.com",
@@ -698,7 +784,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
    "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cancellah-cdn.grab.com",
@@ -714,7 +802,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cark-prd-4.gts.myteksi.net",
@@ -728,7 +818,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "cark-prd-5.gts.myteksi.net",
@@ -742,7 +834,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "cark-prd-6.gts.myteksi.net",
@@ -756,7 +850,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "cark-prd-7.gts.myteksi.net",
@@ -770,7 +866,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "category-tile-images.grab.com",
@@ -786,7 +884,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cb.ovo.id",
@@ -810,7 +910,9 @@
    "title": "OVO",
    "classification": "public application",
    "why": "the root answered 200 with a page",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cerebro-portal.grab.com",
@@ -826,7 +928,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "checkmk.uat.qms.grab.com",
@@ -840,7 +944,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
    "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "chroma.grab.com",
@@ -856,7 +962,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "click.e.grab.com",
@@ -869,7 +977,9 @@
    "title": "403 - Forbidden: Access is denied.",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "click.id.mkt.grab.com",
@@ -883,7 +993,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "click.kh.mkt.grab.com",
@@ -897,7 +1009,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "click.mkt.grab.com",
@@ -910,7 +1024,9 @@
    "title": "403 - Forbidden: Access is denied.",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "click.mm.mkt.grab.com",
@@ -924,7 +1040,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "click.my.mkt.grab.com",
@@ -938,7 +1056,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "click.ph.mkt.grab.com",
@@ -952,7 +1072,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "click.sg.mkt.grab.com",
@@ -965,7 +1087,9 @@
    "title": "403 - Forbidden: Access is denied.",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "click.th.mkt.grab.com",
@@ -979,7 +1103,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "click.vn.mkt.grab.com",
@@ -992,7 +1118,9 @@
    "title": "403 - Forbidden: Access is denied.",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "client-onboarding.ovo.id",
@@ -1016,7 +1144,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.e.grab.com",
@@ -1029,7 +1159,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.id.mkt.grab.com",
@@ -1042,7 +1174,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.kh.mkt.grab.com",
@@ -1055,7 +1189,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.mkt.grab.com",
@@ -1068,7 +1204,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.mm.mkt.grab.com",
@@ -1081,7 +1219,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.my.mkt.grab.com",
@@ -1094,7 +1234,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.ph.mkt.grab.com",
@@ -1107,7 +1249,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.sg.mkt.grab.com",
@@ -1120,7 +1264,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.th.mkt.grab.com",
@@ -1133,7 +1279,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cloud.vn.mkt.grab.com",
@@ -1146,7 +1294,9 @@
    "title": null,
    "classification": "other",
    "why": "the root answered 404",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "code.uat.qms.grab.com",
@@ -1160,7 +1310,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
    "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "concedo.grab.com",
@@ -1176,7 +1328,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "concierge-web.grab.com",
@@ -1192,7 +1346,9 @@
    "title": "Grab Concierge",
    "classification": "public application",
    "why": "the root answered 200 with a page",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "conqueryoureveryday.grab.com",
@@ -1208,7 +1364,9 @@
    "title": "403 Forbidden",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "console-ui.grab.com",
@@ -1224,7 +1382,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "consul01.aws.ovo.id",
@@ -1239,7 +1399,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "consumer-ai-hub-ui.grab.com",
@@ -1255,7 +1417,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "conveyor.myteksi.net",
@@ -1270,7 +1434,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
    "error": "URLError: <urlopen error timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "couchdb.uat.qms.grab.com",
@@ -1284,7 +1450,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
    "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "couchdb2.uat.qms.grab.com",
@@ -1298,7 +1466,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
    "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "create-newdoc-markdowns-ui.grab.com",
@@ -1314,7 +1484,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "csa-portal.grab.com",
@@ -1330,7 +1502,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "csat.sinming.qms.grab.com",
@@ -1344,7 +1518,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
    "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "csat1.qms.grab.com",
@@ -1358,7 +1534,9 @@
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [Errno 111] Connection refused>",
    "error": "URLError: <urlopen error [Errno 111] Connection refused>",
-   "gate": null
+   "gate": null,
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "cx-cms.grab.com",
@@ -1374,7 +1552,9 @@
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
    "why": "the root answered 403 without credentials",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "cycle.grab.com",
@@ -1398,7 +1578,9 @@
    "title": "locker",
    "classification": "public application",
    "why": "the root answered 200 with a page",
-   "gate": null
+   "gate": null,
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "d-hermes2.grabtaxi.com",
@@ -1413,7 +1595,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "danang.csat.qms.grab.com",
@@ -1426,7 +1610,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "danang.qms.grab.com",
@@ -1439,7 +1625,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dashboard.qms.grab.com",
@@ -1452,7 +1640,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1009)>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "david-ui.grab.com",
@@ -1467,7 +1657,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "dax-feedback-img.grab.com",
@@ -1482,7 +1674,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "dbops-apis.myteksi.net",
@@ -1497,7 +1691,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "delv-webview-ui.grab.com",
@@ -1512,7 +1708,9 @@
    "location": null,
    "title": "delv-webview-ui",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "design.grab.com",
@@ -1525,9 +1723,11 @@
    "status": 200,
    "server": "AmazonS3",
    "location": null,
-   "title": "Grab Design \u00b7 Designing Southeast Asia&#39;s superapp",
+   "title": "Grab Design · Designing Southeast Asia&#39;s superapp",
    "classification": "login page",
-   "why": "the root reads as a sign-in page"
+   "why": "the root reads as a sign-in page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "dev.uat.qms.grab.com",
@@ -1540,7 +1740,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "developer-admin.grab.com",
@@ -1555,7 +1757,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "developer.grab.com",
@@ -1570,7 +1774,9 @@
    "location": null,
    "title": "Grab Developer",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "discovery-ds-public.grab.com",
@@ -1585,7 +1791,9 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "doc.grab.com",
@@ -1600,7 +1808,9 @@
    "location": null,
    "title": "Grab Rampart File Service",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "doorman.myteksi.net",
@@ -1615,7 +1825,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "dozzle.bbm.qms.grab.com",
@@ -1628,7 +1840,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.drive1.qms.grab.com",
@@ -1641,7 +1855,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.echo1.qms.grab.com",
@@ -1654,7 +1870,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.echo2.qms.grab.com",
@@ -1667,7 +1885,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.gdcappt.qms.grab.com",
@@ -1680,7 +1900,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "dozzle.gmc.qms.grab.com",
@@ -1693,7 +1915,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.kh.qms.grab.com",
@@ -1706,7 +1930,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "dozzle.kmt.qms.grab.com",
@@ -1719,7 +1945,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.kos.qms.grab.com",
@@ -1732,7 +1960,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.metabase.qms.grab.com",
@@ -1745,7 +1975,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.ph.qms.grab.com",
@@ -1758,7 +1990,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "dozzle.proxy-uat.qms.grab.com",
@@ -1771,7 +2005,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.rabbitmq.qms.grab.com",
@@ -1784,7 +2020,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.seremban.qms.grab.com",
@@ -1797,7 +2035,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.siemreap.qms.grab.com",
@@ -1810,7 +2050,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.southpark.qms.grab.com",
@@ -1823,7 +2065,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.stm.qms.grab.com",
@@ -1836,7 +2080,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.superset.qms.grab.com",
@@ -1849,7 +2095,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.tampinesdisplay.qms.grab.com",
@@ -1862,7 +2110,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dozzle.uat.qms.grab.com",
@@ -1875,7 +2125,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "dqp-ui.grab.com",
@@ -1890,7 +2142,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "drishti.grab.com",
@@ -1905,7 +2159,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "drive.kmt.qms.grab.com",
@@ -1918,7 +2174,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "drive.stm.qms.grab.com",
@@ -1931,7 +2189,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "drive.uat.qms.grab.com",
@@ -1944,7 +2204,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "drive1.qms.grab.com",
@@ -1957,7 +2219,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "ece-v2.myteksi.net",
@@ -1970,7 +2234,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "echo.bbm.kh.qms.grab.com",
@@ -1983,7 +2249,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.bbm.qms.grab.com",
@@ -1995,7 +2263,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.fairview.ph.qms.grab.com",
@@ -2008,7 +2278,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.gdcappt.qms.grab.com",
@@ -2021,7 +2293,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.gmc.qms.grab.com",
@@ -2034,7 +2308,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.greenfield.ph.qms.grab.com",
@@ -2046,7 +2322,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.kh.qms.grab.com",
@@ -2058,7 +2336,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.kmt.kh.qms.grab.com",
@@ -2071,7 +2351,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.kmt.qms.grab.com",
@@ -2083,7 +2365,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.kos.kh.qms.grab.com",
@@ -2095,7 +2379,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.marikina.ph.qms.grab.com",
@@ -2107,7 +2393,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.mex.qms.grab.com",
@@ -2120,7 +2408,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.ph.qms.grab.com",
@@ -2132,7 +2422,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.pnh.kh.qms.grab.com",
@@ -2144,7 +2436,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.prima.ph.qms.grab.com",
@@ -2156,7 +2450,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.rep.kh.qms.grab.com",
@@ -2168,7 +2464,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.southpark.ph.qms.grab.com",
@@ -2181,7 +2479,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.stm.kh.qms.grab.com",
@@ -2194,7 +2494,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo.stm.qms.grab.com",
@@ -2206,7 +2508,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "echo.uat.qms.grab.com",
@@ -2219,7 +2523,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo1.qms.grab.com",
@@ -2232,7 +2538,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "echo2.qms.grab.com",
@@ -2245,7 +2553,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "enterprise.grab.com",
@@ -2261,7 +2571,9 @@
    "location": "https://business.grab.com",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://business.grab.com"
+   "why": "the root redirects to https://business.grab.com",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "fairview.ph.qms.grab.com",
@@ -2274,7 +2586,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "fairview.qms.grab.com",
@@ -2287,7 +2601,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "fast-eddagw.grabpay.com",
@@ -2301,7 +2617,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "filebrowser.uat.qms.grab.com",
@@ -2314,7 +2632,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "finance.grab.com",
@@ -2337,7 +2657,9 @@
    "location": null,
    "title": "",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "financesftp.grab.com",
@@ -2350,7 +2672,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "fishermall.qms.grab.com",
@@ -2363,7 +2687,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "flagsweep-web.grab.com",
@@ -2378,7 +2704,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "flashviz.grab.com",
@@ -2393,7 +2721,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "food-merchant.grab.com",
@@ -2408,7 +2738,9 @@
    "location": null,
    "title": "",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "food-partner-api-img.grab.com",
@@ -2423,7 +2755,9 @@
    "location": null,
    "title": null,
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "food.grab.com",
@@ -2438,7 +2772,9 @@
    "location": null,
    "title": "Food Delivery Menu | GrabFood",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "forbusiness.grab.com",
@@ -2451,7 +2787,9 @@
    "location": "/sg/",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to /sg/"
+   "why": "the root redirects to /sg/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "forms.grab.com",
@@ -2466,7 +2804,9 @@
    "location": null,
    "title": "Grab Forms",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gamma-ge-dashboard.grab.com",
@@ -2481,7 +2821,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gamma.grab.co",
@@ -2494,7 +2836,9 @@
    "location": "https://gamma.grab.com/",
    "title": "301 Moved Permanently",
    "classification": "redirect",
-   "why": "the root redirects to https://gamma.grab.com/"
+   "why": "the root redirects to https://gamma.grab.com/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gdcappt.qms.grab.com",
@@ -2506,7 +2850,9 @@
    "location": "/appointment",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to /appointment"
+   "why": "the root redirects to /appointment",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "geo-tools-ui.grab.com",
@@ -2521,7 +2867,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gfb-control-panel-web.grab.com",
@@ -2536,7 +2884,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gfb-webapp-modules.grab.com",
@@ -2551,7 +2901,9 @@
    "location": null,
    "title": "GFB Web Application Modules",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gfgears.grab.com",
@@ -2563,7 +2915,9 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gifts-media.grab.com",
@@ -2578,7 +2932,9 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gifts-web.grab.com",
@@ -2593,7 +2949,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gifts.grab.com",
@@ -2608,7 +2966,9 @@
    "location": "/sg/",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to /sg/"
+   "why": "the root redirects to /sg/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gitlab-stg.internal-tools.myteksi.net",
@@ -2623,7 +2983,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "gitlab.myteksi.net",
@@ -2638,7 +3000,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "glances.bbm.qms.grab.com",
@@ -2651,7 +3015,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.drive1.qms.grab.com",
@@ -2664,7 +3030,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.echo1.qms.grab.com",
@@ -2677,7 +3045,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.echo2.qms.grab.com",
@@ -2690,7 +3060,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.gmc.qms.grab.com",
@@ -2703,7 +3075,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.kh.qms.grab.com",
@@ -2716,7 +3090,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "glances.kmt.qms.grab.com",
@@ -2729,7 +3105,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.kos.qms.grab.com",
@@ -2742,7 +3120,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.metabase.qms.grab.com",
@@ -2755,7 +3135,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.proxy-uat.qms.grab.com",
@@ -2768,7 +3150,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.rabbitmq.qms.grab.com",
@@ -2781,7 +3165,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.seremban.qms.grab.com",
@@ -2794,7 +3180,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.siemreap.qms.grab.com",
@@ -2807,7 +3195,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.southpark.qms.grab.com",
@@ -2820,7 +3210,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.stm.qms.grab.com",
@@ -2833,7 +3225,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "glances.uat.qms.grab.com",
@@ -2846,7 +3240,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [Errno 104] Connection reset by peer>",
-   "error": "URLError: <urlopen error [Errno 104] Connection reset by peer>"
+   "error": "URLError: <urlopen error [Errno 104] Connection reset by peer>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "gmc.echo1.qms.grab.com",
@@ -2859,7 +3255,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "gmc.qms.grab.com",
@@ -2872,7 +3270,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "go.grab.co",
@@ -2884,9 +3284,11 @@
    "status": 403,
    "server": "awselb/2.0",
    "location": null,
-   "title": "That request was blocked \u2014 GoLink",
+   "title": "That request was blocked — GoLink",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "goaccess.uat.qms.grab.com",
@@ -2899,7 +3301,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "goproxy.myteksi.net",
@@ -2914,7 +3318,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "gpu.tis-data.grab.com",
@@ -2927,7 +3333,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "grab-sure.com",
@@ -2940,7 +3348,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "grab.careers",
@@ -2952,7 +3362,9 @@
    "location": "https://www.grab.careers/",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://www.grab.careers/"
+   "why": "the root redirects to https://www.grab.careers/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grab.com",
@@ -2967,7 +3379,9 @@
    "location": "https://www.grab.com/sg/",
    "title": "302 Found",
    "classification": "redirect",
-   "why": "the root redirects to https://www.grab.com/sg/"
+   "why": "the root redirects to https://www.grab.com/sg/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grab360-v2.grab.com",
@@ -2982,7 +3396,9 @@
    "location": null,
    "title": "Grab Network not detected",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grab360-webapp.grab.com",
@@ -2997,7 +3413,9 @@
    "location": null,
    "title": "Grab Network not detected",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabacademy-cv-builder.grab.com",
@@ -3013,7 +3431,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] sslv3 alert handshake failure (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] sslv3 alert handshake failure (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] sslv3 alert handshake failure (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "grabacademy-merchants-profiling.grab.com",
@@ -3028,7 +3448,9 @@
    "location": null,
    "title": "Home - Grab Academy Profiling",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabacademy-partners-profiling.grab.com",
@@ -3043,7 +3465,9 @@
    "location": null,
    "title": "Home - Grab Academy Profiling",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabacademy.grab.com",
@@ -3056,7 +3480,9 @@
    "location": null,
    "title": "GrabAcademy",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabacademyportal-id.grab.com",
@@ -3071,7 +3497,9 @@
    "location": "https://grabacademyportal.grab.com/",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://grabacademyportal.grab.com/"
+   "why": "the root redirects to https://grabacademyportal.grab.com/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabacademyportal-vn.grab.com",
@@ -3086,7 +3514,9 @@
    "location": "https://grabacademyportal.grab.com/",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://grabacademyportal.grab.com/"
+   "why": "the root redirects to https://grabacademyportal.grab.com/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabacademyportal.grab.com",
@@ -3101,7 +3531,9 @@
    "location": null,
    "title": "Grab Academy SG - Upskilling &amp; Career Portal",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabcentral.grab.com",
@@ -3114,7 +3546,9 @@
    "location": "https://grabcentral.grab.com/support/home",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://grabcentral.grab.com/support/home"
+   "why": "the root redirects to https://grabcentral.grab.com/support/home",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabmaps.grab.com",
@@ -3127,7 +3561,9 @@
    "location": null,
    "title": "Hyperlocal mapping technology and location data solutions for businesses",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabmerchantbooking-ui.grab.com",
@@ -3142,7 +3578,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grabtaxi.com",
@@ -3156,7 +3594,9 @@
    "location": "https://www.grab.com/",
    "title": "301 Moved Permanently",
    "classification": "redirect",
-   "why": "the root redirects to https://www.grab.com/"
+   "why": "the root redirects to https://www.grab.com/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grafana.bbm.qms.grab.com",
@@ -3169,7 +3609,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "grafana.kh.qms.grab.com",
@@ -3182,7 +3624,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "grafana.kmt.qms.grab.com",
@@ -3195,7 +3639,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "grafana.stm.qms.grab.com",
@@ -3208,7 +3654,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "grafana.uat.qms.grab.com",
@@ -3221,7 +3669,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "greenfield.ph.qms.grab.com",
@@ -3233,7 +3683,9 @@
    "location": null,
    "title": null,
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "greenfield.qms.grab.com",
@@ -3246,7 +3698,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "gsos.grab.com",
@@ -3261,7 +3715,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "gts.myteksi.net",
@@ -3274,7 +3730,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "hackathon.grab.com",
@@ -3293,7 +3751,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "hc-doc.grab.com",
@@ -3316,7 +3776,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "other",
-   "why": "the root answered 502"
+   "why": "the root answered 502",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "hcm.qms.grab.com",
@@ -3329,7 +3791,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "helix2-ui.grab.com",
@@ -3344,7 +3808,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "help.grab.com",
@@ -3359,7 +3825,9 @@
    "location": null,
    "title": "Grab Help Centre",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "helpcenter.ovo.id",
@@ -3382,7 +3850,9 @@
    "location": null,
    "title": "OVO Help Center",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "hermes2.grab.com",
@@ -3397,7 +3867,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "hermes2.grabtaxi.com",
@@ -3412,7 +3884,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "hodor-api.grab.com",
@@ -3427,7 +3901,9 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "hodor-assets.grab.com",
@@ -3442,7 +3918,9 @@
    "location": null,
    "title": null,
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "hodor.grab.com",
@@ -3457,7 +3935,9 @@
    "location": null,
    "title": "Hodor",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "host.uat.qms.grab.com",
@@ -3470,7 +3950,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "huawei-hermes2.grabtaxi.com",
@@ -3485,7 +3967,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "hungrygowhere.com",
@@ -3498,7 +3982,9 @@
    "location": null,
    "title": "HungryGoWhere: Food Reviews, Trends, and New Places in Singapore",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.e.grab.com",
@@ -3521,7 +4007,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.id.mkt.grab.com",
@@ -3533,7 +4021,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.kh.mkt.grab.com",
@@ -3545,7 +4035,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.mkt.grab.com",
@@ -3568,7 +4060,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.mm.mkt.grab.com",
@@ -3580,7 +4074,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.my.mkt.grab.com",
@@ -3592,7 +4088,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.ph.mkt.grab.com",
@@ -3604,7 +4102,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.sg.mkt.grab.com",
@@ -3627,7 +4127,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.th.mkt.grab.com",
@@ -3639,7 +4141,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "image.vn.mkt.grab.com",
@@ -3662,7 +4166,9 @@
    "location": null,
    "title": "Access Denied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "insight.uat.qms.grab.com",
@@ -3675,7 +4181,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "instapy-ph01.grabpay.com",
@@ -3689,7 +4197,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "investors.grab.com",
@@ -3704,7 +4214,9 @@
    "location": "/overview/default.aspx",
    "title": "Object moved",
    "classification": "redirect",
-   "why": "the root redirects to /overview/default.aspx"
+   "why": "the root redirects to /overview/default.aspx",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "ipoh.my.qms.grab.com",
@@ -3717,7 +4229,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "ipoh.qms.grab.com",
@@ -3730,7 +4244,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "ise-discovery.it.grab.com",
@@ -3743,7 +4259,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "jaya-dax-app.grab.com",
@@ -3758,7 +4276,9 @@
    "location": null,
    "title": "Jaya-dax-app",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "jb.qms.grab.com",
@@ -3771,7 +4291,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "jira.grab.com",
@@ -3785,7 +4307,9 @@
    "location": "https://grabtaxi.atlassian.net:443/jira/",
    "title": "301 Moved Permanently",
    "classification": "redirect",
-   "why": "the root redirects to https://grabtaxi.atlassian.net:443/jira/"
+   "why": "the root redirects to https://grabtaxi.atlassian.net:443/jira/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "johor.qms.grab.com",
@@ -3798,7 +4322,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "k8s-api.id03.ntt.ovo.id",
@@ -3811,7 +4337,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "kafka-ovo-jakarta.prd-kafka-ovo.kafka.prd.aws.ovo.id",
@@ -3826,7 +4354,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "kafka.uat.qms.grab.com",
@@ -3839,7 +4369,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kartaview.org",
@@ -3851,7 +4383,9 @@
    "location": null,
    "title": "KartaView",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "kedairakangrab.grab.com",
@@ -3863,7 +4397,9 @@
    "location": "https://www.kedairakangrab.com/",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://www.kedairakangrab.com/"
+   "why": "the root redirects to https://www.kedairakangrab.com/",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "kh.csat.qms.grab.com",
@@ -3876,7 +4412,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kh.qms.grab.com",
@@ -3888,7 +4426,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "kh2.qms.grab.com",
@@ -3901,7 +4441,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kibana.jarvis-kdc.grab.geo.azure.myteksi.net",
@@ -3914,7 +4456,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "kinabalu-web.grab.com",
@@ -3929,7 +4473,9 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "kiosk.sinming.qms.grab.com",
@@ -3942,7 +4488,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kmt.kh.qms.grab.com",
@@ -3955,7 +4503,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kmt.qms.grab.com",
@@ -3967,7 +4517,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "kos.kh.qms.grab.com",
@@ -3979,7 +4531,9 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "kos.qms.grab.com",
@@ -3992,7 +4546,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kota.csat.qms.grab.com",
@@ -4005,7 +4561,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kota.qms.grab.com",
@@ -4018,7 +4576,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kota2.qms.grab.com",
@@ -4031,7 +4591,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kota3.qms.grab.com",
@@ -4044,7 +4606,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kuantan.qms.grab.com",
@@ -4057,7 +4621,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kuantan2.qms.grab.com",
@@ -4070,7 +4636,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kuching.csat.qms.grab.com",
@@ -4083,7 +4651,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kuching.csat2.qms.grab.com",
@@ -4096,7 +4666,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kuching.qms.grab.com",
@@ -4109,7 +4681,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "kuching2.qms.grab.com",
@@ -4122,7 +4696,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "http_request": "none sent",
+   "identification_header": "not applicable: no HTTP request was sent, so there was no request for the header to travel on"
   },
   {
    "host": "link.careers.grab.com",
@@ -4134,7 +4710,9 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "link.sandbox.careers.grab.com",
@@ -4146,7 +4724,9 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "lnf-locker-ui.myteksi.net",
@@ -4161,7 +4741,9 @@
    "location": null,
    "title": "Lost and Found Locker",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "locker.myteksi.net",
@@ -4176,7 +4758,9 @@
    "location": null,
    "title": "locker",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "logstash-prd.internal-tools.myteksi.net",
@@ -4190,7 +4774,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "logstash-stg.internal-tools.myteksi.net",
@@ -4204,7 +4790,9 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "http_request": "unknown",
+   "identification_header": "unknown: this failure can happen before or after the request line, and the row cannot say which"
   },
   {
    "host": "loki.gandalf.myteksi.net",
@@ -4218,7 +4806,9 @@
    "location": null,
    "title": "403 Forbidden",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   },
   {
    "host": "loyalty-cms-ui.grab.com",
@@ -4233,7 +4823,30 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "http_request": "sent",
+   "identification_header": "sent with User-Agent only: no X-Bug-Bounty, so the program's identification rule was broken"
   }
- ]
+ ],
+ "buckets": {
+  "counts": {
+   "answered": 139,
+   "pre_http": 108,
+   "sent_no_response": 6,
+   "unknown": 43
+  },
+  "sums_to": 296,
+  "rows_in_file": 296,
+  "how": "computed from each row's own status and failure text; the text is the evidence, not a label a run assigned",
+  "pre_http": "a failure that can only happen before a request line: handshake timeout, TLS alert at handshake, connection refused",
+  "sent_no_response": "RemoteDisconnected: the request went out and the peer closed without answering",
+  "unknown": "a plain urlopen timeout, an EOF during read, or a reset by peer: each can occur either side of the request line, so the row does not prove which",
+  "unclassified": "a row the three categories above do not explain; if this is not zero the record is incomplete"
+ },
+ "correction": {
+  "recorded_at": "2026-12-21T20:20 EET",
+  "what_was_wrong": "the per-bucket breakdown I reported earlier (92 handshake, 139 answered, 39 sent-and-unanswered, 23 with no recorded reason, 3 other) does not come from these rows and does not sum to 296 with the right members. The owner found the arithmetic gap; the gap is in the breakdown, not in the rows",
+  "recomputed_from": "cases/grab-inventory-rows.json, by the failure text on each row",
+  "the_rule": "the evidence wins and the verdict gets a correction row, never a quiet edit: this is that row, and the earlier breakdown stands in the record as wrong"
+ }
 }
