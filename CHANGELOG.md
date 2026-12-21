@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A page larger than the tool's own body cap looked like an injection
+`PENDING` - `data/scripts/sql_injection_error_based_time_based_boo.py`, `tests/test_sqli_body_cap.py`, `docs/HUNT-LOG.md`. Two live documentation pages were reported as boolean SQL injection. The cause was not the boolean arithmetic: the payload answers come back through the replay transport, which caps a body at `replay.BODY_LIMIT` (20000 bytes), while the baseline came from the tool's own request uncapped. A page larger than the cap therefore differed from itself by the missing tail on every payload, and both payloads differed from the baseline by the same amount - the signature that was read as a database answering. The baseline is capped the same way now. `developer.playcanvas.com` and `kit.snapchat.com` both produce 0 findings, the tool's own positive control still fires, and a regression test holds a page larger than the cap that ignores its parameter. The earlier mitigation stays: a tentative detection is still recorded as a lead, never a verdict.
+
+
 ### A tentative detection is a lead, not a verdict
 `PENDING` - `engine/investigation.py`, `tests/test_tentative_is_a_lead.py`, `docs/HUNT-LOG.md`. The SQL-injection tool labels a boolean inference `tentative`, and that branch was wrong twice in one night on pages that ignore the parameter - `developer.playcanvas.com` and `kit.snapchat.com` both answered the same bytes to a baseline, a trailing quote, a true condition and a false condition. The loop no longer closes a question on a tentative finding: the attempt is recorded as cannot_determine with the lead kept in the detail, so the next angle answers it. A firm finding, alone or beside a tentative one, still closes the question.
 

@@ -243,7 +243,13 @@ class SQLiScanner:
                 "diagnostics": [{"check": "baseline", "message": baseline_error}],
                 "results": {"tested_parameters": list(query.keys())},
             }
-        baseline_text = baseline.text or ""
+        # The comparison sides have to be captured the same way. The payload answers come
+        # back through the replay transport, which caps a body at replay.BODY_LIMIT; the
+        # baseline came from this tool's own request, uncapped. A page larger than the cap
+        # therefore differed from itself by the missing tail on every payload - a
+        # documentation page of 27 KB was reported as a boolean SQL injection for that
+        # reason alone, twice.
+        baseline_text = (baseline.text or "")[:replay.BODY_LIMIT]
         baseline_len = len(baseline_text)
         # The page varies between two identical requests: a CSRF value, a nonce, a
         # timestamp. That variation is the floor, and a payload's difference has to
