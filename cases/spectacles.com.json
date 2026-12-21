@@ -23,6 +23,30 @@
    "unknown": [],
    "verdict": "clean"
   },
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-21T03:29:51Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://spectacles.com/",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "superseded": [],
+   "unknown": [
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
   "reflected_input": {
    "attempts": [
     {
@@ -40,6 +64,28 @@
     }
    ],
    "name": "reflected_input",
+   "superseded": [],
+   "surface": "application",
+   "unknown": [],
+   "verdict": "clean"
+  },
+  "stored_input": {
+   "attempts": [
+    {
+     "angle": "submit through a form and re-read the page that serves it",
+     "at": "2026-12-21T03:29:54Z",
+     "detail": "no finding, and the check ran",
+     "kind": null,
+     "outcome": "clean",
+     "pair": true,
+     "proof": null,
+     "requests_sent": 2,
+     "surface": "application",
+     "target": "https://spectacles.com/",
+     "tool": "xss_stored"
+    }
+   ],
+   "name": "stored_input",
    "superseded": [],
    "surface": "application",
    "unknown": [],

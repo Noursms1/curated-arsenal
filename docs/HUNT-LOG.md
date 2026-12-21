@@ -77,6 +77,9 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 05:29 21 Dec | kit.snapchat.com, developer.playcanvas.com | injection re-asked with the fixed tool | **clean on both**, 2 attempts each | the superseded attempt is kept beside the new one, so the record shows the wrong verdict and the answer that replaced it |
 
+| 05:30 21 Dec | kit.snapchat.com, snappublisher.snapchat.com, spectacles.com | open redirect | **cannot_determine** on all three - no redirect-style parameter to ask | the manufactured `?next=` angle is the next thing to try on this program |
+| 05:30 21 Dec | spectacles.com, snappublisher.snapchat.com | stored input | clean on both | snapchat now has reflected, injection and stored input answered on four hosts |
+
 ## Other targets visited
 
 | when | target | outcome |
