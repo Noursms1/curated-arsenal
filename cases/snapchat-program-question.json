@@ -26,9 +26,18 @@
   "alternative_rejected": "submitting a report to ask the question - it consumes a report against the program's signal, and a scope question is not a vulnerability report"
  },
  "message": {
-  "draft": null,
-  "sent_at": null,
-  "hackerone_ticket_or_report_id": null
+  "ticket_1": {
+   "text": "Subject: Scope clarification - *.sc-corp.net (asset type OTHER)\n\nHello,\n\nI'd like to confirm the scope of one asset before doing any further work, so that I don't test anything outside the rules.\n\nYour structured scope lists `*.sc-corp.net` with asset type OTHER, marked eligible for submission. Could you confirm:\n\n1. Does the wildcard cover subdomains of sc-corp.net?\n2. Are HTTP requests to those hosts permitted as part of testing under this program?\n3. Are there any exclusions or additional restrictions that apply to them - for example environments that should not be tested?\n\nFor clarity: I have not performed any authenticated testing against these hosts and have not submitted anything. I am asking before doing further work and will wait for your answer before touching them.\n\nThank you.",
+   "sent_at": null,
+   "ticket_id": null,
+   "filed_under": null
+  },
+  "ticket_2": {
+   "text": "Subject: Test account access\n\nHello,\n\nThe program policy asks researchers to use test accounts rather than real user accounts. Could you tell me how to obtain one?\n\n1. Where can a test account be requested?\n2. Is there a registration or approval process I should follow?\n3. Does the program provide test accounts for researchers, or should one be created through the normal sign-up flow?\n\nI have not created any accounts and will not until you confirm the correct route.\n\nThank you.",
+   "sent_at": null,
+   "ticket_id": null,
+   "filed_under": null
+  }
  },
  "reply": {
   "received_at": null,
@@ -59,5 +68,19 @@
  "blockers": [
   "No account: the support portal is a separate Freshdesk login and the browser has neither that nor a HackerOne session. Rule 2 says stop and report; creating an account is excluded.",
   "No approved text in hand: the case file's message field is empty. The approved wording lives in the parent's conversation, and I cannot transcribe text I was not given - copying it from a summary would risk sending something he did not approve."
- ]
+ ],
+ "approved_text": {
+  "approved_at": "2026-12-21T09:15 EET",
+  "verbatim": true,
+  "ticket_1": "Subject: Scope clarification - *.sc-corp.net (asset type OTHER)\n\nHello,\n\nI'd like to confirm the scope of one asset before doing any further work, so that I don't test anything outside the rules.\n\nYour structured scope lists `*.sc-corp.net` with asset type OTHER, marked eligible for submission. Could you confirm:\n\n1. Does the wildcard cover subdomains of sc-corp.net?\n2. Are HTTP requests to those hosts permitted as part of testing under this program?\n3. Are there any exclusions or additional restrictions that apply to them - for example environments that should not be tested?\n\nFor clarity: I have not performed any authenticated testing against these hosts and have not submitted anything. I am asking before doing further work and will wait for your answer before touching them.\n\nThank you.",
+  "ticket_2": "Subject: Test account access\n\nHello,\n\nThe program policy asks researchers to use test accounts rather than real user accounts. Could you tell me how to obtain one?\n\n1. Where can a test account be requested?\n2. Is there a registration or approval process I should follow?\n3. Does the program provide test accounts for researchers, or should one be created through the normal sign-up flow?\n\nI have not created any accounts and will not until you confirm the correct route.\n\nThank you.",
+  "note": "owner confirmed: send as drafted, no modification"
+ },
+ "login_check": {
+  "vault_login_for_hackerone_platform": false,
+  "vault_has": "only 'HackerOne API token (replaces the rejected one)' - API credentials, not a platform login",
+  "cloud_browser_signed_in_to_hackerone": false,
+  "cloud_browser_signed_in_to_support_portal": false,
+  "missing": "a HackerOne platform login (username and password) for the account the tickets should be filed under"
+ }
 }
