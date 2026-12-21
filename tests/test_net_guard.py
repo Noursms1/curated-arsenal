@@ -10,6 +10,8 @@ from __future__ import annotations
 import http.server
 import json
 import os
+import subprocess
+import sys
 import threading
 
 import pytest
@@ -201,6 +203,38 @@ def test_a_header_value_carrying_a_newline_never_reaches_the_server():
         assert result["exit_code"] != 0, "a header value with a newline was sent"
         assert _Recorder.seen == [], (
             "a request carrying an injected header arrived: %r" % (_Recorder.seen,))
+    finally:
+        inside.shutdown()
+        inside.server_close()
+
+
+def test_requests_is_refused_too_not_only_the_stdlib_client():
+    """urllib3 defines its own connect(), so a stdlib-only patch misses requests.
+
+    Fifteen modules in this repository make their requests with requests. The
+    check runs in a child process because installing the guard is process-wide:
+    a test that installed it here would follow every other test in this session.
+    """
+    inside, inside_addr = _serve()
+    try:
+        _Recorder.seen.clear()
+        program = (
+            "import sys; sys.path.insert(0, %r)\n"
+            "from engine import net_guard\n"
+            "net_guard.install(['other.test:1'])\n"
+            "import requests\n"
+            "try:\n"
+            "    requests.get('http://%s/', timeout=3)\n"
+            "    print('sent')\n"
+            "except Exception as exc:\n"
+            "    print('refused', type(exc).__name__)\n"
+            % (os.path.dirname(os.path.dirname(os.path.abspath(__file__))), inside_addr)
+        )
+        outcome = subprocess.run([sys.executable, "-c", program], capture_output=True,
+                                 text=True, timeout=60)
+        assert "refused" in outcome.stdout, outcome.stdout + outcome.stderr[:300]
+        assert _Recorder.seen == [], (
+            "requests reached an out-of-scope host: %r" % (_Recorder.seen,))
     finally:
         inside.shutdown()
         inside.server_close()
