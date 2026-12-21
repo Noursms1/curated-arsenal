@@ -184,9 +184,9 @@
   "checked_at": "2026-12-21T09:15 EET"
  },
  "blockers": [
-  "699834 answered at 14:27: the wildcard covers subdomains and HTTP testing is allowed under the program's general rules, with no host-specific exclusion confirmed and no program ruling available",
-  "699835 has no reply: the test-account question is still open, so the snappublisher lead stays parked",
-  "the *.sc-corp.net stop now waits on the owner, not on the program"
+  "the owner's Snapchat account is temporarily disabled after this estate's enumeration; every Snap property is stopped until he says otherwise",
+  "699834 answered: the wildcard covers subdomains and HTTP testing is allowed under the program's general rules, no host-specific exclusion confirmed",
+  "699835 answered: no test-account route exists; the snappublisher lead stays parked and the account question is not to be touched"
  ],
  "approved_text": {
   "approved_at": "2026-12-21T09:15 EET",
@@ -281,5 +281,6 @@
   ],
   "what_it_does_not_settle": "whether an account the owner creates himself would be acceptable for the snapchat program. The answer says to stick to the rules and not to use an account whose acceptability is unclear, so that is the owner's decision and not a reading of this message",
   "effect_on_the_lead": "the snappublisher lead stays parked. The authenticated arm needs an account, and the answer supplies no route to one; creating one is a decision for the owner, not a step this session can take on its own"
- }
+ },
+ "service_impact": "see cases/sc-corp-passive-enum.json field service_impact: the enumeration preceded a temporary block on the owner's own account"
 }

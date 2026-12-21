@@ -1171,5 +1171,16 @@
   "worth_a_second_look": "nothing under the permission that produced this. A gate at the root says nothing about what sits behind it, and looking behind it needs a permission the owner has not given",
   "limits": "one request per root, no path, no parameter, no method; a host that failed TLS may be serving something this run could not see, and those are recorded as 'no answer' rather than as absent",
   "numbers_note": "the counts are in the rows above, not in this sentence"
+ },
+ "service_impact": {
+  "what_happened": "the owner's Snapchat account was blocked on his phone with the message: your access to Snapchat has been temporarily disabled due to unusual activity",
+  "reported_to_this_agent_at": "2026-12-21T14:49 EET",
+  "what_preceded_it": "this enumeration: 73 requests to 75 names, sent from one address, finishing at about 14:41 EET, eight minutes before the block was reported",
+  "rate": "about twelve requests a minute over roughly six minutes. The figure is computed from the run's own start and finish, not from a wire log, because there is no wire log",
+  "why_it_was_read_as_abuse": "the program's answer said to avoid automated tools that generate significant traffic. That was read here as a courtesy about politeness and it was a rate instruction. Per-host discipline was kept - one root request per host - and estate-wide volume was not, and the edge saw the estate",
+  "what_is_now_stopped": "every Snap property: sc-corp.net, snappublisher.snapchat.com, snapchat.com and every host under them. No further requests of any kind until the owner says otherwise, and no retry, no slower continuation, no different address or client",
+  "what_the_record_cannot_say": "the earlier Snap work today is recorded as rows, not as a timed log: 72 rows in cases/snapchat-mirrors.json and 10 in cases/snapchat-preprod.json. Their exact times are not in the files, so the day's rate outside this enumeration cannot be stated from evidence",
+  "day_totals_from_the_case_files": "155 recorded requests across the day: 72 mirrors, 10 preprod, 73 this enumeration. These are recorded rows, not a complete request log",
+  "rule_carried_forward": "a written answer that says no significant traffic is a rate instruction, not a courtesy. Before the next permission of this shape, the estate-wide rate is computed in advance and written into the plan, not just the per-host count"
  }
 }
