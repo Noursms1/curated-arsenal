@@ -1,0 +1,207 @@
+{
+ "program": "grab",
+ "stage": "1 of 4: inventory (plan and count). No bundles, no secrets, no maps.",
+ "scope_read_at": "2026-12-21T16:10 EET",
+ "scope": {
+  "assets_returned": 33,
+  "eligible": 32,
+  "by_type": {
+   "WILDCARD": 9,
+   "URL": 9,
+   "APPLE_STORE_APP_ID": 5,
+   "GOOGLE_PLAY_APP_ID": 6,
+   "OTHER": 3
+  },
+  "wildcards": [
+   "grabtaxi.com",
+   "myteksi.com",
+   "myteksi.net",
+   "grab.co",
+   "grab.com",
+   "grabpay.com",
+   "grab-sure.com",
+   "ovo.id",
+   "ovofinansial.com"
+  ],
+  "named_urls": [
+   "p.grabtaxi.com",
+   "gamma.grab.co",
+   "manage.grab.co",
+   "grab.careers",
+   "api.grabpay.com",
+   "xtramile.grabpay.com",
+   "kartaview.org",
+   "gifts.grab.com",
+   "hungrygowhere.com"
+  ],
+  "pagination": "one page of 33; the response carries no next link, so this is the whole scope"
+ },
+ "names": {
+  "how": "certificate transparency per wildcard, plus the named URLs; no wordlist, no guessing",
+  "per_wildcard": {
+   "grabtaxi.com": 13,
+   "myteksi.com": 0,
+   "myteksi.net": 100,
+   "grab.co": 2,
+   "grab.com": 626,
+   "grabpay.com": 59,
+   "grab-sure.com": 4,
+   "ovo.id": 89,
+   "ovofinansial.com": 16
+  },
+  "sources": {
+   "grabtaxi.com": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 15
+    },
+    {
+     "source": "crt.sh",
+     "ok": false,
+     "rows": null
+    }
+   ],
+   "myteksi.com": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 0
+    },
+    {
+     "source": "crt.sh",
+     "ok": false,
+     "rows": null
+    }
+   ],
+   "myteksi.net": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 100
+    },
+    {
+     "source": "crt.sh",
+     "ok": false,
+     "rows": null
+    }
+   ],
+   "grab.co": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 3
+    },
+    {
+     "source": "crt.sh",
+     "ok": false,
+     "rows": null
+    }
+   ],
+   "grab.com": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 100
+    },
+    {
+     "source": "crt.sh",
+     "ok": true,
+     "rows": 4855
+    }
+   ],
+   "grabpay.com": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 31
+    },
+    {
+     "source": "crt.sh",
+     "ok": true,
+     "rows": 301
+    }
+   ],
+   "grab-sure.com": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 21
+    },
+    {
+     "source": "crt.sh",
+     "ok": true,
+     "rows": 55
+    }
+   ],
+   "ovo.id": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 45
+    },
+    {
+     "source": "crt.sh",
+     "ok": true,
+     "rows": 1355
+    }
+   ],
+   "ovofinansial.com": [
+    {
+     "source": "certspotter",
+     "ok": true,
+     "rows": 21
+    },
+    {
+     "source": "crt.sh",
+     "ok": false,
+     "rows": null
+    }
+   ]
+  },
+  "distinct_hosts": 916,
+  "caveat": "certspotter caps a response at 100 rows and two wildcards hit that cap (grab.com, myteksi.net); crt.sh failed for four wildcards. The list is a floor, not a census, and the uncovered part is named under not_covered"
+ },
+ "resolution": {
+  "how": "DNS only; a DNS query is not a request to the host",
+  "resolve": 517,
+  "no_dns": 399,
+  "measured_at": "2026-12-21T16:11 EET"
+ },
+ "rate_plan": {
+  "requests_implied": 517,
+  "per_host": "one root request, plus at most one http fallback when https fails at the certificate",
+  "per_minute": 12,
+  "implied_window_minutes": 43.1,
+  "split": "two windows of about 259 hosts each",
+  "human_comparison": "a person opening one page on one host produces around twenty asset requests in a few seconds and then idles. Twelve requests a minute across the whole estate is below a single person's page loads, and each host receives one request",
+  "stop_condition": "any rate-limit signal ends the run for that host and the run reports it rather than continuing"
+ },
+ "not_covered": [
+  "eleven app-store identifiers: they are artefacts, not hosts, and belong to the artefact track",
+  "three OTHER assets, including a policy category rather than a target",
+  "names that certificate transparency did not return because a source capped or failed, as recorded under names.caveat"
+ ],
+ "non_answering_categories": [
+  "no_dns",
+  "tls_failure",
+  "timeout",
+  "refused",
+  "no answer (transport)"
+ ],
+ "note": "This plan was written before the first root request. The count that follows is produced by inventory_scan.py at the rate above.",
+ "classification_first_window": {
+  "how": "data/scripts/inventory_scan.py, one root request per host, 12/min requested",
+  "measured_throughput_per_minute": 10.8,
+  "classified": 11,
+  "requests_sent": 2,
+  "counts": {
+   "no answer": 5,
+   "other": 2,
+   "public application": 1,
+   "refuses": 3
+  },
+  "note": "measured pace is slower than the plan's 12/min because request latency adds to the interval; the real figure is recorded here rather than the requested one",
+  "remaining": 506
+ }
+}

@@ -1,0 +1,176 @@
+{
+ "generator": "data/scripts/inventory_scan.py",
+ "hosts_in_list": 517,
+ "classified": 11,
+ "requests_sent": 2,
+ "per_minute": 12.0,
+ "implied_window_minutes": 43.1,
+ "stopped": false,
+ "counts": {
+  "no answer": 5,
+  "other": 2,
+  "public application": 1,
+  "refuses": 3
+ },
+ "rows": [
+  {
+   "host": "acsbc.voice.grabtaxi.com",
+   "addresses": [
+    "4.198.9.97"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "adminer.bbm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "adminer.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "ads-ui.grab.com",
+   "addresses": [
+    "143.204.160.101",
+    "143.204.160.118",
+    "143.204.160.23",
+    "143.204.160.67"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "Grab Marketing Manager",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "ai-home.grab.com",
+   "addresses": [
+    "99.86.101.25",
+    "99.86.101.29",
+    "99.86.101.56",
+    "99.86.101.89"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "alphadog-ui.grab.com",
+   "addresses": [
+    "18.238.217.123",
+    "18.238.217.4",
+    "18.238.217.59",
+    "18.238.217.6"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "aml-dashboard.ovo.id",
+   "addresses": [
+    "2600:9000:212d:1400:e:209b:2400:93a1",
+    "2600:9000:212d:5400:e:209b:2400:93a1",
+    "2600:9000:212d:5c00:e:209b:2400:93a1",
+    "2600:9000:212d:7c00:e:209b:2400:93a1",
+    "2600:9000:212d:800:e:209b:2400:93a1",
+    "2600:9000:212d:b600:e:209b:2400:93a1",
+    "2600:9000:212d:d000:e:209b:2400:93a1",
+    "2600:9000:212d:f400:e:209b:2400:93a1",
+    "99.86.101.107",
+    "99.86.101.53",
+    "99.86.101.57",
+    "99.86.101.94"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "api-2.ap-southeast-1.internal.waypoint.myteksi.net",
+   "addresses": [
+    "13.228.33.51",
+    "47.130.83.235",
+    "52.221.1.190"
+   ],
+   "status": 404,
+   "server": "awselb/2.0",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "api.ap-southeast-1.internal.waypoint.myteksi.net",
+   "addresses": [
+    "13.228.33.51",
+    "47.130.83.235",
+    "52.221.1.190"
+   ],
+   "status": 404,
+   "server": "awselb/2.0",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "api.aws.sg.vault-pki.myteksi.net",
+   "addresses": [
+    "10.0.223.214",
+    "10.0.248.194"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "api.aws.sg.vault-v2-oss.myteksi.net",
+   "addresses": [
+    "10.0.223.95",
+    "10.0.249.8",
+    "10.0.84.114"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>"
+  }
+ ]
+}
