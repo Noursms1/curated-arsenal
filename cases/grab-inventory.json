@@ -209,6 +209,6 @@
    "refuses": 34
   },
   "remaining": 325,
-  "note": "'no answer' carries its transport reason per row (TLS alert, handshake timeout, read timeout). It is not 'nothing there'"
+  "note": "'no answer' carries its transport reason per row. It is not 'nothing there'"
  }
 }
