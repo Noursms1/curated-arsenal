@@ -8,8 +8,8 @@ what a capability covers; the angle list says what the rotation calls. This is t
 
 | | canonical tools |
 | --- | --- |
-| reached by an angle | 6 |
-| no angle exists for the capability | 32 |
+| reached by an angle | 7 |
+| no angle exists for the capability | 31 |
 | needs an input the loop does not have | 34 |
 | total | 72 |
 
@@ -79,7 +79,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `bypass_403` | Web | - | Web | url | no angle names it |
 | `cookie_security_analyzer` | Web | - | Web | url | no angle names it |
 | `csrf_tester_token_presence_token_validat` | Web | - | Web | url | no angle names it |
-| `gql_assessor` | Web | - | Web | url | no angle names it |
+| `gql_assessor` | Web | - | Web | url | reached by the angle `graphql_schema` |
 | `http_methods_tester` | Web | - | Web | url | no angle names it |
 | `http_security_header_scanner` | Web | - | Web | url | no angle names it |
 | `open_redirect_advanced_30_bypass_payload` | Web | - | Web | url | reached by the angle `open_redirect` |
@@ -94,8 +94,8 @@ prose-counts baseline: 22
 
 ## The gaps, by cause
 
-**No angle exists for the capability (32 tools).** The rotation asks 6 questions -
-`stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
+**No angle exists for the capability (31 tools).** The rotation asks 7 questions -
+`stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 
 **The tool needs an input the loop does not have (34 tools).** A file, a repository, a bucket, an
@@ -103,7 +103,7 @@ address, a credential or a token. The loop hands a tool a URL; these need someth
 Some of that is closable (a source pass over the four programs whose scope names a repo), some is
 not (a credential the user has not granted, a mobile binary we do not have).
 
-**Reached by an angle (6).** `target_secret_exposure`, `open_redirect_advanced_30_bypass_payload`, `sql_injection_error_based_time_based_boo`, `ssrf_fetch_probe`, `xss_reflected`, `xss_stored`.
+**Reached by an angle (7).** `target_secret_exposure`, `gql_assessor`, `open_redirect_advanced_30_bypass_payload`, `sql_injection_error_based_time_based_boo`, `ssrf_fetch_probe`, `xss_reflected`, `xss_stored`.
 
 ## The order the fixes should be done in
 

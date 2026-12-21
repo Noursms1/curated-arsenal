@@ -353,3 +353,52 @@ asset host it is a difference with no demonstrated impact, not a finding.
 404 to everything probed, so there is no code path here to compare and the family is done at these
 paths. The next cycle leaves snapchat's families alone and goes to a program whose scope names a
 repository, where the missing-guard question can be asked of code rather than of a status code.
+
+## Cycle 5 - 21 Dec 2026, 09:58 EET
+
+Hunt half: `discourse` - the one program in scope that names a repository, so the missing-guard
+question could be asked of code rather than of status codes. Review half: Blackbox secrets over that
+repository, one angle fixed.
+
+| dimension | before | after | moved? |
+| --- | --- | --- | --- |
+| **secrets** | no scan on discourse | Blackbox scanned `app`, `lib` and `config` of `discourse/discourse` (2,596 Ruby files): 1,792 SEC-SECRET entries, 1,527 unmapped. Five read by hand, five false | yes, and it produced a number worth distrusting rather than a lead |
+| **impact** | nothing to assess | nothing reached the impact step | no |
+| **mirrors** | not applicable - the scope is a repository, not a host | unchanged | no |
+| **reverse engineering** | the repository had never been read | all 165 controllers fetched and swept for a guard, then the survivors read | yes |
+
+### The hunt: 165 controllers, no hypothesis survived
+
+The sweep looked for a controller that takes an id, requires a login, and never consults a guard. Two
+candidates came out - `stylesheets_controller` and `form_templates_controller` - and reading them
+killed both: the first calls `guardian.allow_themes?`, which the first detector's vocabulary did not
+include, and the second scopes through `accessible_form_templates`. A wider vocabulary left 47
+controllers with no guard token at all; every one of those that takes an id is namespaced under
+`admin`, where the guard is the parent controller's `ensure_admin`.
+
+**What that means honestly:** on a mature Rails application the guard is usually inherited or built
+into the query, so a token sweep cannot see it. The question this method wants to ask needs the call
+graph, not a regex - which is what Blackbox's impact layer is for, and what the next cycle should use
+instead of another sweep.
+
+### The review: Blackbox secrets on a mature codebase
+
+1,792 SEC-SECRET entries for one repository is not a lead set. Five were opened and read against the
+file: `admin/api_controller.rb` (a comment explaining why a variable is *not* called api_key),
+`global_setting.rb` (a regex for a 128-hex key and a Redis key named `SECRET_TOKEN`),
+`dsa_notices_controller.rb` (a block parameter named `token`). **All five are words, not credentials.**
+The class is the one this log already names: a detector matching a token's name instead of reading
+what the value is. Recorded as rejected, with the sample; the detector's precision on Ruby is the
+thing to fix before it is used there again.
+
+### What changed in the loop
+
+The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that
+fails if the tool stops accepting a URL the runner can pass. The audit now reads 7 reachable, 31 with
+no angle, 34 needing an input the loop does not have.
+
+### Next cycle policy
+
+**One decision.** Stop sweeping mature applications with a token matcher; ask Blackbox for the call
+graph and read the two or three handlers it flags as reachable without a guard. And run the new
+GraphQL angle against the next target that has an endpoint, since it is wired and untested.

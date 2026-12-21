@@ -22,7 +22,7 @@ def test_the_angle_tools_are_the_only_ones_marked_reached():
     assert reached == {
         "xss_stored", "xss_reflected", "sql_injection_error_based_time_based_boo",
         "open_redirect_advanced_30_bypass_payload", "target_secret_exposure",
-        "ssrf_fetch_probe",
+        "ssrf_fetch_probe", "gql_assessor",
     }, reached
 
 
@@ -61,3 +61,17 @@ def test_the_rotation_runs_every_question_without_naming_one():
     assert 'default="all"' in source, "the rotation must be the default, not a name you type"
     assert 'for name in QUESTIONS:' in source, "the loop must iterate the question table"
     assert len(investigate.QUESTIONS) >= 6
+
+
+def test_the_graphql_angle_names_a_tool_that_takes_a_url_positionally():
+    import json
+
+    import investigate
+
+    assert "graphql_schema" in investigate.QUESTIONS
+    entry = investigate.QUESTIONS["graphql_schema"][0]
+    tools = json.loads((ROOT / "data" / "tools.json").read_text())["tools"]
+    tool = [t for t in tools if t["id"] == entry["tool"]][0]
+    source = (ROOT / tool["file_path"]).read_text()
+    assert 'nargs="?"' in source or "nargs='?'" in source, (
+        "%s does not accept a bare URL, so the runner cannot pass it one" % entry["tool"])

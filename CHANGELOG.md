@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Cycle 5: the discourse sweep, the Blackbox secret scan, and the GraphQL angle
+`PENDING` - `docs/HUNT-STATE.md`, `scripts/investigate.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. The hunt half swept all 165 controllers of `discourse/discourse` for a controller that takes an id, requires a login and never consults a guard. Two candidates came out and both died on reading - one calls `guardian.allow_themes?`, the other scopes through `accessible_form_templates` - and the wider sweep's remaining candidates are all namespaced under `admin`, where the guard is the parent controller. Recorded as a negative with the reason: on a mature Rails application the guard is inherited or built into the query, so the question needs a call graph rather than a token sweep. The review half ran Blackbox secrets over the repository: 1,792 entries, five read by hand, five false - a comment about a variable name, a regex, a Redis key name, a block parameter. The GraphQL introspection angle is now wired with a test, taking the audit to 7 reachable.
+
+
 ### Case files append, the plain-HTTP claims are artefacts, and the nonce no longer counts as a difference
 `PENDING` - `scripts/mirror_scan.py`, `cases/airbnb-mirrors.json`, `docs/HUNT-STATE.md`, `tests/test_mirror_scan.py`. A later four-surface run had overwritten a nine-surface case file; the rows are restored from history and the merge is now keyed by URL, so a run can add rows and cannot delete them. The two header claims had no artefact, so `--http` was added: it probes the plain-HTTP scheme and records status, `Location` and headers as rows, which is the only way to tell whether a host upgrades. The rows now show `www`, `next`, `api` and `m` answering 301 to HTTPS while `assets` answers 403 with no `Location` and `callbacks` does not answer at all. `distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all's hashes measure a per-request nonce. A test pins that `main()` builds the families before it plans, so an empty dict no longer leaves the suite green.
 
