@@ -1,0 +1,3544 @@
+{
+ "generator": "hand-written record of the inventory's inputs",
+ "why": "the name list and the resolution are the inventory's inputs. Without them the run cannot be resumed after a restart, and a resumed run that guesses its own inputs is not an inventory",
+ "names_from_scope": [
+  "0-iac-test-scaffold-webkit-10.grab.com",
+  "0-iac-test-scaffold-webkit-101.myteksi.net",
+  "0-iac-test-scaffold-webkit-11.grab.com",
+  "0-iac-test-scaffold-webkit-9.grab.com",
+  "1-iac-test-scaffold-webkit.grab.com",
+  "203201a9b748.grab.com",
+  "acceler8.grab.com",
+  "acsbc.voice.grabtaxi.com",
+  "admin.gametize.it.grab.com",
+  "admin.kisah.grab.com",
+  "admin.kisah.it.grab.com",
+  "adminer.bbm.qms.grab.com",
+  "adminer.uat.qms.grab.com",
+  "ads-ui.grab.com",
+  "adsmarketing.grab.com",
+  "adytum-ui.grab.com",
+  "aegis.ovo.id",
+  "ai-home.grab.com",
+  "airflow-adhoc-ui.svc.k8s.tis-data.grab.com",
+  "alpha.dududev.ovo.id",
+  "alphadog-ui.grab.com",
+  "aml-dashboard.ovo.id",
+  "analytics-merchant.grab.com",
+  "andromeda.ext.grab.com",
+  "api-2.ap-southeast-1.internal.waypoint.myteksi.net",
+  "api-2.internal.waypoint.myteksi.net",
+  "api-2.us-east-2.internal.waypoint.myteksi.net",
+  "api.ap-southeast-1.internal.waypoint.myteksi.net",
+  "api.aws.sg.vault-pki.myteksi.net",
+  "api.aws.sg.vault-v2-oss.myteksi.net",
+  "api.aws.sg.vault-v2.myteksi.net",
+  "api.cp6.ovo.id",
+  "api.gametize.it.grab.com",
+  "api.grabpay.com",
+  "api.internal.waypoint.myteksi.net",
+  "api.jr.grab.com",
+  "api.kisah.it.grab.com",
+  "api.ovo.id",
+  "api.us-east-2.internal.waypoint.myteksi.net",
+  "api.waypoint.grab.com",
+  "api.waypoint.myteksi.net",
+  "apigw-glb01.cp6.ovo.id",
+  "apm.ece-v2-10.myteksi.net",
+  "apps.it.grab.com",
+  "asa-poc.it.grab.com",
+  "asi.grab.com",
+  "asset.prd.ovofinansial.com",
+  "assets-mobile.grab.com",
+  "assets-staging.grab.com",
+  "assets.gifts.grab.com",
+  "assets.grab.com",
+  "aws-police-stg.internal-tools.myteksi.net",
+  "aws.grabpay.com",
+  "aws.ovo.id",
+  "axis.qms.grab.com",
+  "axis2.qms.grab.com",
+  "azr.grabpay.com",
+  "b.cluster.aws.sg.vault-v2-oss.myteksi.net",
+  "b2b-waypoint-portal.grab.com",
+  "bangkok.qms.grab.com",
+  "bbm.kh.qms.grab.com",
+  "bbm.qms.grab.com",
+  "bifrost.aws.ovo.id",
+  "bigdata.ovo.id",
+  "blackhole.ext.grab.com",
+  "bluebird-hermes2.grabtaxi.com",
+  "brand.grab.com",
+  "ca.nacportal.grab.com",
+  "cabak.nacportal.grab.com",
+  "cadvisor.bbm.qms.grab.com",
+  "cadvisor.echo1.qms.grab.com",
+  "cadvisor.echo2.qms.grab.com",
+  "cadvisor.gmc.qms.grab.com",
+  "cadvisor.kh.qms.grab.com",
+  "cadvisor.kmt.qms.grab.com",
+  "cadvisor.kos.qms.grab.com",
+  "cadvisor.proxy-uat.qms.grab.com",
+  "cadvisor.seremban.qms.grab.com",
+  "cadvisor.southpark.qms.grab.com",
+  "cadvisor.stm.qms.grab.com",
+  "cadvisor.uat.qms.grab.com",
+  "cancellah-cdn.grab.com",
+  "careers.grab.com",
+  "cark-prd-4.gts.myteksi.net",
+  "cark-prd-5.gts.myteksi.net",
+  "cark-prd-6.gts.myteksi.net",
+  "cark-prd-7.gts.myteksi.net",
+  "cark-prd-8.gts.myteksi.net",
+  "cark-prd-lb.gts.myteksi.net",
+  "category-tile-images.grab.com",
+  "catwalk-k8s.myteksi.net",
+  "cauldron.myteksi.net",
+  "cb.ovo.id",
+  "cdn.grab.com",
+  "cellblockui.ovo.id",
+  "central-service-dashboard-fe.grab.com",
+  "centreon.it.grab.com",
+  "cerebro-portal.grab.com",
+  "checkmk.uat.qms.grab.com",
+  "chimera.tis-data.grab.com",
+  "chroma.grab.com",
+  "click.e.grab.com",
+  "click.id.mkt.grab.com",
+  "click.kh.mkt.grab.com",
+  "click.mkt.grab.com",
+  "click.mm.mkt.grab.com",
+  "click.my.mkt.grab.com",
+  "click.ph.mkt.grab.com",
+  "click.sg.mkt.grab.com",
+  "click.th.mkt.grab.com",
+  "click.vn.mkt.grab.com",
+  "client-onboarding.ovo.id",
+  "cloud.e.grab.com",
+  "cloud.id.mkt.grab.com",
+  "cloud.kh.mkt.grab.com",
+  "cloud.mkt.grab.com",
+  "cloud.mm.mkt.grab.com",
+  "cloud.my.mkt.grab.com",
+  "cloud.ph.mkt.grab.com",
+  "cloud.sg.mkt.grab.com",
+  "cloud.th.mkt.grab.com",
+  "cloud.vn.mkt.grab.com",
+  "coban-vpc-endpoint-ui.grab.com",
+  "coban.myteksi.net",
+  "code.uat.qms.grab.com",
+  "commerce.grab.com",
+  "concedo-ams-ui.grab.com",
+  "concedo.grab.com",
+  "concierge-web.grab.com",
+  "conqueryoureveryday.grab.com",
+  "console-ui.grab.com",
+  "consul01.aws.ovo.id",
+  "consumer-ai-hub-ui.grab.com",
+  "contents.gametize.it.grab.com",
+  "contents.kisah.it.grab.com",
+  "conveyor.myteksi.net",
+  "corp.aws.ovo.id",
+  "corp.grabpay.com",
+  "couchdb.uat.qms.grab.com",
+  "couchdb2.uat.qms.grab.com",
+  "cp1.grab-sure.com",
+  "cp1.grabpay.com",
+  "cp1.ovo.id",
+  "cp2.grabpay.com",
+  "cp3.ovo.id",
+  "cp6.ovo.id",
+  "create-newdoc-markdowns-ui.grab.com",
+  "crest.myteksi.net",
+  "csa-portal.grab.com",
+  "csat.grab.com",
+  "csat.sinming.qms.grab.com",
+  "csat1.qms.grab.com",
+  "csd.grab.com",
+  "csr01.grabpay.com",
+  "cx-cms.grab.com",
+  "cybvpn20.ovo.id",
+  "cycle.grab.com",
+  "cycle.myteksi.net",
+  "d-hermes2.grabtaxi.com",
+  "daftar-merchant.ovo.id",
+  "dag.it.grab.com",
+  "danang.csat.qms.grab.com",
+  "danang.qms.grab.com",
+  "dashboard.qms.grab.com",
+  "data-engineering.myteksi.net",
+  "david-ui.grab.com",
+  "dax-feedback-img.grab.com",
+  "daxhistory.grab.com",
+  "dbops-apis.myteksi.net",
+  "delivery.hello.ovo.id",
+  "delv-webview-ui.grab.com",
+  "design.grab.com",
+  "dev.uat.qms.grab.com",
+  "developer-admin.grab.com",
+  "developer.grab.com",
+  "digitaltwin-ui.grab.com",
+  "discovery-ds-public.grab.com",
+  "dng-web-apps.it.grab.com",
+  "doc.grab.com",
+  "doorman.myteksi.net",
+  "dozzle.bbm.qms.grab.com",
+  "dozzle.drive1.qms.grab.com",
+  "dozzle.echo1.qms.grab.com",
+  "dozzle.echo2.qms.grab.com",
+  "dozzle.gdcappt.qms.grab.com",
+  "dozzle.gmc.qms.grab.com",
+  "dozzle.kh.qms.grab.com",
+  "dozzle.kmt.qms.grab.com",
+  "dozzle.kos.qms.grab.com",
+  "dozzle.metabase.qms.grab.com",
+  "dozzle.ph.qms.grab.com",
+  "dozzle.proxy-uat.qms.grab.com",
+  "dozzle.rabbitmq.qms.grab.com",
+  "dozzle.seremban.qms.grab.com",
+  "dozzle.siemreap.qms.grab.com",
+  "dozzle.southpark.qms.grab.com",
+  "dozzle.stm.qms.grab.com",
+  "dozzle.superset.qms.grab.com",
+  "dozzle.tampinesdisplay.qms.grab.com",
+  "dozzle.uat.qms.grab.com",
+  "dqp-ui.grab.com",
+  "drishti.grab.com",
+  "drive.kmt.qms.grab.com",
+  "drive.stm.qms.grab.com",
+  "drive.uat.qms.grab.com",
+  "drive1.qms.grab.com",
+  "driver-matching.grab.com",
+  "driver.grab.com",
+  "duo-ng-poc.it.grab.com",
+  "duo-ng-ssh.it.grab.com",
+  "duo-poc.it.grab.com",
+  "duo-proxy-poc.it.grab.com",
+  "ece-v2-10.myteksi.net",
+  "ece-v2.myteksi.net",
+  "echo.bbm.kh.qms.grab.com",
+  "echo.bbm.qms.grab.com",
+  "echo.fairview.ph.qms.grab.com",
+  "echo.gdcappt.qms.grab.com",
+  "echo.gmc.qms.grab.com",
+  "echo.greenfield.ph.qms.grab.com",
+  "echo.kh.qms.grab.com",
+  "echo.kmt.kh.qms.grab.com",
+  "echo.kmt.qms.grab.com",
+  "echo.kos.kh.qms.grab.com",
+  "echo.marikina.ph.qms.grab.com",
+  "echo.mex.qms.grab.com",
+  "echo.ph.qms.grab.com",
+  "echo.pnh.kh.qms.grab.com",
+  "echo.prima.ph.qms.grab.com",
+  "echo.rep.kh.qms.grab.com",
+  "echo.southpark.ph.qms.grab.com",
+  "echo.stm.kh.qms.grab.com",
+  "echo.stm.qms.grab.com",
+  "echo.uat.qms.grab.com",
+  "echo1.qms.grab.com",
+  "echo2.qms.grab.com",
+  "ent.ece-v2-10.myteksi.net",
+  "enterprise.grab.com",
+  "epdlp.ovo.id",
+  "es.ece-v2-10.myteksi.net",
+  "es.nosql.prd.aws.ovo.id",
+  "esvc.k8s.tis-data.grab.com",
+  "eva01.corp.grabpay.com",
+  "ext.grab.com",
+  "extsvc.chimera.tis-data.grab.com",
+  "extsvc.k8s.tis-data.grab.com",
+  "fairview.ph.qms.grab.com",
+  "fairview.qms.grab.com",
+  "fast-eddagw.grabpay.com",
+  "filebrowser.uat.qms.grab.com",
+  "fileq-ui.grab.com",
+  "finance.grab.com",
+  "financesftp.grab.com",
+  "fishermall.qms.grab.com",
+  "flagsweep-web.grab.com",
+  "flashviz.grab.com",
+  "fleet.ece-v2-10.myteksi.net",
+  "food-merchant-help.grab.com",
+  "food-merchant.grab.com",
+  "food-partner-api-img.grab.com",
+  "food.grab.com",
+  "forbusiness.grab.com",
+  "forms.grab.com",
+  "fr.uber.changeset-manager.geo.azure.myteksi.net",
+  "gametize.it.grab.com",
+  "gamma-express-public.grab.com",
+  "gamma-express.grab.com",
+  "gamma-ge-dashboard.grab.com",
+  "gamma.grab.co",
+  "gandalf.myteksi.net",
+  "gdcappt.qms.grab.com",
+  "ge-partner-dashboard.grab.com",
+  "geo-dashboard-ui.grab.com",
+  "geo-tools-ui.grab.com",
+  "getvl.grab.com",
+  "gfb-client-signup-web.grab.com",
+  "gfb-control-panel-web.grab.com",
+  "gfb-webapp-modules.grab.com",
+  "gfgears.grab.com",
+  "gifts-media.grab.com",
+  "gifts-web.grab.com",
+  "gifts.grab.com",
+  "gitlab-stg.internal-tools.myteksi.net",
+  "gitlab.myteksi.net",
+  "glances.bbm.qms.grab.com",
+  "glances.drive1.qms.grab.com",
+  "glances.echo1.qms.grab.com",
+  "glances.echo2.qms.grab.com",
+  "glances.gmc.qms.grab.com",
+  "glances.kh.qms.grab.com",
+  "glances.kmt.qms.grab.com",
+  "glances.kos.qms.grab.com",
+  "glances.metabase.qms.grab.com",
+  "glances.proxy-uat.qms.grab.com",
+  "glances.rabbitmq.qms.grab.com",
+  "glances.seremban.qms.grab.com",
+  "glances.siemreap.qms.grab.com",
+  "glances.southpark.qms.grab.com",
+  "glances.stm.qms.grab.com",
+  "glances.uat.qms.grab.com",
+  "gmc.echo1.qms.grab.com",
+  "gmc.qms.grab.com",
+  "go.grab.co",
+  "go.grab.com",
+  "go.it.grab.com",
+  "go.ovo.id",
+  "goaccess.uat.qms.grab.com",
+  "goproxy.myteksi.net",
+  "gpu.tis-data.grab.com",
+  "grab-sure.com",
+  "grab.careers",
+  "grab.co",
+  "grab.com",
+  "grab360-v2.grab.com",
+  "grab360-webapp.grab.com",
+  "grabacademy-cv-builder.grab.com",
+  "grabacademy-merchants-profiling.grab.com",
+  "grabacademy-partners-profiling.grab.com",
+  "grabacademy.grab.com",
+  "grabacademyportal-id.grab.com",
+  "grabacademyportal-vn.grab.com",
+  "grabacademyportal.grab.com",
+  "grabcedev.grab.com",
+  "grabcentral.grab.com",
+  "grabgpt.managed.catwalk-k8s.myteksi.net",
+  "grabinquisitor.esvc.k8s.tis-data.grab.com",
+  "grabmaps.grab.com",
+  "grabmerchantbooking-ui.grab.com",
+  "grabpay.com",
+  "grabtaxi.com",
+  "grafana.bbm.qms.grab.com",
+  "grafana.kh.qms.grab.com",
+  "grafana.kmt.qms.grab.com",
+  "grafana.stm.qms.grab.com",
+  "grafana.uat.qms.grab.com",
+  "greenfield-test-3.grab.com",
+  "greenfield.ph.qms.grab.com",
+  "greenfield.qms.grab.com",
+  "grfmslive.grab.com",
+  "grpc-catwalk-k8s.myteksi.net",
+  "gsos.grab.com",
+  "gtnvpn10.ovo.id",
+  "gtnvpn21.ovo.id",
+  "gtnvpn22.ovo.id",
+  "gts-stg.myteksi.net",
+  "gts.myteksi.net",
+  "hackathon.grab.com",
+  "haoqiang.grab.com",
+  "hc-doc.grab.com",
+  "hcm.qms.grab.com",
+  "helix2-ui.grab.com",
+  "help-id.grab.com",
+  "help.grab.com",
+  "helpcenter.ovo.id",
+  "hermes2-vpce-svc.grab.com",
+  "hermes2.grab.com",
+  "hermes2.grabtaxi.com",
+  "hieu-ui.grab.com",
+  "hitch.grab.com",
+  "hodor-api.grab.com",
+  "hodor-assets.grab.com",
+  "hodor-k8s-api.myteksi.net",
+  "hodor.grab.com",
+  "homepage-dududev.ovo.id",
+  "host.uat.qms.grab.com",
+  "huawei-hermes2.grabtaxi.com",
+  "hungrygowhere.com",
+  "iac-test-251217-1-landon-ui.myteksi.net",
+  "iac-test-251217-2-landon-ui.myteksi.net",
+  "iac-test-251217-3-landon-ui.myteksi.net",
+  "iac-test-251217-5-landon-ui.grab.com",
+  "image.e.grab.com",
+  "image.id.mkt.grab.com",
+  "image.kh.mkt.grab.com",
+  "image.mkt.grab.com",
+  "image.mm.mkt.grab.com",
+  "image.my.mkt.grab.com",
+  "image.ph.mkt.grab.com",
+  "image.sg.mkt.grab.com",
+  "image.th.mkt.grab.com",
+  "image.vn.mkt.grab.com",
+  "ims-fe.grab.com",
+  "incident-triage.grab.com",
+  "incidents.grab.com",
+  "insight.uat.qms.grab.com",
+  "insr-janus-ui.grabpay.com",
+  "instadev-ui.grab.com",
+  "instapy-ph01.grabpay.com",
+  "insurance.ovo.id",
+  "investors.grab.com",
+  "ipoh.my.qms.grab.com",
+  "ipoh.qms.grab.com",
+  "ise-discovery.it.grab.com",
+  "ise-discovery.nacportal.grab.com",
+  "it.grab.com",
+  "jaya-dax-app.grab.com",
+  "jb.qms.grab.com",
+  "jira.ext.grab.com",
+  "jira.grab.com",
+  "johor.qms.grab.com",
+  "jr.grab.com",
+  "k8s-api.id03.ntt.ovo.id",
+  "k8s.prd.aws.ovo.id",
+  "k8s.prd.aws.ovofinansial.com",
+  "k8s.stg.aws.ovo.id",
+  "k8s.stg.aws.ovofinansial.com",
+  "k8s.tis-data.grab.com",
+  "kafka-ovo-jakarta.prd-kafka-ovo.kafka.prd.aws.ovo.id",
+  "kafka.uat.qms.grab.com",
+  "kairos.grab.com",
+  "kartaview.org",
+  "kb.ece-v2-10.myteksi.net",
+  "kb.myteksi.net",
+  "kedairakangrab.grab.com",
+  "kensa.grab.com",
+  "kh.csat.qms.grab.com",
+  "kh.qms.grab.com",
+  "kh2.qms.grab.com",
+  "khajana.my.aim.grabpay.com",
+  "kibana.jarvis-kdc.grab.geo.azure.myteksi.net",
+  "kibana.jr.grab.com",
+  "kinabalu-web.grab.com",
+  "kios.grab.com",
+  "kiosk.sinming.qms.grab.com",
+  "kisah.grab.com",
+  "kisah.it.grab.com",
+  "kitchen.grab.com",
+  "kmt.kh.qms.grab.com",
+  "kmt.qms.grab.com",
+  "knox.extsvc.k8s.tis-data.grab.com",
+  "kos.kh.qms.grab.com",
+  "kos.qms.grab.com",
+  "kota.csat.qms.grab.com",
+  "kota.qms.grab.com",
+  "kota2.qms.grab.com",
+  "kota3.qms.grab.com",
+  "kuantan.qms.grab.com",
+  "kuantan2.qms.grab.com",
+  "kuching.csat.qms.grab.com",
+  "kuching.csat2.qms.grab.com",
+  "kuching.qms.grab.com",
+  "kuching2.qms.grab.com",
+  "landon-260115-2-test-scaffold-ui.grab.com",
+  "landon-260115-test-scaffold-ui.grab.com",
+  "ldap.it.grab.com",
+  "lers.grab.com",
+  "link.careers.grab.com",
+  "link.sandbox.careers.grab.com",
+  "lnf-locker-ui.myteksi.net",
+  "locker.myteksi.net",
+  "login.k8s.tis-data.grab.com",
+  "logstash-prd.internal-tools.myteksi.net",
+  "logstash-stg.internal-tools.myteksi.net",
+  "loki.gandalf.myteksi.net",
+  "loyalty-cms-ui.grab.com",
+  "m-hermes2.grabtaxi.com",
+  "manage.grab.co",
+  "managed-vault-01.vault-v2-oss.myteksi.net",
+  "map.grab.com",
+  "maps-cdn.waypoint.grab.com",
+  "maps.grab.com",
+  "maps.waypoint.grab.com",
+  "marikina.ph.qms.grab.com",
+  "marikina.qms.grab.com",
+  "market-intelligence.myteksi.net",
+  "market.ph.qms.grab.com",
+  "mboard-ui.grab.com",
+  "mbti-portal-test-ui.grab.com",
+  "mcd-gateway.grabtaxi.com",
+  "mdina.grabpay.com",
+  "media.grab.com",
+  "melaka.qms.grab.com",
+  "melaka2.qms.grab.com",
+  "merchant-signup.ovo.id",
+  "merchant.grab.com",
+  "merchantacademy.grab.com",
+  "message-center-webview.grab.com",
+  "metabase.qms.grab.com",
+  "metabase.uat.qms.grab.com",
+  "mex-mobile-web.grab.com",
+  "mex.echo1.qms.grab.com",
+  "mex.qms.grab.com",
+  "midas.grab.com",
+  "mike-test-1712-dev-ui.grab.com",
+  "mng-sections.tino.karta-explorer.geo.azure.myteksi.net",
+  "mng-subsections.tino.karta-explorer.geo.azure.myteksi.net",
+  "mobot.myteksi.net",
+  "modules.business.grab.com",
+  "mongoadmin.uat.qms.grab.com",
+  "mosaic-photobooth-ui.grab.com",
+  "mtls.grabpay.com",
+  "my.ntt.grabpay.com",
+  "my.time.grabpay.com",
+  "my1.azs.grabpay.com",
+  "mygdc1.qms.grab.com",
+  "mygdc2.qms.grab.com",
+  "mygdc3.qms.grab.com",
+  "myteksi.net",
+  "nac001.gts.myteksi.net",
+  "nac002.gts.myteksi.net",
+  "nac005.gts.myteksi.net",
+  "nac006.gts.myteksi.net",
+  "nac007.gts.myteksi.net",
+  "nac008.gts.myteksi.net",
+  "nac01.nacportal.grab.com",
+  "nac02.nacportal.grab.com",
+  "nac03.nacportal.grab.com",
+  "nac04.nacportal.grab.com",
+  "nac05.nacportal.grab.com",
+  "nac06.nacportal.grab.com",
+  "nac07.nacportal.grab.com",
+  "nac08.nacportal.grab.com",
+  "nac09.nacportal.grab.com",
+  "nacportal.grab.com",
+  "nat-webkit-test-ui.grab.com",
+  "natalietestnoti3.grab.com",
+  "natalietestnoti4.grab.com",
+  "natalietestnoti5.grab.com",
+  "natalietestnoti5.myteksi.net",
+  "natalietestnoti6.myteksi.net",
+  "netbox.it.grab.com",
+  "netdata.bbm.qms.grab.com",
+  "netdata.echo1.qms.grab.com",
+  "netdata.echo2.qms.grab.com",
+  "netdata.kos.qms.grab.com",
+  "netdata.proxy-uat.qms.grab.com",
+  "netdata.seremban.qms.grab.com",
+  "netdata.southpark.qms.grab.com",
+  "netdata.stm.qms.grab.com",
+  "netdata.uat.qms.grab.com",
+  "nginx.uat.qms.grab.com",
+  "nginx1.uat.qms.grab.com",
+  "nginx2.uat.qms.grab.com",
+  "nlb.k8s.tis-data.grab.com",
+  "nodeexporter.uat.qms.grab.com",
+  "nosql.prd.aws.ovo.id",
+  "nosql.prd.aws.ovofinansial.com",
+  "nosql.stg.aws.ovo.id",
+  "nosql.stg.aws.ovofinansial.com",
+  "nox-ui.grab.com",
+  "object-ar-prd.grab.com",
+  "obs.plt.aws.ovo.id",
+  "obs.plt.aws.ovofinansial.com",
+  "offers-discovery-media.grab.com",
+  "olympus.myteksi.net",
+  "omega-rtc.grab.com",
+  "ops-001.olympus.myteksi.net",
+  "ops.ovo.id",
+  "outage-impact-calc-ui.grab.com",
+  "outage-impact-calculator-ui.grab.com",
+  "ovo.grabpay.com",
+  "ovo.id",
+  "ovofinansial.com",
+  "p-hermes2.grabtaxi.com",
+  "p.grabtaxi.com",
+  "pages.gitlab-stg.internal-tools.myteksi.net",
+  "pages.myteksi.net",
+  "parcel.grab.com",
+  "partnergears.grab.com",
+  "pax-bazel-cache.myteksi.net",
+  "pay.grab.com",
+  "paysdk-docs-ui.grab.com",
+  "pdw-metro.grab.com",
+  "penang.csat.qms.grab.com",
+  "penang.qms.grab.com",
+  "permissions.engineering.grab.com",
+  "persona-portal.grab.com",
+  "pg.ovo.id",
+  "pgadmin.bbm.qms.grab.com",
+  "pgadmin.fairview.qms.grab.com",
+  "pgadmin.greenfield.qms.grab.com",
+  "pgadmin.kos.qms.grab.com",
+  "pgadmin.marikina.qms.grab.com",
+  "pgadmin.metabase.qms.grab.com",
+  "pgadmin.seremban.qms.grab.com",
+  "pgadmin.siemreap.qms.grab.com",
+  "pgadmin.southpark.qms.grab.com",
+  "pgadmin.stm.qms.grab.com",
+  "pgadmin.tampinesdisplay.qms.grab.com",
+  "pgadmin.uat.qms.grab.com",
+  "pgc-edublogglb-001.ovo.id",
+  "pgc-horizongcsglb-001.ovo.id",
+  "pgdev.ovo.id",
+  "pgweb.bbm.qms.grab.com",
+  "pgweb.gdcappt.qms.grab.com",
+  "pgweb.gmc.qms.grab.com",
+  "pgweb.kh.qms.grab.com",
+  "pgweb.kmt.qms.grab.com",
+  "pgweb.ph.qms.grab.com",
+  "pgweb.stm.qms.grab.com",
+  "pgweb.uat.qms.grab.com",
+  "pgweb14.uat.qms.grab.com",
+  "ph.qms.grab.com",
+  "pj5.qms.grab.com",
+  "pnh.kh.qms.grab.com",
+  "postgresexporter.uat.qms.grab.com",
+  "postman.ovo.id",
+  "prd-compute-1.chimera.myteksi.net",
+  "prd-compute-2.chimera.myteksi.net",
+  "prd-eks-anemoi-001.data-engineering.myteksi.net",
+  "prd-eks-spark-001.olympus.myteksi.net",
+  "prd-kafka-ofin.kafka.prd.aws.ovofinansial.com",
+  "prd-kafka-ovo.kafka.prd.aws.ovo.id",
+  "prd-leopard.coban.myteksi.net",
+  "prd-services-1.cauldron.myteksi.net",
+  "prd-uob-jwt.grabpay.com",
+  "prd-uob-mtls.grabpay.com",
+  "prima.ph.qms.grab.com",
+  "prima.qms.grab.com",
+  "prober-ui.grab.com",
+  "prod.data-engineering.myteksi.net",
+  "prod01.ips.connection.grabpay.com",
+  "prod01.ips.encryption.grabpay.com",
+  "prod01.ips.signing.grabpay.com",
+  "prod02.ips.connection.grabpay.com",
+  "prod02.ips.signing.grabpay.com",
+  "prod03.ips.connection.grabpay.com",
+  "prod03.ips.signing.grabpay.com",
+  "prod04.ips.connection.grabpay.com",
+  "prod04.ips.signing.grabpay.com",
+  "prod05.ips.connection.grabpay.com",
+  "prod05.ips.signing.grabpay.com",
+  "prod06.ips.signing.grabpay.com",
+  "product-builder-ui.grab.com",
+  "prometheus.uat.qms.grab.com",
+  "proxy-uat.qms.grab.com",
+  "pvt.k8s.prd.aws.ovo.id",
+  "pvt.k8s.prd.aws.ovofinansial.com",
+  "pvt.k8s.stg.aws.ovo.id",
+  "pvt.k8s.stg.aws.ovofinansial.com",
+  "pvt.obs.plt.aws.ovo.id",
+  "qms.grab.com",
+  "quest-media.grab.com",
+  "raasboard.grab.com",
+  "rabbitmq-40-valid.apollo-pipeline.grab.geo.azure.myteksi.net",
+  "rabbitmq.qms.grab.com",
+  "rabbitmq.uat.qms.grab.com",
+  "rabbitmq3.uat.qms.grab.com",
+  "ravier.ovo.id",
+  "receipt.grab.com",
+  "redis-commander.uat.qms.grab.com",
+  "rentals.grab.com",
+  "rep.kh.qms.grab.com",
+  "rewards.grab.com",
+  "rides-api-s3.grab.com",
+  "risk-grwap.cp6.ovo.id",
+  "risk-ui.cp6.ovo.id",
+  "rudra.grab.com",
+  "s3.permissions.engineering.grab.com",
+  "saarthi-s3.grab.com",
+  "sbc.voice.grabtaxi.com",
+  "scribe.grab.com",
+  "search-platform.grab.com",
+  "securitas.grab.com",
+  "segp.data-platform.myteksi.net",
+  "segp.myteksi.net",
+  "seller.grab.com",
+  "seremban.qms.grab.com",
+  "settlement.internal.prd.aws.ovo.id",
+  "settlement.internal.stg.aws.ovo.id",
+  "settlement.ovo.id",
+  "sg.aws.grabpay.com",
+  "sg.finance.grab.com",
+  "sgqr.grab.com",
+  "share.grab.com",
+  "siemreap.qms.grab.com",
+  "singapore.waypoint.myteksi.net",
+  "sinming.csat.qms.grab.com",
+  "sinming.qms.grab.com",
+  "sinming2.qms.grab.com",
+  "sinming3.qms.grab.com",
+  "sinmingreports.qms.grab.com",
+  "skywalker-ui.grab.com",
+  "sm-webkit-test-alpha-ui.grab.com",
+  "smi-cm.mesh.grabpay.com",
+  "smi-cm.mesh.prd.aws.ovo.id",
+  "smi-cm.mesh.prd.aws.ovofinansial.com",
+  "smi-cm.mesh.stg.aws.ovo.id",
+  "smi-cm.mesh.stg.aws.ovofinansial.com",
+  "smtp01.smtpcorp.ovo.id",
+  "smtp02.smtpcorp.ovo.id",
+  "smtp03.smtpcorp.ovo.id",
+  "smtp04.smtpcorp.ovo.id",
+  "smtp05.smtpcorp.ovo.id",
+  "smtpcorp.ovo.id",
+  "snorlax.grabpay.com",
+  "sonarqube.uat.qms.grab.com",
+  "southpark.ph.qms.grab.com",
+  "southpark.qms.grab.com",
+  "spacetime.ext.grab.com",
+  "spportal.grab.com",
+  "spportalbak.grab.com",
+  "spring-gw-glb01.cp6.ovo.id",
+  "spring-gw-pub01.cp6.ovo.id",
+  "spring-opac-glb01.cp6.ovo.id",
+  "sso.grab.com",
+  "staging.data-engineering.myteksi.net",
+  "stash.crm.myteksi.net",
+  "static.grab.com",
+  "static.ovo.id",
+  "static.temp-stg.ovo.id",
+  "status.grab.com",
+  "stg-api.cp6.ovo.id",
+  "stg-apigw-glb01.cp6.ovo.id",
+  "stg-apigw01.aws.ovo.id",
+  "stg-eks-anemoi-001.staging.data-engineering.myteksi.net",
+  "stg-gcp-apigw.aws.ovo.id",
+  "stg-gcp-apigw.cp1.ovo.id",
+  "stg-grabpay.com",
+  "stg-ingress-controller.internal-tools.myteksi.net",
+  "stg-kafka-ofin.kafka.stg.aws.ovofinansial.com",
+  "stg-kafka-ovo.kafka.stg.aws.ovo.id",
+  "stg-khajana.my.aim.grabpay.com",
+  "stg-mtls.grabpay.com",
+  "stg-newapigw01.aws.ovo.id",
+  "stg-spring-opac-glb01.cp6.ovo.id",
+  "stg-uob-jwt.grabpay.com",
+  "stg-uob-mtls.grabpay.com",
+  "stg-verification.aws.ovo.id",
+  "stg.ovofinansial.com",
+  "stm.kh.qms.grab.com",
+  "stm.qms.grab.com",
+  "stone-monkey.grab.com",
+  "store.grab.com",
+  "subscription-media.grab.com",
+  "supernova.ext.grab.com",
+  "sustainability2021.grab.com",
+  "svalinn.grab.com",
+  "svc.alpaca-chimera.tis-data.grab.com",
+  "svc.chimera.tis-data.grab.com",
+  "svc.eks-chimera.tis-data.grab.com",
+  "svc.grabfood-chimera.tis-data.grab.com",
+  "svc.k8s.tis-data.grab.com",
+  "svc.prd-catwalk-1.chimera.myteksi.net",
+  "svc.prd-catwalk-2.chimera.myteksi.net",
+  "svc.stg-catwalk-1.chimera.myteksi.net",
+  "svc.stg-catwalk-2.chimera.myteksi.net",
+  "svc.zebra-chimera.tis-data.grab.com",
+  "svc2.k8s.tis-data.grab.com",
+  "svcb.alpaca-chimera.tis-data.grab.com",
+  "svcb.chimera.tis-data.grab.com",
+  "svcb.grabfood-chimera.tis-data.grab.com",
+  "svcb.k8s.tis-data.grab.com",
+  "svcb.zebra-chimera.tis-data.grab.com",
+  "swag.grab.com",
+  "tableau-dev.grab.com",
+  "tableau-sandbox.grab.com",
+  "tableau.grab.com",
+  "tampines.drive1.qms.grab.com",
+  "tampines.echo1.qms.grab.com",
+  "tampines.echo2.qms.grab.com",
+  "tampines.proxy-uat.qms.grab.com",
+  "tampines.qms.grab.com",
+  "tampinesdisplay.qms.grab.com",
+  "taxi.grab.com",
+  "tenable.uat.qms.grab.com",
+  "test-fe-scaffolding-ui.grab.com",
+  "test-insurance.grab-sure.com",
+  "test-mike-1632-frontend-ui.grab.com",
+  "test-nat-webkit-onboarding-ui.grab.com",
+  "test-natalie-webkit-new-ui.grab.com",
+  "test-webkit-nat-notification-ui.grab.com",
+  "test-webkit-noti-nat-ui.grab.com",
+  "test-webkit-noti-ui.grab.com",
+  "test-webkit-notification-ui.grab.com",
+  "test.uat.qms.grab.com",
+  "test01.ips.connection.grabpay.com",
+  "test01.ips.signing.grabpay.com",
+  "test02.ips.signing.grabpay.com",
+  "test03.ips.signing.grabpay.com",
+  "test04.ips.signing.grabpay.com",
+  "test05.ips.signing.grabpay.com",
+  "test06.ips.signing.grabpay.com",
+  "testnotinat-ui.grab.com",
+  "th.csat.qms.grab.com",
+  "tis-data.grab.com",
+  "tmp-web.ovo.id",
+  "tmp2-web.ovo.id",
+  "traefik.fairview.qms.grab.com",
+  "traefik.greenfield.qms.grab.com",
+  "traefik.marikina.qms.grab.com",
+  "traefik.metabase.qms.grab.com",
+  "traefik.rabbitmq.qms.grab.com",
+  "traefik.siemreap.qms.grab.com",
+  "traefik.southpark.qms.grab.com",
+  "traefik.superset.qms.grab.com",
+  "traefik.tampinesdisplay.qms.grab.com",
+  "traefik.uat.qms.grab.com",
+  "transformer-legacy.myteksi.net",
+  "transformer.myteksi.net",
+  "transit-ui.grab.com",
+  "transit.grab.com",
+  "trx.grab.com",
+  "uat-insurance.grab-sure.com",
+  "uat.qms.grab.com",
+  "uat2.qms.grab.com",
+  "uber-hermes2.grabtaxi.com",
+  "unduhspt.grab.com",
+  "urs.gandalf.myteksi.net",
+  "userservice-int.grabpay.com",
+  "vault-ui.myteksi.net",
+  "vault.prd.aws.ovo.id",
+  "vault.prd.aws.ovofinansial.com",
+  "vault.stg.aws.ovo.id",
+  "vault.stg.aws.ovofinansial.com",
+  "ventures.grab.com",
+  "view.e.grab.com",
+  "view.id.mkt.grab.com",
+  "view.kh.mkt.grab.com",
+  "view.mkt.grab.com",
+  "view.mm.mkt.grab.com",
+  "view.my.mkt.grab.com",
+  "view.ph.mkt.grab.com",
+  "view.sg.mkt.grab.com",
+  "view.th.mkt.grab.com",
+  "view.vn.mkt.grab.com",
+  "vn.invoice.grab.com",
+  "vninvoice.ext.grab.com",
+  "vnrnd-ui.grab.com",
+  "voice.grabtaxi.com",
+  "vouchers-ui.grab.com",
+  "vpn-test.ext.grab.com",
+  "vpntest.ext.grab.com",
+  "web-ai-ui.grab.com",
+  "webrtc.grab-live.grab.com",
+  "whitehole.ext.grab.com",
+  "whitelist.qms.grab.com",
+  "whitelistbot.tis-data.grab.com",
+  "whoami.bbm.qms.grab.com",
+  "whoami.drive1.qms.grab.com",
+  "whoami.echo1.qms.grab.com",
+  "whoami.echo2.qms.grab.com",
+  "whoami.fairview.qms.grab.com",
+  "whoami.gdcappt.qms.grab.com",
+  "whoami.gmc.qms.grab.com",
+  "whoami.greenfield.qms.grab.com",
+  "whoami.kh.qms.grab.com",
+  "whoami.kmt.qms.grab.com",
+  "whoami.kos.qms.grab.com",
+  "whoami.marikina.qms.grab.com",
+  "whoami.metabase.qms.grab.com",
+  "whoami.mex.qms.grab.com",
+  "whoami.ph.qms.grab.com",
+  "whoami.proxy-uat.qms.grab.com",
+  "whoami.rabbitmq.qms.grab.com",
+  "whoami.seremban.qms.grab.com",
+  "whoami.siemreap.qms.grab.com",
+  "whoami.southpark.qms.grab.com",
+  "whoami.stm.qms.grab.com",
+  "whoami.uat.qms.grab.com",
+  "wiki.grab.com",
+  "wilcon.qms.grab.com",
+  "workspace-manager.grab.com",
+  "wp-assets.ovo.id",
+  "www.aegis.ovo.id",
+  "www.analytics-merchant.grab.com",
+  "www.api.grabpay.com",
+  "www.ca.nacportal.grab.com",
+  "www.cabak.nacportal.grab.com",
+  "www.csr01.grabpay.com",
+  "www.daftar-merchant.ovo.id",
+  "www.delivery.hello.ovo.id",
+  "www.driver.grab.com",
+  "www.fast-eddagw.grabpay.com",
+  "www.financesftp.grab.com",
+  "www.food-merchant-help.grab.com",
+  "www.grab.com",
+  "www.grfmslive.grab.com",
+  "www.insurance.ovo.id",
+  "www.kedairakangrab.grab.com",
+  "www.lers.grab.com",
+  "www.merchant-signup.ovo.id",
+  "www.mtls.grabpay.com",
+  "www.nac01.nacportal.grab.com",
+  "www.nac02.nacportal.grab.com",
+  "www.nac03.nacportal.grab.com",
+  "www.nac04.nacportal.grab.com",
+  "www.nac05.nacportal.grab.com",
+  "www.nac06.nacportal.grab.com",
+  "www.pg.ovo.id",
+  "www.pgdev.ovo.id",
+  "www.prd-uob-jwt.grabpay.com",
+  "www.prd-uob-mtls.grabpay.com",
+  "www.prod05.ips.connection.grabpay.com",
+  "www.sbc.voice.grabtaxi.com",
+  "www.securitas.grab.com",
+  "www.sgqr.grab.com",
+  "www.spacetime.ext.grab.com",
+  "www.spportal.grab.com",
+  "www.spportalbak.grab.com",
+  "www.stg-mtls.grabpay.com",
+  "www.stm.qms.grab.com",
+  "www.test01.ips.connection.grabpay.com",
+  "www.transit.grab.com",
+  "www.userservice-int.grabpay.com",
+  "www.vn.invoice.grab.com",
+  "www.whitehole.ext.grab.com",
+  "xtramile.cp6.ovo.id",
+  "xtramile.grabpay.com",
+  "yoshi-test-20251612-2-bryant-ui.myteksi.net",
+  "yoshi-test-20251612-3-bryant-ui.myteksi.net",
+  "yoshi-test-20251712-1-bryant-ui.grab.com",
+  "yoshi-test-20251712-1-webkit-ui.myteksi.net",
+  "yoshi-test-20251712-alpha-ui.grab.com",
+  "yoshi-test-20251712-beta-ui.grab.com",
+  "yoshi-test-20251712-delta-ui.grab.com",
+  "yoshi-test-20251712-epsilon-ui.grab.com",
+  "yoshi-test-20251812-1-bryant-ui.grab.com",
+  "yoshi-test-20251812-bry-ui.grab.com",
+  "yoshi-test-21640364-3.grab.com",
+  "yoshi-test-ui.grab.com",
+  "zeppelin-presto.esvc.k8s.tis-data.grab.com",
+  "zeppelin-presto.extsvc.k8s.tis-data.grab.com",
+  "zeppelin-presto.svc.k8s.tis-data.grab.com",
+  "zeppelin.svc2.k8s.tis-data.grab.com",
+  "zookeeper.uat.qms.grab.com"
+ ],
+ "resolution": {
+  "0-iac-test-scaffold-webkit-10.grab.com": [],
+  "0-iac-test-scaffold-webkit-101.myteksi.net": [],
+  "0-iac-test-scaffold-webkit-11.grab.com": [],
+  "0-iac-test-scaffold-webkit-9.grab.com": [],
+  "1-iac-test-scaffold-webkit.grab.com": [],
+  "203201a9b748.grab.com": [],
+  "acceler8.grab.com": [],
+  "acsbc.voice.grabtaxi.com": [
+   "4.198.9.97"
+  ],
+  "admin.gametize.it.grab.com": [],
+  "admin.kisah.grab.com": [],
+  "admin.kisah.it.grab.com": [],
+  "adminer.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "adminer.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "ads-ui.grab.com": [
+   "143.204.160.101",
+   "143.204.160.118",
+   "143.204.160.23",
+   "143.204.160.67"
+  ],
+  "adsmarketing.grab.com": [],
+  "adytum-ui.grab.com": [],
+  "aegis.ovo.id": [],
+  "ai-home.grab.com": [
+   "99.86.101.25",
+   "99.86.101.29",
+   "99.86.101.56",
+   "99.86.101.89"
+  ],
+  "airflow-adhoc-ui.svc.k8s.tis-data.grab.com": [],
+  "alpha.dududev.ovo.id": [],
+  "alphadog-ui.grab.com": [
+   "18.238.217.123",
+   "18.238.217.4",
+   "18.238.217.59",
+   "18.238.217.6"
+  ],
+  "aml-dashboard.ovo.id": [
+   "2600:9000:212d:1c00:e:209b:2400:93a1",
+   "2600:9000:212d:2800:e:209b:2400:93a1",
+   "2600:9000:212d:4400:e:209b:2400:93a1",
+   "2600:9000:212d:7600:e:209b:2400:93a1",
+   "2600:9000:212d:8200:e:209b:2400:93a1",
+   "2600:9000:212d:9c00:e:209b:2400:93a1",
+   "2600:9000:212d:b000:e:209b:2400:93a1",
+   "2600:9000:212d:e00:e:209b:2400:93a1",
+   "99.86.101.107",
+   "99.86.101.53",
+   "99.86.101.57",
+   "99.86.101.94"
+  ],
+  "analytics-merchant.grab.com": [],
+  "andromeda.ext.grab.com": [],
+  "api-2.ap-southeast-1.internal.waypoint.myteksi.net": [
+   "13.228.33.51",
+   "47.130.83.235",
+   "52.221.1.190"
+  ],
+  "api-2.internal.waypoint.myteksi.net": [],
+  "api-2.us-east-2.internal.waypoint.myteksi.net": [],
+  "api.ap-southeast-1.internal.waypoint.myteksi.net": [
+   "13.228.33.51",
+   "47.130.83.235",
+   "52.221.1.190"
+  ],
+  "api.aws.sg.vault-pki.myteksi.net": [
+   "10.0.223.214",
+   "10.0.248.194"
+  ],
+  "api.aws.sg.vault-v2-oss.myteksi.net": [
+   "10.0.223.95",
+   "10.0.249.8",
+   "10.0.84.114"
+  ],
+  "api.aws.sg.vault-v2.myteksi.net": [
+   "10.0.222.125",
+   "10.0.248.136",
+   "10.0.85.0"
+  ],
+  "api.cp6.ovo.id": [],
+  "api.gametize.it.grab.com": [],
+  "api.grabpay.com": [
+   "2600:9000:2004:200:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:2400:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:2600:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:9400:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:bc00:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:c200:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:d800:5:ac3a:dbc0:93a1",
+   "2600:9000:2004:da00:5:ac3a:dbc0:93a1",
+   "52.85.129.126",
+   "52.85.129.2",
+   "52.85.129.49",
+   "52.85.129.50"
+  ],
+  "api.internal.waypoint.myteksi.net": [
+   "13.228.33.51",
+   "47.130.83.235",
+   "52.221.1.190"
+  ],
+  "api.jr.grab.com": [
+   "13.214.244.72",
+   "13.214.46.245",
+   "47.130.11.81",
+   "47.130.149.128",
+   "47.130.87.139",
+   "47.131.20.145",
+   "52.74.5.27",
+   "56.10.18.196"
+  ],
+  "api.kisah.it.grab.com": [],
+  "api.ovo.id": [
+   "15.232.118.153",
+   "15.233.38.221",
+   "16.78.122.244"
+  ],
+  "api.us-east-2.internal.waypoint.myteksi.net": [],
+  "api.waypoint.grab.com": [
+   "13.228.33.51",
+   "47.130.83.235",
+   "52.221.1.190"
+  ],
+  "api.waypoint.myteksi.net": [
+   "18.238.238.30",
+   "18.238.238.64",
+   "18.238.238.84",
+   "18.238.238.95",
+   "2600:9000:2784:2400:10:44bf:b540:93a1",
+   "2600:9000:2784:3a00:10:44bf:b540:93a1",
+   "2600:9000:2784:5c00:10:44bf:b540:93a1",
+   "2600:9000:2784:600:10:44bf:b540:93a1",
+   "2600:9000:2784:7200:10:44bf:b540:93a1",
+   "2600:9000:2784:8400:10:44bf:b540:93a1",
+   "2600:9000:2784:8c00:10:44bf:b540:93a1",
+   "2600:9000:2784:c600:10:44bf:b540:93a1"
+  ],
+  "apigw-glb01.cp6.ovo.id": [],
+  "apm.ece-v2-10.myteksi.net": [],
+  "apps.it.grab.com": [],
+  "asa-poc.it.grab.com": [],
+  "asi.grab.com": [],
+  "asset.prd.ovofinansial.com": [
+   "2600:9000:263e:1800:4:5ac0:a800:93a1",
+   "2600:9000:263e:2600:4:5ac0:a800:93a1",
+   "2600:9000:263e:400:4:5ac0:a800:93a1",
+   "2600:9000:263e:5a00:4:5ac0:a800:93a1",
+   "2600:9000:263e:9800:4:5ac0:a800:93a1",
+   "2600:9000:263e:e00:4:5ac0:a800:93a1",
+   "2600:9000:263e:e600:4:5ac0:a800:93a1",
+   "2600:9000:263e:f200:4:5ac0:a800:93a1",
+   "3.163.189.118",
+   "3.163.189.120",
+   "3.163.189.18",
+   "3.163.189.64"
+  ],
+  "assets-mobile.grab.com": [
+   "52.84.158.102",
+   "52.84.158.63",
+   "52.84.158.65",
+   "52.84.158.98"
+  ],
+  "assets-staging.grab.com": [
+   "143.204.160.10",
+   "143.204.160.107",
+   "143.204.160.14",
+   "143.204.160.64",
+   "2600:9000:20ef:6000:13:efa:bf80:93a1",
+   "2600:9000:20ef:a000:13:efa:bf80:93a1",
+   "2600:9000:20ef:ae00:13:efa:bf80:93a1",
+   "2600:9000:20ef:da00:13:efa:bf80:93a1",
+   "2600:9000:20ef:dc00:13:efa:bf80:93a1",
+   "2600:9000:20ef:ea00:13:efa:bf80:93a1",
+   "2600:9000:20ef:f400:13:efa:bf80:93a1",
+   "2600:9000:20ef:fe00:13:efa:bf80:93a1"
+  ],
+  "assets.gifts.grab.com": [
+   "3.163.175.105",
+   "3.163.175.109",
+   "3.163.175.84",
+   "3.163.175.90"
+  ],
+  "assets.grab.com": [
+   "2600:9000:263a:3e00:1d:dee7:c340:93a1",
+   "2600:9000:263a:5a00:1d:dee7:c340:93a1",
+   "2600:9000:263a:800:1d:dee7:c340:93a1",
+   "2600:9000:263a:8e00:1d:dee7:c340:93a1",
+   "2600:9000:263a:9800:1d:dee7:c340:93a1",
+   "2600:9000:263a:d600:1d:dee7:c340:93a1",
+   "2600:9000:263a:dc00:1d:dee7:c340:93a1",
+   "2600:9000:263a:fe00:1d:dee7:c340:93a1",
+   "3.163.158.120",
+   "3.163.158.25",
+   "3.163.158.32",
+   "3.163.158.59"
+  ],
+  "aws-police-stg.internal-tools.myteksi.net": [
+   "10.60.17.152",
+   "10.60.21.89"
+  ],
+  "aws.grabpay.com": [],
+  "aws.ovo.id": [],
+  "axis.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "axis2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "azr.grabpay.com": [],
+  "b.cluster.aws.sg.vault-v2-oss.myteksi.net": [
+   "10.0.223.87",
+   "10.0.248.125",
+   "10.0.85.64"
+  ],
+  "b2b-waypoint-portal.grab.com": [
+   "18.238.217.2",
+   "18.238.217.34",
+   "18.238.217.43",
+   "18.238.217.67"
+  ],
+  "bangkok.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "bbm.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "bifrost.aws.ovo.id": [],
+  "bigdata.ovo.id": [],
+  "blackhole.ext.grab.com": [],
+  "bluebird-hermes2.grabtaxi.com": [
+   "18.140.108.18",
+   "52.77.88.167",
+   "54.169.134.17"
+  ],
+  "brand.grab.com": [],
+  "ca.nacportal.grab.com": [],
+  "cabak.nacportal.grab.com": [],
+  "cadvisor.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "cadvisor.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "cadvisor.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "cadvisor.kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cadvisor.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "cadvisor.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cancellah-cdn.grab.com": [
+   "52.85.129.110",
+   "52.85.129.14",
+   "52.85.129.67",
+   "52.85.129.96"
+  ],
+  "careers.grab.com": [],
+  "cark-prd-4.gts.myteksi.net": [
+   "10.29.1.177"
+  ],
+  "cark-prd-5.gts.myteksi.net": [
+   "10.29.1.184"
+  ],
+  "cark-prd-6.gts.myteksi.net": [
+   "10.29.1.180"
+  ],
+  "cark-prd-7.gts.myteksi.net": [
+   "10.29.1.170"
+  ],
+  "cark-prd-8.gts.myteksi.net": [],
+  "cark-prd-lb.gts.myteksi.net": [],
+  "category-tile-images.grab.com": [
+   "3.163.175.100",
+   "3.163.175.128",
+   "3.163.175.76",
+   "3.163.175.85"
+  ],
+  "catwalk-k8s.myteksi.net": [],
+  "cauldron.myteksi.net": [],
+  "cb.ovo.id": [
+   "2600:9000:212d:2200:8:4183:7080:93a1",
+   "2600:9000:212d:5a00:8:4183:7080:93a1",
+   "2600:9000:212d:5c00:8:4183:7080:93a1",
+   "2600:9000:212d:6000:8:4183:7080:93a1",
+   "2600:9000:212d:8200:8:4183:7080:93a1",
+   "2600:9000:212d:9000:8:4183:7080:93a1",
+   "2600:9000:212d:aa00:8:4183:7080:93a1",
+   "2600:9000:212d:e400:8:4183:7080:93a1",
+   "99.86.101.14",
+   "99.86.101.56",
+   "99.86.101.89",
+   "99.86.101.97"
+  ],
+  "cdn.grab.com": [],
+  "cellblockui.ovo.id": [],
+  "central-service-dashboard-fe.grab.com": [],
+  "centreon.it.grab.com": [],
+  "cerebro-portal.grab.com": [
+   "3.163.175.117",
+   "3.163.175.38",
+   "3.163.175.64",
+   "3.163.175.85"
+  ],
+  "checkmk.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "chimera.tis-data.grab.com": [],
+  "chroma.grab.com": [
+   "143.204.160.23",
+   "143.204.160.40",
+   "143.204.160.56",
+   "143.204.160.73"
+  ],
+  "click.e.grab.com": [
+   "128.245.34.118"
+  ],
+  "click.id.mkt.grab.com": [
+   "13.111.119.18"
+  ],
+  "click.kh.mkt.grab.com": [
+   "13.111.119.17"
+  ],
+  "click.mkt.grab.com": [
+   "13.111.119.16"
+  ],
+  "click.mm.mkt.grab.com": [
+   "13.111.119.20"
+  ],
+  "click.my.mkt.grab.com": [
+   "13.111.119.19"
+  ],
+  "click.ph.mkt.grab.com": [
+   "13.111.119.24"
+  ],
+  "click.sg.mkt.grab.com": [
+   "13.111.119.21"
+  ],
+  "click.th.mkt.grab.com": [
+   "13.111.119.22"
+  ],
+  "click.vn.mkt.grab.com": [
+   "13.111.119.23"
+  ],
+  "client-onboarding.ovo.id": [
+   "2600:9000:263e:2000:1d:2680:a100:93a1",
+   "2600:9000:263e:3200:1d:2680:a100:93a1",
+   "2600:9000:263e:3800:1d:2680:a100:93a1",
+   "2600:9000:263e:3a00:1d:2680:a100:93a1",
+   "2600:9000:263e:4600:1d:2680:a100:93a1",
+   "2600:9000:263e:7a00:1d:2680:a100:93a1",
+   "2600:9000:263e:8800:1d:2680:a100:93a1",
+   "2600:9000:263e:8e00:1d:2680:a100:93a1",
+   "3.163.189.110",
+   "3.163.189.112",
+   "3.163.189.16",
+   "3.163.189.85"
+  ],
+  "cloud.e.grab.com": [
+   "128.245.19.7"
+  ],
+  "cloud.id.mkt.grab.com": [
+   "13.111.118.80"
+  ],
+  "cloud.kh.mkt.grab.com": [
+   "13.111.118.79"
+  ],
+  "cloud.mkt.grab.com": [
+   "13.111.118.78"
+  ],
+  "cloud.mm.mkt.grab.com": [
+   "13.111.118.82"
+  ],
+  "cloud.my.mkt.grab.com": [
+   "13.111.118.81"
+  ],
+  "cloud.ph.mkt.grab.com": [
+   "13.111.118.86"
+  ],
+  "cloud.sg.mkt.grab.com": [
+   "13.111.118.83"
+  ],
+  "cloud.th.mkt.grab.com": [
+   "13.111.118.84"
+  ],
+  "cloud.vn.mkt.grab.com": [
+   "13.111.118.85"
+  ],
+  "coban-vpc-endpoint-ui.grab.com": [],
+  "coban.myteksi.net": [],
+  "code.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "commerce.grab.com": [],
+  "concedo-ams-ui.grab.com": [],
+  "concedo.grab.com": [
+   "18.238.238.46",
+   "18.238.238.47",
+   "18.238.238.88",
+   "18.238.238.9"
+  ],
+  "concierge-web.grab.com": [
+   "52.85.129.42",
+   "52.85.129.64",
+   "52.85.129.68",
+   "52.85.129.90"
+  ],
+  "conqueryoureveryday.grab.com": [
+   "52.85.129.12",
+   "52.85.129.125",
+   "52.85.129.38",
+   "52.85.129.43"
+  ],
+  "console-ui.grab.com": [
+   "18.238.217.28",
+   "18.238.217.5",
+   "18.238.217.64",
+   "18.238.217.97"
+  ],
+  "consul01.aws.ovo.id": [
+   "10.46.6.243",
+   "10.46.7.185"
+  ],
+  "consumer-ai-hub-ui.grab.com": [
+   "18.238.217.2",
+   "18.238.217.31",
+   "18.238.217.59",
+   "18.238.217.81"
+  ],
+  "contents.gametize.it.grab.com": [],
+  "contents.kisah.it.grab.com": [],
+  "conveyor.myteksi.net": [
+   "10.60.1.214",
+   "10.60.3.239"
+  ],
+  "corp.aws.ovo.id": [],
+  "corp.grabpay.com": [],
+  "couchdb.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "couchdb2.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "cp1.grab-sure.com": [],
+  "cp1.grabpay.com": [],
+  "cp1.ovo.id": [],
+  "cp2.grabpay.com": [],
+  "cp3.ovo.id": [],
+  "cp6.ovo.id": [],
+  "create-newdoc-markdowns-ui.grab.com": [
+   "52.85.129.111",
+   "52.85.129.125",
+   "52.85.129.2",
+   "52.85.129.85"
+  ],
+  "crest.myteksi.net": [],
+  "csa-portal.grab.com": [
+   "3.163.175.104",
+   "3.163.175.44",
+   "3.163.175.74",
+   "3.163.175.86"
+  ],
+  "csat.grab.com": [],
+  "csat.sinming.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "csat1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "csd.grab.com": [],
+  "csr01.grabpay.com": [],
+  "cx-cms.grab.com": [
+   "52.85.129.32",
+   "52.85.129.51",
+   "52.85.129.60",
+   "52.85.129.77"
+  ],
+  "cybvpn20.ovo.id": [],
+  "cycle.grab.com": [
+   "2600:9000:263e:1200:8:46f6:7540:93a1",
+   "2600:9000:263e:3e00:8:46f6:7540:93a1",
+   "2600:9000:263e:5800:8:46f6:7540:93a1",
+   "2600:9000:263e:6e00:8:46f6:7540:93a1",
+   "2600:9000:263e:7e00:8:46f6:7540:93a1",
+   "2600:9000:263e:8400:8:46f6:7540:93a1",
+   "2600:9000:263e:aa00:8:46f6:7540:93a1",
+   "2600:9000:263e:e200:8:46f6:7540:93a1",
+   "3.163.189.11",
+   "3.163.189.67",
+   "3.163.189.72",
+   "3.163.189.98"
+  ],
+  "cycle.myteksi.net": [],
+  "d-hermes2.grabtaxi.com": [
+   "18.140.108.18",
+   "52.77.88.167",
+   "54.169.134.17"
+  ],
+  "daftar-merchant.ovo.id": [],
+  "dag.it.grab.com": [],
+  "danang.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "danang.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dashboard.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "data-engineering.myteksi.net": [],
+  "david-ui.grab.com": [
+   "108.138.94.110",
+   "108.138.94.115",
+   "108.138.94.49",
+   "108.138.94.85"
+  ],
+  "dax-feedback-img.grab.com": [
+   "18.238.238.115",
+   "18.238.238.35",
+   "18.238.238.43",
+   "18.238.238.98"
+  ],
+  "daxhistory.grab.com": [],
+  "dbops-apis.myteksi.net": [
+   "10.190.39.157",
+   "10.190.41.4",
+   "10.190.42.235"
+  ],
+  "delivery.hello.ovo.id": [],
+  "delv-webview-ui.grab.com": [
+   "3.163.158.109",
+   "3.163.158.111",
+   "3.163.158.70",
+   "3.163.158.99"
+  ],
+  "design.grab.com": [
+   "3.163.175.113",
+   "3.163.175.123",
+   "3.163.175.36",
+   "3.163.175.49"
+  ],
+  "dev.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "developer-admin.grab.com": [
+   "52.85.129.110",
+   "52.85.129.30",
+   "52.85.129.43",
+   "52.85.129.62"
+  ],
+  "developer.grab.com": [
+   "52.85.129.112",
+   "52.85.129.29",
+   "52.85.129.45",
+   "52.85.129.84"
+  ],
+  "digitaltwin-ui.grab.com": [],
+  "discovery-ds-public.grab.com": [
+   "18.238.217.125",
+   "18.238.217.129",
+   "18.238.217.17",
+   "18.238.217.21"
+  ],
+  "dng-web-apps.it.grab.com": [],
+  "doc.grab.com": [
+   "3.163.189.4",
+   "3.163.189.52",
+   "3.163.189.62",
+   "3.163.189.86"
+  ],
+  "doorman.myteksi.net": [
+   "10.190.39.107",
+   "10.190.40.30",
+   "10.190.43.141"
+  ],
+  "dozzle.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "dozzle.drive1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.gdcappt.qms.grab.com": [
+   "47.128.251.227"
+  ],
+  "dozzle.gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "dozzle.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "dozzle.kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.metabase.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "dozzle.proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.rabbitmq.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.siemreap.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "dozzle.superset.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.tampinesdisplay.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dozzle.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "dqp-ui.grab.com": [
+   "52.85.129.113",
+   "52.85.129.122",
+   "52.85.129.38",
+   "52.85.129.52"
+  ],
+  "drishti.grab.com": [
+   "52.84.158.48",
+   "52.84.158.52",
+   "52.84.158.62",
+   "52.84.158.85"
+  ],
+  "drive.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "drive.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "drive.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "drive1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "driver-matching.grab.com": [],
+  "driver.grab.com": [],
+  "duo-ng-poc.it.grab.com": [],
+  "duo-ng-ssh.it.grab.com": [],
+  "duo-poc.it.grab.com": [],
+  "duo-proxy-poc.it.grab.com": [],
+  "ece-v2-10.myteksi.net": [],
+  "ece-v2.myteksi.net": [
+   "10.0.48.113"
+  ],
+  "echo.bbm.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.fairview.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "echo.gdcappt.qms.grab.com": [
+   "47.128.251.227"
+  ],
+  "echo.gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "echo.greenfield.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "echo.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.kmt.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.kos.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.marikina.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "echo.mex.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "echo.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "echo.pnh.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.prima.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "echo.rep.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.southpark.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "echo.stm.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "echo.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "ent.ece-v2-10.myteksi.net": [],
+  "enterprise.grab.com": [
+   "18.208.125.13",
+   "3.215.172.219",
+   "3.92.120.28",
+   "34.237.219.119",
+   "52.54.96.194"
+  ],
+  "epdlp.ovo.id": [],
+  "es.ece-v2-10.myteksi.net": [],
+  "es.nosql.prd.aws.ovo.id": [],
+  "esvc.k8s.tis-data.grab.com": [],
+  "eva01.corp.grabpay.com": [],
+  "ext.grab.com": [],
+  "extsvc.chimera.tis-data.grab.com": [],
+  "extsvc.k8s.tis-data.grab.com": [],
+  "fairview.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "fairview.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "fast-eddagw.grabpay.com": [
+   "13.213.226.151",
+   "52.220.164.222"
+  ],
+  "filebrowser.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "fileq-ui.grab.com": [],
+  "finance.grab.com": [
+   "2600:9000:212d:1e00:e:31cc:2e40:93a1",
+   "2600:9000:212d:6400:e:31cc:2e40:93a1",
+   "2600:9000:212d:6600:e:31cc:2e40:93a1",
+   "2600:9000:212d:7a00:e:31cc:2e40:93a1",
+   "2600:9000:212d:8600:e:31cc:2e40:93a1",
+   "2600:9000:212d:9400:e:31cc:2e40:93a1",
+   "2600:9000:212d:d400:e:31cc:2e40:93a1",
+   "2600:9000:212d:f600:e:31cc:2e40:93a1",
+   "99.86.101.123",
+   "99.86.101.45",
+   "99.86.101.62",
+   "99.86.101.78"
+  ],
+  "financesftp.grab.com": [
+   "52.77.88.188"
+  ],
+  "fishermall.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "flagsweep-web.grab.com": [
+   "3.163.189.18",
+   "3.163.189.35",
+   "3.163.189.42",
+   "3.163.189.97"
+  ],
+  "flashviz.grab.com": [
+   "99.86.101.14",
+   "99.86.101.17",
+   "99.86.101.51",
+   "99.86.101.54"
+  ],
+  "fleet.ece-v2-10.myteksi.net": [],
+  "food-merchant-help.grab.com": [],
+  "food-merchant.grab.com": [
+   "52.84.158.28",
+   "52.84.158.40",
+   "52.84.158.44",
+   "52.84.158.83"
+  ],
+  "food-partner-api-img.grab.com": [
+   "52.84.158.106",
+   "52.84.158.47",
+   "52.84.158.59",
+   "52.84.158.60"
+  ],
+  "food.grab.com": [
+   "143.204.160.11",
+   "143.204.160.25",
+   "143.204.160.64",
+   "143.204.160.67"
+  ],
+  "forbusiness.grab.com": [
+   "66.33.60.35",
+   "76.76.21.123"
+  ],
+  "forms.grab.com": [
+   "52.84.158.123",
+   "52.84.158.15",
+   "52.84.158.23",
+   "52.84.158.59"
+  ],
+  "fr.uber.changeset-manager.geo.azure.myteksi.net": [],
+  "gametize.it.grab.com": [],
+  "gamma-express-public.grab.com": [],
+  "gamma-express.grab.com": [],
+  "gamma-ge-dashboard.grab.com": [
+   "52.85.129.12",
+   "52.85.129.43",
+   "52.85.129.49",
+   "52.85.129.74"
+  ],
+  "gamma.grab.co": [
+   "122.248.233.254",
+   "52.76.74.111"
+  ],
+  "gandalf.myteksi.net": [],
+  "gdcappt.qms.grab.com": [
+   "47.128.251.227"
+  ],
+  "ge-partner-dashboard.grab.com": [],
+  "geo-dashboard-ui.grab.com": [],
+  "geo-tools-ui.grab.com": [
+   "99.86.101.112",
+   "99.86.101.115",
+   "99.86.101.16",
+   "99.86.101.33"
+  ],
+  "getvl.grab.com": [],
+  "gfb-client-signup-web.grab.com": [],
+  "gfb-control-panel-web.grab.com": [
+   "3.163.175.117",
+   "3.163.175.38",
+   "3.163.175.64",
+   "3.163.175.85"
+  ],
+  "gfb-webapp-modules.grab.com": [
+   "52.84.158.129",
+   "52.84.158.16",
+   "52.84.158.68",
+   "52.84.158.93"
+  ],
+  "gfgears.grab.com": [
+   "3.211.232.202"
+  ],
+  "gifts-media.grab.com": [
+   "143.204.160.105",
+   "143.204.160.85",
+   "143.204.160.9",
+   "143.204.160.94"
+  ],
+  "gifts-web.grab.com": [
+   "99.86.101.13",
+   "99.86.101.32",
+   "99.86.101.5",
+   "99.86.101.89"
+  ],
+  "gifts.grab.com": [
+   "99.86.101.13",
+   "99.86.101.32",
+   "99.86.101.5",
+   "99.86.101.89"
+  ],
+  "gitlab-stg.internal-tools.myteksi.net": [
+   "10.60.17.50",
+   "10.60.19.89",
+   "10.60.21.105"
+  ],
+  "gitlab.myteksi.net": [
+   "10.60.1.10",
+   "10.60.3.58",
+   "10.60.5.121"
+  ],
+  "glances.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "glances.drive1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "glances.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "glances.kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.metabase.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.rabbitmq.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.siemreap.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "glances.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "glances.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "gmc.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "go.grab.co": [
+   "13.215.231.112",
+   "13.215.56.81",
+   "3.1.167.100"
+  ],
+  "go.grab.com": [],
+  "go.it.grab.com": [],
+  "go.ovo.id": [],
+  "goaccess.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "goproxy.myteksi.net": [
+   "10.234.236.222",
+   "10.234.239.6",
+   "10.234.241.97"
+  ],
+  "gpu.tis-data.grab.com": [
+   "10.2.152.21"
+  ],
+  "grab-sure.com": [
+   "184.168.221.50"
+  ],
+  "grab.careers": [
+   "51.143.191.44"
+  ],
+  "grab.co": [],
+  "grab.com": [
+   "108.138.94.107",
+   "108.138.94.126",
+   "108.138.94.75",
+   "108.138.94.87"
+  ],
+  "grab360-v2.grab.com": [
+   "52.85.129.101",
+   "52.85.129.109",
+   "52.85.129.56",
+   "52.85.129.73"
+  ],
+  "grab360-webapp.grab.com": [
+   "52.85.129.101",
+   "52.85.129.109",
+   "52.85.129.56",
+   "52.85.129.73"
+  ],
+  "grabacademy-cv-builder.grab.com": [
+   "52.85.129.118",
+   "52.85.129.23",
+   "52.85.129.64",
+   "52.85.129.77"
+  ],
+  "grabacademy-merchants-profiling.grab.com": [
+   "143.204.160.101",
+   "143.204.160.110",
+   "143.204.160.93",
+   "143.204.160.97"
+  ],
+  "grabacademy-partners-profiling.grab.com": [
+   "143.204.160.101",
+   "143.204.160.110",
+   "143.204.160.93",
+   "143.204.160.97"
+  ],
+  "grabacademy.grab.com": [
+   "150.171.110.195",
+   "2603:1061:14:1c1::1"
+  ],
+  "grabacademyportal-id.grab.com": [
+   "143.204.160.101",
+   "143.204.160.110",
+   "143.204.160.93",
+   "143.204.160.97"
+  ],
+  "grabacademyportal-vn.grab.com": [
+   "143.204.160.101",
+   "143.204.160.110",
+   "143.204.160.93",
+   "143.204.160.97"
+  ],
+  "grabacademyportal.grab.com": [
+   "143.204.160.101",
+   "143.204.160.110",
+   "143.204.160.93",
+   "143.204.160.97"
+  ],
+  "grabcedev.grab.com": [],
+  "grabcentral.grab.com": [
+   "162.159.140.147",
+   "172.66.0.145"
+  ],
+  "grabgpt.managed.catwalk-k8s.myteksi.net": [],
+  "grabinquisitor.esvc.k8s.tis-data.grab.com": [],
+  "grabmaps.grab.com": [
+   "66.33.60.67",
+   "76.76.21.98"
+  ],
+  "grabmerchantbooking-ui.grab.com": [
+   "52.85.129.103",
+   "52.85.129.121",
+   "52.85.129.21",
+   "52.85.129.87"
+  ],
+  "grabpay.com": [],
+  "grabtaxi.com": [
+   "122.248.233.254",
+   "52.76.74.111"
+  ],
+  "grafana.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "grafana.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "grafana.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "grafana.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "grafana.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "greenfield-test-3.grab.com": [],
+  "greenfield.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "greenfield.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "grfmslive.grab.com": [],
+  "grpc-catwalk-k8s.myteksi.net": [],
+  "gsos.grab.com": [
+   "52.85.129.129",
+   "52.85.129.2",
+   "52.85.129.4",
+   "52.85.129.71"
+  ],
+  "gtnvpn10.ovo.id": [],
+  "gtnvpn21.ovo.id": [],
+  "gtnvpn22.ovo.id": [],
+  "gts-stg.myteksi.net": [],
+  "gts.myteksi.net": [
+   "10.29.1.187"
+  ],
+  "hackathon.grab.com": [
+   "185.199.108.153",
+   "185.199.109.153",
+   "185.199.110.153",
+   "185.199.111.153",
+   "2606:50c0:8000::153",
+   "2606:50c0:8001::153",
+   "2606:50c0:8002::153",
+   "2606:50c0:8003::153"
+  ],
+  "haoqiang.grab.com": [],
+  "hc-doc.grab.com": [
+   "18.238.238.47",
+   "18.238.238.68",
+   "18.238.238.7",
+   "18.238.238.71",
+   "2600:9000:2784:2200:6:115d:9940:93a1",
+   "2600:9000:2784:3000:6:115d:9940:93a1",
+   "2600:9000:2784:6a00:6:115d:9940:93a1",
+   "2600:9000:2784:ac00:6:115d:9940:93a1",
+   "2600:9000:2784:ba00:6:115d:9940:93a1",
+   "2600:9000:2784:bc00:6:115d:9940:93a1",
+   "2600:9000:2784:e00:6:115d:9940:93a1",
+   "2600:9000:2784:f600:6:115d:9940:93a1"
+  ],
+  "hcm.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "helix2-ui.grab.com": [
+   "65.8.180.25",
+   "65.8.180.42",
+   "65.8.180.61",
+   "65.8.180.8"
+  ],
+  "help-id.grab.com": [],
+  "help.grab.com": [
+   "52.85.129.36",
+   "52.85.129.56",
+   "52.85.129.72",
+   "52.85.129.76"
+  ],
+  "helpcenter.ovo.id": [
+   "2600:9000:263a:1a00:1d:95df:9ec0:93a1",
+   "2600:9000:263a:1e00:1d:95df:9ec0:93a1",
+   "2600:9000:263a:2800:1d:95df:9ec0:93a1",
+   "2600:9000:263a:3800:1d:95df:9ec0:93a1",
+   "2600:9000:263a:5600:1d:95df:9ec0:93a1",
+   "2600:9000:263a:6400:1d:95df:9ec0:93a1",
+   "2600:9000:263a:8a00:1d:95df:9ec0:93a1",
+   "2600:9000:263a:e600:1d:95df:9ec0:93a1",
+   "3.163.158.14",
+   "3.163.158.20",
+   "3.163.158.76",
+   "3.163.158.79"
+  ],
+  "hermes2-vpce-svc.grab.com": [],
+  "hermes2.grab.com": [
+   "18.140.108.18",
+   "52.77.88.167",
+   "54.169.134.17"
+  ],
+  "hermes2.grabtaxi.com": [
+   "18.140.108.18",
+   "52.77.88.167",
+   "54.169.134.17"
+  ],
+  "hieu-ui.grab.com": [],
+  "hitch.grab.com": [],
+  "hodor-api.grab.com": [
+   "3.163.189.118",
+   "3.163.189.38",
+   "3.163.189.55",
+   "3.163.189.9"
+  ],
+  "hodor-assets.grab.com": [
+   "3.163.189.120",
+   "3.163.189.7",
+   "3.163.189.87",
+   "3.163.189.99"
+  ],
+  "hodor-k8s-api.myteksi.net": [],
+  "hodor.grab.com": [
+   "18.238.238.121",
+   "18.238.238.4",
+   "18.238.238.76",
+   "18.238.238.94"
+  ],
+  "homepage-dududev.ovo.id": [],
+  "host.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "huawei-hermes2.grabtaxi.com": [
+   "18.140.108.18",
+   "52.77.88.167",
+   "54.169.134.17"
+  ],
+  "hungrygowhere.com": [
+   "18.142.209.78",
+   "52.220.190.206"
+  ],
+  "iac-test-251217-1-landon-ui.myteksi.net": [],
+  "iac-test-251217-2-landon-ui.myteksi.net": [],
+  "iac-test-251217-3-landon-ui.myteksi.net": [],
+  "iac-test-251217-5-landon-ui.grab.com": [],
+  "image.e.grab.com": [
+   "2600:9000:212d:6200:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:6600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:7e00:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:8400:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:8c00:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:a800:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:ac00:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:da00:3:cf9f:b2c0:93a1",
+   "99.86.101.102",
+   "99.86.101.37",
+   "99.86.101.70",
+   "99.86.101.97"
+  ],
+  "image.id.mkt.grab.com": [
+   "23.198.170.167"
+  ],
+  "image.kh.mkt.grab.com": [
+   "23.198.170.167"
+  ],
+  "image.mkt.grab.com": [
+   "2600:9000:212d:3c00:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:4200:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:5600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:8c00:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:9000:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:c000:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:f200:3:cf9f:b2c0:93a1",
+   "99.86.101.102",
+   "99.86.101.37",
+   "99.86.101.70",
+   "99.86.101.97"
+  ],
+  "image.mm.mkt.grab.com": [
+   "23.198.170.167"
+  ],
+  "image.my.mkt.grab.com": [
+   "23.198.170.167"
+  ],
+  "image.ph.mkt.grab.com": [
+   "184.25.247.249"
+  ],
+  "image.sg.mkt.grab.com": [
+   "2600:9000:212d:1200:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:2200:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:2600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:7400:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:9e00:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:c000:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:f400:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:f600:3:cf9f:b2c0:93a1",
+   "99.86.101.102",
+   "99.86.101.37",
+   "99.86.101.70",
+   "99.86.101.97"
+  ],
+  "image.th.mkt.grab.com": [
+   "23.198.170.167"
+  ],
+  "image.vn.mkt.grab.com": [
+   "2600:9000:212d:1600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:3600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:4600:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:5000:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:8200:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:d400:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:d800:3:cf9f:b2c0:93a1",
+   "2600:9000:212d:dc00:3:cf9f:b2c0:93a1",
+   "99.86.101.102",
+   "99.86.101.37",
+   "99.86.101.70",
+   "99.86.101.97"
+  ],
+  "ims-fe.grab.com": [],
+  "incident-triage.grab.com": [],
+  "incidents.grab.com": [],
+  "insight.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "insr-janus-ui.grabpay.com": [],
+  "instadev-ui.grab.com": [],
+  "instapy-ph01.grabpay.com": [
+   "10.77.54.207",
+   "10.77.55.124"
+  ],
+  "insurance.ovo.id": [],
+  "investors.grab.com": [
+   "162.159.129.11",
+   "162.159.130.11",
+   "2606:4700:7::a29f:810b",
+   "2606:4700:7::a29f:820b"
+  ],
+  "ipoh.my.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "ipoh.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "ise-discovery.it.grab.com": [
+   "10.2.64.69"
+  ],
+  "ise-discovery.nacportal.grab.com": [],
+  "it.grab.com": [],
+  "jaya-dax-app.grab.com": [
+   "18.172.170.106",
+   "18.172.170.58",
+   "18.172.170.77",
+   "18.172.170.95"
+  ],
+  "jb.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "jira.ext.grab.com": [],
+  "jira.grab.com": [
+   "13.215.15.49",
+   "13.215.241.205",
+   "13.228.245.114"
+  ],
+  "johor.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "jr.grab.com": [],
+  "k8s-api.id03.ntt.ovo.id": [
+   "10.81.12.10"
+  ],
+  "k8s.prd.aws.ovo.id": [],
+  "k8s.prd.aws.ovofinansial.com": [],
+  "k8s.stg.aws.ovo.id": [],
+  "k8s.stg.aws.ovofinansial.com": [],
+  "k8s.tis-data.grab.com": [],
+  "kafka-ovo-jakarta.prd-kafka-ovo.kafka.prd.aws.ovo.id": [
+   "10.96.240.66",
+   "10.96.242.145",
+   "10.96.245.99"
+  ],
+  "kafka.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kairos.grab.com": [],
+  "kartaview.org": [
+   "20.43.167.207"
+  ],
+  "kb.ece-v2-10.myteksi.net": [],
+  "kb.myteksi.net": [],
+  "kedairakangrab.grab.com": [
+   "23.227.38.65"
+  ],
+  "kensa.grab.com": [],
+  "kh.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "kh2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "khajana.my.aim.grabpay.com": [],
+  "kibana.jarvis-kdc.grab.geo.azure.myteksi.net": [
+   "10.203.242.89"
+  ],
+  "kibana.jr.grab.com": [],
+  "kinabalu-web.grab.com": [
+   "52.84.158.111",
+   "52.84.158.61",
+   "52.84.158.73",
+   "52.84.158.96"
+  ],
+  "kios.grab.com": [],
+  "kiosk.sinming.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kisah.grab.com": [],
+  "kisah.it.grab.com": [],
+  "kitchen.grab.com": [],
+  "kmt.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "knox.extsvc.k8s.tis-data.grab.com": [],
+  "kos.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kota.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kota.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kota2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kota3.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kuantan.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kuantan2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kuching.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kuching.csat2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kuching.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "kuching2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "landon-260115-2-test-scaffold-ui.grab.com": [],
+  "landon-260115-test-scaffold-ui.grab.com": [],
+  "ldap.it.grab.com": [],
+  "lers.grab.com": [],
+  "link.careers.grab.com": [
+   "34.111.99.212"
+  ],
+  "link.sandbox.careers.grab.com": [
+   "34.111.99.212"
+  ],
+  "lnf-locker-ui.myteksi.net": [
+   "18.172.170.102",
+   "18.172.170.105",
+   "18.172.170.119",
+   "18.172.170.9"
+  ],
+  "locker.myteksi.net": [
+   "143.204.160.38",
+   "143.204.160.47",
+   "143.204.160.80",
+   "143.204.160.85"
+  ],
+  "login.k8s.tis-data.grab.com": [],
+  "logstash-prd.internal-tools.myteksi.net": [
+   "10.60.3.48",
+   "10.60.5.4"
+  ],
+  "logstash-stg.internal-tools.myteksi.net": [
+   "10.60.17.212",
+   "10.60.19.144"
+  ],
+  "loki.gandalf.myteksi.net": [
+   "3.1.180.100",
+   "47.131.36.26",
+   "52.221.177.33"
+  ],
+  "loyalty-cms-ui.grab.com": [
+   "18.238.238.118",
+   "18.238.238.36",
+   "18.238.238.4",
+   "18.238.238.40"
+  ],
+  "m-hermes2.grabtaxi.com": [
+   "18.140.108.18",
+   "52.77.88.167",
+   "54.169.134.17"
+  ],
+  "manage.grab.co": [
+   "108.138.94.102",
+   "108.138.94.104",
+   "108.138.94.62",
+   "108.138.94.93"
+  ],
+  "managed-vault-01.vault-v2-oss.myteksi.net": [
+   "10.0.223.213",
+   "10.0.249.42",
+   "10.0.85.161"
+  ],
+  "map.grab.com": [],
+  "maps-cdn.waypoint.grab.com": [
+   "18.238.238.30",
+   "18.238.238.64",
+   "18.238.238.84",
+   "18.238.238.95",
+   "2600:9000:2784:0:10:44bf:b540:93a1",
+   "2600:9000:2784:1600:10:44bf:b540:93a1",
+   "2600:9000:2784:5e00:10:44bf:b540:93a1",
+   "2600:9000:2784:800:10:44bf:b540:93a1",
+   "2600:9000:2784:8200:10:44bf:b540:93a1",
+   "2600:9000:2784:9800:10:44bf:b540:93a1",
+   "2600:9000:2784:c400:10:44bf:b540:93a1",
+   "2600:9000:2784:ca00:10:44bf:b540:93a1"
+  ],
+  "maps.grab.com": [
+   "20.43.167.207"
+  ],
+  "maps.waypoint.grab.com": [
+   "13.228.33.51",
+   "47.130.83.235",
+   "52.221.1.190"
+  ],
+  "marikina.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "marikina.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "market-intelligence.myteksi.net": [],
+  "market.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "mboard-ui.grab.com": [
+   "18.172.170.112",
+   "18.172.170.50",
+   "18.172.170.51",
+   "18.172.170.69"
+  ],
+  "mbti-portal-test-ui.grab.com": [],
+  "mcd-gateway.grabtaxi.com": [
+   "13.250.249.122",
+   "175.41.157.31",
+   "18.136.231.126",
+   "18.142.16.82",
+   "47.130.238.11",
+   "52.221.141.158",
+   "52.221.176.231",
+   "52.74.189.50"
+  ],
+  "mdina.grabpay.com": [],
+  "media.grab.com": [
+   "52.84.158.28",
+   "52.84.158.3",
+   "52.84.158.59",
+   "52.84.158.86"
+  ],
+  "melaka.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "melaka2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "merchant-signup.ovo.id": [],
+  "merchant.grab.com": [
+   "99.86.101.13",
+   "99.86.101.19",
+   "99.86.101.22",
+   "99.86.101.27"
+  ],
+  "merchantacademy.grab.com": [],
+  "message-center-webview.grab.com": [
+   "18.238.217.53",
+   "18.238.217.84",
+   "18.238.217.88",
+   "18.238.217.91"
+  ],
+  "metabase.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "metabase.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "mex-mobile-web.grab.com": [
+   "108.139.10.112",
+   "108.139.10.126",
+   "108.139.10.14",
+   "108.139.10.47"
+  ],
+  "mex.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "mex.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "midas.grab.com": [
+   "3.163.158.10",
+   "3.163.158.121",
+   "3.163.158.2",
+   "3.163.158.36"
+  ],
+  "mike-test-1712-dev-ui.grab.com": [],
+  "mng-sections.tino.karta-explorer.geo.azure.myteksi.net": [
+   "10.203.242.78"
+  ],
+  "mng-subsections.tino.karta-explorer.geo.azure.myteksi.net": [
+   "10.203.242.78"
+  ],
+  "mobot.myteksi.net": [],
+  "modules.business.grab.com": [
+   "52.84.158.129",
+   "52.84.158.16",
+   "52.84.158.68",
+   "52.84.158.93"
+  ],
+  "mongoadmin.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "mosaic-photobooth-ui.grab.com": [
+   "99.86.101.23",
+   "99.86.101.52",
+   "99.86.101.53",
+   "99.86.101.76"
+  ],
+  "mtls.grabpay.com": [],
+  "my.ntt.grabpay.com": [],
+  "my.time.grabpay.com": [],
+  "my1.azs.grabpay.com": [],
+  "mygdc1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "mygdc2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "mygdc3.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "myteksi.net": [],
+  "nac001.gts.myteksi.net": [
+   "10.12.10.60"
+  ],
+  "nac002.gts.myteksi.net": [
+   "10.12.11.60"
+  ],
+  "nac005.gts.myteksi.net": [
+   "10.12.10.61"
+  ],
+  "nac006.gts.myteksi.net": [
+   "10.12.11.61"
+  ],
+  "nac007.gts.myteksi.net": [
+   "10.12.10.62"
+  ],
+  "nac008.gts.myteksi.net": [
+   "10.12.11.62"
+  ],
+  "nac01.nacportal.grab.com": [],
+  "nac02.nacportal.grab.com": [],
+  "nac03.nacportal.grab.com": [],
+  "nac04.nacportal.grab.com": [],
+  "nac05.nacportal.grab.com": [],
+  "nac06.nacportal.grab.com": [],
+  "nac07.nacportal.grab.com": [],
+  "nac08.nacportal.grab.com": [],
+  "nac09.nacportal.grab.com": [],
+  "nacportal.grab.com": [
+   "10.2.111.24"
+  ],
+  "nat-webkit-test-ui.grab.com": [],
+  "natalietestnoti3.grab.com": [],
+  "natalietestnoti4.grab.com": [],
+  "natalietestnoti5.grab.com": [
+   "108.138.94.110",
+   "108.138.94.2",
+   "108.138.94.57",
+   "108.138.94.71"
+  ],
+  "natalietestnoti5.myteksi.net": [],
+  "natalietestnoti6.myteksi.net": [],
+  "netbox.it.grab.com": [],
+  "netdata.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "netdata.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "netdata.echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "netdata.kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "netdata.proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "netdata.seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "netdata.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "netdata.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "netdata.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "nginx.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "nginx1.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "nginx2.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "nlb.k8s.tis-data.grab.com": [],
+  "nodeexporter.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "nosql.prd.aws.ovo.id": [],
+  "nosql.prd.aws.ovofinansial.com": [],
+  "nosql.stg.aws.ovo.id": [],
+  "nosql.stg.aws.ovofinansial.com": [],
+  "nox-ui.grab.com": [],
+  "object-ar-prd.grab.com": [
+   "52.84.158.114",
+   "52.84.158.121",
+   "52.84.158.50",
+   "52.84.158.98"
+  ],
+  "obs.plt.aws.ovo.id": [],
+  "obs.plt.aws.ovofinansial.com": [],
+  "offers-discovery-media.grab.com": [],
+  "olympus.myteksi.net": [],
+  "omega-rtc.grab.com": [
+   "108.138.94.72",
+   "108.138.94.86",
+   "108.138.94.87",
+   "108.138.94.96"
+  ],
+  "ops-001.olympus.myteksi.net": [
+   "10.94.122.186",
+   "10.94.122.87",
+   "10.94.123.86"
+  ],
+  "ops.ovo.id": [],
+  "outage-impact-calc-ui.grab.com": [],
+  "outage-impact-calculator-ui.grab.com": [],
+  "ovo.grabpay.com": [],
+  "ovo.id": [
+   "15.232.118.153",
+   "15.233.38.221",
+   "16.78.122.244"
+  ],
+  "ovofinansial.com": [
+   "15.232.42.117",
+   "16.78.99.179",
+   "43.218.252.212"
+  ],
+  "p-hermes2.grabtaxi.com": [
+   "18.143.222.109",
+   "47.128.198.223",
+   "52.77.24.205"
+  ],
+  "p.grabtaxi.com": [
+   "13.229.163.222",
+   "13.250.249.240",
+   "13.251.228.75",
+   "18.138.45.160",
+   "52.220.249.57",
+   "52.74.218.211",
+   "52.76.80.244",
+   "54.251.250.230"
+  ],
+  "pages.gitlab-stg.internal-tools.myteksi.net": [],
+  "pages.myteksi.net": [],
+  "parcel.grab.com": [],
+  "partnergears.grab.com": [
+   "3.211.232.202"
+  ],
+  "pax-bazel-cache.myteksi.net": [],
+  "pay.grab.com": [
+   "3.163.158.36",
+   "3.163.158.62",
+   "3.163.158.75",
+   "3.163.158.85"
+  ],
+  "paysdk-docs-ui.grab.com": [
+   "99.86.101.34",
+   "99.86.101.54",
+   "99.86.101.7",
+   "99.86.101.87"
+  ],
+  "pdw-metro.grab.com": [
+   "52.84.158.129",
+   "52.84.158.25",
+   "52.84.158.69",
+   "52.84.158.89"
+  ],
+  "penang.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "penang.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "permissions.engineering.grab.com": [],
+  "persona-portal.grab.com": [
+   "52.84.158.116",
+   "52.84.158.126",
+   "52.84.158.38",
+   "52.84.158.50"
+  ],
+  "pg.ovo.id": [],
+  "pgadmin.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "pgadmin.fairview.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.greenfield.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.marikina.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.metabase.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.siemreap.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "pgadmin.tampinesdisplay.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgadmin.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgc-edublogglb-001.ovo.id": [],
+  "pgc-horizongcsglb-001.ovo.id": [],
+  "pgdev.ovo.id": [],
+  "pgweb.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "pgweb.gdcappt.qms.grab.com": [
+   "47.128.251.227"
+  ],
+  "pgweb.gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgweb.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "pgweb.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "pgweb.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "pgweb.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "pgweb.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pgweb14.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "pj5.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pnh.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "postgresexporter.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "postman.ovo.id": [],
+  "prd-compute-1.chimera.myteksi.net": [],
+  "prd-compute-2.chimera.myteksi.net": [],
+  "prd-eks-anemoi-001.data-engineering.myteksi.net": [],
+  "prd-eks-spark-001.olympus.myteksi.net": [
+   "10.94.122.186",
+   "10.94.122.87",
+   "10.94.123.86"
+  ],
+  "prd-kafka-ofin.kafka.prd.aws.ovofinansial.com": [],
+  "prd-kafka-ovo.kafka.prd.aws.ovo.id": [],
+  "prd-leopard.coban.myteksi.net": [],
+  "prd-services-1.cauldron.myteksi.net": [
+   "10.234.80.109",
+   "10.234.81.21",
+   "10.234.82.151"
+  ],
+  "prd-uob-jwt.grabpay.com": [],
+  "prd-uob-mtls.grabpay.com": [],
+  "prima.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "prima.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "prober-ui.grab.com": [],
+  "prod.data-engineering.myteksi.net": [],
+  "prod01.ips.connection.grabpay.com": [],
+  "prod01.ips.encryption.grabpay.com": [],
+  "prod01.ips.signing.grabpay.com": [],
+  "prod02.ips.connection.grabpay.com": [],
+  "prod02.ips.signing.grabpay.com": [],
+  "prod03.ips.connection.grabpay.com": [],
+  "prod03.ips.signing.grabpay.com": [],
+  "prod04.ips.connection.grabpay.com": [],
+  "prod04.ips.signing.grabpay.com": [],
+  "prod05.ips.connection.grabpay.com": [],
+  "prod05.ips.signing.grabpay.com": [],
+  "prod06.ips.signing.grabpay.com": [],
+  "product-builder-ui.grab.com": [
+   "99.86.101.102",
+   "99.86.101.112",
+   "99.86.101.94",
+   "99.86.101.99"
+  ],
+  "prometheus.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "pvt.k8s.prd.aws.ovo.id": [],
+  "pvt.k8s.prd.aws.ovofinansial.com": [],
+  "pvt.k8s.stg.aws.ovo.id": [],
+  "pvt.k8s.stg.aws.ovofinansial.com": [],
+  "pvt.obs.plt.aws.ovo.id": [],
+  "qms.grab.com": [],
+  "quest-media.grab.com": [
+   "3.163.175.106",
+   "3.163.175.36",
+   "3.163.175.85",
+   "3.163.175.97"
+  ],
+  "raasboard.grab.com": [
+   "18.172.170.111",
+   "18.172.170.19",
+   "18.172.170.33",
+   "18.172.170.84"
+  ],
+  "rabbitmq-40-valid.apollo-pipeline.grab.geo.azure.myteksi.net": [
+   "10.203.245.145"
+  ],
+  "rabbitmq.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "rabbitmq.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "rabbitmq3.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "ravier.ovo.id": [],
+  "receipt.grab.com": [],
+  "redis-commander.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "rentals.grab.com": [
+   "66.33.60.193",
+   "76.76.21.241"
+  ],
+  "rep.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "rewards.grab.com": [],
+  "rides-api-s3.grab.com": [
+   "3.163.175.103",
+   "3.163.175.120",
+   "3.163.175.74",
+   "3.163.175.98"
+  ],
+  "risk-grwap.cp6.ovo.id": [],
+  "risk-ui.cp6.ovo.id": [],
+  "rudra.grab.com": [],
+  "s3.permissions.engineering.grab.com": [],
+  "saarthi-s3.grab.com": [
+   "52.85.129.10",
+   "52.85.129.47",
+   "52.85.129.87",
+   "52.85.129.96"
+  ],
+  "sbc.voice.grabtaxi.com": [
+   "13.229.193.126"
+  ],
+  "scribe.grab.com": [
+   "18.238.238.101",
+   "18.238.238.21",
+   "18.238.238.29",
+   "18.238.238.99"
+  ],
+  "search-platform.grab.com": [
+   "52.84.158.10",
+   "52.84.158.17",
+   "52.84.158.50",
+   "52.84.158.78"
+  ],
+  "securitas.grab.com": [],
+  "segp.data-platform.myteksi.net": [],
+  "segp.myteksi.net": [],
+  "seller.grab.com": [],
+  "seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "settlement.internal.prd.aws.ovo.id": [
+   "10.218.184.55",
+   "10.218.96.200"
+  ],
+  "settlement.internal.stg.aws.ovo.id": [
+   "10.223.134.109",
+   "10.223.25.237"
+  ],
+  "settlement.ovo.id": [
+   "15.232.118.153",
+   "15.233.38.221",
+   "16.78.122.244"
+  ],
+  "sg.aws.grabpay.com": [],
+  "sg.finance.grab.com": [],
+  "sgqr.grab.com": [],
+  "share.grab.com": [
+   "4.200.131.161"
+  ],
+  "siemreap.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "singapore.waypoint.myteksi.net": [],
+  "sinming.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "sinming.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "sinming2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "sinming3.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "sinmingreports.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "skywalker-ui.grab.com": [],
+  "sm-webkit-test-alpha-ui.grab.com": [],
+  "smi-cm.mesh.grabpay.com": [
+   "10.77.247.125",
+   "10.77.247.184"
+  ],
+  "smi-cm.mesh.prd.aws.ovo.id": [
+   "10.217.219.143",
+   "10.217.219.59",
+   "10.217.219.83"
+  ],
+  "smi-cm.mesh.prd.aws.ovofinansial.com": [
+   "10.219.239.103",
+   "10.219.239.28"
+  ],
+  "smi-cm.mesh.stg.aws.ovo.id": [
+   "10.221.219.147",
+   "10.221.219.27",
+   "10.221.219.91"
+  ],
+  "smi-cm.mesh.stg.aws.ovofinansial.com": [
+   "10.229.239.178",
+   "10.229.239.99"
+  ],
+  "smtp01.smtpcorp.ovo.id": [],
+  "smtp02.smtpcorp.ovo.id": [],
+  "smtp03.smtpcorp.ovo.id": [],
+  "smtp04.smtpcorp.ovo.id": [],
+  "smtp05.smtpcorp.ovo.id": [],
+  "smtpcorp.ovo.id": [],
+  "snorlax.grabpay.com": [],
+  "sonarqube.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "southpark.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "spacetime.ext.grab.com": [],
+  "spportal.grab.com": [
+   "10.2.111.24"
+  ],
+  "spportalbak.grab.com": [
+   "10.2.111.135"
+  ],
+  "spring-gw-glb01.cp6.ovo.id": [],
+  "spring-gw-pub01.cp6.ovo.id": [],
+  "spring-opac-glb01.cp6.ovo.id": [],
+  "sso.grab.com": [
+   "13.215.15.49",
+   "13.215.241.205",
+   "13.228.245.114"
+  ],
+  "staging.data-engineering.myteksi.net": [],
+  "stash.crm.myteksi.net": [],
+  "static.grab.com": [
+   "108.138.94.107",
+   "108.138.94.126",
+   "108.138.94.75",
+   "108.138.94.87"
+  ],
+  "static.ovo.id": [
+   "2600:9000:2004:1600:b:10a2:7380:93a1",
+   "2600:9000:2004:3e00:b:10a2:7380:93a1",
+   "2600:9000:2004:a800:b:10a2:7380:93a1",
+   "2600:9000:2004:ae00:b:10a2:7380:93a1",
+   "2600:9000:2004:d000:b:10a2:7380:93a1",
+   "2600:9000:2004:d400:b:10a2:7380:93a1",
+   "2600:9000:2004:ec00:b:10a2:7380:93a1",
+   "2600:9000:2004:f800:b:10a2:7380:93a1",
+   "52.85.129.120",
+   "52.85.129.44",
+   "52.85.129.47",
+   "52.85.129.8"
+  ],
+  "static.temp-stg.ovo.id": [
+   "18.238.238.103",
+   "18.238.238.113",
+   "18.238.238.22",
+   "18.238.238.8",
+   "2600:9000:2784:800:3:afb8:1540:93a1",
+   "2600:9000:2784:8200:3:afb8:1540:93a1",
+   "2600:9000:2784:8e00:3:afb8:1540:93a1",
+   "2600:9000:2784:9200:3:afb8:1540:93a1",
+   "2600:9000:2784:9c00:3:afb8:1540:93a1",
+   "2600:9000:2784:c00:3:afb8:1540:93a1",
+   "2600:9000:2784:ce00:3:afb8:1540:93a1",
+   "2600:9000:2784:de00:3:afb8:1540:93a1"
+  ],
+  "status.grab.com": [],
+  "stg-api.cp6.ovo.id": [],
+  "stg-apigw-glb01.cp6.ovo.id": [],
+  "stg-apigw01.aws.ovo.id": [
+   "108.137.106.12",
+   "15.232.108.49",
+   "43.218.244.25"
+  ],
+  "stg-eks-anemoi-001.staging.data-engineering.myteksi.net": [],
+  "stg-gcp-apigw.aws.ovo.id": [],
+  "stg-gcp-apigw.cp1.ovo.id": [],
+  "stg-grabpay.com": [],
+  "stg-ingress-controller.internal-tools.myteksi.net": [],
+  "stg-kafka-ofin.kafka.stg.aws.ovofinansial.com": [],
+  "stg-kafka-ovo.kafka.stg.aws.ovo.id": [],
+  "stg-khajana.my.aim.grabpay.com": [],
+  "stg-mtls.grabpay.com": [],
+  "stg-newapigw01.aws.ovo.id": [],
+  "stg-spring-opac-glb01.cp6.ovo.id": [],
+  "stg-uob-jwt.grabpay.com": [],
+  "stg-uob-mtls.grabpay.com": [],
+  "stg-verification.aws.ovo.id": [
+   "108.137.106.12",
+   "15.232.108.49",
+   "43.218.244.25"
+  ],
+  "stg.ovofinansial.com": [],
+  "stm.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "stone-monkey.grab.com": [
+   "52.84.158.28",
+   "52.84.158.71",
+   "52.84.158.88",
+   "52.84.158.97"
+  ],
+  "store.grab.com": [],
+  "subscription-media.grab.com": [
+   "99.86.101.110",
+   "99.86.101.26",
+   "99.86.101.65",
+   "99.86.101.99"
+  ],
+  "supernova.ext.grab.com": [],
+  "sustainability2021.grab.com": [],
+  "svalinn.grab.com": [
+   "52.85.129.48",
+   "52.85.129.56",
+   "52.85.129.81",
+   "52.85.129.94"
+  ],
+  "svc.alpaca-chimera.tis-data.grab.com": [],
+  "svc.chimera.tis-data.grab.com": [],
+  "svc.eks-chimera.tis-data.grab.com": [],
+  "svc.grabfood-chimera.tis-data.grab.com": [],
+  "svc.k8s.tis-data.grab.com": [],
+  "svc.prd-catwalk-1.chimera.myteksi.net": [],
+  "svc.prd-catwalk-2.chimera.myteksi.net": [],
+  "svc.stg-catwalk-1.chimera.myteksi.net": [],
+  "svc.stg-catwalk-2.chimera.myteksi.net": [],
+  "svc.zebra-chimera.tis-data.grab.com": [],
+  "svc2.k8s.tis-data.grab.com": [],
+  "svcb.alpaca-chimera.tis-data.grab.com": [],
+  "svcb.chimera.tis-data.grab.com": [],
+  "svcb.grabfood-chimera.tis-data.grab.com": [],
+  "svcb.k8s.tis-data.grab.com": [],
+  "svcb.zebra-chimera.tis-data.grab.com": [],
+  "swag.grab.com": [
+   "103.21.182.12"
+  ],
+  "tableau-dev.grab.com": [],
+  "tableau-sandbox.grab.com": [],
+  "tableau.grab.com": [],
+  "tampines.drive1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "tampines.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "tampines.echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "tampines.proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "tampines.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "tampinesdisplay.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "taxi.grab.com": [
+   "52.84.158.129",
+   "52.84.158.13",
+   "52.84.158.28",
+   "52.84.158.33"
+  ],
+  "tenable.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "test-fe-scaffolding-ui.grab.com": [
+   "3.163.189.105",
+   "3.163.189.106",
+   "3.163.189.52",
+   "3.163.189.64"
+  ],
+  "test-insurance.grab-sure.com": [],
+  "test-mike-1632-frontend-ui.grab.com": [],
+  "test-nat-webkit-onboarding-ui.grab.com": [],
+  "test-natalie-webkit-new-ui.grab.com": [],
+  "test-webkit-nat-notification-ui.grab.com": [],
+  "test-webkit-noti-nat-ui.grab.com": [],
+  "test-webkit-noti-ui.grab.com": [],
+  "test-webkit-notification-ui.grab.com": [
+   "52.84.158.108",
+   "52.84.158.124",
+   "52.84.158.22",
+   "52.84.158.27"
+  ],
+  "test.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "test01.ips.connection.grabpay.com": [],
+  "test01.ips.signing.grabpay.com": [],
+  "test02.ips.signing.grabpay.com": [],
+  "test03.ips.signing.grabpay.com": [],
+  "test04.ips.signing.grabpay.com": [],
+  "test05.ips.signing.grabpay.com": [],
+  "test06.ips.signing.grabpay.com": [],
+  "testnotinat-ui.grab.com": [],
+  "th.csat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "tis-data.grab.com": [],
+  "tmp-web.ovo.id": [],
+  "tmp2-web.ovo.id": [],
+  "traefik.fairview.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.greenfield.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.marikina.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.metabase.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.rabbitmq.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.siemreap.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.superset.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.tampinesdisplay.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "traefik.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "transformer-legacy.myteksi.net": [
+   "10.190.38.108",
+   "10.190.41.28",
+   "10.190.43.58"
+  ],
+  "transformer.myteksi.net": [
+   "3.163.175.41",
+   "3.163.175.51",
+   "3.163.175.54",
+   "3.163.175.80"
+  ],
+  "transit-ui.grab.com": [
+   "52.84.158.110",
+   "52.84.158.48",
+   "52.84.158.54",
+   "52.84.158.64"
+  ],
+  "transit.grab.com": [
+   "108.138.94.107",
+   "108.138.94.126",
+   "108.138.94.75",
+   "108.138.94.87"
+  ],
+  "trx.grab.com": [],
+  "uat-insurance.grab-sure.com": [
+   "108.138.94.116",
+   "108.138.94.117",
+   "108.138.94.47",
+   "108.138.94.79",
+   "2600:9000:2377:4e00:b:d80a:f5c0:93a1",
+   "2600:9000:2377:6000:b:d80a:f5c0:93a1",
+   "2600:9000:2377:7a00:b:d80a:f5c0:93a1",
+   "2600:9000:2377:8000:b:d80a:f5c0:93a1",
+   "2600:9000:2377:8800:b:d80a:f5c0:93a1",
+   "2600:9000:2377:9800:b:d80a:f5c0:93a1",
+   "2600:9000:2377:d000:b:d80a:f5c0:93a1",
+   "2600:9000:2377:e800:b:d80a:f5c0:93a1"
+  ],
+  "uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "uat2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "uber-hermes2.grabtaxi.com": [
+   "18.143.222.109",
+   "47.128.198.223",
+   "52.77.24.205"
+  ],
+  "unduhspt.grab.com": [],
+  "urs.gandalf.myteksi.net": [],
+  "userservice-int.grabpay.com": [
+   "10.77.201.47",
+   "10.77.216.201",
+   "10.77.227.212"
+  ],
+  "vault-ui.myteksi.net": [
+   "10.0.223.95",
+   "10.0.249.8",
+   "10.0.84.114"
+  ],
+  "vault.prd.aws.ovo.id": [],
+  "vault.prd.aws.ovofinansial.com": [],
+  "vault.stg.aws.ovo.id": [],
+  "vault.stg.aws.ovofinansial.com": [],
+  "ventures.grab.com": [],
+  "view.e.grab.com": [
+   "128.245.50.104"
+  ],
+  "view.id.mkt.grab.com": [
+   "13.111.120.18"
+  ],
+  "view.kh.mkt.grab.com": [
+   "13.111.120.17"
+  ],
+  "view.mkt.grab.com": [
+   "13.111.120.16"
+  ],
+  "view.mm.mkt.grab.com": [
+   "13.111.120.20"
+  ],
+  "view.my.mkt.grab.com": [
+   "13.111.120.19"
+  ],
+  "view.ph.mkt.grab.com": [
+   "13.111.120.24"
+  ],
+  "view.sg.mkt.grab.com": [
+   "13.111.120.21"
+  ],
+  "view.th.mkt.grab.com": [
+   "13.111.120.22"
+  ],
+  "view.vn.mkt.grab.com": [
+   "13.111.120.23"
+  ],
+  "vn.invoice.grab.com": [],
+  "vninvoice.ext.grab.com": [],
+  "vnrnd-ui.grab.com": [
+   "18.238.238.5",
+   "18.238.238.56",
+   "18.238.238.71",
+   "18.238.238.74"
+  ],
+  "voice.grabtaxi.com": [],
+  "vouchers-ui.grab.com": [],
+  "vpn-test.ext.grab.com": [],
+  "vpntest.ext.grab.com": [],
+  "web-ai-ui.grab.com": [
+   "3.163.175.15",
+   "3.163.175.20",
+   "3.163.175.32",
+   "3.163.175.42"
+  ],
+  "webrtc.grab-live.grab.com": [
+   "13.215.129.3",
+   "54.251.78.234",
+   "54.255.112.115"
+  ],
+  "whitehole.ext.grab.com": [],
+  "whitelist.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whitelistbot.tis-data.grab.com": [],
+  "whoami.bbm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "whoami.drive1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.echo1.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.echo2.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.fairview.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.gdcappt.qms.grab.com": [
+   "47.128.251.227"
+  ],
+  "whoami.gmc.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.greenfield.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.kh.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "whoami.kmt.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "whoami.kos.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.marikina.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.metabase.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.mex.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.ph.qms.grab.com": [
+   "47.129.2.21"
+  ],
+  "whoami.proxy-uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.rabbitmq.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.seremban.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.siemreap.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.southpark.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "whoami.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "whoami.uat.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "wiki.grab.com": [
+   "13.215.15.49",
+   "13.215.241.205",
+   "13.228.245.114"
+  ],
+  "wilcon.qms.grab.com": [
+   "13.212.13.79"
+  ],
+  "workspace-manager.grab.com": [
+   "18.172.170.52",
+   "18.172.170.56",
+   "18.172.170.8",
+   "18.172.170.95"
+  ],
+  "wp-assets.ovo.id": [
+   "18.238.238.111",
+   "18.238.238.22",
+   "18.238.238.39",
+   "18.238.238.87"
+  ],
+  "www.aegis.ovo.id": [],
+  "www.analytics-merchant.grab.com": [],
+  "www.api.grabpay.com": [],
+  "www.ca.nacportal.grab.com": [],
+  "www.cabak.nacportal.grab.com": [],
+  "www.csr01.grabpay.com": [],
+  "www.daftar-merchant.ovo.id": [],
+  "www.delivery.hello.ovo.id": [],
+  "www.driver.grab.com": [],
+  "www.fast-eddagw.grabpay.com": [],
+  "www.financesftp.grab.com": [],
+  "www.food-merchant-help.grab.com": [],
+  "www.grab.com": [
+   "108.138.94.107",
+   "108.138.94.126",
+   "108.138.94.75",
+   "108.138.94.87"
+  ],
+  "www.grfmslive.grab.com": [],
+  "www.insurance.ovo.id": [],
+  "www.kedairakangrab.grab.com": [
+   "23.227.38.65"
+  ],
+  "www.lers.grab.com": [],
+  "www.merchant-signup.ovo.id": [],
+  "www.mtls.grabpay.com": [],
+  "www.nac01.nacportal.grab.com": [],
+  "www.nac02.nacportal.grab.com": [],
+  "www.nac03.nacportal.grab.com": [],
+  "www.nac04.nacportal.grab.com": [],
+  "www.nac05.nacportal.grab.com": [],
+  "www.nac06.nacportal.grab.com": [],
+  "www.pg.ovo.id": [],
+  "www.pgdev.ovo.id": [],
+  "www.prd-uob-jwt.grabpay.com": [],
+  "www.prd-uob-mtls.grabpay.com": [],
+  "www.prod05.ips.connection.grabpay.com": [],
+  "www.sbc.voice.grabtaxi.com": [],
+  "www.securitas.grab.com": [],
+  "www.sgqr.grab.com": [],
+  "www.spacetime.ext.grab.com": [],
+  "www.spportal.grab.com": [],
+  "www.spportalbak.grab.com": [],
+  "www.stg-mtls.grabpay.com": [],
+  "www.stm.qms.grab.com": [
+   "47.128.149.253"
+  ],
+  "www.test01.ips.connection.grabpay.com": [],
+  "www.transit.grab.com": [],
+  "www.userservice-int.grabpay.com": [],
+  "www.vn.invoice.grab.com": [],
+  "www.whitehole.ext.grab.com": [],
+  "xtramile.cp6.ovo.id": [],
+  "xtramile.grabpay.com": [],
+  "yoshi-test-20251612-2-bryant-ui.myteksi.net": [],
+  "yoshi-test-20251612-3-bryant-ui.myteksi.net": [],
+  "yoshi-test-20251712-1-bryant-ui.grab.com": [],
+  "yoshi-test-20251712-1-webkit-ui.myteksi.net": [],
+  "yoshi-test-20251712-alpha-ui.grab.com": [],
+  "yoshi-test-20251712-beta-ui.grab.com": [],
+  "yoshi-test-20251712-delta-ui.grab.com": [],
+  "yoshi-test-20251712-epsilon-ui.grab.com": [],
+  "yoshi-test-20251812-1-bryant-ui.grab.com": [],
+  "yoshi-test-20251812-bry-ui.grab.com": [],
+  "yoshi-test-21640364-3.grab.com": [],
+  "yoshi-test-ui.grab.com": [
+   "18.238.217.16",
+   "18.238.217.21",
+   "18.238.217.54",
+   "18.238.217.78"
+  ],
+  "zeppelin-presto.esvc.k8s.tis-data.grab.com": [],
+  "zeppelin-presto.extsvc.k8s.tis-data.grab.com": [],
+  "zeppelin-presto.svc.k8s.tis-data.grab.com": [],
+  "zeppelin.svc2.k8s.tis-data.grab.com": [],
+  "zookeeper.uat.qms.grab.com": [
+   "13.212.13.79"
+  ]
+ },
+ "counts": {
+  "names": 916,
+  "resolve": 517,
+  "no_dns": 399
+ }
+}
