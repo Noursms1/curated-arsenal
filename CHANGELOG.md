@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### The locked behaviours get a gate, and the scope reader's registration turns CI red
-`PENDING` - `data/invariants.json`, `docs/INVARIANTS.md`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_grab_inventory_reconciliation.py`, `engine/sources/whattotest.py`, `tests/test_catalogue_consolidation.py`.
+`f81cc1a` - `data/invariants.json`, `docs/INVARIANTS.md`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_grab_inventory_reconciliation.py`, `engine/sources/whattotest.py`, `tests/test_catalogue_consolidation.py`.
 
 A habit of withdrawing claims is not a system, so the proven behaviours now live in a
 registry that CI enforces. `data/invariants.json` holds one entry per locked behaviour
