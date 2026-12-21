@@ -67,6 +67,15 @@ def analyse(text):
             if folded:
                 value, kind = folded[0], "template"
                 consumed.update(folded[1])
+        if kind == "template" and len(re.findall(r"[A-Za-z0-9]{2,}",
+                                                 re.sub(r"\$\{expr\}", "", value))) == 0:
+            # A template with no literal word in it - jQuery's `"//" + protocol`
+            # is the example - names no endpoint: everything in it is computed.
+            continue
+        if kind == "template" and not re.match(r"^(?:https?:)?//|^/", value):
+            # A fold that produced something that is not a path or a URL - an
+            # object tag, a regular expression's body - is not an endpoint.
+            continue
         if kind == "other":
             continue
         if kind == "path" and len(value) < 4:

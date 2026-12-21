@@ -80,8 +80,12 @@ def test_a_fetch_with_the_record_writes_every_request_down(tmp_path):
         assert record["policy_sentence"].startswith("Automated testing")
         assert record["policy_url"] == "https://example.com/policy"
         assert record["headers_sent"] == ["X-Bug-Bounty", "X-Bug-Bounty"]
+        # The page's own script is fetched; the one it loads from another host is
+        # named as not fetched, because that host is not the program's.
         assert [item["url"] for item in record["requests"]] == [
             "http://127.0.0.1:%d/" % port, "http://127.0.0.1:%d/app.js" % port]
+        assert record["third_party_scripts_not_fetched"] == [
+            {"url": "https://example.com/away.js", "why": "a third-party host the scope does not name"}]
         for item in record["requests"]:
             assert item["fetched_at"] and item["status"] == 200 and item["sha256"]
         assert record["bundles"][0]["url"].endswith("/app.js")

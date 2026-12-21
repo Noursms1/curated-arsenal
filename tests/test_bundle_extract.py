@@ -137,3 +137,21 @@ def test_an_empty_bundle_is_not_reported_as_a_bundle_with_no_endpoints():
     assert body["status"] == "not_recovered"
     assert body["unrecovered"]
     assert body["counts"]["endpoints"] == 0
+
+
+def test_a_regular_expression_body_is_not_an_endpoint():
+    """jQuery turned fifty regex bodies into "endpoints" on the first live run.
+
+    A regex is not code and its body is full of `+` and identifiers, so a fold that
+    walks it invents paths out of a pattern. The literals are blanked before the
+    walk, and this sample is the shape that exposed it.
+    """
+    source = (
+        'function ajax() { return "//" + location.protocol + "//" + location.host; }\n'
+        'var selector = /^#([\\w-]+)$/;\n'
+        'var scheme = /https?:\\/\\/api\\.example\\.test\\/v1/;\n'
+        'var escaped = /(?:^|[^\\\\])(?:\\\\.)*/;\n'
+        'export function init() { ajax(); }\n')
+    body = document(run("--bundle", sample("regex.js", source), "--json"))
+    assert body["counts"]["literals"] > 0
+    assert body["endpoints"] == [], [row["value"] for row in body["endpoints"]]

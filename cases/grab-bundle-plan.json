@@ -1,6 +1,6 @@
 {
  "program": "grab",
- "stage": "policy read from the public program page; no request sent by this agent; one question open",
+ "stage": "run: three hosts contacted, one of them useful; no further requests pending",
  "written_at": "2026-12-21T16:46 EET",
  "why_this_host": "grab.careers is one of the nine URL assets the program's own scope returned, so it is named rather than derived, and a marketing site is the likeliest host in that list to serve a JavaScript bundle. It is not a wildcard guess and it is not a certificate-transparency name.",
  "host": "grab.careers",
@@ -53,5 +53,31 @@
  "headers_required_by_the_policy": [
   "X-Bug-Bounty: HackerOne-<username>",
   "X-Bug-Bounty: Timestamp-<DD-MM-YYYY HH:MM>"
+ ],
+ "runs": [
+  {
+   "record": "cases/grab-bundle-careers.json",
+   "host": "grab.careers",
+   "requests": 1,
+   "result": "301 to https://www.grab.careers/, a host the scope does not name; not followed"
+  },
+  {
+   "record": "cases/grab-bundle-kartaview-first-run.json",
+   "host": "kartaview.org",
+   "requests": 2,
+   "result": "200, 2155 bytes; the page names only a Google Sign-In script. The first version of the tool fetched that script, one request to accounts.google.com, which is a third party the scope does not name. The tool now fetches the page's own host only, and the incident is recorded in that file rather than removed."
+  },
+  {
+   "record": "cases/grab-bundle-kartaview.json",
+   "host": "kartaview.org",
+   "requests": 1,
+   "result": "200 again after the fix; no first-party script on the page, so no bundle"
+  },
+  {
+   "record": "cases/grab-bundle-hungrygowhere.json",
+   "host": "hungrygowhere.com",
+   "requests": 3,
+   "result": "200, 98,886 bytes; jQuery and jQuery Migrate fetched from the same host; both report zero endpoints after the precision fix, which is the honest answer for a vendor library"
+  }
  ]
 }

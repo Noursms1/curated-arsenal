@@ -1,1 +1,0 @@
-fetch("https://api.example.test/v1/users");

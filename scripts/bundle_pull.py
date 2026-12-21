@@ -75,6 +75,7 @@ def _get(url, limit, headers, timeout=20):
             connection.putheader(name, value)
         connection.endheaders()
         response = connection.getresponse()
+        location = response.getheader("Location")
         body = response.read(limit)
         return {
             "url": url,
@@ -82,6 +83,7 @@ def _get(url, limit, headers, timeout=20):
             "bytes": len(body),
             "sha256": hashlib.sha256(body).hexdigest(),
             "duration_ms": int((time.time() - started) * 1000),
+            "location": location,
             "body": body,
         }
     finally:
@@ -125,8 +127,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--page", required=True, help="the page to fetch, on an in-scope host")
     parser.add_argument("--policy-sentence", help="the program's own words that permit this run")
+    parser.add_argument("--policy-quote", action="append", default=[],
+                        help="one more sentence from the same policy, quoted exactly; repeatable")
     parser.add_argument("--policy-url", help="the page that sentence was read from")
     parser.add_argument("--policy-read-at", help="when it was read, ISO 8601")
+    parser.add_argument("--authorized-by", help="who decided this run may go, and when")
     parser.add_argument("--header", action="append", default=[],
                         help="a header to send, as NAME: VALUE; repeatable, and repeats are kept")
     parser.add_argument("--automation-allowed", action="store_true",
@@ -155,10 +160,12 @@ def main(argv=None):
     record = {
         "tool": "bundle_pull",
         "page": args.page,
-        "host": re.match(r"^https?://([A-Za-z0-9.-]+)", args.page).group(1),
+        "host": urllib.parse.urlsplit(args.page).hostname or "",
         "started_at": _now(),
         "rate_per_minute": args.rate,
         "policy_sentence": args.policy_sentence,
+        "policy_quotes": args.policy_quote,
+        "authorized_by": args.authorized_by,
         "policy_url": args.policy_url,
         "policy_read_at": args.policy_read_at,
         "automation_allowed": True,
@@ -179,20 +186,47 @@ def main(argv=None):
         record["stopped"] = "page_unreadable: %s" % failure
         save()
         return _refuse("unreadable", "the page could not be read: %s" % failure)
-    record["requests"].append({key: page[key] for key in ("url", "status", "bytes", "sha256", "duration_ms")})
+    record["requests"].append({key: page[key] for key in ("url", "status", "bytes", "sha256",
+                                                          "duration_ms", "location")})
     record["requests"][-1]["fetched_at"] = _now()
     text = page["body"].decode("utf-8", "replace")
+    bundle_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "bundles")
+    os.makedirs(bundle_dir, exist_ok=True)
+    page_path = os.path.join(bundle_dir, re.sub(r"[^A-Za-z0-9._-]+", "_", record["host"]) + "-page.html")
+    with open(page_path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    record["page_body_path"] = page_path
     save()
+    if page.get("location"):
+        # A redirect to a host the program's scope does not name is not followed:
+        # the mirror rule is that every host has to be in the scope itself.
+        record["stopped"] = ("the page redirects to %s; that host is not one the scope named, so nothing "
+                             "further was requested" % page["location"])
+        save()
+        print(json.dumps(record, indent=1))
+        return 0
 
-    sources = []
+    # Only the page's own host. A script served by a third party is that party's
+    # asset, not the program's: fetching it is a request to a host the scope never
+    # named, which is the same mistake as treating a mirror as the target. The
+    # first version of this tool did follow them, and the record of that run says so.
+    page_host = record["host"]
+    sources, skipped = [], []
     for match in SCRIPT_SRC.finditer(text):
         src = match.group(1)
         if src.startswith("//"):
             src = "https:" + src
         elif src.startswith("/"):
             src = re.match(r"^(https?://[^/]+)", args.page).group(1) + src
-        if src.startswith("http") and src not in sources:
+        if not src.startswith("http"):
+            continue
+        host = urllib.parse.urlsplit(src).hostname or ""
+        if host != page_host:
+            skipped.append({"url": src, "why": "a third-party host the scope does not name"})
+            continue
+        if src not in sources:
             sources.append(src)
+    record["third_party_scripts_not_fetched"] = skipped
 
     for src in sources[: args.max_bundles]:
         time.sleep(interval)
@@ -213,7 +247,9 @@ def main(argv=None):
             continue
         record["requests"].append({key: bundle[key] for key in ("url", "status", "bytes", "sha256", "duration_ms")})
         record["requests"][-1]["fetched_at"] = _now()
-        folder = os.path.join("cases", "bundles")
+        # Bundles and the page body live beside the record, so a run in a test's
+        # temporary directory cannot write into the repository.
+        folder = os.path.join(os.path.dirname(os.path.abspath(args.out)), "bundles")
         os.makedirs(folder, exist_ok=True)
         name = re.sub(r"[^A-Za-z0-9._-]+", "_", src.rsplit("/", 1)[-1])[:80] or "bundle.js"
         path = os.path.join(folder, name)

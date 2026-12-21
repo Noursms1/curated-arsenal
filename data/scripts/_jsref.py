@@ -62,6 +62,27 @@ def unescape(raw):
     return ESCAPE.sub(replace, raw)
 
 
+# A `/` starts a regular expression when the last thing before it cannot end an
+# expression. Reading regex bodies as code is how jQuery's selectors turn into
+# fifty "endpoints": the body is full of `+` and identifiers, and a fold that
+# walks them invents paths out of a pattern.
+REGEX_PRECEDERS = set("(,=:[!&|?{};+-*%<>~^\n")
+
+
+def _starts_regex(text, index):
+    back = index - 1
+    while back >= 0 and text[back] in " \t\r":
+        back -= 1
+    if back < 0:
+        return True
+    previous = text[back]
+    if previous in REGEX_PRECEDERS:
+        return True
+    # After a keyword such as return or typeof, a slash is a regex.
+    word = text[max(0, back - 8):back + 1]
+    return bool(re.search(r"\b(?:return|typeof|instanceof|case|in|of|new|delete|void)$", word))
+
+
 def scan(text):
     """Every string literal with its offset, and the code with literals blanked.
 
@@ -87,6 +108,24 @@ def scan(text):
                 if out[k] != "\n":
                     out[k] = " "
             i = j
+        elif ch == "/" and _starts_regex(text, i):
+            j = i + 1
+            in_class = False
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "[":
+                    in_class = True
+                elif text[j] == "]":
+                    in_class = False
+                elif text[j] == "/" and not in_class:
+                    break
+                j += 1
+            for k in range(i, min(j + 1, n)):
+                if out[k] != "\n":
+                    out[k] = " "
+            i = j + 1
         elif ch in "'\"`":
             quote = ch
             j = i + 1

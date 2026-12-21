@@ -1,0 +1,151 @@
+{
+ "tool": "bundle_pull",
+ "page": "https://hungrygowhere.com",
+ "host": "hungrygowhere.com",
+ "started_at": "2026-12-21T16:41:44+00:00",
+ "rate_per_minute": 12,
+ "policy_sentence": "Please use HackerOne registered accounts <username>@wearehackerone.com addresses or identify yourself by providing your HackerOne username. Include a custom HTTP header in all your traffic.",
+ "policy_quotes": [
+  "Please refrain from automated/scripted account creation."
+ ],
+ "authorized_by": "owner, 2026-12-21 18:40 EET, after reading the policy analysis: header-identified requests, one per host, at the inventory rate",
+ "policy_url": "https://hackerone.com/grab",
+ "policy_read_at": "2026-12-21T16:48:00+02:00",
+ "automation_allowed": true,
+ "headers_sent": [
+  "X-Bug-Bounty",
+  "X-Bug-Bounty"
+ ],
+ "requests": [
+  {
+   "url": "https://hungrygowhere.com",
+   "status": 200,
+   "bytes": 98886,
+   "sha256": "603b9948ba2e7628b6e7fc2a3c924544f8a5e6805fe4873d93e99b542827e759",
+   "duration_ms": 2759,
+   "location": null,
+   "fetched_at": "2026-12-21T16:41:46+00:00"
+  },
+  {
+   "url": "https://hungrygowhere.com/wp-includes/js/jquery/jquery.min.js?ver=3.7.1",
+   "status": 200,
+   "bytes": 87553,
+   "sha256": "cb6f2d32c49d1c2b25e9ffc9aaafa3f83075346c01bcd4ae6eb187392a4292cf",
+   "duration_ms": 870,
+   "fetched_at": "2026-12-21T16:41:52+00:00"
+  },
+  {
+   "url": "https://hungrygowhere.com/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.6.0",
+   "status": 200,
+   "bytes": 19346,
+   "sha256": "2d6c259781f90000bfdb4807db5345824e2b60cbd986f735283d1ce621bb42f3",
+   "duration_ms": 699,
+   "fetched_at": "2026-12-21T16:41:59+00:00"
+  }
+ ],
+ "bundles": [
+  {
+   "url": "https://hungrygowhere.com/wp-includes/js/jquery/jquery.min.js?ver=3.7.1",
+   "path": "cases/bundles/jquery.min.js_ver_3.7.1",
+   "bytes": 87553,
+   "sha256": "cb6f2d32c49d1c2b25e9ffc9aaafa3f83075346c01bcd4ae6eb187392a4292cf",
+   "extraction": {
+    "status": "completed",
+    "counts": {
+     "literals": 969,
+     "functions": 317,
+     "endpoints": 0,
+     "reachable": 0,
+     "unreachable": 0,
+     "templates": 0
+    },
+    "string_table": {
+     "detected": true,
+     "complete": false,
+     "note": "this bundle builds its strings in a table; the literals recovered here are the ones written plainly, and `string_table_decode` is the tool that recovers the rest"
+    },
+    "source_map": null,
+    "endpoints": [],
+    "unreachable": [],
+    "unrecovered": null,
+    "proving_step": "each endpoint above carries its reference chain from module entry; the host-side proof - a control path requested beside the real one - has not run"
+   }
+  },
+  {
+   "url": "https://hungrygowhere.com/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.6.0",
+   "path": "cases/bundles/jquery-migrate.min.js_ver_3.6.0",
+   "bytes": 19346,
+   "sha256": "2d6c259781f90000bfdb4807db5345824e2b60cbd986f735283d1ce621bb42f3",
+   "extraction": {
+    "status": "completed",
+    "counts": {
+     "literals": 382,
+     "functions": 29,
+     "endpoints": 0,
+     "reachable": 0,
+     "unreachable": 0,
+     "templates": 0
+    },
+    "string_table": {
+     "detected": false,
+     "complete": true,
+     "note": "no string table detected"
+    },
+    "source_map": null,
+    "endpoints": [],
+    "unreachable": [],
+    "unrecovered": null,
+    "proving_step": "each endpoint above carries its reference chain from module entry; the host-side proof - a control path requested beside the real one - has not run"
+   }
+  }
+ ],
+ "stopped": null,
+ "page_body_path": "cases/bundles/hungrygowhere.com-page.html",
+ "third_party_scripts_not_fetched": [
+  {
+   "url": "https://static.addtoany.com/menu/page.js",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4638388957072306",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js?ver=2.0",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://cdnjs.cloudflare.com/ajax/libs/jquery-cookie/1.4.1/jquery.cookie.min.js?ver=2.0",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://www.google.com/recaptcha/api.js?render=6LcpH6UrAAAAAEgBsGxad-1DFNOWblmC3xxi9EAG&#038;ver=3.0",
+   "why": "a third-party host the scope does not name"
+  }
+ ],
+ "finished_at": "2026-12-21T16:41:59+00:00",
+ "extraction_correction": "the extraction in this record was redone after the first live run exposed a precision defect: regular-expression bodies were being read as code, so jQuery's selectors were reported as 55 endpoints. Regex literals are now blanked before the reference walk, and a folded value has to name a path or a URL with at least one literal word in it. Both bundles now report zero endpoints, which is the honest answer for a vendor library.",
+ "what_the_result_means": "hungrygowhere.com answers 200 and serves a WordPress page. Two of the five scripts it loads are on its own host: jQuery and jQuery Migrate, 87,553 and 19,346 bytes. Neither carries an endpoint of the site's: what the extractor finds in them is library internals, and after the precision fix it finds no endpoint at all. That is a result about those two files, not about the site: the page's own application code, if any, is in inline script or in the third-party files that were correctly not fetched. The next step for this host is the page's inline script and its WordPress plugin scripts, not another library.",
+ "third_party_not_fetched": [
+  {
+   "url": "https://static.addtoany.com/menu/page.js",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4638388957072306",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js?ver=2.0",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://cdnjs.cloudflare.com/ajax/libs/jquery-cookie/1.4.1/jquery.cookie.min.js?ver=2.0",
+   "why": "a third-party host the scope does not name"
+  },
+  {
+   "url": "https://www.google.com/recaptcha/api.js?render=6LcpH6UrAAAAAEgBsGxad-1DFNOWblmC3xxi9EAG&#038;ver=3.0",
+   "why": "a third-party host the scope does not name"
+  }
+ ]
+}

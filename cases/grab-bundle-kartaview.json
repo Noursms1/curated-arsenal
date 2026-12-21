@@ -1,0 +1,41 @@
+{
+ "tool": "bundle_pull",
+ "page": "https://kartaview.org",
+ "host": "kartaview.org",
+ "started_at": "2026-12-21T16:41:27+00:00",
+ "rate_per_minute": 12,
+ "policy_sentence": "Please use HackerOne registered accounts <username>@wearehackerone.com addresses or identify yourself by providing your HackerOne username. Include a custom HTTP header in all your traffic.",
+ "policy_quotes": [
+  "Please refrain from automated/scripted account creation.",
+  "In the events of a possible bulk enumeration of customer data, refrain from harvesting a large amount of information, a small sample is enough as a proof of concept."
+ ],
+ "authorized_by": "owner, 2026-12-21 18:40 EET, after reading the policy analysis: header-identified requests, one per host, at the inventory rate",
+ "policy_url": "https://hackerone.com/grab",
+ "policy_read_at": "2026-12-21T16:48:00+02:00",
+ "automation_allowed": true,
+ "headers_sent": [
+  "X-Bug-Bounty",
+  "X-Bug-Bounty"
+ ],
+ "requests": [
+  {
+   "url": "https://kartaview.org",
+   "status": 200,
+   "bytes": 2155,
+   "sha256": "d8c9401b439eb14567518c8cbc797a657a9630c275ce901a1ef197c168524d5e",
+   "duration_ms": 636,
+   "location": null,
+   "fetched_at": "2026-12-21T16:41:28+00:00"
+  }
+ ],
+ "bundles": [],
+ "stopped": null,
+ "page_body_path": "cases/bundles/kartaview.org-page.html",
+ "third_party_scripts_not_fetched": [
+  {
+   "url": "https://accounts.google.com/gsi/client",
+   "why": "a third-party host the scope does not name"
+  }
+ ],
+ "finished_at": "2026-12-21T16:41:28+00:00"
+}
