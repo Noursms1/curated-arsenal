@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The Grab profile says where it sends as well as how, and its permission is the snapshot's silence
+`5092917` - `engine/program_profiles.py`, `config/program_profiles.json`, `tests/test_grab_profile.py`.
+
+The profile answered "how we send" and not "where we send". It now names both by reference:
+the scope is the program's asset-list read, checked by `engine/scope.py` where an
+out-of-scope entry always beats a wildcard, recorded at `cases/grab-inventory.json` - and it
+is not copied into the profile, because a second hand-kept copy is the drift this
+repository keeps finding. The ineligible classes live in the profile's own list, read by
+`engine/program_brief.py`, and that list is marked `partial`: two classes are recorded and
+the policy's out-of-scope section carries more, so a run filtering on it alone would accept
+classes the program excludes.
+
+The automation state is now `not_prohibited_in_snapshot`, a new value weaker than `allowed`
+on purpose: the snapshot does not forbid automated scanning, and it does not permit it
+either. The run verdict keeps `needs_validation` true and says so in words, so absence of a
+prohibition is never read as a general permission. The quote check is renamed for what it
+is - a staleness guard: it proves the sentences are still in the file, not that they sit in
+the row or column the field claims. The holiday note carries an expiry date and expires by
+itself, and a stale profile refuses program traffic while letting the local experiment run
+and record that it did. An explicitly empty `required_headers` block is now a legitimate
+shape, distinct from a block that was never filled in.
 ### A Grab profile, built from the committed policy text and nothing else
 `2711bae` - `config/program_profiles.json`, `tests/test_grab_profile.py`.
 
