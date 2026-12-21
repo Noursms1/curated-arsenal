@@ -261,10 +261,23 @@ def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> D
     """
     from engine import program_rules
 
+    automation = re.compile(r"(?i)automated|automation|scanner|scanning|rate limit|requests? per|traffic")
+
+    # The text first, with no profile: a specific clause that is silent about
+    # automation is a question for a person, and a profile's program-level stance
+    # is not allowed to answer it. Silence in a clause is not permission.
+    text_verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED,
+                                       handle=None)
+    text_sentence = (text_verdict.get("matches") or [{}])[0].get("sentence")
+    if (text_verdict.get("status") == "blocked" and text_sentence
+            and not automation.search(text_sentence)):
+        return {"value": "manual", "quote": text_sentence,
+                "decided_by": text_verdict.get("decided_by"),
+                "reason": "a clause restricts something without addressing automation"}
+
     verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle=handle)
     status = verdict.get("status")
     sentence = (verdict.get("matches") or [{}])[0].get("sentence")
-    automation = re.compile(r"(?i)automated|automation|scanner|scanning|rate limit|requests? per|traffic")
     if status == "blocked":
         # A prohibition that never mentions automation is not a verdict about
         # automation. It goes to a human rather than being read as a ban.

@@ -107,10 +107,21 @@ def test_an_automation_verdict_is_one_of_three_and_never_a_default():
     assert unstated["value"] == "unstated"
 
 
-def test_a_prohibition_about_something_else_goes_to_manual(profile, ):
-    """grab's M&A note forbids nothing about automation; it is not a ban on runs."""
-    verdict = pm.automation_verdict(
-        "**Note :** For Mergers and Acquisitions (M&A) until explicitly listed in the "
-        "scope section, we will only accept reports of critical and high-severity bugs .",
-        "grab")
-    assert verdict["value"] == "manual"
+def test_a_prohibition_about_something_else_goes_to_manual():
+    """grab's M&A note forbids nothing about automation; it is not a ban on runs.
+
+    Two assertions, because there are two ways to reach this and only one of them
+    is about the text: a program with no profile resolves the note by the text
+    rule, and grab - which has a profile - still resolves it to manual, because a
+    profile's program-level stance cannot answer a clause that is silent. The
+    test takes no fixture: a test that passes because the real profile was
+    replaced stops describing the program it names.
+    """
+    note = ("**Note :** For Mergers and Acquisitions (M&A) until explicitly listed in "
+            "the scope section, we will only accept reports of critical and high-severity "
+            "bugs .")
+    without = pm.automation_verdict(note, "a-program-with-no-profile")
+    assert without["value"] == "manual"
+    with_profile = pm.automation_verdict(note, "grab")
+    assert with_profile["value"] == "manual", with_profile
+    assert with_profile["quote"] and "Mergers and Acquisitions" in with_profile["quote"]
