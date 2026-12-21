@@ -91,3 +91,17 @@ def test_relabelling_rewrites_the_reading_and_makes_no_request(tmp_path, monkeyp
     after = json.load(open(path))
     assert after["rows"][0]["classification"] == "identity-gated"
     assert after["relabelled"]["requests_sent"] == 0
+
+
+def test_the_three_gates_are_one_named_class_and_each_keeps_its_own_label():
+    """An identity provider, a client certificate and a login all mean the same thing."""
+    iap = passive_enum.classify("jira.example.test", _res(307, {"location": "/__gcp_iap_oauth_prompt/"}))
+    mtls = passive_enum.classify("fleetdm-proxy.example.test", _res(400, {"body": b""},
+                                                                   b"<title>400 No required SSL certificate was sent</title>"))
+    login = passive_enum.classify("lease.example.test", _res(302, {"location": "/_ah/conflogin?continue=x"}))
+    assert iap[0] == "identity-gated"
+    assert mtls[0] == "client-certificate gate"
+    assert login[0] == "login page"
+    assert [passive_enum.gate_of(label[0]) for label in (iap, mtls, login)] == [
+        "identity provider", "client certificate", "application login"]
+    assert passive_enum.gate_of("public application") is None

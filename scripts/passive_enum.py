@@ -142,6 +142,9 @@ def classify(name, res):
     # OAuth consent screen is the host saying "not without an account", and a first
     # version of this classifier read it as "answering", which is the mistake that turns
     # a refusal into a finding.
+    if ("ssl certificate" in haystack or "certificate required" in haystack
+            or (status == 400 and "client certificate" in haystack)):
+        return ("client-certificate gate", "the host refuses the connection without a client certificate", title, location)
     if "iap_oauth" in haystack or "accounts.google.com/o/oauth2" in haystack or "login.microsoftonline" in haystack:
         return ("identity-gated", "the root redirects to an identity provider (%s), so nothing behind it is public"
                 % (location or "a sign-in prompt"), title, location)
@@ -176,6 +179,7 @@ def relabel(path):
         if row.get("title"):
             res["body"] = ("<title>%s</title>" % row["title"]).encode()
         label, why, _title, _loc = classify(row["name"], res)
+        row["gate"] = gate_of(label)
         if label != row.get("classification"):
             changed.append({"name": row["name"], "was": row.get("classification"), "now": label})
             row["classification"] = label
@@ -185,6 +189,18 @@ def relabel(path):
     json.dump(data, open(path, "w"), indent=1)
     open(path, "a").write("\n")
     return changed
+
+
+GATE_LABELS = {
+    "identity-gated": "identity provider",
+    "client-certificate gate": "client certificate",
+    "login page": "application login",
+}
+
+
+def gate_of(label):
+    """The three gates mean the same thing - not without an account - and each is named."""
+    return GATE_LABELS.get(label)
 
 
 def run(domain, pause=0.4, max_hosts=None, timeout=15, skip=0, cache=None, out=None):
@@ -245,6 +261,7 @@ def run(domain, pause=0.4, max_hosts=None, timeout=15, skip=0, cache=None, out=N
             row["note"] = "https failed at the certificate, so the root was asked once over http"
         label, why, title, location = classify(name, res)
         row.update({
+            "gate": gate_of(label),
             "status": res.get("status"),
             "server": (res.get("headers") or {}).get("server"),
             "location": location,
