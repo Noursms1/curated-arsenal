@@ -23,6 +23,30 @@
    "unknown": [],
    "verdict": "clean"
   },
+  "open_redirect": {
+   "attempts": [
+    {
+     "angle": "ask the redirect parameter for another host and read the Location",
+     "at": "2026-12-21T01:06:35Z",
+     "detail": "no request was recorded, so the silence proves nothing",
+     "kind": null,
+     "outcome": "cannot_determine",
+     "pair": false,
+     "proof": null,
+     "requests_sent": 0,
+     "surface": "application",
+     "target": "https://www.airbnb.com/",
+     "tool": "open_redirect_advanced_30_bypass_payload"
+    }
+   ],
+   "name": "open_redirect",
+   "superseded": [],
+   "unknown": [
+    "open_redirect_advanced_30_bypass_payload (ask the redirect parameter for another host and read the Location): no request was recorded, so the silence proves nothing",
+    "no attempt produced a finding-free answer from a proven check"
+   ],
+   "verdict": "cannot_determine"
+  },
   "reflected_input": {
    "attempts": [
     {

@@ -71,6 +71,10 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 | 02:34 21 Dec | one.airbnb.com, www.airbnb.com | reflected input, injection on a manufactured `?q=`, stored input on one.airbnb.com | clean on all four | open redirect not asked on these two yet; the stored-input run takes about 65 seconds here, so it is run on its own, not in a batch |
 | 02:31 21 Dec | open.airbnb.com, support-api.airbnb.com | preflight only | **cannot_determine** - connection error, no answer at all | not tested; `assets.airbnb.com` answers 403 to a plain GET |
 
+| 03:06 21 Dec | one.airbnb.com, www.airbnb.com | open redirect | **cannot_determine** on both - no redirect-style parameter to ask | the airbnb question set is exhausted on its three reachable hosts; rotation reason recorded |
+| 03:06 21 Dec | spectacles.com, blog.playcanvas.com | reflected input | clean on both | snapchat is third in the ordering. Its policy forbids automated tools that generate significant traffic, so each question runs with its small payload set and nothing is batched |
+| 03:06 21 Dec | kit.snapchat.com, snappublisher.snapchat.com, developer.playcanvas.com, geofilters.snapchat.com | preflight only | answered, nothing asked yet | the next pass on snapchat |
+
 ## Other targets visited
 
 | when | target | outcome |
