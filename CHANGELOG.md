@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-21
 
 ### A reverse-engineering layer that proves what it finds, and refuses what it cannot prove
-`PENDING` - `skills/re/`, `engine/skills.py`, `data/scripts/bundle_extract.py`, `data/scripts/sourcemap_recover.py`, `data/scripts/string_table_decode.py`, `data/scripts/elf_surface.py`, `data/scripts/macho_surface.py`, `data/scripts/_jsref.py`, `tests/re_fixtures.py`, `tests/test_re_skills.py`, `tests/test_bundle_extract.py`, `tests/test_sourcemap_recover.py`, `tests/test_string_table_decode.py`, `tests/test_elf_surface.py`, `tests/test_macho_surface.py`, `tests/test_registered_re_tools.py`, `docs/REVERSE-ENGINEERING.md`, `app.py`.
+`cd9abdc` - `skills/re/`, `engine/skills.py`, `data/scripts/bundle_extract.py`, `data/scripts/sourcemap_recover.py`, `data/scripts/string_table_decode.py`, `data/scripts/elf_surface.py`, `data/scripts/macho_surface.py`, `data/scripts/_jsref.py`, `tests/re_fixtures.py`, `tests/test_re_skills.py`, `tests/test_bundle_extract.py`, `tests/test_sourcemap_recover.py`, `tests/test_string_table_decode.py`, `tests/test_elf_surface.py`, `tests/test_macho_surface.py`, `tests/test_registered_re_tools.py`, `docs/REVERSE-ENGINEERING.md`, `app.py`.
 
 Five capabilities, one directory each, ordered by what the hunt needs next: the
 bundle extractor first because the grab estate is hostnames serving JavaScript and
