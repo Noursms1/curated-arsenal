@@ -151,9 +151,10 @@ Nothing executes until the artefact is bound to the run and to the program.
 - For an Android target, intake records package name, version name, version
   code and APK hash, and returns no identity. Signing certificate fingerprint
   is established during analysis, not at intake. Binding requires a verified
-  fingerprint from the analysis plane, and until that verifier is wired, v2 and
-  v3 artefacts are package-matched only with a `cannot_determine` binding
-  verdict, never bound.
+  fingerprint from the analysis plane. That verifier is `apksigner verify
+  --verbose --print-certs`, and its proof names the hash of the file it verified,
+  so a v2 or v3 artefact whose proof is missing, or names a different file, is
+  package-matched only with a `cannot_determine` binding verdict, never bound.
 - The run is refused before provisioning when package or signing certificate
   does not match the program asset or its known-good reference.
 - When no known-good signing certificate reference exists, artefact identity
