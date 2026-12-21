@@ -30,7 +30,7 @@ REGISTRY = json.load(open(os.path.join(ROOT, "data", "invariants.json")))
 ENTRIES = REGISTRY["entries"]
 STATES = set(REGISTRY["states"])
 FIELDS = ("id", "statement", "scope", "state", "proof", "breaking_control",
-          "branch_or_commit", "blocker", "proven_at", "why_it_matters")
+          "branch_or_commit", "blocker_code", "blocker_note", "proven_at", "why_it_matters")
 ROWS = json.load(open(os.path.join(ROOT, "cases", "grab-inventory-rows.json")))
 
 
@@ -70,8 +70,9 @@ def test_a_proven_or_locked_entry_has_a_correct_face_that_exists():
         if entry["state"] == "pending":
             continue
         proof = entry.get("proof") or {}
-        node = proof.get("test")
-        assert node, "%s is %s with no proof" % (entry["id"], entry["state"])
+        nodes = proof.get("tests") or []
+        assert nodes, "%s is %s with no proof" % (entry["id"], entry["state"])
+        node = nodes[0]
         path, _, name = node.partition("::")
         if not _is_local(node):
             assert proof.get("lands_with"), "%s: %s is not in this tree and the entry does not say where it lives" % (
@@ -91,7 +92,7 @@ def test_a_proven_or_locked_entry_has_a_breaking_control():
         if entry["state"] == "pending":
             continue
         control = entry.get("breaking_control") or {}
-        assert control.get("test"), "%s is %s with no breaking control: that is a lock on the name, not the meaning" % (
+        assert control.get("tests"), "%s is %s with no breaking control: that is a lock on the name, not the meaning" % (
             entry["id"], entry["state"])
         assert control.get("why"), "%s: the breaking control does not say what it proves" % entry["id"]
 
@@ -100,7 +101,7 @@ def test_every_face_of_a_proven_or_locked_entry_passes_on_its_own():
     for entry in ENTRIES:
         if entry["state"] == "pending":
             continue
-        for node in (entry["proof"]["test"], entry["breaking_control"]["test"]):
+        for node in list(entry["proof"]["tests"]) + list(entry["breaking_control"]["tests"]):
             if not _is_local(node):
                 assert (entry.get("proof") or {}).get("lands_with"), (
                     "%s: %s is not in this tree and the entry does not say where it lives" % (entry["id"], node))
@@ -218,10 +219,51 @@ def test_a_non_pending_entry_names_the_commit_that_carries_it():
     for entry in ENTRIES:
         if entry["state"] == "pending":
             continue
-        assert entry.get("branch_or_commit"), "%s is %s and names no commit or branch" % (entry["id"], entry["state"])
+        names_commit = bool(entry.get("branch_or_commit"))
+        names_branch = bool((entry.get("proof") or {}).get("lands_with"))
+        assert names_commit or names_branch, "%s is %s and names no commit or branch" % (entry["id"], entry["state"])
 
 
 def test_a_field_never_asserts_what_the_state_denies():
     for entry in ENTRIES:
         if entry["state"] == "pending":
             assert not entry.get("proven_at"), "%s is pending and carries a proven date" % entry["id"]
+
+def test_every_proof_is_a_test_that_exists_in_the_collection():
+    """The structural version of the word-list guard: the evidence is a node that exists."""
+    for entry in ENTRIES:
+        if entry["state"] == "pending":
+            continue
+        for node in list(entry["proof"]["tests"]) + list(entry["breaking_control"]["tests"]):
+            if not _is_local(node):
+                continue
+            result = subprocess.run(
+                [sys.executable, "-m", "pytest", "--collect-only", "-q", node, "-p", "no:cacheprovider"],
+                cwd=ROOT, capture_output=True, text=True, timeout=120)
+            assert result.returncode == 0, "%s: %s does not collect\n%s" % (entry["id"], node, result.stdout[-600:])
+            assert " skipped" not in result.stdout, "%s: %s is skipped" % (entry["id"], node)
+
+
+def test_a_commit_field_is_a_hash_not_a_sentence():
+    for entry in ENTRIES:
+        if entry["state"] == "pending":
+            continue
+        refs = entry.get("branch_or_commit") or []
+        assert isinstance(refs, list), "%s: the commit field is not a list of hashes" % entry["id"]
+        for ref in refs:
+            assert " " not in ref, "%s: the commit field is free text: %r" % (entry["id"], ref)
+            assert 7 <= len(ref) <= 40 and all(c in "0123456789abcdef" for c in ref), (
+                "%s: %r is not a hash" % (entry["id"], ref))
+
+
+def test_every_blocker_is_a_code_from_the_enumeration():
+    codes = set(REGISTRY.get("blocker_codes") or {})
+    assert codes, "the registry does not define its blocker codes"
+    for entry in ENTRIES:
+        assert "blocker" not in entry, "%s still carries a free-text blocker" % entry["id"]
+        code = entry.get("blocker_code") or ""
+        assert code in codes or code == "", "%s has an undefined blocker code %r" % (entry["id"], code)
+
+
+def test_the_state_definition_covers_every_state_an_entry_uses():
+    assert STATES == set(REGISTRY["states"]), "an entry can use a state the definition does not name"

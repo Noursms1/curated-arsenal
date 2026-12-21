@@ -73,13 +73,19 @@ def render(registry):
             lines.append("### `%s`\n" % entry["id"])
             lines.append("%s\n" % entry["statement"])
             lines.append("- **scope**: %s" % entry["scope"])
-            proof = (entry.get("proof") or {}).get("test") or ""
-            lines.append("- **correct-face test**: %s" % ("`%s`" % proof if proof else "_empty_"))
+            proof = (entry.get("proof") or {}).get("tests") or []
+            lines.append("- **correct-face tests**: %s" % (", ".join("`%s`" % node for node in proof) or "_empty_"))
             control = entry.get("breaking_control") or {}
-            lines.append("- **breaking control**: %s" % ("`%s` - %s" % (control["test"], control["why"])
-                                                          if control.get("test") else ("_empty_ - %s" % control.get("why", ""))))
-            lines.append("- **branch or commit**: %s" % (entry.get("branch_or_commit") or "_empty_"))
-            lines.append("- **blocker**: %s" % (entry.get("blocker") or "_empty_"))
+            controls = control.get("tests") or []
+            lines.append("- **breaking control**: %s" % (
+                ("%s - %s" % (", ".join("`%s`" % node for node in controls), control.get("why", "")))
+                if controls else ("_empty_ - %s" % control.get("why", ""))))
+            commits = entry.get("branch_or_commit") or []
+            lines.append("- **commits**: %s" % (", ".join("`%s`" % c for c in commits) or "_empty_"))
+            lines.append("- **blocker**: %s%s" % (entry.get("blocker_code") or "_empty_",
+                                                   (" - " + entry["blocker_note"]) if entry.get("blocker_note") else ""))
+            for requirement in entry.get("requirements") or []:
+                lines.append("- **requirement**: %s" % requirement)
             lines.append("- **proven**: %s" % (entry.get("proven_at") or "_not yet_"))
             lines.append("- **why it matters**: %s\n" % entry["why_it_matters"])
 

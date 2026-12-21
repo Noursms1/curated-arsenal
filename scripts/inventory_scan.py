@@ -28,7 +28,11 @@ CONTAINMENT = (
     "grow its own."
 )
 
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+# Literal loopback only. The guard refuses a local or internal address reached by name -
+# "localhost" included - because scope over a name was being read as authorization to reach
+# whatever the name resolved to. This containment says the same thing, so a caller who wants
+# this machine names it as an address.
+LOCAL_HOSTS = {"127.0.0.1", "::1", "0.0.0.0"}
 
 
 def _refuse_remote(hosts):
