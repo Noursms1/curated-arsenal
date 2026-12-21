@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A push is not done until its conclusion is read
+`6353645` - `docs/VERIFICATION.md`.
+
+CI was red from `10c1b87` and nobody read it. Four pushes went out with no conclusion read
+for any of them, and a run cancelled by the next push was mistaken for nothing to see, so
+each push cancelled the run that would have reported the red. The last green head was
+`67512df`; the red was 51 tests across 15 files, every one a run refused because the program
+had no profile, and the guard, the ineligible filter and the local proof were all built on
+top of it.
+
+The rule now written down: the check is the run for the head that is on `main`, and its
+conclusion is green, red with a named test, or still running. Queued and cancelled are states
+to report, never states to move past.
+
+The same page records the live consequence of the onboarding rule, because it is not a
+fixture artifact: Cloudflare's profile has no `required_headers` block, so a Cloudflare run
+would be refused today until someone records that it requires none. The next piece of profile
+work is to go through the ten programs and record the header decision for each,
+`explicitly_none` where that is the answer.
+
 ### The local proof cites the nuclei run that exists, and the qms row carries its own limit
 `5b2e05b` - `cases/grab-local-experiment.json`, `scripts/local_proof_record.py`, `tests/test_local_proof.py`, `data/invariants.json`, `docs/VERIFICATION.md`.
 
