@@ -190,24 +190,28 @@
   "no answer (transport)"
  ],
  "note": "This plan was written before the first root request. The count that follows is produced by inventory_scan.py at the rate above.",
- "classification_first_window": {
-  "how": "scripts/inventory_scan.py, one root request per host, 12/min requested",
-  "classified": 11,
-  "requests_sent": 2,
-  "counts": {
-   "no answer": 5,
-   "other": 2,
-   "public application": 1,
-   "refuses": 3
-  },
-  "note": "measured pace is slower than the plan's 12/min because request latency adds to the interval; the real figure is recorded here rather than the requested one",
-  "remaining": 506,
-  "timing": "not measured per row. Two passes of about 100 seconds each classified the hosts above; that is the only timing recorded, so no per-minute figure is claimed here"
- },
  "two_different_facts": {
   "lookable_now": 517,
   "used_to_exist": 399,
   "why_they_are_kept_apart": "517 is what can be looked at now. 399 is what a certificate was once issued for and no longer resolves. They are not two halves of one estate, and a reader who adds them gets a number that is wrong in both directions: it overstates the estate today and understates what it once was",
   "rule": "wherever these appear - here, in the surface map, in the closing entry - they appear apart and labelled"
+ },
+ "classification_progress": {
+  "classified": 48,
+  "of_resolving": 517,
+  "requests_sent": 13,
+  "counts": {
+   "no answer": 28,
+   "other": 9,
+   "public application": 2,
+   "redirect": 1,
+   "refuses": 8
+  },
+  "no_answer_reasons": {
+   "tls_alert": 1,
+   "timeout": 4
+  },
+  "note": "'no answer' is not 'nothing there': the reasons recorded beside each row are TLS alerts, handshake and read timeouts, and transport failures. The category exists so the closing entry can say why a host was not covered",
+  "remaining": 469
  }
 }

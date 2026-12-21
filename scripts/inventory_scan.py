@@ -21,12 +21,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import passive_enum  # noqa: E402
 
 
-def _write(path, rows, hosts, per_minute, sent, stopped=False):
+def _write(path, rows, hosts, per_minute, sent, stopped=False, previous_sent=0):
     payload = {
         "generator": "scripts/inventory_scan.py",
         "hosts_in_list": len(hosts),
         "classified": len(rows),
-        "requests_sent": sent,
+        "requests_sent": previous_sent + sent,
         "per_minute": per_minute,
         "implied_window_minutes": round(len(hosts) / float(per_minute), 1),
         "stopped": stopped,
@@ -40,8 +40,11 @@ def _write(path, rows, hosts, per_minute, sent, stopped=False):
 def run(hosts, per_minute, start=0, count=None, out=None, timeout=15):
     interval = 60.0 / per_minute
     rows = []
+    previous_sent = 0
     if out and os.path.exists(out):
-        rows = json.load(open(out)).get("rows") or []
+        existing = json.load(open(out))
+        rows = existing.get("rows") or []
+        previous_sent = existing.get("requests_sent") or 0
     done = {row["host"] for row in rows}
     todo = [h for h in hosts if h not in done]
     window = todo[start:start + count] if count else todo[start:]
@@ -57,7 +60,7 @@ def run(hosts, per_minute, start=0, count=None, out=None, timeout=15):
             row["why"] = "no address for the name; nothing was sent to it"
             rows.append(row)
             if out:
-                _write(out, rows, hosts, per_minute, sent)
+                _write(out, rows, hosts, per_minute, sent, previous_sent=previous_sent)
             continue
         res = passive_enum.root_request("https://%s/" % host, timeout=timeout)
         sent += 1
@@ -68,9 +71,11 @@ def run(hosts, per_minute, start=0, count=None, out=None, timeout=15):
         label, why, title, location = passive_enum.classify(host, res)
         row.update({"status": res.get("status"), "server": (res.get("headers") or {}).get("server"),
                     "location": location, "title": title, "classification": label, "why": why})
+        if res.get("error"):
+            row["error"] = res["error"][:200]
         rows.append(row)
         if out:
-            _write(out, rows, hosts, per_minute, sent)
+            _write(out, rows, hosts, per_minute, sent, previous_sent=previous_sent)
         if label == "rate limited":
             return {"rows": rows, "sent": sent, "stopped": "the host answered with a rate limit; the run stopped"}
         time.sleep(interval)
