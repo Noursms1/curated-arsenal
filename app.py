@@ -853,10 +853,10 @@ def _session_store() -> "sessions.SessionStore":
         raise ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
 
 
-def artefact_store() -> "artefacts.ArtefactStore":
-    """The quarantine store, or a refusal that names the decision outstanding."""
+def artefact_storage() -> "artefacts.StorageProvider":
+    """The storage provider, or a refusal that names the decision outstanding."""
     try:
-        return artefacts.store_from_env()
+        return artefacts.storage_from_env()
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
 
@@ -2795,7 +2795,7 @@ def api_artefact_upload():
             source_reference=(request.form.get("source_reference") or "").strip() or None,
             filename=upload.filename,
             declared_type=(request.form.get("declared_type") or "").strip() or None,
-            store=artefact_store(),
+            provider=artefact_storage(),
         )
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
@@ -2814,7 +2814,7 @@ def api_artefact_identity(artefact_id: str):
     """
     call = current_call()
     record = _artefact(artefact_id)
-    result = identity.extract(record, store=artefact_store())
+    result = identity.extract(record, provider=artefact_storage())
     _artefact_book().update(artefact_id, {"identity": result})
     return call.respond(result={"artefact_id": artefact_id, "identity": result})
 
@@ -2856,7 +2856,7 @@ def api_artefact_fetch(artefact_id: str):
     call = current_call()
     record = _artefact(artefact_id)
     try:
-        issued = artefacts.signed_fetch(record)
+        issued = artefacts.signed_fetch(record, area=artefacts.QUARANTINE)
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
     return call.respond(result=issued)
@@ -2877,11 +2877,9 @@ def api_artefact_content(artefact_id: str):
     except (TypeError, ValueError):
         raise ApiDenied("fetch_denied", "The fetch URL is missing its expiry.", 403)
     try:
-        artefacts.verify_fetch(record, request.args.get("token", ""), expires)
-    except artefacts.ArtefactError as exc:
-        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
-    try:
-        data = artefact_store().get(record["stored_key"])
+        artefacts.verify_fetch(record, request.args.get("token", ""), expires,
+                               area=artefacts.QUARANTINE)
+        data = artefacts.fetch_verified(artefact_storage(), record, area=artefacts.QUARANTINE)
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
     return send_file(io.BytesIO(data), mimetype="application/octet-stream",
