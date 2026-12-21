@@ -30,9 +30,9 @@ that a later reader does not mistake it for a behaviour that broke.
 | state | entries |
 | --- | --- |
 | locked | 0 |
-| proven | 8 |
-| pending | 2 |
-| **total** | **10** |
+| proven | 9 |
+| pending | 3 |
+| **total** | **12** |
 
 ## Proven
 
@@ -78,7 +78,7 @@ The identifying header travels on the request the tool actually makes, proven ag
 
 - **scope**: nuclei's requests and the inventory's requests, both under the guard.
 - **correct-face test**: `tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests`
-- **breaking control**: `tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it` - planned: the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it
+- **breaking control**: `tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it` - the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it
 - **branch or commit**: origin/headers-on-every-request at bdf4784
 - **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
 - **proven**: 2026-12-21
@@ -90,7 +90,7 @@ The render refuses rather than falling back: a missing handle or a surviving pla
 
 - **scope**: the template render that builds the request headers.
 - **correct-face test**: `tests/test_program_headers.py::test_a_script_stops_rather_than_send_a_placeholder`
-- **breaking control**: `tests/test_program_headers.py::test_no_headers_means_no_patch` - planned: a template with a placeholder left in must stop the run, where the control is a complete template that renders
+- **breaking control**: `tests/test_program_headers.py::test_no_headers_means_no_patch` - a template with a placeholder left in must stop the run, where the control is a complete template that renders
 - **branch or commit**: origin/headers-on-every-request at bdf4784
 - **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
 - **proven**: 2026-12-21
@@ -114,7 +114,7 @@ A credential-bearing header is recorded as a name and a presence, or as an HMAC 
 
 - **scope**: the run record and any artefact written from it.
 - **correct-face test**: `tests/test_program_headers.py::test_the_record_keeps_an_identifying_value_and_never_a_credential`
-- **breaking control**: `tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected` - planned: a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence
+- **breaking control**: `tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected` - a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence
 - **branch or commit**: origin/headers-on-every-request at bdf4784
 - **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
 - **proven**: 2026-12-21
@@ -127,10 +127,22 @@ The scope reader produces its artefact with every socket refused, and an actual 
 - **scope**: scripts/scope_read.py.
 - **correct-face test**: `tests/test_scope_read.py::test_it_works_with_the_network_blocked`
 - **breaking control**: `tests/test_scope_read.py::test_a_connection_attempt_under_the_same_lock_fails` - reading a page with sockets refused does not prove the refusal works; a connection attempt under the same lock must fail
-- **branch or commit**: _empty_
+- **branch or commit**: 0df2cb0 (the network-blocked proof) and 858770d (the breaking face)
 - **blocker**: green CI on the head that carries it
 - **proven**: 2026-12-21
 - **why it matters**: Its classification as a local reader rests on this, not on its name.
+
+### `no-connection-site-undecided`
+
+No module in the tree opens a network connection that nobody decided about: every connection site is either behind the guard or named on a snapshot list with its policy row.
+
+- **scope**: the whole tree, by static inspection of connection sites.
+- **correct-face test**: `tests/test_net_sites.py::test_the_tree_has_no_connection_site_nobody_decided_about`
+- **breaking control**: `tests/test_net_sites.py::test_it_fires_on_a_file_that_opens_its_own_connection` - a file that opens its own connection must make the check fire, or the check is a snapshot of what it already agrees with
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2026-12-21
+- **why it matters**: This is the check that makes a new unguarded connection site visible instead of silent. The known-unguarded list is a snapshot, not a permission.
 
 
 ## Pending
@@ -141,10 +153,10 @@ The identifying header does not travel outside the program's scope: an in-scope 
 
 - **scope**: every request the guard permits, and the discovery sources, which carry no program header at all.
 - **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check
+- **breaking control**: _empty_ - written as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check
 - **branch or commit**: origin/headers-on-every-request at bdf4784
 - **blocker**: the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim
-- **proven**: 2026-12-21
+- **proven**: _not yet_
 - **why it matters**: A redirect or a source service that receives the header is a request the program never offered.
 
 ### `hackerone-submit-allowlisted`
@@ -153,11 +165,23 @@ The submission client reaches only its named hosts, carries its token nowhere el
 
 - **scope**: the hackerone_submit tool and anything that shares its credential.
 - **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned: a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds
+- **breaking control**: _empty_ - a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds
 - **branch or commit**: _empty_
 - **blocker**: not written yet
 - **proven**: _not yet_
 - **why it matters**: It holds the account credential; a redirect or a shared client is how that credential leaves.
+
+### `redirect-inside-scope-is-a-new-attempt`
+
+A redirect whose destination is inside the program's scope is a new attempt, scheduled, through the same gates; the destination is recorded and never followed automatically.
+
+- **scope**: the inventory path and the guard.
+- **correct-face test**: _empty_
+- **breaking control**: _empty_ - a redirect to an in-scope host must produce a separate scheduled attempt with its own record, and the control is the same redirect to an out-of-scope host, which produces an observation and no attempt
+- **branch or commit**: _empty_
+- **blocker**: not written: the policy is recorded in the case file, the mechanism is not
+- **proven**: _not yet_
+- **why it matters**: Following a redirect automatically is how a request reaches a host the run was never given; refusing to follow it is how the destination stays a fact instead of an action.
 
 ## Recorded changes to the bar
 

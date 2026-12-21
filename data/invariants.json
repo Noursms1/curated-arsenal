@@ -97,7 +97,7 @@
    },
    "breaking_control": {
     "test": "tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it",
-    "why": "planned: the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it"
+    "why": "the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it"
    },
    "branch_or_commit": "origin/headers-on-every-request at bdf4784",
    "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
@@ -115,7 +115,7 @@
    },
    "breaking_control": {
     "test": "tests/test_program_headers.py::test_no_headers_means_no_patch",
-    "why": "planned: a template with a placeholder left in must stop the run, where the control is a complete template that renders"
+    "why": "a template with a placeholder left in must stop the run, where the control is a complete template that renders"
    },
    "branch_or_commit": "origin/headers-on-every-request at bdf4784",
    "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
@@ -151,11 +151,11 @@
    },
    "breaking_control": {
     "test": "",
-    "why": "planned as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check"
+    "why": "written as a library matrix, not one test: urllib, requests, direct http.client, every other HTTP library in the dependencies, and raw socket.create_connection, each with two faces - out of scope refused with the recording server seeing zero, in scope passing with the header. A network subprocess is outside the matrix by nature and its claim is bounded by that; its responsibility sits with the runner and the static check"
    },
    "branch_or_commit": "origin/headers-on-every-request at bdf4784",
    "blocker": "the urllib3 hole: the patch covered http.client and urllib3 defines its own connect(), so every requests-based path walked past it. The row's evidence was narrower than its claim",
-   "proven_at": "2026-12-21",
+   "proven_at": "",
    "why_it_matters": "A redirect or a source service that receives the header is a request the program never offered.",
    "requirements": [
     "host matching tested with its ugly cases: letter case, trailing dot, punycode, an unexpected port, and the qms exception beating the wildcard",
@@ -176,7 +176,7 @@
    },
    "breaking_control": {
     "test": "tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected",
-    "why": "planned: a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence"
+    "why": "a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence"
    },
    "branch_or_commit": "origin/headers-on-every-request at bdf4784",
    "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
@@ -193,7 +193,7 @@
    },
    "breaking_control": {
     "test": "",
-    "why": "planned: a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds"
+    "why": "a redirect to a host outside the named list must be refused, where the control is a request to a named host that succeeds"
    },
    "branch_or_commit": "",
    "blocker": "not written yet",
@@ -219,10 +219,45 @@
     "test": "tests/test_scope_read.py::test_a_connection_attempt_under_the_same_lock_fails",
     "why": "reading a page with sockets refused does not prove the refusal works; a connection attempt under the same lock must fail"
    },
-   "branch_or_commit": "",
+   "branch_or_commit": "0df2cb0 (the network-blocked proof) and 858770d (the breaking face)",
    "blocker": "green CI on the head that carries it",
    "proven_at": "2026-12-21",
    "why_it_matters": "Its classification as a local reader rests on this, not on its name."
+  },
+  {
+   "id": "no-connection-site-undecided",
+   "statement": "No module in the tree opens a network connection that nobody decided about: every connection site is either behind the guard or named on a snapshot list with its policy row.",
+   "scope": "the whole tree, by static inspection of connection sites.",
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_net_sites.py::test_the_tree_has_no_connection_site_nobody_decided_about",
+    "lands_with": "origin/headers-on-every-request at bdf4784"
+   },
+   "breaking_control": {
+    "test": "tests/test_net_sites.py::test_it_fires_on_a_file_that_opens_its_own_connection",
+    "why": "a file that opens its own connection must make the check fire, or the check is a snapshot of what it already agrees with"
+   },
+   "branch_or_commit": "origin/headers-on-every-request at bdf4784",
+   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "proven_at": "2026-12-21",
+   "why_it_matters": "This is the check that makes a new unguarded connection site visible instead of silent. The known-unguarded list is a snapshot, not a permission."
+  },
+  {
+   "id": "redirect-inside-scope-is-a-new-attempt",
+   "statement": "A redirect whose destination is inside the program's scope is a new attempt, scheduled, through the same gates; the destination is recorded and never followed automatically.",
+   "scope": "the inventory path and the guard.",
+   "state": "pending",
+   "proof": {
+    "test": ""
+   },
+   "breaking_control": {
+    "test": "",
+    "why": "a redirect to an in-scope host must produce a separate scheduled attempt with its own record, and the control is the same redirect to an out-of-scope host, which produces an observation and no attempt"
+   },
+   "branch_or_commit": "",
+   "blocker": "not written: the policy is recorded in the case file, the mechanism is not",
+   "proven_at": "",
+   "why_it_matters": "Following a redirect automatically is how a request reaches a host the run was never given; refusing to follow it is how the destination stays a fact instead of an action."
   }
  ],
  "reasons": {

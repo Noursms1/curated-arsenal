@@ -203,3 +203,25 @@ def test_every_recorded_change_names_a_reason_the_registry_defines():
     assert known, "the registry does not define its reasons"
     for row in REGISTRY.get("downgrades") or []:
         assert row["reason"] in known, "a recorded change uses an undefined reason: %r" % row["reason"]
+
+def test_a_non_pending_entry_never_says_planned():
+    """A row that says proven and a control that is still planned is a contradiction."""
+    for entry in ENTRIES:
+        if entry["state"] == "pending":
+            continue
+        body = json.dumps(entry).lower()
+        assert "planned" not in body, "%s is %s and still says planned" % (entry["id"], entry["state"])
+
+
+def test_a_non_pending_entry_names_the_commit_that_carries_it():
+    """A proven entry with no reference cannot be re-verified by anyone."""
+    for entry in ENTRIES:
+        if entry["state"] == "pending":
+            continue
+        assert entry.get("branch_or_commit"), "%s is %s and names no commit or branch" % (entry["id"], entry["state"])
+
+
+def test_a_field_never_asserts_what_the_state_denies():
+    for entry in ENTRIES:
+        if entry["state"] == "pending":
+            assert not entry.get("proven_at"), "%s is pending and carries a proven date" % entry["id"]
