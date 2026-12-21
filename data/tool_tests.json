@@ -686,11 +686,9 @@
    "stdin": ""
   },
   "rest_api_fuzzer_endpoint_discovery_metho": {
-   "argv": [
-    "{target}"
-   ],
+   "argv": ["{target}", "-w", "-"],
    "reason": "the job against the inert local target instead of the internal self-test",
-   "stdin": ""
+   "stdin": "admin\nlogin\napi\n"
   },
   "s3_buckets": {
    "argv": [
