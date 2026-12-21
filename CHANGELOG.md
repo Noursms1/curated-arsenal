@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The call graph is Python-only, so the guard question gets a named reason instead of a sweep
+`PENDING` - `cases/discourse-callgraph-question.json`, `docs/HUNT-STATE.md`. The next question about discourse was whether a controller action can be reached without a guard, and the method says to ask the call graph rather than another token matcher. Reading the tool answers it first: its call layer is built from Python sources and carries no Ruby handling, so on a Ruby application there is nothing to read. The result is recorded as cannot_determine with that reason - a limit of the instrument, not a finding about discourse - together with the two routes that would answer it: a Ruby extractor feeding the same graph shape, or a per-controller read of the Rails guard chain.
+
+
 ### The support portal refuses the account email, and the record names both attempts
 `PENDING` - `cases/snapchat-program-question.json`. The two approved program questions still cannot be filed. The owner supplied an email and a username, and both permitted attempts are recorded verbatim: the email with the vault password returned "The email and password you entered does not match", and the username was never submitted because the login field accepts only an email address and answered "Please enter valid email address". No reset, no sign-up, no third identifier. The case file carries the attempts, the exact text of both errors, the lease that made them, and the fact that no ticket was filed, so the next step does not depend on anyone's memory of this session.
 

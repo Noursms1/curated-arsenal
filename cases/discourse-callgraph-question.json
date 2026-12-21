@@ -1,0 +1,30 @@
+{
+ "recorded": "hand-written evidence, not generated",
+ "question": "On discourse/discourse, is any controller action reachable without a guard, and where does the ownership check happen?",
+ "asked_of": "Blackbox call graph, per the parent's instruction to use the call graph instead of a token sweep",
+ "measured_at": "2026-12-21T10:18 EET",
+ "blackbox": {
+  "version": "0.8.6",
+  "source": "github.com/Noursms1/Blackbox, cloned to /tmp/blackbox-clone",
+  "module": "blackbox/callgraph.py",
+  "public_entry": "build_call_graph(python_texts: Mapping[str, str]) -> dict[str, Any]",
+  "docstring_states": "Build the call layer from the Python sources of one project.",
+  "ruby_handling": "none: the module contains no Ruby or .rb handling, and its only input is a mapping of Python source text",
+  "consumers": [
+   "blackbox/scanner.py",
+   "blackbox/reports.py"
+  ]
+ },
+ "target": {
+  "repo": "github.com/discourse/discourse",
+  "language": "Ruby",
+  "controllers": 165
+ },
+ "verdict": "cannot_determine",
+ "reason": "the call graph in the tool the method names is Python-only, so on a Ruby application it produces no call layer to read; this is a limit of the instrument, not a negative result about discourse",
+ "what_would_answer_it": [
+  "a Ruby call/definition extractor feeding the same graph shape, which Blackbox does not have today",
+  "a targeted static read of the Rails guard chain: for each controller, the before_action declarations it inherits and the guardian checks its actions call, which is a reading exercise over 165 files rather than a graph query"
+ ],
+ "state_of_the_hunt": "unchanged: 1 open lead (snappublisher /api/v1/), 1 rejected, 0 findings"
+}

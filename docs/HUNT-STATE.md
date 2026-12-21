@@ -414,6 +414,18 @@ rules to find, and the accepted shapes in the test file are synthetic: they prov
 domain. The claim this supports is that the detector no longer reports words as secrets on this
 corpus and still recognises the provider shapes it is given, not that it finds secrets.
 
+### The call graph cannot answer the guard question on a Ruby application
+
+The next question was whether any discourse controller action is reachable without a guard, asked of
+Blackbox's call graph rather than of another token sweep. Reading the tool settles it before the scan
+does: `blackbox/callgraph.py` at version 0.8.6 builds its call layer from the Python sources of one
+project and carries no Ruby handling at all, so on discourse - Ruby, 165 controllers - it has no call
+layer to report. The verdict is **cannot_determine with a named reason: the instrument is Python-only**,
+which is a statement about the tool and not a negative result about discourse. `cases/discourse-callgraph-question.json`
+records the signature, the docstring, the absence of Ruby handling and the clone it was read from.
+Two routes remain, both written in that file: a Ruby extractor feeding the same graph shape, or a
+targeted read of the Rails guard chain per controller, which is a reading exercise rather than a query.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that
