@@ -1,17 +1,17 @@
 {
  "generator": "scripts/inventory_scan.py",
  "hosts_in_list": 517,
- "classified": 48,
- "requests_sent": 13,
+ "classified": 91,
+ "requests_sent": 56,
  "per_minute": 12.0,
  "implied_window_minutes": 43.1,
  "stopped": false,
  "counts": {
-  "no answer": 28,
-  "other": 9,
-  "public application": 2,
+  "no answer": 43,
+  "other": 20,
+  "public application": 5,
   "redirect": 1,
-  "refuses": 8
+  "refuses": 22
  },
  "rows": [
   {
@@ -24,7 +24,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "adminer.bbm.qms.grab.com",
@@ -36,7 +37,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "gate": null
   },
   {
    "host": "adminer.uat.qms.grab.com",
@@ -48,7 +50,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "ads-ui.grab.com",
@@ -63,7 +66,8 @@
    "location": null,
    "title": "Grab Marketing Manager",
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "gate": null
   },
   {
    "host": "ai-home.grab.com",
@@ -78,7 +82,8 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "alphadog-ui.grab.com",
@@ -93,7 +98,8 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "aml-dashboard.ovo.id",
@@ -116,7 +122,8 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "api-2.ap-southeast-1.internal.waypoint.myteksi.net",
@@ -130,7 +137,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "api.ap-southeast-1.internal.waypoint.myteksi.net",
@@ -144,7 +152,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "api.aws.sg.vault-pki.myteksi.net",
@@ -157,7 +166,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "api.aws.sg.vault-v2-oss.myteksi.net",
@@ -171,7 +181,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "api.aws.sg.vault-v2.myteksi.net",
@@ -185,7 +196,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "api.grabpay.com",
@@ -208,7 +220,8 @@
    "location": "https://grab.com/sg/grabpay",
    "title": null,
    "classification": "redirect",
-   "why": "the root redirects to https://grab.com/sg/grabpay"
+   "why": "the root redirects to https://grab.com/sg/grabpay",
+   "gate": null
   },
   {
    "host": "api.internal.waypoint.myteksi.net",
@@ -222,7 +235,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "api.jr.grab.com",
@@ -241,7 +255,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 502"
+   "why": "the root answered 502",
+   "gate": null
   },
   {
    "host": "api.ovo.id",
@@ -255,7 +270,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "api.waypoint.grab.com",
@@ -269,7 +285,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "api.waypoint.myteksi.net",
@@ -292,7 +309,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "asset.prd.ovofinansial.com",
@@ -315,7 +333,8 @@
    "location": null,
    "title": null,
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "assets-mobile.grab.com",
@@ -330,7 +349,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "assets-staging.grab.com",
@@ -353,7 +373,8 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "assets.gifts.grab.com",
@@ -368,7 +389,8 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "assets.grab.com",
@@ -391,7 +413,8 @@
    "location": null,
    "title": null,
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "aws-police-stg.internal-tools.myteksi.net",
@@ -404,7 +427,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "axis.qms.grab.com",
@@ -416,7 +440,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "axis2.qms.grab.com",
@@ -428,7 +453,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "b.cluster.aws.sg.vault-v2-oss.myteksi.net",
@@ -442,7 +468,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "b2b-waypoint-portal.grab.com",
@@ -457,7 +484,8 @@
    "location": null,
    "title": "ERROR: The request could not be satisfied",
    "classification": "refuses",
-   "why": "the root answered 403 without credentials"
+   "why": "the root answered 403 without credentials",
+   "gate": null
   },
   {
    "host": "bangkok.qms.grab.com",
@@ -469,7 +497,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "bbm.kh.qms.grab.com",
@@ -481,7 +510,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "gate": null
   },
   {
    "host": "bbm.qms.grab.com",
@@ -493,7 +523,8 @@
    "location": null,
    "title": null,
    "classification": "public application",
-   "why": "the root answered 200 with a page"
+   "why": "the root answered 200 with a page",
+   "gate": null
   },
   {
    "host": "bluebird-hermes2.grabtaxi.com",
@@ -507,7 +538,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error timed out>"
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.bbm.qms.grab.com",
@@ -519,7 +551,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "gate": null
   },
   {
    "host": "cadvisor.echo1.qms.grab.com",
@@ -531,7 +564,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.echo2.qms.grab.com",
@@ -543,7 +577,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.gmc.qms.grab.com",
@@ -555,7 +590,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.kh.qms.grab.com",
@@ -567,7 +603,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response"
+   "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
+   "gate": null
   },
   {
    "host": "cadvisor.kmt.qms.grab.com",
@@ -579,7 +616,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "gate": null
   },
   {
    "host": "cadvisor.kos.qms.grab.com",
@@ -591,7 +629,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.proxy-uat.qms.grab.com",
@@ -603,7 +642,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.seremban.qms.grab.com",
@@ -615,7 +655,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.southpark.qms.grab.com",
@@ -627,7 +668,8 @@
    "location": null,
    "title": null,
    "classification": "no answer",
-   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cadvisor.stm.qms.grab.com",
@@ -640,7 +682,8 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
-   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "gate": null
   },
   {
    "host": "cadvisor.uat.qms.grab.com",
@@ -653,7 +696,8 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
-   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
   },
   {
    "host": "cancellah-cdn.grab.com",
@@ -668,7 +712,8 @@
    "location": null,
    "title": null,
    "classification": "other",
-   "why": "the root answered 404"
+   "why": "the root answered 404",
+   "gate": null
   },
   {
    "host": "cark-prd-4.gts.myteksi.net",
@@ -681,7 +726,8 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "cark-prd-5.gts.myteksi.net",
@@ -694,7 +740,8 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
   },
   {
    "host": "cark-prd-6.gts.myteksi.net",
@@ -707,7 +754,661 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>",
-   "error": "URLError: <urlopen error timed out>"
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "cark-prd-7.gts.myteksi.net",
+   "addresses": [
+    "10.29.1.170"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "category-tile-images.grab.com",
+   "addresses": [
+    "18.65.238.28",
+    "18.65.238.32",
+    "18.65.238.46",
+    "18.65.238.60"
+   ],
+   "status": 404,
+   "server": "AmazonS3",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cb.ovo.id",
+   "addresses": [
+    "2600:9000:212d:1400:8:4183:7080:93a1",
+    "2600:9000:212d:1e00:8:4183:7080:93a1",
+    "2600:9000:212d:2200:8:4183:7080:93a1",
+    "2600:9000:212d:3000:8:4183:7080:93a1",
+    "2600:9000:212d:800:8:4183:7080:93a1",
+    "2600:9000:212d:8e00:8:4183:7080:93a1",
+    "2600:9000:212d:aa00:8:4183:7080:93a1",
+    "2600:9000:212d:ba00:8:4183:7080:93a1",
+    "99.86.101.14",
+    "99.86.101.56",
+    "99.86.101.89",
+    "99.86.101.97"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "OVO",
+   "classification": "public application",
+   "why": "the root answered 200 with a page",
+   "gate": null
+  },
+  {
+   "host": "cerebro-portal.grab.com",
+   "addresses": [
+    "3.163.175.117",
+    "3.163.175.38",
+    "3.163.175.64",
+    "3.163.175.85"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "checkmk.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
+  },
+  {
+   "host": "chroma.grab.com",
+   "addresses": [
+    "143.204.160.23",
+    "143.204.160.40",
+    "143.204.160.56",
+    "143.204.160.73"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "click.e.grab.com",
+   "addresses": [
+    "128.245.34.118"
+   ],
+   "status": 403,
+   "server": null,
+   "location": null,
+   "title": "403 - Forbidden: Access is denied.",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "click.id.mkt.grab.com",
+   "addresses": [
+    "13.111.119.18"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "click.kh.mkt.grab.com",
+   "addresses": [
+    "13.111.119.17"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "click.mkt.grab.com",
+   "addresses": [
+    "13.111.119.16"
+   ],
+   "status": 403,
+   "server": null,
+   "location": null,
+   "title": "403 - Forbidden: Access is denied.",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "click.mm.mkt.grab.com",
+   "addresses": [
+    "13.111.119.20"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "click.my.mkt.grab.com",
+   "addresses": [
+    "13.111.119.19"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "click.ph.mkt.grab.com",
+   "addresses": [
+    "13.111.119.24"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "click.sg.mkt.grab.com",
+   "addresses": [
+    "13.111.119.21"
+   ],
+   "status": 403,
+   "server": null,
+   "location": null,
+   "title": "403 - Forbidden: Access is denied.",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "click.th.mkt.grab.com",
+   "addresses": [
+    "13.111.119.22"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "click.vn.mkt.grab.com",
+   "addresses": [
+    "13.111.119.23"
+   ],
+   "status": 403,
+   "server": null,
+   "location": null,
+   "title": "403 - Forbidden: Access is denied.",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "client-onboarding.ovo.id",
+   "addresses": [
+    "2600:9000:263e:2e00:1d:2680:a100:93a1",
+    "2600:9000:263e:6c00:1d:2680:a100:93a1",
+    "2600:9000:263e:ac00:1d:2680:a100:93a1",
+    "2600:9000:263e:ba00:1d:2680:a100:93a1",
+    "2600:9000:263e:c200:1d:2680:a100:93a1",
+    "2600:9000:263e:d000:1d:2680:a100:93a1",
+    "2600:9000:263e:d200:1d:2680:a100:93a1",
+    "2600:9000:263e:ea00:1d:2680:a100:93a1",
+    "3.163.189.110",
+    "3.163.189.112",
+    "3.163.189.16",
+    "3.163.189.85"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "cloud.e.grab.com",
+   "addresses": [
+    "128.245.19.7"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.id.mkt.grab.com",
+   "addresses": [
+    "13.111.118.80"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.kh.mkt.grab.com",
+   "addresses": [
+    "13.111.118.79"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.mkt.grab.com",
+   "addresses": [
+    "13.111.118.78"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.mm.mkt.grab.com",
+   "addresses": [
+    "13.111.118.82"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.my.mkt.grab.com",
+   "addresses": [
+    "13.111.118.81"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.ph.mkt.grab.com",
+   "addresses": [
+    "13.111.118.86"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.sg.mkt.grab.com",
+   "addresses": [
+    "13.111.118.83"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.th.mkt.grab.com",
+   "addresses": [
+    "13.111.118.84"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "cloud.vn.mkt.grab.com",
+   "addresses": [
+    "13.111.118.85"
+   ],
+   "status": 404,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404",
+   "gate": null
+  },
+  {
+   "host": "code.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
+  },
+  {
+   "host": "concedo.grab.com",
+   "addresses": [
+    "18.238.238.46",
+    "18.238.238.47",
+    "18.238.238.88",
+    "18.238.238.9"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "concierge-web.grab.com",
+   "addresses": [
+    "52.85.129.42",
+    "52.85.129.64",
+    "52.85.129.68",
+    "52.85.129.90"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "Grab Concierge",
+   "classification": "public application",
+   "why": "the root answered 200 with a page",
+   "gate": null
+  },
+  {
+   "host": "conqueryoureveryday.grab.com",
+   "addresses": [
+    "52.85.129.12",
+    "52.85.129.125",
+    "52.85.129.38",
+    "52.85.129.43"
+   ],
+   "status": 403,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "403 Forbidden",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "console-ui.grab.com",
+   "addresses": [
+    "18.238.217.28",
+    "18.238.217.5",
+    "18.238.217.64",
+    "18.238.217.97"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "consul01.aws.ovo.id",
+   "addresses": [
+    "10.46.6.243",
+    "10.46.7.185"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "consumer-ai-hub-ui.grab.com",
+   "addresses": [
+    "3.163.158.124",
+    "3.163.158.74",
+    "3.163.158.77",
+    "3.163.158.95"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "conveyor.myteksi.net",
+   "addresses": [
+    "10.60.1.214",
+    "10.60.3.239"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>",
+   "gate": null
+  },
+  {
+   "host": "couchdb.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
+  },
+  {
+   "host": "couchdb2.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
+  },
+  {
+   "host": "create-newdoc-markdowns-ui.grab.com",
+   "addresses": [
+    "52.85.129.111",
+    "52.85.129.125",
+    "52.85.129.2",
+    "52.85.129.85"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "csa-portal.grab.com",
+   "addresses": [
+    "3.163.175.104",
+    "3.163.175.44",
+    "3.163.175.74",
+    "3.163.175.86"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "csat.sinming.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "gate": null
+  },
+  {
+   "host": "csat1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [Errno 111] Connection refused>",
+   "error": "URLError: <urlopen error [Errno 111] Connection refused>",
+   "gate": null
+  },
+  {
+   "host": "cx-cms.grab.com",
+   "addresses": [
+    "52.85.129.32",
+    "52.85.129.51",
+    "52.85.129.60",
+    "52.85.129.77"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials",
+   "gate": null
+  },
+  {
+   "host": "cycle.grab.com",
+   "addresses": [
+    "18.172.170.100",
+    "18.172.170.66",
+    "18.172.170.70",
+    "18.172.170.86",
+    "2600:9000:24ec:400:8:46f6:7540:93a1",
+    "2600:9000:24ec:5c00:8:46f6:7540:93a1",
+    "2600:9000:24ec:7e00:8:46f6:7540:93a1",
+    "2600:9000:24ec:ae00:8:46f6:7540:93a1",
+    "2600:9000:24ec:d200:8:46f6:7540:93a1",
+    "2600:9000:24ec:e200:8:46f6:7540:93a1",
+    "2600:9000:24ec:fa00:8:46f6:7540:93a1",
+    "2600:9000:24ec:fc00:8:46f6:7540:93a1"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "locker",
+   "classification": "public application",
+   "why": "the root answered 200 with a page",
+   "gate": null
   }
- ]
+ ],
+ "relabelled": {
+  "rule": "an identity-provider redirect is a gate, not an answer",
+  "changed": [
+   {
+    "name": "concierge-web.grab.com",
+    "was": "internal-looking and answering",
+    "now": "public application"
+   }
+  ],
+  "requests_sent": 0
+ }
 }

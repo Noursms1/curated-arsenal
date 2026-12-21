@@ -148,7 +148,12 @@ def classify(name, res):
     if "iap_oauth" in haystack or "accounts.google.com/o/oauth2" in haystack or "login.microsoftonline" in haystack:
         return ("identity-gated", "the root redirects to an identity provider (%s), so nothing behind it is public"
                 % (location or "a sign-in prompt"), title, location)
-    if any(hint in name.split(".")[0] or hint in name for hint in INTERNAL_HINTS):
+    # Match whole labels, not substrings. "ci" inside "concierge" and "dev" inside
+    # "devonshire" are not internal infrastructure, and the first version of this
+    # check called concierge-web.grab.com internal for exactly that reason.
+    labels = set(name.lower().split("."))
+    if any(hint in labels or any(label.startswith(hint + "-") or label.endswith("-" + hint)
+                                 for label in labels) for hint in INTERNAL_HINTS):
         if 200 <= status < 300:
             return "internal-looking and answering", "the name suggests internal infrastructure and the root answered %s" % status, title, location
     if any(hint in haystack for hint in PARKED_HINTS):
@@ -178,10 +183,10 @@ def relabel(path):
             res["headers"]["server"] = row["server"]
         if row.get("title"):
             res["body"] = ("<title>%s</title>" % row["title"]).encode()
-        label, why, _title, _loc = classify(row["name"], res)
+        label, why, _title, _loc = classify(row.get("name") or row.get("host"), res)
         row["gate"] = gate_of(label)
         if label != row.get("classification"):
-            changed.append({"name": row["name"], "was": row.get("classification"), "now": label})
+            changed.append({"name": row.get("name") or row.get("host"), "was": row.get("classification"), "now": label})
             row["classification"] = label
             row["why"] = why
     data["relabelled"] = {"rule": "an identity-provider redirect is a gate, not an answer",

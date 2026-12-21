@@ -9,6 +9,9 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The host classifier stops reading a substring as infrastructure
+`PENDING` - `data/scripts/passive_enum.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `cases/grab-inventory-inputs.json`. The internal-infrastructure check matched hints anywhere in the name, so `ci` inside `concierge-web` made a public Grab page read as internal infrastructure answering - the exact class of error the playbook lists. Hints now match whole labels, or a label that starts or ends with the hint, and the stored inventory rows were re-labelled from the same evidence with no new request. The inventory's inputs - the name list and the resolution - are now in the repository rather than in scratch, so a run resumed after a restart continues from the same inputs instead of re-deriving them.
+
 ### The nuclei wrapper from the old factory, run through the gate instead of beside it
 `PENDING` - `data/scripts/nuclei_scan.py`, `data/reviews/nuclei_scan.md`, `tests/test_nuclei_scan.py`, `data/tools.json`, `data/tool_tests.json`, `data/tool_verification.json`, `scripts/apply_registry.py`, `engine/sources/whattotest.py`, `engine/scan_planner.py`, `docs/TOOL-MATRIX.md`, `docs/WIRING-AUDIT.md`.
 
