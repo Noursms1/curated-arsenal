@@ -110,6 +110,16 @@ def families(urls):
     return out
 
 
+def _save(path, state):
+    """One row per URL: a run adds rows and never duplicates or drops one."""
+    seen = {}
+    for row in state.get("rows", []):
+        seen[row["url"]] = row
+    state["rows"] = list(seen.values())
+    with open(path, "w") as fh:
+        json.dump(state, fh, indent=1)
+
+
 def plan(fams, all_urls, args):
     """What to probe. A family that is not in the list probes nothing - it never falls back."""
     if args.family:
@@ -175,8 +185,7 @@ def main() -> int:
                 state["rows"].append({"url": url + one_path,
                                       "error": "%s: %s" % (type(exc).__name__, exc)[:120]})
             if args.write:
-                with open(path, "w") as fh:
-                    json.dump(state, fh, indent=1)
+                _save(path, state)
             time.sleep(args.pause)
     if args.http:
         class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -227,8 +236,7 @@ def main() -> int:
                                      "excluded" % (len(ok) - len(stable)))
     state["divergent_in_family"] = state["distinct_bodies"] > 1 if args.family else None
     if args.write:
-        with open(path, "w") as fh:
-            json.dump(state, fh, indent=1)
+        _save(path, state)
     print(json.dumps({k: v for k, v in state.items() if k != "rows"}, indent=1))
     for r in state["rows"]:
         if "error" in r:

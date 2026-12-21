@@ -84,12 +84,12 @@ line is.
 <!-- generated:begin -->
 | surface | path | status | bytes | hsts | csp | x-frame-options | server |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `www.airbnb.com` | `/` | 200 | 691,349 | yes | yes | yes | envoy |
-| `next.airbnb.com` | `/` | 200 | 648,616 | yes | yes | yes | envoy |
+| `www.airbnb.com` | `/` | 200 | 690,146 | yes | yes | yes | envoy |
+| `next.airbnb.com` | `/` | 200 | 690,152 | yes | yes | yes | envoy |
 | `api.airbnb.com` | `/` | 404 | 83 | yes | no | yes | envoy |
 | `support-api.airbnb.com` | `/` | - | - | - | - | - | URLError |
 | `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | AmazonS3 |
-| `m.airbnb.com` | `/` | 200 | 697,446 | yes | yes | yes | envoy |
+| `m.airbnb.com` | `/` | 200 | 692,449 | yes | yes | yes | envoy |
 | `one.airbnb.com` | `/` | 200 | 931,232 | yes | yes | yes | ESF |
 | `open.airbnb.com` | `/` | - | - | - | - | - | URLError |
 | `callbacks.airbnb.com` | `/` | 404 | 0 | yes | no | no | envoy |
@@ -105,12 +105,6 @@ line is.
 | `next.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 2,947 | yes | no | no | envoy |
 | `m.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 664,518 | yes | yes | yes | envoy |
 | `one.airbnb.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 931,827 | yes | yes | yes | ESF |
-| `www.airbnb.com` | `/` | 200 | 690,146 | yes | yes | yes | envoy |
-| `next.airbnb.com` | `/` | 200 | 690,152 | yes | yes | yes | envoy |
-| `api.airbnb.com` | `/` | 404 | 83 | yes | no | yes | envoy |
-| `assets.airbnb.com` | `/` | 403 | 243 | no | no | no | AmazonS3 |
-| `m.airbnb.com` | `/` | 200 | 692,449 | yes | yes | yes | envoy |
-| `callbacks.airbnb.com` | `/` | 404 | 0 | yes | no | no | envoy |
 | `www.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
 | `next.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
 | `api.airbnb.com` | `/` | 301 | 0 | no | no | no | - |
@@ -148,30 +142,6 @@ line is.
 | `geofilters.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 396,716 | yes | yes | yes | sfdcedge |
 | `accounts.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 746 | yes | yes | yes | API Gateway |
 | `app.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 194 | no | no | no | Google Frontend |
-| `scan.snapchat.com` | `/robots.txt` | 308 | 66 | no | no | no | Google Frontend |
-| `scan.snapchat.com` | `/login` | 308 | 66 | no | no | no | Google Frontend |
-| `scan.snapchat.com` | `/api/v1/` | 308 | 66 | no | no | no | Google Frontend |
-| `kit.snapchat.com` | `/robots.txt` | 200 | 27,539 | yes | yes | yes | Google Frontend |
-| `kit.snapchat.com` | `/login` | 200 | 27,539 | yes | yes | yes | Google Frontend |
-| `kit.snapchat.com` | `/api/v1/` | 308 | 7 | yes | no | no | API Gateway |
-| `snappublisher.snapchat.com` | `/robots.txt` | 404 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/login` | 404 | 0 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/api/v1/` | 500 | 206 | yes | yes | yes | Google Frontend |
-| `geofilters.snapchat.com` | `/robots.txt` | 200 | 45 | no | no | no | Google Frontend |
-| `geofilters.snapchat.com` | `/login` | 200 | 396,716 | yes | yes | yes | sfdcedge |
-| `geofilters.snapchat.com` | `/api/v1/` | 200 | 396,716 | yes | yes | yes | sfdcedge |
-| `accounts.snapchat.com` | `/robots.txt` | 200 | 134 | yes | no | no | API Gateway |
-| `accounts.snapchat.com` | `/login` | 404 | 746 | yes | yes | yes | API Gateway |
-| `accounts.snapchat.com` | `/api/v1/` | 404 | 746 | yes | yes | yes | API Gateway |
-| `app.snapchat.com` | `/robots.txt` | 404 | 194 | no | no | no | Google Frontend |
-| `app.snapchat.com` | `/login` | 404 | 194 | no | no | no | Google Frontend |
-| `app.snapchat.com` | `/api/v1/` | 404 | 194 | no | no | no | Google Frontend |
-| `scan.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 308 | 66 | no | no | no | Google Frontend |
-| `kit.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 27,539 | yes | yes | yes | Google Frontend |
-| `snappublisher.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 0 | yes | yes | yes | Google Frontend |
-| `geofilters.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 200 | 396,716 | yes | yes | yes | sfdcedge |
-| `accounts.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 746 | yes | yes | yes | API Gateway |
-| `app.snapchat.com` | `/arsenal-control-9f3a2b (control: a path that cannot exist)` | 404 | 194 | no | no | no | Google Frontend |
 <!-- generated:end -->
 
 ### The honest state of the hunt
@@ -184,3 +154,33 @@ be read as evidence about a path. That retires every earlier reading taken on th
 `distinct_bodies` is computed only over surfaces that are not catch-alls, because a catch-all serves
 a per-request shell and its hashes measure the nonce rather than a difference between surfaces. The
 count says how many rows it excluded.
+
+## Cycle 2 - 21 Dec 2026, 09:00 EET
+
+Target: `snapchat`, family `snapchat.com`. Control path first on every surface, then the same three
+paths on each: `/robots.txt`, `/login`, `/api/v1/`.
+
+| dimension | before | after | moved? |
+| --- | --- | --- | --- |
+| **secrets** | no secret scan on snapchat | unchanged | no |
+| **impact** | nothing to assess | two divergences reached the impact step; both died there | no |
+| **mirrors** | the family was known to hold fifteen surfaces, none compared | six surfaces compared on three paths plus a control. Two are catch-alls - `geofilters` and `kit` answer every path with the application, so nothing they return is evidence about a path | yes |
+| **reverse engineering** | nothing opened | unchanged | no |
+
+### The two divergences, and what each became
+
+**`snappublisher.snapchat.com/api/v1/` answers 500 while its siblings answer 404.** The body was read,
+not guessed: a generic upstream error page, `500 Request failed.` in 206 bytes, no stack, no framework
+banner, no version, no internal path. **Rejected at the impact step**: the status differs and the
+response discloses nothing.
+
+**`app.snapchat.com` sends no HSTS and answers every path with the same 194-byte 404**, control path
+included. There is no document there to downgrade and no redirect to strip. **Rejected at the impact
+step** on the same reasoning as the airbnb asset host.
+
+### Next cycle policy
+
+**One decision.** On this family the only leads left die at the impact step - a generic 5xx and a
+header absent from a host that serves no document - so the next cycle stops counting those as
+divergences and moves to `playcanvas.com`, the eleven-surface family in scope for the same program,
+where the surfaces are applications rather than edge stubs.
