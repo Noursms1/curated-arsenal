@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Main queues its runs instead of cancelling them
+`0398831` - `.github/workflows/ci.yml`. The workflow cancelled an in-progress run whenever a newer push arrived, so during a burst of pushes every commit on main was cancelled and none of them was tested: runs 412 to 416 all ended that way. Concurrency now cancels on a branch and queues on main, so a push to main reaches a verdict on its own commit. No test selection, job step or if condition changed; this is about when a run happens, not what it does.
+
+
 ### The window scanner paginates, counts its refusals by class, and records the tail it did not read
 `PENDING` - `scripts/window_scan.py`, `cases/window-coverage.json`. A capped batch is a gap, so commits are now read page by page rather than stopping at a flat limit: `gitlab-vscode-extension` went from a capped 40 to its full 43 and `gitlab-shell` to its full 31, with both still canaried. Refusals are counted by class, and `ci_variable_expansion` names the known CI pattern - `KEY: $VARIABLE` lines that are shaped like assignments and carry no value - so a future rise in refusals reads as a change in the input rather than in the scanner. The monorepo's window is larger than one scan call and is recorded as an open tail with the reason and the resume point, because a gap that is recorded but never closed is only a better-hidden gap.
 
