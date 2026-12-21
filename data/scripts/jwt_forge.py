@@ -322,7 +322,7 @@ def self_test() -> int:
     try:
         import os
         os.remove(test_wordlist)
-    except Exception:
+    except OSError:
         pass
 
     # Algorithm confusion test requires external JWKS; skip in self‑test

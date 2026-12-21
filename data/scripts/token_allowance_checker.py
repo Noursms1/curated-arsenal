@@ -1,4 +1,5 @@
 import sys, json, requests
+import _tls
 
 try:  # keccak256 is what the ABI selector is computed with
     from eth_utils import keccak as _keccak
@@ -37,7 +38,7 @@ def _call_rpc(rpc_url: str, to: str, data: str) -> str:
         "method": "eth_call",
         "params": [{"to": to, "data": data}, "latest"]
     }
-    resp = requests.post(rpc_url, json=payload, timeout=10, verify=False)
+    resp = requests.post(rpc_url, json=payload, timeout=10, verify=_tls.verify())
     resp.raise_for_status()
     result = resp.json()
     if 'error' in result:
@@ -51,6 +52,7 @@ def main():
     """تشغيل الأداة من سطر الأوامر.
     الاستخدام: python token_allowance_checker.py <token_address> <owner_address> <spender_address> [rpc_url]
     """
+    _tls.consume()
     if len(sys.argv) < 4:
         sys.stderr.write('Usage: python token_allowance_checker.py <token> <owner> <spender> [rpc_url]\n')
         sys.exit(1)

@@ -150,7 +150,7 @@ def crawl_site(start_url, max_depth=2):
                 parsed_href = urllib.parse.urljoin(current_url, href)
                 if parsed_href.startswith("http"):
                     queue.append((parsed_href, depth + 1))
-        except Exception:
+        except (ImportError, AttributeError, ValueError, TypeError):
             # BeautifulSoup not available or parsing error; skip further crawling
             pass
 

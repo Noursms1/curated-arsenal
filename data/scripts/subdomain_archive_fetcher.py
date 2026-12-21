@@ -11,6 +11,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -45,7 +46,7 @@ def fetch_subdomains(domain, limit=DEFAULT_LIMIT, timeout=15):
         "subdomains": [],
     }
     try:
-        resp = requests.get(api_url, timeout=timeout, verify=False)
+        resp = requests.get(api_url, timeout=timeout, verify=_tls.verify())
         resp.raise_for_status()
         data = resp.json()
     except Exception as e:
@@ -90,6 +91,7 @@ def _summary(domain, found, kept, limit):
 
 
 def main(argv=None):
+    _tls.consume()
     argv = list(sys.argv[1:] if argv is None else argv)
     domain = argv[0].strip() if argv else sys.stdin.read().strip()
     limit = DEFAULT_LIMIT

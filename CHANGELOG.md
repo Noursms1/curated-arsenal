@@ -9,6 +9,50 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A tool is admitted by four checks, and the record proves which bytes it reviewed
+`PENDING` - `tests/test_admission.py`, `data/scripts/_tls.py`,
+`scripts/seal_tool_hashes.py`, `data/tools.json`, and the tool scripts the four
+checks refused.
+
+Nothing refused a tool for turning off certificate verification, for catching
+everything and passing, for shelling out, or for being a different file from the
+one that was reviewed. The catalogue asked whether a script parsed and did
+something; it never asked whether what it did was sound. Four conditions now
+answer that, each read from the syntax tree rather than the text, so a comment, a
+docstring or a differently spaced call cannot slip past and a word like `eval`
+inside a sentence is not mistaken for a call:
+
+- no request with `verify=False`, no context with `ssl.CERT_NONE`, no
+  `ssl._create_unverified_context()`;
+- no `os.system`, `os.popen`, `eval`, `exec`, `__import__`, `pickle.loads`,
+  `yaml.load`, `shutil.rmtree` or `subprocess.*` unless the tool is on the
+  exception list with a written reason;
+- no `except Exception: pass` and no bare `except: pass`; a handler that names
+  what it expects, such as `except OSError: pass`, is correct code and is not
+  flagged;
+- the sha256 in the tool's record is the sha256 of the script on disk.
+
+The exceptions are two tools and three calls: `nuclei_scan` runs the nuclei
+binary, `hardcoded_keys` removes the temporary directory it created. Nothing
+else is excepted, and a stale entry fails a test.
+
+What the tools did about it, by pattern rather than by patch. Certificate
+verification is now on by default and off only when the operator passes
+`--allow-insecure-tls` (or `-k`), which `data/scripts/_tls.py` reads and the
+report records: a tool that silently stops checking can be answered by anything
+on the path, while a tool that can be told to keeps the capability for the
+self-signed staging host that is a real job. Swallowed errors were narrowed to
+the exceptions the code actually expects, and where the swallowed failure would
+otherwise have been read as a clean result it is recorded instead: a signature
+block that could not be opened is no longer reported as an unsigned binary, a
+source that did not answer no longer shrinks a subdomain list in silence, and a
+protocol handshake the trust store refused is no longer reported as a protocol
+the server does not offer.
+
+`scripts/seal_tool_hashes.py --check` is what CI runs; `--write` re-seals after a
+reviewed edit, and the diff of `data/tools.json` is then the list of scripts whose
+reviewed bytes changed.
+
 ### The guard logs every connection it judges, allowed and refused
 `be78124` - `engine/net_guard.py`, `tests/test_net_guard_connections.py`.
 

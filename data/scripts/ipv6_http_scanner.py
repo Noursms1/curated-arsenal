@@ -2,9 +2,11 @@ import sys
 import json
 import ipaddress
 import requests
+import _tls
 
 def load_network():
     """قراءة نطاق IPv6 من سطر الأوامر أو من stdin"""
+    _tls.consume()
     if len(sys.argv) > 1:
         net_str = sys.argv[1].strip()
     else:
@@ -21,7 +23,7 @@ def scan_network(network, limit=1000):
             break
         url = f'http://[{ip}]/'
         try:
-            resp = requests.get(url, timeout=10, verify=False)
+            resp = requests.get(url, timeout=10, verify=_tls.verify())
             # أي استجابة تُعتبر إشارة أن العنوان متاح
             reachable.append({
                 'ip': str(ip),

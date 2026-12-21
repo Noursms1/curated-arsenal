@@ -1,6 +1,7 @@
 import sys
 import json
 import requests
+import _tls
 
 RPC_URL = "https://cloudflare-eth.com"
 METHOD_ID = "0xdd62ed3e"  # keccak256('allowance(address,address)')[:4]
@@ -22,7 +23,7 @@ def get_allowance(owner: str, token: str, spender: str) -> int:
         "method": "eth_call",
         "params": [{"to": token, "data": data}, "latest"]
     }
-    resp = requests.post(RPC_URL, json=payload, timeout=10, verify=False)
+    resp = requests.post(RPC_URL, json=payload, timeout=10, verify=_tls.verify())
     resp.raise_for_status()
     result = resp.json()
     if "error" in result:
@@ -31,6 +32,7 @@ def get_allowance(owner: str, token: str, spender: str) -> int:
     return int(hex_value, 16)
 
 def main():
+    _tls.consume()
     if len(sys.argv) != 4:
         print(json.dumps({"error": "Usage: python token_approval_checker.py <owner> <token> <spender>"}))
         sys.exit(1)

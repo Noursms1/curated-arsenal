@@ -12,6 +12,7 @@ import json
 import re
 import concurrent.futures
 from urllib.parse import urlsplit
+import _tls
 
 def _hostname(value):
     """Bare hostname from a target that may carry a scheme or a path.
@@ -138,7 +139,7 @@ def _version_year_estimate(server, version):
             if minor < 7: return 2009
             if minor < 10: return 2013
             return 2019
-    except Exception:
+    except (ssl.SSLError, OSError, ValueError):
         pass
     return 2015
 
@@ -222,9 +223,7 @@ def grab_banner(host, port, service):
             s.settimeout(4)
             s.connect((host, port))
             if port in (443, 8443, 993, 995):
-                ctx = ssl.create_default_context()
-                ctx.check_hostname = False
-                ctx.verify_mode = ssl.CERT_NONE  # nosec
+                ctx = _tls.context()
                 with ctx.wrap_socket(s, server_hostname=host) as ss:
                     if service.startswith("HTTP"):
                         ss.send(HTTP_HEADER % host.encode())
@@ -321,7 +320,7 @@ def is_host_alive(host, timeout=3):
                 s.settimeout(timeout)
                 if s.connect_ex((host, port)) == 0:
                     return True, port
-        except Exception:
+        except (OSError, ValueError):
             pass
     return False, None
 
@@ -332,7 +331,7 @@ def fetch_subdomains(domain, timeout=20, limit=50):
     try:
         r = requests.get(
             f"https://crt.sh/?q=%25.{domain}&output=json",
-            headers={"User-Agent": UA}, timeout=timeout, verify=False,
+            headers={"User-Agent": UA}, timeout=timeout, verify=_tls.verify(),
         )
         if r.status_code != 200:
             return []
@@ -375,7 +374,7 @@ def scan(target, multi_target=False, limit_subdomains=20):
                 if h.get("open_ports"):
                     h["risk"] = calculate_host_risk(h["open_ports"])
                     results.append(h)
-            except Exception:
+            except (KeyError, TypeError, ValueError):
                 pass
     
     results.sort(key=lambda x: -x["risk"]["score"])
@@ -395,6 +394,7 @@ def scan(target, multi_target=False, limit_subdomains=20):
 
 
 if __name__ == "__main__":
+    _tls.consume()
     target = sys.argv[1] if len(sys.argv) > 1 else input("Host/Domain: ")
     multi = "--multi" in sys.argv
     print(json.dumps(scan(target, multi_target=multi), indent=2, ensure_ascii=False))

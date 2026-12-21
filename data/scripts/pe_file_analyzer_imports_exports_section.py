@@ -208,7 +208,7 @@ def analyze_pe(file_path: str) -> Dict[str, Any]:
         # Ensure PE resources are released
         try:
             pe.close()
-        except Exception:
+        except (AttributeError, OSError):
             pass
 
     return report

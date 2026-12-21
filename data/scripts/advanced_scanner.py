@@ -41,6 +41,7 @@ import sys
 import warnings
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
+import _tls
 
 def _hostname(value):
     """Bare hostname from a target that may carry a scheme or a path.
@@ -114,9 +115,7 @@ class AdvancedScanner:
                 sock.send(b"HEAD / HTTP/1.1\r\nHost: " + self.target.encode() + b"\r\nConnection: close\r\n\r\n")
                 return sock.recv(1024).decode("utf-8", errors="ignore")
             elif port in (443, 8443):
-                ctx = ssl.create_default_context()
-                ctx.check_hostname = False
-                ctx.verify_mode = ssl.CERT_NONE
+                ctx = _tls.context()
                 with ctx.wrap_socket(sock, server_hostname=self.target) as ssock:
                     ssock.send(b"HEAD / HTTP/1.1\r\nHost: " + self.target.encode() + b"\r\nConnection: close\r\n\r\n")
                     return ssock.recv(1024).decode("utf-8", errors="ignore")
@@ -136,7 +135,7 @@ class AdvancedScanner:
                         "service": self.get_service_name(port),
                         "banner": banner.strip() if banner else "No Banner",
                     }
-        except Exception:
+        except (OSError, ValueError):
             pass
         return None
 
@@ -164,9 +163,7 @@ class AdvancedScanner:
                 self.results["findings"].append(f"Missing Security Header: {header}")
 
     def _fetch_headers_fallback(self):
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+        ctx = _tls.context()
         # `self.target` can be a URL ("https://host/"), which HTTPSConnection
         # reads as a host with a non-numeric port and refuses.
         conn = http.client.HTTPSConnection(_hostname(self.target), context=ctx, timeout=5)
@@ -181,7 +178,7 @@ class AdvancedScanner:
         if not HAS_REQUESTS:
             return None
         try:
-            return requests.get(url, timeout=5, verify=False, allow_redirects=True)
+            return requests.get(url, timeout=5, verify=_tls.verify(), allow_redirects=True)
         except Exception:
             return None
 
@@ -215,9 +212,7 @@ class AdvancedScanner:
     def check_ssl(self):
         self._log("[*] Extracting SSL Information...")
         try:
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
+            ctx = _tls.context()
             with socket.create_connection((self.ip, 443), timeout=5) as sock:
                 with ctx.wrap_socket(sock, server_hostname=self.target) as ssock:
                     cert = ssock.getpeercert()
@@ -303,7 +298,7 @@ class AdvancedScanner:
                             plugins = [p.get("name", "Unknown") for p in data]
                             self.results["wordpress"]["exposed_plugins"] = plugins
                             self.results["findings"].append(f"WordPress Plugins Disclosure: {len(plugins)} plugins exposed")
-                except Exception:
+                except (ValueError, TypeError, KeyError):
                     pass
 
     def run(self):
@@ -395,6 +390,7 @@ def as_findings(results):
 
 
 def main():
+    _tls.consume()
     if len(sys.argv) < 2:
         _contract.emit(_contract.not_checked(
             tool="advanced_scanner", target=None,

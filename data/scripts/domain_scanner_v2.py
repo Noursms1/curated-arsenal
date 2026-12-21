@@ -23,6 +23,7 @@ import urllib.error
 import urllib.request
 from typing import Dict, Optional
 from urllib.parse import urlsplit
+import _tls
 
 def _hostname(value):
     """Bare hostname from a target that may carry a scheme or a path.
@@ -52,9 +53,7 @@ def build_opener(proxy_url: Optional[str] = None):
     if proxy_url:
         proxy_dict = {"http": proxy_url, "https": proxy_url}
         handlers.append(urllib.request.ProxyHandler(proxy_dict))
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    ctx = _tls.context()
     handlers.append(urllib.request.HTTPSHandler(context=ctx))
     handlers.append(urllib.request.HTTPHandler())
     return urllib.request.build_opener(*handlers)
@@ -137,6 +136,8 @@ def main():
     parser.add_argument("domain", nargs="?", help="النطاق المراد فحصه")
     parser.add_argument("-p", "--proxy", dest="proxy", default=None,
                         help="عنوان الـ proxy (مثال: http://127.0.0.1:8080)")
+    parser.add_argument("--allow-insecure-tls", "-k", action="store_true",
+                       help="do not verify the target's certificate (self-signed staging hosts)")
     args = parser.parse_args()
 
     proxy_url = args.proxy or os.getenv("PROXY")

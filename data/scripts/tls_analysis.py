@@ -57,7 +57,7 @@ def check_tls_versions(host, port):
             with socket.create_connection((host, port), timeout=5) as sock:
                 with context.wrap_socket(sock, server_hostname=host):
                     supported.append(name)
-        except Exception:
+        except (ssl.SSLError, OSError, ValueError):
             pass
         finally:
             sleep()

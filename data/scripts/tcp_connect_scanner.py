@@ -99,7 +99,7 @@ def scan_port(target_ip, port, timeout):
                 "service": COMMON_SERVICES.get(port, "unknown"),
                 "state": "open",
             }
-    except Exception:
+    except (OSError, ValueError):
         pass
     return None
 

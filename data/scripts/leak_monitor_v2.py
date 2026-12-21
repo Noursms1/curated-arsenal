@@ -57,7 +57,7 @@ try:
     from dotenv import load_dotenv
     _root = Path(__file__).resolve().parent.parent.parent
     load_dotenv(dotenv_path=_root / ".env", override=False)
-except Exception:
+except (ImportError, OSError):
     pass
 
 

@@ -23,6 +23,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -73,8 +74,14 @@ def test_protocol(host: str, port: int, protocol: int) -> bool:
         return False
 
 
-def detect_supported_protocols(host: str, port: int) -> List[str]:
-    """Detect which TLS protocol versions are supported by the server."""
+def detect_supported_protocols(host: str, port: int):
+    """Which protocol versions the server speaks, and which it did not answer for.
+
+    Returns (supported, unverified). The second list holds the versions whose
+    handshake was refused by this machine's trust store rather than by the
+    server: those are not "unsupported", and reporting them as unsupported is
+    how a self-signed endpoint hides a weak protocol behind its certificate.
+    """
     protocols = {
         # TLS 1.0 was probed as SSLv3, which no server has offered in twenty
         # years: a TLS 1.0-only endpoint therefore reported no protocols at all
@@ -85,17 +92,20 @@ def detect_supported_protocols(host: str, port: int) -> List[str]:
         "TLSv1.3": ssl.TLSVersion.TLSv1_3,
     }
     supported = []
+    unverified = []
     for name, version in protocols.items():
         try:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             ctx.minimum_version = version
             ctx.maximum_version = version
             # This probe asks which versions the server will speak, not whether
-            # its certificate is trusted: requiring a valid chain here reported
-            # an untrusted certificate as "protocol unsupported" and hid the
-            # weak protocol behind it. The chain check answers trust separately.
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
+            # its certificate is trusted. It still verifies by default, and the
+            # operator who is probing an endpoint behind a self-signed
+            # certificate turns that off with --allow-insecure-tls; either way
+            # a handshake the trust store refused is recorded, not counted as a
+            # version the server does not offer. The chain check answers trust
+            # separately.
+            _tls.apply(ctx)
             try:
                 ctx.set_ciphers("DEFAULT@SECLEVEL=0")
             except ssl.SSLError:
@@ -103,11 +113,14 @@ def detect_supported_protocols(host: str, port: int) -> List[str]:
             with socket.create_connection((host, port), timeout=DEFAULT_TIMEOUT) as sock:
                 with ctx.wrap_socket(sock, server_hostname=host):
                     supported.append(name)
+        except ssl.SSLCertVerificationError:
+            unverified.append(name)
+            continue
         except Exception:
             continue
         finally:
             rate_limited()
-    return supported
+    return supported, unverified
 
 
 def get_negotiated_cipher(host: str, port: int) -> str:
@@ -172,7 +185,10 @@ def analyze_target(target: str) -> Dict[str, Any]:
     rate_limited()
 
     # Supported protocols
-    checks["supported_protocols"] = detect_supported_protocols(host, port)
+    supported, protocols_unverified = detect_supported_protocols(host, port)
+    checks["supported_protocols"] = supported
+    if protocols_unverified:
+        checks["protocols_not_checked"] = protocols_unverified
     rate_limited()
 
     # Negotiated cipher suite
@@ -251,6 +267,13 @@ def _diagnostics(checks: Dict[str, Any]) -> List[Dict[str, str]]:
             and "error" in chain[0]:
         out.append({"check": "certificate_chain",
                     "message": str(chain[0]["error"])})
+    protocols = checks.get("protocols_not_checked")
+    if protocols:
+        out.append({"check": "supported_protocols",
+                    "message": ("protocol support not established for %s: the handshake was "
+                                "refused by this machine's trust store, not by the server "
+                                "(pass --allow-insecure-tls to probe them anyway)"
+                                % ", ".join(protocols))})
     cipher = checks.get("negotiated_cipher")
     if isinstance(cipher, str) and cipher.startswith("error"):
         out.append({"check": "negotiated_cipher", "message": cipher})
@@ -371,6 +394,8 @@ def main() -> None:
              "offline and contacts nothing, so a verification run never reaches a "
              "third party by accident.",
     )
+    parser.add_argument("--allow-insecure-tls", "-k", action="store_true",
+                       help="do not verify the target's certificate (self-signed staging hosts)")
     args = parser.parse_args()
 
     if args.self_test:

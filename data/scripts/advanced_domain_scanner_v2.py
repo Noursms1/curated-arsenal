@@ -39,6 +39,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -196,7 +197,7 @@ def get_ssl_info(domain, port=443, timeout=5):
                 try:
                     expiry = datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z")
                     days_left = (expiry - datetime.now()).days
-                except Exception:
+                except (TypeError, ValueError):
                     pass
                 
                 # استخراج المُصدر
@@ -222,9 +223,7 @@ def get_ssl_info(domain, port=443, timeout=5):
 def fetch_url(url, timeout=5, follow_redirects=True):
     """Fetch URL with redirect tracking."""
     import ssl as _ssl
-    ctx = _ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = _ssl.CERT_NONE
+    ctx = _tls.context()
     
     # Custom handler to track redirects
     class RedirectTracker(urllib.request.HTTPRedirectHandler):
@@ -350,9 +349,7 @@ def detect_technologies(content, headers, debug=False):
 def check_robots_txt(domain, timeout=5):
     """فحص robots.txt"""
     try:
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+        ctx = _tls.context()
         
         req = urllib.request.Request(
             f"https://{domain}/robots.txt",
@@ -540,6 +537,8 @@ def main():
     parser = argparse.ArgumentParser(description="Advanced Domain Scanner")
     parser.add_argument("target", help="Domain, IP, or URL to scan")
     parser.add_argument("--no-redirect", action="store_true", help="Do not follow redirects (keeps original URL)")
+    parser.add_argument("--allow-insecure-tls", "-k", action="store_true",
+                       help="do not verify the target's certificate (self-signed staging hosts)")
     args = parser.parse_args()
     
     target = args.target

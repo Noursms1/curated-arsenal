@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """PCT Subdomain Enumerator v2.0"""
 import sys, json, time, ssl, re
+import _tls
 try:
     import requests
     from requests.adapters import HTTPAdapter
@@ -14,9 +15,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 
 class SSLAdapter(HTTPAdapter):
     def init_poolmanager(self, *args, **kwargs):
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False  # nosec
-        ctx.verify_mode = ssl.CERT_NONE  # nosec
+        ctx = _tls.context()
         kwargs["ssl_context"] = ctx
         return super().init_poolmanager(*args, **kwargs)
 
@@ -56,7 +55,7 @@ def probe_http(host, timeout=3):
             r = requests.get(
                 f"{scheme}://{host}", timeout=timeout,
                 headers={"User-Agent": UA},
-                allow_redirects=False, verify=False,
+                allow_redirects=False, verify=_tls.verify(),
             )
             return {"scheme": scheme, "status": r.status_code,
                     "server": r.headers.get("Server", "")}
@@ -113,12 +112,14 @@ def enumerate_subdomains(domain, probe=False, limit=500, timeout=30):
     return result
 
 if __name__ == "__main__":
+    _tls.consume()
     domain = sys.argv[1] if len(sys.argv) > 1 else input("Domain: ")
     probe = "--probe" in sys.argv
     limit = 500
     for arg in sys.argv:
         if arg.startswith("--limit="):
             try: limit = int(arg.split("=")[1])
-            except: pass
+            except ValueError:
+                pass
     result = enumerate_subdomains(domain, probe=probe, limit=limit)
     print(json.dumps(result, indent=2, ensure_ascii=False))

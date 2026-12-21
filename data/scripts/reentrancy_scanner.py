@@ -1,5 +1,6 @@
 import sys, json, re
 import requests
+import _tls
 
 def fetch_source(address, api_key):
     url = f'https://api.etherscan.io/api'
@@ -10,7 +11,7 @@ def fetch_source(address, api_key):
         'apikey': api_key
     }
     try:
-        resp = requests.get(url, params=params, timeout=10, verify=False)
+        resp = requests.get(url, params=params, timeout=10, verify=_tls.verify())
         resp.raise_for_status()
         data = resp.json()
         if data.get('status') != '1' or not data.get('result'):
@@ -23,7 +24,7 @@ def fetch_source(address, api_key):
                 # take first file content if dict
                 if isinstance(source, dict):
                     source = next(iter(source.values()))
-            except Exception:
+            except (AttributeError, TypeError, StopIteration):
                 pass
         return source
     except Exception:
@@ -51,6 +52,7 @@ def detect_reentrancy(source):
     return {'risk': bool(issues), 'issues': issues}
 
 def main():
+    _tls.consume()
     if len(sys.argv) < 3:
         print(json.dumps({
             'error': 'استخدام: python reentrancy_scanner.py <contract_address> <etherscan_api_key>'

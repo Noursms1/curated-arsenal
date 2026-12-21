@@ -3,6 +3,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "25d567425dd0f40e0915ad41b67ef06ff0fe37d7afbc15e1fc36c8b50db503fb",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:24:30.409783",
       "deprecated": true,
@@ -42,6 +43,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "fb7b2af3ee6a3c8be6f09db335ac53a7cf94dd30a66dd85db0a949704e02e9bf",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:30:01.868678",
       "deprecated": false,
@@ -81,6 +83,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "7961770571210152dc295d04fe8902c869714e1b14a632b6309e496a6737b60e",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -121,6 +124,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "299b2f965d00de507485c3cfc710e284630a91be71bf914476e89b89550d7245",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:24:01.988882",
       "deprecated": true,
@@ -160,6 +164,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "65682942b474f7c0168f1ba3b7014f49bfe7d45239396d8fd4c7313a2044f22f",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:28:31.871169",
       "deprecated": true,
@@ -199,6 +204,7 @@
     {
       "author": "Autonomous Forge",
       "category": "API",
+      "code_sha256": "fa2c05b07e42afd4e546192d7fd7002a419a02ea1bc0d9aab49a4ab9baee5185",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:47:24.302022",
       "deprecated": false,
@@ -237,6 +243,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "1a88f4f3f4b45965fa73506fbd40dba6b9a6547ad41dbef9ef35341bb60f71a5",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:26:06.042442",
       "deprecated": true,
@@ -276,6 +283,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "1057129f9400ba67c09946d63a4940ffe8e4e9e3a70c75a4401c9cf5a89e606a",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:26:20.615715",
       "deprecated": true,
@@ -315,6 +323,7 @@
     {
       "author": "NSMSO",
       "category": "Crypto",
+      "code_sha256": "3d0b11e68b1b2481dc6fc7fa9ab82f4d30d6c227f5590603ff2599dcd70cc278",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -353,6 +362,7 @@
     {
       "author": "Autonomous Forge",
       "category": "API",
+      "code_sha256": "3bdf0e841f639301ec5e0d7e959509be5a6f82f9e0be10368b9a5d62110cff42",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:47:48.444085",
       "deprecated": false,
@@ -390,6 +400,7 @@
     {
       "author": "NSMSO",
       "category": "Crypto",
+      "code_sha256": "df99f4a4b293834f67a2d9e34302a6b73500afdce38b594bad84718bce6e62d1",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -429,6 +440,7 @@
     {
       "author": "Autonomous Forge",
       "category": "API",
+      "code_sha256": "6dc3a89edf7f432faa8710362a5db06129a8a2bfdb33972e6c42749291139882",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:48:43.353993",
       "deprecated": false,
@@ -467,6 +479,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "4e326b96f3ee86f53a486997b92d1e0ad7d9c61f4262904c5199e47f174042b0",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:20:10.675119",
       "deprecated": true,
@@ -506,6 +519,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "5f18f2a023dba4f26772c2ec584cddbbf8e52fcf1026841166d557b05a64fa6d",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:29:45.719654",
       "deprecated": true,
@@ -545,6 +559,7 @@
     {
       "author": "NSMSO",
       "category": "Secrets",
+      "code_sha256": "f9ad63f6338bec730c276e79f6fa39b1f726f79fc33c280ff5afdf222e487e51",
       "confidence_score": 85,
       "created_at": "2026-12-20",
       "deprecated": false,
@@ -584,6 +599,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "f4dbb5e2c661321c2e14b0050600c3a1828694dab84f3b2d28016ae38480efdd",
       "confidence_score": 82,
       "created_at": "2026-12-21T20:00:00.000000",
       "deprecated": false,
@@ -626,6 +642,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "28701fb75709832a53de176922546e8c645c0d63501d30d59792a25dd2af92cb",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
       "deprecated": false,
@@ -666,6 +683,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "a7cf44d396610b3fdb5b7a183ccd8535dcfb702b7504ba978e5b6dbed3125104",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
       "deprecated": false,
@@ -707,6 +725,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "2ce73bcfb93ebdc23d1849980a4967efd1e32cc38f59ef152a747a632527dfe7",
       "confidence_score": 75,
       "created_at": "2026-12-21T18:45:00.000000",
       "deprecated": false,
@@ -748,6 +767,7 @@
     {
       "author": "NSMSO",
       "category": "Build",
+      "code_sha256": "bc1506e11bd6e1e619c00f71ec81ef94d9ed7203d8fa95bc625e2ce04fc40361",
       "confidence_score": 95,
       "created_at": "2026-12-17T20:16:00.000000",
       "deprecated": false,
@@ -787,6 +807,7 @@
     {
       "author": "NSMSO",
       "category": "Build",
+      "code_sha256": "ef77ac64326871793aaef48949bfce2ef3d7f4e6fc93f7407109e796d3cbc959",
       "confidence_score": 95,
       "created_at": "2026-12-17T20:16:00.000000",
       "deprecated": false,
@@ -826,6 +847,7 @@
     {
       "author": "NSMSO",
       "category": "Build",
+      "code_sha256": "912880528808ed2ab6521f7c589fed5fc2df4ce5b11b480b7609fb9993af7451",
       "confidence_score": 95,
       "created_at": "2026-12-17T20:16:00.000000",
       "deprecated": false,
@@ -865,6 +887,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
+      "code_sha256": "9b3ff4712d20f346d6623fd399cf8ded3aef9ad96cfac5c5fbf7e61fa7639fb6",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
       "deprecated": false,
@@ -904,6 +927,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
+      "code_sha256": "7418291f21fa82155712516ca1c1f8b7d63d5c766062727d26bf7233e2314a15",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
       "deprecated": false,
@@ -943,6 +967,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
+      "code_sha256": "4fb37d31c1af515b3a019edf075436e429b3b7e8bd33f4ab71a068505ca65c02",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
       "deprecated": false,
@@ -983,6 +1008,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "f88e6d19accf30bac91c8dd51f8a86bf35a0fd55ee2df9b24ac574f2eebabfdc",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:24:16.001854",
       "deprecated": true,
@@ -1022,6 +1048,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "3ae65825bbb4e49f8969d843484f4362f33c23b499eb69afcf453c0cb8c6f45f",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:29:01.265340",
       "deprecated": false,
@@ -1061,6 +1088,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "3cefff72ff2c6ef1f8fa106384f080597cd241c0b6b25c677ac5d103e4d48c92",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:21:25.242673",
       "deprecated": true,
@@ -1100,6 +1128,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "6826a4c3ad1e008d4ba07963729b476eb7780ed42db215fd944270af45299d28",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:26:49.730387",
       "deprecated": false,
@@ -1139,6 +1168,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "f5300b89fed8ca27dfc60720b16874394ddb27cfc0caff042981be360bb2c45c",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:24:44.179677",
       "deprecated": true,
@@ -1178,6 +1208,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Cloud",
+      "code_sha256": "ad8bca8f2e8d27c383a0cc71eee6aef44ce41baf4bfb23dcf25488916b3aec78",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:49:59.817893",
       "deprecated": false,
@@ -1216,6 +1247,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "63fb2ba40757bcbafbf47c57f517a87ba61bd871974808b9e921fe06942c2f1a",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:29:16.046677",
       "deprecated": true,
@@ -1255,6 +1287,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "c026db5b8330ce483c7e4396ef8081563396efd60a1e6f56b5128e0f42726b26",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:29:51.551862",
       "deprecated": true,
@@ -1294,6 +1327,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "8bb5badb718c427fcde1079a2f6b2096754897d9c07e6d7b3f38972b31af2725",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:24:53.598960",
       "deprecated": true,
@@ -1333,6 +1367,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "59a2c77363e7175da2288903e1e0ba2001c0be64f1abf1d9c609608f13754394",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:31:16.361151",
       "deprecated": true,
@@ -1372,6 +1407,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "5d27a812162813356a5ee9a99858c80fef58c00480dbfe10b12b51ed3d644961",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:28:02.219822",
       "deprecated": false,
@@ -1411,6 +1447,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "d874ecd94860bc031e80b729f4371a025219add7a705dcd7242fb7b70173c60c",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:25:50.928140",
       "deprecated": true,
@@ -1450,6 +1487,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Cloud",
+      "code_sha256": "873042abce44521ab68d57cd4de83707b495141213131e3eafe3688d84f2ced8",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:51:28.091287",
       "deprecated": false,
@@ -1487,6 +1525,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "1b4e7dd68e0c95578f2b24094bbcc52ddb96686e1ab4e2319f0af57b72b4c7bb",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:29:13.682790",
       "deprecated": true,
@@ -1526,6 +1565,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Cloud",
+      "code_sha256": "a87aec848618676828e6578c8118316edc471a894a677a3bf5ad95c6102a7389",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:27:33.668083",
       "deprecated": true,
@@ -1565,6 +1605,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Code review",
+      "code_sha256": "ed910e3222c14753b76fcfe0373e2fe8c08c210ad3cb53cc8f9c05f14dc6718c",
       "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,
@@ -1604,6 +1645,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Crypto",
+      "code_sha256": "ce9866e9496fe026d05df81efa0883b7ce05f12fb6898e2a85484139b569da45",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:20:38.063372",
       "deprecated": false,
@@ -1643,6 +1685,7 @@
     {
       "author": "NSMSO",
       "category": "General",
+      "code_sha256": "ec7adcd6aec74592c585819fea7199ae2950724bbffca306fc471275db7cbeea",
       "confidence_score": 90,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -1674,6 +1717,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Crypto",
+      "code_sha256": "ba798a7e4fa12f5bd5b648d59b38e18e78612d9010719f8db4e341d9b6b8a919",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:54:02.828026",
       "deprecated": false,
@@ -1711,6 +1755,7 @@
     {
       "author": "NSMSO",
       "category": "Crypto",
+      "code_sha256": "9adfe95b1250f7f95fdd9061161efb9d3efa93fb10cddb2e863bed05beb96f7b",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -1749,6 +1794,7 @@
     {
       "author": "NSMSO",
       "category": "General",
+      "code_sha256": "e36d2f0d90e007917e890f15f012c57a36087fe6878839f04e1d18a88e08f6d2",
       "confidence_score": 90,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -1780,6 +1826,7 @@
     {
       "author": "NSMSO",
       "category": "General",
+      "code_sha256": "46b698bcb44f07db04ed1534ac0f31d56378e8eba3c5d53c0e76535d53a25910",
       "confidence_score": 50,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -1811,6 +1858,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Crypto",
+      "code_sha256": "babbeaa006d950f5c537401b90d3a48e528ec459efd5f33bc097df648ddec550",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:19:42.400357",
       "deprecated": true,
@@ -1850,6 +1898,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Crypto",
+      "code_sha256": "4ed0c602df3b8300a48a0ab4a6e1560adffe5b5c926a483e5c69558b7e340501",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:53:37.742774",
       "deprecated": false,
@@ -1887,6 +1936,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Crypto",
+      "code_sha256": "3be20a9730b94864960a25e211add5c6e6b6fec536fb7211286b34ceac1c6d7f",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:51:49.472088",
       "deprecated": false,
@@ -1924,6 +1974,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Crypto",
+      "code_sha256": "a8afc8c4534d4afeb79a759b8f128622a821a695d30fd7a948fb9637c2da701b",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:23:42.439200",
       "deprecated": true,
@@ -1963,6 +2014,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Recon",
+      "code_sha256": "070e6dc409c5043ae6e778bb210e350d4a8ff71098fd8e1c0373a777a345e13e",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:42:42.975305",
       "deprecated": false,
@@ -2000,6 +2052,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "a2f27e30464307bb539342729cff8bc5d0f80c1cb7130fff5fee5aab5c414769",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2038,6 +2091,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "bca8cdd33fde17dece16aac9ab77a92cbcb9aee788cebe925f8d0f4488d74afc",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2076,6 +2130,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "3d022f18ae0bf938ed5cfbff9c8c02adc4561626c1c347c1c7794c200ec36e2c",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2114,6 +2169,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "7f76094e120ff0081a241449470da5062c3e9212382730fd24a3df0b95326435",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:19:33.349662",
       "deprecated": true,
@@ -2153,6 +2209,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Recon",
+      "code_sha256": "fc3fcf301b78044f7b3716289017f110c85e0e4f57ca8d1334fe3ec33f9d261c",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:42:05.467511",
       "deprecated": false,
@@ -2190,6 +2247,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "0856cafda5d8a4c8f0ad90ca736309d9b2d1608c2e003cd645c048bbcfffbaab",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:29:41.678614",
       "deprecated": true,
@@ -2229,6 +2287,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "2060dd6ff429bacfb2e3921e189f2411f1bae001e9fe9ddbed8c93bafbc87534",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2267,6 +2326,7 @@
     {
       "author": "NSMSO",
       "category": "Crypto",
+      "code_sha256": "0cc06233a093e5e0c0e40f98e697c2f86de7bc92c249e57d76865644f4826607",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2305,6 +2365,7 @@
     {
       "author": "NSMSO",
       "category": "Crypto",
+      "code_sha256": "6e864719ffdbb575e5965eb779d380a87cd49230cb3ba149d1d40c82b3c99ee2",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2343,6 +2404,7 @@
     {
       "author": "NSMSO",
       "category": "General",
+      "code_sha256": "64c822d024afeffb71b4f3e9b8850db05836c12acb85ca3772cffdc06346f0ad",
       "confidence_score": 90,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2374,6 +2436,7 @@
     {
       "author": "NSMSO",
       "category": "Malware",
+      "code_sha256": "01529ff6b7175a9bc4d001e3ff9f9cb8478db8fac698b8da8a8bce560a3054e1",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2412,6 +2475,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "76924b73b46aeca1e2cb2273068e1976a224958c2927d24922d33c76ff513414",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:25:22.035091",
       "deprecated": true,
@@ -2451,6 +2515,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "00668ef2d7027cc5ebba7ca8cb4d373bcf9a1af2685987c1b0fe6fe2c2b1bab0",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:57:07.050214",
       "deprecated": false,
@@ -2490,6 +2555,7 @@
     {
       "author": "NSMSO",
       "category": "Malware",
+      "code_sha256": "5caf5b7ce5aa960d32e1274bc7b6aefd6a20bc068af8f2963ce867dd3abcd47f",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2528,6 +2594,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "f89273a673bfa8344060376baa2ac308ac28815fa88c1489da281d5488ae9567",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:19:51.637305",
       "deprecated": true,
@@ -2567,6 +2634,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "4a765f4b721c690fa6097e77ff529511708da501b6c4d03647b8d593f16f3221",
       "confidence_score": 90,
       "created_at": "2026-10-25T03:50:04.643509",
       "deprecated": true,
@@ -2606,6 +2674,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "1b9dda400f2eecd3fb5a856e5a9c85d11024f0fca05d9c54c0edf0c219ebe262",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:28:46.974397",
       "deprecated": true,
@@ -2645,6 +2714,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Malware",
+      "code_sha256": "bca80d4196e90be1fae32fbf7ae7c2c5312e62f17de87bde19c9c8fe04b961d3",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:58:16.352447",
       "deprecated": false,
@@ -2682,6 +2752,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "b1a6086cc95d896a90f1a9ca18769f6b6e681182af63f26fa72ec1a81611cc5a",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:25:37.043997",
       "deprecated": true,
@@ -2721,6 +2792,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Malware",
+      "code_sha256": "d407a2c609cf0c9cc8813a585ebe6f5e483ae6b29306eb8d7faab50c32c46663",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:29:30.617215",
       "deprecated": true,
@@ -2760,6 +2832,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Malware",
+      "code_sha256": "e0bd177cf6e7cc3c59e835884fc2fbefdd8a18bb62635ac89d8eaae7156c12cd",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:58:32.729460",
       "deprecated": false,
@@ -2797,6 +2870,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "c92f9602751978c9b9335511dd771dd8637ee3c67f8cfb189aa7dfbcf3e01164",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2835,6 +2909,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "c92f9602751978c9b9335511dd771dd8637ee3c67f8cfb189aa7dfbcf3e01164",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -2873,6 +2948,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "68434b1fceb7a0173899fea3b7b39fffb58948cf4ebf68a50abb7a57c3c0cfd4",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2911,6 +2987,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "9b9a820f8dfb5246d698546b3ef14b3af535b01eadf3da7ec95379b8eeb0ae2a",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2949,6 +3026,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "4e210a24845a4546727ca6c4baf8ccb7bc8cf5cbc2547c76d6f110f6306caaf0",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -2987,6 +3065,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "2315bdefca96c172c3fd10214b346c70f1014aa78f423f1293a1fb49da9e3952",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3026,6 +3105,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "7b26cc5d6fdf53d53e3c5929e51b3d6e4f4650915aa944ef5ff82b55362d938a",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3064,6 +3144,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "9f031896126d28985f337ab0bdc3f157aa9451cbbc160d91a894ac460edeb461",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3102,6 +3183,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "a61eb3c22d9dce544f7cd29ebb3529a00f2bf78cbab49fb6b6a07bc7b65ca399",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3140,6 +3222,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "OSINT",
+      "code_sha256": "2b1d2677afdfcea7be7a1fb45c2f844b4b3523a133e422f441fcf4693ccd2820",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:25:07.290859",
       "deprecated": false,
@@ -3179,6 +3262,7 @@
     {
       "author": "Autonomous Forge",
       "category": "OSINT",
+      "code_sha256": "a5f455f871b74e03db5cf5fb11f8ad75447524e1add7961b2d7dfd045601a8a2",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:54:26.581787",
       "deprecated": true,
@@ -3216,6 +3300,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "OSINT",
+      "code_sha256": "2229596179d79686668cb33d7ac6e3a0f92cc35babe9ed11dc7e18b020e89484",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:53:35.455347",
       "deprecated": true,
@@ -3255,6 +3340,7 @@
     {
       "author": "Autonomous Forge",
       "category": "OSINT",
+      "code_sha256": "6be5c2094e9e1227e8667c738be8932c0d63c604adbf28cd5a8f104aba3fbbb6",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:55:03.766710",
       "deprecated": false,
@@ -3292,6 +3378,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "OSINT",
+      "code_sha256": "6a52c60c020a76219bb7104a02684a6d61830c85a2252061ad55a6ca665bae79",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:23:27.173803",
       "deprecated": true,
@@ -3331,6 +3418,7 @@
     {
       "author": "NSMSO",
       "category": "OSINT",
+      "code_sha256": "5fdb8455433131bebab5a4a00d4d315f31321d1dd1a16be240149a7294da8b05",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3369,6 +3457,7 @@
     {
       "author": "NSMSO",
       "category": "OSINT",
+      "code_sha256": "b152794b6573c62ff1f0a7490b8e423c76c0ac846e1a443d5e1ad31920dc3b17",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3407,6 +3496,7 @@
     {
       "author": "NSMSO",
       "category": "OSINT",
+      "code_sha256": "d72b3ba1451ea16b0c7d93acfebe0ce8d4064349d5a4dd64939ee8f8e41ab20d",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3446,6 +3536,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "OSINT",
+      "code_sha256": "e9115984ecd391716ef5874fdd06bfde7cba72a73cb7775c8757edda81908819",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:22:29.665848",
       "deprecated": true,
@@ -3485,6 +3576,7 @@
     {
       "author": "Autonomous Forge",
       "category": "OSINT",
+      "code_sha256": "d0f1ef497bc1886a07bcf299580c3305110e765fdc5feb01fb13c8a9738b0e7d",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:58:00.614881",
       "deprecated": false,
@@ -3522,6 +3614,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "OSINT",
+      "code_sha256": "9b28caeff2f8a5cda747f937fbcb48e7416dfadc99c99c1c3c8f9cab46c4d4ee",
       "confidence_score": 90,
       "created_at": "2026-10-25T03:50:06.181322",
       "deprecated": true,
@@ -3561,6 +3654,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "OSINT",
+      "code_sha256": "80cfa0062a10ab3c3dd1483cea722f4b907d1b2117e97036793518ddea91d1f3",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:27:18.589193",
       "deprecated": true,
@@ -3600,6 +3694,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Recon",
+      "code_sha256": "acc83b0cfa80168e1d8b68ba8207250c0ddb00538880a037525c675e9adfe0b1",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:43:28.820705",
       "deprecated": false,
@@ -3637,6 +3732,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "1d385645e7e3634ab7a098a18d74e79ae96ce25d5bbba28b956c9747712e99a8",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:21:52.998613",
       "deprecated": true,
@@ -3676,6 +3772,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Blockchain",
+      "code_sha256": "78b7196d6f7c225d8af515adbd85b2d1a263aa3195d7aa31d45c7a132b48bf81",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:23:03.760764",
       "deprecated": false,
@@ -3715,6 +3812,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "48b664e143ac92dbe8d99fcde3da2bc75b73032f452d5389d5e162f2601ebeee",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3753,6 +3851,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "08078f2ebae1ba4f2b2f6bf752f277d2c4b93584779d460ced00c4d2d1f335e5",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3791,6 +3890,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "2e4d4fe69ba82a12776d33da06ee275bf772b927e218642cbae83662209eae1d",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -3830,6 +3930,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "2838fb7a938a7774c4f00123c780fba5474e8a78253dd7a8ad5c292b2297b0ee",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3868,6 +3969,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "0bde05458c9a766f2bd093718f6763e2c8de784b83d15b5eb30d317f7529e4d0",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3906,6 +4008,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "4cb7959f45e22c28862c0a54ea939ecc865185b667d055ac0b7b960f19a0b6a0",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3944,6 +4047,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "90d0eb900b1bcc2b94da3fb8ecfd2f2080640d7b9263e056aefd7c4f4f7616ae",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -3982,6 +4086,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "3225e9953d872c944cf9a2bd4868b976fd8b9b027cb09cdc2a4d41965e8c0015",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -4020,6 +4125,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Blockchain",
+      "code_sha256": "74aaa8ee9eb745fd3ab8d0dc88f133b7285bea1348db81acd548e7c276623750",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:20:19.824486",
       "deprecated": true,
@@ -4059,6 +4165,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Blockchain",
+      "code_sha256": "8018576e40c3b19da0e892a81d9e3f2b630285fa471b225ba38643515c88fc58",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:26:35.777876",
       "deprecated": false,
@@ -4098,6 +4205,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "2048ef47707e2caffd28b38e8939fd8382f33fa536b9209482c9b64dad3deb0b",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -4136,6 +4244,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Blockchain",
+      "code_sha256": "9cb0b8bce3f0bc7bd2c4fafa7d6313988213721ddc6fb3fa17928672c9798cde",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:22:44.860723",
       "deprecated": true,
@@ -4175,6 +4284,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "5f08fac9d774f793b23cd50360b3b043a842f7c8f5fb8f3dc1eee7e1605789de",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4213,6 +4323,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "7bda03a47cf7d7f59bc46e0e616abe62d9b527c6af6589b33827929118443a18",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4251,6 +4362,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Blockchain",
+      "code_sha256": "fae287b36fdcdf769ec9938d9f06d7d2cef2318faec732b35223ee14d7dd1f3d",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:28:17.461969",
       "deprecated": true,
@@ -4290,6 +4402,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Blockchain",
+      "code_sha256": "d775b37d3dcb28fad5e9746ca9ea42460f37106ca34acf8782818b82f2920fb7",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:58:54.529014",
       "deprecated": false,
@@ -4327,6 +4440,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "438e7f3c4ccefbab06c293c17be894d342d9306e7cb170cc7349640e352ce7ee",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4365,6 +4479,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "c6d76c88c275211b4b854f1d855efdeb0a89ac802baccd68c1469cebc64a7222",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4403,6 +4518,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Blockchain",
+      "code_sha256": "f520607e0b51d7878f98a820f03e004f9ba2aad04f72bcea88213dd8bc540f20",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:59:29.089700",
       "deprecated": false,
@@ -4440,6 +4556,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "547bd3c96bda2630aa9f0aa9adcc27574570268036bc0082b9b7ce351f95ac31",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -4478,6 +4595,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "a43f30991552ca67ddaf73a6351136135ce30ae5d21919ca277a8de340583cef",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4516,6 +4634,7 @@
     {
       "author": "NSMSO",
       "category": "Blockchain",
+      "code_sha256": "2e4d4fe69ba82a12776d33da06ee275bf772b927e218642cbae83662209eae1d",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4555,6 +4674,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "ab0cd6b7c0a5d5643151dd8921a0afa5f6c495e239d85e37dfbf967c5e0e118e",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:23:12.293468",
       "deprecated": true,
@@ -4594,6 +4714,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "6155b64b3c3fcaac6c7e70d14461a6ab7aa9a169bfacc1b357c3116ee3abb565",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:31:06.441954",
       "deprecated": true,
@@ -4633,6 +4754,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "eeb36e59d438c1a759fd5f6c1f9c7d3071ac7048aa9212dc5f4d77a79b0d7771",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -4671,6 +4793,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "ccb8db08bcf01fe567e0783d09f16549f92bf34e54874e4d987ee66612dda5e7",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4709,6 +4832,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "f6a3cfb8dba0b6c2a116eb145a1f848f00fa21b0eafe8aad0736f233a092caec",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -4747,6 +4871,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "5bf83b3f4d68a3d0cf93842e978400650791bd7681e04cc6dbcb8d1228acac3a",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4785,6 +4910,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "7d758c5370c7162824d55898407ab3bb57cf592770ca1458a4c2a328f7ce6b6b",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:21:44.475978",
       "deprecated": true,
@@ -4824,6 +4950,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "3157419ae089c5e550d55a19864d0d5c417f950be9b096fc378a35f2170b375b",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:29:32.477234",
       "deprecated": true,
@@ -4863,6 +4990,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Recon",
+      "code_sha256": "a279d4b5493a0004e1a0595ea821e1f8ce788e9b88c4c3463632b2da2220d7db",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:27:03.750625",
       "deprecated": true,
@@ -4902,6 +5030,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Recon",
+      "code_sha256": "860b2a74c5d022f2aa8aaf551175e1efcdb652b1b290cfec0a4814e56aba27c7",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:40:35.920770",
       "deprecated": true,
@@ -4939,6 +5068,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "31af91bdd8269715f4c967918e84cffb4a1011d40a174e134cb671bda38fb6d7",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -4977,6 +5107,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "5508c55b648d4bd24d9b497b4755bf99003a2974ef43c309309c14b614d31f2e",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5016,6 +5147,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "b20f4c99245d451c307f51b0cceafc5a2dd4b100a8df9792090eb02fb776def8",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:20:01.382924",
       "deprecated": true,
@@ -5055,6 +5187,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Web",
+      "code_sha256": "d447cb3142815fc00f3bf65826e5e9203308cf8cee5d19faaf87cae9cd4736c5",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:45:22.039263",
       "deprecated": false,
@@ -5093,6 +5226,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "7dea19f297147c17347d24a6ef596f58788fe299d9a3dcc8390442831bfab770",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:20:47.581879",
       "deprecated": false,
@@ -5133,6 +5267,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "API",
+      "code_sha256": "c51e47ab005f1bbe327bde88a7640a90ae6fe9f859b255c991dd8fbee08cc161",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:27:47.628431",
       "deprecated": true,
@@ -5172,6 +5307,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "18730342a6a76c8e7d078e9f1b929df9bf334bedc7fa05db173b728b65cf8d09",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:21:16.098900",
       "deprecated": true,
@@ -5211,6 +5347,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Web",
+      "code_sha256": "3d8e7d4c24e3fe14b917ce505202496a886c0139a74ac974e8eb1d0cc6f19268",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:46:00.052737",
       "deprecated": false,
@@ -5249,6 +5386,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "0b62c6f12791cfa9ee8463fbcfa9e12a026eacbd15c42b95bff6d2960c6a0e82",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -5287,6 +5425,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "9a98f8441a330aa256dfa3959809bf35b8bf77d66fdd792f5847409a59cbd3db",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:29:22.682741",
       "deprecated": true,
@@ -5326,6 +5465,7 @@
     {
       "author": "Autonomous Forge",
       "category": "API",
+      "code_sha256": "ffe5812e33bf652b4b8da5b2c66c248395d98406a4422718b5bde01dad1ecbe1",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:48:14.923423",
       "deprecated": false,
@@ -5364,6 +5504,7 @@
     {
       "author": "Autonomous Forge",
       "category": "Web",
+      "code_sha256": "97557692841afdeb8e7f5e5d3545b3e52441a1492a47942c75ac7caa4606dd81",
       "confidence_score": 95,
       "created_at": "2026-10-24T21:46:35.433863",
       "deprecated": false,
@@ -5402,6 +5543,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "a3cd4fb51c39c4f71942651e5c517e4241f7a82cc9639072c7283e86dc2c569e",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:21:01.763971",
       "deprecated": true,
@@ -5441,6 +5583,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "237566da40b513aa232db655e1b728682ff857323e64136c88aad59b2e5c5d42",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:50:01.590979",
       "deprecated": true,
@@ -5480,6 +5623,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "6d17c95f70ca462cc569be6979f30fa2e778ed9b54b488651eddee18247b1476",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:22:20.728968",
       "deprecated": true,
@@ -5519,6 +5663,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "89ab12cac6de60608a4b5a2bee67cade248545bc249bba7a96dd5a02e7a2622e",
       "confidence_score": 85,
       "created_at": "2026-12-19T16:50:00.000000",
       "deprecated": false,
@@ -5559,6 +5704,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "56761eab13a04608637ab2ac5d7f126ab31b31aca5262fdadb594cb1f5e68a5b",
       "confidence_score": 90,
       "created_at": "2026-10-25T02:30:24.300633",
       "deprecated": true,
@@ -5599,6 +5745,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "b782720e2e9043887e5555feffe5345e8b944e24fcfec0a5987f76c2503bf4a6",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:22:07.634922",
       "deprecated": false,
@@ -5639,6 +5786,7 @@
     {
       "author": "Autonomous Forge v3",
       "category": "Web",
+      "code_sha256": "ae69be9a5f4929a0a7d2ad0eb08fea22ac60dbf7770a4e9afcb765555b0c2b72",
       "confidence_score": 90,
       "created_at": "2026-10-24T22:20:28.705363",
       "deprecated": false,
@@ -5679,6 +5827,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "342748829144d714ae6eccc4bef4be512f91b3511b558eb3ee2d5f525de554c2",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5718,6 +5867,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "ad921fd905d4757934314cf74fec7c970e5f071f166f5d703df1c101a3500519",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5757,6 +5907,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "169daa316cc5fbeb76099b45af88d850c9df0d88ec8e78327572da4e3c4bdf2e",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5795,6 +5946,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "06c7e06907dc2f507bfa704ce7e0c6e5e02f9f950a9e26ec9b355c8279953830",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5834,6 +5986,7 @@
     {
       "author": "NSMSO",
       "category": "General",
+      "code_sha256": "65b8a7f5ae10bb4458e7cd552b4dd4bbf24b4a6d055b0580c2e5f98d66fa5a94",
       "confidence_score": 90,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5865,6 +6018,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "6621bbc049fb14b1d94b1cc0fa3f24c8e189257510e15bc5d4b380ba0a38defd",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -5903,6 +6057,7 @@
     {
       "author": "NSMSO",
       "category": "Recon",
+      "code_sha256": "e8c11aefec59c16fc136d8aaf93ad1ddca7d6d67802139e54f9ed97bd7cf53b9",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -5941,6 +6096,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "e13786fc3fc37bbe432fa0b6673fe5065a4c0045cd7d07b1bcfeb4179e8d3887",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -5980,6 +6136,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "6d9e94ff3208c24bbf087b7759be614653848a94de8bea584628ff4e824e6de3",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -6019,6 +6176,7 @@
     {
       "author": "NSMSO",
       "category": "Network",
+      "code_sha256": "68434b1fceb7a0173899fea3b7b39fffb58948cf4ebf68a50abb7a57c3c0cfd4",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -6057,6 +6215,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "036487b16ce7f7956a0675c5c835af86b23138d3d6bb70d69b3561511d04d7dd",
       "confidence_score": 88,
       "created_at": "2026-10-24",
       "deprecated": true,
@@ -6095,6 +6254,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Web",
+      "code_sha256": "d730107a0c4c034ff389cba87e15a9fc275a71a7afa673184d0446b915b593fb",
       "confidence_score": 80,
       "created_at": "2026-12-21T17:20:00.000000",
       "deprecated": false,
@@ -6135,6 +6295,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "95e07f72596c819d7672b04f7f36d3ba288d47dcea973c79bf4e52e348ec3e56",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -6175,6 +6336,7 @@
     {
       "author": "NSMSO",
       "category": "Web",
+      "code_sha256": "75c64ac6dc81bafc03337ac029289128ad97b9a358c871310021563f3d1f2af0",
       "confidence_score": 95,
       "created_at": "2026-10-24",
       "deprecated": false,
@@ -6214,6 +6376,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
+      "code_sha256": "33573179613ca86025c27c618ef6399c892bfc3c8dddfd9a6b6bba0fa7bb9425",
       "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,
@@ -6253,6 +6416,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
+      "code_sha256": "3ba8854ed9a7dc58f942ed1031139dd16f2ea612e9d82748d9a4568c31253152",
       "confidence_score": 80,
       "created_at": "2026-12-21T20:01:00.000000",
       "deprecated": false,
@@ -6292,6 +6456,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
+      "code_sha256": "99826d971526d7a7ce5446bb8bfdd508ea1008d4923929442a1bda8585dd84d9",
       "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,

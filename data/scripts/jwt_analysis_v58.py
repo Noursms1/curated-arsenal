@@ -92,7 +92,7 @@ def analyze_jwt(token: str, secret: Optional[str], jwks_url: Optional[str]) -> D
             now = datetime.datetime.utcnow().timestamp()
             if now > exp:
                 findings.append("Token has expired.")
-        except Exception:
+        except (ValueError, TypeError, OverflowError):
             pass
 
     # Capability 4: Signature verification (key or JWKS)

@@ -267,7 +267,7 @@ def self_test() -> bool:
     finally:
         try:
             tmp_path.unlink()
-        except Exception:
+        except OSError:
             pass
 
 

@@ -241,11 +241,11 @@ def process_inputs(
         for child in temp_dir.iterdir():
             try:
                 child.unlink()
-            except Exception:
+            except OSError:
                 pass
         try:
             temp_dir.rmdir()
-        except Exception:
+        except OSError:
             pass
 
 

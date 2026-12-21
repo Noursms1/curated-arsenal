@@ -47,7 +47,7 @@ def is_valid_base64(s):
         decoded = base64.b64decode(padded, validate=True).decode('utf-8')
         if all(32 <= ord(c) <= 126 or c in '\r\n\t' for c in decoded):
             return True, decoded
-    except Exception:
+    except (binascii.Error, UnicodeDecodeError, ValueError):
         pass
     return False, None
 
@@ -83,7 +83,7 @@ def try_decode(s):
         out["note"] = "Input is already valid JSON (plaintext). No decoding needed."
         out["decoded"]["info"] = "Valid JSON detected"
         return out
-    except Exception:
+    except (ValueError, TypeError):
         pass
 
     # 2. Hash identifier (FIX #3)

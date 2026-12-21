@@ -80,7 +80,7 @@ def perform_dns_queries(target):
             if ptr_records:
                 results["PTR"] = ptr_records
                 findings.append("PTR")
-        except Exception:
+        except (dns.exception.DNSException, OSError):
             pass
 
     return findings, results

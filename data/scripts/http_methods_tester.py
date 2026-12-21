@@ -24,6 +24,7 @@ BASE_DIR = _replay_os.path.dirname(_replay_os.path.dirname(
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 from engine import replay  # noqa: E402
+import _tls
 
 
 def _session_headers():
@@ -82,7 +83,7 @@ def test_single_method(url, method, marker):
             timeout=8,
             headers=headers,
             allow_redirects=False,
-            verify=False,
+            verify=_tls.verify(),
         )
         info = {
             "status": r.status_code,
@@ -138,7 +139,7 @@ def _fetch_for_replay(req):
     try:
         r = requests.request(req.get("method") or "GET", req.get("url") or "", timeout=8,
                              headers=dict(req.get("headers") or {}),
-                             allow_redirects=False, verify=False)
+                             allow_redirects=False, verify=_tls.verify())
     except requests.exceptions.Timeout:
         return {"status": None, "length": 0, "body": "", "headers": {}, "content_type": "",
                 "location": "", "elapsed_ms": 0, "error": "timeout (8s)"}
@@ -308,6 +309,7 @@ def _host_of(url):
 if __name__ == "__main__":
     # The "URL: " label input() prints went to stdout ahead of the JSON, so the
     # payload began as prose. Read stdin, and write nothing before the report.
+    _tls.consume()
     if len(sys.argv) > 1:
         target = sys.argv[1]
     else:

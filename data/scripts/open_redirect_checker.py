@@ -2,6 +2,7 @@ import sys
 import json
 import requests
 from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+import _tls
 
 def load_payloads(source_path=None):
     """قراءة القيم المراد اختبارها من ملف أو من stdin"""
@@ -31,7 +32,7 @@ def test_redirect(target_url, payloads, param_name='url'):
     for payload in payloads:
         test_url = build_test_url(target_url, payload, param_name)
         try:
-            resp = requests.get(test_url, headers=headers, timeout=10, verify=False, allow_redirects=False)
+            resp = requests.get(test_url, headers=headers, timeout=10, verify=_tls.verify(), allow_redirects=False)
         except requests.RequestException:
             continue
         location = resp.headers.get('Location', '')
@@ -62,6 +63,7 @@ def off_site_location(test_url, payload, location):
     return location_host == payload_host or location_host.endswith('.' + payload_host)
 
 def main():
+    _tls.consume()
     if len(sys.argv) < 2:
         sys.stderr.write('Usage: python open_redirect_checker.py <target_url> [payload_file]\n')
         sys.exit(1)

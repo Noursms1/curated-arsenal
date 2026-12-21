@@ -246,7 +246,7 @@ def run_self_test() -> Dict[str, Any]:
         import os
 
         os.remove(dict_path)
-    except Exception:
+    except OSError:
         pass
 
     return {

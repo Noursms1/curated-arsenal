@@ -28,6 +28,7 @@ BASE_DIR = _replay_os.path.dirname(_replay_os.path.dirname(
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 from engine import replay  # noqa: E402
+import _tls
 
 try:
     import requests
@@ -240,7 +241,7 @@ def _send(method, url, headers, timeout=8):
     start = time.time()
     try:
         r = requests.request(method, url, timeout=timeout, headers=headers,
-                             verify=False, allow_redirects=False)
+                             verify=_tls.verify(), allow_redirects=False)
         return {
             "status": r.status_code,
             "content": r.text[:5000] if r.text else "",
@@ -305,7 +306,7 @@ def bypass_403(url):
         try:
             r = requests.request(req.get("method") or "GET", req.get("url") or "",
                                  timeout=8, headers=dict(req.get("headers") or {}),
-                                 verify=False, allow_redirects=False)
+                                 verify=_tls.verify(), allow_redirects=False)
         except requests.exceptions.Timeout:
             return {"status": None, "length": 0, "body": "", "headers": {},
                     "content_type": "", "location": "", "elapsed_ms": 0,
@@ -451,6 +452,7 @@ def _finish(result, url):
 
 if __name__ == "__main__":
     # input() printed a prompt ahead of the JSON and blocked with no stdin.
+    _tls.consume()
     url = sys.argv[1] if len(sys.argv) > 1 else sys.stdin.read().strip()
     if not url:
         _contract.emit(_contract.not_checked(

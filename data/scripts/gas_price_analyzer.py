@@ -12,6 +12,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -22,7 +23,7 @@ def fetch_eth_gas_prices():
     # a public service with no way to ask it for a specific value.
     url = os.environ.get("ARSENAL_GAS_API", "https://ethgasstation.info/api/ethgasAPI.json")
     try:
-        resp = requests.get(url, timeout=10, verify=False)
+        resp = requests.get(url, timeout=10, verify=_tls.verify())
         resp.raise_for_status()
         data = resp.json()
         # القيم في ethgasstation مضروبة في 10
@@ -41,6 +42,7 @@ def fetch_eth_gas_prices():
 def main():
     # قراءة السلسلة المطلوبة من سطر الأوامر (حاليًا يدعم فقط eth)
     chain = "eth"
+    _tls.consume()
     if len(sys.argv) > 1:
         chain = sys.argv[1].lower()
     if chain != "eth":

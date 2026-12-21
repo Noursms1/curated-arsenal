@@ -61,7 +61,7 @@ def scan_file(path):
         with open(path, 'r', errors='ignore') as f:
             content = f.read()
             findings.extend(find_keys_in_text(content))
-    except Exception:
+    except OSError:
         pass
     return findings
 

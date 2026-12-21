@@ -7,11 +7,12 @@
 import sys
 import json
 import requests
+import _tls
 
 def fetch_subdomains(domain):
     url = f"https://crt.sh/?q=%25.{domain}&output=json"
     try:
-        resp = requests.get(url, timeout=10, verify=False)
+        resp = requests.get(url, timeout=10, verify=_tls.verify())
         resp.raise_for_status()
         data = resp.json()
     except Exception:
@@ -25,6 +26,7 @@ def fetch_subdomains(domain):
     return sorted(subs)
 
 def main():
+    _tls.consume()
     if len(sys.argv) > 1:
         domain = sys.argv[1]
     else:

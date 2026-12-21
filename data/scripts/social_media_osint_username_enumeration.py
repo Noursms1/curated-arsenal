@@ -82,7 +82,7 @@ def _exists(cfg, resp, username=""):
         try:
             if selector(resp):
                 return True, "profile picture present"
-        except Exception:
+        except (AttributeError, TypeError, ValueError):
             pass
     text = (resp.text or "").lower()
     for marker in NOT_FOUND_MARKERS:

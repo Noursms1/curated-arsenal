@@ -10,6 +10,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -32,7 +33,7 @@ def is_contract(address):
             os.environ.get("ARSENAL_RPC_URL", "https://cloudflare-eth.com"),
             json=payload,
             timeout=10,
-            verify=False
+            verify=_tls.verify()
         )
         resp.raise_for_status()
         result = resp.json()
@@ -42,6 +43,7 @@ def is_contract(address):
         return None, ""
 
 def main():
+    _tls.consume()
     if len(sys.argv) > 1:
         addr = sys.argv[1].strip()
     else:

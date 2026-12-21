@@ -69,7 +69,7 @@ def crtsh_subdomains(domain):
                 if name.endswith(f".{domain}") or name == domain:
                     found.add(name.lower())
         time.sleep(0.5)
-    except Exception:
+    except (requests.RequestException, ValueError):
         pass
     return sorted(found)
 

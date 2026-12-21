@@ -11,6 +11,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -38,7 +39,7 @@ def query_allowance(rpc_url: str, token: str, owner: str, spender: str) -> int:
         ]
     }
     try:
-        resp = requests.post(rpc_url, json=payload, timeout=10, verify=False)
+        resp = requests.post(rpc_url, json=payload, timeout=10, verify=_tls.verify())
         resp.raise_for_status()
         result = resp.json()
         hex_val = result.get('result', '0x0')
@@ -51,6 +52,7 @@ def main():
     """تشغيل الأداة من سطر الأوامر.
     الاستخدام: python erc20_allowance_checker.py <rpc_url> <token_address> <owner_address> <spender_address>
     """
+    _tls.consume()
     if len(sys.argv) != 5:
         _contract.emit(_contract.not_checked(
             tool="erc20_allowance_checker", target=None,

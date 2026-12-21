@@ -9,6 +9,9 @@ Every tool record carries:
     deprecated         - true when a canonical tool replaces this one
     replaced_by        - canonical tool id, set whenever deprecated is true
     merge_status       - "canonical" | "deprecated" | "merge_candidate"
+    code_sha256        - sha256 of the script on disk, so the record proves which
+                         bytes were reviewed; sealed by scripts/seal_tool_hashes.py
+                         and asserted by tests/test_admission.py
 
 Deprecated tools keep working (the file stays on disk and the id still
 resolves) but they are hidden from listings and point at their replacement.

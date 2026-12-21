@@ -33,6 +33,7 @@ BASE_DIR = _contract_os.path.dirname(_contract_os.path.dirname(
 if BASE_DIR not in _contract_sys.path:
     _contract_sys.path.insert(0, BASE_DIR)
 from engine import replay  # noqa: E402
+import _tls
 
 TIMEOUT = 10
 MAX_HOSTS = 4096
@@ -54,7 +55,7 @@ def _fetch(req):
     always sent, so the layer is given this instead of its own plain send.
     """
     try:
-        resp = requests.get(req.get('url') or '', timeout=TIMEOUT, verify=False)
+        resp = requests.get(req.get('url') or '', timeout=TIMEOUT, verify=_tls.verify())
     except requests.RequestException as exc:
         return {'status': None, 'length': 0, 'body': '', 'headers': {},
                 'content_type': '', 'location': '', 'elapsed_ms': 0,
@@ -130,6 +131,7 @@ def as_findings(responsive):
 
 
 def main():
+    _tls.consume()
     args = [arg for arg in sys.argv[1:] if not arg.startswith('--')]
     limit = MAX_HOSTS
     for arg in sys.argv[1:]:

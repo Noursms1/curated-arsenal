@@ -9,6 +9,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -36,7 +37,7 @@ def _session_headers():
 def fetch_url(url):
     """جلب رأس الاستجابة للعنوان المحدد مع مهلة 10 ثوانٍ وتعطيل التحقق من الشهادة."""
     try:
-        resp = requests.get(url, timeout=10, verify=False, headers=_session_headers())
+        resp = requests.get(url, timeout=10, verify=_tls.verify(), headers=_session_headers())
         return resp
     except Exception as e:
         return e
@@ -91,6 +92,7 @@ def _host_of(url):
 
 def main():
     import sys
+    _tls.consume()
     if len(sys.argv) > 1:
         url = sys.argv[1]
     else:
@@ -105,7 +107,7 @@ def main():
     try:
         import requests
         # Use requests to get proper cookie objects
-        resp = requests.get(url, timeout=15, verify=False, allow_redirects=True,
+        resp = requests.get(url, timeout=15, verify=_tls.verify(), allow_redirects=True,
                             headers=_session_headers())
 
         # requests handles Set-Cookie parsing correctly

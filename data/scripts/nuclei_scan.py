@@ -435,7 +435,7 @@ def _kill(process):
     except Exception:  # noqa: BLE001 - already gone, or not a group leader
         try:
             process.kill()
-        except Exception:  # noqa: BLE001
+        except OSError:
             pass
 
 
@@ -559,7 +559,7 @@ def run_nuclei(targets, severity=None, tags=None, rate_limit=DEFAULT_RATE_LIMIT,
             _kill(process)
             try:
                 process.communicate(timeout=5)
-            except Exception:  # noqa: BLE001
+            except subprocess.TimeoutExpired:
                 pass
     except Exception as exc:  # noqa: BLE001 - a wrapper never raises at the runner
         result["errors"].append("nuclei could not be run: %s" % exc)

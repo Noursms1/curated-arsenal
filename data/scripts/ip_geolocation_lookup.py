@@ -16,6 +16,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -23,6 +24,7 @@ _contract.count_requests()
 
 def main():
     # قراءة عنوان IP من argv أو stdin
+    _tls.consume()
     if len(sys.argv) > 1:
         ip = sys.argv[1].strip()
     else:
@@ -36,7 +38,7 @@ def main():
         return 1
 
     try:
-        resp = requests.get("http://ip-api.com/json/%s" % ip, timeout=10, verify=False)
+        resp = requests.get("http://ip-api.com/json/%s" % ip, timeout=10, verify=_tls.verify())
         data = resp.json()
     except Exception as e:
         print(json.dumps(_contract.not_checked(

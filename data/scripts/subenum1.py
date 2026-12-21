@@ -51,6 +51,7 @@ import sys as _contract_sys
 
 _contract_sys.path.insert(0, _contract_os.path.dirname(_contract_os.path.abspath(__file__)))
 import _contract  # noqa: E402
+import _tls
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
@@ -392,7 +393,7 @@ def probe_hosts(hosts: Iterable[str], *, limit: int = PROBE_LIMIT,
                 break
             try:
                 resp = requests.get("%s://%s" % (scheme, host), timeout=timeout,
-                                    allow_redirects=False, verify=False,
+                                    allow_redirects=False, verify=_tls.verify(),
                                     headers={"User-Agent": "subenum/1.0"})
             except requests.RequestException:
                 continue
@@ -502,7 +503,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-        except Exception:
+        except (AttributeError, OSError, ValueError):
             pass
 
     p = argparse.ArgumentParser(
@@ -537,6 +538,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--pretty", action="store_true", help="JSON منسّق")
     p.add_argument("--quiet", action="store_true", help="بلا رسائل تقدّم")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    p.add_argument("--allow-insecure-tls", "-k", action="store_true",
+                       help="do not verify the target's certificate (self-signed staging hosts)")
     args = p.parse_args(argv)
 
     # جمع النطاقات
