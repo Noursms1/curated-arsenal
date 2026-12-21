@@ -111,12 +111,23 @@ def test_a_refused_override_does_not_silently_pass_the_run():
     assert decision["override"]["ok"] is False
 
 
-def test_the_declarations_file_ships_with_no_tool_declared():
+def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for():
     """The catalogue declares no output classes, so the file must not pretend.
 
     Case 3 is load-bearing precisely because of this: every tool starts there
-    until someone writes a declaration and answers for it.
+    until someone writes a declaration and answers for it. One row has been
+    answered for - the header scanner the wave uses - and every other tool is
+    still a decision waiting to be made, which is what this asserts.
     """
     declarations = class_filter.load_declarations()
-    assert declarations["tools"] == {}
+    assert sorted(declarations["tools"]) == ["http_security_header_scanner"]
     assert "brute_force" in declarations["prohibited_actions"]
+    row = declarations["tools"]["http_security_header_scanner"]
+    assert row["action"] == "read"
+    # A declaration may only name classes the library knows: a made-up class
+    # would read as a pass for every program whose list does not mention it.
+    assert row["output_classes"]
+    known = class_filter.declared_classes()
+    assert set(row["output_classes"]) <= set(known)
+    for tool_id in ("crtsh", "nuclei_scan", "tls_analysis"):
+        assert tool_id not in declarations["tools"]

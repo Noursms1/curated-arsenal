@@ -1,10 +1,19 @@
 {
   "_comment": "What each tool produces, by class, and what it does. The catalogue declares no output classes for any tool, so a tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like.",
-  "version": 1,
   "prohibited_actions": [
     "brute_force",
     "account_creation",
     "credential_stuffing"
   ],
-  "tools": {}
+  "tools": {
+    "http_security_header_scanner": {
+      "action": "read",
+      "output_classes": [
+        "missing_security_header",
+        "cors_misconfiguration"
+      ],
+      "why": "it reads a response and reports the headers that are missing or weak, and a CORS header that is wrong is a header too; it names no other class"
+    }
+  },
+  "version": 1
 }
