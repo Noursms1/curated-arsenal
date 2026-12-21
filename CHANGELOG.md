@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A named program with no profile is a stop, not a silent no-op
+`19def1e` - `engine/program_profiles.py`, `engine/program_headers.py`, `tests/test_program_profile_required.py`.
+
+`install_for_program("grab")` returned `False` because `config/program_profiles.json` has
+no grab profile, and `required_headers(None)` returned `{"headers": {}, "problems": []}` -
+a clean-looking empty. A run wired to that would have looked guarded and carried no
+identification header at all, which is the original mistake one layer down. Naming a
+program with no profile now raises, and an empty or blockless profile is reported as a
+problem so a caller that checks `problems` sees it. Three tests hold both.
 ### The invariants schema becomes structural: collected proofs, blocker codes, commit hashes, exited in the definition
 `5a59a4f` - `data/invariants.json`, `docs/INVARIANTS.md`, `scripts/invariants_doc.py`, `tests/test_invariants.py`.
 
