@@ -44,6 +44,22 @@ def engagement_record(program=PROGRAM, rate=50):
     }
 
 
+@pytest.fixture
+def profile(monkeypatch):
+    """A program whose requirements were read, and which requires no header.
+
+    A program with no profile is a refusal - absence is not a decision - so a test
+    that needs a runnable program takes this fixture and says so in its signature.
+    It is not autouse: a test that asserts the refusal keeps asserting it.
+    """
+    from engine import program_profiles
+
+    explicit_none = {"required_headers": {"headers": {}, "problems": [],
+                                          "explicitly_none": True}}
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: dict(explicit_none))
+    return explicit_none
+
+
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch, tmp_path):
     """Every test starts with empty rate limiters, a writable work dir and a

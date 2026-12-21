@@ -191,7 +191,7 @@ def test_an_unreadable_policy_is_refused_rather_than_assumed_allowed(client, aut
     assert all("could not be checked" in item["refused_reason"] for item in result["candidates"])
 
 
-def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(
+def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(profile, 
     client, auth, engagements_dir
 ):
     """Three previews, then one real run, with a limit of one per minute.
@@ -230,7 +230,7 @@ def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(
     assert run.get_json()["authorization"]["verification"] == "verified"
 
 
-def test_a_row_the_panel_offers_is_a_row_the_gate_accepts(client, auth):
+def test_a_row_the_panel_offers_is_a_row_the_gate_accepts(profile, client, auth):
     """The invariant the panel rests on: runnable means the run is not refused."""
     result = suggestions(client, auth, target=SCOPE_HOST, program="test-program",
                          allow_attested=True)

@@ -120,7 +120,7 @@ def test_a_scan_is_refused_with_the_program_sentence(client, auth, monkeypatch):
     assert payload["result"] is None
 
 
-def test_a_scan_runs_when_the_program_permits_it(client, auth, monkeypatch):
+def test_a_scan_runs_when_the_program_permits_it(profile, client, auth, monkeypatch):
     """A permitting policy and no profile: the keyword rules decide, as before."""
     from app import runner
 
@@ -207,7 +207,7 @@ def test_the_scope_lookup_carries_the_policy_text(monkeypatch):
 
 
 # ------------------------------------------------- the panel shows the verdict
-def test_the_panel_verdict_and_the_run_gate_agree(client, auth, monkeypatch):
+def test_the_panel_verdict_and_the_run_gate_agree(profile, client, auth, monkeypatch):
     """One decision, shown before the run and enforced during it.
 
     On a handle with no profile, so this is the keyword reading in both places.
@@ -418,6 +418,10 @@ def _a_profile_that_last_allowed():
     from engine import program_profiles
 
     profile = copy.deepcopy(program_profiles.get_profile("cloudflare"))
+    # The program's header requirement is a decision someone makes, and a profile
+    # without one is now a refusal. Cloudflare requires no header, written as an
+    # explicit empty block rather than left out.
+    profile["required_headers"] = {"headers": {}, "problems": [], "explicitly_none": True}
     assert program_profiles.automation_state(profile) == "allowed"
     return profile
 

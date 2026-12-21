@@ -103,7 +103,7 @@ def test_a_host_with_no_archived_parameter_gets_only_the_cors_entry():
     assert [entry["tool_id"] for entry in entries] == ["cors_misconfig_probe"]
 
 
-def test_the_plan_is_built_from_the_surface_when_no_map_entries_exist():
+def test_the_plan_is_built_from_the_surface_when_no_map_entries_exist(profile, ):
     from engine import pipeline, registry
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -112,7 +112,7 @@ def test_the_plan_is_built_from_the_surface_when_no_map_entries_exist():
               "surface_fetch": lambda host: ["https://%s/find?q=1" % host] if "search" in host else []}
     planned = pipeline.plan(report, registry.Registry(os.path.join(root, "data")).tools,
                             max_checks=6, max_requests=40, per_host_per_minute=20,
-                            detection_only=True)
+                            detection_only=True, profile=profile)
     assert "surface" in planned
     assert planned["surface"]["reachable"], "search.example.com should be reachable"
     tools = {check["tool_id"] for check in planned["checks"]}

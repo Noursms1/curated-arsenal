@@ -70,6 +70,19 @@ def _entry(tool_id="xss_stored", endpoint="/search", parameter="q", method="GET"
     }
 
 
+# A program whose requirements were read, and which says it requires no header.
+# A plan for a program with no profile at all is now refused, so a test that is
+# about planning rather than about the gate names this decision explicitly. It is
+# not a blanket: every test below still states the program it plans for.
+NO_HEADER = {"required_headers": {"headers": {}, "problems": [], "explicitly_none": True}}
+
+
+def _plan(report, tools, **kwargs):
+    """pipeline.plan for a program whose profile says no header is required."""
+    kwargs.setdefault("profile", NO_HEADER)
+    return pipeline.plan(report, tools, **kwargs)
+
+
 def _profile(state="forbidden", quote="Automated scanning is not permitted."):
     return {
         "handle": "acme",
@@ -78,8 +91,24 @@ def _profile(state="forbidden", quote="Automated scanning is not permitted."):
     }
 
 
+def test_a_program_with_no_profile_at_all_is_refused_before_anything_is_planned():
+    """The state the system now forbids, covered from the side that matters.
+
+    Absence is not a decision. A program we have not read is not a program that
+    requires nothing, so a plan for it is refused and the refusal names the
+    program rather than a missing field.
+    """
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS,
+                            detection_only=False)
+    assert planned["gate"]["status"] == "blocked"
+    assert planned["gate"].get("reason") == "program_header_unreadable"
+    assert "no profile to read the required headers from" in " ".join(
+        planned["gate"].get("header_problems") or [])
+    assert planned.get("checks") == []
+
+
 def test_a_profile_that_forbids_automation_refuses_in_its_own_words():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
+    planned = _plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
     assert planned["state"] == "refused"
     assert planned["reason"] == "program_forbidden"
     # The profile's sentence, not a paraphrase of it.
@@ -88,7 +117,7 @@ def test_a_profile_that_forbids_automation_refuses_in_its_own_words():
 
 
 def test_the_plan_shows_the_cap_the_workers_and_the_timeout_before_it_runs():
-    planned = pipeline.plan(
+    planned = _plan(
         _report([_entry()]), TOOLS, max_checks=3, workers=2, check_timeout=45,
         per_host_per_minute=6, contracts=CONTRACTS,
     )
@@ -106,7 +135,7 @@ def test_the_plan_shows_the_cap_the_workers_and_the_timeout_before_it_runs():
 
 def test_the_cap_is_counted_and_the_overage_is_named():
     entries = [_entry(endpoint="/p%d" % index, parameter="q") for index in range(5)]
-    planned = pipeline.plan(_report(entries), TOOLS, max_checks=2, contracts=CONTRACTS, detection_only=False)
+    planned = _plan(_report(entries), TOOLS, max_checks=2, contracts=CONTRACTS, detection_only=False)
     assert planned["planned"] == 2
     assert planned["over_cap"] == 3
     assert "over this run's cap of 2" in planned["sentence"]
@@ -117,7 +146,7 @@ def test_a_check_the_contracts_cannot_fill_is_skipped_with_its_reason():
         {"kind": "flag", "name": "target", "flags": ["--url"], "required": True},
         {"kind": "flag", "name": "api_key", "flags": ["--api-key"], "required": True},
     ]}}
-    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=contracts)
+    planned = _plan(_report([_entry()]), TOOLS, contracts=contracts)
     assert planned["checks"] == []
     assert planned["skipped"], "the check must be named, not dropped"
     assert "api_key" in planned["skipped"][0]["why_not"]
@@ -125,7 +154,7 @@ def test_a_check_the_contracts_cannot_fill_is_skipped_with_its_reason():
 
 
 def test_a_tool_that_left_the_catalogue_is_skipped_not_run():
-    planned = pipeline.plan(_report([_entry(tool_id="retired_tool")]), TOOLS, contracts=CONTRACTS, detection_only=False)
+    planned = _plan(_report([_entry(tool_id="retired_tool")]), TOOLS, contracts=CONTRACTS, detection_only=False)
     assert planned["skipped"][0]["why_not"] == "the tool the map names is not in the live catalogue"
 
 
@@ -138,7 +167,7 @@ def test_build_argv_fills_the_target_the_parameter_and_the_method():
 
 
 def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
-    planned = pipeline.plan(
+    planned = _plan(
         _report([_entry(), _entry(tool_id="idor_test", endpoint="/item", parameter="id")]),
         TOOLS, contracts=CONTRACTS,
     )
@@ -171,7 +200,7 @@ def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
 
 
 def test_a_check_whose_script_is_missing_is_not_checked_not_clean():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
+    planned = _plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
     outcome = pipeline.run(
         planned, target="app.example",
         runner_fn=lambda *a, **k: pytest.fail("a missing script must not be run"),
@@ -185,7 +214,7 @@ def test_a_check_whose_script_is_missing_is_not_checked_not_clean():
 
 def test_checks_against_one_host_are_spaced_by_the_rate():
     entries = [_entry(endpoint="/p%d" % index) for index in range(3)]
-    planned = pipeline.plan(
+    planned = _plan(
         _report(entries), TOOLS, per_host_per_minute=2, workers=1, contracts=CONTRACTS,
     )
     waits = []
@@ -207,7 +236,7 @@ def test_checks_against_one_host_are_spaced_by_the_rate():
 
 
 def test_a_refused_plan_runs_nothing():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
+    planned = _plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
     outcome = pipeline.run(
         planned, runner_fn=lambda *a, **k: pytest.fail("a refused plan must not run"),
         sleeper=lambda seconds: None,
@@ -221,7 +250,12 @@ def test_the_recon_route_returns_the_plan_before_it_runs(client, auth, monkeypat
     been sent: the plan comes back from the same route the run comes from."""
     import app as app_module
     from conftest import PROGRAM, SCOPE_HOST
+    from engine import program_profiles
 
+    # This route reads the program's profile, and a program with no profile is
+    # now refused. The program here is one whose requirements were read and say
+    # it requires no header - the decision, stated, rather than an absence.
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: dict(NO_HEADER))
     report = _report([_entry()])
     report["findings"] = []
     monkeypatch.setattr(app_module.recon, "run", lambda *a, **k: dict(report))
@@ -240,7 +274,7 @@ def test_the_recon_route_returns_the_plan_before_it_runs(client, auth, monkeypat
 
 
 def test_a_tool_that_counts_says_so_and_the_run_sums_it():
-    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
+    planned = _plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
 
     def fake_runner(script, argv, timeout=None):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 4,
@@ -261,7 +295,7 @@ def test_a_connection_only_tool_counts_as_one_and_the_sentence_says_which():
     contracts = dict(CONTRACTS)
     contracts["port_scanner"] = {"inputs": [
         {"kind": "positional", "name": "target", "required": True, "type": "string"}]}
-    planned = pipeline.plan(_report([_entry(tool_id="port_scanner", parameter=None)]), tools,
+    planned = _plan(_report([_entry(tool_id="port_scanner", parameter=None)]), tools,
                             contracts=contracts)
 
     def fake_runner(script, argv, timeout=None):
@@ -277,7 +311,7 @@ def test_a_connection_only_tool_counts_as_one_and_the_sentence_says_which():
 
 def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
     entries = [_entry(endpoint="/p%d" % index) for index in range(4)]
-    planned = pipeline.plan(_report(entries), TOOLS, max_requests=5, workers=1,
+    planned = _plan(_report(entries), TOOLS, max_requests=5, workers=1,
                             contracts=CONTRACTS, detection_only=False)
 
     def fake_runner(script, argv, timeout=None):
@@ -297,7 +331,7 @@ def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
 def test_a_check_that_crosses_the_cap_is_named_with_what_it_sent():
     """A running check cannot be recalled, so the crossing is reported, not hidden."""
     entries = [_entry(endpoint="/p%d" % index) for index in range(2)]
-    planned = pipeline.plan(_report(entries), TOOLS, max_requests=4, workers=1,
+    planned = _plan(_report(entries), TOOLS, max_requests=4, workers=1,
                             contracts=CONTRACTS, detection_only=False)
 
     def fake_runner(script, argv, timeout=None):
@@ -349,7 +383,7 @@ def test_only_one_unmeasured_check_is_in_flight_at_a_time():
     import threading
 
     entries = [_entry(endpoint="/p%d" % index) for index in range(4)]
-    planned = pipeline.plan(_report(entries), TOOLS, max_requests=8, workers=4,
+    planned = _plan(_report(entries), TOOLS, max_requests=8, workers=4,
                             contracts=CONTRACTS, detection_only=False)
     overlap = {"now": 0, "most": 0}
     lock = threading.Lock()
@@ -383,7 +417,7 @@ def test_a_path_on_another_host_is_never_planned(monkeypatch):
         "endpoint": "https://cdn.example.net/a.gifv", "parameter": "segment1",
         "value": "https://cdn.example.net/a.gifv",
     })
-    planned = pipeline.plan(report, TOOLS, contracts=CONTRACTS, max_requests=0,
+    planned = _plan(report, TOOLS, contracts=CONTRACTS, max_requests=0,
                             script_for=lambda tool_id: "/fake/x.py")
     urls = [check.get("url") for check in planned["checks"]]
     assert all("cdn.example.net" not in str(url) for url in urls)
@@ -394,7 +428,7 @@ def test_a_negative_result_keeps_what_the_tool_said(monkeypatch):
     """A run that finds nothing must say whether the payload was encoded or ignored."""
     monkeypatch.setattr(pipeline, "tool_shape", REAL_TOOL_SHAPE)
     pipeline._SHAPE_CACHE.clear()
-    planned = pipeline.plan(_report([_entry(endpoint="/search")]), TOOLS,
+    planned = _plan(_report([_entry(endpoint="/search")]), TOOLS,
                             contracts=CONTRACTS, detection_only=False, max_requests=0,
                             script_for=lambda tool_id: "/fake/x.py")
 
@@ -489,7 +523,7 @@ def test_a_named_class_runs_through_the_plan_and_the_run():
          "verified": {"authenticated": True, "url": "https://app.example/me", "status": 200}},
         marker="arsenal-marker",
     )
-    planned = pipeline.plan(
+    planned = _plan(
         _report([_entry()]),
         TOOLS,
         contracts=CONTRACTS,
@@ -535,7 +569,7 @@ def test_a_named_class_runs_through_the_plan_and_the_run():
 
 
 def test_an_unknown_class_is_refused_in_the_plan():
-    planned = pipeline.plan(
+    planned = _plan(
         _report([_entry()]),
         TOOLS,
         contracts=CONTRACTS,

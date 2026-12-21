@@ -152,7 +152,7 @@ def test_unregistered_program_still_needs_a_declared_entry_when_attested(client,
     assert payload["error"]["detail"]["reason"] == "scope_entry_required"
 
 
-def test_attested_scan_is_accepted_and_says_so(client, auth, monkeypatch):
+def test_attested_scan_is_accepted_and_says_so(profile, client, auth, monkeypatch):
     from app import runner
 
     monkeypatch.setattr(
@@ -211,7 +211,7 @@ def test_declaration_that_contradicts_a_stored_scope_is_refused(client, auth):
     assert payload["error"]["detail"]["reason"] == "declaration_mismatch"
 
 
-def test_authorized_target_records_the_program(client, auth, monkeypatch):
+def test_authorized_target_records_the_program(profile, client, auth, monkeypatch):
     from app import runner
 
     def fake_run(script_path, args=None, **kwargs):
@@ -415,7 +415,7 @@ def test_tools_listing_carries_no_source_or_paths(client):
 
 
 # ---------------------------------------------------------------- hackerone header
-def test_handle_is_echoed_and_written_to_the_run_record(client, auth, monkeypatch, capsys):
+def test_handle_is_echoed_and_written_to_the_run_record(profile, client, auth, monkeypatch, capsys):
     from app import runner
 
     seen = {}
@@ -441,7 +441,7 @@ def test_handle_is_echoed_and_written_to_the_run_record(client, auth, monkeypatc
     assert '"hackerone_handle": "nour"' in capsys.readouterr().err
 
 
-def test_handle_falls_back_to_the_environment(client, auth, monkeypatch):
+def test_handle_falls_back_to_the_environment(profile, client, auth, monkeypatch):
     from app import runner
 
     monkeypatch.setenv("ARSENAL_HACKERONE_HANDLE", "from-config")
@@ -461,7 +461,7 @@ def test_handle_falls_back_to_the_environment(client, auth, monkeypatch):
     assert seen["handle"] == "from-config"
 
 
-def test_no_handle_sends_nothing(client, auth, monkeypatch):
+def test_no_handle_sends_nothing(profile, client, auth, monkeypatch):
     from app import runner
 
     seen = {}
@@ -529,7 +529,7 @@ def _ok_run(*args, **kwargs):
     return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
 
 
-def test_hackerone_verified_scan(client, auth, monkeypatch):
+def test_hackerone_verified_scan(profile, client, auth, monkeypatch):
     from app import runner
 
     _patch_lookup(monkeypatch, _fake_scope())
@@ -625,7 +625,7 @@ def test_no_credentials_and_no_file_refuses_without_opt_in(client, auth):
     assert payload["error"]["detail"]["reason"] == "hackerone_credentials_required"
 
 
-def test_allow_attested_opt_in_still_works(client, auth, monkeypatch):
+def test_allow_attested_opt_in_still_works(profile, client, auth, monkeypatch):
     from app import runner
 
     monkeypatch.setattr(runner, "run_tool", _ok_run)
@@ -732,10 +732,16 @@ def test_a_single_tool_call_sends_the_headers_its_program_requires(client, monke
     }
 
 
-def test_a_program_with_no_required_headers_sends_none(client, monkeypatch):
+def test_a_program_with_no_required_headers_sends_none(profile, client, monkeypatch):
     from engine import program_profiles, runner
 
-    monkeypatch.setattr(program_profiles, "get_profile", lambda program: {"program": PROGRAM})
+    # A profile with no required_headers block used to mean "nothing to send". It
+    # now means "nobody read this program", which is a refusal. The decision that
+    # this program requires no header is written as one.
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: {
+        "program": PROGRAM,
+        "required_headers": {"headers": {}, "problems": [], "explicitly_none": True},
+    })
     captured = {}
 
     def fake_run_tool(script, args=None, **kwargs):

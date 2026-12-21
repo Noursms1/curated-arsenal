@@ -250,7 +250,7 @@ def _planted(monkeypatch, seen=None):
     return PROGRAM, SCOPE_HOST
 
 
-def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(client, auth, monkeypatch):
+def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(profile, client, auth, monkeypatch):
     program, host = _planted(monkeypatch)
     # crtsh does not declare session support, so this run goes without it.
     response = client.post("/api/run_tool/crtsh",
@@ -279,7 +279,7 @@ def test_a_planted_cookie_appears_nowhere_a_reader_can_reach(client, auth, monke
     assert "ZZTOPSECRET" not in export.get_data(as_text=True)
 
 
-def test_a_session_for_one_program_is_refused_by_the_route(client, auth, monkeypatch):
+def test_a_session_for_one_program_is_refused_by_the_route(profile, client, auth, monkeypatch):
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
     from conftest import SCOPE_HOST
 
@@ -294,7 +294,7 @@ def test_a_session_for_one_program_is_refused_by_the_route(client, auth, monkeyp
     assert "another-program" in error["message"]
 
 
-def test_a_session_for_one_host_is_refused_by_the_route(client, auth, monkeypatch):
+def test_a_session_for_one_host_is_refused_by_the_route(profile, client, auth, monkeypatch):
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
     from conftest import PROGRAM
 
@@ -307,7 +307,7 @@ def test_a_session_for_one_host_is_refused_by_the_route(client, auth, monkeypatc
     assert response.get_json()["error"]["code"] == "session_refused"
 
 
-def test_a_tool_that_declares_session_support_gets_the_material_and_still_hides_it(
+def test_a_tool_that_declares_session_support_gets_the_material_and_still_hides_it(profile, 
         client, auth, monkeypatch):
     seen = []
     program, host = _planted(monkeypatch, seen)
