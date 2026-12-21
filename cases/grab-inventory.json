@@ -209,7 +209,22 @@
    "refuses": 55
   },
   "remaining": 221,
-  "note": "'no answer' carries its transport reason per row. It is not 'nothing there'"
+  "note": "'no answer' carries its transport reason per row. It is not 'nothing there'",
+  "stopped": "no further HTTP request to a grab host; DNS classification is complete for all 916 names, 517 of which resolve"
  },
- "next_stage": "nuclei through engine.runner and the policy gate, against the hosts that answer, with a pinned template version and the safe subset named in the record"
+ "next_stage": "nuclei through engine.runner and the policy gate, against the hosts that answer, with a pinned template version and the safe subset named in the record",
+ "compliance": {
+  "recorded_at": "2026-12-21T19:52 EET",
+  "the_rule": "grab requires X-Bug-Bounty: HackerOne-<username> in all traffic, in every request",
+  "what_we_sent": "User-Agent only. No X-Bug-Bounty header, and no HackerOne header either: the inventory ran as a script rather than through engine.runner, so even the runner's optional header was absent",
+  "evidence": "the header set is one line in data/scripts/passive_enum.py: headers={\"User-Agent\": USER_AGENT}. The runner was not involved in any inventory request",
+  "requests_sent": 262,
+  "hosts_classified": 296,
+  "hosts_classified_after_19_22": 13,
+  "nuclei": "not run. No nuclei request has been made against any grab host",
+  "what_this_means": "every request this inventory made to a grab host was missing the identification the program requires. That is a policy problem with our traffic, not a finding about the target, and it is recorded here rather than argued",
+  "rate": "the 12 per minute was our choice. grab's policy states no rate, so the figure is ours and is not to be presented as theirs",
+  "reporting": "reports made of tool output are rejected, including anything produced or assisted by an AI agent. Nothing this inventory produces is a report until the owner has analysed it and written it",
+  "stopped": "no further request to any grab host until the owner says so"
+ }
 }
