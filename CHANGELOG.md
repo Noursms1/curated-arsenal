@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The three hunt tools join the registry, with their limits where a caller will read them
+`PENDING` - `data/tools.json`, `data/reviews/surface_map.md`, `data/reviews/passive_enum.md`, `data/reviews/binding_map.md`, `data/tool_tests.json`, `data/tool_verification.json`, `scripts/apply_registry.py`, `tests/test_registered_hunt_tools.py`. The surface mapper, the passive enumerator and the binding tool were hunt scripts with no registry entry, so nothing in the Arsenal knew they existed. Each now has a record, a review, a smoke spec, a verification line, a function group, and the same treatment as every other tool: the program-policy gate applies before a run through the panel, and argv reaches the run record like any other tool's.
+
+The limits are in each tool's own description, not only in its review, because the description is what a caller meets first: the mapper is read-only and never sends a state-changing method, records no values and stops the host on the first rate-limit signal; the enumerator is passive only, makes one root request per resolving host, has no flag that can add a path, and computes the estate-wide rate before the first request. The enumerator's description also carries its cost - a run of it preceded a temporary block on the user's own account on a program that had asked for no significant traffic - because a tool whose limits matter should say so before it runs rather than after. The binding tool declares zero network requests and that it returns "not recovered" rather than a shorter list that looks complete.
+
+The implementations moved to `data/scripts/` so the registry and the script on disk are the same file, and the old paths remain as one-line entry points so the hunt's own case files still name something real.
+
 ### The next program starts from the program's own endpoint list
 `01d6fb9` - `cases/epicgames-recon.json`, `cases/epicgames-metahuman-surface.json`. epicgames is the third program by the survey's score and the broadest eligible surface not yet worked. Its scope call returns a page of assets with a next link, so the eligible set is recorded as a gap with the link rather than as a total. The first host mapped is the one whose own scope instruction lists its endpoints, which makes the paths the program's rather than a wordlist: the health check answers with a page, the metrics endpoint refuses, and three documented API reads answer 401 with a JSON body. A control path answers 302 on that host, so the host redirects unknown paths and every row is read against that rather than against a 404 assumption.
 

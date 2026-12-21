@@ -1281,6 +1281,45 @@
       "version": "1.0.0"
     },
     {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Code review",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T15:46:00.000000",
+      "deprecated": false,
+      "description": "Recovers the binding sites a compiled front-end bundle reads, with a code location for each. A name that appears only inside a string literal is reported as literal-only and never as a binding; a computed read is recorded and the result is marked unrecovered; a bundle with no recognisable marker is reported as not recovered rather than as a component that binds nothing. Limits, declared: zero network requests, it reads a file it is given; it recovers AOT-style output and says so when it cannot.",
+      "file_path": "data/scripts/binding_map.py",
+      "function_group": "code_analysis",
+      "id": "binding_map",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 7,
+        "Ease of Use": 7,
+        "Speed": 7,
+        "Stealth": 7
+      },
+      "name": "Binding Map",
+      "replaced_by": null,
+      "review_path": "data/reviews/binding_map.md",
+      "tags": [
+        "Code review",
+        "Python",
+        "hunt",
+        "offline"
+      ],
+      "usage": "python binding_map.py [args]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the target named in its case file, with the control path recorded beside the rows",
+        "method": "the case file named in the review, not scripts/verify_tools.py: these tools need a live target and a control",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
       "author": "Autonomous Forge v3",
       "category": "Crypto",
       "confidence_score": 90,
@@ -5849,6 +5888,84 @@
       },
       "version": "1.0.0",
       "version_order": 0
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Recon",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T15:46:00.000000",
+      "deprecated": false,
+      "description": "Classifies a wildcard's hosts from certificate transparency, DNS, and one request to each host's root. Names come from certificate transparency, resolution from DNS, then a single GET of / with status, server header, redirect target and title recorded, and a classification from that one response. Limits, declared: passive sources only; one root request per resolving host; no flag exists that adds a path, because a request to a guessed path is already an active request; a rate-limit signal stops the run; the estate-wide rate is computed and written into the case file before the first request. Its cost is part of its description: a run of it preceded a temporary block on the user's own account, on a program that had asked for no significant traffic.",
+      "file_path": "data/scripts/passive_enum.py",
+      "function_group": "web_surface",
+      "id": "passive_enum",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 7,
+        "Ease of Use": 7,
+        "Speed": 7,
+        "Stealth": 7
+      },
+      "name": "Passive Enumerator",
+      "replaced_by": null,
+      "review_path": "data/reviews/passive_enum.md",
+      "tags": [
+        "Recon",
+        "Python",
+        "hunt",
+        "passive"
+      ],
+      "usage": "python passive_enum.py [args]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the target named in its case file, with the control path recorded beside the rows",
+        "method": "the case file named in the review, not scripts/verify_tools.py: these tools need a live target and a control",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Recon",
+      "confidence_score": 80,
+      "created_at": "2026-12-21T15:46:00.000000",
+      "deprecated": false,
+      "description": "Maps what each path on a host does when nobody is signed in. It records the methods the host advertises, what GET, HEAD and OPTIONS return, whether the body is data or a shell, and the shape of the body without a single value - field names, nesting, record counts, and which fields look like identifiers or personal attributes - then ranks the rows by what would matter. Limits, declared: read-only, GET/HEAD/OPTIONS only and a state-changing method is never sent whatever the path advertises; values never leave the response; a control path and a sibling real path are requested so a row can be read; the first rate-limit signal stops the whole host. It needs network access.",
+      "file_path": "data/scripts/surface_map.py",
+      "function_group": "web_surface",
+      "id": "surface_map",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 7,
+        "Ease of Use": 7,
+        "Speed": 7,
+        "Stealth": 7
+      },
+      "name": "Surface Map",
+      "replaced_by": null,
+      "review_path": "data/reviews/surface_map.md",
+      "tags": [
+        "Recon",
+        "Python",
+        "hunt",
+        "read-only"
+      ],
+      "usage": "python surface_map.py [args]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the target named in its case file, with the control path recorded beside the rows",
+        "method": "the case file named in the review, not scripts/verify_tools.py: these tools need a live target and a control",
+        "status": "works"
+      },
+      "version": "1.0.0"
     }
   ]
 }

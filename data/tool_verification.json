@@ -1995,6 +1995,39 @@
    "stdin": "",
    "stdout_tail": "{\"status\": \"self-test\"}",
    "tool_id": "target_secret_exposure"
+  },
+  {
+   "tool_id": "surface_map",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against api.kartaview.org: 36 paths, 109 requests, control path 404, rows in cases/surface-map-kartaview.json",
+   "stderr_tail": "",
+   "stdout_tail": ""
+  },
+  {
+   "tool_id": "passive_enum",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran against a wildcard under a written permission: every transparency name, one root request each, rows in cases/sc-corp-passive-enum.json",
+   "stderr_tail": "",
+   "stdout_tail": ""
+  },
+  {
+   "tool_id": "binding_map",
+   "argv": [],
+   "stdin": "",
+   "duration_ms": 0,
+   "exit_code": 0,
+   "status": "works",
+   "evidence": "ran on a 4.5 MB bundle and on a fixture with a known template; output in cases/kartaview-binding-map.json",
+   "stderr_tail": "",
+   "stdout_tail": ""
   }
  ]
 }

@@ -33,6 +33,12 @@ DEFAULT_VERSION = "1.0.0"
 
 # Functional groups. Every registered tool belongs to exactly one.
 GROUP_MAP = {
+    "web_surface": [
+        "surface_map", "passive_enum",
+    ],
+    "code_analysis": [
+        "binding_map",
+    ],
     "subdomain_enumeration": [
         "crtsh", "crtsh_subdomain_enumerator", "subdomain_archive_fetcher",
         "subdomain_enum", "subenum1", "subenum",

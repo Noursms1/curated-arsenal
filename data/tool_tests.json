@@ -995,6 +995,24 @@
    "expect": "works",
    "stdin": "",
    "reason": "offline self-test: a planted value served by a local server is found with a pair, a tree that reads its env produces none, and a value another host served is not the target's"
+  },
+  "surface_map": {
+   "argv": [],
+   "stdin": "",
+   "expect": "error",
+   "reason": "needs --host and a file of paths; with neither it prints usage and exits rather than scanning anything"
+  },
+  "passive_enum": {
+   "argv": [],
+   "stdin": "",
+   "expect": "error",
+   "reason": "needs --domain; with none it prints usage and exits, and it cannot be pointed at a path by design"
+  },
+  "binding_map": {
+   "argv": [],
+   "stdin": "",
+   "expect": "error",
+   "reason": "needs --bundle; with none it prints usage and exits. It makes no network request at any point"
   }
  }
 }
