@@ -1,5 +1,10 @@
 # The missing guard, and the mirrors that show it
 
+**Before any hunt work, read `docs/HUNTING.md`.** It holds the standing rules, the
+permission and rate rules, the trace states, the stage order and the failure modes
+that have already been paid for. This document is about method changes; that one is
+about running a hunt.
+
 ## The hard rule, before anything else
 
 **Every mirror must be named in the program's own scope.** Staging is frequently out of scope, and

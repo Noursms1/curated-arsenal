@@ -1,0 +1,85 @@
+# Hunting
+
+Read this before any hunt work. It is the distillation of what the hunt has cost,
+and it exists so the next agent does not pay for the same lessons again. Every rule
+here was learned by breaking it.
+
+## 1. The standing rules, in his words
+
+- The hunt is the fuel and the funder.
+- Depth over breadth: a host understood beats twenty hosts looked at.
+- When a stage blocks, the answer is a tool that generalises, not a workaround and
+  not a guess.
+- A tool is built when it will be needed again, or when the question is worth the
+  tool on its own. "I am stuck" alone is not a reason.
+- When unsure what code does, ask the analyser rather than guessing at it.
+
+## 2. Permission
+
+A program's written answer grants what it says and nothing near it. Two worked
+cases from the same day: an answer that permitted testing under the program's
+general rules while explicitly declining to confirm per-host exclusions, and an
+answer that named no route to a test account at all. Read the sentence, not the
+mood of the ticket.
+
+- A written answer that says "no significant traffic" is a **rate instruction**,
+  not a courtesy.
+- His authorisation covers us. It never covers the target: the target's own rules
+  are a second gate, and both have to open.
+- Stop and report on: personal data, another user's data, a sign that a host is
+  internal infrastructure that should not be public.
+
+## 3. Rate
+
+The **estate-wide** rate is computed before the first request and written into the
+plan: how many hosts, how many requests that implies, over what window, and what a
+human browsing the same estate would look like. If the implied rate is above that,
+split the run across windows rather than compressing it.
+
+What it cost to learn: 73 requests across 75 hosts in six minutes, 155 recorded
+requests in one day on one program's estate, and a temporary block on the user's own
+account eight minutes after the last request. Per-host discipline was kept and the
+estate was not, and the estate is the unit the target measures.
+
+## 4. Trace states
+
+- Absence of evidence is not evidence of absence. A 401, 403 or 404 is a status,
+  never a conclusion.
+- Not observed is not the same as observed-not-executed. Say which.
+- Every number is computed from a file or it is not written.
+- A check that compares a thing to itself has not run.
+- A count without a named population is invalid.
+
+## 5. Stages
+
+Scope from the program to inventory to bundles to maps to hypotheses to any request
+that could change state. Each stage is gated on the previous stage's numbers being
+checkable by something other than our own reading: a control, a canary, a test that
+fails when the check is removed.
+
+## 6. Tools and their declared limits
+
+Full versions live in the registry entry and its review, under `data/reviews/`.
+
+- `surface_map` - read-only; GET/HEAD/OPTIONS only and a state-changing method is
+  never sent; no values recorded; the first rate-limit signal stops the host.
+- `passive_enum` - passive sources only; one root request per resolving host; no
+  flag can add a path; estate-wide rate computed first. **This tool's run preceded a
+  temporary block on the user's own account**; its cost is in its description.
+- `binding_map` - zero network requests; AOT-style bundles only; returns
+  "not recovered" rather than a shorter list that looks complete.
+
+## 7. Reporting
+
+Three numbers, what died and why, what was not covered and why. A program is closed
+with an entry that separates **finished** from **left**. No zero-result reports to
+him; the record carries them.
+
+## 8. Failure modes actually hit
+
+- A catch-all answering every path, read as a difference.
+- A redirect to an identity provider, read as an open door.
+- An HTML fallback page, counted as a source map.
+- A tautological hash check, read as a pass.
+- A dead field, read as a measurement.
+- A classifier's own error, read as a finding.
