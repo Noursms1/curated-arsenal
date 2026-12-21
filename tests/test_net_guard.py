@@ -286,6 +286,37 @@ def test_the_scope_is_set_per_request_and_cleared_after():
         inside.server_close()
 
 
+def test_a_name_that_resolves_inward_is_refused_even_when_the_scope_names_it():
+    """Scope over a name is not authorization to reach an internal network."""
+    with pytest.raises(net_guard.OutOfScope):
+        net_guard.check("localhost", 8080, ["localhost:8080"], [])
+    # A literal entry is the only way a local target is reached, and it is the
+    # shape the tests above use.
+    assert net_guard.check("127.0.0.1", 8080, ["127.0.0.1:8080"], []) is None
+    # A name that does not resolve is not inward: the connection fails on its own.
+    assert net_guard.check("in-scope.test", 443, ["in-scope.test"], []) is None
+
+
+def test_a_name_in_scope_that_resolves_inward_never_reaches_the_server():
+    """The wire face of the same rule: the request does not go out."""
+    inside, inside_addr = _serve()
+    port = inside_addr.split(":")[1]
+    try:
+        _Recorder.seen.clear()
+        result = runner.run_tool(
+            _write_tool(_script("localhost:%s" % port), name="inward.py"),
+            [],
+            timeout=30,
+            scope_hosts=["localhost:%s" % port],
+        )
+        assert result["exit_code"] != 0, "a name resolving to loopback was allowed"
+        assert _Recorder.seen == [], (
+            "a request reached loopback through a name: %r" % (_Recorder.seen,))
+    finally:
+        inside.shutdown()
+        inside.server_close()
+
+
 def test_the_allowlist_permits_a_source_service_and_nothing_under_a_bare_name():
     entries = ["in-scope.test"]
     allowlist = ["crt.sh", ".crt.sh"]

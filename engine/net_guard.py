@@ -114,6 +114,48 @@ def _matches_allowlist(host: str, allowlist: Sequence[str]) -> bool:
     return False
 
 
+# Ranges that are never a bug-bounty target. A name that resolves into one of
+# these is the SSRF-shaped path: the scope lists the name, the network it reaches
+# is internal, and the scope was never authorization for that.
+INWARD_NETWORKS = tuple(
+    ipaddress.ip_network(block) for block in (
+        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+        "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.168.0.0/16",
+        "198.18.0.0/15", "::1/128", "fc00::/7", "fe80::/10",
+    )
+)
+
+
+def _is_literal(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+def resolves_inward(host: str) -> bool:
+    """Whether this name resolves into a range a run must never reach.
+
+    A name that does not resolve is not inward: the connection fails on its own,
+    and treating an unreadable DNS answer as a refusal would make the guard
+    depend on a resolver being reachable.
+    """
+    try:
+        answers = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError, OSError):
+        return False
+    for answer in answers:
+        address = answer[4][0] if len(answer) > 4 else ""
+        try:
+            parsed = ipaddress.ip_address(str(address).split("%")[0])
+        except ValueError:
+            continue
+        if any(parsed in network for network in INWARD_NETWORKS):
+            return True
+    return False
+
+
 def _in_scope(host: str, port: Optional[int], entries: Sequence[str]) -> bool:
     """Whether this host (and port, when the entry names one) is in scope."""
     name = normalise(host)
@@ -150,9 +192,18 @@ def check(host: Any, port: Optional[int], entries: Sequence[str],
     name = normalise(host)
     if not name:
         raise OutOfScope("a connection with no host cannot be in scope")
-    if not (_in_scope(name, port, entries) or _matches_allowlist(name, allowlist)):
+    in_scope = _in_scope(name, port, entries)
+    if not (in_scope or _matches_allowlist(name, allowlist)):
         raise OutOfScope(
             "%r is not in this run scope, so the request was not sent" % name
+        )
+    if in_scope and not _is_literal(name) and resolves_inward(name):
+        # The scope named a host, not a network. A name that reaches a private
+        # range is a request into the estate's inside, which no program's scope
+        # authorises.
+        raise OutOfScope(
+            "%r is in scope by name and resolves into a private or loopback range, "
+            "so the request was not sent" % name
         )
     if claimed_host is None:
         return
