@@ -1,0 +1,30 @@
+{
+ "program": "grab",
+ "question": "does api.kartaview.org return, unauthenticated, more than the public product shows?",
+ "method": "comparison, not enumeration: one record taken from the site's own public listing, then the same record viewed in the public site and in the API. No identifier was walked and no range was requested",
+ "budget": {
+  "public_site_pages_opened": 3,
+  "api_requests": 3,
+  "site_bundles_read": 1,
+  "note": "three API requests: the listing that supplied the record, the /details route the page itself calls, and that route again with a query"
+ },
+ "record_chosen": "the first record the API's own public listing returned for a point in the map (photo id 617252942, sequence 2104362). The earlier attempt used ids printed inside the site's bundle and both were stale",
+ "what_the_public_site_shows": {
+  "route": "/details/{sequence} is the route the site's own bundle declares for a record view",
+  "rendered": "'Ups! Sequence cannot be loaded... Reload or go Back' - no field of the record is displayed at all",
+  "why": {
+   "observed": "the page's own data call is to https://api.kartaview.org/details, recorded from the page's resource timings with transferSize 0",
+   "checked_once": "GET https://api.kartaview.org/details answers 404 with an empty body and server istio-envoy; the same with a sequenceId query answers 404 as well",
+   "reading": "the public detail view calls an API route that no longer exists. That is a dead endpoint in the deployed front end, not an authentication gate"
+  }
+ },
+ "what_the_api_returns": {
+  "endpoint": "GET /2.0/photo/?lat=..&lng=..&radius=500",
+  "status": 200,
+  "shape": "a list of records; each carries identifiers, coordinates, timestamps, image urls at several sizes, camera and projection fields, quality fields and a name field. Field names only, no values, per the rule that values do not leave a response"
+ },
+ "the_comparison": "the API serves records unauthenticated and the public detail view cannot render one at all, because the route it calls is gone. The difference between the two views is therefore not a withheld field: it is a broken page",
+ "what_this_does_not_say": "it does not say the API exposes a field the product intends to hide. That question cannot be answered from a page that renders nothing, and answering it needs a working public view - the map itself, or a client that renders what the site's components expect",
+ "next_step": "open a record through the map's own photo selection rather than the details route, capture the fields the viewer displays, and compare that set against the API object for the same record. If the map cannot open one either, the question is unanswerable from the public site and should be said so plainly rather than inferred",
+ "rate_note": "this run's total against kartaview properties: 3 API requests and 3 page loads in about six minutes, plus one bundle read. Estate-wide rate computed before the run, per the standing rule"
+}
