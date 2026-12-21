@@ -22,7 +22,7 @@ Three things are decided here, and each has a refusal that a test proves:
 
 The store is an interface with one local implementation. Which real backend
 holds quarantined artefacts is a decision with a price on it, so it is not made
-here: `store_from_env()` refuses to guess and names what is missing.
+here: `storage_from_env()` refuses to guess and names what is missing.
 """
 from __future__ import annotations
 
@@ -83,70 +83,129 @@ def sha256_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-class ArtefactStore:
-    """Where quarantined bytes live. One implementation, chosen by decision."""
+# Two areas, and they are not the same promise. Quarantine holds what was
+# received and nothing else; it is short-lived, and a lifecycle rule deletes it.
+# The vault holds what a report may rest on: long-lived, narrower access, and the
+# web token never reaches it. One provider interface, two areas, so a backend
+# swap is a class and not a rewrite.
+QUARANTINE = "quarantine"
+VAULT = "vault"
+AREAS = (QUARANTINE, VAULT)
 
-    def put(self, key: str, data: bytes) -> None:
+QUARANTINE_RETENTION_DAYS = 14
+VAULT_RETENTION_DAYS = 365
+
+
+class StorageProvider:
+    """The interface a backend implements. Keys are content hashes."""
+
+    def put(self, area: str, key: str, data: bytes) -> None:
         raise NotImplementedError
 
-    def get(self, key: str) -> bytes:
+    def get(self, area: str, key: str) -> bytes:
         raise NotImplementedError
 
-    def size(self, key: str) -> int:
+    def size(self, area: str, key: str) -> int:
         raise NotImplementedError
 
-    def delete(self, key: str) -> None:
+    def exists(self, area: str, key: str) -> bool:
         raise NotImplementedError
 
+    def delete(self, area: str, key: str) -> None:
+        raise NotImplementedError
 
-class LocalArtefactStore(ArtefactStore):
-    """A directory on the machine running the app, for development and tests.
+    def presign_get(self, area: str, key: str, ttl: int) -> Dict[str, Any]:
+        """A short-lived URL for one object, signed by the provider itself.
 
-    It is deliberately not the production answer: a serverless deployment has no
-    persistent disk, so this store is for a laptop and for the test suite, and
-    `store_from_env()` says so rather than letting a deployment discover it.
+        A provider that can sign its own URLs returns one here, and the caller
+        receives a link rather than a bucket token. A provider that cannot sign
+        says so instead of pretending, and the app issues its own token.
+        """
+        raise ArtefactError(
+            "presign_not_supported",
+            "This provider cannot sign its own URLs; the app issues a token instead.",
+            501,
+        )
+
+
+class LocalStorageProvider(StorageProvider):
+    """A directory per area on the machine running the app.
+
+    For development and tests, and it says so: a serverless deployment has no
+    persistent disk, so `storage_from_env()` names the decision rather than
+    letting a deployment discover it.
     """
 
     def __init__(self, path: str):
         self.path = path
-        os.makedirs(self.path, exist_ok=True)
 
-    def _path(self, key: str) -> str:
+    def _path(self, area: str, key: str) -> str:
+        if area not in AREAS:
+            raise ArtefactError("invalid_area", "Unknown storage area %r." % (area,), 500)
         # A key is a content hash, so nothing in it can climb out of the store.
         if not key or "/" in key or "\\" in key or key.startswith("."):
             raise ArtefactError("invalid_key", "Artefact key is not a plain name.", 500)
-        return os.path.join(self.path, key)
+        return os.path.join(self.path, area, key)
 
-    def put(self, key: str, data: bytes) -> None:
-        target = self._path(key)
+    def put(self, area: str, key: str, data: bytes) -> None:
+        target = self._path(area, key)
+        # The directory is made on the first write, not when the provider is
+        # built: a refused upload must leave the store as it found it.
+        os.makedirs(os.path.dirname(target), exist_ok=True)
         temporary = target + ".part"
         with open(temporary, "wb") as handle:
             handle.write(data)
         os.chmod(temporary, 0o600)
         os.replace(temporary, target)
 
-    def get(self, key: str) -> bytes:
+    def get(self, area: str, key: str) -> bytes:
         try:
-            with open(self._path(key), "rb") as handle:
+            with open(self._path(area, key), "rb") as handle:
                 return handle.read()
         except OSError as exc:
             raise ArtefactError("artefact_missing", "The stored artefact could not be read: %s" % exc, 410)
 
-    def size(self, key: str) -> int:
+    def size(self, area: str, key: str) -> int:
         try:
-            return os.path.getsize(self._path(key))
+            return os.path.getsize(self._path(area, key))
         except OSError as exc:
             raise ArtefactError("artefact_missing", "The stored artefact could not be read: %s" % exc, 410)
 
-    def delete(self, key: str) -> None:
+    def exists(self, area: str, key: str) -> bool:
+        return os.path.exists(self._path(area, key))
+
+    def delete(self, area: str, key: str) -> None:
         try:
-            os.remove(self._path(key))
+            os.remove(self._path(area, key))
         except FileNotFoundError:
             return
 
+    def prune(self, area: str = QUARANTINE, *, retention_days: Optional[int] = None,
+              now: Optional[float] = None) -> list:
+        """Delete objects in an area that are older than its retention.
 
-def store_from_env() -> ArtefactStore:
-    """The configured store, or a refusal that names the decision outstanding.
+        The real backend does this with a bucket lifecycle rule; this does it by
+        mtime so the rule is exercised by a test rather than trusted from a
+        console. Quarantine is the area that expires; pruning the vault is
+        possible but is not something a schedule should do by accident.
+        """
+        days = QUARANTINE_RETENTION_DAYS if retention_days is None else int(retention_days)
+        cutoff = (now if now is not None else time.time()) - days * 86400
+        removed = []
+        directory = os.path.join(self.path, area)
+        if not os.path.isdir(directory):
+            return removed
+        for name in sorted(os.listdir(directory)):
+            if name.endswith(".part"):
+                continue
+            if os.path.getmtime(os.path.join(directory, name)) < cutoff:
+                os.remove(os.path.join(directory, name))
+                removed.append(name)
+        return removed
+
+
+def storage_from_env() -> StorageProvider:
+    """The configured provider, or a refusal that names the decision outstanding.
 
     `ARSENAL_ARTEFACT_STORE=local` plus `ARSENAL_ARTEFACT_DIR` is the only
     combination this build can honour. A remote backend is a storage decision
@@ -158,13 +217,98 @@ def store_from_env() -> ArtefactStore:
             os.path.dirname(os.environ.get("ARSENAL_STATE_PATH") or "/tmp/arsenal-state.json"),
             "artefacts",
         )
-        return LocalArtefactStore(path)
+        return LocalStorageProvider(path)
     raise ArtefactError(
         "store_not_configured",
         "Artefact store %r is not implemented in this build: the durable store is a decision "
         "about cost and retention that has not been made." % kind,
         503,
     )
+
+
+# Temporary: the provider replaced the store in one commit, and the callers and
+# tests move to the provider name in the next two. This adapter keeps the tree
+# green between them, and it goes in the change that removes the old names.
+ArtefactStore = StorageProvider
+
+
+class LocalArtefactStore(LocalStorageProvider):
+    """The old name and the old argument order, for the commits that still use them."""
+
+    def put(self, area_or_key, key_or_data, data=None) -> None:
+        if data is None:
+            return super().put(QUARANTINE, area_or_key, key_or_data)
+        return super().put(area_or_key, key_or_data, data)
+
+    def get(self, area_or_key, key=None) -> bytes:
+        if key is None:
+            return super().get(QUARANTINE, area_or_key)
+        return super().get(area_or_key, key)
+
+    def size(self, area_or_key, key=None) -> int:
+        if key is None:
+            return super().size(QUARANTINE, area_or_key)
+        return super().size(area_or_key, key)
+
+    def delete(self, area_or_key, key=None) -> None:
+        if key is None:
+            return super().delete(QUARANTINE, area_or_key)
+        return super().delete(area_or_key, key)
+
+
+def store_from_env() -> "LocalArtefactStore":
+    provider = storage_from_env()
+    return LocalArtefactStore(provider.path)
+
+
+def lifecycle_rules() -> Dict[str, Any]:
+    """The retention, as data, so a backend can be configured from it.
+
+    Quarantine expires; the vault is long-lived and narrower. R2 applies these
+    as bucket lifecycle rules; the local provider applies them in `prune()`.
+    Neither is a lock: deletion protection in a bucket is protection against
+    accident, and authenticity lives in the manifest and the anchor.
+    """
+    return {
+        "areas": {
+            QUARANTINE: {"expire_after_days": QUARANTINE_RETENTION_DAYS, "public": False},
+            VAULT: {"expire_after_days": VAULT_RETENTION_DAYS, "public": False},
+        },
+        "applies_to": "every object in the area, by prefix",
+    }
+
+
+def fetch_verified(provider: StorageProvider, record: Dict[str, Any], *,
+                   area: str = QUARANTINE) -> bytes:
+    """The stored bytes, after checking them against the hash the record holds.
+
+    The hash is verified on the way out, not only on the way in: a store that
+    returns different bytes than it was given is the failure this catches, and
+    the caller is refused rather than handed the wrong artefact.
+    """
+    data = provider.get(area, record.get("stored_key") or record.get("sha256"))
+    if sha256_of(data) != record.get("sha256"):
+        raise ArtefactError(
+            "hash_mismatch",
+            "The stored bytes do not hash to the artefact's hash; they are not handed on.",
+            409,
+        )
+    return data
+
+
+def promote(provider: StorageProvider, record: Dict[str, Any], *,
+            area: str = VAULT) -> Dict[str, Any]:
+    """Copy a received artefact into the vault, and say where it went.
+
+    Quarantine is short-lived by rule, so anything a report may rest on has to be
+    copied somewhere that is not on a deletion clock. The copy is verified on the
+    way in, for the same reason the fetch is verified on the way out.
+    """
+    data = fetch_verified(provider, record, area=QUARANTINE)
+    provider.put(area, record["sha256"], data)
+    if provider.get(area, record["sha256"]) != data:
+        raise ArtefactError("promote_failed", "The vault copy does not match what was stored.", 500)
+    return {"area": area, "key": record["sha256"], "sha256": record["sha256"], "size": len(data)}
 
 
 def book_store_from_env():
@@ -246,7 +390,8 @@ def receive(
     source_reference: Optional[str] = None,
     filename: Optional[str] = None,
     declared_type: Optional[str] = None,
-    store: Optional[ArtefactStore] = None,
+    provider: Optional[StorageProvider] = None,
+    store: Optional[StorageProvider] = None,
     now: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Hash, store and describe the bytes. Nothing here opens the artefact.
@@ -281,8 +426,8 @@ def receive(
         declared_note = None
 
     digest = sha256_of(data)
-    store = store or store_from_env()
-    store.put(digest, data)
+    provider = provider or store or storage_from_env()
+    provider.put(QUARANTINE, digest, data)
     received_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now if now is not None else time.time()))
     record = {
         "artefact_id": "art_%s" % uuid.uuid4().hex[:20],
@@ -297,6 +442,7 @@ def receive(
         "source_reference": (source_reference or None),
         "received_at": received_at,
         "stored_key": digest,
+        "area": QUARANTINE,
         "opened": False,
         "identity": None,
     }
@@ -316,12 +462,13 @@ def _signing_key(secret: Optional[str] = None) -> bytes:
     return value.encode("utf-8")
 
 
-def _token(artefact_id: str, digest: str, expires_at: int, secret: Optional[str] = None) -> str:
-    message = "%s:%s:%d" % (artefact_id, digest, expires_at)
+def _token(artefact_id: str, digest: str, expires_at: int, secret: Optional[str] = None,
+           area: str = QUARANTINE) -> str:
+    message = "%s:%s:%s:%d" % (area, artefact_id, digest, expires_at)
     return hmac.new(_signing_key(secret), message.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def signed_fetch(record: Dict[str, Any], *, ttl: int = FETCH_TTL_SECONDS,
+def signed_fetch(record: Dict[str, Any], *, area: str = QUARANTINE, ttl: int = FETCH_TTL_SECONDS,
                  secret: Optional[str] = None, now: Optional[float] = None) -> Dict[str, Any]:
     """A short-lived URL the execution host can use to fetch the stored bytes.
 
@@ -329,9 +476,16 @@ def signed_fetch(record: Dict[str, Any], *, ttl: int = FETCH_TTL_SECONDS,
     for one artefact cannot fetch another and cannot outlive its window.
     """
     expires_at = int((now if now is not None else time.time()) + max(1, min(ttl, FETCH_TTL_SECONDS)))
-    token = _token(record["artefact_id"], record["sha256"], expires_at, secret)
+    if area != QUARANTINE:
+        raise ArtefactError(
+            "vault_not_served",
+            "The vault is not served through the web token; it has its own narrower access.",
+            403,
+        )
+    token = _token(record["artefact_id"], record["sha256"], expires_at, secret, area=area)
     return {
         "artefact_id": record["artefact_id"],
+        "area": area,
         "expires_at": expires_at,
         "expires_in": expires_at - int(now if now is not None else time.time()),
         "token": token,
@@ -340,11 +494,12 @@ def signed_fetch(record: Dict[str, Any], *, ttl: int = FETCH_TTL_SECONDS,
 
 
 def verify_fetch(record: Dict[str, Any], token: str, expires_at: int, *,
-                 secret: Optional[str] = None, now: Optional[float] = None) -> None:
+                 area: str = QUARANTINE, secret: Optional[str] = None,
+                 now: Optional[float] = None) -> None:
     """Refuse a fetch that is expired, or whose token was not issued for this record."""
     current = int(now if now is not None else time.time())
     if int(expires_at) < current:
         raise ArtefactError("fetch_expired", "The fetch token has expired.", 403)
-    expected = _token(record["artefact_id"], record["sha256"], int(expires_at), secret)
+    expected = _token(record["artefact_id"], record["sha256"], int(expires_at), secret, area=area)
     if not hmac.compare_digest(expected, token or ""):
         raise ArtefactError("fetch_denied", "The fetch token does not match this artefact.", 403)
