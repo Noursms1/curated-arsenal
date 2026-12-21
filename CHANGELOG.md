@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Two wordlists arrive with a consumer and a record
+`PENDING` - `data/wordlists/`, `data/scripts/jwt_forge.py`, `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py`, `tests/test_wordlists.py`. `jwt_forge` could test a token only if the operator brought a list, and the API fuzzer's own self-test carried three names. Both now default to a vendored list: 103,979 known JWT secrets from wallarm/jwt-secrets and 29,999 web paths from SecLists' raft-medium-directories. `data/wordlists/SOURCES.md` records, for each, the upstream commit it was pinned to, the licence, the byte count, the line count and the SHA-256 measured from the file itself, and `tests/test_wordlists.py` fails if a file and that record disagree. The tests drive each tool through its own default rather than reading the file directly, so a list that is present but not wired fails. Two lists were refused and the reasons recorded there: fuzzdb carries no licence GitHub can identify, and PayloadsAllTheThings has no consumer on this account. nuclei-templates is not vendored at 807 MB; `nuclei_scan` reports `not_checked` without a template set rather than calling a host clean.
+
+
 ### The host classifier stops reading a substring as infrastructure
 `PENDING` - `data/scripts/passive_enum.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `cases/grab-inventory-inputs.json`. The internal-infrastructure check matched hints anywhere in the name, so `ci` inside `concierge-web` made a public Grab page read as internal infrastructure answering - the exact class of error the playbook lists. Hints now match whole labels, or a label that starts or ends with the hint, and the stored inventory rows were re-labelled from the same evidence with no new request. The inventory's inputs - the name list and the resolution - are now in the repository rather than in scratch, so a run resumed after a restart continues from the same inputs instead of re-deriving them.
 

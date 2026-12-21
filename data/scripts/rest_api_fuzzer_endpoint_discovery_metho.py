@@ -112,6 +112,13 @@ def _headers():
     return headers
 
 
+DEFAULT_WORDLIST = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "data", "wordlists", "raft-medium-directories.txt",
+)
+# The vendored list is the default; data/wordlists/SOURCES.md records its upstream and hash.
+
+
 def discover_endpoints(base_url, wordlist):
     """Brute-force common endpoint names using a wordlist."""
     prepared = [
@@ -192,10 +199,14 @@ def run_fuzzer(target, wordlist_path):
 
     del REQUEST_FAILURES[:]
 
-    # Load wordlist
+    # Load wordlist. "-" reads it from stdin, so a harness can bound a run without
+    # writing a file the tool is allowed to open; the vendored list stays the default.
     try:
-        with open(wordlist_path, 'r') as f:
-            words = [line.strip() for line in f if line.strip()]
+        if wordlist_path == "-":
+            words = [line.strip() for line in sys.stdin if line.strip()]
+        else:
+            with open(wordlist_path, 'r') as f:
+                words = [line.strip() for line in f if line.strip()]
     except Exception as e:
         # Nothing was tested. That is not a clean report.
         return _contract.not_checked(
@@ -329,7 +340,8 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description="ForgeAPI-Fuzzer – Multi‑function REST API security scanner")
     parser.add_argument("target", nargs='?', help="Base URL of the target API (e.g., https://api.example.com/)")
-    parser.add_argument("-w", "--wordlist", default=None, help="Path to endpoint wordlist")
+    parser.add_argument("-w", "--wordlist", default=DEFAULT_WORDLIST,
+                        help="Path to endpoint wordlist. Defaults to the vendored raft-medium list.")
     parser.add_argument("--self-test", action="store_true", help="Run internal self‑test")
     args = parser.parse_args()
 
@@ -337,7 +349,7 @@ def main():
         self_test()
         return
 
-    if not args.target or not args.wordlist:
+    if not args.target:
         _contract.emit(_contract.not_checked(
             tool="ForgeAPI-Fuzzer", target=args.target,
             reason="a target URL and a -w/--wordlist are both required",

@@ -8,6 +8,7 @@ CHAIN_CONTRIBUTIONS: token_parsing, signature_verification, jwks_fetch, rate_lim
 import argparse
 import base64
 import json
+import os
 import sys
 import time
 import threading
@@ -82,6 +83,14 @@ def verify_hs256(token: str, secret: str) -> bool:
 
 class WordlistUnreadable(Exception):
     """The wordlist could not be read, so the search never ran."""
+
+
+DEFAULT_WORDLIST = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "data", "wordlists", "jwt.secrets.list",
+)
+# The vendored list is the default so a token can be tested without the operator
+# supplying a list; data/wordlists/SOURCES.md records its upstream and hash.
 
 
 def brute_force_secret(token: str, wordlist_path: str) -> Optional[str]:
@@ -335,7 +344,8 @@ def main() -> None:
     # Not required: --self-test has to be runnable on its own.
     parser.add_argument("--token", help="JWT token to analyze.")
     parser.add_argument("--url", help="Target URL (for reporting purposes).")
-    parser.add_argument("--wordlist", help="Path to secret wordlist for brute‑force.")
+    parser.add_argument("--wordlist", default=DEFAULT_WORDLIST,
+                        help="Path to secret wordlist for brute-force. Defaults to the vendored list.")
     parser.add_argument("--jwks", help="URL to JWKS endpoint for algorithm confusion test.")
     parser.add_argument("--self-test", action="store_true", help="Run internal self‑test suite and exit.")
     args = parser.parse_args()
