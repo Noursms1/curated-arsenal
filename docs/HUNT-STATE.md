@@ -243,3 +243,42 @@ JavaScript bundles `ads-preprod`, `business-preprod` and `profile-preprod` serve
 from the bundles, and compare the same endpoint across the three - the missing-guard question on
 surfaces that are in scope by wildcard and are not production. `snappublisher`'s `/api/v1/` stays open
 and parked on the authenticated arm, which needs an account the policy does not describe how to get.
+
+## Cycle 3 - 21 Dec 2026, 09:06 EET
+
+Target: the pre-production surfaces the CSP named. Before any request, the gate: read the program's
+policy for explicit exclusions.
+
+| dimension | before | after | moved? |
+| --- | --- | --- | --- |
+| **secrets** | no secret scan on snapchat | unchanged | no |
+| **impact** | one open lead, one rejected | unchanged | no |
+| **mirrors** | five preprod names known live and in scope | the gate was read, and then the surfaces turned out to be behind a Google sign-in page - no bundle, no endpoint, no comparison | yes, and it closed the direction |
+| **reverse engineering** | nothing opened | the shell was opened and it is Google's IAP sign-in page: six inline scripts with a nonce, no bundle reference, no endpoint | yes |
+
+### The gate, read before the requests
+
+`cases/snapchat-policy-exclusions.json`. The policy is 12,029 characters and contains **no clause
+excluding staging, preprod, test or development environments** - the words "environment",
+"non-prod" and "production" do not appear at all. What it does say is to use test accounts, and that
+authenticated testing on accounts you do not own is out. The `*.sc-corp.net` asset is listed as type
+`OTHER`, eligible for submission, with no instruction text; that is recorded as an ambiguity rather
+than resolved in our favour.
+
+### What the surfaces are
+
+`ads-preprod`, `business-preprod` and `profile-preprod` all serve the same thing at `/`: a **Google
+Accounts sign-in page**, 930-986KB, six inline scripts with a CSP nonce, no external bundle, no
+endpoint string. That is Identity-Aware Proxy in front of the application, so every path returns the
+sign-in page whether it exists or not - which is also why the control path returned 200.
+
+**Verdict: cannot_determine, reason "behind a Google sign-in page; no account, and the program's
+policy does not describe how to get one".** Not a rejection of the surface and not a clean result. The
+bundles are unreachable, so the missing-guard question cannot be asked here at all.
+
+### Next cycle policy
+
+**One decision.** Pre-production surfaces behind an identity proxy are out of reach without an account
+the policy does not provide, so the next cycle drops them and goes to `playcanvas.com` - eleven
+in-scope surfaces, a real application with public bundles, in the same program. The parked
+`snappublisher` lead stays parked on the same missing account.

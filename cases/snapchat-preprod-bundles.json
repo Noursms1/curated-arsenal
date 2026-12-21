@@ -1,0 +1,23 @@
+{
+ "ads-preprod.sc-corp.net": {
+  "html": 931333,
+  "scripts": 0,
+  "endpoints": [],
+  "sizes": [],
+  "first": []
+ },
+ "business-preprod.sc-corp.net": {
+  "html": 986066,
+  "scripts": 0,
+  "endpoints": [],
+  "sizes": [],
+  "first": []
+ },
+ "profile-preprod.sc-corp.net": {
+  "html": 930695,
+  "scripts": 0,
+  "endpoints": [],
+  "sizes": [],
+  "first": []
+ }
+}

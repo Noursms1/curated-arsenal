@@ -1,0 +1,64 @@
+{
+ "source": "HackerOne API: programs list (policy) + structured_scopes instructions for snapchat",
+ "read_at": "21 Dec 2026 09:06 EET",
+ "policy_length": 12029,
+ "matched_lines": [
+  [
+   "policy",
+   "* Demonstrate care in reproducing the vulnerability. In particular, test only on accounts you own and do not attempt to view or tamper with data belonging to others."
+  ],
+  [
+   "policy",
+   "*Use test accounts for testing*"
+  ],
+  [
+   "policy",
+   "If you are investigating bugs or vulnerabilities, please use test accounts. If you cannot reproduce an issue with a test account, you can use an account you are expressly authorized to use. You are not permitted to use or interact with any real account belonging to another person without the express"
+  ],
+  [
+   "policy",
+   "* Two-factor authentication bypass that requires physical access to a logged-in device."
+  ],
+  [
+   "policy",
+   "* Reports related to our device attestation enforcement. This includes reports centered around the x-snapchat-att header as well as the req_token and device_check_token parameters, etc."
+  ],
+  [
+   "policy",
+   "* Local access to user data when operating a rooted mobile device."
+  ],
+  [
+   "policy",
+   "Finally, and needless to say, please do not violate any laws when conducting your tests."
+  ],
+  [
+   "policy",
+   "Snap supports Good Faith Security Research. \u201cGood Faith Security Research\u201d is accessing a computer solely for purposes of good-faith testing, investigation, and/or correction of a security flaw or vulnerability, where such activity is carried out in a manner designed to avoid any harm to individuals"
+  ],
+  [
+   "policy",
+   "If you are engaging in Good Faith Security Research in compliance with these Bug Bounty Terms, Snap provides you authorization, including under the Computer Fraud and Abuse Act (CFAA), to test the security of the products and systems identified as in-scope in the \u201cScope\u201d section, above. Good Faith S"
+  ],
+  [
+   "policy",
+   "If Snap determines in its sole discretion that your Good Faith Security Research complies in all respects with these Bug Bounty Terms, we will not report you to law enforcement or pursue a civil action against you, including actions under the CFAA or DMCA that involves circumventing the technologica"
+  ]
+ ],
+ "searched_for": [
+  "preprod",
+  "pre-prod",
+  "staging",
+  "stage",
+  "test",
+  "dev",
+  "development",
+  "non-production",
+  "uat",
+  "sandbox",
+  "exclud",
+  "environment",
+  "production"
+ ],
+ "result": "No clause in the 12,029-character policy excludes staging, preprod, test or development environments: the words 'environment', 'non-prod' and 'production' do not appear at all. The matches that do exist are about test accounts, out-of-scope bug classes and good-faith research, not about which hosts may be tested.",
+ "asset_note": "The wildcard asset *.sc-corp.net is listed with asset_type OTHER and eligible_for_submission true, and carries no instruction text. It is not listed as a URL asset, which is recorded here as an ambiguity rather than resolved in our favour."
+}
