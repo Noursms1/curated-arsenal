@@ -120,7 +120,13 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     still a decision waiting to be made, which is what this asserts.
     """
     declarations = class_filter.load_declarations()
-    assert sorted(declarations["tools"]) == ["http_security_header_scanner"]
+    # The three tools the hunt's path uses have been answered for. Every other
+    # tool in the catalogue is still a decision waiting to be made.
+    assert sorted(declarations["tools"]) == [
+        "http_security_header_scanner",
+        "manual_get_under_guard",
+        "manual_get_waypoint_edge_check",
+    ]
     assert "brute_force" in declarations["prohibited_actions"]
     row = declarations["tools"]["http_security_header_scanner"]
     assert row["action"] == "read"
@@ -129,5 +135,5 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     assert row["output_classes"]
     known = class_filter.declared_classes()
     assert set(row["output_classes"]) <= set(known)
-    for tool_id in ("crtsh", "nuclei_scan", "tls_analysis"):
+    for tool_id in ("crtsh", "nuclei_scan", "tls_analysis", "subdomain_takeover"):
         assert tool_id not in declarations["tools"]
