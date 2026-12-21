@@ -663,6 +663,47 @@
       "version": "1.0.0"
     },
     {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
+      "confidence_score": 75,
+      "created_at": "2026-12-21T18:45:00.000000",
+      "deprecated": false,
+      "description": "Reads one untrusted file with six read-only readers - ImageMagick's identify and binutils' strings, readelf and objdump - inside a container whose only input is that file, mounted read-only, with no network, a read-only root, every capability dropped, no new privileges, 256 MB of memory, 64 pids and a wall clock clamped at 60 seconds. Limits, declared: the six readers are an allow-list, so a seventh is an edit and a review, not a flag; a container runtime and a pre-built image are required, and a run never pulls one, so a host without them refuses instead of reading on the host; the readers' answers are what they printed, and containment says nothing about whether an answer is right; and a reader that exits non-zero is reported as a failed read, never as a clean file.",
+      "file_path": "data/scripts/security_lab.py",
+      "function_group": "binary_analysis",
+      "id": "security_lab",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 7,
+        "Ease of Use": 6,
+        "Speed": 6,
+        "Stealth": 9
+      },
+      "name": "Security Lab",
+      "replaced_by": null,
+      "review_path": "data/reviews/security_lab.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "container",
+        "isolation",
+        "binutils"
+      ],
+      "usage": "python security_lab.py --reader strings --file ./sample.bin [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "built and run in the CI job 'security_lab image': the six readers are run through engine.runner against a constructed ELF and a constructed PNG, and each containment property is tripped in tests/test_security_lab_container.py - a write outside the mount, a connection attempt, a capability, a 400 MB allocation, a fork loop and a run past the wall clock - with a control run beside each one. scripts/verify_tools.py cannot build an image, so the catalogue records it untested there",
+        "method": "the constructed inputs and the containment probes in tests/test_security_lab_container.py, not scripts/verify_tools.py",
+        "status": "untested"
+      },
+      "version": "1.0.0"
+    },
+    {
       "author": "NSMSO",
       "category": "Build",
       "confidence_score": 95,

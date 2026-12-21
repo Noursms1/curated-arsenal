@@ -1273,28 +1273,19 @@ def api_run_tool(tool_id: str):
     # second was more permissive than the surface that offers it. The handle is
     # read first so a malformed one is still a bad request rather than a refusal.
     if targets:
-        _hackerone_handle(body)
-        scope_for_rules = None
-        if lookup is not None:
-            try:
-                scope_for_rules = lookup(program)
-            except Exception:  # noqa: BLE001 - an unreadable scope is not a permission
-                scope_for_rules = None
-        policy_gate = _program_policy(scope_for_rules, allow_attested, program, tool_class)
-        status = (policy_gate or {}).get("status")
-        if status != "allowed" and not (status == "unknown" and allow_attested):
-            raise ApiDenied(
-                "scope_denied",
-                (policy_gate or {}).get("message")
-                or "This program's rule about automated tools could not be read, so the run "
-                   "is refused rather than assumed.",
-                403,
-                {
-                    "reason": "policy_%s" % (status or "unknown"),
-                    "decided_by": (policy_gate or {}).get("decided_by"),
-                    "profile": (policy_gate or {}).get("profile"),
-                },
-            )
+        _policy_gate_or_deny(body, program, lookup, allow_attested, tool_class)
+    elif tool_class == program_rules.CLASS_OFFLINE:
+        # A local file has no scope entry to match, so the scope check has nothing
+        # to say about it - and this route used to start such a run without asking
+        # anything at all. The program's own rule still applies: a file taken from
+        # a program's application is work done on that program's behalf, and a run
+        # that reached no host of theirs has still been run for them. So the file
+        # names the program it is being read for, and passes the same gate a host
+        # does, with the class the registry gives the tool.
+        program = _require_program(body, targets)
+        lookup = _memo_lookup(_hackerone_lookup())
+        call.fields["scope_lookup"] = lookup
+        _policy_gate_or_deny(body, program, lookup, _allow_attested(body), tool_class)
 
     handle = _hackerone_handle(body)
     # The headers this program's rules require, from the source the caller
@@ -1536,6 +1527,44 @@ def _suggestion_verdict(
             }
     cache[key] = verdict
     return verdict
+
+
+def _policy_gate_or_deny(
+    body: Dict[str, Any],
+    program: Optional[str],
+    lookup: Any,
+    allow_attested: bool,
+    tool_class: str,
+) -> Dict[str, Any]:
+    """The program's rule about this class of tool, refused rather than assumed.
+
+    One definition, because there are now two ways into it: a run that names a
+    host, and a run that names a local file. A second copy is how the route and
+    the panel drift apart, which is the defect this gate exists to prevent.
+    """
+    _hackerone_handle(body)
+    scope_for_rules = None
+    if lookup is not None:
+        try:
+            scope_for_rules = lookup(program)
+        except Exception:  # noqa: BLE001 - an unreadable scope is not a permission
+            scope_for_rules = None
+    policy_gate = _program_policy(scope_for_rules, allow_attested, program, tool_class)
+    status = (policy_gate or {}).get("status")
+    if status != "allowed" and not (status == "unknown" and allow_attested):
+        raise ApiDenied(
+            "scope_denied",
+            (policy_gate or {}).get("message")
+            or "This program's rule about automated tools could not be read, so the run "
+               "is refused rather than assumed.",
+            403,
+            {
+                "reason": "policy_%s" % (status or "unknown"),
+                "decided_by": (policy_gate or {}).get("decided_by"),
+                "profile": (policy_gate or {}).get("profile"),
+            },
+        )
+    return policy_gate or {}
 
 
 def _program_policy(scope: Any, allow_attested: bool = False,

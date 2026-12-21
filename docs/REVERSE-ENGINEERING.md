@@ -185,12 +185,21 @@ What it does not answer, and what any admitted execution step would still need:
 - **the program's rule** - a container has no opinion about whether the program permits
   the run; that gate is ours and stays outside;
 - **the image** - it needs Docker and an image that is not in the repository, so the
-  supply chain, the pinning and the scan of that image are open questions;
+  supply chain, the pinning and the scan of that image are open questions. Pinning
+  and the manifest are now answered: the base is pinned by digest and the package
+  versions the build resolved are compared against `docker/security-lab/packages.txt`
+  in a test. A scan of the image for known vulnerabilities is still open, and the
+  build itself has no provenance beyond the commit that carries the Dockerfile;
 - **the tools a decompiler needs** - a read-only allow-list of six binary readers
   cannot host a decompiler that writes project files or a debugger that needs
   `ptrace`, which is where REA's providers and its Frida/GDB paths would land.
 
-Nothing here is adopted and no environment is built.
+What changed since this section was written: the environment for those six readers
+is built. `docker/security-lab/Dockerfile` is the image, `engine/security_lab.py`
+is the only code that starts a container, and `docs/SECURITY-LAB.md` records what is
+proven and by which test. It is the static half of what this section describes: a
+decompiler, a debugger and a runtime are still not admitted, and the reasoning that
+kept them out has not changed.
 
 ## Where the layer stops
 

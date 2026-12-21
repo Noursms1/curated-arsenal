@@ -35,6 +35,13 @@ CLASS_PASSIVE = "passive"
 # too; a program that forbids scanners has not.
 BINDS_EVERY_NETWORK_CLASS = frozenset({"report_only"})
 
+# The classes that sentence binds. The offline class is here for the same reason
+# the passive one is: "we accept reports, not testing" is a statement about
+# whether work is done on the program's behalf at all, and reading a file from
+# its application is work done on its behalf. A ban on automated scanners is a
+# different sentence and does not reach either class.
+BINDS_EVERY_CLASS = frozenset({CLASS_PASSIVE, CLASS_OFFLINE})
+
 
 def load_rules(path: Optional[str] = None) -> Dict[str, Any]:
     with open(path or RULES_FILE, "r", encoding="utf-8") as handle:
@@ -358,7 +365,7 @@ def _generic_check(
             # so a passive tool - one request, read the answer - is not what that
             # sentence forbids. A rule that forbids testing altogether is, and it
             # binds every class that puts a request on the wire.
-            if not (tool == CLASS_PASSIVE
+            if not (tool in BINDS_EVERY_CLASS
                     and pattern.get("category") in BINDS_EVERY_NETWORK_CLASS):
                 continue
         for phrase in pattern.get("phrases", []):

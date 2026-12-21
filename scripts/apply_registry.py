@@ -43,7 +43,9 @@ GROUP_MAP = {
         "bundle_extract", "sourcemap_recover", "string_table_decode",
     ],
     "binary_analysis": [
-        "elf_surface", "macho_surface",
+        # The native readers: two that parse in Python, and the execution
+        # environment that runs the six allow-listed readers in a container.
+        "elf_surface", "macho_surface", "security_lab",
     ],
     "subdomain_enumeration": [
         "crtsh", "crtsh_subdomain_enumerator", "subdomain_archive_fetcher",

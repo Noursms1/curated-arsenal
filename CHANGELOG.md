@@ -9,6 +9,35 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### An execution environment for untrusted files, with its containment tripped rather than described
+`PENDING` - `docker/security-lab/Dockerfile`, `docker/security-lab/harvest.sh`, `docker/security-lab/packages.txt`, `engine/security_lab.py`, `data/scripts/security_lab.py`, `data/reviews/security_lab.md`, `tests/test_security_lab.py`, `tests/test_security_lab_container.py`, `.github/workflows/ci.yml`, `app.py`, `engine/program_rules.py`, `config/program_rules.json`, `docs/SECURITY-LAB.md`, `docs/REVERSE-ENGINEERING.md`, `README.md`.
+
+The containment design this repository had only read about - six read-only readers
+in a container, with the target bind-mounted read-only, no network, a read-only
+root, every capability dropped, no new privileges, a memory limit, a pids limit and
+a clamped wall clock - now exists as an image and a tool. The image is built in two
+stages so the one that runs is `scratch`: four binaries, the shared objects they
+load, ImageMagick's own coders, and a manifest of what it was built from. There is
+no shell in it, so a reader that was compromised would have nothing to turn into a
+second capability.
+
+What makes this different from a Dockerfile with flags in it is that the
+properties are tripped. A static probe, mounted as the target, tries to write
+outside the mount, open a connection, keep a capability, gain a privilege,
+allocate 400 MB, fork past the limit and run past its clock - and each probe is run
+again with the boundary's flag removed, so a probe that cannot pass is never
+mistaken for a property that holds. Those tests need a daemon, so they are
+excluded by name from the default suite with that reason and run by the new
+`security_lab image` job.
+
+Two things it deliberately cannot do. The allow-list is closed: the reader is one
+of six names, the binary and its arguments come from a table, and no parameter
+takes a command - a seventh reader is an edit and a review, not a flag. And it does
+not run around the gate: a local file has no scope entry, so the run route used to
+start one with nothing asked at all; it now names the program the file is read for
+and passes the same policy gate a host does, through the same helper, so the route
+and the suggestion panel cannot drift apart.
+
 ### The host classifier stops reading a substring as infrastructure
 `PENDING` - `data/scripts/passive_enum.py`, `cases/grab-inventory.json`, `cases/grab-inventory-rows.json`, `cases/grab-inventory-inputs.json`. The internal-infrastructure check matched hints anywhere in the name, so `ci` inside `concierge-web` made a public Grab page read as internal infrastructure answering - the exact class of error the playbook lists. Hints now match whole labels, or a label that starts or ends with the hint, and the stored inventory rows were re-labelled from the same evidence with no new request. The inventory's inputs - the name list and the resolution - are now in the repository rather than in scratch, so a run resumed after a restart continues from the same inputs instead of re-deriving them.
 

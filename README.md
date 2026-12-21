@@ -132,6 +132,14 @@ left for a reader to discover:
   is bounded in time and arguments, not in reach. This is a known limit and not an
   oversight: a container per run needs a different host surface, so it is a project
   of its own rather than a change to this one.
+
+  One tool now has that surface. `security_lab` runs six read-only readers in a
+  container per run - one read-only bind mount, no network, a read-only root,
+  every capability dropped, no new privileges, a memory limit, a pids limit and a
+  wall clock - and needs a host with a Docker daemon and the image from
+  `docker/security-lab/` on it. Everything else in the catalogue still runs as
+  described above: the boundary is the six readers' own, not the catalogue's.
+  `docs/SECURITY-LAB.md` says what is proven and what is not.
 - **The `attested` scope path records a claim, not permission.** When a caller
   opts into it, the server writes down what they said about authorisation; it does
   not verify it against the program. The response always names which scope path
