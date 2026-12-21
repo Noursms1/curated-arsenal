@@ -2814,8 +2814,21 @@ def api_artefact_identity(artefact_id: str):
     """
     call = current_call()
     record = _artefact(artefact_id)
-    result = identity.extract(record, provider=artefact_storage())
-    _artefact_book().update(artefact_id, {"identity": result})
+    body = request.get_json(silent=True) or {}
+    proof = body.get("signing_proof")
+    if proof is not None and not isinstance(proof, dict):
+        raise ApiDenied(
+            "proof_malformed",
+            "signing_proof has to be the verifier's proof object, not %s." % type(proof).__name__,
+            400,
+        )
+    result = identity.extract(record, provider=artefact_storage(), proof=proof)
+    update = {"identity": result}
+    if proof is not None:
+        # The proof is evidence, so it is kept beside the identity it produced:
+        # a reader can see what the verifier said, not only what Arsenal made of it.
+        update["signing_proof"] = proof
+    _artefact_book().update(artefact_id, update)
     return call.respond(result={"artefact_id": artefact_id, "identity": result})
 
 
