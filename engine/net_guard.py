@@ -170,6 +170,39 @@ def check(host: Any, port: Optional[int], entries: Sequence[str],
         )
 
 
+# The scope of the request being served, when the process serves more than one.
+# install() is process-wide and one install serves every request in it, so the
+# list it was installed with cannot be the answer for all of them: the app sets
+# this before it runs anything that reaches the network, and clears it after.
+# None means "no scope set", and that refuses every connection rather than
+# falling back to the list the patch was installed with.
+_CURRENT: Dict[str, Any] = {"entries": None}
+
+
+def set_scope(entries: Optional[Sequence[str]]) -> None:
+    """Set the hosts this request may reach. An empty list refuses everything."""
+    _CURRENT["entries"] = [str(item) for item in (entries or [])
+                           if str(item or "").strip()]
+
+
+def clear_scope() -> None:
+    """Forget the scope, so the next connection is refused until one is set."""
+    _CURRENT["entries"] = None
+
+
+def current_scope() -> Optional[List[str]]:
+    """The scope in force, or None when nothing has set one."""
+    return None if _CURRENT["entries"] is None else list(_CURRENT["entries"])
+
+
+def _active(installed: Sequence[str]) -> List[str]:
+    """The scope that applies: the request's when one is set, else the install's."""
+    current = _CURRENT["entries"]
+    if current is not None:
+        return list(current)
+    return list(installed or [])
+
+
 def install(entries: Optional[Sequence[str]] = None,
             allowlist: Optional[Sequence[str]] = None) -> bool:
     """Patch http.client so an out-of-scope connection never leaves.
@@ -191,7 +224,7 @@ def install(entries: Optional[Sequence[str]] = None,
 
     def connect(self):
         claimed = getattr(self, "_arsenal_claimed_host", None)
-        check(self.host, self.port, allowed, names, claimed_host=claimed)
+        check(self.host, self.port, _active(allowed), names, claimed_host=claimed)
         return original_connect(self)
 
     def putheader(self, header, *values):
@@ -224,7 +257,7 @@ def install(entries: Optional[Sequence[str]] = None,
             continue
 
         def guarded_connect(self, original=original):
-            check(self.host, self.port, allowed, names,
+            check(self.host, self.port, _active(allowed), names,
                   claimed_host=getattr(self, "_arsenal_claimed_host", None))
             return original(self)
 
