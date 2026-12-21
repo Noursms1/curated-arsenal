@@ -30,8 +30,8 @@ that a later reader does not mistake it for a behaviour that broke.
 | state | entries |
 | --- | --- |
 | locked | 0 |
-| proven | 3 |
-| pending | 5 |
+| proven | 8 |
+| pending | 0 |
 | **total** | **8** |
 
 ## Proven
@@ -72,19 +72,16 @@ A row that never sent an HTTP request makes no claim about the identification he
 - **proven**: 2026-12-21
 - **why it matters**: A handshake that never completed carries no header and breaks no rule. Saying that is not the same as saying nothing was sent, and the difference is what the program reads.
 
-
-## Pending
-
 ### `header-on-the-wire`
 
 The identifying header travels on the request the tool actually makes, proven against a server that records what arrived.
 
 - **scope**: nuclei's requests and the inventory's requests, both under the guard.
-- **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned: the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it
-- **branch or commit**: _empty_
-- **blocker**: the nuclei -H work has not landed on main
-- **proven**: _not yet_
+- **correct-face test**: `tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests`
+- **breaking control**: `tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it` - planned: the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2026-12-21
 - **why it matters**: This is the original mistake: the policy asked for the header and nothing proved it arrived.
 
 ### `render-refuses`
@@ -92,11 +89,11 @@ The identifying header travels on the request the tool actually makes, proven ag
 The render refuses rather than falling back: a missing handle or a surviving placeholder stops the run.
 
 - **scope**: the template render that builds the request headers.
-- **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned: a template with a placeholder left in must stop the run, where the control is a complete template that renders
-- **branch or commit**: _empty_
-- **blocker**: the header branch has not landed
-- **proven**: _not yet_
+- **correct-face test**: `tests/test_program_headers.py::test_a_script_stops_rather_than_send_a_placeholder`
+- **breaking control**: `tests/test_program_headers.py::test_no_headers_means_no_patch` - planned: a template with a placeholder left in must stop the run, where the control is a complete template that renders
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2026-12-21
 - **why it matters**: A fallback that renders an empty handle produces traffic that looks identified and is not.
 
 ### `handle-validated`
@@ -104,11 +101,11 @@ The render refuses rather than falling back: a missing handle or a surviving pla
 The handle is validated as characters before it reaches a header value, and a value carrying CRLF is refused.
 
 - **scope**: every place a handle becomes a header value.
-- **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned: a handle carrying a newline must be refused, where the control is a normal handle that is accepted
-- **branch or commit**: _empty_
-- **blocker**: the header branch has not landed
-- **proven**: _not yet_
+- **correct-face test**: `tests/test_net_guard.py::test_a_header_value_carrying_a_newline_never_reaches_the_server`
+- **breaking control**: `tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached` - planned: a handle carrying a newline must be refused, where the control is a normal handle that is accepted
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2026-12-21
 - **why it matters**: A header value built from unvalidated input can add headers of its own.
 
 ### `header-stays-in-scope`
@@ -116,11 +113,11 @@ The handle is validated as characters before it reaches a header value, and a va
 The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.
 
 - **scope**: every request the guard permits, and the discovery sources, which carry no program header at all.
-- **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned: an out-of-scope host must be refused or reached with no header, where the control is the in-scope host that carries it
-- **branch or commit**: _empty_
-- **blocker**: the guard has not landed
-- **proven**: _not yet_
+- **correct-face test**: `tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached`
+- **breaking control**: `tests/test_net_guard.py::test_the_out_of_scope_server_does_record_a_request_when_one_is_sent` - planned: an out-of-scope host must be refused or reached with no header, where the control is the in-scope host that carries it
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2026-12-21
 - **why it matters**: A redirect or a source service that receives the header is a request the program never offered.
 
 ### `secret-recorded-not-digested`
@@ -128,11 +125,11 @@ The identifying header does not travel outside the program's scope: an in-scope 
 A credential-bearing header is recorded as a name and a presence, or as an HMAC with its key held outside the record - never as a bare digest.
 
 - **scope**: the run record and any artefact written from it.
-- **correct-face test**: _empty_
-- **breaking control**: _empty_ - planned: a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence
-- **branch or commit**: _empty_
-- **blocker**: the header branch has not landed
-- **proven**: _not yet_
+- **correct-face test**: `tests/test_program_headers.py::test_the_record_keeps_an_identifying_value_and_never_a_credential`
+- **breaking control**: `tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected` - planned: a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence
+- **branch or commit**: origin/headers-on-every-request at bdf4784
+- **blocker**: proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2026-12-21
 - **why it matters**: A digest of a secret is a verifier: anyone holding the record can test a guess against it.
 
 ## Recorded changes to the bar

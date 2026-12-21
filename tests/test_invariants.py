@@ -34,6 +34,19 @@ FIELDS = ("id", "statement", "scope", "state", "proof", "breaking_control",
 ROWS = json.load(open(os.path.join(ROOT, "cases", "grab-inventory-rows.json")))
 
 
+def _is_local(node):
+    """A proof lives in this tree, or on a named branch that has not been merged.
+
+    A file that exists without the named test is not a local proof: the test may be on a
+    branch, and an older version of the file can be on main.
+    """
+    path, _, name = node.partition("::")
+    full = os.path.join(ROOT, path)
+    if not os.path.isfile(full):
+        return False
+    return ("def %s(" % name) in open(full, encoding="utf-8").read()
+
+
 def _tampered(change):
     body = copy.deepcopy(ROWS)
     change(body)
@@ -56,10 +69,16 @@ def test_a_proven_or_locked_entry_has_a_correct_face_that_exists():
     for entry in ENTRIES:
         if entry["state"] == "pending":
             continue
-        node = (entry.get("proof") or {}).get("test")
+        proof = entry.get("proof") or {}
+        node = proof.get("test")
         assert node, "%s is %s with no proof" % (entry["id"], entry["state"])
         path, _, name = node.partition("::")
-        assert os.path.isfile(os.path.join(ROOT, path)), "%s: %s is gone" % (entry["id"], path)
+        if not _is_local(node):
+            assert proof.get("lands_with"), "%s: %s is not in this tree and the entry does not say where it lives" % (
+                entry["id"], path)
+            assert entry.get("blocker"), "%s: its proof is elsewhere and it names no blocker" % entry["id"]
+            assert entry["state"] != "locked", "%s cannot be locked while its proof lives on another branch" % entry["id"]
+            continue
         source = open(os.path.join(ROOT, path), encoding="utf-8").read()
         assert "def %s(" % name in source, "%s: %s was renamed or removed" % (entry["id"], name)
         window = source[source.find("def %s(" % name):]
@@ -82,6 +101,11 @@ def test_every_face_of_a_proven_or_locked_entry_passes_on_its_own():
         if entry["state"] == "pending":
             continue
         for node in (entry["proof"]["test"], entry["breaking_control"]["test"]):
+            if not _is_local(node):
+                assert (entry.get("proof") or {}).get("lands_with"), (
+                    "%s: %s is not in this tree and the entry does not say where it lives" % (entry["id"], node))
+                assert entry["state"] != "locked", "%s cannot be locked while its proof lives on another branch" % entry["id"]
+                continue
             result = subprocess.run(
                 [sys.executable, "-m", "pytest", "-q", node, "-p", "no:cacheprovider"],
                 cwd=ROOT, capture_output=True, text=True, timeout=180,

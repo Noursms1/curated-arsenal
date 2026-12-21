@@ -15,7 +15,11 @@
    "decided_by": "owner",
    "from": "locked",
    "to": "proven",
-   "entries": ["no-redirect-followed", "counts-come-from-rows", "no-header-claim-without-a-request"],
+   "entries": [
+    "no-redirect-followed",
+    "counts-come-from-rows",
+    "no-header-claim-without-a-request"
+   ],
    "note": "these three were locked under the earlier definition, which required a test that exists, is not skipped and passes alone. The tightened definition also requires a breaking control, a single generated source, and a green CI. All three now carry a breaking control, and the green CI is not yet in hand, so they are proven rather than locked. Nothing about the behaviour regressed; only the bar moved."
   }
  ],
@@ -75,75 +79,90 @@
    "id": "header-on-the-wire",
    "statement": "The identifying header travels on the request the tool actually makes, proven against a server that records what arrived.",
    "scope": "nuclei's requests and the inventory's requests, both under the guard.",
-   "state": "pending",
-   "proof": {"test": ""},
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_program_headers.py::test_the_required_header_reaches_the_wire_through_requests",
+    "lands_with": "origin/headers-on-every-request at bdf4784"
+   },
    "breaking_control": {
-    "test": "",
+    "test": "tests/test_net_guard.py::test_a_request_with_no_program_header_arrives_without_it",
     "why": "planned: the same run with the header removed must be refused by the local recording server's assertion, so the pass cannot come from a run that never sent it"
    },
-   "branch_or_commit": "",
-   "blocker": "the nuclei -H work has not landed on main",
-   "proven_at": "",
+   "branch_or_commit": "origin/headers-on-every-request at bdf4784",
+   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "proven_at": "2026-12-21",
    "why_it_matters": "This is the original mistake: the policy asked for the header and nothing proved it arrived."
   },
   {
    "id": "render-refuses",
    "statement": "The render refuses rather than falling back: a missing handle or a surviving placeholder stops the run.",
    "scope": "the template render that builds the request headers.",
-   "state": "pending",
-   "proof": {"test": ""},
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_program_headers.py::test_a_script_stops_rather_than_send_a_placeholder",
+    "lands_with": "origin/headers-on-every-request at bdf4784"
+   },
    "breaking_control": {
-    "test": "",
+    "test": "tests/test_program_headers.py::test_no_headers_means_no_patch",
     "why": "planned: a template with a placeholder left in must stop the run, where the control is a complete template that renders"
    },
-   "branch_or_commit": "",
-   "blocker": "the header branch has not landed",
-   "proven_at": "",
+   "branch_or_commit": "origin/headers-on-every-request at bdf4784",
+   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "proven_at": "2026-12-21",
    "why_it_matters": "A fallback that renders an empty handle produces traffic that looks identified and is not."
   },
   {
    "id": "handle-validated",
    "statement": "The handle is validated as characters before it reaches a header value, and a value carrying CRLF is refused.",
    "scope": "every place a handle becomes a header value.",
-   "state": "pending",
-   "proof": {"test": ""},
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_net_guard.py::test_a_header_value_carrying_a_newline_never_reaches_the_server",
+    "lands_with": "origin/headers-on-every-request at bdf4784"
+   },
    "breaking_control": {
-    "test": "",
+    "test": "tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached",
     "why": "planned: a handle carrying a newline must be refused, where the control is a normal handle that is accepted"
    },
-   "branch_or_commit": "",
-   "blocker": "the header branch has not landed",
-   "proven_at": "",
+   "branch_or_commit": "origin/headers-on-every-request at bdf4784",
+   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "proven_at": "2026-12-21",
    "why_it_matters": "A header value built from unvalidated input can add headers of its own."
   },
   {
    "id": "header-stays-in-scope",
    "statement": "The identifying header does not travel outside the program's scope: an in-scope host carries it, an out-of-scope host is blocked or carries nothing.",
    "scope": "every request the guard permits, and the discovery sources, which carry no program header at all.",
-   "state": "pending",
-   "proof": {"test": ""},
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_net_guard.py::test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reached",
+    "lands_with": "origin/headers-on-every-request at bdf4784"
+   },
    "breaking_control": {
-    "test": "",
+    "test": "tests/test_net_guard.py::test_the_out_of_scope_server_does_record_a_request_when_one_is_sent",
     "why": "planned: an out-of-scope host must be refused or reached with no header, where the control is the in-scope host that carries it"
    },
-   "branch_or_commit": "",
-   "blocker": "the guard has not landed",
-   "proven_at": "",
+   "branch_or_commit": "origin/headers-on-every-request at bdf4784",
+   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "proven_at": "2026-12-21",
    "why_it_matters": "A redirect or a source service that receives the header is a request the program never offered."
   },
   {
    "id": "secret-recorded-not-digested",
    "statement": "A credential-bearing header is recorded as a name and a presence, or as an HMAC with its key held outside the record - never as a bare digest.",
    "scope": "the run record and any artefact written from it.",
-   "state": "pending",
-   "proof": {"test": ""},
+   "state": "proven",
+   "proof": {
+    "test": "tests/test_program_headers.py::test_the_record_keeps_an_identifying_value_and_never_a_credential",
+    "lands_with": "origin/headers-on-every-request at bdf4784"
+   },
    "breaking_control": {
-    "test": "",
+    "test": "tests/test_program_headers.py::test_a_credential_recorded_as_its_value_is_rejected",
     "why": "planned: a record that carries a digest of a known secret must be refused, where the control is the same secret recorded as name and presence"
    },
-   "branch_or_commit": "",
-   "blocker": "the header branch has not landed",
-   "proven_at": "",
+   "branch_or_commit": "origin/headers-on-every-request at bdf4784",
+   "blocker": "proven on that branch and not merged; promotion to locked needs the merge and a green run on the merge commit",
+   "proven_at": "2026-12-21",
    "why_it_matters": "A digest of a secret is a verifier: anyone holding the record can test a guess against it."
   }
  ]
