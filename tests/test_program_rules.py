@@ -428,8 +428,11 @@ def _a_profile_that_last_allowed():
     return profile
 
 
-def test_a_last_known_permission_is_refused_until_the_caller_attests(client, auth, monkeypatch, tmp_path, declare_the_catalogue):
-    declare_the_catalogue()
+def test_a_last_known_permission_is_refused_until_the_caller_attests(client, auth, monkeypatch, tmp_path, declare_tools):
+    # crtsh produces subdomains; the fixture profile below rejects headers and
+    # redirects, so this run is cleared by the filter and the refusal asserted
+    # here is the policy's, which is what this test is about.
+    declare_tools("crtsh", classes=("subdomain_takeover",))
     """The policy changed under a profile that permitted scanning.
 
     Refusing is the safe direction, so the run needs the caller to accept the last
@@ -439,11 +442,21 @@ def test_a_last_known_permission_is_refused_until_the_caller_attests(client, aut
     from engine import program_profiles
 
     profile = _a_profile_that_last_allowed()
-    # This test is about the last-known-permission path, not about what the
-    # program excludes: the class list is emptied here so the refusal it asserts
-    # is the one it means. The list itself is tested by the class filter's own
-    # files, including its data test against the real profiles.
-    profile["ineligible"] = []
+    # The ineligible list stays present and non-empty, and its rows carry class
+    # ids, because the run path reads it: emptying it would have made the
+    # refusal this test asserts come from a profile the run never sees. It is
+    # not cloudflare's list. Cloudflare's six real rows (scanner output without
+    # exploitability, generic WAF payloads, isolated panics, resource
+    # exhaustion, CAPTCHA disputes, a PoC requirement) have no library class
+    # that corresponds to them, and mapping them here would be an invention -
+    # so this fixture carries two rows of its own that do map, and the real
+    # list's behaviour is the class filter's data test, not this test.
+    profile["ineligible"] = [
+        {"quote": "Missing HTTP security headers with no significant security impact.",
+         "section": "Out of scope", "class": "missing_security_header"},
+        {"quote": "Open redirects without demonstrated impact.",
+         "section": "Out of scope", "class": "open_redirect"},
+    ]
     monkeypatch.setattr(program_profiles, "get_profile", lambda *a, **k: profile)
     _patch(monkeypatch, _scope(FRIENDLY_POLICY, handle="cloudflare"))
     monkeypatch.setattr(runner, "run_tool", _ok_run)
@@ -459,8 +472,13 @@ def test_a_last_known_permission_is_refused_until_the_caller_attests(client, aut
     assert "recorded as attested" in message
     assert records == [], "a refused run writes no run record"
 
+    # The profile this test runs on carries its ineligible rows, and the class
+    # filter reads them: without this assertion the next reader has the shortcut
+    # of emptying the list again, with nothing to stop them.
+    assert len(profile["ineligible"]) == 2
+    assert all(row.get("class") for row in profile["ineligible"])
     attested = client.post(
-        "/api/run_tool/crtsh", json=dict(body, allow_attested=True), headers=dict(auth, **H1)
+        "/api/run_tool/crtsh", json=dict(body, allow_attested=True), headers=dict(H1, **auth)
     )
     assert attested.status_code == 200, attested.get_data(as_text=True)
     authorization = attested.get_json()["authorization"]
