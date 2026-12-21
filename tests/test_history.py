@@ -46,8 +46,12 @@ def test_a_run_keeps_the_program_target_tools_and_findings():
     assert run["target"] == "in-scope.test"
     assert run["tools"][0]["id"] == "crtsh"
     assert run["findings"][0]["title"] == "Missing HSTS"
-    assert run["counts"] == {"total": 1, "by_severity": {
-        "critical": 0, "high": 0, "medium": 0, "low": 1, "info": 0}}
+    # The count now carries what it counted and over what, so a zero cannot be
+    # read as a clean target when it may mean nothing ran.
+    assert run["counts"]["total"] == 1
+    assert run["counts"]["by_severity"] == {
+        "critical": 0, "high": 0, "medium": 0, "low": 1, "info": 0}
+    assert run["counts"]["population"] == "findings in this run"
     assert run["run_id"].startswith("r_")
 
 
