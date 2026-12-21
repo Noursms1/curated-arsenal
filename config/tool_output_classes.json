@@ -1,0 +1,10 @@
+{
+  "_comment": "What each tool produces, by class, and what it does. The catalogue declares no output classes for any tool, so a tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like.",
+  "version": 1,
+  "prohibited_actions": [
+    "brute_force",
+    "account_creation",
+    "credential_stuffing"
+  ],
+  "tools": {}
+}

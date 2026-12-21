@@ -66,3 +66,17 @@ The guard's own gap, unchanged by this run: `net_guard.install()` is called only
 from the tool bootstrap, so the app's own in-process scanners are outside it.
 Six modules are reachable that way and are recorded in
 `config/net_sites_decisions.json`.
+
+## What the record has to name, and does not yet
+
+A scope decision lives outside the profile, so a record of a run has to say where
+it came from. Three fields, and their state today:
+
+| field | state |
+|---|---|
+| profile hash | absent: no Grab profile exists yet, so there is nothing to hash. It will be the sha256 of the profile file as committed. |
+| snapshot date | 2026-12-21T16:48:00+02:00, the read time recorded in `data/policies/grab.md` - the policy text this work quotes, not a scope. |
+| scope source and version | absent: `scripts/sync_scope.py` has not been run, so there is no scope file and no version. The scope in force for any run today is the program's public policy text, and it is not `verified_hackerone`. |
+
+Absent is recorded as absent. A run that named a scope it did not have would be
+worse than one that says it had none.
