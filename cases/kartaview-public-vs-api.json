@@ -39,5 +39,14 @@
   "the_difference_worth_reasoning_about": "the API returns numeric deviceId and userId on a public sequence object. The panel's bindings name the device and the address but no device id, and the string device.id appears nowhere in the bundle while deviceId appears twice",
   "what_this_is_not": "not a finding. A compiled template is not a rendered page, a field can be displayed through a path this search does not cover, and two occurrences in a five-megabyte minified bundle prove only that the string is present",
   "what_would_settle_it": "a rendered details panel, captured once, with the API object for the same record beside it - which needs the map click the tools could not make, or a browser that can click at a coordinate"
+ },
+ "binding_recovery": {
+  "tool": "scripts/binding_map.py, with tests that fail if a dead string is reported as a binding or a computed read is dropped",
+  "what_it_found": "no template binding sites in main.227ef24006ea840a0924.js. The compiled output does not use a template-context marker this tool recognises: ctx, _ctx, component and vm were each tried, and only the word 'component' produced any reads at all, none of them on a record path",
+  "what_that_means": "the bundle is not AOT output of the shape the tool recovers, or its templates are compiled at runtime from strings in another chunk. Either way the honest answer is 'not recovered', and the tool says exactly that rather than returning a short list that looks complete",
+  "what_it_does_not_mean": "it does not mean the panel reads no fields. It means this bundle, read this way, cannot tell us",
+  "the_question_status": "does the record panel read deviceId or userId? Unanswered, with a named reason. The string-level difference recorded earlier (deviceId twice, no device.id binding) stands as a string fact and nothing more",
+  "next_step": "recover the runtime template source: the app is Angular and its templates are either in a chunk not read yet or compiled in the browser, which means reading the page's own compiled template rather than the shipped bundle",
+  "evidence": "cases/kartaview-binding-map.json holds the tool's full output for the bundle, including the marker list and the literal-only finding"
  }
 }

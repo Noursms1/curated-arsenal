@@ -1,0 +1,16 @@
+{
+ "bytes": 4495809,
+ "markers": [
+  "ctx"
+ ],
+ "bindings": {},
+ "binding_count": 0,
+ "dynamic_reads": [],
+ "unrecovered": "no binding marker was found in this bundle, so nothing is claimed about what it reads; a template compiled without the marker, or a bundle that is not a template, both look like this",
+ "literal_only": {
+  "deviceId": "literal-only",
+  "userId": "literal-only"
+ },
+ "bundle": "/tmp/kv_main.js",
+ "generator": "scripts/binding_map.py"
+}
