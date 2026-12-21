@@ -1300,6 +1300,15 @@ def api_run_tool(tool_id: str):
         call.fields["scope_lookup"] = lookup
         _policy_gate_or_deny(body, program, lookup, _allow_attested(body), tool_class)
 
+    # What the tool produces against what the program accepts. A run whose whole
+    # output is a class the program rejects is traffic that can report nothing,
+    # and a list the filter cannot read is a question for a person, so both are
+    # refused here rather than after the tool has reached the program's hosts.
+    class_decision: Dict[str, Any] = {}
+    if targets or tool_class == program_rules.CLASS_OFFLINE:
+        class_decision = _class_filter_or_deny(
+            program, str(tool.get("id") or tool_id), body)
+
     handle = _hackerone_handle(body)
     # The headers this program's rules require, from the source the caller
     # named. The pipeline path has always sent them; this route sent the
@@ -1339,6 +1348,8 @@ def api_run_tool(tool_id: str):
         tool, result, target=targets[0] if targets else None,
         asset=_scope_asset(call), scan_id=call.scan_id,
     )
+    if class_decision:
+        payload["class_filter"] = class_decision
     if call.fields.get("session"):
         payload["session"] = dict(call.fields["session"])
         if call.fields.get("session_note"):
@@ -1376,6 +1387,7 @@ def api_run_tool(tool_id: str):
                            "reason": None if payload.get("exit_code") is not None
                            else "no_exit_code"}),
         skip_if_empty=True,
+        context=([dict(class_decision, kind="class_filter")] if class_decision else None),
     )
     if aliased_from:
         payload["aliased_from"] = aliased_from
@@ -1518,14 +1530,32 @@ def _suggestion_verdict(
         return {"runnable": True}
     if not targets:
         # api_run_tool only consults the gate when an argument names a target, so
-        # a local file with no network argument never reaches it.
+        # a local file with no network argument never reaches it. The exception
+        # is the offline class: a file taken from a program's application is
+        # work done for that program, and the route applies the class filter to
+        # it - so the panel asks the same question here, or it would offer a row
+        # the run refuses.
+        if tool_class == program_rules.CLASS_OFFLINE and program and tool_id:
+            from engine import class_filter
+
+            decision = _class_filter_for(program, tool_id, {})
+            if decision.get("decision") in (class_filter.FILTERED,
+                                            class_filter.NEEDS_DECISION):
+                return {"runnable": False,
+                        "reason": decision.get("quote") or decision.get("reason"),
+                        "question": ("what does this tool produce, and does this program "
+                                     "accept it?"),
+                        "class_filter": decision}
         return {"runnable": True}
     if call.engagements is None:
         return {"runnable": False, "reason": "Scope storage is unavailable on this deployment."}
 
-    key = (tool_class, tuple(targets))
-    if key in cache:
-        return cache[key]
+    # No cache. The verdict is a function of the tool's declaration, the
+    # program's profile and the filter's version with its mapping; a key of the
+    # tool alone repeated the class-key bug one layer down, and a key of all
+    # three inputs is a cache that never hits inside one request. The panel
+    # computes a few hundred cheap decisions, so the cache was buying nothing
+    # and could only ever hide a change.
     verdict: Dict[str, Any] = {"runnable": True}
     for target in targets:
         try:
@@ -1557,8 +1587,91 @@ def _suggestion_verdict(
                 or "This program's rule about automated tools could not be read, so no "
                    "tool is offered.",
             }
-    cache[key] = verdict
+    if verdict.get("runnable") and tool_id:
+        # The panel asks the third gate too: a tool whose whole output this
+        # program rejects is not offered, because the run would refuse it.
+        from engine import class_filter
+
+        decision = _class_filter_for(program, tool_id, {})
+        if decision.get("decision") in (class_filter.FILTERED, class_filter.NEEDS_DECISION):
+            # The panel does not make the tool disappear: it says what is
+            # outstanding, so the catalogue reads as decisions to be made rather
+            # than as a product with a hole in it. The run route refuses; this
+            # explains, in the same words.
+            verdict = {
+                "runnable": False,
+                "reason": (
+                    "no declared output classes; a decision is required before this can run"
+                    if decision.get("decision") == class_filter.NEEDS_DECISION
+                    and not decision.get("classes")
+                    else (decision.get("quote") or decision.get("reason")
+                          or "This program's out-of-scope list cannot clear this tool.")
+                ),
+                "question": "what does this tool produce, and does this program accept it?",
+                "class_filter": decision,
+            }
     return verdict
+
+
+def _class_filter_for(program: Optional[str], tool_id: str,
+                      body: Dict[str, Any]) -> Dict[str, Any]:
+    """What this tool produces, against what this program will not accept.
+
+    The third gate. The scope says where a run may go, the program's rule says
+    whether it allows this class of tool, and this says whether what the tool
+    produces could be reported against this program at all.
+    """
+    from engine import class_filter
+
+    profile, _record = _program_profile(body or {}, program) if program else (None, None)
+    return class_filter.decide(tool_id, (profile or {}).get("ineligible") or [])
+
+
+def _class_filter_or_deny(program: Optional[str], tool_id: str,
+                          body: Dict[str, Any]) -> Dict[str, Any]:
+    """Refuse a run whose whole output this program rejects, or cannot be read."""
+    from engine import class_filter
+
+    decision = _class_filter_for(program, tool_id, body)
+    # The numbers travel with the sentence that makes them readable. "mapped 2 of
+    # 49" reads as a dead filter unless the record says in place that the other
+    # 47 are lines no library class corresponds to, and that a tool declaring one
+    # of them gets needs_decision rather than a pass.
+    coverage = dict(decision.get("coverage") or {})
+    if coverage:
+        coverage["explanation"] = (
+            "%d of %d row(s) are mapped to a library class and %d are marked unmapped "
+            "because no library class corresponds to the line; %d carry no class id at "
+            "all. An unmapped row matches nothing on purpose, and any row without a "
+            "class id turns a pass into needs_decision rather than clearing the tool."
+            % (coverage.get("mapped", 0), coverage.get("rows", 0),
+               coverage.get("unmapped", 0), coverage.get("unindexed", 0))
+        )
+        decision = dict(decision, coverage=coverage)
+    state = decision.get("decision")
+    if state in (class_filter.FILTERED, class_filter.NEEDS_DECISION):
+        if state == class_filter.FILTERED:
+            message = (
+                "every class %r produces is one this program rejects, so the run was not "
+                "started: %s" % (tool_id, decision.get("quote") or decision.get("reason"))
+            )
+        else:
+            message = (
+                "this program's out-of-scope list cannot be read well enough to clear %r: %s"
+                % (tool_id, decision.get("reason"))
+            )
+        raise ApiDenied(
+            "scope_denied",
+            message,
+            403,
+            {
+                "reason": "class_%s" % state,
+                "tool_id": tool_id,
+                "quote": decision.get("quote"),
+                "coverage": decision.get("coverage"),
+            },
+        )
+    return decision
 
 
 def _policy_gate_or_deny(
@@ -1783,6 +1896,11 @@ def api_tool_suggestions():
                 "runnable": verdict["runnable"],
                 "ticked": verdict["runnable"],
                 "refused_reason": verdict.get("reason"),
+                # A row the class filter cannot clear stays in the list with the
+                # question it is waiting on, so the catalogue reads as decisions
+                # to be made rather than as a tool that is silently missing.
+                "question": verdict.get("question"),
+                "class_filter": verdict.get("class_filter"),
             }
         )
     return call.respond(

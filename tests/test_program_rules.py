@@ -120,7 +120,8 @@ def test_a_scan_is_refused_with_the_program_sentence(client, auth, monkeypatch):
     assert payload["result"] is None
 
 
-def test_a_scan_runs_when_the_program_permits_it(profile, client, auth, monkeypatch):
+def test_a_scan_runs_when_the_program_permits_it(profile, client, auth, monkeypatch, declare_the_catalogue):
+    declare_the_catalogue()
     """A permitting policy and no profile: the keyword rules decide, as before."""
     from app import runner
 
@@ -207,7 +208,8 @@ def test_the_scope_lookup_carries_the_policy_text(monkeypatch):
 
 
 # ------------------------------------------------- the panel shows the verdict
-def test_the_panel_verdict_and_the_run_gate_agree(profile, client, auth, monkeypatch):
+def test_the_panel_verdict_and_the_run_gate_agree(profile, client, auth, monkeypatch, declare_the_catalogue):
+    declare_the_catalogue()
     """One decision, shown before the run and enforced during it.
 
     On a handle with no profile, so this is the keyword reading in both places.
@@ -426,9 +428,8 @@ def _a_profile_that_last_allowed():
     return profile
 
 
-def test_a_last_known_permission_is_refused_until_the_caller_attests(
-    client, auth, monkeypatch, tmp_path
-):
+def test_a_last_known_permission_is_refused_until_the_caller_attests(client, auth, monkeypatch, tmp_path, declare_the_catalogue):
+    declare_the_catalogue()
     """The policy changed under a profile that permitted scanning.
 
     Refusing is the safe direction, so the run needs the caller to accept the last
@@ -438,6 +439,11 @@ def test_a_last_known_permission_is_refused_until_the_caller_attests(
     from engine import program_profiles
 
     profile = _a_profile_that_last_allowed()
+    # This test is about the last-known-permission path, not about what the
+    # program excludes: the class list is emptied here so the refusal it asserts
+    # is the one it means. The list itself is tested by the class filter's own
+    # files, including its data test against the real profiles.
+    profile["ineligible"] = []
     monkeypatch.setattr(program_profiles, "get_profile", lambda *a, **k: profile)
     _patch(monkeypatch, _scope(FRIENDLY_POLICY, handle="cloudflare"))
     monkeypatch.setattr(runner, "run_tool", _ok_run)

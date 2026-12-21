@@ -157,7 +157,8 @@ def test_two_tools_output_becomes_one_finding_list():
 
 
 # ------------------------------------------------------- routes carry findings
-def test_a_tool_run_returns_findings_not_only_stdout(profile, client, auth, monkeypatch):
+def test_a_tool_run_returns_findings_not_only_stdout(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     import json
 
     from app import runner
@@ -356,7 +357,8 @@ def test_every_finding_carries_the_copyable_report_block():
     assert "### Impact" in merged["report_block"]
 
 
-def test_a_route_finding_carries_its_report_block(profile, client, auth, monkeypatch):
+def test_a_route_finding_carries_its_report_block(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     import json
 
     from app import runner

@@ -132,7 +132,8 @@ def test_with_no_program_nothing_is_runnable(client, auth):
         assert "No program is selected" in item["refused_reason"]
 
 
-def test_an_in_scope_target_is_offered_and_ticked(client, auth):
+def test_an_in_scope_target_is_offered_and_ticked(client, auth, declare_the_catalogue):
+    declare_the_catalogue()
     # The fixture program's posture is a recorded reading, not a live policy, so
     # the caller consents to standing on it: that is what attested means here.
     result = suggestions(client, auth, target=SCOPE_HOST, program="test-program",
@@ -152,9 +153,8 @@ def test_a_target_out_of_scope_is_refused_with_the_gate_reason(client, auth):
         assert "does not match any in-scope asset" in item["refused_reason"]
 
 
-def test_a_policy_that_forbids_automation_refuses_every_row_and_quotes_it(
-    client, auth, monkeypatch
-):
+def test_a_policy_that_forbids_automation_refuses_every_row_and_quotes_it(client, auth, monkeypatch, declare_the_catalogue):
+    declare_the_catalogue()
     import app as app_module
 
     scope = FakeScope(
@@ -192,8 +192,8 @@ def test_an_unreadable_policy_is_refused_rather_than_assumed_allowed(client, aut
 
 
 def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(profile, 
-    client, auth, engagements_dir
-):
+    client, auth, engagements_dir, declare_the_catalogue):
+    declare_the_catalogue()
     """Three previews, then one real run, with a limit of one per minute.
 
     If the preview took a token the run would come back 429, which is exactly the
@@ -230,7 +230,8 @@ def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(profile,
     assert run.get_json()["authorization"]["verification"] == "verified"
 
 
-def test_a_row_the_panel_offers_is_a_row_the_gate_accepts(profile, client, auth):
+def test_a_row_the_panel_offers_is_a_row_the_gate_accepts(profile, client, auth, declare_the_catalogue):
+    declare_the_catalogue()
     """The invariant the panel rests on: runnable means the run is not refused."""
     result = suggestions(client, auth, target=SCOPE_HOST, program="test-program",
                          allow_attested=True)

@@ -350,7 +350,8 @@ def test_the_gate_refuses_it_on_a_program_that_forbids_automated_tools(client, a
 
 
 def test_the_same_tool_is_not_refused_on_a_program_that_permits_it(profile, client, auth,
-                                                                  monkeypatch):
+                                                                  monkeypatch, declare_the_catalogue):
+    declare_the_catalogue()
     """A gate that refuses everything would pass the test above and be useless."""
     from app import runner as app_runner
     from engine import hackerone_api

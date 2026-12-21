@@ -45,6 +45,52 @@ def engagement_record(program=PROGRAM, rate=50):
 
 
 @pytest.fixture
+def declare_tools(monkeypatch):
+    """Declare output classes for the tools a test runs.
+
+    The catalogue declares one tool. A test that runs another one declares it
+    here, in its own declarations document, so the refusal it is testing is the
+    one it means to test and not the undeclared-tool question. Nothing is
+    declared globally: a test that does not ask for this still meets the
+    catalogue as it ships.
+    """
+    from engine import class_filter
+
+    def _declare(*tool_ids, classes=("missing_security_header",)):
+        document = json.loads(json.dumps(class_filter.load_declarations()))
+        for tool_id in tool_ids:
+            document["tools"][tool_id] = {"action": "read",
+                                          "output_classes": list(classes)}
+        monkeypatch.setattr(class_filter, "load_declarations", lambda: document)
+        return document
+
+    return _declare
+
+
+@pytest.fixture
+def declare_the_catalogue(monkeypatch):
+    """Declare every tool in the catalogue, for a test about something else.
+
+    The panel and the gate have to agree about what is offered; a test of that
+    agreement should not also be a test of which tools have been answered for,
+    so it declares the whole catalogue and says so here.
+    """
+    from engine import class_filter
+
+    def _declare(classes=("missing_security_header",)):
+        catalogue = json.load(open(os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "data", "tools.json"), encoding="utf-8"))
+        tools = catalogue["tools"] if isinstance(catalogue, dict) else catalogue
+        document = json.loads(json.dumps(class_filter.load_declarations()))
+        for tool in tools:
+            document["tools"][tool["id"]] = {"action": "read",
+                                             "output_classes": list(classes)}
+        monkeypatch.setattr(class_filter, "load_declarations", lambda: document)
+        return document
+
+    return _declare
+
+@pytest.fixture
 def profile(monkeypatch):
     """A program whose requirements were read, and which requires no header.
 

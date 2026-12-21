@@ -132,8 +132,8 @@ def test_a_program_that_forbids_scanners_offers_the_passive_tools(two_programs):
     assert by_class[program_rules.CLASS_PASSIVE]["status"] == "allowed"
 
 
-def test_a_program_that_permits_scanning_offers_the_scanners_and_no_substitution(
-        two_programs):
+def test_a_program_that_permits_scanning_offers_the_scanners_and_no_substitution(two_programs, declare_the_catalogue):
+    declare_the_catalogue()
     candidates, result = two_programs("acme-permits")
 
     offered = [tool_id for tool_id, item in candidates.items() if item["runnable"]]
@@ -149,7 +149,8 @@ def test_a_program_that_permits_scanning_offers_the_scanners_and_no_substitution
     assert result["policy_by_class"][program_rules.CLASS_AUTOMATED]["status"] == "allowed"
 
 
-def test_the_two_programs_do_not_get_the_same_list(two_programs):
+def test_the_two_programs_do_not_get_the_same_list(two_programs, declare_the_catalogue):
+    declare_the_catalogue()
     """The whole point: if the verdict ignores the class, these two are identical."""
     forbids, _ = two_programs("acme-forbids")
     permits, _ = two_programs("acme-permits")

@@ -152,7 +152,8 @@ def test_unregistered_program_still_needs_a_declared_entry_when_attested(client,
     assert payload["error"]["detail"]["reason"] == "scope_entry_required"
 
 
-def test_attested_scan_is_accepted_and_says_so(profile, client, auth, monkeypatch):
+def test_attested_scan_is_accepted_and_says_so(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     monkeypatch.setattr(
@@ -211,7 +212,8 @@ def test_declaration_that_contradicts_a_stored_scope_is_refused(client, auth):
     assert payload["error"]["detail"]["reason"] == "declaration_mismatch"
 
 
-def test_authorized_target_records_the_program(profile, client, auth, monkeypatch):
+def test_authorized_target_records_the_program(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     def fake_run(script_path, args=None, **kwargs):
@@ -415,7 +417,8 @@ def test_tools_listing_carries_no_source_or_paths(client):
 
 
 # ---------------------------------------------------------------- hackerone header
-def test_handle_is_echoed_and_written_to_the_run_record(profile, client, auth, monkeypatch, capsys):
+def test_handle_is_echoed_and_written_to_the_run_record(profile, client, auth, monkeypatch, capsys, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     seen = {}
@@ -441,7 +444,8 @@ def test_handle_is_echoed_and_written_to_the_run_record(profile, client, auth, m
     assert '"hackerone_handle": "nour"' in capsys.readouterr().err
 
 
-def test_handle_falls_back_to_the_environment(profile, client, auth, monkeypatch):
+def test_handle_falls_back_to_the_environment(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     monkeypatch.setenv("ARSENAL_HACKERONE_HANDLE", "from-config")
@@ -461,7 +465,8 @@ def test_handle_falls_back_to_the_environment(profile, client, auth, monkeypatch
     assert seen["handle"] == "from-config"
 
 
-def test_no_handle_sends_nothing(profile, client, auth, monkeypatch):
+def test_no_handle_sends_nothing(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     seen = {}
@@ -529,7 +534,8 @@ def _ok_run(*args, **kwargs):
     return {"status": "ok", "exit_code": 0, "stdout": "{}", "stderr": "", "duration_ms": 1}
 
 
-def test_hackerone_verified_scan(profile, client, auth, monkeypatch):
+def test_hackerone_verified_scan(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     _patch_lookup(monkeypatch, _fake_scope())
@@ -625,7 +631,8 @@ def test_no_credentials_and_no_file_refuses_without_opt_in(client, auth):
     assert payload["error"]["detail"]["reason"] == "hackerone_credentials_required"
 
 
-def test_allow_attested_opt_in_still_works(profile, client, auth, monkeypatch):
+def test_allow_attested_opt_in_still_works(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     from app import runner
 
     monkeypatch.setattr(runner, "run_tool", _ok_run)
@@ -690,7 +697,8 @@ def test_panel_saves_only_after_the_check_passes():
 
 
 # ------------------------------------------------- a single tool's headers
-def test_a_single_tool_call_sends_the_headers_its_program_requires(client, monkeypatch):
+def test_a_single_tool_call_sends_the_headers_its_program_requires(client, monkeypatch, declare_tools):
+    declare_tools('http_security_header_scanner')
     """The program's required headers reached pipeline runs only.
 
     A single-tool call sent the HackerOne handle and nothing else, so the same
@@ -732,7 +740,8 @@ def test_a_single_tool_call_sends_the_headers_its_program_requires(client, monke
     }
 
 
-def test_a_program_with_no_required_headers_sends_none(profile, client, monkeypatch):
+def test_a_program_with_no_required_headers_sends_none(profile, client, monkeypatch, declare_tools):
+    declare_tools('http_security_header_scanner')
     from engine import program_profiles, runner
 
     # A profile with no required_headers block used to mean "nothing to send". It
@@ -765,9 +774,8 @@ def test_a_program_with_no_required_headers_sends_none(profile, client, monkeypa
     assert captured["program_headers"] == {}
 
 
-def test_a_placeholder_header_is_rendered_from_the_handle_and_recorded(
-    client, monkeypatch
-):
+def test_a_placeholder_header_is_rendered_from_the_handle_and_recorded(client, monkeypatch, declare_tools):
+    declare_tools('http_security_header_scanner')
     """A program writes its requirement as "HackerOne-<username>".
 
     The handle arrives with the request, so the value is rendered for this run

@@ -143,7 +143,8 @@ def test_the_summary_line_says_nothing_was_scanned_when_nothing_was():
 
 
 # ------------------------------------------------------- the surfaces agree
-def test_a_tool_run_leads_with_the_cause(profile, client, auth, monkeypatch):
+def test_a_tool_run_leads_with_the_cause(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools('crtsh')
     import json
 
     from app import runner
@@ -176,7 +177,8 @@ def test_a_tool_run_leads_with_the_cause(profile, client, auth, monkeypatch):
     assert "exited with an error" not in json.dumps(payload).lower()
 
 
-def test_a_timeout_says_how_long(profile, client, auth, monkeypatch):
+def test_a_timeout_says_how_long(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools("crtsh")
     from app import runner
     from conftest import PROGRAM, SCOPE_HOST
 
@@ -278,7 +280,8 @@ def test_an_empty_block_is_labelled_with_zero_lines():
     assert failures.output_label("") == "Error output (0 lines)"
 
 
-def test_a_tool_envelope_labels_its_error_block(profile, client, auth, monkeypatch):
+def test_a_tool_envelope_labels_its_error_block(profile, client, auth, monkeypatch, declare_tools):
+    declare_tools("crtsh")
     from app import runner
     from conftest import PROGRAM, SCOPE_HOST
 
