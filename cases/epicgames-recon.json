@@ -1,0 +1,38 @@
+{
+ "program": "epicgames",
+ "why_this_program": "third by the survey's score, and the broadest eligible surface of the programs not yet worked: 37 eligible assets in the first page of the scope call, of which 29 are URLs, several of them wildcards",
+ "scope_call": {
+  "endpoint": "/v1/hackers/programs/epicgames/structured_scopes?page[size]=100",
+  "read_at": "2026-12-21T15:31 EET",
+  "assets_in_page": 100,
+  "eligible_in_page": 37,
+  "types_in_page": {
+   "DOWNLOADABLE_EXECUTABLES": 7,
+   "OTHER_APK": 1,
+   "URL": 85,
+   "OTHER": 7
+  },
+  "tail": "the response carries a next link, so the eligible set is larger than this page. Recorded as a gap with the link, not as a total"
+ },
+ "first_host": {
+  "host": "metahuman.unrealengine.com",
+  "why": "the program's own scope instruction names it as an API base and lists its endpoints, so the paths are the program's, not a wordlist",
+  "documented_endpoints": "GET /health-check, GET /metrics, GET /api/v1/getClientSession, GET /api/v1/getQueuePosition, GET /api/v1/get-eula, and POST /api/v1/accept-eula which was not sent",
+  "requests": 16,
+  "rate": "16 requests in about five seconds against one host; no other host was touched in this run",
+  "control": "a path that cannot exist answers 302, so the host redirects unknown paths rather than 404ing them. Every row is read against that",
+  "results": [
+   "GET /health-check 200, text/html - a page, not data",
+   "GET /metrics 403 - refused",
+   "GET /api/v1/getClientSession 401, application/json",
+   "GET /api/v1/getQueuePosition 401, application/json",
+   "GET /api/v1/get-eula 401, application/json"
+  ],
+  "reading": "the API base is gated: three documented reads answer 401 with a JSON body and the metrics endpoint refuses. Nothing here is a finding, and the shell at /health-check is not a surface"
+ },
+ "next": [
+  "close the scope tail: page 2 of the structured scopes call",
+  "map twinmotion.unrealengine.com, the other host whose endpoints the program documents",
+  "then a wildcard host: read its bundles and map what the client itself calls, which is what the mapper was built for"
+ ]
+}

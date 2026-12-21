@@ -9,6 +9,9 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The next program starts from the program's own endpoint list
+`PENDING` - `cases/epicgames-recon.json`, `cases/epicgames-metahuman-surface.json`. epicgames is the third program by the survey's score and the broadest eligible surface not yet worked. Its scope call returns a page of assets with a next link, so the eligible set is recorded as a gap with the link rather than as a total. The first host mapped is the one whose own scope instruction lists its endpoints, which makes the paths the program's rather than a wordlist: the health check answers with a page, the metrics endpoint refuses, and three documented API reads answer 401 with a JSON body. A control path answers 302 on that host, so the host redirects unknown paths and every row is read against that rather than against a 404 assumption.
+
 ### The kartaview lead is closed on cost, and the record says which kind of closing it is
 `c1ba780` - `cases/kartaview-public-vs-api.json`. The lead is dropped, and the entry separates that from a finding of absence: nothing was shown to be withheld by the product and returned by the API, because the comparison could not be completed, and the two numeric identifiers on a public sequence object remain unexplained rather than explained away. What is recorded is the reason - settling it would need a third tool built for one low-probability question, after two that were worth having on their own merits - and the evidence that would reopen it. The case file also keeps what the work produced: an auth boundary that exists on one API version and not the other, and a public record view whose own data call is to an endpoint that now answers 404.
 

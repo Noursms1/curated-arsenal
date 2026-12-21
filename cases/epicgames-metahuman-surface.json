@@ -1,0 +1,553 @@
+{
+ "host": "https://metahuman.unrealengine.com",
+ "control": {
+  "url": "https://metahuman.unrealengine.com/__surface_map_control_1a946d6d767e",
+  "status": 302
+ },
+ "control_status": 302,
+ "sibling": {
+  "url": "https://metahuman.unrealengine.com/health-check",
+  "status": 200
+ },
+ "rows": [
+  {
+   "url": "https://metahuman.unrealengine.com/health-check",
+   "path": "/health-check",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 200,
+     "bytes": 2,
+     "content_type": "text/html; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 200,
+     "bytes": 0,
+     "content_type": "text/html; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 200,
+     "bytes": 8,
+     "content_type": "text/html; charset=utf-8",
+     "location": null,
+     "allow": "GET,HEAD"
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 200,
+   "advertised_methods": [
+    "GET",
+    "HEAD"
+   ],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": true,
+   "readable_as": "the path's own answer"
+  },
+  {
+   "url": "https://metahuman.unrealengine.com/metrics",
+   "path": "/metrics",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 403,
+     "bytes": 118,
+     "content_type": "text/html",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 403,
+     "bytes": 0,
+     "content_type": "text/html",
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 403,
+     "bytes": 118,
+     "content_type": "text/html",
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 403,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": false,
+   "records": 0,
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": true,
+   "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+  },
+  {
+   "url": "https://metahuman.unrealengine.com/api/v1/getClientSession",
+   "path": "/api/v1/getClientSession",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 401,
+     "bytes": 39,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 401,
+     "bytes": 0,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 401,
+     "bytes": 39,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 401,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 401
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "number"
+     },
+     "message": {
+      "kind": "string"
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+  },
+  {
+   "url": "https://metahuman.unrealengine.com/api/v1/getQueuePosition",
+   "path": "/api/v1/getQueuePosition",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 401,
+     "bytes": 39,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 401,
+     "bytes": 0,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 401,
+     "bytes": 39,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 401,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 401
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "number"
+     },
+     "message": {
+      "kind": "string"
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+  },
+  {
+   "url": "https://metahuman.unrealengine.com/api/v1/get-eula",
+   "path": "/api/v1/get-eula",
+   "params": {},
+   "methods": {
+    "GET": {
+     "status": 401,
+     "bytes": 39,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "HEAD": {
+     "status": 401,
+     "bytes": 0,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    },
+    "OPTIONS": {
+     "status": 401,
+     "bytes": 39,
+     "content_type": "application/json; charset=utf-8",
+     "location": null,
+     "allow": null
+    }
+   },
+   "budget": 3,
+   "notes": [],
+   "rate_limited": false,
+   "get_status": 401,
+   "advertised_methods": [],
+   "advertised_not_exercised": [],
+   "body_is_json": true,
+   "shape": {
+    "kind": "error-body",
+    "status": 401
+   },
+   "records": 0,
+   "error_body_shape": {
+    "kind": "object",
+    "fields": {
+     "status": {
+      "kind": "number"
+     },
+     "message": {
+      "kind": "string"
+     }
+    }
+   },
+   "identifier_fields": [],
+   "personal_attribute_fields": [],
+   "body_signals": [],
+   "looks_like_shell": false,
+   "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+  }
+ ],
+ "budget": 16,
+ "stopped": null,
+ "ranked": [
+  {
+   "score": 20,
+   "path": "/health-check",
+   "row": {
+    "url": "https://metahuman.unrealengine.com/health-check",
+    "path": "/health-check",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 200,
+      "bytes": 2,
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 200,
+      "bytes": 0,
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 200,
+      "bytes": 8,
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "allow": "GET,HEAD"
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 200,
+    "advertised_methods": [
+     "GET",
+     "HEAD"
+    ],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": true,
+    "readable_as": "the path's own answer"
+   },
+   "why": [
+    "answers unauthenticated (200)"
+   ]
+  },
+  {
+   "score": 0,
+   "path": "/api/v1/get-eula",
+   "row": {
+    "url": "https://metahuman.unrealengine.com/api/v1/get-eula",
+    "path": "/api/v1/get-eula",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 401,
+      "bytes": 39,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 401,
+      "bytes": 0,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 401,
+      "bytes": 39,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 401,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 401
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "number"
+      },
+      "message": {
+       "kind": "string"
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/api/v1/getClientSession",
+   "row": {
+    "url": "https://metahuman.unrealengine.com/api/v1/getClientSession",
+    "path": "/api/v1/getClientSession",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 401,
+      "bytes": 39,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 401,
+      "bytes": 0,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 401,
+      "bytes": 39,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 401,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 401
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "number"
+      },
+      "message": {
+       "kind": "string"
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/api/v1/getQueuePosition",
+   "row": {
+    "url": "https://metahuman.unrealengine.com/api/v1/getQueuePosition",
+    "path": "/api/v1/getQueuePosition",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 401,
+      "bytes": 39,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 401,
+      "bytes": 0,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 401,
+      "bytes": 39,
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 401,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": true,
+    "shape": {
+     "kind": "error-body",
+     "status": 401
+    },
+    "records": 0,
+    "error_body_shape": {
+     "kind": "object",
+     "fields": {
+      "status": {
+       "kind": "number"
+      },
+      "message": {
+       "kind": "string"
+      }
+     }
+    },
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": false,
+    "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+   },
+   "why": []
+  },
+  {
+   "score": 0,
+   "path": "/metrics",
+   "row": {
+    "url": "https://metahuman.unrealengine.com/metrics",
+    "path": "/metrics",
+    "params": {},
+    "methods": {
+     "GET": {
+      "status": 403,
+      "bytes": 118,
+      "content_type": "text/html",
+      "location": null,
+      "allow": null
+     },
+     "HEAD": {
+      "status": 403,
+      "bytes": 0,
+      "content_type": "text/html",
+      "location": null,
+      "allow": null
+     },
+     "OPTIONS": {
+      "status": 403,
+      "bytes": 118,
+      "content_type": "text/html",
+      "location": null,
+      "allow": null
+     }
+    },
+    "budget": 3,
+    "notes": [],
+    "rate_limited": false,
+    "get_status": 403,
+    "advertised_methods": [],
+    "advertised_not_exercised": [],
+    "body_is_json": false,
+    "records": 0,
+    "identifier_fields": [],
+    "personal_attribute_fields": [],
+    "body_signals": [],
+    "looks_like_shell": true,
+    "readable_as": "refused while a sibling real path answers differently, so the refusal is this path's"
+   },
+   "why": []
+  }
+ ],
+ "generator": "scripts/surface_map.py",
+ "method": "read-only: GET, HEAD and OPTIONS per path, values never copied out of a body, a control path on the same host, a sibling real path, and the host stopped on the first rate-limit signal"
+}
