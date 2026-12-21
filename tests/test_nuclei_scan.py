@@ -513,7 +513,6 @@ def test_a_match_arrives_with_its_exchange_and_the_container_pairs_it(marker_ser
 
 
 @needs_nuclei
-@needs_nuclei
 def test_the_header_a_program_requires_reaches_nuclei_itself(marker_server):
     """nuclei is a Go binary, so the runner's http.client patch never reaches it.
 
@@ -566,6 +565,7 @@ def test_the_hackerone_handle_becomes_its_own_header():
     assert both == {"X-Bug-Bounty": "HackerOne-nour", "HackerOne": "nour"}
 
 
+@needs_nuclei
 def test_a_template_that_does_not_match_is_a_run_that_happened(marker_server):
     """No findings is a result here, because the run says it sent requests and saw no error."""
     template = _sandbox_template("absent.yaml", ABSENT_TEMPLATE)
