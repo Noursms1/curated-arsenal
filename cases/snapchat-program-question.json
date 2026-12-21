@@ -45,9 +45,41 @@
   }
  },
  "reply": {
-  "received_at": null,
-  "text": null,
-  "outcome": null
+  "received_at": "2026-12-21T14:27:13 EET",
+  "from_address": "support@hackerone.com",
+  "from_name": "H1 Support",
+  "ticket_id": "699834",
+  "subject": "Re: Scope clarification - *.sc-corp.net (asset type OTHER) - [#699834]",
+  "message_id": "1a29891ff7b4c355",
+  "addressed_to": "nsmso",
+  "text": "Hi nsmso, ​   Thanks for checking before doing any more work. ​    Wildcard: *.sc-corp.net is listed in the scope as a wildcard, marked eligible, so the entry names subdomains of sc-corp.net.  HTTP requests: The policy doesn't set separate rules for these hosts. Testing is allowed within the program's general rules. Use only accounts you own, avoid automated tools that generate significant traffic or could impair the service, and don't do social engineering.  Exclusions: The entry has no notes, and the policy doesn't list any environments or hosts under it as off-limits. We can't say whether some hosts are excluded, so please don't test anything you're unsure about. If you come across personal data or Snap data, stop and notify Snap, and don't keep it.   We can't forward questions to the program team or get a ruling for you. Please stick to what the policy clearly allows. ​   Best, HackerOne Support            \n\n                           \n\n                            On\n\n                            Mon, 21 Dec at 12:25 AM\n\n                            ,  Nour Omar <nsmsos30@gmail.com>  wrote:\n\n                           \n\n                           \n\n                             Hello, \n\n   \n\n I'd like to confirm the scope of one asset before doing any further work, so that I don't test anything outside the rules. \n\n   \n\n Your structured scope lists `*.sc-corp.net` with asset type OTHER, marked eligible for submission. Could you confirm: \n\n   \n\n 1. Does the wildcard cover subdomains of sc-corp.net? \n\n 2. Are HTTP requests to those hosts permitted as part of testing under this program? \n\n 3. Are there any exclusions or additional restrictions that apply to them - for example environments that should not be tested? \n\n   \n\n For clarity: I have not performed any authenticated testing against these hosts and have not submitted anything. I am asking before doing further work and will wait for your answer before touching them. \n\n   \n\n Thank you.\n",
+  "verbatim": true,
+  "how_it_arrived": "the mailbox, not the portal: the portal thread still showed only the filed message when it was read at 14:16, and this answer arrived at 14:27. The case file quotes the message body as stored for that message id",
+  "outcome": "answered, in part: the wildcard does name subdomains, and testing those hosts is allowed within the program's general rules. The team says it cannot rule on exclusions and cannot forward the question to the program team, and asks that nothing be tested where the answer is unclear",
+  "what_it_settles": [
+   "*.sc-corp.net is a wildcard and the entry names subdomains of sc-corp.net",
+   "the policy sets no separate rules for those hosts; testing is allowed under the program's general rules",
+   "the scope entry carries no notes and the policy lists no environment under it as off-limits"
+  ],
+  "what_it_does_not_settle": [
+   "whether any particular host under the wildcard is excluded: the team says it cannot say, and asks for nothing to be tested where it is unsure",
+   "any ruling from the program team: the team says it cannot forward the question or get one"
+  ],
+  "restrictions_it_names": [
+   "use only accounts you own",
+   "avoid automated tools that generate significant traffic or could impair the service",
+   "no social engineering",
+   "if personal data or Snap data is encountered, stop, notify Snap, and do not keep it"
+  ],
+  "effect_on_the_stop": "the stop is not mine to lift. The written answer removes one of the two things the stop was waiting for - whether the wildcard covers subdomains and whether HTTP requests are permitted - and leaves the other in place: no host-specific exclusion is confirmed either way, and the team explicitly declines to rule. The owner decides whether the program's general rules are enough to resume on a named host"
+ },
+ "status_update_email": {
+  "subject": "Status Update: Ticket 699834 - Scope clarification - *.sc-corp.net (asset type OTHER)",
+  "from_address": "support@hackerone.com",
+  "message_id": "1a29891f041cc316",
+  "body_held": "recorded from the notification that delivered it; the message body was not yet synced to the mailbox index when this was written, so it is paraphrased rather than quoted",
+  "paraphrase": "the ticket has been marked resolved; if it was a feature request it is soft-closed and tracked internally, and if it is not fully resolved a reply to the email reopens it automatically, with a full close after 72 hours",
+  "reading": "a queue-state notice, not a statement about scope. It does not add to or subtract from the answer above"
  },
  "portal_check": {
   "recorded": "hand-written evidence: read in the cloud browser and transcribed here; no generator reads the portal, so this block is a record of what the page showed at the time below",
@@ -126,8 +158,9 @@
   "checked_at": "2026-12-21T09:15 EET"
  },
  "blockers": [
-  "filed: both questions are with the program team; the *.sc-corp.net stop holds until they answer",
-  "snappublisher lead parked on test-account access, which is ticket 699835"
+  "699834 answered at 14:27: the wildcard covers subdomains and HTTP testing is allowed under the program's general rules, with no host-specific exclusion confirmed and no program ruling available",
+  "699835 has no reply: the test-account question is still open, so the snappublisher lead stays parked",
+  "the *.sc-corp.net stop now waits on the owner, not on the program"
  ],
  "approved_text": {
   "approved_at": "2026-12-21T09:15 EET",
