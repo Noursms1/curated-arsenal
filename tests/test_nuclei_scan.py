@@ -397,7 +397,12 @@ def test_the_panel_refuses_it_where_the_gate_would(client, auth, monkeypatch):
 # Through the runner, for real
 # --------------------------------------------------------------------------
 class _Marker(BaseHTTPRequestHandler):
+    # Every request this page saw, in order, with its headers: the only way to
+    # tell a flag that was built from a header that was sent.
+    seen = []
+
     def do_GET(self):  # noqa: N802 - the base class spells it this way
+        _Marker.seen.append(dict(self.headers))
         body = ("<html><body>%s\n</body></html>\n" % MARKER).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
@@ -457,12 +462,13 @@ def _closed_port():
         return probe.getsockname()[1]
 
 
-def _run(argv, binary=None, timeout=90):
+def _run(argv, binary=None, timeout=90, program_headers=None):
     """Start the tool the way the app does, with the binary's directory on PATH."""
     extra = {}
     if binary:
         extra["PATH"] = os.path.dirname(binary) + ":/usr/local/bin:/usr/bin:/bin"
-    return runner.run_tool(SCRIPT, argv, timeout=timeout, extra_env=extra)
+    return runner.run_tool(SCRIPT, argv, timeout=timeout, extra_env=extra,
+                           program_headers=program_headers)
 
 
 def _sandbox_template(name, body):
@@ -507,6 +513,59 @@ def test_a_match_arrives_with_its_exchange_and_the_container_pairs_it(marker_ser
 
 
 @needs_nuclei
+@needs_nuclei
+def test_the_header_a_program_requires_reaches_nuclei_itself(marker_server):
+    """nuclei is a Go binary, so the runner's http.client patch never reaches it.
+
+    The requirement travels in the environment the runner already gives the tool
+    and becomes -H here. This tool's own probe is Python and would carry the
+    header either way, so the assertion is on the request nuclei made: the one
+    whose User-Agent is not the probe's.
+    """
+    template = _sandbox_template("marker.yaml", TEMPLATE)
+    _Marker.seen.clear()
+    result = _run([marker_server, "--templates", template, "--timeout", "60"],
+                  binary=nuclei_binary(),
+                  program_headers={"X-Bug-Bounty": "HackerOne-nour"})
+    assert result["exit_code"] == 0, result["stderr"][:400]
+    probe_ua = _module()._PROBE_UA
+    from_nuclei = [seen for seen in _Marker.seen if seen.get("User-Agent") != probe_ua]
+    assert from_nuclei, "nuclei made no request of its own: %r" % (_Marker.seen,)
+    carrying = [seen for seen in from_nuclei if seen.get("X-Bug-Bounty")]
+    assert carrying, ("nuclei's own request carried no program header: %r"
+                      % (from_nuclei,))
+    assert carrying[0]["X-Bug-Bounty"] == "HackerOne-nour"
+    payload = json.loads(result["stdout"])
+    assert payload["results"]["headers_sent"] == {"X-Bug-Bounty": "HackerOne-nour"}
+
+
+def test_the_command_carries_each_required_header_and_refuses_a_broken_one():
+    module = _module()
+    command = module._build_cmd("nuclei", "/tmp/t.txt", headers={
+        "X-Bug-Bounty": "HackerOne-nour", "User-Agent": "Arsenal/nour"})
+    pairs = [command[i + 1] for i, token in enumerate(command) if token == "-H"]
+    assert "X-Bug-Bounty: HackerOne-nour" in pairs
+    assert "User-Agent: Arsenal/nour" in pairs
+    # A value with a newline in it would end the header and start another.
+    args, refused = module._header_args({"X-Bad": "a\r\nX-Injected: 1"})
+    assert args == [] and refused == ["X-Bad"]
+    # Nothing required, nothing added: a run with no program sends no header.
+    assert module._header_args({}) == ([], [])
+    assert "-H" not in module._build_cmd("nuclei", "/tmp/t.txt")
+
+
+def test_the_hackerone_handle_becomes_its_own_header():
+    module = _module()
+    assert module._required_headers({"ARSENAL_HACKERONE_HANDLE": "nour"}) == {"HackerOne": "nour"}
+    # The block a program requires is read as JSON, and a block already naming
+    # the HackerOne header is not given a second value.
+    both = module._required_headers({
+        "ARSENAL_PROGRAM_HEADERS": '{"X-Bug-Bounty": "HackerOne-nour", "HackerOne": "nour"}',
+        "ARSENAL_HACKERONE_HANDLE": "nour",
+    })
+    assert both == {"X-Bug-Bounty": "HackerOne-nour", "HackerOne": "nour"}
+
+
 def test_a_template_that_does_not_match_is_a_run_that_happened(marker_server):
     """No findings is a result here, because the run says it sent requests and saw no error."""
     template = _sandbox_template("absent.yaml", ABSENT_TEMPLATE)

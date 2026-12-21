@@ -68,6 +68,18 @@ MAX_RATE_LIMIT = 150
 DEFAULT_TIMEOUT_PER_REQUEST = 10
 MAX_TIMEOUT_PER_REQUEST = 30
 MAX_TARGETS = 25
+
+# The headers a program requires. The runner installs them for the tool's own
+# requests by patching http.client (engine.program_headers), and that patch is
+# what covers every Python tool in the catalogue. nuclei is a Go binary with its
+# own client, so the patch never reaches it: the same environment carries the
+# requirement, and it becomes -H here. Without this the tool most likely to make
+# the most requests is the one that would arrive unidentified.
+HEADERS_ENV = "ARSENAL_PROGRAM_HEADERS"
+HANDLE_ENV = "ARSENAL_HACKERONE_HANDLE"
+HACKERONE_HEADER = "HackerOne"
+MAX_HEADERS = 16
+_HEADER_UNSAFE = re.compile(r"[\r\n\x00]")
 MAX_FINDINGS = 200
 MAX_TARGET_LENGTH = 2048
 MAX_EXCERPT = 400
@@ -312,9 +324,60 @@ def _loaded(stderr, pattern):
 # --------------------------------------------------------------------------
 # The command
 # --------------------------------------------------------------------------
+def _required_headers(environ=None):
+    """The headers this run has to send, from the environment the runner gave it.
+
+    Two sources, and they are separate things a program can ask for: the block a
+    program requires (ARSENAL_PROGRAM_HEADERS, the same JSON the bootstrap in the
+    sandbox reads) and the HackerOne handle (ARSENAL_HACKERONE_HANDLE), which is
+    the "HackerOne: <handle>" header. A handle the block already carries is not
+    duplicated.
+    """
+    environ = os.environ if environ is None else environ
+    headers = {}
+    raw = (environ.get(HEADERS_ENV) or "").strip()
+    if raw:
+        try:
+            loaded = json.loads(raw)
+        except ValueError:
+            loaded = None
+        if isinstance(loaded, dict):
+            for name, value in loaded.items():
+                text = str(name or "").strip()
+                if text:
+                    headers[text] = str(value if value is not None else "")
+    handle = (environ.get(HANDLE_ENV) or "").strip()
+    if handle:
+        headers.setdefault(HACKERONE_HEADER, handle)
+    return headers
+
+
+def _header_args(headers):
+    """nuclei's -H arguments, and the names refused rather than sent.
+
+    A value with a newline in it would end the header and start another, so it is
+    refused here rather than passed and hoped about. The count is capped because
+    argv is the runner's, and 32 tokens is what it allows.
+    """
+    args = []
+    refused = []
+    for name, value in (headers or {}).items():
+        text = str(name or "").strip()
+        if (not text or ":" in text or _HEADER_UNSAFE.search(text)
+                or _HEADER_UNSAFE.search(str(value or ""))):
+            refused.append(text or "<empty>")
+            continue
+        if len(args) // 2 >= MAX_HEADERS:
+            refused.append(text)
+            continue
+        args += ["-H", "%s: %s" % (text, value)]
+    return args, refused
+
+
 def _build_cmd(binary, targets_file, severity=None, tags=None,
                rate_limit=DEFAULT_RATE_LIMIT,
-               timeout_per_request=DEFAULT_TIMEOUT_PER_REQUEST, templates=None):
+               timeout_per_request=DEFAULT_TIMEOUT_PER_REQUEST, templates=None,
+               headers=None):
     """nuclei's argv, built here and nowhere else.
 
     Every value that reaches it is an int this module bounded, a path this module
@@ -340,6 +403,8 @@ def _build_cmd(binary, targets_file, severity=None, tags=None,
         command += ["-tags", ",".join([tags] if isinstance(tags, str) else tags)]
     if templates:
         command += ["-t", templates]
+    header_args, _refused = _header_args(headers)
+    command += header_args
     return command
 
 
@@ -441,6 +506,17 @@ def run_nuclei(targets, severity=None, tags=None, rate_limit=DEFAULT_RATE_LIMIT,
         )
         return result
     result["templates"] = templates
+    headers = _required_headers()
+    _args, refused_headers = _header_args(headers)
+    # What identified this run's traffic, by name and by value: a report has to
+    # be able to show the header it says the traffic carried.
+    result["headers_sent"] = {name: value for name, value in sorted(headers.items())
+                              if name not in refused_headers}
+    if refused_headers:
+        result["headers_refused"] = sorted(refused_headers)
+        result["errors"].append(
+            "these required headers could not be sent: %s" % ", ".join(sorted(refused_headers))
+        )
     temp_path = None
     process = None
     try:
@@ -449,7 +525,7 @@ def run_nuclei(targets, severity=None, tags=None, rate_limit=DEFAULT_RATE_LIMIT,
             handle.write("\n".join(normalized))
         process = subprocess.Popen(
             _build_cmd(nuclei_path(), temp_path, severity, tags, rate_limit,
-                       timeout_per_request, templates),
+                       timeout_per_request, templates, headers=headers),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             encoding="utf-8", errors="ignore",
             # A session of its own, so the whole tree can be stopped at once.
@@ -587,6 +663,11 @@ def _results_block(result, probes):
         # target, which it counted, and what nuclei reported sending, which it
         # reported. Neither is the other, and a zero here is not silence.
         "requests_sent": _contract.requests_sent(),
+        # The headers this run's traffic carried, by name and value. A report
+        # that says the traffic was identified has to be able to show what
+        # identified it.
+        "headers_sent": dict(result.get("headers_sent") or {}),
+        "headers_refused": list(result.get("headers_refused") or []),
         "nuclei_requests": stats.get("requests"),
         "nuclei_errors": stats.get("errors"),
         "nuclei_stats_note": (

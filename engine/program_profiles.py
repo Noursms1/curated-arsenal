@@ -689,7 +689,49 @@ def stated_rate_per_second(profile: Optional[Dict[str, Any]]) -> Optional[int]:
     return None
 
 
-def required_headers(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+# A program publishes its requirement as it words it: "X-Bug-Bounty:
+# HackerOne-<username>". The handle is the researcher's own and arrives with the
+# request, so the profile keeps the placeholder and the run fills it. One
+# renderer, whichever platform the profile came from: a placeholder is a
+# placeholder.
+USERNAME_PLACEHOLDER_RE = re.compile(r"<\s*username\s*>", re.I)
+
+# A handle is user input and a header value is a place user input can inject, so
+# it is validated here rather than trusted because a caller validated it
+# somewhere else. Letters, digits and the separators a platform actually allows.
+HANDLE_SAFE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,63}$")
+
+
+def render_required_value(value: Any, handle: Optional[str] = None,
+                          name: Optional[str] = None) -> Tuple[str, Optional[str]]:
+    """Fill the placeholders a profile may write into a header's value.
+
+    Returns the value and a problem, or (value, None). A value that still carries
+    a placeholder is a problem rather than a header to send: the program asked to
+    be able to identify the traffic, and sending the literal placeholder instead
+    is worse than not sending it at all.
+    """
+    text = str(value if value is not None else "")
+    if not USERNAME_PLACEHOLDER_RE.search(text):
+        return text, None
+    wanted = str(handle or "").strip()
+    if not wanted:
+        which = ("the header %r with the value %r" % (name, text)) if name else (
+            "the header value %r" % text)
+        return text, (
+            "the program requires %s, which names your username, and this run "
+            "carries none" % which
+        )
+    if not HANDLE_SAFE_RE.match(wanted):
+        return text, (
+            "the handle %r cannot go into the header %r: it carries a character a "
+            "header value does not allow" % (wanted, name or text)
+        )
+    return USERNAME_PLACEHOLDER_RE.sub(wanted, text), None
+
+
+def required_headers(profile: Optional[Dict[str, Any]],
+                     handle: Optional[str] = None) -> Dict[str, Any]:
     """The headers a program requires on every request, and the ones it cannot have.
 
     A program can require a user agent and a request header (Intigriti publishes
@@ -706,10 +748,17 @@ def required_headers(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     block = profile.get("required_headers")
     if not isinstance(block, dict):
         return {"headers": {}, "problems": []}
-    headers = {
-        str(name): str(value)
-        for name, value in (block.get("headers") or {}).items()
-        if str(name or "").strip()
-    }
+    headers: Dict[str, str] = {}
     problems = [str(item) for item in block.get("problems") or [] if str(item or "").strip()]
+    for name, value in (block.get("headers") or {}).items():
+        text = str(name or "").strip()
+        if not text:
+            continue
+        rendered, problem = render_required_value(value, handle, name=text)
+        if problem:
+            # Not in headers: a placeholder sent literally is a header the
+            # program did not ask for, and it would look identified.
+            problems.append(problem)
+            continue
+        headers[text] = rendered
     return {"headers": headers, "problems": problems}

@@ -148,6 +148,51 @@ def test_the_bootstrap_carries_the_headers_and_nothing_secret(tmp_path, monkeypa
     assert all("server-secret" not in value for value in child.values())
 
 
+def test_a_script_outside_the_runner_can_install_a_programs_headers(monkeypatch):
+    """The bootstrap only reaches a child the runner started.
+
+    A script run by hand gets nothing, and that is how traffic went out with no
+    program header at all. The requirement has to be reachable by one call.
+    """
+    from engine import program_profiles
+
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: {
+        "program": program,
+        "required_headers": {"headers": {"X-Bug-Bounty": "HackerOne-<username>"},
+                             "problems": []},
+    })
+    captured = {}
+    monkeypatch.setattr(program_headers, "install",
+                        lambda headers: captured.update(headers) or True)
+    assert program_headers.install_for_program("grab", handle="nour-h1") is True
+    assert captured == {"X-Bug-Bounty": "HackerOne-nour-h1"}
+
+
+def test_a_script_stops_rather_than_send_a_placeholder(monkeypatch):
+    from engine import program_profiles
+
+    monkeypatch.setattr(program_profiles, "get_profile", lambda program: {
+        "program": program,
+        "required_headers": {"headers": {"X-Bug-Bounty": "HackerOne-<username>"},
+                             "problems": []},
+    })
+    monkeypatch.setattr(program_headers, "install", lambda headers: True)
+    with pytest.raises(ValueError) as failure:
+        program_headers.install_for_program("grab")
+    assert "X-Bug-Bounty" in str(failure.value)
+
+
+def test_the_record_keeps_an_identifying_value_and_digests_a_credential():
+    recorded = program_headers.record_safe({
+        "X-Bug-Bounty": "HackerOne-nour",
+        "Cookie": "session=abc123",
+        "X-Api-Key": "k-123",
+    })
+    assert recorded["X-Bug-Bounty"] == "HackerOne-nour"
+    assert recorded["Cookie"].startswith("sha256:") and "abc123" not in recorded["Cookie"]
+    assert recorded["X-Api-Key"].startswith("sha256:") and "k-123" not in recorded["X-Api-Key"]
+
+
 def test_install_is_idempotent():
     import http.client
 
