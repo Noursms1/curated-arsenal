@@ -9,6 +9,12 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Reconciliation is called, once, before the app serves anything
+`607d911`, `de2183e` - `app.py`, `tests/test_counters_and_states.py`. The reconciliation that closes runs orphaned by a process that is gone was written and nothing called it, which is the same shape as a field that is always zero. It now runs once, before the first request is served, from a guarded startup hook - this Flask version has no first-request hook, and reconciling at import time would run against whichever store happened to be configured then rather than the one the app is about to use. It cannot fail the startup: a fresh deployment has no runs, and an unreadable store leaves the app serving with a warning rather than refusing to start. It is idempotent because a run already closed is not running any more, so two processes starting together write the same terminal state.
+
+The test goes through the app rather than through the function: a run is written in the running state, the app serves its first request, and the run is terminal afterwards, with `run_died_before_verdict` and a reason of `process_gone`, while a run that had already finished is untouched. A second test proves the pass runs once even when the store raises.
+
+
 ### A count names what it counted, and a run that died is not a verdict
 `691607d`, `9aa7ddd` - `engine/counts.py`, `engine/history.py`, `tests/test_counters_and_states.py`, `tests/test_history.py`. Every count the record carries now names its population, its window and whether it is complete or a sample drawn from a stated number, and the counts that already existed - findings, tools run, checks run, checks not run - carry those three things too. A count that cannot name its population is not emitted as a total: it is emitted with the population named unknown, so a zero cannot be read as a clean target when it may mean nothing ran. Adding counts of different populations returns a total whose population is unknown and whose note says they were not added, because a sum describing neither population is worse than no sum.
 
