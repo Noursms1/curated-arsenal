@@ -197,18 +197,18 @@
   "rule": "wherever these appear - here, in the surface map, in the closing entry - they appear apart and labelled"
  },
  "classification_progress": {
-  "classified": 142,
+  "classified": 192,
   "of_resolving": 517,
-  "requests_sent": 107,
+  "requests_sent": 157,
   "counts": {
    "login page": 1,
-   "no answer": 80,
-   "other": 21,
-   "public application": 12,
-   "redirect": 1,
-   "refuses": 27
+   "no answer": 104,
+   "other": 23,
+   "public application": 24,
+   "redirect": 6,
+   "refuses": 34
   },
-  "remaining": 375,
+  "remaining": 325,
   "note": "'no answer' carries its transport reason per row (TLS alert, handshake timeout, read timeout). It is not 'nothing there'"
  }
 }

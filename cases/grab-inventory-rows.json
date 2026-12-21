@@ -1,18 +1,18 @@
 {
  "generator": "scripts/inventory_scan.py",
  "hosts_in_list": 517,
- "classified": 142,
- "requests_sent": 107,
+ "classified": 192,
+ "requests_sent": 157,
  "per_minute": 12.0,
  "implied_window_minutes": 43.1,
  "stopped": false,
  "counts": {
   "login page": 1,
-  "no answer": 80,
-  "other": 21,
-  "public application": 12,
-  "redirect": 1,
-  "refuses": 27
+  "no answer": 104,
+  "other": 23,
+  "public application": 24,
+  "redirect": 6,
+  "refuses": 34
  },
  "rows": [
   {
@@ -2084,6 +2084,691 @@
    "title": null,
    "classification": "public application",
    "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.kos.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.marikina.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.mex.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "echo.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.pnh.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.prima.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.rep.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.southpark.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "echo.stm.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "echo.stm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": 200,
+   "server": "Caddy",
+   "location": null,
+   "title": null,
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "echo.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "echo1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "echo2.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "enterprise.grab.com",
+   "addresses": [
+    "18.208.125.13",
+    "3.215.172.219",
+    "3.92.120.28",
+    "34.237.219.119",
+    "52.54.96.194"
+   ],
+   "status": 302,
+   "server": null,
+   "location": "https://business.grab.com",
+   "title": null,
+   "classification": "redirect",
+   "why": "the root redirects to https://business.grab.com"
+  },
+  {
+   "host": "fairview.ph.qms.grab.com",
+   "addresses": [
+    "47.129.2.21"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "fairview.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "fast-eddagw.grabpay.com",
+   "addresses": [
+    "13.213.226.151",
+    "52.220.164.222"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "filebrowser.uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "finance.grab.com",
+   "addresses": [
+    "2600:9000:212d:4000:e:31cc:2e40:93a1",
+    "2600:9000:212d:5e00:e:31cc:2e40:93a1",
+    "2600:9000:212d:600:e:31cc:2e40:93a1",
+    "2600:9000:212d:b600:e:31cc:2e40:93a1",
+    "2600:9000:212d:c200:e:31cc:2e40:93a1",
+    "2600:9000:212d:d200:e:31cc:2e40:93a1",
+    "2600:9000:212d:e600:e:31cc:2e40:93a1",
+    "2600:9000:212d:fc00:e:31cc:2e40:93a1",
+    "99.86.101.123",
+    "99.86.101.45",
+    "99.86.101.62",
+    "99.86.101.78"
+   ],
+   "status": 200,
+   "server": "envoy",
+   "location": null,
+   "title": "",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "financesftp.grab.com",
+   "addresses": [
+    "52.77.88.188"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "fishermall.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "flagsweep-web.grab.com",
+   "addresses": [
+    "3.163.189.18",
+    "3.163.189.35",
+    "3.163.189.42",
+    "3.163.189.97"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "flashviz.grab.com",
+   "addresses": [
+    "99.86.101.14",
+    "99.86.101.17",
+    "99.86.101.51",
+    "99.86.101.54"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "food-merchant.grab.com",
+   "addresses": [
+    "52.84.158.28",
+    "52.84.158.40",
+    "52.84.158.44",
+    "52.84.158.83"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "food-partner-api-img.grab.com",
+   "addresses": [
+    "52.84.158.106",
+    "52.84.158.47",
+    "52.84.158.59",
+    "52.84.158.60"
+   ],
+   "status": 403,
+   "server": "AmazonS3",
+   "location": null,
+   "title": null,
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "food.grab.com",
+   "addresses": [
+    "143.204.160.11",
+    "143.204.160.25",
+    "143.204.160.64",
+    "143.204.160.67"
+   ],
+   "status": 200,
+   "server": "envoy",
+   "location": null,
+   "title": "Food Delivery Menu | GrabFood",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "forbusiness.grab.com",
+   "addresses": [
+    "66.33.60.35",
+    "76.76.21.123"
+   ],
+   "status": 307,
+   "server": "Vercel",
+   "location": "/sg/",
+   "title": null,
+   "classification": "redirect",
+   "why": "the root redirects to /sg/"
+  },
+  {
+   "host": "forms.grab.com",
+   "addresses": [
+    "52.84.158.123",
+    "52.84.158.15",
+    "52.84.158.23",
+    "52.84.158.59"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "Grab Forms",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "gamma-ge-dashboard.grab.com",
+   "addresses": [
+    "52.85.129.12",
+    "52.85.129.43",
+    "52.85.129.49",
+    "52.85.129.74"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "gamma.grab.co",
+   "addresses": [
+    "122.248.233.254",
+    "52.76.74.111"
+   ],
+   "status": 301,
+   "server": "nginx",
+   "location": "https://gamma.grab.com/",
+   "title": "301 Moved Permanently",
+   "classification": "redirect",
+   "why": "the root redirects to https://gamma.grab.com/"
+  },
+  {
+   "host": "gdcappt.qms.grab.com",
+   "addresses": [
+    "47.128.251.227"
+   ],
+   "status": 302,
+   "server": "Caddy",
+   "location": "/appointment",
+   "title": null,
+   "classification": "redirect",
+   "why": "the root redirects to /appointment"
+  },
+  {
+   "host": "geo-tools-ui.grab.com",
+   "addresses": [
+    "99.86.101.112",
+    "99.86.101.115",
+    "99.86.101.16",
+    "99.86.101.33"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "gfb-control-panel-web.grab.com",
+   "addresses": [
+    "3.163.175.117",
+    "3.163.175.38",
+    "3.163.175.64",
+    "3.163.175.85"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "gfb-webapp-modules.grab.com",
+   "addresses": [
+    "52.84.158.129",
+    "52.84.158.16",
+    "52.84.158.68",
+    "52.84.158.93"
+   ],
+   "status": 200,
+   "server": "AmazonS3",
+   "location": null,
+   "title": "GFB Web Application Modules",
+   "classification": "public application",
+   "why": "the root answered 200 with a page"
+  },
+  {
+   "host": "gfgears.grab.com",
+   "addresses": [
+    "3.211.232.202"
+   ],
+   "status": 404,
+   "server": "nginx",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "gifts-media.grab.com",
+   "addresses": [
+    "143.204.160.105",
+    "143.204.160.85",
+    "143.204.160.9",
+    "143.204.160.94"
+   ],
+   "status": 404,
+   "server": "AmazonS3",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "gifts-web.grab.com",
+   "addresses": [
+    "99.86.101.13",
+    "99.86.101.32",
+    "99.86.101.5",
+    "99.86.101.89"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "gifts.grab.com",
+   "addresses": [
+    "99.86.101.13",
+    "99.86.101.32",
+    "99.86.101.5",
+    "99.86.101.89"
+   ],
+   "status": 302,
+   "server": "CloudFront",
+   "location": "/sg/",
+   "title": null,
+   "classification": "redirect",
+   "why": "the root redirects to /sg/"
+  },
+  {
+   "host": "gitlab-stg.internal-tools.myteksi.net",
+   "addresses": [
+    "10.60.17.50",
+    "10.60.19.89",
+    "10.60.21.105"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "gitlab.myteksi.net",
+   "addresses": [
+    "10.60.1.10",
+    "10.60.3.58",
+    "10.60.5.121"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>",
+   "error": "URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "glances.bbm.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "glances.drive1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "glances.echo1.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "glances.echo2.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "glances.gmc.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "glances.kh.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: RemoteDisconnected: Remote end closed connection without response",
+   "error": "RemoteDisconnected: Remote end closed connection without response"
+  },
+  {
+   "host": "glances.kmt.qms.grab.com",
+   "addresses": [
+    "47.128.149.253"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>",
+   "error": "URLError: <urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1009)>"
+  },
+  {
+   "host": "glances.kos.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "glances.metabase.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
+  },
+  {
+   "host": "glances.proxy-uat.qms.grab.com",
+   "addresses": [
+    "13.212.13.79"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error _ssl.c:992: The handshake operation timed out>",
+   "error": "URLError: <urlopen error _ssl.c:992: The handshake operation timed out>"
   }
  ]
 }
