@@ -391,6 +391,29 @@ The class is the one this log already names: a detector matching a token's name 
 what the value is. Recorded as rejected, with the sample; the detector's precision on Ruby is the
 thing to fix before it is used there again.
 
+### The detector's precision, fixed rather than tuned away
+
+The entries were a product defect, so the fix went into the engine rather than the report:
+`engine/secret_precision.py` decides whether a flagged line is a credential or a word that means one.
+A provider shape (`AKIA`, `ghp_`, `sk_live_`, a PEM header, a JWT) is accepted on the prefix alone. An
+assignment is accepted only when the right-hand side is a literal of sixteen characters or more, at
+three bits per character of entropy, and is not a comment, a regex, a parameter, a symbol, a constant
+path, an index, an interpolation, a call, a method name, a sentence in another language or a
+snake_case identifier. Each refusal carries its own reason, so a reviewer can disagree with the reason
+instead of with a number.
+
+Measured against the entries Blackbox reported and against every line in the flagged files that
+contains a word meaning a credential, the rules accept nothing; both measures, their refusal
+histograms and the generator that produces them are in `cases/discourse-secret-precision.json` and
+`scripts/secret_precision_report.py`. The hand-read false positives are regression tests, and a
+positive control keeps the funnel from closing: real provider shapes inside lines shaped like the
+corpus must still be accepted, so a zero cannot come from refusing everything.
+
+**The recall side is unmeasured.** discourse holds no live credential, so there is nothing for the
+rules to find, and the accepted shapes in the test file are synthetic: they prove the parser, not the
+domain. The claim this supports is that the detector no longer reports words as secrets on this
+corpus and still recognises the provider shapes it is given, not that it finds secrets.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that
