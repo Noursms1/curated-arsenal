@@ -34,7 +34,7 @@ DEFAULT_VERSION = "1.0.0"
 # Functional groups. Every registered tool belongs to exactly one.
 GROUP_MAP = {
     "web_surface": [
-        "surface_map", "passive_enum",
+        "surface_map", "passive_enum", "scope_read",
     ],
     "code_analysis": [
         "binding_map",

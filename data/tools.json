@@ -6212,6 +6212,45 @@
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
       "confidence_score": 80,
+      "created_at": "2026-12-21T20:01:00.000000",
+      "deprecated": false,
+      "description": "Reads a program's saved scope pages and saved policy text and writes one JSON artefact: what the scope call returned, which asset identifiers are malformed, and the sentences that govern traffic - the identification header, the phrase a test account's username must carry, the exclusion of automated scanner output, and whether a rate is stated. Limits, declared: zero network requests, so it cannot fetch a scope page or a policy and a missing file is an error rather than an empty result; it extracts sentences by pattern and does not interpret intent, so an unmatched rule reads as not found and never as absent; a rate reported as not stated means the terms it lists found no rate figure in the text it was given, which is not evidence the program has no rate rule elsewhere. It exists because a hunt went out with the wrong header: the policy asked for it, and nothing had read the policy.",
+      "file_path": "data/scripts/scope_read.py",
+      "function_group": "web_surface",
+      "id": "scope_read",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 6,
+        "Ease of Use": 8,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "name": "Scope Read",
+      "replaced_by": null,
+      "review_path": "data/reviews/scope_read.md",
+      "tags": [
+        "Recon",
+        "Python",
+        "hunt",
+        "offline"
+      ],
+      "usage": "python scope_read.py --scopes page1.json [page2.json ...] --policy policy.txt --out artefact.json",
+      "verification": {
+        "status": "untested",
+        "evidence": "the catalogue harness supplies only generic sample files and this tool needs a saved scope page and a saved policy, so its real verification is tests/test_scope_read.py; the start check still runs it and proves it imports and refuses cleanly without arguments",
+        "method": "tests/test_scope_read.py on saved fixtures; the catalogue harness has no saved scope page to give it, so it is recorded untested there",
+        "checked": "2026-12-21"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Recon",
+      "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,
       "description": "Maps what each path on a host does when nobody is signed in. It records the methods the host advertises, what GET, HEAD and OPTIONS return, whether the body is data or a shell, and the shape of the body without a single value - field names, nesting, record counts, and which fields look like identifiers or personal attributes - then ranks the rows by what would matter. Limits, declared: read-only, GET/HEAD/OPTIONS only and a state-changing method is never sent whatever the path advertises; values never leave the response; a control path and a sibling real path are requested so a row can be read; the first rate-limit signal stops the whole host. It needs network access.",

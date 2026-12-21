@@ -686,7 +686,11 @@
    "stdin": ""
   },
   "rest_api_fuzzer_endpoint_discovery_metho": {
-   "argv": ["{target}", "-w", "-"],
+   "argv": [
+    "{target}",
+    "-w",
+    "-"
+   ],
    "reason": "the job against the inert local target instead of the internal self-test",
    "stdin": "admin\nlogin\napi\n"
   },
@@ -1067,6 +1071,13 @@
    "stdin": "",
    "status": "untested",
    "reason": "it needs a container runtime and a pre-built image, and the verifier's host has neither. The tool refuses with no_container_runtime rather than reading the file on the host, so the catalogue records untested instead of recording that refusal as the tool's behaviour. It is built and exercised for real in tests/test_security_lab_container.py, in the CI job 'security_lab image'"
+  },
+  "scope_read": {
+   "argv": [],
+   "stdin": "",
+   "expect": "error",
+   "status": "untested",
+   "reason": "the catalogue harness supplies only generic sample files and this tool needs a saved scope page and a saved policy, so its real verification is tests/test_scope_read.py; the start check still runs it and proves it imports and refuses cleanly without arguments"
   }
  }
 }

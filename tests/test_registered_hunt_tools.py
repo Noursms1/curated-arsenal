@@ -17,6 +17,7 @@ LIMITS = {
     "passive_enum": ["passive sources only", "one root request per resolving host", "no flag exists that adds a path",
                      "estate-wide rate"],
     "binding_map": ["zero network requests", "not recovered", "string literal"],
+    "scope_read": ["zero network requests", "not found", "not evidence the program has no rate rule elsewhere"],
 }
 
 
@@ -86,3 +87,14 @@ def test_the_gate_refuses_each_hunt_tool_and_not_merely_sees_it(client, auth, mo
         detail = response.get_json()["error"]
         assert detail["detail"]["reason"] == "program_rule_forbidden", tool_id
         assert "DO NOT use automated tools or scanners" in detail["message"], tool_id
+
+def test_the_offline_reader_is_classified_offline_and_not_refused_by_the_gate():
+    """A tool that makes no request has nothing to refuse.
+
+    The three network tools above must be refused by the gate. This one reads saved
+    files, so refusing it would be a gate firing on a tool that cannot reach a target;
+    what matters is that its class comes from the config file rather than from its name.
+    """
+    from engine import program_rules
+
+    assert program_rules.tool_class("scope_read") == program_rules.CLASS_OFFLINE

@@ -9,9 +9,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | | canonical tools |
 | --- | --- |
 | reached by an angle | 7 |
-| no angle exists for the capability | 41 |
+| no angle exists for the capability | 42 |
 | needs an input the loop does not have | 34 |
-| total | 82 |
+| total | 83 |
 
 ## Every canonical tool
 
@@ -77,6 +77,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `dns_axfr_tester` | Recon | dns_recon | green | domain | no angle names it |
 | `dns_records_enumerator_a_aaaa_mx_txt_ns` | Recon | - | Recon | domain | no angle names it |
 | `passive_enum` | Recon | - | Recon | url | no angle names it |
+| `scope_read` | Recon | - | Recon | url | no angle names it |
 | `sourcemap_recover` | Recon | - | Recon | url | no angle names it |
 | `string_table_decode` | Recon | - | Recon | url | no angle names it |
 | `subdomain_archive_fetcher` | Recon | - | Recon | domain | no angle names it |
@@ -104,7 +105,7 @@ prose-counts baseline: 22
 
 ## The gaps, by cause
 
-**No angle exists for the capability (41 tools).** The rotation asks 7 questions -
+**No angle exists for the capability (42 tools).** The rotation asks 7 questions -
 `stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 
