@@ -129,3 +129,34 @@ test recomputes both hashes and fails when the profile moves without the proof b
 The proof is not the library matrix. `header-stays-in-scope` stays `pending` until that matrix
 exists, and the nuclei face proves something narrower than the entry claims: a compiled scanner
 is outside the Python guard, so all that face shows is that the header we hand it arrives.
+
+## A push is not done until its conclusion is read
+
+Four pushes went out on 2026-12-21 without a conclusion being read for any of them. CI had
+been red since `10c1b87` and nobody saw it: 51 tests across 15 files, all the same error, a
+run refused with `program_header_unreadable` because the program had no profile. The last
+green head was `67512df`. Three commits landed on a red tree before the red was read, and
+the next piece of work - the guard, the ineligible filter, the local proof - was all built
+on top of it and inherited it.
+
+The rule was already written: read the conclusion of the run for your own commit after
+every push, and if it went red, report the failing test and why rather than pushing again
+on top. What went wrong was not the rule but the reading: a run for an earlier commit had
+been cancelled by the next push, and the cancellation was mistaken for "nothing to see",
+so the next push went out and the next, and each one cancelled the run that would have
+told us.
+
+So: a cancelled run is not a green run, and it is not a neutral one either - it is a
+conclusion nobody has. The check is the run for the head that is actually on `main`, and
+its conclusion is either green, red with a named test, or still running. "Queued" and
+"cancelled" are states to report, never states to move past.
+
+## The onboarding rule bit a program we run, which is the point of it
+
+The refusal that turned the tree red was correct and it has a live consequence: Cloudflare's
+profile carries no `required_headers` block, so a Cloudflare run would be refused today with
+`program_header_unreadable` until someone records the decision. That is the rule working -
+no profile, no traffic - rather than a fixture artifact, and it names the next piece of work
+on profiles: go through the ten programs and record the header decision for each, with
+`explicitly_none` written where that is the answer, so a program that requires no header
+reads as a decision instead of a gap.
