@@ -9,9 +9,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | | canonical tools |
 | --- | --- |
 | reached by an angle | 7 |
-| no angle exists for the capability | 42 |
+| no angle exists for the capability | 43 |
 | needs an input the loop does not have | 34 |
-| total | 83 |
+| total | 84 |
 
 ## Every canonical tool
 
@@ -50,6 +50,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `weak_crypto_detector_md5_sha1_des_usage` | Crypto | - | Crypto | path | no angle, and the loop cannot hand it a path |
 | `cors_misconfig_probe` | General | - | General | url | no angle names it |
 | `url_extractor` | General | - | General | url | no angle names it |
+| `apk_surface` | Malware | - | Malware | url | no angle names it |
 | `elf_surface` | Malware | - | Malware | url | no angle names it |
 | `file_signature_verifier` | Malware | malware | green | file | no angle, and the loop cannot hand it a file |
 | `macho_surface` | Malware | - | Malware | url | no angle names it |
@@ -105,7 +106,7 @@ prose-counts baseline: 22
 
 ## The gaps, by cause
 
-**No angle exists for the capability (42 tools).** The rotation asks 7 questions -
+**No angle exists for the capability (43 tools).** The rotation asks 7 questions -
 `stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 

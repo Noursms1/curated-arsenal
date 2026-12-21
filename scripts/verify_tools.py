@@ -538,6 +538,7 @@ SAMPLE_FILES = {
     "app.min.js.map": re_fixtures.source_map()[1],
     "re.elf": re_fixtures.build_elf(),
     "re.macho": re_fixtures.build_macho(),
+    "re.apk": re_fixtures.build_apk()[0],
     "token.jwt": (
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
         "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
@@ -715,6 +716,7 @@ def placeholders(target, sandbox, samples):
         "{re_map_bundle}": samples["re-app.min.js"],
         "{re_elf}": samples["re.elf"],
         "{re_macho}": samples["re.macho"],
+        "{re_apk}": samples["re.apk"],
         "{jwt_token}": SAMPLE_FILES["token.jwt"],
         "{sandbox}": sandbox,
     }

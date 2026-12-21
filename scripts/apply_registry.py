@@ -42,6 +42,12 @@ GROUP_MAP = {
     "bundle_analysis": [
         "bundle_extract", "sourcemap_recover", "string_table_decode",
     ],
+    "apk_analysis": [
+        # The container itself: the manifest audit and the native ELF reader sit
+        # in binary_analysis, and this is the zip, the DEX tables and the hashes
+        # that decide which of their inputs a hunt is looking at.
+        "apk_surface",
+    ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution
         # environment that runs the six allow-listed readers in a container.

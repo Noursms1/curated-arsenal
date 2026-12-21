@@ -17,6 +17,7 @@ before it runs rather than finding out in production.
 
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
+| apk_analysis | 1 | 1 | 1 | 1 |
 | binary_analysis | 2 | 2 | 2 | 2 |
 | bundle_analysis | 3 | 3 | 3 | 3 |
 | chain | 8 | 7 | 7 | 8 |
@@ -119,6 +120,7 @@ before it runs rather than finding out in production.
 | `bundle_extract` | bundle_analysis | `tests/re_fixtures.py::bundle` - four reachable endpoints, one behind a function nothing references, one URL in a comment | the reachable set is exactly the four, the dead literal is unreachable and not an endpoint, and it moves to reachable when the fixture is edited to call it | read | Recovers the endpoints a compiled JavaScript bundle reaches, with the reference chain from module entry to each call site and the byte offset of every literal. Two-sided control: a tool that pattern-matched strings would report the dead literal as an endpoint, and the edit-the-fixture control is the check that fails when the reference walk is removed. Zero network requests | **green** |
 | `sourcemap_recover` | bundle_analysis | `tests/re_fixtures.py::source_map` and `::corrupted_source_map` | round-trip byte-identical, two sources recovered, each written file hashes to the map's own content; the stale map is refused as `map_inconsistent` | read | Recovers a bundle's original sources from the source map it ships, after proving the map against itself. Three checks that fail independently: the VLQ round-trip, every mapping inside the source it names, and a hash per written file. A map that decodes to something plausible and is stale is the case it exists for | **green** |
 | `string_table_decode` | bundle_analysis | `tests/re_fixtures.py::obfuscated_bundle` and `::obfuscated_bundle(unreadable_rotation=True)` | the whole table exact, index 0 a URL at rotation 1 and control bytes at rotation 0, unreachable and unreferenced separated, the unstated rotation refused | read | Recovers an obfuscated bundle's string table, the decoder and the rotation, then resolves each constant call site. The differential - same file, two rotations, different answers - is what proves the rotation is applied rather than echoed. Zero network requests | **green** |
+| `apk_surface` | apk_analysis | `tests/re_fixtures.py::build_apk`, with the credentials planted, without them, and with one DEX header byte flipped | the eight planted credentials found in the DEX that carries each, none of them found in the clean build, and the checksum and signature mismatch reported on the corrupted DEX alone | read | Reads an APK's surface without installing or running it: the container's hashes, each DEX with its own checksum and signature, the classes and strings each carries, the manifest through `android_manifest_audit`, and the native libraries by ABI. Every credential's attribution is re-derived from the member bytes by a path that never touches the DEX parser. Zero network requests, nothing installed or executed | **green** |
 | `elf_surface` | binary_analysis | `tests/re_fixtures.py::build_elf`, hardened and unhardened | exact exports, imports, JNI entry point and four strings with their section; all five hardening flags absent on the unhardened build of the same layout | read | Reads an Android native binary's surface without running it. The layout was checked against `readelf` during review, and the unhardened build is the control that a parser printing defaults cannot pass. Zero network requests, nothing executed | **green** |
 | `macho_surface` | binary_analysis | `tests/re_fixtures.py::build_macho`, plus a truncated and a fat build | classes, selectors, dylibs, symbols and strings exact; the truncated file and the fat binary refused with their own class | read | Reads an iOS binary's surface without a device. The refusals are the part that matters: a fat binary read from its first slice, or a truncated file partly parsed, are wrong answers that look complete | **green** |
 | `security_lab` | binary_analysis | `tests/test_security_lab_container.py`: a constructed ELF and a constructed PNG, and a probe binary that tries to leave the boundary | the six readers report what only that input would produce, and every containment property is tripped: a write outside the mount, a connection attempt, a `mount()` call, a 400 MB allocation, a fork loop and a run past the wall clock, each with a control run that passes without the boundary | read | Reads one untrusted file with six read-only readers inside a closed container. A flag on a command line is not containment, so nothing here is asserted from the argument list: the property is shown by the probe failing to do the forbidden thing, and the control is the same probe succeeding without the boundary | **green** |
@@ -133,7 +135,7 @@ Computed from the rows below by `tests/test_docs_numbers.py`; a status change in
 
 | status | tools |
 | --- | --- |
-| green | 72 |
-| unmeasured | 6 |
 | cannot_determine | 5 |
-| **total** | **83** |
+| green | 73 |
+| unmeasured | 6 |
+| **total** | **84** |

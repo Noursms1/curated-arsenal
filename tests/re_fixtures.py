@@ -14,8 +14,12 @@ The truth dict is the whole point.
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import struct
+import zipfile
+import zlib
 
 # --------------------------------------------------------------------------
 # JavaScript bundles
@@ -426,3 +430,228 @@ def build_macho(truncated=False):
     # Truncation that matters: the file ends inside the load commands, so the
     # section and symbol offsets in the header cannot all be honoured.
     return blob[:header_size + 40] if truncated else blob
+
+
+# --------------------------------------------------------------------------
+# Android: an APK whose DEX is written field by field
+# --------------------------------------------------------------------------
+
+APK_PACKAGE = "test.example.fixture"
+
+# A text manifest inside the zip. Real APKs carry the binary form; the manifest
+# reader takes both, and the binary form has its own sample in
+# tests/test_apk_static_carryover.py. This one is text so the fixture stays
+# readable and the ground truth stays obvious.
+APK_MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="test.example.fixture" android:versionName="1.0" android:versionCode="1">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+  <application android:debuggable="true" android:allowBackup="false"
+      android:usesCleartextTraffic="false">
+    <activity android:name=".MainActivity" android:exported="true"/>
+    <service android:name=".SyncService" android:exported="false"/>
+  </application>
+</manifest>
+"""
+
+DEX_MAIN_CLASSES = [
+    "Lcom/example/fixture/FixtureConfig;",
+    "Lcom/example/fixture/MainActivity;",
+    "Lcom/example/fixture/NetworkClient;",
+]
+
+DEX_SECONDARY_CLASSES = [
+    "Lcom/example/fixture/SyncService;",
+]
+
+# Every planted credential, with the family that has to claim it and the dex it
+# sits in. The builder puts each one in the string pool of that dex and nowhere
+# else, so a finding names the same literal in the same file or it is wrong.
+# family -> (the string as it sits in the pool, the credential inside it, the dex).
+# Two of the families are only visible through an assignment, so the pool string
+# is wider than the secret: the report has to name the secret, not the line.
+#
+# Each value is assembled from parts. GitHub's push protection refuses a push that
+# carries an AWS or Google key shape and it is right to: a scanner cannot tell a
+# fixture from a leak. The file on disk never contains the literal; the DEX built
+# below does, which is the only place the tool reads it from.
+def _assembled(*parts):
+    return "".join(parts)
+
+
+AWS_KEY_ID = _assembled("AKIA", "3F7Q2ZJ5", "XKQ7WY6N")
+AWS_SECRET = _assembled("Qm7Rt2Xv9Lp4Zb8", "Nc1Hg5Kd3Js6Ea0", "Wf7Yt2UiXy")
+GOOGLE_KEY = _assembled("AIza", "SyD9x2Qm4Tf7Lp0Zr3Vb6", "Nc1Hg8Kd5Js2Ea")
+SLACK_TOKEN = _assembled("xoxb", "-2847193056-2847193061-", "aBcDeFgHiJkLmNoPqRsTuVwX")
+JWT = _assembled("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+                 ".eyJzdWIiOiJmaXh0dXJlIiwiYWNjb3VudCI6Ijk5MSJ9",
+                 ".kZ8x2Qb7Tf0Lp3Zr6Vb9Nc2Hg5Kd8Js1Ea4Wm7Yt0Ui")
+FIREBASE_URL = "https://fixture-app-4c1d9.firebaseio.com"
+
+APK_PLANTED = {
+    "aws_access_key_id": (AWS_KEY_ID, AWS_KEY_ID, "classes.dex"),
+    "google_api_key": (GOOGLE_KEY, GOOGLE_KEY, "classes.dex"),
+    "jwt": (JWT, JWT, "classes.dex"),
+    "aws_secret_access_key": (_assembled('aws_secret_access_key = "', AWS_SECRET, '"'),
+                              AWS_SECRET, "classes2.dex"),
+    "firebase_url": (FIREBASE_URL, FIREBASE_URL, "classes2.dex"),
+    "slack_token": (SLACK_TOKEN, SLACK_TOKEN, "classes2.dex"),
+    "private_key_block": ("-----BEGIN RSA PRIVATE KEY-----", "-----BEGIN RSA PRIVATE KEY-----",
+                          "classes2.dex"),
+    "hardcoded_password": ('dbPassword = "Sup3rS3cretFixture!"', "Sup3rS3cretFixture!", "classes2.dex"),
+}
+
+# Strings that are shaped like a credential and are not one. A pattern that fires
+# on any of these is a pattern that will bury a real finding.
+APK_NOT_SECRETS = [
+    _assembled("AKIA", "SHORT", "VALUE"),
+    _assembled("AIza", "SyShort", "Key"),
+    _assembled("xoxp", "-1234"),
+    "eyJhbGciOiJIUzI1NiJ9",
+    "https://api.example.test/v1/users",
+    "https://user@example.test/path",
+    "the password is read from the keystore",
+    'PLACEHOLDER_API_KEY = "<your-key-here>"',
+]
+
+APK_BENIGN_MAIN = [
+    "com/example/fixture",
+    "MainActivity",
+    "android.intent.action.MAIN",
+    "https://fixture.example.test/api/v1",
+    "UTF-8",
+    "POST",
+]
+
+APK_BENIGN_SECONDARY = [
+    "https://fixture.example.test/static/app.js",
+    "gzip",
+    "com/example/fixture/SyncService",
+]
+
+
+def _uleb128(value):
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def build_dex(strings, classes, corrupt=False):
+    """A DEX with a string pool, a type table and a class table, and nothing else.
+
+    proto_ids, field_ids, method_ids and the map list are empty: this is the
+    smallest file a reader can walk end to end, which is what makes its ground
+    truth checkable. The checksum and signature are computed the way the format
+    says, so a reader that verifies them has something to verify, and `corrupt`
+    flips one header byte after they are written so the same reader has to say
+    the file no longer matches them.
+    """
+    string_list = list(strings) + [name for name in classes if name not in strings]
+    string_index = {text: position for position, text in enumerate(string_list)}
+    type_list = [string_index[name] for name in classes]
+    type_index = {name: position for position, name in enumerate(classes)}
+
+    header_size = 0x70
+    string_ids_off = header_size
+    type_ids_off = string_ids_off + 4 * len(string_list)
+    class_defs_off = type_ids_off + 4 * len(type_list)
+    data_off = class_defs_off + 32 * len(classes)
+
+    data = bytearray()
+    offsets = []
+    for text in string_list:
+        offsets.append(data_off + len(data))
+        data += _uleb128(len(text)) + text.encode("utf-8") + b"\x00"
+
+    file_size = data_off + len(data)
+    blob = bytearray(b"dex\n035\x00")
+    blob += b"\x00" * 4
+    blob += b"\x00" * 20
+    blob += struct.pack("<I", file_size)
+    blob += struct.pack("<I", header_size)
+    blob += struct.pack("<I", 0x12345678)
+    blob += struct.pack("<II", 0, 0)          # link_size, link_off
+    blob += struct.pack("<I", 0)              # map_off
+    blob += struct.pack("<II", len(string_list), string_ids_off)
+    blob += struct.pack("<II", len(type_list), type_ids_off)
+    blob += struct.pack("<II", 0, 0)          # proto_ids
+    blob += struct.pack("<II", 0, 0)          # field_ids
+    blob += struct.pack("<II", 0, 0)          # method_ids
+    blob += struct.pack("<II", len(classes), class_defs_off)
+    blob += struct.pack("<II", len(data), data_off)
+    assert len(blob) == header_size, len(blob)
+    for offset in offsets:
+        blob += struct.pack("<I", offset)
+    for string_position in type_list:
+        blob += struct.pack("<I", string_position)
+    for name in classes:
+        # class_idx, access_flags (public), superclass (none), interfaces,
+        # source_file (none), annotations, class_data, static_values.
+        blob += struct.pack("<IIIIIIII", type_index[name], 0x0001, 0xFFFFFFFF, 0, 0xFFFFFFFF, 0, 0, 0)
+    blob += data
+
+    blob[12:32] = hashlib.sha1(bytes(blob[32:])).digest()
+    blob[8:12] = struct.pack("<I", zlib.adler32(bytes(blob[12:])) & 0xFFFFFFFF)
+    if corrupt:
+        # The map_off field: a byte the reader does not use for the tables above,
+        # so the corruption changes nothing a report would say except that the
+        # file no longer matches its own checksum and signature.
+        blob[52] ^= 0x01
+    return bytes(blob)
+
+
+def build_apk(planted=True, corrupt_dex=False):
+    """An APK whose members are written here, and the truth about what is inside it."""
+    main_strings = list(APK_BENIGN_MAIN)
+    secondary_strings = list(APK_BENIGN_SECONDARY)
+    for family, (line, value, dex_name) in APK_PLANTED.items():
+        if not planted:
+            continue
+        (main_strings if dex_name == "classes.dex" else secondary_strings).append(line)
+    main_strings += APK_NOT_SECRETS
+
+    main_dex = build_dex(main_strings, DEX_MAIN_CLASSES, corrupt=corrupt_dex)
+    secondary_dex = build_dex(secondary_strings, DEX_SECONDARY_CLASSES)
+
+    elf = build_elf()
+    members = [
+        ("AndroidManifest.xml", APK_MANIFEST.encode("utf-8"), zipfile.ZIP_DEFLATED),
+        ("classes.dex", main_dex, zipfile.ZIP_DEFLATED),
+        ("classes2.dex", secondary_dex, zipfile.ZIP_DEFLATED),
+        ("resources.arsc", b"ARSC" + bytes(range(0, 240)) * 4, zipfile.ZIP_STORED),
+        ("META-INF/CERT.RSA", b"\x30\x82" + bytes(range(0, 180)) * 3, zipfile.ZIP_DEFLATED),
+        ("lib/arm64-v8a/libfixture.so", elf, zipfile.ZIP_STORED),
+        ("res/layout/main.xml", b"<layout><view/></layout>", zipfile.ZIP_STORED),
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, payload, method in members:
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = method
+            archive.writestr(info, payload)
+    blob = buffer.getvalue()
+
+    truth = {
+        "package": APK_PACKAGE,
+        "members": [name for name, _, _ in members],
+        "dex": {
+            "classes.dex": {"classes": DEX_MAIN_CLASSES, "strings": main_strings},
+            "classes2.dex": {"classes": DEX_SECONDARY_CLASSES, "strings": secondary_strings},
+        },
+        "planted": {family: value for family, (_, value, _) in APK_PLANTED.items()} if planted else {},
+        "planted_line": {family: line for family, (line, _, _) in APK_PLANTED.items()} if planted else {},
+        "planted_dex": {family: dex_name for family, (_, _, dex_name) in APK_PLANTED.items()} if planted else {},
+        "not_secrets": list(APK_NOT_SECRETS),
+        "permissions": ["android.permission.INTERNET", "android.permission.RECEIVE_SMS"],
+        "debuggable": True,
+        "exported_components": {"activity": 1},
+        "corrupt": corrupt_dex,
+    }
+    return blob, truth

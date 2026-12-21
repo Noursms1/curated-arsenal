@@ -50,6 +50,7 @@ FIXTURES = {
         write("skill-app.min.js", re_fixtures.source_map()[0]))[1],
     "string-table": lambda: write("skill-obf.js", re_fixtures.obfuscated_bundle()),
     "native-elf": lambda: write("skill-lib.so", re_fixtures.build_elf()),
+    "apk-surface": lambda: write("skill-sample.apk", re_fixtures.build_apk()[0]),
     "macho-surface": lambda: write("skill-App", re_fixtures.build_macho()),
 }
 
@@ -61,7 +62,7 @@ def test_the_layer_validates_with_no_problems():
 
 def test_every_skill_names_a_registered_canonical_tool_and_a_test_that_exists():
     loaded = skills.load_skills()
-    assert len(loaded) == 5
+    assert len(loaded) == 6
     tools = {tool["id"]: tool for tool in json.loads(
         (Path(BASE_DIR) / "data" / "tools.json").read_text(encoding="utf-8"))["tools"]}
     for skill in loaded:
@@ -74,7 +75,7 @@ def test_every_skill_names_a_registered_canonical_tool_and_a_test_that_exists():
 
 def test_the_order_is_the_order_the_hunt_needs():
     loaded = skills.load_skills()
-    assert [skill["order"] for skill in loaded] == [1, 2, 3, 4, 5]
+    assert [skill["order"] for skill in loaded] == [1, 2, 3, 4, 5, 6]
     assert loaded[0]["name"] == "bundle-endpoints", "the capability with a live target runs first"
     assert loaded[-1]["name"] == "macho-surface", "the capability with no live target runs last"
     for skill in loaded:
@@ -119,9 +120,10 @@ def test_the_app_serves_the_layer(client):
     assert response.status_code == 200
     payload = response.get_json()
     result = payload.get("result", payload)
-    assert result["total"] == 5
+    assert result["total"] == 6
     assert [entry["tool"] for entry in result["skills"]] == [
-        "bundle_extract", "sourcemap_recover", "string_table_decode", "elf_surface", "macho_surface"]
+        "bundle_extract", "sourcemap_recover", "string_table_decode", "elf_surface", "apk_surface",
+        "macho_surface"]
     assert result["problems"] == []
 
 

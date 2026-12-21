@@ -584,6 +584,48 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "confidence_score": 82,
+      "created_at": "2026-12-21T20:00:00.000000",
+      "deprecated": false,
+      "description": "Reads an APK's surface without installing or running it. The SHA-256 of the container and every member, each DEX with the checksum and signature it carries about its own bytes, the classes each DEX declares, the strings in each pool with credential-shaped ones named and attributed to the DEX that carries them, the manifest through android_manifest_audit, and the native libraries by ABI. Limits, declared: zero network requests and one local file; a DEX whose header or tables cannot be walked refuses the APK with dex_malformed rather than reporting a scan over the DEX files that parsed; every string is attributed to the DEX that carries it and not to a class; v2 and v3 signature blocks are not read; resources.arsc is hashed and not parsed.",
+      "file_path": "data/scripts/apk_surface.py",
+      "function_group": "apk_analysis",
+      "id": "apk_surface",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 8,
+        "Ease of Use": 8,
+        "Speed": 8,
+        "Stealth": 10
+      },
+      "name": "APK Surface",
+      "replaced_by": null,
+      "review_path": "data/reviews/apk_surface.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "android",
+        "apk",
+        "dex",
+        "zero-network"
+      ],
+      "usage": "python apk_surface.py --apk sample.apk [--json]",
+      "verification": {
+        "checked": "2026-12-21",
+        "evidence": "ran against the constructed APK in tests/re_fixtures.py, planted, clean and corrupted, through tests/test_apk_surface.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: the container's members and DEX tables were written to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
       "deprecated": false,

@@ -22,7 +22,8 @@ reproduce the map, or a refusal that names why the answer cannot be given.
 | 2 | [Source map recovery](../skills/re/sourcemap-recovery/SKILL.md) | `sourcemap_recover` | Runs second because it runs first in practice: when a bundle names a map, the map is the build's own record of the source and beats anything recovered from minified output. One file read, strongest evidence. |
 | 3 | [String table](../skills/re/string-table/SKILL.md) | `string_table_decode` | The case where there is no map. A table-obfuscated bundle is where grep finds hex escapes and reading the file finds nothing. |
 | 4 | [Native ELF](../skills/re/native-elf/SKILL.md) | `elf_surface` | APK intake already exists as four proven prerequisites, so the native half of an APK is the next thing the hunt can use - and it needs no execution environment. |
-| 5 | [Mach-O](../skills/re/macho-surface/SKILL.md) | `macho_surface` | Last because it has no live target: nothing in the estate today is an iOS asset. It is built so an iOS program does not start from nothing. |
+| 5 | [APK surface](../skills/re/apk-surface/SKILL.md) | `apk_surface` | The container the manifest audit and the ELF reader both sit inside: which DEX files, what strings, which hashes, and whether the file is the build its manifest describes. Fifth because those two readers already exist and this is the thing that decides which inputs they get; it needs no execution environment. |
+| 6 | [Mach-O](../skills/re/macho-surface/SKILL.md) | `macho_surface` | Last because it has no live target: nothing in the estate today is an iOS asset. It is built so an iOS program does not start from nothing. |
 
 ## What each skill proves
 
@@ -32,13 +33,16 @@ reproduce the map, or a refusal that names why the answer cannot be given.
 | Source map recovery | the mappings decode and re-encode byte for byte, every mapping lands inside the source it names, and each written file hashes to the map's own content | `tests/test_sourcemap_recover.py` |
 | String table | the whole table matches the encoded ground truth, and the same file decoded at two rotations gives two different answers | `tests/test_string_table_decode.py` |
 | Native ELF | the symbol, import, JNI and string sets are exactly the ones the builder wrote, and an unhardened build of the same layout reports every hardening flag absent | `tests/test_elf_surface.py` |
+| APK surface | every credential is re-derived from the member bytes by a path that never touches the DEX parser, the same container built without it reports none, and one flipped header byte moves that DEX's checksum and signature to mismatch | `tests/test_apk_surface.py` |
 | Mach-O | the class, selector, dylib, symbol and string sets are exactly the ones the builder wrote, and a fat or truncated file is refused with its own class | `tests/test_macho_surface.py` |
 
 ## The samples are constructed, and that is the point
 
 Every sample lives in `tests/re_fixtures.py` and is written there: a bundle with a
 known set of endpoints, an obfuscated bundle encoded from a known table, a source
-map with a known split, an ELF and a Mach-O laid out field by field. A sample
+map with a known split, an ELF and a Mach-O laid out field by field, and an APK
+whose members and DEX tables are written byte by byte with eight credentials
+planted in known files. A sample
 downloaded from a third party cannot distinguish a tool that reads the file from a
 tool that prints a plausible answer, because nobody knows what the right answer
 was. Here the ground truth is the builder's own input, and the tests assert the
@@ -62,6 +66,7 @@ cannot be given and why.
 | `string_table_decode` | 6 | `not_a_local_file`, `no_string_table`, `decoder_not_recovered`, `rotation_undetermined`, `too_large`, `unreadable` |
 | `elf_surface` | 5 | `not_a_local_file`, `not_an_elf`, `truncated`, `unsupported_class`, `unreadable` |
 | `macho_surface` | 5 | `not_a_local_file`, `not_a_macho`, `fat_binary`, `truncated`, `unreadable` |
+| `apk_surface` | 5 | `not_a_local_file`, `not_an_apk`, `too_large`, `dex_malformed`, `unreadable` |
 
 Each one has a test that provokes it and asserts the class, not merely a non-zero
 exit: a refusal for the wrong reason is not the check.
@@ -88,7 +93,24 @@ to be true before a skill reaches it.
 | --- | --- | --- | --- |
 | `morluto/rea` | see the judgement below | | |
 | `ptc-webapp/engine/js_analyzer.py` | 150 lines: fetch a page, pull script sources, regex the raw JavaScript for sixteen secret families, extract endpoints with four patterns | less than the survey implied - see the comparison below | nothing: it is not the capability. It has no beautifier, no source map, no chunk graph, no AST and no deobfuscation, so everything above the pattern list is this layer's own work |
-| `ptc-webapp` `apk_analyzer.py` | androguard parsing, a twenty-two entry suspicious-permission map, secret patterns over extracted strings, and native library detection for frida, xposed, substrate, dobby and inlinehook; static only | a better starting point for the APK static skills than a manifest audit: the permission map and the instrumentation-library list are exactly the surface `elf_surface` reports around | the patterns and the permission map have to be carried over with their sources, and androguard has to be judged the way any dependency is - what it can say, and what it cannot |
+| `ptc-webapp` `apk_analyzer.py` | androguard parsing, a twenty-two entry suspicious-permission map, secret patterns over extracted strings, and native library detection for frida, xposed, substrate, dobby and inlinehook; static only | a better starting point for the APK static skills than a manifest audit: the permission map and the instrumentation-library list are exactly the surface `elf_surface` reports around | the patterns and the permission map have to be carried over with their sources, and androguard has to be judged the way any dependency is - what it can say, and what it cannot. Both are done: the permission map and the instrumentation list were carried into `android_manifest_audit` and `elf_surface` with their reasons, and the dependency was judged and not taken - see the androguard judgement above |
+
+### Judged: androguard, and why the APK reader is written here
+
+`apk_surface` parses DEX itself instead of depending on androguard, and the reason
+is the same one that keeps a decompiler out: what a tool says has to be checkable
+against something other than the tool. androguard's parse is a claim about a file,
+and a fixture can only prove that claim if the fixture is built by someone who knows
+the format - which is the same work as reading the header, string pool, type table
+and class table directly, after which the dependency buys nothing. Those four tables
+are fixed-width arrays at offsets the header names; the reader is a few hundred lines
+of `struct`, and every field it reads is asserted against a DEX this repository wrote.
+
+What androguard would add, and what is therefore not here: a full instruction
+decoder, class hierarchy resolution across DEX files, and the decompiler. Those are
+the parts a second party cannot check from the file alone, so they stay out until the
+layer has a way to prove them - the same bar the decompiler entry above meets and
+fails. The candidate row keeps the note for when that changes.
 
 ## Judged: REA, and what adopting an MCP server would cost
 

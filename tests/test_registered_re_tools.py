@@ -38,6 +38,7 @@ LIMITS = {
     "string_table_decode": ["zero network requests", "rotation", "non-text"],
     "elf_surface": ["zero network requests", "unrecovered", "JNI"],
     "macho_surface": ["zero network requests", "fat binary", "truncated"],
+    "apk_surface": ["zero network requests", "dex_malformed", "attributed to the DEX"],
 }
 
 
@@ -48,7 +49,7 @@ def test_every_tool_is_registered_as_canonical_with_a_file_and_a_review():
         assert record["merge_status"] == "canonical"
         assert (Path(BASE_DIR) / record["file_path"]).is_file()
         assert (Path(BASE_DIR) / record["review_path"]).is_file()
-        assert record["function_group"] in ("bundle_analysis", "binary_analysis")
+        assert record["function_group"] in ("bundle_analysis", "binary_analysis", "apk_analysis")
 
 
 def test_each_declares_its_limits_in_the_description_a_caller_reads_first():
