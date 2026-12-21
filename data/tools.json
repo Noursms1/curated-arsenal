@@ -1643,6 +1643,47 @@
       "version": "1.0.0"
     },
     {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Code review",
+      "code_sha256": "5d334e3642a14b7239ea264956c3a73551a96cdcf1abab845a0227870ed20331",
+      "confidence_score": 80,
+      "created_at": "2026-12-22T00:50:00.000000",
+      "deprecated": false,
+      "description": "Tracks a value from a source to a sink in Python source, with the path that carried it. Names the request field, argv or environment variable it entered through, the variables it was assigned to, and the line that uses it dangerously, and keeps a parameter whose name only reads like input on its own basis, counted apart from the flows. Limits, declared: zero network requests; no cross-file or inter-procedural flow, so a value that crosses a function boundary is not followed; the only sanitiser modelled is a cast to int, float or bool; and a file that does not parse is reported as unparsed rather than counted as clean.",
+      "file_path": "data/scripts/taint_flow.py",
+      "function_group": "code_analysis",
+      "id": "taint_flow",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 6,
+        "Ease of Use": 8,
+        "Speed": 9,
+        "Stealth": 9
+      },
+      "name": "Taint Flow",
+      "replaced_by": null,
+      "review_path": "data/reviews/taint_flow.md",
+      "tags": [
+        "Code review",
+        "Python",
+        "hunt",
+        "offline",
+        "static"
+      ],
+      "usage": "python taint_flow.py PATH [--max-file-bytes N] [--limit N]",
+      "verification": {
+        "checked": "2026-12-22",
+        "evidence": "fires on its control at tests/fixtures/taint_flow/flow.py through the real runner, stays silent on the safe twin, and was run on two real source trees (352 and 487 files) with the counts recorded in the review",
+        "method": "engine/controls.py control plus tests/test_taint_flow.py, not scripts/verify_tools.py: this tool needs a source tree and a control",
+        "status": "works"
+      },
+      "version": "1.0.0",
+      "merge_status": "canonical"
+    },
+    {
       "author": "Autonomous Forge v3",
       "category": "Crypto",
       "code_sha256": "ce9866e9496fe026d05df81efa0883b7ce05f12fb6898e2a85484139b569da45",

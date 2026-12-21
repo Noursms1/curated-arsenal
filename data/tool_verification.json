@@ -2112,6 +2112,17 @@
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "apk_surface"
+  },
+  {
+   "argv": [],
+   "duration_ms": 0,
+   "evidence": "fires on its control at tests/fixtures/taint_flow/flow.py through the real runner and stays silent on tests/fixtures/taint_flow/safe.py; 18 flows on the 352-file parent source, 8 on this repository's 487 files",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "taint_flow"
   }
  ]
 }

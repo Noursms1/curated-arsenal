@@ -14,10 +14,14 @@ the run says so rather than counting silence as a pass.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit, quote
+
+# Where a fixture that is a file in this repository is read from.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PROVEN = "proven"
 UNPROVEN = "unproven"
@@ -129,6 +133,18 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "marker": "https://b.example/two",
         "why": "the file carries two URLs and the tool must list both",
+    },
+    # A source tree is a file in this repository, not a string written into this
+    # table: the control has to be readable as the Python it is, and a fixture
+    # inline in a dict is a fixture nobody reviews.
+    "taint_flow": {
+        "fixture_path": "tests/fixtures/taint_flow/flow.py",
+        "expect": "found",
+        "marker": "sql_injection",
+        "why": "the file carries one value from a request parameter, through an "
+               "assignment, into a statement that concatenates it - the condition the "
+               "check looks for - and the same file holds the parameterised twin, a "
+               "cast and a constant path that must stay silent",
     },
     "idor_test": {
         "path": "/api/",
@@ -570,6 +586,24 @@ def fixture_for(tool_id: str) -> Optional[str]:
     `fixture_suffix` says which - present means "write a file with this suffix".
     """
     spec = CONTROLS.get(tool_id) or {}
+    if "fixture_path" in spec:
+        # A fixture that lives in the repository keeps its own name and stays
+        # reviewable as the file it is. The runner refuses a path outside the
+        # sandbox, so the reviewed file is copied into the sandbox the tool runs
+        # in rather than the sandbox being widened to reach the file.
+        if tool_id in _FIXTURES:
+            return _FIXTURES[tool_id]
+        import shutil
+
+        from engine import runner as runner_model
+
+        source = os.path.join(_ROOT, spec["fixture_path"])
+        target_dir = os.path.join(runner_model.work_dir(), "controls", tool_id)
+        os.makedirs(target_dir, exist_ok=True)
+        target = os.path.join(target_dir, os.path.basename(source))
+        shutil.copyfile(source, target)
+        _FIXTURES[tool_id] = target
+        return target
     if "fixture" not in spec:
         return None
     if "fixture_suffix" not in spec:
@@ -595,7 +629,7 @@ def url_for(tool_id: str) -> Optional[str]:
     spec = CONTROLS.get(tool_id)
     if not spec:
         return None
-    if "fixture" in spec:
+    if "fixture" in spec or "fixture_path" in spec:
         return fixture_for(tool_id)
     return _Server.get().url(spec["path"])
 

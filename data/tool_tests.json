@@ -1085,6 +1085,12 @@
     "{bin}"
    ],
    "stdin": ""
+  },
+  "taint_flow": {
+   "argv": [],
+   "expect": "error",
+   "reason": "needs a path; with none it prints usage and exits non-zero. It reads files it is given and makes no network request at any point",
+   "stdin": ""
   }
  }
 }

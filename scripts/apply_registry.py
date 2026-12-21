@@ -37,7 +37,7 @@ GROUP_MAP = {
         "surface_map", "passive_enum", "scope_read",
     ],
     "code_analysis": [
-        "binding_map",
+        "binding_map", "taint_flow",
     ],
     "bundle_analysis": [
         "bundle_extract", "sourcemap_recover", "string_table_decode",

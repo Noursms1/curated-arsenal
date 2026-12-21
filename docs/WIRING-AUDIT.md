@@ -9,9 +9,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | | canonical tools |
 | --- | --- |
 | reached by an angle | 7 |
-| no angle exists for the capability | 43 |
+| no angle exists for the capability | 44 |
 | needs an input the loop does not have | 34 |
-| total | 84 |
+| total | 85 |
 
 ## Every canonical tool
 
@@ -40,6 +40,7 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `s3_buckets_v84` | Cloud | - | Cloud | bucket | no angle, and the loop cannot hand it a bucket |
 | `subdomain_takeover_dangling_cname_s3_her` | Cloud | - | Cloud | domain | no angle names it |
 | `binding_map` | Code review | - | Code review | url | no angle names it |
+| `taint_flow` | Code review | - | Code review | url | no angle names it |
 | `hardcoded_keys` | Crypto | - | Crypto | path | no angle, and the loop cannot hand it a path |
 | `jwt_decoder` | Crypto | auth_jwt | green | offline | no angle, and the loop cannot hand it a offline |
 | `jwt_tester` | Crypto | - | Crypto | token | no angle, and the loop cannot hand it a token |
@@ -106,7 +107,7 @@ prose-counts baseline: 26
 
 ## The gaps, by cause
 
-**No angle exists for the capability (43 tools).** The rotation asks 7 questions -
+**No angle exists for the capability (44 tools).** The rotation asks 7 questions -
 `stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 

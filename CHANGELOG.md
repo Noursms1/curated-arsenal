@@ -7,6 +7,50 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-22
+
+### A value's path from a source to a sink is now a tool, with a control
+`TAINTSHA` - `data/scripts/taint_flow.py`, `engine/controls.py`,
+`tests/test_taint_flow.py`, `tests/fixtures/taint_flow/`, `data/tools.json`,
+`data/reviews/taint_flow.md`, `docs/TOOL-MATRIX.md`.
+
+The `code_analysis` family held `binding_map` and nothing else, so an injection
+bug in source we had in front of us was invisible to the eye: nothing tracked a
+value from where it enters to where it is used. `taint_flow` does that on Python
+source, and reports the path rather than a verdict - the request field, argv or
+environment variable it entered through, the names it was assigned to, and the
+line that uses it dangerously.
+
+Two bases, kept apart so they cannot be added up. A **flow** starts at a named
+source and ends at a sink. A **name** is a parameter called `path`, `url` or `cmd`:
+nothing shows it came from outside, so it is a tentative lead and counted on its
+own line. Merging them would make the number look bigger and mean less.
+
+The control is a file with four cases in it and a second file where nothing may
+fire: the flow at line 12 with its path, the parameterised twin silent, a cast to
+`int` silent, the name-only lead tentative. It runs through `engine/runner.py`
+like every other tool, so what the control proves is the tool that runs.
+
+Pointed at two real trees, it found two defects in itself, and both are tests now.
+A UTF-8 byte-order mark made eight files unparseable on the parent source -
+including its largest module - because Python's tokenizer drops the mark and a
+plain `utf-8` decode does not, so the tool was silent about a file it had never
+read; it decodes `utf-8-sig`. And a list-form `subprocess` call was reported as
+shell injection when the shell is not in it: that is argument injection, a
+different class with a different fix, and the row says so.
+
+Declared limits, in the tool's own description and its review: no cross-file and
+no inter-procedural flow, so a value that crosses a function boundary is not
+followed; one sanitiser, a cast to `int`, `float` or `bool`; and a file that does
+not parse is reported as unparsed rather than counted as clean. On the parent
+source that meant 18 flows across 352 files, five of them the operator's own
+`sys.argv`, which is a flow and not an attacker.
+
+The tool declares no output class: no class in `engine/class_library.py` stands
+for an injection flow, and inventing one to get past the class filter is the
+thing that filter exists to stop. The filter refuses the run and the panel shows
+the decision as outstanding.
+
 ## 2026-12-21
 
 ### A tool is admitted by four checks, and the record proves which bytes it reviewed

@@ -12,29 +12,30 @@
 #
 # This list may only shrink: a new count fails the test, and a fixed one must be removed.
 # tests/test_docs_numbers.py compares every number here with the rows it is about.
-38498cad5a45 registry_records - **165 ids in the registry** (`data/tools.json`), each with a review in
-5aba4f451d76 live_tools,retired_aliases verified. **84 ids are live tools** and **81 ids are retired aliases**: a
-696d01285692 tool_scripts,shared_modules - **162 scripts** in `data/scripts` are tools, plus **4 modules** whose names
-21d18d2f65e3 registry_records,tool_scripts registry holds 165 ids over 162 scripts because three scripts back two ids each
-f886120475f0 dated:2026-12-21 - **Precision and the false positive rate cover 13 tools**, the ones with a negative twin. The other 60 have a positive fixture only or none, so their silence on a clean target is still unproven and no rate is computed for them.
-66c2725fefe5 dated:2026-12-20 1. **Class A first** (20 tools): a fixture per tool, then run it the way the sweep does and
-c1af50146bd1 dated:2026-12-20 2. **Class B next** (21 tools): extend `engine/controls.py` with the endpoint each needs. The
-fcd8c9d95598 dated:2026-12-20 3. **Class C** (20 tools): no control. Record, per tool, that it is unmeasurable locally and
-ecdfc4a1cdd7 dated:2026-12-21 Counted from `cases/*.json` at 06:05 EET: **34 case files, 77 questions answered - 58 clean,
-e90c53aedeb2 snapshot:6f8b918:registry_records,snapshot:6f8b918:live_tools The catalogue file `data/tools.json` held 153 entries at `6f8b918`: 72 tools live in the
-38b0f3a31655 snapshot:6f8b918:retired_aliases registry, 81 ids kept as aliases because a canonical tool had replaced them. Every number
-d3d819909817 snapshot:6f8b918:live_tools here is about the 72 tools that were live. The registry has grown since - twelve tools were
-d22a918a6073 dated:2026-12-20 The bigger uncovered number is **mobile: 46 programs, 0 tools**. It is not a gap this environment
-3086cb4a8cab dated:2026-12-20 1. **web - 65 programs, 54 tools, 7 proven (13%).** The largest demand, and 47 of its own tools
+
 1142a9e38536 dated:2026-12-20 2. **binary - 15 programs, 6 tools, 0 proven.** Real demand, no proof at all.
 1fabade4dd7e dated:2026-12-20 3. **source - 14 programs, 4 tools, 0 proven.** Cheap to control: a fixture, not a server.
-db4eb29edca2 dated:2026-12-20 4. **network - 2 programs, 6 tools, 0 proven.** Small demand.
-57d28f67e9d2 dated:2026-12-20 5. **on-chain - 1 program, 8 tools, 0 proven.** Smallest demand here; fixed after the rest because
-75e219200adf dated:2026-12-20 Mobile (46 programs, 0 tools) is out of reach in this environment and is not ordered at all.
-568a7427cc02 snapshot:8b2f39e:live_tools **24 of 72 tools are green and nothing in the pipeline calls them.** The middle state is the one that
-468138e32b7c snapshot:8b2f39e:live_tools Measured again on the same 72 rows after the work, with the same rule.
-3298d089701b dated:2026-12-20 families that had no route at all - `chain` (8 tools), `malware` (6), `password_hash` (2), `osint`
-d352b9aac95c snapshot:6f8b918:live_tools Measured 2026-12-20 at `6f8b918`, when the registry held 72 canonical tools. Twelve tools
-93aac8dff24b dated:2026-12-20 2 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`, `subdomain_finder_via_certificate_transpa`.
-fb55387cf05c snapshot:6f8b918:registry_records,snapshot:6f8b918:script_files 153 ids were generated across many iterations, from 152 scripts, so the registry carried a
 22b59d9d8bf0 snapshot:dd671be:live_tools 1. **The claims, as numbers.** Each one isolated: "6 of 72 canonical tools are reachable at `dd671be`", "the
+3086cb4a8cab dated:2026-12-20 1. **web - 65 programs, 54 tools, 7 proven (13%).** The largest demand, and 47 of its own tools
+3298d089701b dated:2026-12-20 families that had no route at all - `chain` (8 tools), `malware` (6), `password_hash` (2), `osint`
+38b0f3a31655 snapshot:6f8b918:retired_aliases registry, 81 ids kept as aliases because a canonical tool had replaced them. Every number
+468138e32b7c snapshot:8b2f39e:live_tools Measured again on the same 72 rows after the work, with the same rule.
+568a7427cc02 snapshot:8b2f39e:live_tools **24 of 72 tools are green and nothing in the pipeline calls them.** The middle state is the one that
+57d28f67e9d2 dated:2026-12-20 5. **on-chain - 1 program, 8 tools, 0 proven.** Smallest demand here; fixed after the rest because
+66c2725fefe5 dated:2026-12-20 1. **Class A first** (20 tools): a fixture per tool, then run it the way the sweep does and
+75e219200adf dated:2026-12-20 Mobile (46 programs, 0 tools) is out of reach in this environment and is not ordered at all.
+88e7f79d95c6 tool_scripts,shared_modules - **163 scripts** in `data/scripts` are tools, plus **4 modules** whose names
+93aac8dff24b dated:2026-12-20 2 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`, `subdomain_finder_via_certificate_transpa`.
+aac2295ced1f live_tools,retired_aliases verified. **85 ids are live tools** and **81 ids are retired aliases**: a
+ab7a99c3f806 registry_records,tool_scripts registry holds 166 ids over 163 scripts because three scripts back two ids each
+c1af50146bd1 dated:2026-12-20 2. **Class B next** (21 tools): extend `engine/controls.py` with the endpoint each needs. The
+d22a918a6073 dated:2026-12-20 The bigger uncovered number is **mobile: 46 programs, 0 tools**. It is not a gap this environment
+d352b9aac95c snapshot:6f8b918:live_tools Measured 2026-12-20 at `6f8b918`, when the registry held 72 canonical tools. Twelve tools
+d3d819909817 snapshot:6f8b918:live_tools here is about the 72 tools that were live. The registry has grown since - twelve tools were
+db4eb29edca2 dated:2026-12-20 4. **network - 2 programs, 6 tools, 0 proven.** Small demand.
+e5441d0de997 registry_records - **166 ids in the registry** (`data/tools.json`), each with a review in
+e90c53aedeb2 snapshot:6f8b918:registry_records,snapshot:6f8b918:live_tools The catalogue file `data/tools.json` held 153 entries at `6f8b918`: 72 tools live in the
+ecdfc4a1cdd7 dated:2026-12-21 Counted from `cases/*.json` at 06:05 EET: **34 case files, 77 questions answered - 58 clean,
+f886120475f0 dated:2026-12-21 - **Precision and the false positive rate cover 13 tools**, the ones with a negative twin. The other 60 have a positive fixture only or none, so their silence on a clean target is still unproven and no rate is computed for them.
+fb55387cf05c snapshot:6f8b918:registry_records,snapshot:6f8b918:script_files 153 ids were generated across many iterations, from 152 scripts, so the registry carried a
+fcd8c9d95598 dated:2026-12-20 3. **Class C** (20 tools): no control. Record, per tool, that it is unmeasurable locally and
