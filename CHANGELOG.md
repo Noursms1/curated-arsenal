@@ -9,6 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A count names what it counted, and a run that died is not a verdict
+`691607d`, `9aa7ddd` - `engine/counts.py`, `engine/history.py`, `tests/test_counters_and_states.py`, `tests/test_history.py`. Every count the record carries now names its population, its window and whether it is complete or a sample drawn from a stated number, and the counts that already existed - findings, tools run, checks run, checks not run - carry those three things too. A count that cannot name its population is not emitted as a total: it is emitted with the population named unknown, so a zero cannot be read as a clean target when it may mean nothing ran. Adding counts of different populations returns a total whose population is unknown and whose note says they were not added, because a sum describing neither population is worse than no sum.
+
+Runs now have a state of their own, separate from any verdict. A run is written at its start as `running`, so a crash leaves a record to reconcile rather than nothing at all; a run still `running` whose process is gone is closed at startup as `run_died`, with no verdict and a reason of `run_died_before_verdict`. `run_died` is a statement about our infrastructure and is never `cannot_determine`, which is a statement about the target. A run may be read as clean only if it finished, said ok, and found nothing, so a died, aborted or still-running run can never be read as clean.
+
+The tests are the refusals: a count without a population does not pass as a total, a sampled count says it is sampled and how many it drew from, a sampled count without a sample size is refused, counts of different populations are not added up, a died run reaches a terminal state that is not `cannot_determine`, a run left open by a crash is reconciled at startup while a finished one is left alone, and an aborted or died run is not clean even with no findings.
+
+
 ### A durable run record now says what ran, for how long, and never the secret
 `9920f4c`, `961d336`, `4c3a990` - `engine/redact.py`, `engine/history.py`, `engine/runner.py`, `app.py`, `tests/test_run_record.py`. The record used to keep a stub per tool - id, version, status - so the arguments that decide whether a run stayed in scope and the duration the runner had already measured both stopped at the route, and every record said a run took no time. It now carries the validated argv, the measured duration, the exit code, the timeout flag, and the wall-clock start and finish the runner takes. A duration that could not be measured is null with a reason and never zero, because zero is a measurement.
 
