@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### Cycle 9: the code track opens on gitlab, with a canary before any claim
+`PENDING` - `cases/gitlab-code-scan.json`, `docs/HUNT-STATE.md`. The differential sweep was retired and the engine pointed at code instead: two of gitlab's six bounty-eligible source repositories, cloned at depth 1 and scanned. A canary planted in a copy of the tree proved the scan was looking before any negative was claimed, and the negative is real - 52 hits, none provider-shaped, none live, and the closest candidates are four token values sitting in test files. Each hit is recorded with the condition it failed, no credential was used or exercised, and the report states plainly what the cycle could not do: reachability on Go code, because the call graph is Python-only.
+
+
 ### Cycle 8: rockstargames compared, and the method's own verdict reached
 `PENDING` - `cases/rockstargames-recon.json`, `cases/rockstargames-mirrors.json`, `docs/METHOD.md`, `docs/HUNT-STATE.md`. rockstargames produced the first proven equivalence in the hunt - two hosts returning the identical body and hash at the root, neither of them a catch-all - and it held only at the root: one host answers every other path with a single uniform error page, so it cannot be a comparison surface. Three divergences were measured, all explained before impact, none a finding. The method table now carries every cycle, and it reaches the document's own failure condition: five cycles, zero leads, every divergence explained before it could reach impact. The method is recorded as failed for these programs, with what it did establish - the control gate and cheap equivalence by hash - kept and named separately from what it never produced.
 

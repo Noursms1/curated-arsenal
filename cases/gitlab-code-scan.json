@@ -1,0 +1,60 @@
+{
+ "recorded": "hand-written evidence, not generated; the raw hit lists were produced by engine.secrets.scan_paths at 2026-12-21T12:01 EET",
+ "program": "gitlab",
+ "track": "code",
+ "scanned": [
+  {
+   "repo": "gitlab-org/gitlab-shell",
+   "clone": "depth 1, 2026-12-21",
+   "size": "2.9 MB",
+   "go_files": 183,
+   "hits": 21
+  },
+  {
+   "repo": "gitlab-org/gitlab-pages",
+   "clone": "depth 1, 2026-12-21",
+   "size": "4.1 MB",
+   "hits": 31
+  }
+ ],
+ "scope_confirmation": "both repositories are SOURCE_CODE assets in gitlab's structured scope, eligible_for_bounty true; six such assets exist and these are two of them",
+ "control": {
+  "what": "a canary planted in a copy of the gitlab-shell tree: an AWS-shaped access key assembled at run time, written into CANARY.md",
+  "result": "the scan went from 21 to 22 hits and the extra hit was the canary, at CANARY.md line 3, shape aws_access_key_id",
+  "why_it_matters": "without it, 'no provider-shaped credential found' would be a silence from a scan that might not have been looking"
+ },
+ "found": {
+  "hits": 52,
+  "provider_shaped_credentials": 0,
+  "leads": 0
+ },
+ "triage": {
+  "gitlab-shell": {
+   "test fixture": 13,
+   "field reference": 5,
+   "other": 3,
+   "notes": "the three others are a path to a secret file in config.yml.example, the default secret-file name constant with a //nolint:gosec saying it is a field name, and an API-secret header name constant with // #nosec G101"
+  },
+  "gitlab-pages": {
+   "test fixture": 23,
+   "field reference": 4,
+   "test key material": 1,
+   "other": 3,
+   "notes": "the three others are a JWT expiration setting, a client-secret config field, and a token URL template string"
+  },
+  "the four tokens that looked most like values": "internal/command/personalaccesstoken/personalaccesstoken_test.go:64 and :130, internal/gitlabnet/personalaccesstoken/client_test.go:47 and :73 - all four in _test.go files, which fails the 'not already documented as a test credential' condition before the 'looks live' question arises"
+ },
+ "three_conditions": {
+  "looks_live": "failed for every hit: no provider-shaped value appeared anywhere in either tree, and the assignment hits are short fixture strings, field references, path templates and header names",
+  "belongs_to_the_program": "not reached: nothing survived the first condition, so no hit was assessed for ownership",
+  "not_a_documented_test_credential": "this is what killed the closest candidates: the four 20-character token values sit in _test.go files and the key material sits in internal/testhelper/testdata and internal/fixture"
+ },
+ "impact": "not attempted: no lead existed to take to it. The call graph in the tool is Python-only, so reachability on Go code cannot be computed by it in any case - that limit is recorded rather than papered over, and it is the thing that would have to change for a Go lead to become an impact sentence.",
+ "credentials_used": "none. Nothing was used, verified or exercised; no request was made with any value found",
+ "numbers": {
+  "repos_scanned": 2,
+  "hits": 52,
+  "leads": 0
+ },
+ "next": "the remaining in-scope repositories are gitlab (huge), gitlab-runner, gitaly and gitlab-vscode-extension; runner and gitaly are the two that carry credentials by design and are worth the next cycle"
+}

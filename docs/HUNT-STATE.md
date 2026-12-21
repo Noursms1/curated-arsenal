@@ -499,6 +499,31 @@ method has failed for these programs. What survives is narrower: the control gat
 unresponsive hosts reliably, and equivalence is cheap to prove by body hash. What it never produced is a
 candidate worth an impact question, which is the thing the method exists for.
 
+### Cycle 9: the code track opens on gitlab, with a canary before any claim
+
+The differential sweep is retired, so this cycle pointed the engine at code instead. gitlab's
+structured scope names six SOURCE_CODE assets, all bounty-eligible; two of them were cloned at depth 1
+and scanned: `gitlab-org/gitlab-shell` (183 Go files, 2.9 MB) and `gitlab-org/gitlab-pages` (4.1 MB).
+
+**The control came before the claim.** A canary - an AWS-shaped key assembled at run time - was written
+into a copy of the gitlab-shell tree. The scan went from 21 hits to 22 and the extra hit was the canary.
+Without that, "no provider-shaped credential in the tree" would be a silence from a scan nobody had
+shown to be looking.
+
+**52 hits, 0 provider-shaped credentials, 0 leads.** Triage put 36 of them in test files or testdata, 9
+as field references (`config.Auth.Secret`, `resp.Response.Token`), 4 as path or URL templates and header
+names, 1 as key material inside `internal/fixture`, and 6 as configuration names. The four values that
+looked most like real tokens sit in `_test.go` files, which fails the "not a documented test credential"
+condition before the "looks live" question is reached.
+
+**The three conditions, reported one by one:** nothing passed "looks live"; because of that, "belongs to
+the program" was never reached; and "not a documented test credential" is what killed the closest
+candidates. No credential was used, verified or exercised.
+
+**What this cycle could not do, and will not pretend to:** the call graph is Python-only, so reachability
+on Go code cannot be computed by it. That is the missing link between a code finding and an impact
+sentence, and it is recorded as the next thing to fix rather than as a result.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that
