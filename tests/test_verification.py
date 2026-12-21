@@ -1,6 +1,7 @@
 """The verification record: the claim word, the two artefacts, and the refusals."""
 
 import hashlib
+import json
 import os
 
 import pytest
@@ -58,10 +59,10 @@ def test_redaction_masks_the_copy_and_leaves_the_raw_file_alone(tmp_path):
     raw_before = hashlib.sha256(raw.read_bytes()).hexdigest()
     result = verification.redact_file(str(raw), str(redacted), keep=["arsenal-0a1b2c3d4e5f"])
 
-    assert result["raw"]["sha256"] == raw_before
+    assert result["raw"]["sha256_at_verification"] == raw_before
     assert result["raw"]["leaves_sandbox"] is False
     assert result["redacted"]["leaves_sandbox"] is True
-    assert result["redacted"]["sha256"] != result["raw"]["sha256"]
+    assert result["redacted"]["sha256"] != result["raw"]["sha256_at_verification"]
     assert hashlib.sha256(raw.read_bytes()).hexdigest() == raw_before
 
     masked = redacted.read_text(encoding="utf-8")
@@ -69,6 +70,64 @@ def test_redaction_masks_the_copy_and_leaves_the_raw_file_alone(tmp_path):
     assert "4111111111111111" not in masked
     assert "arsenal-0a1b2c3d4e5f" in masked
     assert set(result["redacted"]["masked"]) >= {"email", "phone", "card"}
+
+
+def test_the_raw_record_never_claims_the_file_was_preserved(tmp_path):
+    """No hash of the raw exists from before redaction, so no verdict is reported.
+
+    The only hash available is taken inside this function, at verification time,
+    and it is named as that. A boolean named raw_preserved would have to answer
+    true in the case nobody knows, which is the case that matters.
+    """
+    raw = tmp_path / "raw.txt"
+    redacted = tmp_path / "redacted.txt"
+    raw.write_text("owner alice@example.com", encoding="utf-8")
+
+    result = verification.redact_file(str(raw), str(redacted))
+
+    assert "raw_preserved" not in result
+    assert "preserved" not in json.dumps(result)
+    assert result["raw"]["sha256_at_verification"] == hashlib.sha256(raw.read_bytes()).hexdigest()
+
+
+def test_a_raw_file_that_changes_during_redaction_is_not_called_preserved(tmp_path, monkeypatch):
+    """The bytes the copy was made from and the bytes on disk at the end can differ.
+
+    A comparison written inside this function cannot see that, because it compares
+    the file with itself. Nothing here may report the raw as preserved.
+    """
+    raw = tmp_path / "raw.txt"
+    redacted = tmp_path / "redacted.txt"
+    raw.write_text("owner alice@example.com", encoding="utf-8")
+    before = hashlib.sha256(raw.read_bytes()).hexdigest()
+
+    real_mask = verification.mask
+
+    def mask_and_rewrite(text, keep=None):
+        raw.write_text("owner alice@example.com appended by another writer", encoding="utf-8")
+        return real_mask(text, keep)
+
+    monkeypatch.setattr(verification, "mask", mask_and_rewrite)
+    result = verification.redact_file(str(raw), str(redacted))
+
+    assert hashlib.sha256(raw.read_bytes()).hexdigest() != before
+    assert "raw_preserved" not in result
+    assert "preserved" not in json.dumps(result)
+
+
+def test_a_deleted_raw_cannot_be_called_preserved(tmp_path):
+    """Once the raw is gone there is nothing to compare, and no field says otherwise."""
+    raw = tmp_path / "raw.txt"
+    redacted = tmp_path / "redacted.txt"
+    raw.write_text("owner alice@example.com", encoding="utf-8")
+
+    result = verification.redact_file(str(raw), str(redacted))
+    os.remove(raw)
+
+    assert "raw_preserved" not in result
+    assert "preserved" not in json.dumps(result)
+    with pytest.raises(FileNotFoundError):
+        verification.redact_file(str(raw), str(redacted))
 
 
 def test_no_divergence_means_no_video(tmp_path):
