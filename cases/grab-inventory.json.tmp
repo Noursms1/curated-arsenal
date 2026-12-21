@@ -1,16 +1,17 @@
 {
  "generator": "data/scripts/inventory_scan.py",
  "hosts_in_list": 517,
- "classified": 11,
- "requests_sent": 2,
+ "classified": 22,
+ "requests_sent": 11,
  "per_minute": 12.0,
  "implied_window_minutes": 43.1,
  "stopped": false,
  "counts": {
-  "no answer": 5,
-  "other": 2,
+  "no answer": 6,
+  "other": 8,
   "public application": 1,
-  "refuses": 3
+  "redirect": 1,
+  "refuses": 6
  },
  "rows": [
   {
@@ -171,6 +172,203 @@
    "title": null,
    "classification": "no answer",
    "why": "the root did not answer: URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "api.aws.sg.vault-v2.myteksi.net",
+   "addresses": [
+    "10.0.222.125",
+    "10.0.248.136",
+    "10.0.85.0"
+   ],
+   "status": null,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "no answer",
+   "why": "the root did not answer: URLError: <urlopen error timed out>"
+  },
+  {
+   "host": "api.grabpay.com",
+   "addresses": [
+    "2600:9000:2004:2000:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:2c00:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:3c00:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:ba00:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:ce00:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:e00:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:e400:5:ac3a:dbc0:93a1",
+    "2600:9000:2004:fa00:5:ac3a:dbc0:93a1",
+    "52.85.129.126",
+    "52.85.129.2",
+    "52.85.129.49",
+    "52.85.129.50"
+   ],
+   "status": 302,
+   "server": "envoy",
+   "location": "https://grab.com/sg/grabpay",
+   "title": null,
+   "classification": "redirect",
+   "why": "the root redirects to https://grab.com/sg/grabpay"
+  },
+  {
+   "host": "api.internal.waypoint.myteksi.net",
+   "addresses": [
+    "13.228.33.51",
+    "47.130.83.235",
+    "52.221.1.190"
+   ],
+   "status": 404,
+   "server": "awselb/2.0",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "api.jr.grab.com",
+   "addresses": [
+    "13.214.46.245",
+    "13.214.54.184",
+    "18.136.12.163",
+    "18.136.188.240",
+    "18.138.38.96",
+    "54.251.87.138",
+    "54.255.230.183",
+    "56.10.18.196"
+   ],
+   "status": 502,
+   "server": null,
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 502"
+  },
+  {
+   "host": "api.ovo.id",
+   "addresses": [
+    "15.232.62.9",
+    "15.233.35.121",
+    "16.79.173.39"
+   ],
+   "status": 404,
+   "server": "envoy",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "api.waypoint.grab.com",
+   "addresses": [
+    "13.228.33.51",
+    "47.130.83.235",
+    "52.221.1.190"
+   ],
+   "status": 404,
+   "server": "awselb/2.0",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "api.waypoint.myteksi.net",
+   "addresses": [
+    "18.238.238.30",
+    "18.238.238.64",
+    "18.238.238.84",
+    "18.238.238.95",
+    "2600:9000:2784:1000:10:44bf:b540:93a1",
+    "2600:9000:2784:3e00:10:44bf:b540:93a1",
+    "2600:9000:2784:5200:10:44bf:b540:93a1",
+    "2600:9000:2784:5a00:10:44bf:b540:93a1",
+    "2600:9000:2784:5c00:10:44bf:b540:93a1",
+    "2600:9000:2784:7000:10:44bf:b540:93a1",
+    "2600:9000:2784:b000:10:44bf:b540:93a1",
+    "2600:9000:2784:f600:10:44bf:b540:93a1"
+   ],
+   "status": 404,
+   "server": "awselb/2.0",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "asset.prd.ovofinansial.com",
+   "addresses": [
+    "2600:9000:263e:3800:4:5ac0:a800:93a1",
+    "2600:9000:263e:5000:4:5ac0:a800:93a1",
+    "2600:9000:263e:5800:4:5ac0:a800:93a1",
+    "2600:9000:263e:6000:4:5ac0:a800:93a1",
+    "2600:9000:263e:6c00:4:5ac0:a800:93a1",
+    "2600:9000:263e:c000:4:5ac0:a800:93a1",
+    "2600:9000:263e:c600:4:5ac0:a800:93a1",
+    "2600:9000:263e:d200:4:5ac0:a800:93a1",
+    "3.163.189.118",
+    "3.163.189.120",
+    "3.163.189.18",
+    "3.163.189.64"
+   ],
+   "status": 403,
+   "server": "AmazonS3",
+   "location": null,
+   "title": null,
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "assets-mobile.grab.com",
+   "addresses": [
+    "52.84.158.102",
+    "52.84.158.63",
+    "52.84.158.65",
+    "52.84.158.98"
+   ],
+   "status": 404,
+   "server": "AmazonS3",
+   "location": null,
+   "title": null,
+   "classification": "other",
+   "why": "the root answered 404"
+  },
+  {
+   "host": "assets-staging.grab.com",
+   "addresses": [
+    "143.204.160.10",
+    "143.204.160.107",
+    "143.204.160.14",
+    "143.204.160.64",
+    "2600:9000:20ef:3000:13:efa:bf80:93a1",
+    "2600:9000:20ef:3c00:13:efa:bf80:93a1",
+    "2600:9000:20ef:4000:13:efa:bf80:93a1",
+    "2600:9000:20ef:6600:13:efa:bf80:93a1",
+    "2600:9000:20ef:6a00:13:efa:bf80:93a1",
+    "2600:9000:20ef:c600:13:efa:bf80:93a1",
+    "2600:9000:20ef:d000:13:efa:bf80:93a1",
+    "2600:9000:20ef:e000:13:efa:bf80:93a1"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
+  },
+  {
+   "host": "assets.gifts.grab.com",
+   "addresses": [
+    "3.163.175.105",
+    "3.163.175.109",
+    "3.163.175.84",
+    "3.163.175.90"
+   ],
+   "status": 403,
+   "server": "CloudFront",
+   "location": null,
+   "title": "ERROR: The request could not be satisfied",
+   "classification": "refuses",
+   "why": "the root answered 403 without credentials"
   }
  ]
 }

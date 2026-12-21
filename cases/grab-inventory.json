@@ -203,5 +203,11 @@
   "note": "measured pace is slower than the plan's 12/min because request latency adds to the interval; the real figure is recorded here rather than the requested one",
   "remaining": 506,
   "timing": "not measured per row. Two passes of about 100 seconds each classified the hosts above; that is the only timing recorded, so no per-minute figure is claimed here"
+ },
+ "two_different_facts": {
+  "lookable_now": 517,
+  "used_to_exist": 399,
+  "why_they_are_kept_apart": "517 is what can be looked at now. 399 is what a certificate was once issued for and no longer resolves. They are not two halves of one estate, and a reader who adds them gets a number that is wrong in both directions: it overstates the estate today and understates what it once was",
+  "rule": "wherever these appear - here, in the surface map, in the closing entry - they appear apart and labelled"
  }
 }
