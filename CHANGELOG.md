@@ -9,6 +9,23 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The local proof cites the nuclei run that exists, and the qms row carries its own limit
+`5b2e05b` - `cases/grab-local-experiment.json`, `scripts/local_proof_record.py`, `tests/test_local_proof.py`, `data/invariants.json`, `docs/VERIFICATION.md`.
+
+The nuclei face of the local proof was recorded as absent because this host has no nuclei
+binary. It was run, on a host that has one, by the agent that built the scanner wrapper: the
+request nuclei itself made carried the identification header, and a template whose path
+redirects to a second server produced zero requests at the destination. The record now cites
+that run - `6ce441c`, `scripts/local_header_scope_run.py`, written up in
+`docs/LOCAL-HEADER-SCOPE-RUN.md` - and keeps the two things that stay true: it did not run on
+this host, and a compiled scanner's socket is outside a Python patch, so on that face the
+protection is the command the wrapper builds. A test now fails if a face recorded as not run
+here cites no run elsewhere.
+
+The qms requirement line says in the registry what the test says: it states what our matcher
+does and makes no claim about Grab's scope, because no committed evidence lists a qms
+exclusion. The test that recomputes the profile hash is unchanged.
+
 ### The inventory script runs under the guard and the headers, and the local proof shows it
 `830d14c` - `scripts/inventory_scan.py`, `tests/test_local_proof.py`, `scripts/local_proof_record.py`, `cases/grab-local-experiment.json`, `docs/VERIFICATION.md`.
 
