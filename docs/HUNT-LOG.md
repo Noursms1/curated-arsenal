@@ -88,6 +88,9 @@ account on a demo instance the policy explicitly permits, and that is a browser 
 
 | 06:38 21 Dec | www.base.app | reflected input, injection on a manufactured `?q=` | clean on both | coinbase is seventh in the ordering. `www.coinbase.com` and `help.coinbase.com` answer 403 to a plain GET and are cannot_determine; the CIDR and the wildcards are untested |
 
+| 07:13 21 Dec | files | **not tested, and the reason is the policy** | it caps automated testing at two requests per second across all in-scope assets. The loop cannot enforce a rate inside tools that burst their own requests | same prerequisite as portswigger: a runner-enforced rate limit. Two programs now wait on it |
+| 07:13 21 Dec | www.automattic.com, wordpress.com | reflected input, injection on a manufactured `?q=` | clean on all four | automattic is tenth in the ordering. `api.tumblr.com` answers 403 to a plain GET |
+
 ## Other targets visited
 
 | when | target | outcome |
