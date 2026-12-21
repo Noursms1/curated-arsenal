@@ -26,5 +26,18 @@
  "the_comparison": "the API serves records unauthenticated and the public detail view cannot render one at all, because the route it calls is gone. The difference between the two views is therefore not a withheld field: it is a broken page",
  "what_this_does_not_say": "it does not say the API exposes a field the product intends to hide. That question cannot be answered from a page that renders nothing, and answering it needs a working public view - the map itself, or a client that renders what the site's components expect",
  "next_step": "open a record through the map's own photo selection rather than the details route, capture the fields the viewer displays, and compare that set against the API object for the same record. If the map cannot open one either, the question is unanswerable from the public site and should be said so plainly rather than inferred",
- "rate_note": "this run's total against kartaview properties: 3 API requests and 3 page loads in about six minutes, plus one bundle read. Estate-wide rate computed before the run, per the standing rule"
+ "rate_note": "this run's total against kartaview properties: 3 API requests and 3 page loads in about six minutes, plus one bundle read. Estate-wide rate computed before the run, per the standing rule",
+ "map_attempt": {
+  "what_was_tried": "the map at a dense zoom over the area the API listing covers, then a click at a point on a coverage line, dispatched through the page",
+  "what_happened": "nothing opened. The map is mapbox-gl drawing to a canvas; the canvas is not in the accessibility tree, so the browser's click-by-reference cannot reach it, and synthetic pointer events dispatched at the canvas did not move the map's own handler",
+  "conclusion": "the public record view cannot be driven to a photo with the tools in hand. Not a finding about the site: a limit of this session's controls"
+ },
+ "static_comparison": {
+  "method": "the site's own bundle (main.227ef24006ea840a0924.js, read once) searched for the field paths its components bind, then compared against the field names in the API objects recorded in cases/surface-map-kartaview.json",
+  "what_the_bundle_binds": "the record panel's own vocabulary includes device.name, device.type, device.version, device.appVersion, geometry.address, geometry.countryCode, geometry.currentLat, geometry.currentLng, geometry.distance, countActivePhotos and countMetadataPhotos",
+  "what_the_api_carries": "the sequence object carries deviceId, userId, deviceName, address, platformName and the counts; the photo object carries id, sequenceId, matchSegmentId, rawDataId, videoId, wayId, coordinates and image urls",
+  "the_difference_worth_reasoning_about": "the API returns numeric deviceId and userId on a public sequence object. The panel's bindings name the device and the address but no device id, and the string device.id appears nowhere in the bundle while deviceId appears twice",
+  "what_this_is_not": "not a finding. A compiled template is not a rendered page, a field can be displayed through a path this search does not cover, and two occurrences in a five-megabyte minified bundle prove only that the string is present",
+  "what_would_settle_it": "a rendered details panel, captured once, with the API object for the same record beside it - which needs the map click the tools could not make, or a browser that can click at a coordinate"
+ }
 }
