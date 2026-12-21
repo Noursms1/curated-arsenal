@@ -211,8 +211,8 @@
   "note": "'no answer' carries its transport reason per row. It is not 'nothing there'",
   "stopped": "no further HTTP request to a grab host; DNS classification is complete for all 916 names, 517 of which resolve",
   "http_responses": 139,
-  "attempts_floor": 140,
-  "request_lines": "unknown, see request_accounting",
+  "attempts_floor": 297,
+  "request_lines": "unknown, see request_accounting.two_floors_two_quantities",
   "how_counted": "from the rows, not from a counter"
  },
  "next_stage": "nuclei through engine.runner and the policy gate, against the hosts that answer, with a pinned template version and the safe subset named in the record",
@@ -228,7 +228,7 @@
   "rate": "the 12 per minute was our choice. grab's policy states no rate, so the figure is ours and is not to be presented as theirs",
   "reporting": "reports made of tool output are rejected, including anything produced or assisted by an AI agent. Nothing this inventory produces is a report until the owner has analysed it and written it",
   "stopped": "no further request to any grab host until the owner says so",
-  "what_the_file_proves": "139 rows carry an HTTP response and 1 row documents a second attempt, so 140 is the floor on attempts. The number of request lines is unknown and is not stated"
+  "what_the_file_proves": "139 rows carry an HTTP response and 1 row documents a second request, so 140 is the floor on documented request lines and 297 is the floor on attempts - one per row plus that second attempt. The number of request lines actually sent is unknown and is not stated"
  },
  "owner_ruling": {
   "recorded_at": "2026-12-21T20:22 EET",
@@ -252,7 +252,12 @@
   },
   "sums_to": 296,
   "why_the_old_split_was_wrong": "the failure text was bucketed by a summary I had written earlier rather than by the rows, and one bucket was carried forward after the rows were re-labelled. A summary of a file is not the file",
-  "the_rule": "the evidence wins and the verdict gets a correction row, never a quiet edit: this is that row"
+  "the_rule": "the evidence wins and the verdict gets a correction row, never a quiet edit: this is that row",
+  "also_corrected": {
+   "at": "2026-12-21T20:08 EET",
+   "what_was_wrong": "I replaced the approved floor on attempts (297) with the floor on documented request lines (140). Both are true and they are not the same quantity",
+   "fixed": "the record now carries both, each labelled, and neither replaces the other"
+  }
  },
  "pre_http_marking": {
   "field": "http_request and identification_header on each row of cases/grab-inventory-rows.json",
@@ -263,8 +268,8 @@
   "why_they_are_not_marked_pre_http": "a plain urlopen timeout, an EOF while reading and a reset by peer can each happen before or after the request line, and the row does not say which. Marking them pre-HTTP would be the assumption the ruling forbids"
  },
  "request_accounting": {
-  "the_naming_fix": "what this file proves is 139 HTTP responses and 1 documented second attempt, which is a floor on attempts, not a count of HTTP requests. The number of request lines is unknown: 6 rows record a request that went out unanswered and 43 record a failure that could be either side of the request line, and neither set proves one was sent",
-  "attempts_floor": 140,
+  "the_naming_fix": "the file states a floor on attempts (297) and a floor on documented request lines (140), each labelled. The number of request lines actually sent is unknown, because the rows that failed either side of the request line do not say which side they failed on",
+  "attempts_floor": 297,
   "request_lines": "unknown",
   "the_counter": "the file used to carry requests_sent as a number. It is now marked is_evidence: false in cases/grab-inventory-rows.json, because a counter kept beside a list cannot be reconciled with it after the list is rewritten, and it is not quoted as a count anywhere",
   "why_the_counter_disagreed": "it is cumulative across resumed runs and was written by the generator that appends rows, while the rows were later rewritten by the re-labelling path. Two writers, one file",
@@ -273,7 +278,17 @@
    "a request count per host derived from those records rather than incremented beside them",
    "the redirect chain as separate records, so a redirect is a request with its own row",
    "the retry structure: a retry is a record with the reason it happened"
-  ]
+  ],
+  "two_floors_two_quantities": {
+   "floor_on_attempts": 297,
+   "floor_on_attempts_means": "one attempt per row, 296 rows, plus the one documented second attempt. Every row is a host that was tried, including the 108 that never sent a request line and the 49 that may or may not have",
+   "floor_on_documented_request_lines": 140,
+   "floor_on_documented_request_lines_means": "only the requests the file documents: the 139 answered rows plus the one documented second request",
+   "request_lines_actually_sent": "unknown",
+   "why_unknown": "6 rows record a request that went out and was not answered, and 43 record a failure that could be either side of the request line. Neither set says which side, so the number of request lines actually sent is not known from this file",
+   "which_is_which": "the two are not the same quantity and neither replaces the other: 297 is what we tried to reach, 140 is what we can prove was asked"
+  },
+  "documented_request_lines_floor": 140
  },
  "rate": {
   "ceiling": "12 requests a minute is the pacing the run was given, which makes it a ceiling and not a rate",

@@ -16,9 +16,11 @@ The grab inventory's request count was a counter incremented beside the rows by 
 runs. It cannot be reconciled with the rows and it is no longer quoted as a count: the
 field is marked `is_evidence: false`, and the numbers the file states are derived from
 the rows by a test that recomputes them and fails when they drift. The naming is fixed
-too - what the record proves is a floor on attempts, an HTTP response or a documented
-second attempt, not a count of HTTP requests, because the rows that failed either side
-of the request line do not say which side they failed on. The stale scratch file that
+too: the record carries two labelled floors, one on attempts (one per row plus the
+documented second attempt) and one on documented request lines (the rows that answered
+plus that second request), because they are different quantities and neither replaces
+the other. What stays unknown is the number of request lines actually sent, because the
+rows that failed either side of the request line do not say which side they failed on. The stale scratch file that
 still carried the old number is gone, and the only place it survives is the correction
 row.
 

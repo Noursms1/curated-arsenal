@@ -58,7 +58,10 @@ def test_the_derived_numbers_match_the_rows():
     assert derived["rows"] == len(ROWS["rows"])
     assert derived["http_responses"] == answered
     assert derived["documented_second_attempts"] == second
-    assert derived["attempts_floor"] == answered + second
+    assert derived["floor_on_documented_request_lines"] == answered + second
+    assert derived["floor_on_attempts"] == len(ROWS["rows"]) + second, (
+        "the floor on attempts is one per row plus the documented second attempt; it is not the same quantity "
+        "as the floor on documented request lines")
 
 
 def test_the_counter_is_marked_as_not_evidence():
@@ -78,8 +81,19 @@ def test_no_current_field_quotes_the_counter_as_a_count():
 
 def test_the_request_line_count_is_stated_as_unknown():
     assert CASE["request_accounting"]["request_lines"] == "unknown"
-    assert ROWS["derived"]["request_lines"] == "unknown"
+    assert ROWS["derived"]["request_lines_actually_sent"] == "unknown"
     assert "floor on attempts" in CASE["request_accounting"]["the_naming_fix"]
+
+
+def test_both_floors_are_carried_and_labelled():
+    """Two quantities, neither replacing the other: what we tried to reach, and what we can prove was asked."""
+    pair = CASE["request_accounting"]["two_floors_two_quantities"]
+    counts = ROWS["buckets"]["counts"]
+    second = ROWS["derived"]["documented_second_attempts"]
+    assert pair["floor_on_attempts"] == counts["answered"] + counts["pre_http"] + counts["sent_no_response"] + counts["unknown"] + second
+    assert pair["floor_on_documented_request_lines"] == counts["answered"] + second
+    assert pair["floor_on_attempts"] != pair["floor_on_documented_request_lines"]
+    assert pair["request_lines_actually_sent"] == "unknown"
 
 
 def test_the_redo_set_is_the_rows_that_may_have_sent_a_request():
