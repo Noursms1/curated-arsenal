@@ -426,6 +426,32 @@ records the signature, the docstring, the absence of Ruby handling and the clone
 Two routes remain, both written in that file: a Ruby extractor feeding the same graph shape, or a
 targeted read of the Rails guard chain per controller, which is a reading exercise rather than a query.
 
+### Cycle 6: shopify, and the family that was only a name
+
+shopify is fourth in the order, so it was next after snapchat, epicgames and airbnb. Its scope holds
+10 in-scope URLs across 7 registrable families; 6 surfaces were probed with a control path, `/` and
+`/robots.txt` on both schemes.
+
+The first finding is a control doing its job: **`help.shop.app` answers any path with its 47KB shell**,
+so every row on that host is void and the method must not compare anything against it. On `shop.app`
+and `shop.com` the control came back 429 from the rate limiter, which settles nothing either way and is
+recorded as undetermined rather than as a pass.
+
+**`shop.app` and `shop.com` serve the same application on two domains**: identical header posture
+(HSTS, CSP, no X-Frame-Options, `access-control-allow-origin: *`), roots 132 bytes apart and robots
+files 27 bytes apart, which is what a different domain name inside the same page looks like. No
+posture divergence, and no lead.
+
+**The `shopify.com` family is a family in name only.** `partners` answers 200 from cloudflare, `accounts`
+answers 200 from envoy, and `admin` answers 403 to everything including the control path, so a 403 there
+is not a verdict about a path. Three applications on one registrable domain are not mirrors of each
+other; the method's premise does not hold and the difference is not a divergence.
+
+Numbers for the cycle: 6 surfaces probed, 3 families with two or more surfaces, 0 divergences surviving
+explanation, **0 leads**. Nothing reached the impact step because nothing survived the explanation step.
+shopify has no family of like surfaces left worth a cycle, and the next program in the order is
+goldmansachs.
+
 ### What changed in the loop
 
 The GraphQL introspection angle is wired (`gql_assessor`, question `graphql_schema`), with a test that

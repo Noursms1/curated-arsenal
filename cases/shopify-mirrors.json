@@ -1,0 +1,450 @@
+{
+ "handle": "shopify",
+ "in_scope_urls": 10,
+ "tested": 1,
+ "family": "shop.com",
+ "families": {
+  "myshopify.com": 1,
+  "shopify.com": 3,
+  "shopifyinbox.com": 1,
+  "shop.app": 2,
+  "shopify.plus": 1,
+  "shopifycloud.com": 1,
+  "shop.com": 1
+ },
+ "rows": [
+  {
+   "url": "https://shop.app/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 562265,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\" class=\"overflow-x-hidden overflow-y-auto has-data-store-menu-open:scrollbar-gutter-stable has-data-store-menu-open:overflow-y-hidden\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1\"/><link rel=\"preload\" href=\"https://shopify-assets.shopifycdn.com/shopifycloud/shop-client/production/assets/t",
+   "sha256": "72e6a443a2fdb366",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": "default-src 'self'; script-src 'nonce-e6670cad2233280bbebca41ea6c282b9' 'strict-dynamic' 'unsafe-eval' blob: 'report-sample' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' blob: cdn.shopify.com shopify-assets.shopifycdn.com sdks.shopifycdn.com https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com https://hcaptcha.com https://*.hcaptcha.com https://*.googleapis.com; media-src 'self' blob: data: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com fast.wistia.com embed-ssl.wistia.com; img-src 'self' data: blob: https: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com sdks.shopifycdn.com shopify-arrive.s3.amazonaws.com storage.googleapis.com v.shopify.com; child-src blob: merchant-feedback.shopify.com; worker-src 'self' blob:; font-src 'self' https: data: https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com; connect-src 'self' wss: wss://web-shop-client.shop.dev https: https://cdn.shopify.com https://shopify-assets.shopifycdn.com data:; object-src 'none'; upgrade-insecure-requests; frame-ancestors 'none'; frame-src 'self' https://www.facebook.com https://www.google.com/recaptcha https://recaptcha.google.com/recaptcha https://www.googletagmanager.com https://td.doubleclick.net https://shop.app https://server.shop.app https://www.youtube.com https://www.youtube-nocookie.com https://app.datadoghq.com https://lookerstudio.google.com/ https://js.stripe.com https://hooks.stripe.com https://www.sandbox.paypal.com https://www.paypal.com https://t.paypal.com https://www.paypalobjects.com https://c.paypal.com https://uri.paypal.com https://centinelapi.cardinalcommerce.com https://client.cardinaltrusted.com https://*.shopifycs.com https://*.shopifyinc.com https://*.pci.shopifyinc.com https://pay.shopify.com https://checkout.pci.shopifyinc.com/ https://www.affirm.com https://api.global.sandbox.affirm.com https://uk.affirm.com https://sandbox.uk.affirm.com https://au.affirm.com https://au.sandbox.affirm.com https://cdn1-sandbox.affirm.com https://www.google.com https://recaptcha.google.com https://hcaptcha.com https://*.hcaptcha.com https://*.myshopify.com https://checkout.shopify.com   ; report-uri https://security-reports.shopifysvc.com/csp-report?source%5Bapp%5D=shop_client_web&policy_id=post-script-src-rollout; report-to security-policy",
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://shop.app/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 2819,
+   "body_head": "#  \u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n#  \u2503  Shopify robots policy (shop.app)                                    \u2503\n#  \u2523\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\ufffd",
+   "sha256": "91332abe2d243377",
+   "server": "cloudflare",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://help.shop.app/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 47087,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" data-i18n-namespaces=\"global header shop affiliates partners contact partnerTopics content home inbox\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1\"/><meta name=\"edge-xhr-auth\" content=\"false\"/><meta name=\"document-path\" content=\"/en/shop\"/><title>Shop Help Center</title><meta name=\"description\" conten",
+   "sha256": "05d6182fecd16459",
+   "server": "envoy",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": true
+  },
+  {
+   "url": "https://help.shop.app/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 511,
+   "body_head": "# robots.txt file for help.shop.app\n#\n# help.shop.app only renders /<locale>/shop/* (and /shop/*). Every other page path redirects to\n# the Shop home, so these rules only cover the non-article paths this host serves.\n\nUser-agent: *\nDisallow: /*shop/search$\nDisallow: /*shop/search?\nDisallow: /shop/web/auth/\nDisallow: /api/collect\n\nUser-agent: PetalBot\nDisallow: /*shop/search$\nDisallow: /*shop/searc",
+   "sha256": "5cc27f66201a5703",
+   "server": "envoy",
+   "content_type": "text/plain; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "http://shop.app/",
+   "scheme": "http",
+   "status": 301,
+   "bytes": 167,
+   "sha256": "446a6087825fa73e",
+   "location": "https://shop.app/",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "http://help.shop.app/",
+   "scheme": "http",
+   "status": 301,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "location": "https://help.shop.app:443/",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://shop.app/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 429,
+   "bytes": 472547,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\" class=\"overflow-x-hidden overflow-y-auto has-data-store-menu-open:scrollbar-gutter-stable has-data-store-menu-open:overflow-y-hidden\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1\"/><link rel=\"preload\" as=\"image\" imageSrcSet=\"https://shopify-assets.shopifycdn.com/shopifycloud/shop-client/p",
+   "sha256": "39be1f64c713d79a",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": "default-src 'self'; script-src 'nonce-9f61a32658c5b35f2e8530540cb5afb2' 'strict-dynamic' 'unsafe-eval' blob: 'report-sample' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' blob: cdn.shopify.com shopify-assets.shopifycdn.com sdks.shopifycdn.com https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com https://hcaptcha.com https://*.hcaptcha.com https://*.googleapis.com; media-src 'self' blob: data: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com fast.wistia.com embed-ssl.wistia.com; img-src 'self' data: blob: https: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com sdks.shopifycdn.com shopify-arrive.s3.amazonaws.com storage.googleapis.com v.shopify.com; child-src blob: merchant-feedback.shopify.com; worker-src 'self' blob:; font-src 'self' https: data: https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com; connect-src 'self' wss: wss://web-shop-client.shop.dev https: https://cdn.shopify.com https://shopify-assets.shopifycdn.com data:; object-src 'none'; upgrade-insecure-requests; frame-ancestors 'none'; frame-src 'self' https://www.facebook.com https://www.google.com/recaptcha https://recaptcha.google.com/recaptcha https://www.googletagmanager.com https://td.doubleclick.net https://shop.app https://server.shop.app https://www.youtube.com https://www.youtube-nocookie.com https://app.datadoghq.com https://lookerstudio.google.com/ https://js.stripe.com https://hooks.stripe.com https://www.sandbox.paypal.com https://www.paypal.com https://t.paypal.com https://www.paypalobjects.com https://c.paypal.com https://uri.paypal.com https://centinelapi.cardinalcommerce.com https://client.cardinaltrusted.com https://*.shopifycs.com https://*.shopifyinc.com https://*.pci.shopifyinc.com https://pay.shopify.com https://checkout.pci.shopifyinc.com/ https://www.affirm.com https://api.global.sandbox.affirm.com https://uk.affirm.com https://sandbox.uk.affirm.com https://au.affirm.com https://au.sandbox.affirm.com https://cdn1-sandbox.affirm.com https://www.google.com https://recaptcha.google.com https://hcaptcha.com https://*.hcaptcha.com https://*.myshopify.com https://checkout.shopify.com   ; report-uri https://security-reports.shopifysvc.com/csp-report?source%5Bapp%5D=shop_client_web&policy_id=post-script-src-rollout; report-to security-policy",
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://help.shop.app/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 200,
+   "bytes": 47087,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" data-i18n-namespaces=\"global header shop affiliates partners contact partnerTopics content home inbox\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1\"/><meta name=\"edge-xhr-auth\" content=\"false\"/><meta name=\"document-path\" content=\"/en/shop\"/><title>Shop Help Center</title><meta name=\"description\" conten",
+   "sha256": "5b000df1a09674eb",
+   "server": "envoy",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://partners.shopify.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 170593,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\" /><script data-brochure-error-reporter=\"true\">(()=>{if(window.__brochureReportError)return;const l=window.CSS,g=window.WheelEvent,_=!(l&&l.supports&&l.supports(\"aspect-ratio\",\"1\")&&g&&\"wheelDelta\"in g.prototype),m=\"/__pb/ce\",B=[\"https://shopify-assets.shopifycdn.com/shopifycloud/world/brochure/\",\"https://shopify-assets.shopifycdn",
+   "sha256": "d43a38e53d257c2d",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": "frame-ancestors 'self'",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://partners.shopify.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 41,
+   "body_head": "User-agent: *\nAllow: /signup\nDisallow: /\n",
+   "sha256": "7ef98abd5140e24e",
+   "server": "envoy",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": "default-src 'self'; style-src 'self' cdn.shopifycloud.com cdn.shopify.com 'unsafe-inline' blob: cdn.shopifycdn.net fonts.googleapis.com cdn.jsdelivr.net; img-src 'self' cdn.shopifycloud.com cdn.shopify.com data: blob: partners.shopify.com proxy.shopifycdn.com www.facebook.com www.google-analytics.com www.googletagmanager.com stats.g.doubleclick.net www.gravatar.com v.shopify.com cdn.shopifycdn.net shopify-assets.shopifycdn.com help.shopify.com beta.help.shopify.com www.google.com www.google.ca notify.bugsnag.com storage.googleapis.com apps.shopify.com apps.shopifycdn.com googleads.g.doubleclick.net i.ytimg.com img.youtube.com px.ads.linkedin.com; upgrade-insecure-requests; connect-src 'self' cdn.shopify.com atlas.shopifysvc.com monorail-edge.shopifysvc.com partners.shopify.com sessions.bugsnag.com us-central1-shopify-instrumentat-ff788286.cloudfunctions.net www.google-analytics.com stats.g.doubleclick.net www.google.com storage.googleapis.com cdn.shopifycloud.com cdn.shopifycdn.net support.shopify.com notify.bugsnag.com geo.qualaroo.com autocomplete-service.shopifycloud.com rs.fullstory.com api.paylution.com uat-api.paylution.com; font-src 'self' cdn.shopifycloud.com cdn.shopifycdn.net cdn.shopify.com; frame-src 'self' *.shopifyinc.com checkout.shopifycs.com checkout.us.shopifycs.com shopify-live.streamshark.io www.youtube.com bid.g.doubleclick.net merchant-feedback.shopify.com; script-src 'self' https://cdn.shopify.com/shopifycloud/partners/ 'unsafe-inline' 'nonce-D5WJ0kBOn0UqYS/9FZy9+Q=='; report-to csp-reports",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://accounts.shopify.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 35233,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\"\n      dir=\"ltr\"\n      class=\"fresh-html\"\n      data-controller=\"home\"\n      data-action=\"index\"\n      >\n  <head>\n    \n    <meta charset=\"utf-8\">\n    <meta content=\"text/html; charset=UTF-8\" http-equiv=\"Content-Type\">\n    <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <link rel='preco",
+   "sha256": "f2c20bd501190691",
+   "server": "envoy",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": "report-to csp-reports; script-src 'self' https://cdn.shopify.com/shopifycloud/identity/ 'unsafe-inline' 'unsafe-eval' https://shopify-assets.shopifycdn.com/shopifycloud/identity/ https://shopify-assets.shopifycdn.com/shopifycloud/dux/ https://shopify-assets.shopifycdn.com/shopifycloud/web/assets/ https://shopify-assets.shopifycdn.com/static/signups/assets-prefetch.min.js https://www.googletagmanager.com/gtm.js https://hcaptcha.com/1/api.js https://cn1.hcaptcha.com/1/api.js https://www.recaptcha.net/recaptcha/api.js https://g.alicdn.com/captcha-frontend/ https://x.alicdn.com/captcha-frontend/ https://o.alicdn.com/captcha-frontend/aliyunCaptcha/AliyunCaptcha.js https://o.alicdn.com/captcha-frontend/aliyunFP/fp.min.js https://cdn.shopify.com/shopifycloud/dux/ https://cdn.shopify.com/shopifycloud/web/assets/ https://cdn.shopify.com/static/signups/assets-prefetch.min.js https://cdn.shopify.cn/shopifycloud/dux/ https://cdn.shopify.cn/shopifycloud/web/assets/ https://cdn.shopify.cn/static/signups/assets-prefetch.min.js https://cdn.shopify.cn/shopifycloud/identity/ 'nonce-4Z658HpuyhT7uz9kVlA//w=='",
+    "x-frame-options": "DENY",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://accounts.shopify.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 168,
+   "body_head": "User-Agent: Googlebot\nDisallow: /\n\nUser-Agent: Bingbot\nDisallow: /\n\nUser-Agent: Applebot\nDisallow: /\n\nUser-Agent: *\nAllow: /$\nDisallow: /*/\nDisallow: /*?\nDisallow: /*.\n",
+   "sha256": "0946c5e89a422366",
+   "server": "envoy",
+   "content_type": "text/plain",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "https://admin.shopify.com/",
+   "method": "GET",
+   "status": 403,
+   "bytes": 13057,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>Verifying your connection...</title>\n\n    <style type=\"text/css\">\n        *{box-sizing:border-box;margin:0;padding:0}html{font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;background:#FFF;font-size:62.5%;color:#303030;min-height:100%}bod",
+   "sha256": "93b6df53d5467f4e",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://admin.shopify.com/robots.txt",
+   "method": "GET",
+   "status": 403,
+   "bytes": 13096,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>Verifying your connection...</title>\n\n    <style type=\"text/css\">\n        *{box-sizing:border-box;margin:0;padding:0}html{font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;background:#FFF;font-size:62.5%;color:#303030;min-height:100%}bod",
+   "sha256": "09d403d020567318",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "http://partners.shopify.com/",
+   "scheme": "http",
+   "status": 301,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "location": "https://partners.shopify.com:443/",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "http://accounts.shopify.com/",
+   "scheme": "http",
+   "status": 301,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "location": "https://accounts.shopify.com:443/",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "shell": false
+  },
+  {
+   "url": "http://admin.shopify.com/",
+   "scheme": "http",
+   "status": 301,
+   "bytes": 167,
+   "sha256": "446a6087825fa73e",
+   "location": "https://admin.shopify.com/",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://partners.shopify.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 404,
+   "bytes": 26021,
+   "body_head": "<!DOCTYPE html>\n<html class=\"partners-ui\">\n  <head>\n    <meta charset=\"utf-8\">\n    <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Shopify Partners</title>\n    <meta name=\"csrf-param\" content=\"authenticity_token\" />\n<meta name=\"csrf-token\" content=\"tYTwvKeI5Kk5IxqzKrEdLzDyWxtqm_46t86_kMqqQcdIilyOBqCYyxQxT-Pky",
+   "sha256": "075b1d344f3bbe72",
+   "server": "envoy",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": "default-src 'self'; style-src 'self' cdn.shopifycloud.com cdn.shopify.com 'unsafe-inline' blob: cdn.shopifycdn.net fonts.googleapis.com cdn.jsdelivr.net; img-src 'self' cdn.shopifycloud.com cdn.shopify.com data: blob: partners.shopify.com proxy.shopifycdn.com www.facebook.com www.google-analytics.com www.googletagmanager.com stats.g.doubleclick.net www.gravatar.com v.shopify.com cdn.shopifycdn.net shopify-assets.shopifycdn.com help.shopify.com beta.help.shopify.com www.google.com www.google.ca notify.bugsnag.com storage.googleapis.com apps.shopify.com apps.shopifycdn.com googleads.g.doubleclick.net i.ytimg.com img.youtube.com px.ads.linkedin.com; upgrade-insecure-requests; connect-src 'self' cdn.shopify.com atlas.shopifysvc.com monorail-edge.shopifysvc.com partners.shopify.com sessions.bugsnag.com us-central1-shopify-instrumentat-ff788286.cloudfunctions.net www.google-analytics.com stats.g.doubleclick.net www.google.com storage.googleapis.com cdn.shopifycloud.com cdn.shopifycdn.net support.shopify.com notify.bugsnag.com geo.qualaroo.com autocomplete-service.shopifycloud.com rs.fullstory.com api.paylution.com uat-api.paylution.com; font-src 'self' cdn.shopifycloud.com cdn.shopifycdn.net cdn.shopify.com; frame-src 'self' *.shopifyinc.com checkout.shopifycs.com checkout.us.shopifycs.com shopify-live.streamshark.io www.youtube.com bid.g.doubleclick.net merchant-feedback.shopify.com; report-to csp-reports; script-src 'self' https://cdn.shopify.com/shopifycloud/partners/ 'unsafe-inline' https://cdn.shopify.com/shopifycloud/partners-web-platform/ https://www.googletagmanager.com/gtm.js https://tags.tiqcdn.com/utag/shopify/partners/prod/utag.js https://d2wy8f7a9ursnm.cloudfront.net/v7/bugsnag.min.js https://cdn.shopify.com/s/javascripts/tricorder/trekkie.partners.min.js 'nonce-C8oL6ylN34FSlHwqqB6dvA=='",
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://accounts.shopify.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 404,
+   "bytes": 13256,
+   "body_head": "\n\n\n<!DOCTYPE html>\n<html lang=\"en\"\n      dir=\"ltr\"\n      class=\"fresh-html\"\n      data-controller=\"application\"\n      data-action=\"\"\n      >\n  <head>\n    \n    <meta charset=\"utf-8\">\n    <meta content=\"text/html; charset=UTF-8\" http-equiv=\"Content-Type\">\n    <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <link rel='",
+   "sha256": "76a811e68ebb64ea",
+   "server": "envoy",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": null
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://admin.shopify.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 403,
+   "bytes": 13168,
+   "body_head": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>Verifying your connection...</title>\n\n    <style type=\"text/css\">\n        *{box-sizing:border-box;margin:0;padding:0}html{font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;background:#FFF;font-size:62.5%;color:#303030;min-height:100%}bod",
+   "sha256": "601ae26b0fd79876",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=UTF-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": "SAMEORIGIN",
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  },
+  {
+   "url": "https://shop.com/",
+   "method": "GET",
+   "status": 200,
+   "bytes": 562133,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\" class=\"overflow-x-hidden overflow-y-auto has-data-store-menu-open:scrollbar-gutter-stable has-data-store-menu-open:overflow-y-hidden\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1\"/><link rel=\"preload\" href=\"https://shopify-assets.shopifycdn.com/shopifycloud/shop-client/production/assets/t",
+   "sha256": "697de399c2450419",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": "default-src 'self'; script-src 'nonce-d76879400e8ad791ce19db77cfe40c7f' 'strict-dynamic' 'unsafe-eval' blob: 'report-sample' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' blob: cdn.shopify.com shopify-assets.shopifycdn.com sdks.shopifycdn.com https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com https://hcaptcha.com https://*.hcaptcha.com https://*.googleapis.com; media-src 'self' blob: data: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com fast.wistia.com embed-ssl.wistia.com; img-src 'self' data: blob: https: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com sdks.shopifycdn.com shopify-arrive.s3.amazonaws.com storage.googleapis.com v.shopify.com; child-src blob: merchant-feedback.shopify.com; worker-src 'self' blob:; font-src 'self' https: data: https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com; connect-src 'self' wss: wss://web-shop-client.shop.dev https: https://cdn.shopify.com https://shopify-assets.shopifycdn.com data:; object-src 'none'; upgrade-insecure-requests; frame-ancestors 'none'; frame-src 'self' https://www.facebook.com https://www.google.com/recaptcha https://recaptcha.google.com/recaptcha https://www.googletagmanager.com https://td.doubleclick.net https://shop.app https://server.shop.app https://www.youtube.com https://www.youtube-nocookie.com https://app.datadoghq.com https://lookerstudio.google.com/ https://js.stripe.com https://hooks.stripe.com https://www.sandbox.paypal.com https://www.paypal.com https://t.paypal.com https://www.paypalobjects.com https://c.paypal.com https://uri.paypal.com https://centinelapi.cardinalcommerce.com https://client.cardinaltrusted.com https://*.shopifycs.com https://*.shopifyinc.com https://*.pci.shopifyinc.com https://pay.shopify.com https://checkout.pci.shopifyinc.com/ https://www.affirm.com https://api.global.sandbox.affirm.com https://uk.affirm.com https://sandbox.uk.affirm.com https://au.affirm.com https://au.sandbox.affirm.com https://cdn1-sandbox.affirm.com https://www.google.com https://recaptcha.google.com https://hcaptcha.com https://*.hcaptcha.com https://*.myshopify.com https://checkout.shopify.com   ; report-uri https://security-reports.shopifysvc.com/csp-report?source%5Bapp%5D=shop_client_web&policy_id=post-script-src-rollout; report-to security-policy",
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://shop.com/robots.txt",
+   "method": "GET",
+   "status": 200,
+   "bytes": 2846,
+   "body_head": "#  \u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n#  \u2503  Shopify robots policy (shop.com)                                    \u2503\n#  \u2523\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\ufffd",
+   "sha256": "d2150d302a2997ab",
+   "server": "cloudflare",
+   "content_type": "text/plain; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "http://shop.com/",
+   "scheme": "http",
+   "status": 301,
+   "bytes": 167,
+   "sha256": "446a6087825fa73e",
+   "location": "https://shop.com/",
+   "headers": {
+    "strict-transport-security": null,
+    "content-security-policy": null,
+    "x-frame-options": null,
+    "access-control-allow-origin": null,
+    "x-content-type-options": "nosniff"
+   },
+   "shell": false
+  },
+  {
+   "url": "https://shop.com/control-cannot-exist-9f2c",
+   "method": "GET",
+   "status": 429,
+   "bytes": 472567,
+   "body_head": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\" class=\"overflow-x-hidden overflow-y-auto has-data-store-menu-open:scrollbar-gutter-stable has-data-store-menu-open:overflow-y-hidden\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1\"/><link rel=\"preload\" as=\"image\" imageSrcSet=\"https://shopify-assets.shopifycdn.com/shopifycloud/shop-client/p",
+   "sha256": "170024b745589d03",
+   "server": "cloudflare",
+   "content_type": "text/html; charset=utf-8",
+   "headers": {
+    "strict-transport-security": "max-age=15552000; includeSubDomains; preload",
+    "content-security-policy": "default-src 'self'; script-src 'nonce-3b9c136e22883d5608c1998ba58b3173' 'strict-dynamic' 'unsafe-eval' blob: 'report-sample' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' blob: cdn.shopify.com shopify-assets.shopifycdn.com sdks.shopifycdn.com https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com https://hcaptcha.com https://*.hcaptcha.com https://*.googleapis.com; media-src 'self' blob: data: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com fast.wistia.com embed-ssl.wistia.com; img-src 'self' data: blob: https: cdn.shopify.com shopify-assets.shopifycdn.com proxy.shopifycdn.com sdks.shopifycdn.com shopify-arrive.s3.amazonaws.com storage.googleapis.com v.shopify.com; child-src blob: merchant-feedback.shopify.com; worker-src 'self' blob:; font-src 'self' https: data: https://cdn.shopify.com https://shopify-assets.shopifycdn.com https://cdn.shopifycloud.com; connect-src 'self' wss: wss://web-shop-client.shop.dev https: https://cdn.shopify.com https://shopify-assets.shopifycdn.com data:; object-src 'none'; upgrade-insecure-requests; frame-ancestors 'none'; frame-src 'self' https://www.facebook.com https://www.google.com/recaptcha https://recaptcha.google.com/recaptcha https://www.googletagmanager.com https://td.doubleclick.net https://shop.app https://server.shop.app https://www.youtube.com https://www.youtube-nocookie.com https://app.datadoghq.com https://lookerstudio.google.com/ https://js.stripe.com https://hooks.stripe.com https://www.sandbox.paypal.com https://www.paypal.com https://t.paypal.com https://www.paypalobjects.com https://c.paypal.com https://uri.paypal.com https://centinelapi.cardinalcommerce.com https://client.cardinaltrusted.com https://*.shopifycs.com https://*.shopifyinc.com https://*.pci.shopifyinc.com https://pay.shopify.com https://checkout.pci.shopifyinc.com/ https://www.affirm.com https://api.global.sandbox.affirm.com https://uk.affirm.com https://sandbox.uk.affirm.com https://au.affirm.com https://au.sandbox.affirm.com https://cdn1-sandbox.affirm.com https://www.google.com https://recaptcha.google.com https://hcaptcha.com https://*.hcaptcha.com https://*.myshopify.com https://checkout.shopify.com   ; report-uri https://security-reports.shopifysvc.com/csp-report?source%5Bapp%5D=shop_client_web&policy_id=post-script-src-rollout; report-to security-policy",
+    "x-frame-options": null,
+    "access-control-allow-origin": "*",
+    "x-content-type-options": "nosniff"
+   },
+   "control": true,
+   "shell": false
+  }
+ ],
+ "control_path": "/control-cannot-exist-9f2c",
+ "catch_all": [
+  "help.shop.app"
+ ],
+ "distinct_bodies": 13,
+ "distinct_bodies_note": "computed over responses that are not the catch-all shell; 1 shell row(s) excluded",
+ "divergent_in_family": true
+}

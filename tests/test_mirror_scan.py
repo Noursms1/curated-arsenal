@@ -115,3 +115,11 @@ def test_an_empty_404_is_not_a_shell():
          "content_type": None},
     ]
     assert m.shell_rows(rows) == set()
+
+
+def test_a_plain_http_row_does_not_break_the_summary():
+    """A --http row carries no `server` key. The summary read it directly, so every --http run
+    ended in KeyError after the case file had already been written - the run looked failed while
+    the artefact was complete."""
+    source = open(os.path.join(ROOT, "scripts", "mirror_scan.py")).read()
+    assert 'r.get("server")' in source, "the summary reads r['server'] and crashes on an http row"

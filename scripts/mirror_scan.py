@@ -293,7 +293,7 @@ def main() -> int:
             print("  ERR %-55s %s" % (r["url"][:55], r["error"][:60]))
         else:
             print("  %3d %7d %s %-14s %s" % (r["status"], r["bytes"], r["sha256"],
-                                             r["server"] or "-", r["url"][:55]))
+                                             r.get("server") or "-", r["url"][:55]))
             print("        hsts=%s csp=%s xfo=%s acao=%s" % (
                 bool(r["headers"].get("strict-transport-security")),
                 bool(r["headers"].get("content-security-policy")),

@@ -1,0 +1,89 @@
+{
+ "recorded": "hand-written evidence, not generated; the rows are in cases/shopify-mirrors.json",
+ "program": "shopify",
+ "probed_at": "2026-12-21T11:27 EET",
+ "order_position": "4th in docs/PROGRAM-ORDER-COMPETITION.md, the next program after snapchat, epicgames and airbnb",
+ "scope": {
+  "in_scope_urls": 10,
+  "families": {
+   "shopify.com": 3,
+   "shop.app": 2,
+   "myshopify.com": 1,
+   "shopify.plus": 1,
+   "shopifyinbox.com": 1,
+   "shopifycloud.com": 1,
+   "shop.com": 1
+  }
+ },
+ "surfaces_probed": [
+  "https://shop.app/",
+  "https://shop.com/",
+  "https://help.shop.app/",
+  "https://partners.shopify.com/",
+  "https://accounts.shopify.com/",
+  "https://admin.shopify.com/"
+ ],
+ "path": [
+  "/",
+  "/robots.txt"
+ ],
+ "control_path": "/control-cannot-exist-9f2c",
+ "per_surface": {
+  "shop.app": {
+   "root": "200, 562265 bytes, cloudflare, hsts+csp, no xfo, acao=*",
+   "robots": "200, 2819 bytes",
+   "control": "429 from the rate limiter, so catch-all status is undetermined here, not settled either way"
+  },
+  "shop.com": {
+   "root": "200, 562133 bytes, cloudflare, hsts+csp, no xfo, acao=*",
+   "robots": "200, 2846 bytes",
+   "control": "429, same limiter answer as shop.app"
+  },
+  "help.shop.app": {
+   "root": "200, 47087 bytes, envoy, hsts, no csp, no xfo",
+   "control": "200 with the same 47087-byte body - a catch-all",
+   "consequence": "every row on this host is the shell, so nothing measured here distinguishes a path from a non-path"
+  },
+  "partners.shopify.com": {
+   "root": "200, 170593 bytes, cloudflare, hsts+csp+xfo",
+   "robots": "200, 41 bytes",
+   "control": "404, 26021 bytes - not a catch-all"
+  },
+  "accounts.shopify.com": {
+   "root": "200, 35233 bytes, envoy, hsts+csp+xfo",
+   "robots": "200, 168 bytes",
+   "control": "404, 13256 bytes - not a catch-all"
+  },
+  "admin.shopify.com": {
+   "root": "403, 13057 bytes, cloudflare",
+   "robots": "403, 13096 bytes",
+   "control": "403, 13168 bytes - the host refuses before routing, so a 403 there is not a path verdict"
+  }
+ },
+ "divergences": [
+  {
+   "pair": "shop.app vs shop.com",
+   "finding": "the same application on two domains: identical header posture (hsts, csp, no xfo, acao=*), root bodies 562265 and 562133 bytes apart by 132, robots.txt different by 27 bytes",
+   "verdict": "no posture divergence; the size delta is consistent with the domain name inside the page, and nothing in the response differs in a security-relevant way",
+   "is_lead": false
+  },
+  {
+   "pair": "partners vs accounts vs admin (shopify.com family)",
+   "finding": "three different applications on one registrable domain: different servers (cloudflare, envoy, cloudflare), different root sizes, and admin refuses everything with 403",
+   "verdict": "a family in name only; the method's premise - surfaces that should behave identically - does not hold, so this is not a divergence and not a lead",
+   "is_lead": false
+  }
+ ],
+ "catch_alls": [
+  "help.shop.app"
+ ],
+ "numbers": {
+  "surfaces_probed": 6,
+  "families_with_two_or_more": 3,
+  "divergences_that_survive_explanation": 0,
+  "leads": 0
+ },
+ "died_at_impact": "nothing reached impact: no divergence survived the explanation step, so there was no hypothesis to take to Blackbox or to a second request",
+ "next": "shopify has no family of like surfaces worth another cycle; the next program in the order is goldmansachs (5th)",
+ "defect_found_and_fixed": "an --http run ended in KeyError in the summary printer (a plain-HTTP row has no server key) after the case file was written; fixed to .get with a test"
+}
