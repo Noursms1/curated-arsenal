@@ -1,0 +1,32 @@
+"""The audit's counts come from the files, and it does not invent reachability."""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import wiring_audit  # noqa: E402
+
+
+def test_every_canonical_tool_appears_once():
+    rows = wiring_audit.audit()
+    assert len(rows) == 72
+    assert len({row["tool"] for row in rows}) == 72
+
+
+def test_the_angle_tools_are_the_only_ones_marked_reached():
+    rows = wiring_audit.audit()
+    reached = {row["tool"] for row in rows if row["reached"]}
+    assert reached == {
+        "xss_stored", "xss_reflected", "sql_injection_error_based_time_based_boo",
+        "open_redirect_advanced_30_bypass_payload", "target_secret_exposure",
+    }, reached
+
+
+def test_a_tool_that_needs_a_file_is_not_called_reachable():
+    rows = {row["tool"]: row for row in wiring_audit.audit()}
+    assert rows["api_key_leak_v5"]["reached"] is False
+    assert rows["api_key_leak_v5"]["shape"] == "path"
+    assert "cannot hand it a path" in rows["api_key_leak_v5"]["gap"]

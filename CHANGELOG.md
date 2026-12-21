@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The full wiring audit: 5 of 72 canonical tools are reachable from the loop
+`PENDING` - `scripts/wiring_audit.py`, `docs/WIRING-AUDIT.md`, `tests/test_wiring_audit.py`. Generated from `data/tools.json`, the capability map and the angle list, so the number cannot drift from the files. **5 tools are reachable by an angle; 33 have no angle at all for their capability; 34 need an input the loop does not have** (a file, a repository, a bucket, an address, a credential). The document groups the gaps by cause, orders the fixes by what would change a hunt result rather than by ease - SSRF, IDOR, GraphQL, OAuth redirect and CORS first, because each takes a URL and can produce an impact - and names the tools that are green, correct and have no business in the loop: the offline calculators, the binary and mobile analysers, and the blockchain readers, which belong to the one program that has a contract in scope.
+
+
 ### The loop runs a secret detector, not just a capability that names one
 `PENDING` - `scripts/investigate.py`, `docs/HUNT-LOG.md`. Six secret detectors are green and wired to a capability, and none of them was an angle in the loop, so nothing in the rotation called one - the wiring map said `secrets` reaches five tools while the loop's question table held four angles, none of them a secret check. `secret_exposure` is now a fifth angle, using `target_secret_exposure` (a URL, which is what the loop hands a tool). `api_key_leak_v5` stays the source-tree tool for the four programs whose scope names a repository.
 
