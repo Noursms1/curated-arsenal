@@ -54,6 +54,28 @@ pieces of code that should be identical differ, which is a question about the ap
 structure. It also produces the object path the IDOR angle needs, which the loop otherwise has no
 way to find.
 
+## Who decides what, and who is allowed to say a result is real
+
+Three roles, and they are not interchangeable. Keeping them apart is what makes each one's value
+measurable instead of pooled.
+
+- **The method decides what is worth analysing.** Which programs, which surfaces, which families,
+  which path, which hypothesis. That judgement is the method's and nothing else's.
+- **The control gate enforces whether a comparison is valid enough to move on.** A surface that
+  answers a path that cannot exist is a catch-all and its rows are void; a 429 or a 403 is an answer
+  about the limiter or the front door and never a security conclusion; two surfaces that have not
+  been shown to be the same application are not mirrors. If the gate is not satisfied, the
+  comparison does not happen, and the surface is dropped rather than compared anyway.
+- **Blackbox analyses the impact of what reaches it, and it does not grant legitimacy to a result
+  that preceded its analysis.** Its role starts at the impact step. A comparison that dies at the
+  control or at the explanation gate died before Blackbox was involved, and the report says so.
+
+Two consequences for how cycles are reported, both binding. A cycle may never be described as one
+Blackbox prevented from producing a false finding unless a candidate actually reached the impact step
+and Blackbox was the thing that killed it. And when nothing reaches the impact step, the report says
+plainly that Blackbox was not invoked in that cycle. Crediting the tool for a rejection the method
+made makes the tool look better than its own measurements support.
+
 ## The verdict condition
 
 If it produces no lead across **three cycles**, it is a failed method and gets dropped. The lead count,

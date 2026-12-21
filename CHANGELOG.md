@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The method document separates what the method decides from what the tool proves
+`PENDING` - `docs/METHOD.md`. The method decides what is worth analysing, the control gate decides whether a comparison is valid enough to move on, and Blackbox analyses the impact of what reaches it without granting legitimacy to a result that preceded its analysis. The document now says that in those terms, together with the two reporting rules that follow: no cycle is described as one the tool prevented from producing a false finding unless a candidate actually reached the impact step and the tool killed it, and a cycle where nothing reached impact says plainly that the tool was not invoked. No measured number changed.
+
+
 ### Cycle 6: shopify compared, and the family that turned out to be a name
 `PENDING` - `cases/shopify-recon.json`, `cases/shopify-mirrors.json`, `docs/HUNT-STATE.md`, `scripts/mirror_scan.py`, `tests/test_mirror_scan.py`. shopify was the next program in the order: 6 of its surfaces probed with a control path on each, on both schemes. The control earned its keep twice - `help.shop.app` answers any path with the same shell, so nothing measured there counts, and on `shop.app` and `shop.com` the limiter answered the control with 429, which is recorded as undetermined rather than as a pass. `shop.app` and `shop.com` are the same application on two domains with identical header posture and a 132-byte body difference consistent with the domain name; the `shopify.com` family is three different applications rather than mirrors, so its differences are not divergences. No divergence survived explanation, so nothing reached impact and there is no lead. The run also exposed a defect in the probe's own summary: a plain-HTTP row has no server key, so every `--http` run ended in a traceback after the case file had been written; fixed and pinned with a test.
 
