@@ -1,5 +1,5 @@
 {
-  "_comment": "One row per module that opens its own connection. A name in KNOWN_UNGUARDED without a row here fails tests/test_net_sites.py, so the list cannot grow in the commit that needs it. reachable_from_run says whether a run can reach the module today; decision is what was decided about it, in one line.",
+  "_comment": "One row per module that opens its own connection. reachable_from_run means a run reaches this module AND the connection is made in the app's process, which is the hole the guard cannot see. A module a run reaches but whose requests happen in the runner's child is reachable_from_run=false with the reason in its decision. A name in KNOWN_UNGUARDED without a row here fails tests/test_net_sites.py, so the list cannot grow in the commit that needs it.",
   "version": 1,
   "decisions": [
     {
@@ -24,8 +24,8 @@
     },
     {
       "module": "engine/replay.py",
-      "reachable_from_run": true,
-      "decision": "requests are made inside the runner's child, where the guard is installed"
+      "reachable_from_run": false,
+      "decision": "reached by a run, but its requests are made inside the runner's child, where the guard is installed; the module itself only builds the plan"
     },
     {
       "module": "engine/surface.py",

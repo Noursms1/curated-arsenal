@@ -70,6 +70,29 @@ def test_every_known_unguarded_name_has_a_decision_row():
         assert str(row.get("decision") or "").strip(), name
 
 
+def test_the_reachable_count_is_six_and_every_row_says_which_kind_it_is():
+    """One number, with its label, so the size of the hole cannot have two values.
+
+    reachable_from_run means a run reaches the module and the connection is made
+    in the app's process. A module a run reaches whose requests happen inside the
+    runner's child is not in this set, and its row says why.
+    """
+    net_sites = _module()
+    rows = net_sites.load_decisions()
+    reachable = {row["module"] for row in rows if row["reachable_from_run"]}
+    assert reachable == {
+        "engine/credential_check.py",
+        "engine/redirects.py",
+        "engine/surface.py",
+        "engine/sources/archive.py",
+        "engine/sources/endpoints.py",
+        "engine/sources/http.py",
+    }
+    replay = [row for row in rows if row["module"] == "engine/replay.py"][0]
+    assert replay["reachable_from_run"] is False
+    assert "child" in replay["decision"]
+
+
 def test_a_name_added_without_a_row_is_reported(monkeypatch):
     """The control: the gate fires on the sixteenth name."""
     net_sites = _module()
