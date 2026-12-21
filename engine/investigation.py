@@ -214,6 +214,20 @@ class CaseFile:
 def _outcome_from_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     """What one tool's answer means, in the three-valued terms."""
     findings = payload.get("findings") or []
+    # A tool can say its own detection is tentative - the SQL-injection check labels a
+    # boolean inference that way, and it was wrong twice in one night on pages that ignore
+    # the parameter. A tentative detection is a lead: it does not close the question, and
+    # the attempt is recorded as cannot_determine with the lead kept in the detail so the
+    # next angle can answer it.
+    tentative = [f for f in findings if str(f.get("confidence") or "").lower() == "tentative"]
+    if tentative and not [f for f in findings
+                          if str(f.get("confidence") or "").lower() != "tentative"]:
+        first = tentative[0]
+        return {"outcome": CANNOT_DETERMINE, "pair": False,
+                "requests_sent": payload.get("requests_sent"),
+                "kind": str(first.get("kind") or ""),
+                "detail": "a tentative detection, which is a lead and not a verdict: %s"
+                          % str(first.get("title") or "a tentative finding")}
     with_pair = [f for f in findings if f.get("pair")]
     sent = payload.get("requests_sent")
     if with_pair:

@@ -9,6 +9,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### A tentative detection is a lead, not a verdict
+`PENDING` - `engine/investigation.py`, `tests/test_tentative_is_a_lead.py`, `docs/HUNT-LOG.md`. The SQL-injection tool labels a boolean inference `tentative`, and that branch was wrong twice in one night on pages that ignore the parameter - `developer.playcanvas.com` and `kit.snapchat.com` both answered the same bytes to a baseline, a trailing quote, a true condition and a false condition. The loop no longer closes a question on a tentative finding: the attempt is recorded as cannot_determine with the lead kept in the detail, so the next angle answers it. A firm finding, alone or beside a tentative one, still closes the question.
+
+
 ### A second negative twin for the redirect check, and the handler bug that hid it
 `PENDING` - `engine/controls.py`, `tests/test_redirect_locale_twin.py`, `docs/BENCHMARK.md`. The open-redirect check now has two negatives: the one that only ever redirects to its own path, and a locale redirect that carries the payload along in the query - the exact shape that produced a false positive on a live target. The first version of that route raised inside the handler (`quote` was shadowed by a later local import), so it answered nothing, and a tool that gets no answer reports no finding: the benchmark counted a skipped case as a true negative. A test now asks the twin directly for its `302` and its `Location`. Re-measured: **16 true positives, 0 misses, 14 true negatives, 0 false positives**, 1 run failure, 4 cannot_determine, and zero handler exceptions in the log.
 
