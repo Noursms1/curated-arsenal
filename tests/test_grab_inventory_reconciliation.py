@@ -131,3 +131,19 @@ def test_the_containment_is_in_the_script_and_not_only_in_the_record():
     source = open(os.path.join(ROOT, "scripts", "inventory_scan.py"), encoding="utf-8").read()
     assert "CONTAINMENT" in source and "_refuse_remote" in source
     assert "inventory_script_defects" in source, "the refusal must name the defect reference"
+
+def test_pre_http_rows_make_no_header_claim():
+    """A handshake that never completed carries no header, and the row must say exactly that.
+
+    Locked as data/invariants.json entry no-header-claim-without-a-request: saying the
+    header rule was not broken is not the same as saying nothing was sent, and the
+    difference is what the program reads.
+    """
+    pre = [r for r in ROWS["rows"] if r.get("http_request") == "none sent"]
+    assert pre, "no row is marked pre-HTTP, which cannot be true of this inventory"
+    for row in pre:
+        assert row["identification_header"].startswith("not applicable"), row["host"]
+        assert "no HTTP request was sent" in row["identification_header"], row["host"]
+    others = [r for r in ROWS["rows"] if r.get("http_request") != "none sent"]
+    assert all("not applicable" not in (r.get("identification_header") or "") for r in others), (
+        "a row that may have sent a request claims the header was not applicable")

@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-21
 
+### The locked behaviours get a gate, and the scope reader's registration turns CI red
+`PENDING` - `data/invariants.json`, `docs/INVARIANTS.md`, `tests/test_invariants.py`, `tests/test_no_redirect_invariant.py`, `tests/test_grab_inventory_reconciliation.py`, `engine/sources/whattotest.py`, `tests/test_catalogue_consolidation.py`.
+
+A habit of withdrawing claims is not a system, so the proven behaviours now live in a
+registry that CI enforces. `data/invariants.json` holds one entry per locked behaviour
+with its proof, the date it was locked and its state; `tests/test_invariants.py` fails
+the build when a locked entry's test is missing, renamed, skipped, xfail'd or does not
+pass on its own, and holds the document to the registry so the prose cannot drift from
+the gate. An entry leaves `locked` only through an `exited` entry carrying the reason,
+who decided, the date and what replaces it, and the old entry stays in the file marked -
+the same way a withdrawn claim stays in a case record. Three behaviours are locked
+tonight: no redirect is followed, counts come from rows, and a row that never sent a
+request makes no header claim. The behaviours that arrive with the open branch are
+added when their proof lands, because an entry with no proof is not an entry.
+
+The same landing fixes a red build I caused. Registering `scope_read` moved the
+catalogue to a new id count and left the tool unmapped in the recon source map, and my
+chunked local runs stopped before the two tests that hold those numbers. CI caught it:
+`test_the_catalogue_is_one_canonical_tool_per_job`, `test_the_stats_add_up` and
+`test_the_unmapped_reason_is_never_needed`. The tool is now mapped as not-for-a-target
+with its reason, the counts move with it, and the comment records which tool moved them.
 ### The no-redirect behaviour becomes a test, the three defects get construction sites, and the request-line interval closes
 `6c950db` - `cases/grab-inventory.json`, `tests/test_no_redirect_invariant.py`, `docs/VERIFICATION.md`, `tests/test_grab_inventory_reconciliation.py`.
 

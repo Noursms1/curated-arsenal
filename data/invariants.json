@@ -1,0 +1,37 @@
+{
+ "version": 1,
+ "what_this_is": "The locked behaviours: things this repository has proven, where losing one quietly would be worse than never having had it. Each entry names the proof. CI runs tests/test_invariants.py, which fails if a locked entry's test is missing, skipped, xfail'd or does not pass.",
+ "the_exit": "An entry leaves locked only through an entry whose state is exited, carrying the reason, who decided, the date and what replaces it. The old entry stays in this file, marked, the same way a withdrawn claim stays in the record instead of vanishing.",
+ "entries": [
+  {
+   "id": "no-redirect-followed",
+   "behaviour": "A 3xx is an observation: the status and the Location are recorded and the destination is never contacted.",
+   "proof": {
+    "test": "tests/test_no_redirect_invariant.py::test_a_302_is_recorded_and_the_destination_is_never_contacted"
+   },
+   "locked_at": "2026-12-21",
+   "state": "locked",
+   "why_it_matters": "This behaviour already existed and I wrongly reported it as a defect. If a rebuilt request path loses it, requests leave the estate and nothing says so."
+  },
+  {
+   "id": "counts-come-from-rows",
+   "behaviour": "A count is derived from the rows it describes. A counter kept beside a list is never a source of truth.",
+   "proof": {
+    "test": "tests/test_grab_inventory_reconciliation.py::test_the_derived_numbers_match_the_rows"
+   },
+   "locked_at": "2026-12-21",
+   "state": "locked",
+   "why_it_matters": "The inventory's request counter disagreed with its own rows and could not be reconciled afterwards; the difference became a question nobody could answer."
+  },
+  {
+   "id": "no-header-claim-without-a-request",
+   "behaviour": "A row that never sent an HTTP request makes no claim about the identification header: the field says none sent and not applicable, and the request-side field is named for what was built, not what was sent.",
+   "proof": {
+    "test": "tests/test_grab_inventory_reconciliation.py::test_pre_http_rows_make_no_header_claim"
+   },
+   "locked_at": "2026-12-21",
+   "state": "locked",
+   "why_it_matters": "A handshake that never completed carries no header and breaks no rule. Saying that is not the same as saying nothing was sent, and the difference is what the program reads."
+  }
+ ]
+}

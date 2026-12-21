@@ -416,6 +416,11 @@ NOT_FOR_A_TARGET: Sequence[Dict[str, Any]] = (
         "ids": ("_api_spec",),
     },
     {
+        "capability": "scope_reading",
+        "why_not": "it reads a saved scope page and a saved policy on this machine, not a host",
+        "ids": ("scope_read",),
+    },
+    {
         "capability": "smart_contracts",
         "why_not": "it reads a contract address, an ABI or Solidity source, not a host",
         "ids": (
