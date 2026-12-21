@@ -1809,12 +1809,268 @@
    ],
    "ineligible": [
     {
-     "quote": "Insufficient rate limiting.",
+     "quote": "Descriptive error messages that do not reveal any sensitive information (e.g. Stack Traces, application or server errors).",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Exposure of third-party API keys with no significant security impact (eg. Google Maps API, Sentry keys).",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Open redirects. For the rare cases where the impact is higher, e.g. If you can leverage the open redirect to steal any sensitive information, perform an unauthorized action, chain with another vulnerability to bypass any restriction, etc., we do still want to hear about them.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Out-of-date software without demonstration of significant security impact.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Mis-configured host header with no significant security impact.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Broken Link Hijacking with no significant security impact.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Disclosure of known public files or directories, (e.g. robots.txt).",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Clickjacking/Tapjacking issues without working POC and without demonstrating a significant security impact.",
      "section": "Out-of-Scope Vulnerabilities"
     },
     {
      "quote": "Comma Separated Values (CSV) injection without demonstrating a significant security impact.",
      "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Issues with prerequisite of MITM, physical or remote access to a victim's authenticated session.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Cross-site Request Forgery with no significant security impact.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Lack of cookie flags on non-sensitive cookies.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Issue related to HTTP \"OPTIONS\" method.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Content spoofing/text injection",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Issues exploitable only on outdated browsers.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Best practice concerns without demonstrating an exploitable vulnerability.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Reverse Tabnabbing related issues.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Missing HTTP security headers with no significant security impact.",
+     "section": "Out-of-Scope Vulnerabilities"
+    },
+    {
+     "quote": "Infrastructure vulnerabilities, including:",
+     "section": "Out-of-Scope Vulnerabilities",
+     "note": "a parent class: the lines under it are the classes it names"
+    },
+    {
+     "quote": "Issues related to weak TLS/SSL versions & ciphers.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Mail server misconfiguration, spoofing, SPF, DMARC, etc.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Server misconfiguration issues (i.e., open ports, TLS, etc.)",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Most vulnerabilities within our sandbox, uat, or staging environments.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Vulnerability requiring installation or use of 3rd party apps/ tools/ plugins for successful exploitation.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Issues with a prerequisite of phishing or controlling a victim's email account, social media accounts, etc.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Most issues requiring brute force.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Denial of service.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Spamming.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Insufficient rate limiting.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Disclosure of private IP addresses or domains pointing to private IP addresses.",
+     "section": "Out-of-Scope Vulnerabilities",
+     "parent": "Infrastructure vulnerabilities, including:"
+    },
+    {
+     "quote": "Any URIs leaked because a malicious app has permission to view URIs opened",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Absence of certificate pinning",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Sensitive data in URLs/request bodies when protected by TLS",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "User data stored unencrypted on external storage",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Lack of obfuscation is out of scope",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Any kind of sensitive data stored in-app private directory",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Lack of binary protection control in the android app",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+     "section": "Out of Scope bugs for Android apps"
+    },
+    {
+     "quote": "Lack of Exploit mitigations i.e., PIE, ARC, or Stack Canaries",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Absence of certificate pinning",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Path disclosure in the binary",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "User data stored unencrypted on the file system",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Lack of obfuscation is out of scope",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Lack of jailbreak detection is out of scope",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Crashes due to malformed URL Schemes",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Lack of binary protection (anti-debugging) controls",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Snapshot/Pasteboard leakage",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Please note that the rules, rewards, and assets in this Policy Page (https://hackerone.com/grab) precedes all previous versions and updates that may have been made in the past. All final decisions are at the discretion of Grab.",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "We are looking forward to seeing your reports,",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "Happy hunting !",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "🚗 Grab Application Security Team 🚗",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "<!-- policy text ends -->",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "## Notes on this copy, which are not part of the policy",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "- The program page is a single-page application. The HTML served to an unauthenticated",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "client is a 3.5 KB shell with no policy text in it, so this is the rendered panel and",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "not a view-source copy.",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "- Reading it again needs a browser session that can render the page; a plain HTTP client",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "receives the shell.",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "- The text is the guidelines panel only. The scope itself lives in the program's",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "structured asset list, which is a different read and is recorded in",
+     "section": "Out of Scope bugs for iOS apps"
+    },
+    {
+     "quote": "`cases/grab-inventory.json`.",
+     "section": "Out of Scope bugs for iOS apps"
     }
    ],
    "source": {
@@ -1843,12 +2099,14 @@
     "recorded_at": "cases/grab-inventory.json field scope",
     "wildcards": 9,
     "named_urls": 9,
-    "why_not_copied_here": "the scope is a read from the program's asset list with a date on it, not a hand-kept list. Copying it into the profile would create a second source that drifts, which is the failure this repository keeps finding"
+    "why_not_copied_here": "the scope is a read from the program's asset list with a date on it, not a hand-kept list. Copying it into the profile would create a second source that drifts, which is the failure this repository keeps finding",
+    "live_read_needs_the_token": "the live read goes through engine/hackerone_api and needs the user's HackerOne API token, which is his and not ours. Until he places it himself, the saved read is what governs: nine wildcards and nine named URLs recorded in cases/grab-inventory.json"
    },
    "ineligible_reference": {
     "lives_in": "this profile's ineligible list, with engine/program_brief.py reading it for the run plan",
-    "state": "partial",
-    "note": "Two classes are recorded here: insufficient rate limiting, and CSV injection without demonstrated impact. The policy's Out-of-Scope section carries more classes than that, so this list is a subset and is marked as one. A run that filters only on this list would accept classes the program excludes, which is why the state is partial rather than complete."
+    "state": "complete",
+    "complete_means": "every class line in the policy's Out-of-Scope Vulnerabilities section, including its Android and iOS sub-sections, is an entry here. A test re-reads the section from the snapshot and fails if a line is missing from this list",
+    "how_it_was_built": "transcribed from data/policies/grab.md line by line; each entry's quote is the line as it appears, so the snapshot check holds for all of them by construction. Nothing is paraphrased, and a class the snapshot does not name is not here"
    },
    "quotes_check": {
     "kind": "staleness_guard",

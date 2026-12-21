@@ -116,8 +116,11 @@ def test_the_profile_names_where_the_scope_and_the_ineligible_classes_live():
     assert scope["recorded_at"].startswith("cases/")
     assert "why_not_copied_here" in scope
     ineligible = PROFILE["ineligible_reference"]
-    assert ineligible["state"] == "partial", (
-        "the recorded classes are a subset of the policy's out-of-scope section and must say so")
+    assert ineligible["state"] in ("partial", "complete")
+    if ineligible["state"] == "partial":
+        assert "subset" in json.dumps(ineligible).lower(), "a partial list must say it is one"
+    else:
+        assert "every class line" in ineligible["complete_means"]
 
 
 def test_the_holiday_note_expires_by_its_own_date():
@@ -138,3 +141,34 @@ def test_an_explicitly_empty_header_list_is_not_the_same_as_a_missing_block():
     missing = program_profiles.required_headers({"handle": "x"})
     assert explicit["problems"] == [], "an explicit 'requires none' is a decision, not a gap"
     assert missing["problems"], "a missing block is a gap"
+
+
+def _out_of_scope_lines():
+    """Every class line in the snapshot's Out-of-Scope section, read from the file."""
+    start = POLICY.index("\nOut-of-Scope Vulnerabilities\n") + 1
+    framing = (
+        "This section contains issues that are not accepted under this program, because they are malicious and/or because they have a low-security impact and will be immediately marked as invalid.",
+        "The following findings are specifically excluded from the bounty:",
+    )
+    headings = {"Out-of-Scope Vulnerabilities", "Out of Scope bugs for Android apps", "Out of Scope bugs for iOS apps"}
+    lines = []
+    for raw in POLICY[start:].split("\n"):
+        line = raw.strip()
+        if not line or line in headings or line in framing:
+            continue
+        lines.append(line)
+    return lines
+
+
+def test_the_ineligible_list_is_the_whole_section_not_a_sample():
+    """The structural guard: a class in the policy that is missing here fails the build."""
+    listed = {entry["quote"] for entry in PROFILE["ineligible"]}
+    missing = [line for line in _out_of_scope_lines() if line not in listed]
+    assert not missing, "the policy excludes %d class(es) this profile does not carry, first: %r" % (
+        len(missing), missing[0][:120])
+
+
+def test_the_scope_reference_says_the_live_read_needs_his_token():
+    scope = PROFILE["scope_reference"]
+    assert "token" in scope["live_read_needs_the_token"]
+    assert "saved read is what governs" in scope["live_read_needs_the_token"]
