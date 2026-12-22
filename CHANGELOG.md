@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### A link whose path is /ott logs the app in with the token it carries
+`da76360` - `cases/capital-com-one-time-token.md`.
+
+The app's deep-link routing lives in its own JavaScript, so that is where it was read.
+The Firebase dynamic-link handler passes the plugin's `deepLink` string to the router; the
+router matches on the pathname alone; `/ott` is one of the 34 registered selectors; its
+extractor turns the query's `t` into an `ONE_TIME_TOKEN` event; and the startup handler's
+`onOneTimeToken` logs in with that token whenever the app is not already logged in. There
+is no screen and no confirmation between the link and the login request.
+
+The manifest decides what can be delivered. On `capital.com` all 195 `https` entries name
+their path or pattern explicitly and `/ott` is not among them; `capitaltrading.page.link`
+is claimed with `pathPrefix="/"` on both schemes, which is the host a composed dynamic
+link would use.
+
+The page records this as a code path and says what it does not establish: that a composed
+dynamic link reaches the router as an attacker's `deepLink`, that a token minted for one
+account is accepted on another device, and that an operator can obtain a token for their
+own account at all. Each one decides whether it is reportable, and the emulator probe is
+the next stage rather than a conclusion.
+
 ### The exported Facebook shim loads nothing, and the page says so
 `ae4a283` - `cases/capital-com-route-to-webview.md`.
 
