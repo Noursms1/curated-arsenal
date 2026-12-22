@@ -1,0 +1,99 @@
+# -*- coding: utf-8 -*-
+"""The automation badge says permitted only when the policy was read and allowed it.
+
+The badge exists so a person does not have to open every program to learn whether
+it forbids automated testing. The failure that matters is the other direction: a
+row badged `permitted` that turns out to forbid automation sends a run where it is
+banned. These tests hold the safe direction.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from engine import program_automation as automation  # noqa: E402
+
+
+def brief_with(state, status="ok"):
+    return {"status": status, "items": [{"id": "automated_scanning", "state": state}]}
+
+
+@pytest.mark.parametrize("state,expected", [
+    ("forbidden", automation.FORBIDDEN),
+    ("allowed", automation.PERMITTED),
+    ("needs_validation", automation.PERMITTED),
+    ("not_stated", automation.NOT_STATED),
+    ("", automation.NOT_STATED),
+    ("something_new", automation.NOT_STATED),
+])
+def test_the_badge_follows_the_card_s_own_parse(state, expected):
+    assert automation.badge(brief_with(state)) == expected
+
+
+def test_a_brief_that_could_not_be_read_is_never_permitted():
+    unavailable = {"status": "unavailable", "reason": "policy_unavailable",
+                   "items": [{"id": "automated_scanning", "state": "not_stated"}]}
+    assert automation.badge(unavailable) == automation.NOT_STATED
+
+
+def test_no_brief_no_automation_line_and_no_policy_text_are_all_not_stated():
+    assert automation.badge(None) == automation.NOT_STATED
+    assert automation.badge({}) == automation.NOT_STATED
+    assert automation.badge({"items": []}) == automation.NOT_STATED
+    assert automation.badge({"items": [{"id": "request_rate", "state": "stated"}]}) == automation.NOT_STATED
+
+
+class Store:
+    def __init__(self):
+        self.doc = None
+
+    def load_doc(self):
+        return self.doc
+
+    def save_doc(self, doc):
+        self.doc = doc
+
+
+def test_a_badge_is_cached_against_the_policy_it_was_read_from():
+    store = Store()
+    digest = automation.policy_hash("Automated scanning is not permitted.")
+    assert automation.remember(store, "capital-com", automation.FORBIDDEN, digest, "live")
+    entry = automation.recall(store, "capital-com")
+    assert entry["badge"] == automation.FORBIDDEN
+    assert entry["policy_sha256"] == digest
+
+
+def test_the_cache_key_ignores_case_and_whitespace():
+    store = Store()
+    automation.remember(store, "  Capital-Com ", automation.FORBIDDEN, "x")
+    assert automation.recall(store, "capital-com")["badge"] == automation.FORBIDDEN
+
+
+def test_a_cache_that_cannot_be_written_is_a_miss_not_an_error():
+    class Broken:
+        def load_doc(self):
+            raise RuntimeError("no store")
+
+        def save_doc(self, doc):
+            raise RuntimeError("no store")
+
+    assert automation.recall(Broken(), "capital-com") is None
+    assert automation.remember(Broken(), "capital-com", automation.FORBIDDEN, "x") is False
+
+
+def test_an_unknown_badge_value_is_never_returned_from_the_cache():
+    store = Store()
+    store.save_doc({automation.cache_key("acme"): {"badge": "permitted_maybe"}})
+    assert automation.recall(store, "acme") is None
+
+
+def test_the_three_labels_are_the_three_states():
+    assert set(automation.LABELS) == set(automation.BADGES)
+    assert automation.LABELS[automation.PERMITTED] == "automation: permitted"
+    assert automation.LABELS[automation.FORBIDDEN] == "automation: forbidden"
+    assert automation.LABELS[automation.NOT_STATED] == "automation: not stated"

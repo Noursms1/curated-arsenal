@@ -3620,6 +3620,60 @@ def api_whoami():
     )
 
 
+def _automation_store():
+    """The deployment's store, or None when it cannot be reached.
+
+    A badge cache that is unavailable is a cache miss, not a failed request: the
+    list still answers, every row says `not stated`, and nothing claims a policy
+    was read when it was not.
+    """
+    from engine import access
+
+    try:
+        return access.state_store_from_env(BASE_DIR)
+    except Exception:  # noqa: BLE001 - see the docstring
+        return None
+
+
+def _badge_programs(result: Dict[str, Any]) -> None:
+    """Put an automation badge on every row, from what has already been read.
+
+    No policy is fetched here. A row is badged only when this deployment read that
+    program's policy before and cached the answer against its hash; everything else
+    says `not stated`, and the panel says that opening a program reads its policy.
+    """
+    from engine import program_automation
+
+    store = _automation_store()
+    for program in result.get("programs") or []:
+        if not isinstance(program, dict):
+            continue
+        entry = program_automation.recall(store, program.get("handle") or "")
+        badge = (entry or {}).get("badge") or program_automation.NOT_STATED
+        program["automation"] = badge
+        program["automation_label"] = program_automation.LABELS[badge]
+        program["automation_source"] = "cached" if entry else "not_read"
+
+
+def _remember_program_badge(handle: str, result: Dict[str, Any]) -> None:
+    """Cache the badge the card just earned, against the policy it was read from."""
+    from engine import program_automation
+
+    store = _automation_store()
+    brief = result.get("brief") if isinstance(result, dict) else None
+    badge = program_automation.badge(brief)
+    program_automation.remember(
+        store,
+        handle,
+        badge,
+        program_automation.policy_hash((result or {}).get("policy")),
+        "live",
+    )
+    if isinstance(result, dict):
+        result["automation"] = badge
+        result["automation_label"] = program_automation.LABELS[badge]
+
+
 @app.route("/api/hackerone/programs", methods=["GET"])
 @tool_route(engagements, keys, access)
 def api_hackerone_programs():
@@ -3637,6 +3691,7 @@ def api_hackerone_programs():
         result = hackerone_api.fetch_programs(username, token)
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
+    _badge_programs(result)
     return call.respond(result=result)
 
 
@@ -3652,6 +3707,7 @@ def api_hackerone_program_scope(handle: str):
         result = hackerone_api.fetch_program_detail(handle, username, token)
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
+    _remember_program_badge(handle, result)
     return call.respond(result=result)
 
 
