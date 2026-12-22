@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### Two surface tools the Android chain can run today: the deep links, and the diff
-`6b80fef` - `data/scripts/apk_deeplink_map.py`, `data/scripts/apk_version_diff.py`,
+`35ee366` - `data/scripts/apk_deeplink_map.py`, `data/scripts/apk_version_diff.py`,
 `data/scripts/_apk_package.py`, `tests/test_apk_deeplink_map.py`,
 `tests/test_apk_version_diff.py`, `tests/apk_pair_fixtures.py`, `data/tools.json`.
 
