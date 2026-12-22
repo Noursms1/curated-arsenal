@@ -9,6 +9,44 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A real package's report is a report, and every exported component has a name
+`PENDING` - `data/scripts/apk_surface.py`, `data/scripts/android_manifest_audit.py`,
+`data/reviews/apk_surface.md`, `skills/re/apk-surface/SKILL.md`, `data/tools.json`,
+`tests/test_apk_surface.py`, `tests/test_apk_run_path.py`.
+
+The first run against a real package found two things wrong with what a reader
+received, and neither was about what the tool measured.
+
+**The report was a dump, and the runner cut it.** `apk_surface` printed every
+class of every DEX, every string of every pool and every archive member:
+3,643,968 bytes for `org.fdroid.fdroid`. The runner keeps 128 KiB of a tool's
+output, so what reached a caller was a truncation object - and a truncation
+object that arrives where a report was expected is the worst kind of wrong
+answer, because it looks like one. The report now prints a sample of each table
+(class 60 per DEX, string 40 per DEX cut to 120 characters, 50 members), each
+beside the count it was taken from, and writes the whole of every table to a
+document it names: `results.report.full_document` carries the file, its size and
+its sha256. The same package now prints 84,473 bytes, whole, and
+`results.report.complete` with `results.report.sampled` lets a client tell a
+whole report from a cut one without reading the tool's source. `--no-full-document`
+skips the file and the report says so rather than leaving a reader to guess.
+
+**Exported components were counted, not named.** "activity: 4, activity-alias: 3,
+receiver: 2, service: 1" is not something a person can chase; the same run now
+names `org.fdroid.MainActivity`, `org.fdroid.ui.panic.PanicActivity`,
+`org.fdroid.ui.repositories.UpdateRepoActivity` (guarded by
+`org.fdroid.fdroid.permission.UPDATE_REPOS`), `androidx.work.impl.diagnostics.DiagnosticsReceiver`
+(guarded by `android.permission.DUMP`) and the rest, each with whether a
+permission guards it, how many intent filters it answers and which actions those
+name, and a provider's authorities. That is the difference between a number and a
+lead: an unguarded exported component that answers an arbitrary intent is
+reachable, and a guarded one is a question about the guard. Findings on the same
+package went from 7 to 16, and the 10 new ones are the 10 exported components
+named.
+
+The verdict, the evidence counting and the gate are untouched: both changes are
+about what the reader receives.
+
 ### An APK goes in and a checked report comes out, on evidence a file reader can actually produce
 `8903717` - `data/scripts/_contract.py`, `engine/verdict.py`, `app.py`,
 `engine/class_library.py`, `engine/controls.py`, `config/tool_output_classes.json`,

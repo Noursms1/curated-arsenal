@@ -231,6 +231,37 @@ def declared_flag(element, key, prefix=ANDROID_NS):
     return {'true': True, 'false': False}.get(value)
 
 
+EXPORTED_LIMIT = 200
+
+
+def component_entry(kind, node):
+    """One exported component, named, with what decides whether it is reachable.
+
+    `permission` is the guard the manifest declares on the component itself; an
+    empty value is the interesting one, because it means any app on the device
+    can start it. `intent_filters` and `actions` say what it answers, and a
+    provider's `authorities` is the name another app addresses it by.
+    """
+    filters = node.findall('intent-filter')
+    actions = sorted({
+        action.get(ANDROID_NS + 'name')
+        for intent_filter in filters
+        for action in intent_filter.findall('action')
+        if action.get(ANDROID_NS + 'name')
+    })
+    entry = {
+        'kind': kind,
+        'name': node.get(ANDROID_NS + 'name'),
+        'permission': node.get(ANDROID_NS + 'permission'),
+        'intent_filters': len(filters),
+        'actions': actions,
+    }
+    authorities = node.get(ANDROID_NS + 'authorities')
+    if authorities:
+        entry['authorities'] = authorities
+    return entry
+
+
 def network_summary(root):
     if root.tag != 'network-security-config':
         raise ValueError('expected an Android network-security-config XML root')
@@ -268,6 +299,14 @@ def audit_manifest(path, network_config=None):
             'explicitly_unexported': sum(x is False for x in flags),
             'unset_or_unresolved': sum(x is None for x in flags),
             'with_intent_filters': sum(node.find('intent-filter') is not None for node in nodes),
+            # A count is not something a reader can chase: "7 activities exported"
+            # names nothing, and the two that matter are the two that are guarded
+            # by no permission and answer any intent. Every exported component is
+            # named here with what decides whether it is reachable - the
+            # permission that guards it, the filters it answers, and its actions.
+            'exported': [component_entry(kind, node) for kind, node, flag
+                         in ((kind, node, flag) for node, flag in zip(nodes, flags))
+                         if flag is True][:EXPORTED_LIMIT],
         }
     return {
         'package': root.get('package'),
@@ -359,13 +398,26 @@ def as_findings(report, target):
             'usesCleartextTraffic', 'true')
 
     components = report.get('components') or {}
-    exported = {kind: data.get('explicitly_exported', 0)
-                for kind, data in components.items()
-                if isinstance(data, dict) and data.get('explicitly_exported')}
-    if exported:
-        add('exported', 'Exported components are reachable by other apps',
-            ', '.join('%s: %d' % (kind, count) for kind, count in sorted(exported.items())),
-            'components', ', '.join(sorted(exported)))
+    for kind in sorted(components):
+        data = components.get(kind)
+        if not isinstance(data, dict):
+            continue
+        for component in data.get('exported') or []:
+            if not isinstance(component, dict):
+                continue
+            guard = component.get('permission')
+            filters = component.get('intent_filters') or 0
+            actions = component.get('actions') or []
+            detail = '%s %s is declared exported' % (kind, component.get('name'))
+            detail += ('; guarded by %s' % guard if guard
+                       else '; no permission guards it, so any app on the device can start it')
+            detail += ('; answers %d intent filter(s)%s' % (
+                filters, (' for ' + ', '.join(actions)) if actions else '')
+                if filters else '; declares no intent filter')
+            if component.get('authorities'):
+                detail += '; serves authorities %s' % component['authorities']
+            add('exported', 'Exported %s: %s' % (kind, component.get('name')),
+                detail, 'components', '%s %s' % (kind, component.get('name')))
 
     for permission in report.get('permissions') or []:
         why = SUSPICIOUS_PERMISSIONS.get(permission)

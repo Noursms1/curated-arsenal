@@ -58,6 +58,23 @@ def document(result):
     return body
 
 
+def full_document(body):
+    """The whole of every table, from the file the report names and hashes.
+
+    The report itself prints a sample of each table, because a real package's
+    tables are megabytes and the runner keeps 128 KiB of output. Completeness
+    moved into this document, so the test reads it rather than the sample: what
+    the tool read is asserted against what it says it read.
+    """
+    block = body["results"]["report"]["full_document"]
+    assert block, "this run wrote no full document"
+    with open(block["path"], "rb") as handle:
+        raw = handle.read()
+    assert hashlib.sha256(raw).hexdigest() == block["sha256"], "the document does not match its hash"
+    assert len(raw) == block["size"]
+    return json.loads(raw)
+
+
 def refused(result):
     assert result["exit_code"] == 2, result["stdout"] + result["stderr"]
     body = json.loads(result["stdout"])
@@ -73,27 +90,34 @@ def test_the_hashes_are_the_ones_the_builder_wrote():
     path, truth = sample()
     body = document(run("--apk", path, "--json"))
     results = body["results"]
+    full = full_document(body)
 
     assert results["apk"]["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert results["apk"]["size"] == path.stat().st_size
     assert results["apk"]["entries"] == len(truth["members"])
 
     with zipfile.ZipFile(path) as archive:
-        for entry in results["entries"]:
+        for entry in full["entries"]:
             assert entry["sha256"] == hashlib.sha256(archive.read(entry["name"])).hexdigest(), entry["name"]
-    assert sorted(entry["name"] for entry in results["entries"]) == sorted(truth["members"])
+    assert sorted(entry["name"] for entry in full["entries"]) == sorted(truth["members"])
+    assert [entry["name"] for entry in results["entries"]] == \
+        [entry["name"] for entry in full["entries"]][:len(results["entries"])]
 
 
 def test_the_dex_tables_and_strings_are_the_ones_the_builder_wrote():
     path, truth = sample()
-    results = document(run("--apk", path, "--json"))["results"]
+    body = document(run("--apk", path, "--json"))
+    results = body["results"]
+    full = full_document(body)
 
     assert [dex["name"] for dex in results["dex"]] == sorted(truth["dex"], key=lambda n: (len(n), n))
     for dex in results["dex"]:
         expected = truth["dex"][dex["name"]]
-        assert results["classes"][dex["name"]] == expected["classes"], dex["name"]
+        assert full["classes"][dex["name"]] == expected["classes"], dex["name"]
         for text in expected["strings"]:
-            assert text in results["strings"][dex["name"]], (dex["name"], text)
+            assert text in full["strings"][dex["name"]], (dex["name"], text)
+        assert results["classes"][dex["name"]] == expected["classes"][:len(results["classes"][dex["name"]])]
+        assert results["class_counts"][dex["name"]] == len(expected["classes"])
         assert dex["counts"]["classes"] == len(expected["classes"])
         assert dex["counts"]["strings"] == len(set(expected["strings"]) | set(expected["classes"]))
         assert dex["checksum"]["matches"] is True, dex["name"]

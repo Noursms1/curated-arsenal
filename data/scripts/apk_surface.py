@@ -56,7 +56,17 @@ REFUSAL_CLASSES = (
 )
 
 ARCHIVE_LIMIT = 512 * 1024 * 1024
-STRING_LIMIT = 4000
+# What the report prints of each table. A real package carries tens of
+# thousands of classes and entries, and a payload that lists all of them is a
+# dump rather than a report: the runner keeps 128 KiB of stdout, so the whole
+# thing used to be cut and a reader got a truncated answer that looked whole.
+# The report prints a sample of each table and names the file that holds the
+# rest, with its sha256, so nothing is lost and nothing pretends to be complete.
+CLASS_SAMPLE = 60
+STRING_SAMPLE = 40
+STRING_PREVIEW = 120
+ENTRY_SAMPLE = 50
+FULL_DOCUMENT_PREFIX = "apk_surface-full-"
 DEX_NAME = re.compile(r"^classes\d*\.dex$")
 
 # Credential shapes worth naming, strongest first. The order is not cosmetic: a
@@ -302,6 +312,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--apk", required=True, help="local .apk file; nothing is installed or run")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--no-full-document", action="store_true",
+                        help="do not write the full document; the report then says so")
     args = parser.parse_args(argv)
 
     # The evidence this run stands on. A tool that reads a file sends nothing, so
@@ -385,43 +397,92 @@ def main(argv=None):
                "sha256": entry["sha256"], "size": entry["size"]}
               for entry in entries if entry["name"].startswith("lib/") and entry["name"].endswith(".so")]
 
-    document = {
+    counts = {
+        "entries": len(entries),
+        "dex": len(dexes),
+        "classes": sum(dex["counts"]["classes"] for dex in dexes),
+        "strings": scanned,
+        "secrets": len(secrets),
+        "native_libraries": len(native),
+    }
+    # The whole of every table, in one file. The report below is a sample of it,
+    # and the two are tied together by the hash of this file rather than by a
+    # promise: a reader who wants the 24,530th class name opens the document and
+    # checks that hash.
+    full = {
         "tool": "apk_surface",
         "status": "completed",
         "apk": {"path": path, "sha256": apk_sha256, "size": len(blob),
                 "entries": len(entries)},
+        "dex": [{key: dex[key] for key in ("name", "sha256", "size", "version", "file_size_declared",
+                                           "file_size_matches", "checksum", "signature", "counts")}
+                for dex in dexes],
+        "classes": {dex["name"]: dex["classes"] for dex in dexes},
+        "strings": {dex["name"]: dex["strings"] for dex in dexes},
+        "entries": entries,
+        "counts": counts,
+    }
+    full_block = None
+    if not args.no_full_document:
+        name = "%s%s.json" % (FULL_DOCUMENT_PREFIX, apk_sha256[:12])
+        try:
+            text = json.dumps(full, separators=(",", ":"), ensure_ascii=False)
+            with open(name, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            full_block = {
+                "name": name,
+                "path": os.path.abspath(name),
+                "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                "size": len(text.encode("utf-8")),
+                "holds": "every class, every string and every archive member this run read",
+            }
+        except OSError as failure:
+            diagnostics.append("the full document could not be written: %s" % failure)
+
+    document = {
+        "tool": "apk_surface",
+        "status": "completed",
+        "apk": full["apk"],
         "signature": {
             "v1_files": signature_files,
             "schemes": ["v1"] if signature_files else [],
             "not_read": "APK Signature Scheme v2 and v3 blocks are not read; only the v1 files in META-INF are named",
         },
-        "dex": [{key: dex[key] for key in ("name", "sha256", "size", "version", "file_size_declared",
-                                           "file_size_matches", "checksum", "signature", "counts")}
-                for dex in dexes],
+        "dex": full["dex"],
         "dex_integrity": {dex["name"]: {"checksum_matches": dex["checksum"]["matches"],
                                         "signature_matches": dex["signature"]["matches"]}
                           for dex in dexes},
-        "classes": {dex["name"]: dex["classes"] for dex in dexes},
-        "strings": {dex["name"]: dex["strings"][:STRING_LIMIT] for dex in dexes},
+        # Samples, each with the count it was taken from, so a reader can tell a
+        # short list from a short package.
+        "classes": {dex["name"]: dex["classes"][:CLASS_SAMPLE] for dex in dexes},
+        "class_counts": {dex["name"]: dex["counts"]["classes"] for dex in dexes},
+        "strings": {dex["name"]: [text[:STRING_PREVIEW] for text in dex["strings"][:STRING_SAMPLE]]
+                    for dex in dexes},
+        "string_counts": {dex["name"]: dex["counts"]["strings"] for dex in dexes},
         "secrets": {"found": secrets, "families_declared": [family for family, _, _, _ in SECRET_FAMILIES],
                     "strings_scanned": scanned},
         "manifest": manifest,
         "native": native,
-        "entries": entries,
-        "counts": {
-            "entries": len(entries),
-            "dex": len(dexes),
-            "classes": sum(dex["counts"]["classes"] for dex in dexes),
-            "strings": scanned,
-            "secrets": len(secrets),
-            "native_libraries": len(native),
+        "entries": entries[:ENTRY_SAMPLE],
+        "entry_counts": {"entries": len(entries),
+                         "bytes": sum(entry["size"] for entry in entries)},
+        "counts": counts,
+        "report": {
+            "complete": True,
+            "findings": "every finding this tool produced is in this payload",
+            "sampled": {"classes_per_dex": CLASS_SAMPLE, "strings_per_dex": STRING_SAMPLE,
+                        "string_preview_chars": STRING_PREVIEW,
+                        "entries": ENTRY_SAMPLE},
+            "full_document": full_block,
+            "note": ("the tables above are samples of the counts beside them; the full "
+                     "document holds every class, string and member, and its sha256 is in "
+                     "full_document"
+                     if full_block else
+                     "the tables above are samples of the counts beside them, and no full "
+                     "document was written for this run (--no-full-document)"),
         },
         "unrecovered": None,
     }
-    if scanned > STRING_LIMIT * len(dexes):
-        document["unrecovered"] = ("%d strings were read and %d printed per DEX; the printed pool is a sample "
-                                   "and the secret scan covered all of them"
-                                   % (scanned, STRING_LIMIT))
 
     payload = _contract.report(
         tool="apk_surface",

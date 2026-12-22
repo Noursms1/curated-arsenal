@@ -69,6 +69,15 @@ fixture: `re_fixtures.build_apk()`, `re_fixtures.build_apk(planted=False)` and `
 command: `python data/scripts/apk_surface.py --apk SAMPLE --json`
 check: `tests/test_apk_surface.py::test_every_attribution_is_confirmed_by_a_raw_byte_search_of_the_member_it_names`
 
+## What comes back
+
+Every finding, in full. The class, string and member tables are samples, each
+beside the count it was sampled from, and `results.report.full_document` names
+the file holding the whole of them with its sha256 - read that file when you
+need a name the sample did not print. `results.report.complete` is what tells a
+whole report from a cut one; a payload the runner had to truncate never reaches
+you as a report at all.
+
 ## Refusal classes
 
 - `not_a_local_file` - a URL, or a path that is not a readable file.

@@ -311,6 +311,117 @@ def test_a_program_that_rejects_every_declared_class_refuses_the_run(client, aut
     assert error["detail"]["reason"] == "class_filtered"
 
 
+
+# --------------------------------------------------------------------------
+# What a reader receives
+# --------------------------------------------------------------------------
+def wide_container(classes=300, strings=300, members=80) -> bytes:
+    """A package whose tables are bigger than the report prints of them.
+
+    The point is the shape of the answer, not the size on disk: a real package
+    carries tens of thousands of classes and the runner keeps 128 KiB of output,
+    so the report has to print a sample and name the file that holds the rest.
+    """
+    names = ["Lcom/example/wide/C%04d;" % index for index in range(classes)]
+    pool = ["com/example/wide/C%04d" % index for index in range(classes)]
+    pool += ["string-%05d-%s" % (index, "x" * 40) for index in range(strings)]
+    dex = re_fixtures.build_dex(pool, names)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("AndroidManifest.xml", CLEAN_MANIFEST.encode("utf-8"))
+        archive.writestr("classes.dex", dex)
+        for index in range(members):
+            archive.writestr("res/raw/member%03d.bin" % index, b"m" * 64)
+    return buffer.getvalue()
+
+
+def test_a_wide_report_fits_the_runner_and_says_what_it_left_out():
+    blob = wide_container()
+    path = os.path.join(runner.work_dir(), "wide.apk")
+    with open(path, "wb") as handle:
+        handle.write(blob)
+    run = runner.run_tool(os.path.join(ROOT, "data", "scripts", "apk_surface.py"),
+                          ["--apk", path, "--json"], timeout=120)
+    assert run["status"] == "ok", run
+    assert run["stdout_truncated"] is False, "the report is still larger than the runner keeps"
+    assert len(run["stdout"].encode("utf-8")) < runner.MAX_OUTPUT_BYTES
+
+    body = json.loads(run["stdout"])
+    results = body["results"]
+    report = results["report"]
+    assert report["complete"] is True
+    assert report["sampled"]["classes_per_dex"] == 60
+    assert len(results["classes"]["classes.dex"]) == 60
+    assert results["class_counts"]["classes.dex"] == 300
+    assert len(results["entries"]) == 50
+    # 80 members written by the builder, plus the manifest and the DEX.
+    assert results["entry_counts"]["entries"] == 82
+
+    full = report["full_document"]
+    assert full["name"].startswith("apk_surface-full-")
+    assert full["size"] > len(run["stdout"])
+    with open(full["path"], "rb") as handle:
+        raw = handle.read()
+    assert hashlib.sha256(raw).hexdigest() == full["sha256"]
+    document = json.loads(raw)
+    assert len(document["classes"]["classes.dex"]) == 300
+    assert len(document["entries"]) == 82
+
+
+def test_a_report_that_wrote_no_full_document_says_so():
+    path = os.path.join(runner.work_dir(), "nofull.apk")
+    with open(path, "wb") as handle:
+        handle.write(planted())
+    run = runner.run_tool(os.path.join(ROOT, "data", "scripts", "apk_surface.py"),
+                          ["--apk", path, "--json", "--no-full-document"], timeout=120)
+    body = json.loads(run["stdout"])
+    report = body["results"]["report"]
+    assert report["full_document"] is None
+    assert "--no-full-document" in report["note"]
+
+
+EXPORTED_MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.exported">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+<application android:debuggable="false" android:allowBackup="false">
+<activity android:name=".Main" android:exported="false"/>
+<activity android:name="com.example.exported.IntentForwardingActivity" android:exported="true">
+<intent-filter><action android:name="android.intent.action.VIEW"/></intent-filter>
+</activity>
+<activity android:name="com.example.exported.GuardedActivity"
+          android:exported="true"
+          android:permission="com.example.exported.permission.INTERNAL"/>
+<provider android:name="com.example.exported.DataProvider" android:exported="true"
+          android:authorities="com.example.exported.data"/>
+</application></manifest>"""
+
+
+def test_every_exported_component_is_named_with_what_guards_it():
+    dex = re_fixtures.build_dex(["com.example.exported.Main"], ["Lcom/example/exported/Main;"])
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("AndroidManifest.xml", EXPORTED_MANIFEST.encode("utf-8"))
+        archive.writestr("classes.dex", dex)
+    path = os.path.join(runner.work_dir(), "exported.apk")
+    with open(path, "wb") as handle:
+        handle.write(buffer.getvalue())
+    run = runner.run_tool(os.path.join(ROOT, "data", "scripts", "apk_surface.py"),
+                          ["--apk", path, "--json"], timeout=120)
+    body = json.loads(run["stdout"])
+    exported = [finding for finding in body["findings"]
+                if finding["kind"] == "android_exported"]
+    titles = " | ".join(finding["title"] for finding in exported)
+    assert "IntentForwardingActivity" in titles, titles
+    assert "GuardedActivity" in titles, titles
+    assert "DataProvider" in titles, titles
+    assert "Main" not in titles, "an unexported component is not a finding"
+    unguarded = next(f for f in exported if "IntentForwardingActivity" in f["title"])
+    assert "no permission guards it" in unguarded["detail"]
+    assert "android.intent.action.VIEW" in unguarded["detail"]
+    guarded = next(f for f in exported if "GuardedActivity" in f["title"])
+    assert "guarded by com.example.exported.permission.INTERNAL" in guarded["detail"]
+    provider = next(f for f in exported if "DataProvider" in f["title"])
+    assert "com.example.exported.data" in provider["detail"]
+
 def test_a_tool_with_no_declaration_is_a_question_rather_than_a_pass():
     """The row this path added is load-bearing: without it the run waits."""
     decision = class_filter.decide("apk_surface", [])
