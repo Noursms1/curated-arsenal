@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### The narrow cards sit in the verdicts section, and the scroll notice sits with a table
-`pending` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
+`0ba50e9` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
 
 The cards were rendered at the top of the page, so a phone opened on three verdicts before the document had said what it was about - the same content as the wide page and a different document. They are now inserted into the rendered pack where the table is: immediately after the verdict block and under the pack's own "The verdicts" heading, in document order, so a phone reader meets them after the title and the method, as a laptop reader does. The heading is the pack's, not a second one, so the two renderings share it.
 
