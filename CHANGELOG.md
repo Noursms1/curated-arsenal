@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-23
 
 ### The store build of the Capital.com app runs on the emulator, so gate 4 is open
-`0000000` - `config/mobile_environments.json`, `cases/capital-com-route.json`.
+`ab8fd9f` - `config/mobile_environments.json`, `cases/capital-com-route.json`.
 
 The route said the path was blocked at the environment gate and named the test that
 settles it. The test ran: the pinned store build of `com.capital.trading` (sha256
