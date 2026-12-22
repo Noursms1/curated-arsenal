@@ -39,6 +39,8 @@ data/access/
 # when a caller does not ask for the short form. It is derived from an APK on
 # demand, so it is scratch, not a record: the pack keeps the fields it cites.
 apk_provenance-full-*.json
+apk_surface-full-*.json
+dex_code-full-*.json
 
 # Run plans, their approvals and their execution records.
 # Evidence about a run, not source: the plan names a commit that is in git, and an
