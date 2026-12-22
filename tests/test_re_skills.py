@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import sys
 from pathlib import Path
 
@@ -146,6 +147,65 @@ def test_the_app_serves_the_layer(client):
         "bundle_extract", "sourcemap_recover", "string_table_decode", "elf_surface", "apk_surface",
         "dex_code", "macho_surface", "rea_adapter"]
     assert result["problems"] == []
+
+
+def test_a_deployment_without_the_suite_says_not_verifiable_and_not_broken(tmp_path):
+    """The deployed app ships without `tests/`, and that is not a fault in the layer.
+
+    The two cases have to be told apart, because the difference is the whole point:
+    a proving test absent because it was never shipped is a check this deployment
+    cannot make, and calling it a problem is a label stronger than its evidence. A
+    proving test absent from a tree that does carry the suite is a real problem, and
+    the second half of this test holds that.
+    """
+    # A tree laid out like the deployment: the layer, the registry and the tools,
+    # and no tests directory at all.
+    deployed = tmp_path / "deployed"
+    shutil.copytree(os.path.join(BASE_DIR, "skills"), deployed / "skills")
+    (deployed / "data").mkdir()
+    shutil.copyfile(os.path.join(BASE_DIR, "data", "tools.json"), deployed / "data" / "tools.json")
+    shutil.copytree(os.path.join(BASE_DIR, "data", "scripts"), deployed / "data" / "scripts")
+
+    loaded = skills.load_skills(str(deployed / "skills" / "re"))
+    assert skills.tests_tree_present(str(deployed)) is False
+    assert skills.validate(loaded, str(deployed)) == [], (
+        "a deployment without the suite reported the layer as broken")
+
+    unverifiable = skills.unverifiable(loaded, str(deployed))
+    assert {entry["skill"] for entry in unverifiable} == {skill["name"] for skill in loaded}
+    for entry in unverifiable:
+        assert entry["why"], entry
+        assert "not part of this deployment" in entry["why"], entry
+        assert entry["check"].startswith("tests/"), entry
+
+    # The same tree with the suite present but the named test gone: a problem.
+    (deployed / "tests").mkdir()
+    for skill in loaded:
+        path = skill["example"]["check"].partition("::")[0]
+        target = deployed / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            target.write_text("# present so the file exists, empty so the function does not\n",
+                              encoding="utf-8")
+    missing = loaded[0]["example"]["check"].partition("::")[0]
+    (deployed / missing).unlink()
+    problems = skills.validate(loaded, str(deployed))
+    assert any("the proving test %r does not exist" % missing in problem for problem in problems), problems
+    assert not [entry for entry in skills.unverifiable(loaded, str(deployed))
+                if entry["check"] == missing]
+
+
+def test_the_deployment_the_app_runs_in_reports_no_problems(client, monkeypatch):
+    """What production should say: nothing wrong, and the suite named as absent.
+
+    The client runs on a tree that carries the suite, so this pins the payload's
+    shape rather than the deployed tree: both keys are present, `problems` is empty,
+    and `unverifiable` is a list. The deployed case is the test above.
+    """
+    response = client.get("/api/skills")
+    result = response.get_json().get("result", {})
+    assert result["problems"] == []
+    assert isinstance(result["unverifiable"], list)
 
 
 def test_the_playbook_sends_a_hunter_to_the_layer():

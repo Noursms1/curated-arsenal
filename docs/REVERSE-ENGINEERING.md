@@ -7,6 +7,12 @@ claim stops being true. `engine/skills.py` loads them, `/api/skills` serves them
 and `tests/test_re_skills.py` refuses a skill whose tool, command or proving test
 has drifted.
 
+One distinction the endpoint keeps: the app is deployed without `tests/`, so a
+proving test cannot be read there. That is reported as `unverifiable`, with the
+reason, and it is not a problem - a check this deployment cannot make is not a
+fault in the layer. A proving test missing from a tree that does carry the suite is
+a problem and stays one, which is what CI and the suite see.
+
 The rule the whole layer is built on is the one the signing work cost us: a copied
 artifact proves nothing. A fingerprint pulled out of a decompiled bundle is a
 hypothesis, not a finding. Every skill therefore ends in a step that proves
