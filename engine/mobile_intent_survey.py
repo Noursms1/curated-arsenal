@@ -698,6 +698,17 @@ def harness_path(harness_package, name):
     return "/sdcard/Android/data/%s/files/%s" % (harness_package, name)
 
 
+def stop_harness(device, harness_package, deadline_s=3.0):
+    """Force-stop the harness and wait until its process is actually gone."""
+    device.shell("am force-stop %s" % harness_package)
+    end = time.time() + deadline_s
+    while time.time() < end:
+        if not device.pidof(harness_package):
+            return True
+        time.sleep(0.1)
+    return False
+
+
 def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     """Launch the harness once and read back the file it wrote.
 
@@ -706,12 +717,13 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     intent was sent. The result is therefore polled for rather than assumed.
     """
     path = harness_path(harness_package, result_file)
-    # Force-stop first, every time. A target activity that takes the foreground
-    # leaves the harness stopped behind it, and the platform then answers `am start`
-    # with "intent has been delivered to currently running top-most instance" - the
-    # op never runs, and a stopped process can be killed mid-work. A fresh process
-    # per component costs a fraction of a second and removes both.
-    device.shell("am force-stop %s" % harness_package)
+    # A fresh process per component. A target activity that takes the foreground
+    # leaves the harness stopped behind it in the same task, and the platform then
+    # answers `am start` with "intent has been delivered to currently running
+    # top-most instance": the op never runs. Force-stop alone is not enough either,
+    # because the stop is asynchronous - starting 29 ms later raced the cleanup and
+    # hit the same path - so the process is waited for and the task is cleared.
+    stop_harness(device, harness_package)
     device.shell("rm -f %s" % path)
     # A nonce per call, because the harness writes the same two file names every
     # time: without it a read that lands before this op has written sees the last
@@ -723,15 +735,24 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     # an activity that had already written its answer and finished. The file is
     # what says the work is done, and it is polled for below, so waiting on the
     # launcher as well only adds a way to hang.
-    command = "am start -n %s/.HarnessActivity" % harness_package
+    command = "am start -n %s/.HarnessActivity --activity-clear-task" % harness_package
     for key, value in extras.items():
         if value is None:
             continue
         command += " --es %s %s" % (key, shlex.quote(str(value)))
-    try:
-        rc, out = device.shell(command, timeout=60)
-    except subprocess.TimeoutExpired:
-        raise HarnessError("am start did not return within 60s for %s" % (extras.get("component") or extras.get("op")))
+    out = ""
+    for attempt in (1, 2):
+        try:
+            rc, out = device.shell(command, timeout=60)
+        except subprocess.TimeoutExpired:
+            raise HarnessError("am start did not return within 60s for %s"
+                               % (extras.get("component") or extras.get("op")))
+        if "delivered to currently running top-most instance" not in out:
+            break
+        # The platform took the short path and never created the activity. Once
+        # more, with the process properly gone first.
+        stop_harness(device, harness_package)
+        time.sleep(0.5)
     if "Error:" in out or "does not exist" in out:
         raise HarnessError("harness did not start: %s" % out.strip()[:400])
     # Two read paths, and the provider is the first because it does not depend on
