@@ -35,6 +35,7 @@ from engine import findings as findings_model
 from engine import controls as controls_model
 from engine import authorization as authorization_class
 from engine import marked_data as marked_data_class
+from engine import intigriti_conduct
 from engine import program_profiles
 from engine import surface, runner
 
@@ -238,7 +239,8 @@ def _url_for(entry: Dict[str, Any], host: str, apex: str) -> str:
 
 
 def gate_for(profile: Optional[Dict[str, Any]],
-             handle: Optional[str] = None) -> Dict[str, Any]:
+             handle: Optional[str] = None,
+             attestation: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What the program's own profile says about automated testing.
 
     Three things can come out of a profile, and each is the program's own
@@ -250,6 +252,14 @@ def gate_for(profile: Optional[Dict[str, Any]],
       receive, and sending the literal placeholder instead is worse.
     * no safe harbour: not a refusal, but recorded, because a run under a
       program that waives nothing carries a risk the run record should name.
+
+    A second source, a second question. Intigriti's code of conduct does not
+    forbid automated work: it requires the finding to be one the researcher
+    directly discovered, tested and understood, and it requires any use of AI to
+    be disclosed. Those are answers only the researcher can give, so an Intigriti
+    program's gate asks for them and refuses a run that has none - the same way
+    it refuses a program whose policy could not be read, because silence is not
+    an answer. The answers travel on the gate and into the run record.
     """
     headers = program_profiles.required_headers(profile, handle=handle)
     verdict = program_profiles.automation_verdict(profile) if profile else None
@@ -276,6 +286,24 @@ def gate_for(profile: Optional[Dict[str, Any]],
                     "A run without it is a request the program asked not to receive."
                     % "; ".join(headers["problems"])
                 ),
+            )
+    if intigriti_conduct.is_intigriti(profile):
+        conduct = intigriti_conduct.verdict(attestation)
+        gate["conduct"] = {
+            "status": conduct.get("status"),
+            "reason": conduct.get("reason"),
+            "message": conduct.get("message"),
+            "answers": dict(conduct.get("answers") or {}),
+            "disclosure": conduct.get("disclosure"),
+            "source": conduct.get("source"),
+        }
+        # The program's own prohibition outranks the attestation: a run the
+        # program forbids is not made permitted by an answer about the finding.
+        if conduct.get("status") == intigriti_conduct.BLOCKED and gate["status"] != "blocked":
+            gate.update(
+                status="blocked",
+                reason=conduct.get("reason"),
+                message=conduct.get("message"),
             )
     harbour = program_profiles.field_of(profile, "safe_harbour")
     if harbour is not None:
@@ -462,6 +490,7 @@ def plan(
     tools: Sequence[Dict[str, Any]],
     *,
     profile: Optional[Dict[str, Any]] = None,
+    attestation: Optional[Dict[str, Any]] = None,
     max_checks: int = DEFAULT_MAX_CHECKS,
     workers: int = DEFAULT_WORKERS,
     check_timeout: int = DEFAULT_CHECK_TIMEOUT,
@@ -483,7 +512,7 @@ def plan(
     three applied is in `rate`, so a plan never presents a default as if the
     program had asked for it.
     """
-    gate = gate_for(profile)
+    gate = gate_for(profile, attestation=attestation)
     cap = max(0, min(int(max_checks), MAX_CHECKS))
     workers = max(1, min(int(workers), MAX_WORKERS))
     request_cap = max(0, min(int(max_requests), MAX_REQUESTS))

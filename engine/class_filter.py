@@ -6,7 +6,7 @@ open redirects on their own, and so on. Running a tool that only produces one of
 those is a run whose result cannot become a report, so it is filtered before the
 tool is offered rather than after the work is done.
 
-Four cases, and the fourth is not about output at all:
+Five cases, and the last two are not about output at all:
 
   1. every output class the tool produces is rejected  -> filtered, with the
      quote that names the class;
@@ -19,6 +19,13 @@ Four cases, and the fourth is not about output at all:
      -> filtered, because the policy rejects the act. A brute-forcer or an
      account-creator can produce a clean-looking finding; the action is the
      thing the program refused.
+  5. the tool declares that it emits no finding at all -> passes, and says so.
+     An inventory of a program's assets and a report composed from a finding are
+     not findings: there is nothing for an out-of-scope list to reject, and
+     treating them as an unmapped class refused the two tools whose whole job is
+     to make the rules readable. The declaration has to be explicit
+     (`emits_no_findings`) and cannot also name classes, because a tool that says
+     both has not decided what it produces.
 
 A list the filter cannot read is not a clear list. Every row of a program's
 ineligible list carries a class id, or is marked UNMAPPED with the reason no
@@ -135,7 +142,10 @@ def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
     decision = _decide(tool_id, ineligible, declarations, override)
     cov = coverage(ineligible)
     decision["coverage"] = cov
-    if decision["decision"] == PASSES and cov["unindexed"]:
+    # A tool that names no class has no class to match an unindexed row against,
+    # so a pass stands. The row is still reported in the coverage, where it
+    # belongs: it is the program's list that is incomplete, not the tool.
+    if decision["decision"] == PASSES and cov["unindexed"] and not decision.get("emits_no_findings"):
         return {
             "decision": NEEDS_DECISION,
             "tool": tool_id,
@@ -187,6 +197,30 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
         }
 
     classes = [str(item).strip().lower() for item in row.get("output_classes") or []]
+    if row.get("emits_no_findings") is True:
+        if classes:
+            return {
+                "decision": NEEDS_DECISION,
+                "tool": tool_id,
+                "reason": ("the declaration for %r both names output classes (%s) and says it "
+                           "emits no findings, so what it produces is not decided"
+                           % (tool_id, ", ".join(sorted(classes)))),
+                "classes": classes,
+                "suppressed": [],
+                "quote": None,
+                "override": None,
+            }
+        return {
+            "decision": PASSES,
+            "tool": tool_id,
+            "reason": ("it declares no finding class: what it produces is an inventory or a "
+                       "record, so there is nothing here for this program's list to reject"),
+            "classes": [],
+            "suppressed": [],
+            "quote": None,
+            "override": None,
+            "emits_no_findings": True,
+        }
     if not classes:
         return {
             "decision": NEEDS_DECISION,

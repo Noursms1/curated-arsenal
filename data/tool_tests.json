@@ -442,6 +442,28 @@
    "reason": "the job on a Solidity sample instead of the internal self-test",
    "stdin": ""
   },
+  "intigriti_scope_manifest": {
+   "argv": [
+    "{intigriti_program}",
+    "--username",
+    "fixture-researcher"
+   ],
+   "expect": "works",
+   "reason": "reads the sample program record and prints the inventory",
+   "stdin": ""
+  },
+  "intigriti_submission": {
+   "argv": [
+    "{intigriti_finding}",
+    "--program",
+    "{intigriti_program}",
+    "--conduct",
+    "{intigriti_conduct}"
+   ],
+   "expect": "works",
+   "reason": "reads the sample finding, program and attestation and prints the submission draft",
+   "stdin": ""
+  },
   "ios_app_plist_audit": {
    "argv": [
     "{ipa}"

@@ -6547,6 +6547,92 @@
       "version_order": 0
     },
     {
+      "id": "intigriti_scope_manifest",
+      "name": "Intigriti Scope Manifest",
+      "category": "Recon",
+      "code_sha256": "d1fa811d5c92d460e19de2eb4f70ec7bb1dbb4a1e27f58a493235b4dcde846b1",
+      "description": "Reads a saved Intigriti program record and writes the inventory a run is planned against. Every asset with its type, tier and reachability, the rules of engagement as fields, the gaps a run must respect, and the API's own limits.",
+      "language": "Python",
+      "file_path": "data/scripts/intigriti_scope_manifest.py",
+      "review_path": "data/reviews/intigriti_scope_manifest.md",
+      "usage": "python intigriti_scope_manifest.py program.json [--username NAME] [--target URL] [--out manifest.json]",
+      "tags": [
+        "Recon",
+        "Intigriti",
+        "Python",
+        "offline",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 90,
+      "created_at": "2026-12-22T11:05:00.000000",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "web_surface",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 7,
+        "Ease of Use": 9,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "level": 1,
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a sample program record shaped from the live researcher API and printed the inventory",
+        "method": "scripts/verify_tools.py against a local target",
+        "checked": "2026-12-22"
+      }
+    },
+    {
+      "id": "intigriti_submission",
+      "name": "Intigriti Submission",
+      "category": "Recon",
+      "code_sha256": "dc2ad0cb64792399a5b2c075255259f45f55ab26437714cf68366bf41199b725",
+      "description": "Writes a finding as an Intigriti submission draft in the fields their form asks for. The severity comes from their five-level CVSS scale and the AI disclosure from their code of conduct, and a draft that could not be a submission is refused with the reason.",
+      "language": "Python",
+      "file_path": "data/scripts/intigriti_submission.py",
+      "review_path": "data/reviews/intigriti_submission.md",
+      "usage": "python intigriti_submission.py finding.json --manifest manifest.json --conduct conduct.json [--out draft.json]",
+      "tags": [
+        "Recon",
+        "Intigriti",
+        "Python",
+        "offline",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 90,
+      "created_at": "2026-12-22T11:05:00.000000",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "web_surface",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 6,
+        "Ease of Use": 9,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "level": 1,
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a sample finding, program record and attestation, and printed the submission draft",
+        "method": "scripts/verify_tools.py against a local target",
+        "checked": "2026-12-22"
+      }
+    },
+    {
       "author": "hunt agent (curated-arsenal)",
       "category": "Recon",
       "code_sha256": "33573179613ca86025c27c618ef6399c892bfc3c8dddfd9a6b6bba0fa7bb9425",

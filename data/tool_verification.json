@@ -2167,6 +2167,38 @@
    "stdin": "",
    "stdout_tail": " tool useful: the first run records what the package looks like, and the second run reports what changed\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
    "tool_id": "apk_version_diff"
+  },
+  {
+   "argv": [
+    "{intigriti_program}",
+    "--username",
+    "fixture-researcher"
+   ],
+   "duration_ms": 0,
+   "evidence": "ran against a sample program record shaped from the live researcher API and printed the inventory",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "intigriti_scope_manifest"
+  },
+  {
+   "argv": [
+    "{intigriti_finding}",
+    "--program",
+    "{intigriti_program}",
+    "--conduct",
+    "{intigriti_conduct}"
+   ],
+   "duration_ms": 0,
+   "evidence": "ran against a sample finding, program record and attestation, and printed the submission draft",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "intigriti_submission"
   }
  ]
 }

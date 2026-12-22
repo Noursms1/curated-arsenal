@@ -499,6 +499,85 @@ import re_fixtures  # noqa: E402
 import apk_signing_fixtures  # noqa: E402
 
 
+# A program record shaped the way the live researcher API answers one, checked
+# against it on 2026-12-22: the type values are Url, Wildcard and IpRange, the
+# tier values are Tier 1 and Out Of Scope, the required header names {Username},
+# and the automated-tooling rate is a number of requests per second. The assets
+# are .test names, so nothing here resolves.
+INTIGRITI_PROGRAM = {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "handle": "fixture",
+    "name": "Fixture Program",
+    "following": False,
+    "confidentialityLevel": {"id": 4, "value": "Public"},
+    "status": {"id": 3, "value": "Open"},
+    "type": {"id": 1, "value": "Bug Bounty"},
+    "minBounty": {"value": 50.0, "currency": "EUR"},
+    "maxBounty": {"value": 2000.0, "currency": "EUR"},
+    "industry": "Testing",
+    "domains": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "createdAt": 1797536000,
+        "content": [
+            {"id": "d1", "type": {"id": 7, "value": "Wildcard"}, "endpoint": "*.fixture.test",
+             "tier": {"id": 4, "value": "Tier 1"}, "description": "the estate",
+             "requiredSkills": []},
+            {"id": "d2", "type": {"id": 1, "value": "Url"}, "endpoint": "https://api.fixture.test/v1",
+             "tier": {"id": 3, "value": "Tier 2"}, "description": "", "requiredSkills": []},
+            {"id": "d3", "type": {"id": 4, "value": "IpRange"}, "endpoint": "203.0.113.0/24",
+             "tier": {"id": 3, "value": "Tier 2"}, "description": "", "requiredSkills": []},
+            {"id": "d4", "type": {"id": 1, "value": "Url"}, "endpoint": "https://legacy.fixture.test",
+             "tier": {"id": 5, "value": "Out Of Scope"}, "description": "retired", "requiredSkills": []},
+        ],
+    },
+    "rulesOfEngagement": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "createdAt": 1797539600,
+        "content": {
+            "description": "Test accounts only. No denial of service.",
+            "testingRequirements": {
+                "intigritiMe": False,
+                "automatedTooling": 2,
+                "userAgent": "",
+                "requestHeader": "X-Intigriti-Username: {Username}",
+            },
+            "safeHarbour": True,
+        },
+        "attachments": [],
+    },
+}
+
+INTIGRITI_FINDING = {
+    "title": "IDOR on /v1/users exposes another customer's record",
+    "kind": "authorization_two_account",
+    "asset": "https://api.fixture.test/v1",
+    "endpoint": "https://api.fixture.test/v1/users/1002",
+    "cvss_score": 8.1,
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+    "details": "Account A (id 1001) requesting /v1/users/1002 with its own session receives "
+               "account B's full record. The response is 200 and carries B's marker email.",
+    "impact": "Technical: any authenticated customer reads every other customer's record by "
+              "changing one number. User: names, emails and addresses of the whole base.",
+    "remediation": "Resolve the record through the session's own account, or load it and then "
+                   "authorize the loaded object.",
+    "testing_ip": "203.0.113.9",
+    "evidence": [
+        {"kind": "response", "label": "A's session reading B's record",
+         "excerpt": "HTTP/1.1 200 OK ... {\"id\":1002,\"email\":\"b@fixture.test\"}"},
+        {"kind": "response", "label": "the same path from B's own session",
+         "excerpt": "HTTP/1.1 200 OK ... {\"id\":1002,\"email\":\"b@fixture.test\"}"},
+    ],
+}
+
+INTIGRITI_CONDUCT = {
+    "directly_discovered": True,
+    "tested_on_target": True,
+    "understood": True,
+    "ai_used": True,
+    "ai_disclosure": "Two test accounts and a hand comparison of the two responses; an assistant "
+                     "helped tighten the write-up, and every step was re-run by hand.",
+}
+
 SAMPLE_FILES = {
     "fixture.apk": synthetic_android_apk(),
     "fixture.ipa": synthetic_ipa(),
@@ -514,6 +593,9 @@ SAMPLE_FILES = {
     "sample.html": INDEX_HTML,
     "sample.js": APP_JS,
     "sample.json": '{"token": "eyJhbGciOiJIUzI1NiJ9.e30.x", "user": "admin"}\n',
+    "intigriti-program.json": json.dumps(INTIGRITI_PROGRAM, indent=1),
+    "intigriti-finding.json": json.dumps(INTIGRITI_FINDING, indent=1),
+    "intigriti-conduct.json": json.dumps(INTIGRITI_CONDUCT, indent=1),
     "sample.csv": "id,email\n1,user@example.com\n",
     "wordlist.txt": "password\n123456\nletmein\ncorrect-horse-battery\n",
     "rule.yar": (
@@ -592,10 +674,27 @@ BROKEN_SIGNS = ("traceback (most recent call last)",)
 LOOPBACK = ("127.0.0.1", "localhost", "::1", "[::1]")
 
 
+# A line has to look like a failure before the hosts in it are read as hosts the
+# tool could not reach. An inventory of a program's assets names URLs by design,
+# and reading every https:// in a report as a connection error recorded a working
+# tool as needing the network - the report said so in the catalogue, which is
+# worse than a wrong status because it reads as evidence.
+ERROR_LINE_SIGNS = re.compile(
+    r"error|exception|traceback|refused|timed out|timeout|could not|couldn't|"
+    r"failed|failure|unreachable|no such host|getaddrinfo|name or service not known|"
+    r"connection (?:reset|aborted)|certificate",
+    re.I,
+)
+
+
 def _error_hosts(text):
     """Hosts named in connection errors, e.g. host='crt.sh'."""
-    hosts = re.findall(r"host='([^']+)'", text)
-    hosts += re.findall(r"https?://([a-zA-Z0-9._-]+)", text)
+    hosts = []
+    for line in (text or "").splitlines():
+        if not ERROR_LINE_SIGNS.search(line):
+            continue
+        hosts += re.findall(r"host='([^']+)'", line)
+        hosts += re.findall(r"https?://([a-zA-Z0-9._-]+)", line)
     return [h for h in hosts if h]
 
 
@@ -708,6 +807,9 @@ def placeholders(target, sandbox, samples):
         "{html}": samples["sample.html"],
         "{js}": samples["sample.js"],
         "{json}": samples["sample.json"],
+        "{intigriti_program}": samples["intigriti-program.json"],
+        "{intigriti_finding}": samples["intigriti-finding.json"],
+        "{intigriti_conduct}": samples["intigriti-conduct.json"],
         "{csv}": samples["sample.csv"],
         "{rule}": samples["rule.yar"],
         "{sol}": samples["sample.sol"],

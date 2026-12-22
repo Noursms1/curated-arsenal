@@ -815,6 +815,61 @@ def _intigriti_lookup(reference: Optional[str] = None):
     return lookup
 
 
+def _intigriti_attestation(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The code-of-conduct answers this request carries, if any.
+
+    Two keys are read because two callers exist: the panel sends `ai_use`, and a
+    script that has already run the gate sends its `attestation` record. Neither
+    is invented here: an absent attestation stays absent, and the gate refuses it
+    rather than reading silence as "no AI was used".
+    """
+    if not isinstance(body, dict):
+        return None
+    for key in ("ai_use", "attestation"):
+        value = body.get(key)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def _intigriti_conduct_or_deny(body: Dict[str, Any],
+                               program: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Ask Intigriti's code-of-conduct questions before an Intigriti run starts.
+
+    HackerOne's gate is a prohibition read from a policy. Intigriti's is an
+    attestation the researcher gives, because its code of conduct permits AI and
+    then requires the finding to be one the researcher directly discovered,
+    tested and understood, with any AI use disclosed. A run with no attestation
+    is refused: the platform's own words are in the refusal, and the record it
+    would have left is the record a report is written from.
+
+    Returns the record to keep, or None when this is not an Intigriti run.
+    """
+    from engine import intigriti_conduct
+
+    if _program_source(body) != "intigriti":
+        return None
+    profile, _record = _program_profile(body, program or "")
+    if not intigriti_conduct.is_intigriti(profile):
+        return None
+    result = intigriti_conduct.verdict(_intigriti_attestation(body))
+    if result.get("status") != intigriti_conduct.ALLOWED:
+        raise ApiDenied(
+            "scope_denied",
+            str(result.get("message") or "Intigriti's code of conduct is not answered for this run."),
+            403,
+            {
+                "reason": result.get("reason"),
+                "source": result.get("source"),
+                "questions": [
+                    {"id": item.get("id"), "question": item.get("question")}
+                    for item in intigriti_conduct.questions()
+                ],
+            },
+        )
+    return intigriti_conduct.record_for_run(result)
+
+
 def _program_source(body: Dict[str, Any]) -> str:
     """Which platform the caller named for this program, if any."""
     value = str(body.get("program_source") or "").strip().lower()
@@ -1067,6 +1122,11 @@ def _record(
             # A run that stood on a last-known permission says so here, with the
             # sentence the caller accepted. Scope verification is separate.
             "rule_attestation": authorization.rule_attestation if authorization else None,
+            # Intigriti's code of conduct asks the researcher, not the program:
+            # what was attested travels with the run, in the researcher's words,
+            # so a report written later can carry the disclosure it was written
+            # under instead of a summary of it.
+            "intigriti_conduct": (call.fields or {}).get("intigriti_conduct"),
         },
     )
 
@@ -1934,6 +1994,8 @@ def api_run_tool(tool_id: str):
             payload["verdict"], handle, program_headers=required_headers)
     if class_decision:
         payload["class_filter"] = class_decision
+    if call.fields.get("intigriti_conduct"):
+        payload["intigriti_conduct"] = dict(call.fields["intigriti_conduct"])
     if call.fields.get("session"):
         payload["session"] = dict(call.fields["session"])
         if call.fields.get("session_note"):
@@ -2295,6 +2357,11 @@ def _policy_gate_or_deny(
     the panel drift apart, which is the defect this gate exists to prevent.
     """
     _hackerone_handle(body)
+    # Intigriti asks a different question than HackerOne does, and it is asked
+    # here so that every route which reaches this gate asks it once.
+    conduct = _intigriti_conduct_or_deny(body, program)
+    if conduct is not None:
+        current_call().fields["intigriti_conduct"] = conduct
     scope_for_rules = None
     if lookup is not None:
         try:
@@ -2913,6 +2980,11 @@ def api_recon():
     strict = _scope_mode(body) == "program"
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict,
                    source=source)
+    # Recon puts requests on the program's hosts, so the code of conduct's
+    # questions are asked before it starts, not after a plan is built.
+    recon_conduct = _intigriti_conduct_or_deny(body, program)
+    if recon_conduct is not None:
+        call.fields["intigriti_conduct"] = recon_conduct
 
     asset_types: List[str] = []
     scope = None
@@ -2955,6 +3027,7 @@ def api_recon():
             report,
             registry().public_tools(),
             profile=profile,
+            attestation=_intigriti_attestation(body),
             max_checks=_pipeline_cap(body),
             workers=_pipeline_int(body, "workers", pipeline.DEFAULT_WORKERS),
             check_timeout=_pipeline_int(body, "check_timeout_seconds",
@@ -2978,7 +3051,12 @@ def api_recon():
                 )
                 if outcome.get("diagnostics"):
                     report.setdefault("diagnostics", []).extend(outcome["diagnostics"])
-    return call.respond(result=report, extra={"hackerone_handle": _hackerone_handle(body)})
+    return call.respond(result=report, extra={
+        "hackerone_handle": _hackerone_handle(body),
+        # What the researcher attested to, in their own words, beside the run it
+        # was given for. A report composed from this run carries it forward.
+        "intigriti_conduct": call.fields.get("intigriti_conduct"),
+    })
 
 
 @app.route("/api/smart_scan", methods=["POST"])

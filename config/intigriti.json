@@ -1,0 +1,348 @@
+{
+  "_comment": "The Intigriti facts this repository builds on, each with the source it was read from. Two kinds of entry: what Intigriti publishes (the researcher API, the code of conduct, the severity scale, the submission fields), and what was observed from the live API on the date named. A claim here that a source does not carry is a defect, not a detail: engine/intigriti_conduct.py, engine/intigriti_report.py and the two data/scripts/intigriti_* tools all read this file, and tests/test_intigriti_config.py checks the quotes against it.",
+  "sources": {
+    "code_of_conduct": {
+      "url": "https://kb.intigriti.com/en/articles/5247238-community-code-of-conduct",
+      "title": "Community Code of Conduct",
+      "retrieved": "2026-12-22"
+    },
+    "researcher_api_intro": {
+      "url": "https://intigriti-researcher-api.readme.io/reference/introduction-to-intigritis-researcher-api",
+      "title": "Introduction - Intigriti researcher API (beta)",
+      "retrieved": "2026-12-22"
+    },
+    "researcher_api_program": {
+      "url": "https://intigriti-researcher-api.readme.io/reference/program-1",
+      "title": "Program - the domain type and tier enumerations",
+      "retrieved": "2026-12-22"
+    },
+    "severity_scale": {
+      "url": "https://kb.intigriti.com/en/articles/5991807-bounty-table-tiers",
+      "title": "Bounty table & tiers - the five severity levels and their CVSS ranges",
+      "retrieved": "2026-12-22"
+    },
+    "submission_fields": {
+      "url": "https://kb.intigriti.com/en/articles/5379086-how-to-write-and-submit-a-good-report",
+      "title": "How to write and submit a good report",
+      "retrieved": "2026-12-22"
+    },
+    "impact_field": {
+      "url": "https://kb.intigriti.com/en/articles/8394889-how-to-write-your-submission-s-impact",
+      "title": "How to write your submission's 'Impact'",
+      "retrieved": "2026-12-22"
+    }
+  },
+  "api": {
+    "root": "https://api.intigriti.com/external/researcher",
+    "version": "v1",
+    "status": "beta, per the introduction: \"Note that more changes might come while it's in beta\"",
+    "auth": {
+      "schemes": [
+        "Authorization: Bearer <PAT> (the Authentication page and the OpenAPI document)",
+        "HTTP basic with the PAT as username and password (the Configuration page)",
+        "HTTP basic with the PAT as username and an empty password (the Configuration page, second reading)"
+      ],
+      "observed": "Bearer answered 200 on the first call; the basic shapes were not needed",
+      "observed_on": "2026-12-22"
+    },
+    "endpoints": [
+      {
+        "call": "GET /v1/programs?limit&offset&statusId&typeId&following",
+        "returns": "maxCount and records[]: id, handle, name, following, minBounty, maxBounty, confidentialityLevel, status, type, webLinks, industry",
+        "observed": "200, maxCount 237, records honour limit up to 500"
+      },
+      {
+        "call": "GET /v1/programs/{programId}",
+        "returns": "the same fields plus domains {id, createdAt, content[]} and rulesOfEngagement {id, createdAt, content{description, safeHarbour, testingRequirements}, attachments[]}",
+        "observed": "200 for 15 of 20 programs sampled; the other 5 answered 403, so a program in the overview is not necessarily readable in detail"
+      },
+      {
+        "call": "GET /v1/programs/{programId}/domains/{versionId}",
+        "returns": "{\"domains\": {id, createdAt, content[]}} - the same domain rows, addressed by version",
+        "observed": "200"
+      },
+      {
+        "call": "GET /v1/programs/{programId}/rules-of-engagements/{versionId}",
+        "returns": "{\"rulesOfEngagement\": {id, createdAt, content{...}, attachments[]}}",
+        "observed": "200"
+      },
+      {
+        "call": "GET /v1/programs/activities?createdSince&following&limit&offset",
+        "returns": "maxCount and records[]: programId, activity{fromVersionId,toVersionId} or {fromStatus,toStatus}, type{id,value}, createdAt, following",
+        "observed": "200, maxCount 9637"
+      }
+    ],
+    "not_exposed": [
+      {
+        "what": "no submission endpoint",
+        "evidence": "GET /v1/programs/{id}/submissions and GET /v1/submissions both answer 404 code NFOUND001",
+        "observed_on": "2026-12-22",
+        "consequence": "a report is composed here and submitted through Intigriti's web form; nothing in this repository posts a submission"
+      },
+      {
+        "what": "no identity endpoint",
+        "evidence": "GET /v1/me answers 404",
+        "consequence": "the researcher's Intigriti username is not readable from the API, so a program whose header names {Username} cannot be rendered without the username the caller supplies"
+      },
+      {
+        "what": "no severity scale, no bounty table, no vulnerability-type list",
+        "evidence": "GET /v1/severities and /v1/bounties answer 404; the program record carries minBounty and maxBounty only",
+        "consequence": "the five severity levels and their CVSS ranges are read from Intigriti's own bounty-table article, and the vulnerability type is chosen from a list the web form offers, which the API does not carry"
+      },
+      {
+        "what": "no structured out-of-scope list",
+        "evidence": "the domain rows carry a tier, and the tier named Out Of Scope is the only structured exclusion; everything else is in the rules description prose",
+        "consequence": "an asset is out of scope here when its tier says so; a prose exclusion is carried as text for a person to read, never parsed into a scope decision"
+      },
+      {
+        "what": "no report, comment or activity-writing endpoint",
+        "evidence": "the introduction names programs and program activities as the whole of the API",
+        "consequence": "everything this repository knows about a submission is composed locally; the platform is the only place a submission exists"
+      }
+    ],
+    "domain_types": {
+      "source": "researcher_api_program",
+      "published": [
+        {"id": 1, "value": "URL"},
+        {"id": 2, "value": "Android"},
+        {"id": 3, "value": "IOS"},
+        {"id": 4, "value": "IP range"},
+        {"id": 5, "value": "Device"},
+        {"id": 6, "value": "Other"},
+        {"id": 7, "value": "Wildcard"}
+      ],
+      "observed": {
+        "Url": 1,
+        "Android": 2,
+        "iOS": 3,
+        "IpRange": 4,
+        "Device": 5,
+        "Other": 6,
+        "Wildcard": 7
+      },
+      "observed_note": "the live API sends Url, iOS and IpRange, not the published URL, IOS and IP range, and the numbering matches the published table; a reader must match the value case-insensitively and ignore spaces, and must not trust the published spelling",
+      "observed_on": "2026-12-22 over 20 programs, 372 domain rows",
+      "matchable": {
+        "url": "an exact URL: scheme and host, and the path prefix it was published with",
+        "wildcard": "a host suffix: *.example.com matches any subdomain, not example.com itself",
+        "ip_range": "a CIDR block",
+        "android": "an application id; not matchable to a host, so a scan of it needs the package, not a URL",
+        "ios": "a bundle id; the same",
+        "device": "hardware; not reachable from this repository at all",
+        "other": "whatever the program described in the row's description; not matchable by rule"
+      }
+    },
+    "domain_tiers": {
+      "source": "researcher_api_program",
+      "published": [
+        {"id": 1, "value": "No bounty"},
+        {"id": 2, "value": "Tier 3"},
+        {"id": 3, "value": "Tier 2"},
+        {"id": 4, "value": "Tier 1"},
+        {"id": 5, "value": "Out of scope"}
+      ],
+      "observed": {
+        "No Bounty": 1,
+        "Tier 3": 2,
+        "Tier 2": 3,
+        "Tier 1": 4,
+        "Out Of Scope": 5,
+        "Tier 4": 6,
+        "Tier 5": 7
+      },
+      "observed_note": "the live API also carries Tier 4 and Tier 5, which the published table does not list; a tier outside the published five is read by its value and never assumed to be in scope",
+      "observed_on": "2026-12-22 over 20 programs, 378 domain rows",
+      "out_of_scope_value": "Out Of Scope",
+      "no_bounty_value": "No Bounty"
+    },
+    "program_enumerations": {
+      "status": {"3": "Open", "4": "Suspended", "5": "Closing"},
+      "confidentiality": {"1": "Invite only", "2": "Application", "3": "Registered", "4": "Public"},
+      "type": {"1": "Bug bounty", "2": "Hybrid"},
+      "observed_note": "the live API spells the type \"Bug Bounty\"; the value is read, never the id"
+    },
+    "testing_requirements": {
+      "fields": [
+        "intigritiMe: whether the program asks researchers to register accounts with an @intigriti.me address",
+        "automatedTooling: the maximum requests per second the program allows, an integer, or null when the program states none",
+        "userAgent: the user agent the program requires, often with a username placeholder",
+        "requestHeader: a header the program requires, written \"Name: value\", often with a username placeholder"
+      ],
+      "placeholders_observed": ["{Username}", "{username}", "<username>"],
+      "placeholders_observed_on": "2026-12-22 over 20 programs: four {Username}, one {username}, one <username>",
+      "rates_observed": [1, 2, 5, 10, 20, null],
+      "rate_note": "a null rate is a program that states none, which is not a rate of zero and not a prohibition"
+    }
+  },
+  "code_of_conduct": {
+    "source": "code_of_conduct",
+    "ai_section": "The use of AI",
+    "ai_section_opening": "The use of AI tools is permitted and encouraged when used responsibly as part of a hacker's workflow. AI can be a powerful force multiplier for learning, analysis, and improving report quality.",
+    "ai_bullets": [
+      {
+        "id": "personal_verification",
+        "text": "Personally identify and verify the vulnerability before submitting it. All findings must be based on issues you have directly discovered, tested, and understood.",
+        "gate": "blocking"
+      },
+      {
+        "id": "accuracy",
+        "text": "Ensure accuracy and correctness. You are fully responsible for the validity of your report, including technical details, impact, and reproduction steps.",
+        "gate": "recorded"
+      },
+      {
+        "id": "no_fabrication",
+        "text": "Avoid fabricated or misleading content. Do not include invented endpoints, placeholder text, generic exploit templates, or references to features that do not exist in the target system.",
+        "gate": "blocking"
+      },
+      {
+        "id": "understanding",
+        "text": "Maintain report and communication quality. AI should enhance clarity and structure, not replace understanding.",
+        "gate": "blocking"
+      },
+      {
+        "id": "disclosure",
+        "text": "Be open and transparent about the use of AI. Disclose when and how AI was used in your submission.",
+        "gate": "blocking"
+      },
+      {
+        "id": "unverified_output",
+        "text": "Reports that appear to be unverified AI output, contain fabricated elements, or demonstrate a lack of technical understanding may be closed without response, subject to longer validation times and could lead to removal from the platform.",
+        "gate": "recorded"
+      }
+    ],
+    "sanctions": {
+      "quote": "In order to build a respectful, ethical and safe community, failure to comply with the Researcher Guidelines or our code of conduct will result in warnings or sanctions. Every individual case will be carefully reviewed by our community board of experts, which will determine the extent of the sanction based on the following criteria: Intent ... Impact ... Repeat violations",
+      "consequence": "the penalty is discretionary and decided case by case, so a rule here cannot be a mechanical yes/no: the gate asks the questions the code of conduct asks, records the answers, and refuses only the answers the code of conduct makes impossible"
+    },
+    "other_rules": [
+      {
+        "id": "strict_scope",
+        "section": "Out of scope submissions",
+        "text": "We understand that organisations benefit from large testing scopes and that vulnerabilities not within the scope can sometimes cause significant damage. However, we adhere to a strict scope for several reasons",
+        "changes": "an asset is in scope only when the program lists it in a tier that is not Out Of Scope; a scope question is asked through the program's own Ask scope question, not guessed"
+      },
+      {
+        "id": "intrusive_testing",
+        "section": "Intrusive testing",
+        "text": "Be gentle when conducting automated tests or scanners. Some programs may disallow automated testing of any kind, or impose rate limits.",
+        "changes": "the program's automatedTooling rate is the ceiling for every run, and a program that forbids automated testing refuses the run before the first request"
+      },
+      {
+        "id": "cost_incurring",
+        "section": "Testing cost-incurring flows",
+        "text": "Researchers are not allowed to test attack scenarios that could clearly result in a significant amount of costs for the target company (for example: reseller flows, SMS validation), unless explicit permission was given.",
+        "changes": "a run that would send a message or spend money on the target is refused unless the program's rules say it may"
+      },
+      {
+        "id": "poc_hosting",
+        "section": "Third-party services for vulnerability reproduction and hosting",
+        "text": "we ask you not to host any proof of concepts or reproduction videos outside the platform, but include them as an attachment instead",
+        "changes": "a report that points at a PoC hosted off the platform is refused: the evidence belongs in the attachment field"
+      },
+      {
+        "id": "pingback_allowed",
+        "section": "Third-party services for vulnerability reproduction and hosting",
+        "text": "Pingback services such as Burp Collaborator are allowed unless explicitly disallowed in the programs' policies.",
+        "changes": "an out-of-band check is not refused for being out-of-band on Intigriti; it is refused only when the program's own rules disallow it"
+      },
+      {
+        "id": "out_of_band",
+        "section": "Out of band communication",
+        "text": "We only consider reports sent through our platform.",
+        "changes": "nothing here contacts a program off the platform; a report exists only as a draft until the researcher submits it on Intigriti"
+      },
+      {
+        "id": "hoarding",
+        "section": "Hoarding of vulnerabilities",
+        "text": "we expect a vulnerability to be reported ultimately 48 hours after initial discovery on a live target (web, api, ...), unless more time is needed to properly investigate the vulnerability and write the report",
+        "changes": "the run record carries the time the finding was first seen, so a draft that has sat unsubmitted for longer than that says so"
+      },
+      {
+        "id": "pii",
+        "section": "Data exposure & PII",
+        "text": "Limit the exposure to the bare minimum ... Do not include it in screenshots or in your report to the platform, unless it is really necessary.",
+        "changes": "a report that carries unredacted personal data is a problem the pack names rather than a detail it copies through"
+      },
+      {
+        "id": "disclosure_approval",
+        "section": "Disclosure terms",
+        "text": "If you want to disclose a submission to any party other than Intigriti and the company involved, regardless of its severity or its state, you need to get approval from both the Intigriti team and the concerned company.",
+        "changes": "the pack never publishes anything; a public write-up is a request made in the report's comments, which this repository does not do"
+      }
+    ]
+  },
+  "attestation": {
+    "what": "The questions the code of conduct asks a researcher, asked here before a run and carried into the run record. The answers are the researcher's own; nothing here can answer them.",
+    "questions": [
+      {
+        "id": "directly_discovered",
+        "type": "boolean",
+        "question": "Did you directly discover this finding, rather than receiving it from a tool's output you have not checked?",
+        "must_be": true,
+        "quote": "personal_verification"
+      },
+      {
+        "id": "tested_on_target",
+        "type": "boolean",
+        "question": "Have you tested it on the target yourself, in a way the program allows?",
+        "must_be": true,
+        "quote": "personal_verification"
+      },
+      {
+        "id": "understood",
+        "type": "boolean",
+        "question": "Do you understand why it works, well enough to explain the impact and the fix without the tool's output in front of you?",
+        "must_be": true,
+        "quote": "understanding"
+      },
+      {
+        "id": "ai_used",
+        "type": "boolean",
+        "question": "Was an AI tool used anywhere in finding, testing, understanding or writing this up?",
+        "must_be": null,
+        "quote": "disclosure"
+      },
+      {
+        "id": "ai_disclosure",
+        "type": "text",
+        "question": "When and how was AI used? Name the steps it did and the steps you did.",
+        "required_when": "ai_used",
+        "min_chars": 20,
+        "quote": "disclosure"
+      }
+    ]
+  },
+  "severity_scale": {
+    "source": "severity_scale",
+    "quote": "Each tier includes five fixed severity levels mapped to CVSS ranges: Low: 0.1 to 3.9; Medium: 4.0 to 6.9; High: 7.0 to 8.9; Critical: 9.0 to 9.4; Exceptional: 9.5 to 10.0",
+    "levels": [
+      {"id": "low", "name": "Low", "min": 0.1, "max": 3.9},
+      {"id": "medium", "name": "Medium", "min": 4.0, "max": 6.9},
+      {"id": "high", "name": "High", "min": 7.0, "max": 8.9},
+      {"id": "critical", "name": "Critical", "min": 9.0, "max": 9.4},
+      {"id": "exceptional", "name": "Exceptional", "min": 9.5, "max": 10.0}
+    ],
+    "none_note": "a CVSS score of 0.0 is None on the CVSS scale; Intigriti's published ranges start at 0.1, so a 0.0 is reported as unscored rather than forced into Low"
+  },
+  "submission": {
+    "source": "submission_fields",
+    "fields": [
+      {"id": "title", "label": "Submission title", "required": true},
+      {"id": "asset", "label": "Asset the testing was performed on", "required": true, "note": "chosen from the program's own asset list"},
+      {"id": "endpoint", "label": "Endpoint where the vulnerable component can be found", "required": false, "note": "the article marks it optional but recommended"},
+      {"id": "vulnerability_type", "label": "Type of vulnerability", "required": true, "note": "chosen from the options the web form offers; the API does not carry the list, so the value here is a suggestion the researcher confirms"},
+      {"id": "cvss", "label": "CVSS score and vector", "required": true, "note": "the calculator is recommended; a manual severity selector is the alternative"},
+      {"id": "details", "label": "Details and reproduction steps", "required": true, "note": "\"Can my report be printed on a sheet of paper and still be understood?\""},
+      {"id": "impact", "label": "Impact", "required": true, "note": "technical, user, compliance and (optionally) business impact"},
+      {"id": "remediation", "label": "Recommended solution", "required": false},
+      {"id": "testing_ip", "label": "IP address used during testing", "required": false, "note": "the article marks it optional but recommended: it lets the customer match their logs"},
+      {"id": "attachments", "label": "Attachments", "required": false, "note": "10 MB for PNG, JPG and GIF; 1 GB for other files; a PoC belongs here, not on a third-party host"}
+    ],
+    "language": "English unless the program's details say otherwise",
+    "impact_guidance": {
+      "source": "impact_field",
+      "elements": ["technical impact", "user impact", "compliance impact (if applicable)", "business impact (optional)"],
+      "do_not": ["underestimate the impact", "provide vague or overly generic descriptions", "neglect attack vectors or time sensitivity"]
+    }
+  }
+}

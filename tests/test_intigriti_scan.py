@@ -133,11 +133,25 @@ def stub_chain(monkeypatch, fetched=None):
 
 
 def recon_body(**overrides):
+    """A scan body for an Intigriti program, with the code-of-conduct answers.
+
+    The answers travel because the gate asks for them: an Intigriti run with no
+    attestation is refused before recon starts, which is the behaviour
+    tests/test_intigriti_native.py asserts. These tests are about the scope, the
+    header and the chain, so they answer the way a researcher would.
+    """
     body = {
         "target": HOST,
         "program": "acme",
         "program_source": "intigriti",
         "program_id": PROGRAM_ID,
+        "ai_use": {
+            "directly_discovered": True,
+            "tested_on_target": True,
+            "understood": True,
+            "ai_used": False,
+            "ai_disclosure": "",
+        },
     }
     body.update(overrides)
     return body

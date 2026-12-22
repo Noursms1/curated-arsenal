@@ -73,7 +73,12 @@ def test_one_program_shows_scope_rules_and_what_they_enforce(client, auth, monke
     assert result["rules"]["safe_harbour"] is True
 
     enforcement = result["enforcement"]
-    assert enforcement["gate"]["status"] == "allowed"
+    # The card reports what a run against this program has to satisfy, and for an
+    # Intigriti program that includes the code-of-conduct question: with no
+    # attestation the gate is blocked on it, which is the truthful card. This
+    # assertion used to read "allowed", from before the gate asked.
+    assert enforcement["gate"]["status"] == "blocked"
+    assert enforcement["gate"]["reason"] == "intigriti_attestation_required"
     assert enforcement["rate"] == {
         "per_second": 5,
         "per_host_per_minute": 300,

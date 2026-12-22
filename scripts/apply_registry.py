@@ -35,6 +35,11 @@ DEFAULT_VERSION = "1.0.0"
 GROUP_MAP = {
     "web_surface": [
         "surface_map", "passive_enum", "scope_read",
+        # The two Intigriti tools: the first turns a saved program record into the
+        # inventory a run is planned against, the second writes a finding in the
+        # platform's own submission fields. Both read files and send nothing, so
+        # they sit beside the scope reader rather than in a group of their own.
+        "intigriti_scope_manifest", "intigriti_submission",
     ],
     "code_analysis": [
         "binding_map", "taint_flow",

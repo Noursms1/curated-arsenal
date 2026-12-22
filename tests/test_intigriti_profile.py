@@ -124,10 +124,11 @@ def test_a_bare_header_name_does_not_block_the_gate_and_the_run_says_what_it_sen
         "problems": [],
         "section": built["required_headers"]["section"],
     }
-    gate = pipeline.gate_for(with_bare)
+    gate = pipeline.gate_for(with_bare, attestation=ATTESTATION)
     assert gate["status"] == "allowed"
     assert gate["required_headers"] == {"UA-Intigriti": "noursms"}
-    planned = pipeline.plan(report(), TOOLS, profile=with_bare, contracts=CONTRACTS)
+    planned = pipeline.plan(report(), TOOLS, profile=with_bare, contracts=CONTRACTS,
+                              attestation=ATTESTATION)
     assert "UA-Intigriti: noursms" in (planned.get("sentence") or ""), planned.get("sentence")
 
 
@@ -148,13 +149,26 @@ def test_safe_harbour_false_is_recorded_and_not_treated_as_a_refusal():
     built = profile("program_no_rate.json")
     assert built["safe_harbour"]["value"] is False
     assert program_profiles.automation_verdict(built) is None
-    gate = pipeline.gate_for(built)
+    gate = pipeline.gate_for(built, attestation=ATTESTATION)
     assert gate["status"] == "unstated"
     assert gate["safe_harbour"] is False
     assert gate["safe_harbour_note"]
 
 
 # --- the pipeline ---------------------------------------------------------
+
+# Every profile built from an Intigriti record now carries the code-of-conduct
+# question with it: a run with no attestation is refused. These tests are about
+# the rate and the headers a profile produces, not about the gate, so they answer
+# the question the way a researcher would; the gate's own refusals are asserted
+# in tests/test_intigriti_native.py.
+ATTESTATION = {
+    "directly_discovered": True,
+    "tested_on_target": True,
+    "understood": True,
+    "ai_used": False,
+    "ai_disclosure": "",
+}
 
 ENTRIES = [
     {
@@ -198,7 +212,7 @@ def test_the_plan_refuses_when_a_required_header_cannot_be_formed():
 
 
 def test_the_program_rate_is_used_when_the_caller_sets_none():
-    planned = pipeline.plan(report(), TOOLS, profile=profile(), contracts=CONTRACTS)
+    planned = pipeline.plan(report(), TOOLS, profile=profile(), contracts=CONTRACTS, attestation=ATTESTATION)
     assert planned["limits"]["per_host_per_minute"] == 300
     assert planned["rate"]["source"] == "profile"
     assert planned["rate"]["per_second"] == 5
@@ -207,7 +221,8 @@ def test_the_program_rate_is_used_when_the_caller_sets_none():
 
 def test_a_caller_rate_still_wins():
     planned = pipeline.plan(
-        report(), TOOLS, profile=profile(), per_host_per_minute=6, contracts=CONTRACTS
+        report(), TOOLS, profile=profile(), per_host_per_minute=6, contracts=CONTRACTS,
+        attestation=ATTESTATION
     )
     assert planned["limits"]["per_host_per_minute"] == 6
     assert planned["rate"]["source"] == "caller"
@@ -222,13 +237,13 @@ def test_a_profile_without_a_number_leaves_the_default():
 
 
 def test_the_plan_carries_the_headers_a_run_must_send():
-    planned = pipeline.plan(report(), TOOLS, profile=profile(), contracts=CONTRACTS)
+    planned = pipeline.plan(report(), TOOLS, profile=profile(), contracts=CONTRACTS, attestation=ATTESTATION)
     assert planned["headers"] == {"X-Bug-Bounty": "Intigriti-nour"}
     assert "X-Bug-Bounty" in planned["sentence"]
 
 
 def test_the_run_hands_the_headers_to_the_runner():
-    planned = pipeline.plan(report(), TOOLS, profile=profile(), contracts=CONTRACTS)
+    planned = pipeline.plan(report(), TOOLS, profile=profile(), contracts=CONTRACTS, attestation=ATTESTATION)
     seen = {}
 
     def fake_runner(script, argv, timeout=None, **kwargs):

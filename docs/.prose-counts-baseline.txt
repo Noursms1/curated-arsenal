@@ -23,16 +23,16 @@
 57d28f67e9d2 dated:2026-12-20 5. **on-chain - 1 program, 8 tools, 0 proven.** Smallest demand here; fixed after the rest because
 66c2725fefe5 dated:2026-12-20 1. **Class A first** (20 tools): a fixture per tool, then run it the way the sweep does and
 75e219200adf dated:2026-12-20 Mobile (46 programs, 0 tools) is out of reach in this environment and is not ordered at all.
-d66e6556d25f tool_scripts,shared_modules - **166 scripts** in `data/scripts` are tools, plus **5 modules** whose names
+4d6eb2695c3e tool_scripts,shared_modules - **168 scripts** in `data/scripts` are tools, plus **5 modules** whose names
 93aac8dff24b dated:2026-12-20 2 tools appear in the plan with neither a reason to run nor a reason not to: `ipv6_http_scanner`, `subdomain_finder_via_certificate_transpa`.
-45f11405feb4 live_tools,retired_aliases verified. **88 ids are live tools** and **81 ids are retired aliases**: a
-4ef956b10e39 registry_records,tool_scripts registry holds 169 ids over 166 scripts because three scripts back two ids each
+6e55466c6001 live_tools,retired_aliases verified. **90 ids are live tools** and **81 ids are retired aliases**: a
+85f0442eddf1 registry_records,tool_scripts registry holds 171 ids over 168 scripts because three scripts back two ids each
 c1af50146bd1 dated:2026-12-20 2. **Class B next** (21 tools): extend `engine/controls.py` with the endpoint each needs. The
 d22a918a6073 dated:2026-12-20 The bigger uncovered number is **mobile: 46 programs, 0 tools**. It is not a gap this environment
 d352b9aac95c snapshot:6f8b918:live_tools Measured 2026-12-20 at `6f8b918`, when the registry held 72 canonical tools. Twelve tools
 d3d819909817 snapshot:6f8b918:live_tools here is about the 72 tools that were live. The registry has grown since - twelve tools were
 db4eb29edca2 dated:2026-12-20 4. **network - 2 programs, 6 tools, 0 proven.** Small demand.
-f2504088649d registry_records - **169 ids in the registry** (`data/tools.json`), each with a review in
+ea6897c64bd7 registry_records - **171 ids in the registry** (`data/tools.json`), each with a review in
 e90c53aedeb2 snapshot:6f8b918:registry_records,snapshot:6f8b918:live_tools The catalogue file `data/tools.json` held 153 entries at `6f8b918`: 72 tools live in the
 ecdfc4a1cdd7 dated:2026-12-21 Counted from `cases/*.json` at 06:05 EET: **34 case files, 77 questions answered - 58 clean,
 f886120475f0 dated:2026-12-21 - **Precision and the false positive rate cover 13 tools**, the ones with a negative twin. The other 60 have a positive fixture only or none, so their silence on a clean target is still unproven and no rate is computed for them.

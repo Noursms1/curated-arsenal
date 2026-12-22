@@ -398,6 +398,13 @@ NOT_FOR_A_TARGET: Sequence[Dict[str, Any]] = (
         "ids": ("android_manifest_audit", "ios_app_plist_audit", "source_tree_audit"),
     },
     {
+        "capability": "intigriti_program_record",
+        "why_not": ("it works off the saved Intigriti program record - the assets, tiers and "
+                    "rules of engagement the researcher API returned - rather than off a live "
+                    "asset, so it needs that record supplied and contacts nothing"),
+        "ids": ("intigriti_scope_manifest", "intigriti_submission"),
+    },
+    {
         "capability": "file_analysis",
         "why_not": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
         "ids": (
@@ -498,6 +505,8 @@ def _pick(by_id: Dict[str, Dict[str, Any]], ids: Iterable[Any]) -> Optional[Dict
 ARTEFACT_NEEDS: Dict[str, str] = {
     "android_manifest_audit": "an APK",
     "ios_app_plist_audit": "an IPA",
+    "intigriti_scope_manifest": "a saved Intigriti program record",
+    "intigriti_submission": "a finding, a saved program record and a code-of-conduct attestation",
     "smart_contract_scanner_reentrancy_intege": "a contract source file",
     "integer_overflow_v62": "a contract source file",
     "is_contract_checker": "a contract address and a chain endpoint",

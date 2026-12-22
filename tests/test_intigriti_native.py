@@ -1,0 +1,398 @@
+# -*- coding: utf-8 -*-
+"""Intigriti-native work: the code-of-conduct gate, the asset model, the report shape.
+
+Three layers, and each test here is about a claim one of them makes:
+
+  * the gate asks the questions Intigriti's code of conduct asks and refuses only
+    the answers the code of conduct makes impossible - a run with no attestation,
+    a finding not directly discovered or tested, AI used with nothing said about
+    how. The quotes are pinned to the wording the published code of conduct uses,
+    so an edit that drifts from the source fails here rather than in a report;
+  * the asset model reads the value the API sends rather than the id, because the
+    published table and the live API disagree about the spelling (`Url`, `iOS`,
+    `IpRange`) and the live API also carries Tier 4 and Tier 5;
+  * the submission refuses what could not be a submission: an out-of-scope asset,
+    an endpoint outside its asset, a severity that contradicts its own score, no
+    evidence, a proof of concept hosted off the platform, an unanswered
+    code-of-conduct question.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from engine import class_filter, intigriti_conduct, intigriti_report, pipeline  # noqa: E402
+
+FIXTURES = Path(__file__).parent / "fixtures" / "intigriti"
+SCRIPTS = BASE_DIR / "data" / "scripts"
+PAT = "pat-0123456789abcdef"
+CREDENTIALS = {"X-Intigriti-Token": PAT, "X-Intigriti-Username": "nour"}
+
+ANSWERS = {
+    "directly_discovered": True,
+    "tested_on_target": True,
+    "understood": True,
+    "ai_used": True,
+    "ai_disclosure": ("Two test accounts and a hand comparison of the two responses; an assistant "
+                      "helped tighten the write-up, and every step was re-run by hand."),
+}
+
+
+def program():
+    return json.loads((FIXTURES / "program_detail.json").read_text(encoding="utf-8"))
+
+
+def finding(**overrides):
+    base = {
+        "title": "IDOR on /v1/users exposes another customer's record",
+        "kind": "authorization_two_account",
+        "asset": "https://api.acme.example/v1",
+        "endpoint": "https://api.acme.example/v1/users/1002",
+        "cvss_score": 8.1,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+        "details": "Account A requesting /v1/users/1002 with its own session receives B's record.",
+        "impact": "Any authenticated customer reads every other customer's record.",
+        "evidence": [{"kind": "response", "label": "A reading B", "excerpt": "HTTP/1.1 200 OK"}],
+    }
+    base.update(overrides)
+    return base
+
+
+def inventory():
+    return intigriti_report.manifest(program(), username="noursms")
+
+
+# --------------------------------------------------------------- the quotes
+def test_the_quotes_are_the_published_wording():
+    """Pinned so a quote that drifts from the code of conduct fails here.
+
+    The source is the Community Code of Conduct, "The use of AI", read on
+    2026-12-22. These sentences are the ones the gate refuses with, so they have
+    to be the platform's own words and not a paraphrase of them.
+    """
+    assert "directly discovered, tested, and understood" in intigriti_conduct.quote("personal_verification")
+    assert "Disclose when and how AI was used" in intigriti_conduct.quote("disclosure")
+    assert "invented endpoints" in intigriti_conduct.quote("no_fabrication")
+    assert "not replace understanding" in intigriti_conduct.quote("understanding")
+    assert "closed without response" in intigriti_conduct.quote("unverified_output")
+    assert intigriti_conduct.source_url().startswith("https://kb.intigriti.com/")
+
+
+def test_the_severity_scale_covers_the_whole_cvss_range_without_a_gap():
+    levels = [(item["min"], item["max"], item["id"]) for item in
+              intigriti_report.load()["severity_scale"]["levels"]]
+    assert [item[2] for item in levels] == ["low", "medium", "high", "critical", "exceptional"]
+    assert levels[0][0] == 0.1 and levels[-1][1] == 10.0
+    for left, right in zip(levels, levels[1:]):
+        assert right[0] - left[1] < 0.11
+    assert intigriti_report.severity_for_cvss(9.4)["id"] == "critical"
+    assert intigriti_report.severity_for_cvss(9.5)["id"] == "exceptional"
+    assert intigriti_report.severity_for_cvss(0.0) is None
+    assert intigriti_report.severity_for_cvss(10.1) is None
+
+
+# ----------------------------------------------------------------- the gate
+def test_a_run_with_no_attestation_is_refused_in_the_platforms_own_words():
+    result = intigriti_conduct.verdict(None)
+    assert result["status"] == intigriti_conduct.BLOCKED
+    assert result["reason"] == intigriti_conduct.REASON_REQUIRED
+    assert "directly discovered, tested, and understood" in result["message"]
+
+
+def test_an_answer_written_as_a_word_is_not_an_answer():
+    result = intigriti_conduct.verdict({"directly_discovered": "yes"})
+    assert result["reason"] == intigriti_conduct.REASON_UNREADABLE
+    assert "was not a boolean" in result["message"]
+
+
+def test_a_finding_the_researcher_did_not_test_is_refused():
+    answers = dict(ANSWERS, tested_on_target=False)
+    result = intigriti_conduct.verdict(answers)
+    assert result["reason"] == intigriti_conduct.REASON_NOT_PERSONAL
+    assert "tested_on_target" in result["message"]
+
+
+def test_ai_with_no_disclosure_is_refused_and_a_disclosure_is_carried():
+    blocked = intigriti_conduct.verdict(dict(ANSWERS, ai_disclosure=""))
+    assert blocked["reason"] == intigriti_conduct.REASON_DISCLOSURE
+    allowed = intigriti_conduct.verdict(ANSWERS)
+    assert allowed["status"] == intigriti_conduct.ALLOWED
+    assert allowed["disclosure"].startswith("Two test accounts")
+    assert intigriti_conduct.disclosure_sentence(allowed).startswith("AI use: Two test accounts")
+    none = intigriti_conduct.verdict(dict(ANSWERS, ai_used=False, ai_disclosure=""))
+    assert none["status"] == intigriti_conduct.ALLOWED
+    assert "none" in intigriti_conduct.disclosure_sentence(none)
+
+
+def test_the_gate_only_applies_to_an_intigriti_profile():
+    assert not intigriti_conduct.is_intigriti({"handle": "acme"})
+    assert not intigriti_conduct.is_intigriti(None)
+    assert intigriti_conduct.is_intigriti({"handle": "acme", "intigriti": {"program_id": "x"}})
+    assert intigriti_conduct.is_intigriti(
+        {"handle": "acme", "source": {"retrieved_via": "intigriti_researcher_api"}})
+
+
+def test_the_pipeline_gate_carries_the_answers_and_refuses_without_them():
+    profile = {"handle": "acme", "name": "Acme", "intigriti": {"program_id": "x"},
+               "required_headers": {"headers": {}, "problems": [], "explicitly_none": True}}
+    refused = pipeline.gate_for(profile)
+    assert refused["status"] == "blocked"
+    assert refused["reason"] == intigriti_conduct.REASON_REQUIRED
+    assert refused["conduct"]["answers"] == {}
+
+    allowed = pipeline.gate_for(profile, attestation=ANSWERS)
+    assert allowed["status"] == "unstated"
+    assert allowed["conduct"]["status"] == intigriti_conduct.ALLOWED
+    assert allowed["conduct"]["answers"]["directly_discovered"] is True
+    assert allowed["conduct"]["disclosure"].startswith("Two test accounts")
+
+
+def test_a_program_that_forbids_automation_outranks_the_attestation():
+    profile = {"handle": "acme", "name": "Acme", "intigriti": {"program_id": "x"},
+               "automation": {"state": "forbidden", "quote": "No automated tools.", "section": "Rules"},
+               "required_headers": {"headers": {}, "problems": [], "explicitly_none": True}}
+    gate = pipeline.gate_for(profile, attestation=ANSWERS)
+    assert gate["status"] == "blocked"
+    assert "Program rules forbid this" in (gate.get("message") or "")
+    assert gate["conduct"]["status"] == intigriti_conduct.ALLOWED
+
+
+def test_a_hackerone_profile_is_untouched_by_the_conduct_gate():
+    profile = {"handle": "acme", "required_headers": {"headers": {}, "problems": [],
+                                                      "explicitly_none": True}}
+    assert pipeline.gate_for(profile).get("conduct") is None
+
+
+# ------------------------------------------------------------ asset model
+def test_the_asset_model_reads_the_value_the_api_sends_not_the_id():
+    rows = intigriti_report.assets_of(program())
+    kinds = {(row["endpoint"], row["type"]) for row in rows}
+    assert ("*.acme.example", "wildcard") in kinds
+    assert ("https://api.acme.example/v1", "url") in kinds
+    assert ("203.0.113.0/24", "ip_range") in kinds
+    assert ("com.acme.app", "android") in kinds
+    # The published spelling and the live one are the same row: Url and URL both
+    # read as a URL, and the id is only a fallback.
+    assert intigriti_report.asset_type({"id": 1, "value": "Url"})["kind"] == "url"
+    assert intigriti_report.asset_type({"id": 1, "value": "URL"})["kind"] == "url"
+    assert intigriti_report.asset_type({"id": 4, "value": "IpRange"})["kind"] == "ip_range"
+    assert intigriti_report.asset_type({"id": 3, "value": "iOS"})["kind"] == "ios"
+
+
+def test_an_out_of_scope_tier_is_excluded_from_every_scope_decision():
+    payload = program()
+    payload["domains"]["content"].append({
+        "id": "d9", "type": {"id": 1, "value": "Url"},
+        "endpoint": "https://legacy.acme.example",
+        "tier": {"id": 5, "value": "Out Of Scope"}, "description": "retired"})
+    rows = intigriti_report.assets_of(payload)
+    match = intigriti_report.match_target(rows, "https://legacy.acme.example/x")
+    assert match["matched"] is True
+    assert match["in_scope"] is False
+
+
+def test_a_wildcard_matches_a_subdomain_and_not_the_apex():
+    rows = inventory()["assets"]["rows"]
+    assert intigriti_report.match_target(rows, "https://shop.acme.example/")["in_scope"] is True
+    apex = intigriti_report.match_target(rows, "https://acme.example/")
+    assert apex["matched"] is False
+
+
+def test_a_url_asset_matches_by_host_and_path_prefix():
+    rows = inventory()["assets"]["rows"]
+    url_row = [row for row in rows if row["type"] == "url"][0]
+    assert intigriti_report.match_target([url_row], "https://api.acme.example/v1/users")["matched"]
+    # Outside the published path the URL row does not match; the wildcard still
+    # does, which is why the report checks the endpoint against the asset it
+    # names rather than against the program's whole list.
+    assert not intigriti_report.match_target(
+        [url_row], "https://api.acme.example/v2/users")["matched"]
+    # The URL row wins over the wildcard: it names the host and the path.
+    assert intigriti_report.match_target(
+        rows, "https://api.acme.example/v1/users")["asset"]["endpoint"].endswith("/v1")
+
+
+def test_an_ip_range_asset_is_matched_by_membership():
+    rows = inventory()["assets"]["rows"]
+    inside = intigriti_report.match_target(rows, "203.0.113.7")
+    assert inside["in_scope"] is True and inside["asset"]["type"] == "ip_range"
+    assert not intigriti_report.match_target(rows, "198.51.100.7")["matched"]
+
+
+# ---------------------------------------------------------------- manifest
+def test_the_manifest_names_the_gaps_a_run_has_to_respect():
+    payload = program()
+    payload["rulesOfEngagement"]["content"]["testingRequirements"]["automatedTooling"] = None
+    gaps = {item["id"]: item for item in intigriti_report.manifest(payload)["gaps"]}
+    assert "rate_not_stated" in gaps
+    assert "request_header_placeholder" in gaps
+    assert gaps["request_header_placeholder"]["formable"] is False
+    formed = {item["id"]: item for item in intigriti_report.manifest(payload, username="nour")["gaps"]}
+    assert formed["request_header_placeholder"]["formable"] is True
+
+
+def test_a_zero_rate_is_not_a_permission():
+    payload = program()
+    payload["rulesOfEngagement"]["content"]["testingRequirements"]["automatedTooling"] = 0
+    gaps = {item["id"] for item in intigriti_report.manifest(payload)["gaps"]}
+    assert "rate_zero" in gaps
+
+
+def test_the_manifest_states_what_the_api_does_not_expose():
+    limits = {item["id"] for item in inventory()["limits"]}
+    assert "no submission endpoint" in limits
+    assert "no severity scale, no bounty table, no vulnerability-type list" in limits
+
+
+# ------------------------------------------------------------------ compose
+def test_a_complete_finding_composes_in_the_forms_order():
+    composed = intigriti_report.compose(finding(), inventory(),
+                                        conduct=intigriti_conduct.verdict(ANSWERS))
+    assert composed["state"] == intigriti_report.READY
+    ids = [field["id"] for field in composed["draft"]["fields"]]
+    assert ids[:5] == ["title", "asset", "endpoint", "vulnerability_type", "cvss"]
+    assert ids[-1] == "ai_disclosure"
+    assert composed["draft"]["severity"]["id"] == "high"
+    assert composed["draft"]["fields"][1]["value"] == "https://api.acme.example/v1"
+
+
+@pytest.mark.parametrize("overrides, field", [
+    ({"asset": "https://legacy.acme.example", "endpoint": "https://legacy.acme.example/x"}, "asset"),
+    ({"asset": "https://elsewhere.example", "endpoint": "https://elsewhere.example/x"}, "asset"),
+    ({"endpoint": "https://api.acme.example/v2/users/1"}, "endpoint"),
+    ({"evidence": []}, "details"),
+    ({"severity": "info"}, "severity"),
+    ({"severity": "critical"}, "severity"),
+    ({"cvss_vector": "CVSS:2.0/AV:N"}, "cvss"),
+    ({"details": "PoC video at https://youtu.be/abcdefgh"}, "attachments"),
+    ({"impact": ""}, "impact"),
+])
+def test_a_finding_that_could_not_be_a_submission_is_refused(overrides, field):
+    payload = program()
+    payload["domains"]["content"].append({
+        "id": "d9", "type": {"id": 1, "value": "Url"},
+        "endpoint": "https://legacy.acme.example",
+        "tier": {"id": 5, "value": "Out Of Scope"}, "description": "retired"})
+    composed = intigriti_report.compose(
+        finding(**overrides), intigriti_report.manifest(payload),
+        conduct=intigriti_conduct.verdict(ANSWERS))
+    assert composed["state"] == intigriti_report.REFUSED
+    assert field in [item["field"] for item in composed["problems"] if item["blocking"]]
+
+
+def test_a_run_with_no_attestation_cannot_be_written_up():
+    composed = intigriti_report.compose(finding(), inventory(), conduct=intigriti_conduct.verdict(None))
+    assert composed["state"] == intigriti_report.REFUSED
+    assert "ai_disclosure" in [item["field"] for item in composed["problems"]]
+
+
+def test_an_informational_finding_has_no_level_on_the_scale():
+    composed = intigriti_report.compose(finding(severity="info"), inventory(),
+                                        conduct=intigriti_conduct.verdict(ANSWERS))
+    reasons = " ".join(item["reason"] for item in composed["problems"])
+    assert "no severity on Intigriti's five-level scale" in reasons
+
+
+# -------------------------------------------------------------------- tools
+def _run_tool(name, argv):
+    return subprocess.run([sys.executable, str(SCRIPTS / name)] + argv,
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_the_manifest_tool_reads_a_saved_record(tmp_path):
+    path = tmp_path / "program.json"
+    path.write_text(json.dumps(program()), encoding="utf-8")
+    done = _run_tool("intigriti_scope_manifest.py", [str(path), "--username", "nour"])
+    assert done.returncode == 0, done.stderr
+    payload = json.loads(done.stdout)
+    assert payload["status"] == "completed"
+    assert payload["results"]["program"]["handle"] == "acme"
+    assert payload["results"]["assets"]["count"] == 4
+    assert payload["requests_sent"] == 0
+    assert payload["files_examined"] >= 1
+
+
+def test_the_manifest_tool_refuses_a_file_that_is_not_a_program(tmp_path):
+    path = tmp_path / "notaprogram.json"
+    path.write_text(json.dumps({"hello": "world"}), encoding="utf-8")
+    done = _run_tool("intigriti_scope_manifest.py", [str(path)])
+    assert done.returncode == 2
+    assert "no program record" in done.stderr
+
+
+def test_the_submission_tool_writes_the_draft_and_refuses_without_an_attestation(tmp_path):
+    program_path = tmp_path / "program.json"
+    program_path.write_text(json.dumps(program()), encoding="utf-8")
+    finding_path = tmp_path / "finding.json"
+    finding_path.write_text(json.dumps(finding()), encoding="utf-8")
+    conduct_path = tmp_path / "conduct.json"
+    conduct_path.write_text(json.dumps(ANSWERS), encoding="utf-8")
+
+    ready = _run_tool("intigriti_submission.py", [
+        str(finding_path), "--program", str(program_path), "--conduct", str(conduct_path)])
+    assert ready.returncode == 0, ready.stderr
+    payload = json.loads(ready.stdout)
+    assert payload["results"]["state"] == "ready"
+    assert payload["results"]["draft"]["fields"][0]["id"] == "title"
+
+    refused = _run_tool("intigriti_submission.py", [
+        str(finding_path), "--program", str(program_path), "--conduct", str(tmp_path / "missing.json")])
+    assert refused.returncode == 2
+    assert "conduct" in refused.stderr
+
+
+# ------------------------------------------------------------- class filter
+def test_a_tool_that_emits_no_findings_is_not_an_unmapped_class():
+    decision = class_filter.decide("intigriti_scope_manifest", [])
+    assert decision["decision"] == class_filter.PASSES
+    assert decision["emits_no_findings"] is True
+
+
+def test_a_declaration_cannot_both_name_classes_and_emit_none(tmp_path):
+    path = tmp_path / "declarations.json"
+    path.write_text(json.dumps({"prohibited_actions": [], "tools": {
+        "made_up_tool": {"action": "local_file_read",
+                         "output_classes": ["exposed_file"],
+                         "emits_no_findings": True,
+                         "why": "both, which is not a decision"}}}), encoding="utf-8")
+    decision = class_filter.decide("made_up_tool", [], declarations=class_filter.load_declarations(str(path)))
+    assert decision["decision"] == class_filter.NEEDS_DECISION
+    assert "both names output classes" in decision["reason"]
+
+
+# ------------------------------------------------------------------- route
+def test_an_intigriti_scan_without_the_answers_is_refused_before_recon_runs(
+        client, auth, monkeypatch):
+    import app as app_module
+    from engine import intigriti_api
+
+    record = intigriti_api.parse_program(program(), fetched_at="2026-12-22T09:00:00Z")
+    monkeypatch.setattr(intigriti_api, "fetch_program",
+                        lambda program_id, pat, timeout=15: record)
+    monkeypatch.setattr(intigriti_api, "fetch_program_scope",
+                        lambda reference, pat: intigriti_api.scope_from(record))
+    monkeypatch.setattr(app_module.recon, "run",
+                        lambda *a, **k: pytest.fail("a run refused by the code of conduct "
+                                                    "must not start"))
+
+    response = client.post("/api/recon", json={
+        "target": "https://api.acme.example/v1",
+        "program": "acme",
+        "program_source": "intigriti",
+        "program_id": record.program_id,
+    }, headers=dict(auth, **CREDENTIALS))
+
+    assert response.status_code == 403, response.get_data(as_text=True)
+    error = response.get_json()["error"]
+    assert error["detail"]["reason"] == intigriti_conduct.REASON_REQUIRED
+    assert "directly discovered, tested, and understood" in error["message"]
+    assert {item["id"] for item in error["detail"]["questions"]} >= {
+        "directly_discovered", "tested_on_target", "understood", "ai_used", "ai_disclosure"}

@@ -22,6 +22,11 @@
      * live on both platforms, and a scan verified against the one the user did
      * not pick is worse than no scan. */
     const PROGRAM_SOURCE = "arsenalProgramSource";
+    /* The code-of-conduct answers, and which Intigriti program is selected.
+     * Both live in this tab with the credentials: the answers are the
+     * researcher's own statement and the selection is theirs. */
+    const INT_ATTEST = "arsenalIntigritiAttestation";
+    const INT_SELECT = "arsenalIntigritiSelection";
 
     /* Asked at most once per page load, so a dismissed or missing dialog does
      * not stall every scan. The settings panel is the reliable way in. */
@@ -121,6 +126,46 @@
         sessionStorage.removeItem(INT_USER);
     }
 
+    /* Intigriti's code of conduct asks the researcher to attest that a finding
+     * was directly discovered, tested and understood, and to disclose when and
+     * how AI was used. Those answers are the researcher's, so they are typed
+     * here, kept in this tab, and sent with the run that they are attested for.
+     * Nothing fills them in, and a run without them is refused: the refusal
+     * names the questions, which is how they get answered the first time. */
+    function intigritiAttestation() {
+        try {
+            const raw = sessionStorage.getItem(INT_ATTEST);
+            return raw ? JSON.parse(raw) : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function setIntigritiAttestation(answers) {
+        if (!answers || typeof answers !== "object") {
+            sessionStorage.removeItem(INT_ATTEST);
+            return;
+        }
+        sessionStorage.setItem(INT_ATTEST, JSON.stringify(answers));
+    }
+
+    function intigritiSelection() {
+        try {
+            const raw = sessionStorage.getItem(INT_SELECT);
+            return raw ? JSON.parse(raw) : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function setIntigritiSelection(selection) {
+        if (!selection || !selection.id) {
+            sessionStorage.removeItem(INT_SELECT);
+            return;
+        }
+        sessionStorage.setItem(INT_SELECT, JSON.stringify(selection));
+    }
+
     /* Routes that run a tool and check a scope. When a program is selected in
      * the panel, every one of them carries that handle and asks the server for
      * the strict path, so the server decides and the panel cannot loosen it. */
@@ -209,8 +254,46 @@
         return settings;
     }
 
+    /* An Intigriti run carries the selection and the answers with it. The body
+     * says which program the run is for; the answers say what the code of
+     * conduct asks before anything is sent. This is additive on purpose: the
+     * program selection is written by applySelectedProgram, and this only fills
+     * in the source, the program id and the answers when the selection is an
+     * Intigriti one. */
+    function applyIntigritiAttestation(url, settings) {
+        if (url.indexOf("/api/") !== 0 || typeof settings.body !== "string") {
+            return settings;
+        }
+        let body;
+        try {
+            body = JSON.parse(settings.body);
+        } catch (error) {
+            return settings;
+        }
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return settings;
+        }
+        const selected = intigritiSelection();
+        if (body.program_source !== "intigriti" && !(selected && selected.source === "intigriti")) {
+            return settings;
+        }
+        body.program_source = "intigriti";
+        if (selected && selected.id && !body.program_id) {
+            body.program_id = selected.id;
+        }
+        const answers = intigritiAttestation();
+        if (answers && !body.ai_use) {
+            body.ai_use = answers;
+        }
+        settings.body = JSON.stringify(body);
+        return settings;
+    }
+
     async function arsenalFetch(url, options) {
-        const settings = applyAttested(url, applySelectedProgram(url, Object.assign({}, options || {})));
+        const settings = applyIntigritiAttestation(
+            url,
+            applyAttested(url, applySelectedProgram(url, Object.assign({}, options || {})))
+        );
         const headers = Object.assign({ "Content-Type": "application/json" }, settings.headers || {});
         const key = getKey();
         if (key) {
@@ -1833,10 +1916,76 @@
                 );
             }
             parts.push(
+                '<div class="h1-hint" id="int-attest"><strong>Intigriti code of conduct.</strong> ' +
+                    "It permits AI and requires the finding to be one you directly discovered, " +
+                    "tested and understood, with the use of AI disclosed. These answers travel " +
+                    "with every run against this program and are kept in this tab." +
+                    '<label><input type="checkbox" id="int-attest-discovered"> ' +
+                    "I directly discovered this finding, rather than taking a tool's output I have not checked.</label>" +
+                    '<label><input type="checkbox" id="int-attest-tested"> ' +
+                    "I tested it on the target myself, in a way the program allows.</label>" +
+                    '<label><input type="checkbox" id="int-attest-understood"> ' +
+                    "I understand why it works well enough to explain the impact and the fix without the tool's output.</label>" +
+                    '<label><input type="checkbox" id="int-attest-ai"> ' +
+                    "An AI tool was used anywhere in finding, testing, understanding or writing this up.</label>" +
+                    '<textarea id="int-attest-disclosure" rows="3" placeholder="When and how was AI used? ' +
+                    'Name the steps it did and the steps you did. Leave empty only when no AI was used."></textarea>' +
+                    '<button type="button" id="int-attest-save">Record these answers for this tab</button> ' +
+                    '<span id="int-attest-state"></span></div>'
+            );
+            parts.push(
                 '<p class="h1-hint">Findings come from the tool you run, not from Intigriti. ' +
                     "The rate and the header above are what a scan against this program obeys.</p>"
             );
             intDetail.innerHTML = parts.join("");
+            const stored = intigritiAttestation() || {};
+            const boxes = {
+                discovered: document.getElementById("int-attest-discovered"),
+                tested: document.getElementById("int-attest-tested"),
+                understood: document.getElementById("int-attest-understood"),
+                ai: document.getElementById("int-attest-ai")
+            };
+            const disclosure = document.getElementById("int-attest-disclosure");
+            const state = document.getElementById("int-attest-state");
+            if (boxes.discovered) {
+                boxes.discovered.checked = stored.directly_discovered === true;
+                boxes.tested.checked = stored.tested_on_target === true;
+                boxes.understood.checked = stored.understood === true;
+                boxes.ai.checked = stored.ai_used === true;
+            }
+            if (disclosure && typeof stored.ai_disclosure === "string") {
+                disclosure.value = stored.ai_disclosure;
+            }
+            if (state) {
+                state.textContent = intigritiAttestation()
+                    ? "recorded in this tab"
+                    : "not recorded: an Intigriti run will be refused until these are answered";
+            }
+            const save = document.getElementById("int-attest-save");
+            if (save) {
+                save.addEventListener("click", function () {
+                    const answers = {
+                        directly_discovered: Boolean(boxes.discovered && boxes.discovered.checked),
+                        tested_on_target: Boolean(boxes.tested && boxes.tested.checked),
+                        understood: Boolean(boxes.understood && boxes.understood.checked),
+                        ai_used: Boolean(boxes.ai && boxes.ai.checked),
+                        ai_disclosure: (disclosure && disclosure.value ? disclosure.value : "").trim()
+                    };
+                    setIntigritiAttestation(answers);
+                    if (state) {
+                        const missing = [];
+                        if (!answers.directly_discovered) { missing.push("direct discovery"); }
+                        if (!answers.tested_on_target) { missing.push("testing it yourself"); }
+                        if (!answers.understood) { missing.push("understanding it"); }
+                        if (answers.ai_used && answers.ai_disclosure.length < 20) {
+                            missing.push("saying when and how AI was used");
+                        }
+                        state.textContent = missing.length
+                            ? "recorded, but a run will be refused: still missing " + missing.join(", ")
+                            : "recorded in this tab";
+                    }
+                });
+            }
             return {
                 name: name,
                 rate: rate.source === "profile" ? rate.per_second + " per second" : "this app's default",
@@ -1880,6 +2029,7 @@
                 );
                 return;
             }
+            setIntigritiSelection({ source: "intigriti", id: id, handle: picked });
             const shown = renderIntigritiProgram(data.result || {});
             /* The selection is the same selection the scan reads: the handle in
              * the program field, the guid beside it, and the platform it came
@@ -1927,6 +2077,10 @@
         hackeroneCredentials: hackeroneCredentials,
         setHackeroneCredentials: setHackeroneCredentials,
         clearHackeroneCredentials: clearHackeroneCredentials,
+        intigritiAttestation: intigritiAttestation,
+        setIntigritiAttestation: setIntigritiAttestation,
+        intigritiSelection: intigritiSelection,
+        setIntigritiSelection: setIntigritiSelection,
         currentProgram: currentProgram,
         programHandle: programHandle,
         renderSettings: renderSettings

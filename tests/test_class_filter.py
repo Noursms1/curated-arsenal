@@ -139,6 +139,8 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
         "apk_surface",
         "apk_version_diff",
         "http_security_header_scanner",
+        "intigriti_scope_manifest",
+        "intigriti_submission",
         "manual_get_under_guard",
         "manual_get_waypoint_edge_check",
         "surface_map",
