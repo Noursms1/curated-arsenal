@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### A tag never breaks inside a word, and "nothing yet" is an answer of its own
-`pending` - `static/css/style.css`, `templates/pilot.html`, `tests/test_pilot.py`.
+`ee57bb2` - `static/css/style.css`, `templates/pilot.html`, `tests/test_pilot.py`.
 
 The weakest-link column of the sample's verdict table is the product's central idea, and it was rendering as `observed_in_loc al_run`: inline code in the pack tables carried `word-break: break-word`, so a tag broke inside itself wherever the column was narrow. A tag is one word, so it is now `nowrap` and the table scrolls sideways instead of breaking it; at 1280 the column reads as one token, and at 390 the tag stays whole while the reader scrolls for the rest of the row. The narrow layout also tightens the pack's type and cell padding so the definition tables fit.
 
