@@ -648,8 +648,14 @@ def notify(book, record: Dict[str, Any], notifier=None,
         return record
     if send is None:
         # Nothing is configured to receive it. That is a failed announcement, not a pending one:
-        # nobody will be told, and /admin says so until somebody retries it.
-        state.update({"state": NOTIFY_FAILED, "last_error": "no destination configured"})
+        # nobody will be told, and /admin says which key is missing until somebody retries it.
+        # The sentence names the variable, never its value.
+        if not telegram_token(env):
+            missing = "the bot token is not configured: set " + TELEGRAM_TOKEN_ENV
+        else:
+            missing = ("the chat id is not configured: set " + TELEGRAM_CHAT_ENV +
+                       " - read it from /admin with the bot's chat id button")
+        state.update({"state": NOTIFY_FAILED, "last_error": missing})
     else:
         payload = {"event": "pilot_request", "request_id": record["case_id"],
                    "arrived_at": record.get("submitted_at"), "admin_url": admin_url(env)}

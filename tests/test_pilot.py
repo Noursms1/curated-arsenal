@@ -385,7 +385,8 @@ def test_with_no_destination_the_request_is_stored_and_the_announcement_fails(tm
     book = pilot.FileBook(str(tmp_path / "pilot-book"))
     record = pilot.submit(payload(), book, env={})
     assert record["notification"]["state"] == pilot.NOTIFY_FAILED
-    assert record["notification"]["last_error"] == "no destination configured"
+    assert record["notification"]["last_error"] == ("the bot token is not configured: set "
+                                                    "TELEGRAM_BOT_TOKEN")
     assert book.count() == 1
 
 
@@ -615,3 +616,84 @@ def test_without_the_admin_link_the_announcement_fails_rather_than_sending_a_bar
     assert sent == [], "nothing goes out without the link"
     assert book.list()[0]["notification"]["state"] == pilot.NOTIFY_FAILED
     assert "ARSENAL_PILOT_ADMIN_URL" in book.list()[0]["notification"]["last_error"]
+
+
+def test_without_the_chat_id_the_failure_names_the_variable_and_the_route_still_reads(client,
+                                                                                     admin_secret,
+                                                                                     monkeypatch):
+    """The first deploy carries the token and the admin link but not the chat id, because the
+    admin route is what produces it. So: the route must work without it, and a submission in
+    that window must say which variable is missing - not show a Telegram error."""
+    from conftest import ADMIN_SECRET
+
+    import http.server
+    import threading
+
+    class Bot(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"ok": True, "result": [{"message": {"chat": {"id": -100777}}}]})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body.encode("utf-8"))
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Bot)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:stub-token")
+        monkeypatch.setenv("TELEGRAM_API_BASE", "http://127.0.0.1:%d" % server.server_address[1])
+        monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+        response = client.get("/api/admin/pilot/telegram-chat-id",
+                              headers={"X-Arsenal-Admin": ADMIN_SECRET})
+        assert response.status_code == 200, "the route that produces the chat id needs no chat id"
+        assert response.get_json()["result"]["chat_id"] == "-100777"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    book = pilot.FileBook(str(__import__("tempfile").mkdtemp()) + "/pilot-book")
+    record = pilot.submit(payload(), book, env={"TELEGRAM_BOT_TOKEN": "123:stub-token",
+                                               "ARSENAL_PILOT_ADMIN_URL":
+                                                   "https://pct-nsm.vercel.app/admin"})
+    assert record["case_id"], "the request is stored"
+    notice = book.list()[0]["notification"]
+    assert notice["state"] == pilot.NOTIFY_FAILED
+    assert "TELEGRAM_CHAT_ID" in notice["last_error"]
+    assert "Telegram" not in notice["last_error"], "no raw Telegram error in the window"
+
+
+def test_no_failure_text_carries_the_token(tmp_path):
+    """The token was exposed in a screenshot and is being revoked. No path may echo it."""
+    import http.server
+    import threading
+
+    class Refusing(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.send_response(403)
+            self.end_headers()
+            self.wfile.write(b'{"ok":false,"description":"Forbidden"}')
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Refusing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    secret = "987654321:AAH-this-must-never-be-echoed"
+    try:
+        book = pilot.FileBook(str(tmp_path / "pilot-book"))
+        record = pilot.submit(payload(), book, env={
+            "TELEGRAM_BOT_TOKEN": secret,
+            "TELEGRAM_CHAT_ID": "-100123",
+            "ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin",
+            "TELEGRAM_API_BASE": "http://127.0.0.1:%d" % server.server_address[1]})
+    finally:
+        server.shutdown()
+        server.server_close()
+    stored = book.list()[0]
+    assert secret not in json.dumps(record)
+    assert secret not in json.dumps(stored)
+    assert secret not in json.dumps(stored["notification"])
+    assert secret not in str(pilot.READ_FAILED)
