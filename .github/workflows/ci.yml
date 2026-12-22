@@ -27,6 +27,11 @@ jobs:
         python-version: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, not the default depth-1 shallow clone: tests ask git whether
+          # a recorded commit is in this repository, and on a shallow clone every such
+          # check fails for a reason that has nothing to do with the change.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -96,6 +101,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, not the default depth-1 shallow clone: tests ask git whether
+          # a recorded commit is in this repository, and on a shallow clone every such
+          # check fails for a reason that has nothing to do with the change.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -112,6 +122,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, not the default depth-1 shallow clone: tests ask git whether
+          # a recorded commit is in this repository, and on a shallow clone every such
+          # check fails for a reason that has nothing to do with the change.
+          fetch-depth: 0
       - name: Check for key-shaped strings in tracked files
         run: |
           set -e
@@ -133,6 +148,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, not the default depth-1 shallow clone: tests ask git whether
+          # a recorded commit is in this repository, and on a shallow clone every such
+          # check fails for a reason that has nothing to do with the change.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
