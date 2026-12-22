@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-23
 
 ### The DEX reader stops refusing a package over a five-byte array
-`0000000` - `data/scripts/dex_code.py`, `tests/test_dex_code.py`.
+`1976e5e` - `data/scripts/dex_code.py`, `tests/test_dex_code.py`.
 
 `dex_code` walks every instruction stream and refuses the package when a stream does
 not end exactly where its header says, which is the rule that keeps it from reporting a
