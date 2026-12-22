@@ -550,3 +550,6 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
   .sample-pack table::-webkit-scrollbar-track { background: #161b22; border-radius: 4px; }
   .sample-pack table::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
 }
+
+/* The one line at the end of the door, where the tool panels used to be. */
+.door-close { max-width: 760px; margin: 26px auto 0; text-align: left; font-size: 12.5px; line-height: 1.6; color: #8b949e; }

@@ -8,6 +8,7 @@ the whole design.
 | field | why |
 | --- | --- |
 | name, company or practice, professional email | a case belongs to a person and a business, and the answer has to reach them |
+| **the claim in one sentence** | the pack judges the evidence against a sentence. Classification, evidence and the right to test do not say what is being claimed, so the sentence is required and it is asked for near the top |
 | the app's package name | the build is identified before it is ever sent, so the case can be checked against what the customer says it is |
 | the kind of claim | one answer from a fixed list, so the record says something a person can act on |
 | which evidence the customer already has | a case with no evidence is a case whose verdict will be `cannot_determine`, and it is better to say so at the door |
@@ -36,7 +37,15 @@ what the customer gets back from that transfer.
 
 A request is written to a document of its own beside the access state (`arsenal:pilot:v1` in
 the same store, a file beside it locally), and the owner reads them at `/admin` under **Pilot
-requests**. The record carries a case id, the time, the requester, the build, the claim, the
+requests**, where a row can be deleted by its case id (`DELETE /api/admin/pilot/<case_id>`,
+admin secret only, exactly one row).
+
+**It fails closed on a store that cannot keep it.** A Redis document survives a redeploy; a
+file on a serverless host does not, and a request written there is one the owner will never
+see while the visitor was told it was recorded. When no durable store is configured the
+submission is refused with 503 and says nothing was recorded. At the document's cap of open
+requests the form refuses the new one with the same plainness rather than dropping the oldest,
+because losing an unseen customer request is the defect the form exists against. The record carries a case id, the time, the requester, the build, the claim, the
 evidence held, the authorisation claim, the date needed and the note.
 
 The authorisation is stored as:
@@ -58,3 +67,36 @@ own, so a pilot request does not spend an access request's allowance or the othe
 - It notifies nobody. The owner sees requests at `/admin`, which is the same gap the access
   requests have, and a notification is a decision about a channel rather than a page.
 - It stores no file, so there is nothing to quarantine and nothing to expire.
+
+## Where the requests live
+
+One field per request in a hash keyed by the case id, a separate time-ordered index, and a
+tombstone hash that holds the id and the deletion time and nothing else. A delete is one
+`HDEL` plus the index removal; a tombstone is written first so a write that lands after the
+delete does not bring the row back. Nothing reads the whole document and writes it back, so
+two submissions at once cannot lose each other.
+
+The old single-document key (`arsenal:pilot:v1:state`) is left where it is. `migrate_legacy()`
+copies it into the new shape and returns the count before and after; the old key stays readable
+so the copy can be checked against its source.
+
+## Configuration
+
+| key | what it is |
+| --- | --- |
+| `ARSENAL_PILOT_TELEGRAM_TOKEN` | bot token from BotFather |
+| `ARSENAL_PILOT_TELEGRAM_CHAT_ID` | the chat or channel that receives the announcement |
+| `ARSENAL_PILOT_TELEGRAM_API` | optional; defaults to `https://api.telegram.org`, overridable for a stub |
+| `ARSENAL_PILOT_ADMIN_URL` | the `/admin` link that goes in the message |
+| `ARSENAL_PILOT_NOTIFY_URL` | optional webhook, used only if no chat id is configured |
+| `ARSENAL_PILOT_NOTIFY_TOKEN` | optional bearer token for that webhook |
+
+With none of them set, a request is still stored and its announcement is marked `failed` with
+`no destination configured`. The message carries the request id and the `/admin` link: no name,
+no address, no claim, no evidence, no counts.
+
+## The cap
+
+500 stored requests. At the cap a new submission is refused with a message that says it was not
+recorded and nothing was stored; the oldest request is never dropped to make room. A request
+nobody has read is worth more than a full queue.

@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The home page stops selling tools, the request form gets a claim, and a request is stored once and announced once
+`PENDING` - `templates/index.html`, `templates/pilot.html`, `templates/sample.html`, `templates/admin.html`, `static/css/style.css`, `static/js/admin.js`, `engine/pilot.py`, `app.py`, `README.md`, `docs/PILOT.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_door.py`, `tests/test_pilot.py`.
+
+The home page carried a scanning panel, a reload control and a link to the tool API. A visitor read it as a console to run tools against a target, which is not what is sold here and not what is promised. Those come off the page and off its scripts; in their place is one line: the tools and their governance are documented in the repository, and the pack runs no scan against a customer's target. The routes behind the panels stay where they are and now have a test that calls the scan route and the tool API with no key, no session and no referer and asserts 401 or 403 - hiding a door is not closing it.
+
+The request form gains a required sentence near the top: the claim, in the customer's own words. The price reads "499 EUR for one build, up to three claims. A fourth claim or a second build is a quote. Requesting a review costs nothing." The no-touch promise is cut to what is true: the build is read, the policy is quoted or its silence recorded, and nothing is run against anybody. The `cannot_determine` verdict is defined as a critical link that is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which; `contradicted` is the only route to `unsupported`.
+
+A request is now one field in a hash keyed by its case id, with a separate time-ordered index, an atomic single-field delete and a tombstone holding the id and the deletion time and nothing else. The old single-document key is migrated on demand with before and after counts, and left readable. Every storage failure - no store, timeout, refused credential, quota, a document that is not JSON - answers 503 and says nothing was stored, with no internal reason in the page and no case id. The form carries an idempotency key made at render time, so a resend resolves to the request that already exists. The cap refuses a new request with a clear message rather than dropping the oldest. A delete button sits in `/admin` behind the admin secret, a CSRF header and a confirmation.
+
+The announcement is Telegram: on a durable write the server posts to the Bot API, and the message carries the request id and the `/admin` link and nothing else. Token, chat id, API base and admin URL are configuration (`ARSENAL_PILOT_TELEGRAM_TOKEN`, `ARSENAL_PILOT_TELEGRAM_CHAT_ID`, `ARSENAL_PILOT_TELEGRAM_API`, `ARSENAL_PILOT_ADMIN_URL`). With nothing configured, or with the send failing, the request is still stored and the announcement is marked failed with its reason, which `/admin` shows and offers to retry; the visitor's answer never depends on it.
+
 ### The narrow cards sit in the verdicts section, and the scroll notice sits with a table
 `0ba50e9` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
 

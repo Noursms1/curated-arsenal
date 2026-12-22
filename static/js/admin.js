@@ -262,7 +262,7 @@
         if (!requests || !requests.length) {
             var empty = document.createElement('tr');
             textCell(empty, 'No pilot requests yet.', 'access-muted');
-            empty.firstChild.colSpan = 7;
+            empty.firstChild.colSpan = 10;
             pilotBody.appendChild(empty);
             return;
         }
@@ -278,6 +278,37 @@
             textCell(row, (authorisation.claimed_label || '') + ' (' +
                 (authorisation.basis || 'client_attested') + ', not checked)');
             textCell(row, item.needed_by);
+            var notice = item.notification || {};
+            var noticeText = notice.state === 'sent'
+                ? 'sent'
+                : (notice.state === 'failed' ? 'failed (' + (notice.last_error || 'unknown') + ')'
+                   : 'pending' + (notice.last_error ? ' (' + notice.last_error + ')' : ''));
+            if (notice.attempts) { noticeText += ' · ' + notice.attempts + ' tries'; }
+            textCell(row, noticeText, notice.state === 'sent' ? '' :
+                (notice.state === 'failed' ? 'access-danger' : 'access-muted'));
+            var actions = document.createElement('td');
+            if (notice.state !== 'sent') {
+                actions.appendChild(button('Retry announcement', '', function () {
+                    api('/api/admin/pilot/' + encodeURIComponent(item.case_id) + '/notify',
+                        { method: 'POST' })
+                        .then(function (result) {
+                            say(banner, 'Announcement: ' +
+                                ((result.notification || {}).state || 'unknown') + '.', 'good');
+                            return load();
+                        }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+            }
+            actions.appendChild(button('Delete', 'access-danger', function () {
+                if (!window.confirm('Delete ' + item.case_id + '? Exactly this request goes.')) {
+                    return;
+                }
+                api('/api/admin/pilot/' + encodeURIComponent(item.case_id), { method: 'DELETE' })
+                    .then(function (result) {
+                        say(banner, result.deleted + ' deleted, ' + result.remaining + ' left.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            row.appendChild(actions);
             pilotBody.appendChild(row);
         });
     }

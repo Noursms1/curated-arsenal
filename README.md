@@ -11,6 +11,14 @@ three claims about it, and the pack Arsenal produced from the files a customer s
 | The token is the signed-in user's session token, so any app can take over an account with one intent. | `unsupported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build |
 | The app leaks account session tokens. Screenshot of the returned token attached. | `cannot_determine` | the screenshot is the customer's and unverified, and nothing ties it to this build: no raw intent, no hash, no version |
 
+Three verdicts, and what each one rests on:
+
+| verdict | what it rests on |
+| --- | --- |
+| `supported` | every critical link is Arsenal's own reading, run or quote |
+| `unsupported` | the evidence contradicts the claim |
+| `cannot_determine` | a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which |
+
 One claim is carried by Arsenal's own reading of the build it was sent and its own run of that
 build. One cannot be determined from what was sent, and the pack names the link that is
 missing. One is contradicted by the evidence - and that is the one this product exists for.
@@ -81,8 +89,9 @@ A receipt has two states, and a later judgement that is not a receipt's word at 
 If a hash you quoted differs from the hash that arrived, the case is `cannot_determine`
 before any pack work starts.
 
-**A pilot pack is 499 EUR.** Requesting a review costs nothing and commits you to nothing;
-the answer says what a pack would cover for your build and what it would need.
+**499 EUR for one build, up to three claims.** A fourth claim or a second build is a quote.
+Requesting a review costs nothing and commits you to nothing; the answer says what a pack would
+cover for your build and what it would need.
 
 ## What this repository contains
 

@@ -38,6 +38,7 @@
 
             {% set bad = error_field or '' %}
             <form method="post" action="/pilot">
+                <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
                 <label for="name">Your name</label>
                 <input type="text" id="name" name="name"{% if bad == "name" %} class="field-error"{% endif %} maxlength="120" required autocomplete="name"
                        value="{{ values.get('name', '') }}">
@@ -58,6 +59,12 @@
                        placeholder="com.example.app" value="{{ values.get('package_name', '') }}">
                 {% if bad == 'package_name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
                 <p class="access-hint">The identifier the build declares, not the app's store name.</p>
+
+                <label for="claim_sentence">The claim, in one sentence</label>
+                <textarea id="claim_sentence" name="claim_sentence" rows="2" maxlength="400" required
+                          placeholder="Any app on the device can start com.example.app/.ShareActivity and it answers with a token.">{{ values.get('claim_sentence', '') }}</textarea>
+                {% if bad == 'claim_sentence' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">What you would put in a report. The pack judges the evidence against this sentence, so it has to be the claim itself.</p>
 
                 <label for="claim_type">What the claim is about</label>
                 <select id="claim_type" name="claim_type" required{% if bad == "claim_type" %} class="field-error"{% endif %}>
@@ -115,8 +122,8 @@
                           placeholder="What you were looking for, and which claim matters most.">{{ values.get('note', '') }}</textarea>
 
                 <p class="access-hint">
-                    A pilot pack is 499 EUR. Requesting a review costs nothing and commits you to
-                    nothing: the answer says what a pack would cover for this build.
+                    499 EUR for one build, up to three claims. A fourth claim or a second build
+                    is a quote. Requesting a review costs nothing and commits you to nothing.
                 </p>
 
                 <button type="submit">Request a proof review</button>

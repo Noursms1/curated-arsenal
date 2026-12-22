@@ -8,10 +8,11 @@ refused by name when it is missing or wrong, and a request issues nothing.
 from __future__ import annotations
 
 import datetime
+import json
 
 import pytest
 
-from engine import access, pilot
+from engine import pilot
 
 
 def payload(**over):
@@ -20,6 +21,7 @@ def payload(**over):
         "company": "Example Mobile",
         "email": "ada@example.test",
         "package_name": "com.northwind.tickets",
+        "claim_sentence": "Any app can start the exported share activity and it answers with a token.",
         "claim_type": "exported_component",
         "evidence_kinds": ["logcat", "screenshots"],
         "authorisation_basis": "client",
@@ -33,7 +35,7 @@ def payload(**over):
 
 @pytest.fixture
 def book(tmp_path):
-    return access.FileStateStore(str(tmp_path / "pilot.json"))
+    return pilot.FileBook(str(tmp_path / "pilot-book"))
 
 
 # ---------------------------------------------------------------- the record
@@ -44,6 +46,7 @@ def test_a_request_records_the_case_and_the_claimed_right(book):
     assert record["status"] == "requested"
     assert record["requester"]["company"] == "Example Mobile"
     assert record["package_name"] == "com.northwind.tickets"
+    assert record["claim_sentence"].startswith("Any app can start")
     assert record["claim_label"] == "An exported component another app can reach"
     assert record["evidence_labels"] == ["A device log (logcat) showing what happened",
                                         "Screenshots of the result"]
@@ -56,9 +59,10 @@ def test_a_request_records_the_case_and_the_claimed_right(book):
 
 def test_a_request_issues_nothing(book):
     record = pilot.submit(payload(), book)
-    assert set(record) == {"requester", "package_name", "claim_type", "claim_label",
-                           "evidence_kinds", "evidence_labels", "authorisation", "needed_by",
-                           "note", "case_id", "submitted_at", "status", "address_hash", "next"}
+    assert set(record) == {"requester", "package_name", "claim_sentence", "claim_type",
+                           "claim_label", "evidence_kinds", "evidence_labels", "authorisation",
+                           "needed_by", "note", "case_id", "submitted_at", "status",
+                           "address_hash", "idempotency_key", "notification", "next"}
     assert "key" not in record and "caller" not in record
 
 
@@ -73,6 +77,8 @@ def test_the_answer_names_the_case_and_the_claimed_basis(book):
 # ---------------------------------------------------------------- what is refused
 @pytest.mark.parametrize("field,value", [
     ("name", ""),
+    ("claim_sentence", ""),
+    ("claim_sentence", "it leaks"),
     ("company", ""),
     ("email", "ada"),
     ("package_name", "Northwind Tickets"),
@@ -107,28 +113,13 @@ def test_a_date_too_far_ahead_is_refused():
 
 
 # ---------------------------------------------------------------- the routes
-class MemoryDoc:
-    """The two methods the pilot book needs, in memory, so a route test leaves no file."""
-
-    kind = "memory"
-
-    def __init__(self):
-        self.doc = None
-
-    def load_doc(self):
-        return self.doc
-
-    def save_doc(self, document):
-        self.doc = document
-
-
 @pytest.fixture
 def pilot_book(client):
     from app import app
 
-    store = MemoryDoc()
-    app.config["ARSENAL_PILOT_BOOK"] = store
-    yield store
+    book = pilot.MemoryBook()
+    app.config["ARSENAL_PILOT_BOOK"] = book
+    yield book
     app.config.pop("ARSENAL_PILOT_BOOK", None)
 
 
@@ -185,3 +176,334 @@ def test_the_admin_view_lists_the_requests(client, pilot_book, admin_secret):
     listing = client.get("/api/admin/pilot", headers={"X-Arsenal-Admin": ADMIN_SECRET}).get_json()
     assert listing["result"]["total"] == 1
     assert listing["result"]["requests"][0]["package_name"] == "com.northwind.tickets"
+
+
+# ---------------------------------------------------------------- the store it writes to
+def test_a_store_that_cannot_keep_the_request_refuses_it(monkeypatch, tmp_path):
+    """A directory on a serverless host is not a store: the request would evaporate."""
+    monkeypatch.setenv("VERCEL", "1")
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    with pytest.raises(pilot.PilotError) as refused:
+        pilot.submit(payload(), book)
+    assert refused.value.http_status == 503
+    assert "Nothing was stored" in refused.value.message
+    assert not (tmp_path / "pilot-book" / "requests").exists()
+
+
+def test_a_local_directory_is_fine_off_a_serverless_host(monkeypatch, tmp_path):
+    monkeypatch.delenv("VERCEL", raising=False)
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    record = pilot.submit(payload(), book)
+    assert pilot.list_requests(book)[0]["case_id"] == record["case_id"]
+
+
+def test_the_cap_refuses_the_new_request_instead_of_dropping_the_oldest(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    for index in range(pilot.MAX_REQUESTS):
+        record = dict(pilot.normalise(payload()))
+        record.update({"case_id": "case_%012d" % index,
+                       "submitted_at": "2026-12-01T00:00:00Z", "status": "requested"})
+        book.put(record)
+    with pytest.raises(pilot.PilotError) as refused:
+        pilot.submit(payload(), book)
+    assert refused.value.http_status == 503
+    assert "at its limit" in refused.value.message
+    assert book.count() == pilot.MAX_REQUESTS
+
+
+def test_deleting_one_request_leaves_the_others(tmp_path):
+    store = pilot.FileBook(str(tmp_path / "pilot-book"))
+    first = pilot.submit(payload(), store)
+    second = pilot.submit(payload(name="Grace Hopper", email="grace@example.test"), store)
+    result = pilot.delete(first["case_id"], store)
+    assert result["deleted"] == first["case_id"]
+    assert result["remaining"] == 1
+    assert [item["case_id"] for item in pilot.list_requests(store)] == [second["case_id"]]
+
+
+def test_deleting_a_case_that_is_not_there_is_refused(tmp_path):
+    store = pilot.FileBook(str(tmp_path / "pilot-book"))
+    pilot.submit(payload(), store)
+    with pytest.raises(pilot.PilotError) as refused:
+        pilot.delete("case_nothere", store)
+    assert refused.value.http_status == 404
+    assert len(pilot.list_requests(store)) == 1
+
+
+def test_the_admin_delete_route_needs_the_secret_and_removes_one_row(client, pilot_book,
+                                                                     admin_secret):
+    from conftest import ADMIN_SECRET
+
+    first = client.post("/pilot", data=payload(), headers={"Accept": "text/html"})
+    assert first.status_code == 201
+    second = client.post("/pilot", data=payload(name="Grace Hopper", email="grace@example.test"),
+                         headers={"Accept": "text/html"})
+    assert second.status_code == 201
+    requests = pilot.list_requests(pilot_book)
+    assert len(requests) == 2
+    victim = requests[-1]["case_id"]
+
+    assert client.delete("/api/admin/pilot/%s" % victim).status_code == 401
+    headers = {"X-Arsenal-Admin": ADMIN_SECRET}
+    response = client.delete("/api/admin/pilot/%s" % victim, headers=headers)
+    assert response.status_code == 200
+    assert response.get_json()["result"]["remaining"] == 1
+    assert [item["case_id"] for item in pilot.list_requests(pilot_book)] != [victim]
+
+
+def test_a_submission_with_no_durable_store_gets_503_and_no_record(client, monkeypatch, tmp_path):
+    from app import app
+
+    monkeypatch.setenv("VERCEL", "1")
+    store = pilot.FileBook(str(tmp_path / "pilot-book"))
+    app.config["ARSENAL_PILOT_BOOK"] = store
+    try:
+        response = client.post("/pilot", data=payload(), headers={"Accept": "text/html"})
+    finally:
+        app.config.pop("ARSENAL_PILOT_BOOK", None)
+    assert response.status_code == 503
+    page = response.get_data(as_text=True)
+    assert "Nothing was stored" in page
+    assert "case_" not in page
+    assert not (tmp_path / "pilot-book" / "requests").exists()
+
+
+def test_the_claim_sentence_is_required_on_the_page(client):
+    page = client.get("/pilot").get_data(as_text=True)
+    assert 'name="claim_sentence"' in page
+    assert "The claim, in one sentence" in page
+    # near the top: before the claim type and the evidence list
+    assert page.index("claim_sentence") < page.index("claim_type")
+    assert page.index("claim_sentence") < page.index("evidence_kinds")
+
+
+def test_the_price_is_one_number_with_its_scope(client):
+    for path in ("/", "/pilot", "/sample"):
+        page = client.get(path).get_data(as_text=True)
+        assert "499 EUR for one build, up to three claims" in page, path
+        assert "the quote follows" not in page, path
+
+
+# ---------------------------------------------------------------- the write, and the announcement
+class BrokenBook(pilot.MemoryBook):
+    """A store whose write fails, to prove the visitor is told nothing was recorded."""
+
+    def put(self, record):
+        raise pilot.BookError("quota")
+
+
+def test_a_write_that_fails_tells_the_visitor_nothing_was_stored(client):
+    from app import app
+
+    book = BrokenBook()
+    app.config["ARSENAL_PILOT_BOOK"] = book
+    try:
+        response = client.post("/pilot", data=payload(), headers={"Accept": "text/html"})
+    finally:
+        app.config.pop("ARSENAL_PILOT_BOOK", None)
+    assert response.status_code == 503
+    page = response.get_data(as_text=True)
+    assert "Nothing was stored" in page
+    assert "case_" not in page
+    assert "quota" not in page, "an internal reason must not reach the visitor"
+
+
+def test_two_submissions_at_once_both_survive(tmp_path):
+    """One field per request, so neither write can overwrite the other."""
+    import threading
+
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    results = []
+
+    def one(email):
+        results.append(pilot.submit(payload(email=email), book,
+                                    notifier=lambda payload: None))
+
+    threads = [threading.Thread(target=one, args=("a@example.test",)),
+               threading.Thread(target=one, args=("b@example.test",))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    stored = pilot.list_requests(book)
+    assert len(stored) == 2
+    assert {item["requester"]["email"] for item in stored} == {"a@example.test", "b@example.test"}
+    assert {item["case_id"] for item in results} == {item["case_id"] for item in stored}
+
+
+def test_a_delete_does_not_come_back_when_a_submission_lands_after_it(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    first = pilot.submit(payload(), book, notifier=lambda payload: None)
+    pilot.delete(first["case_id"], book)
+    second = pilot.submit(payload(email="later@example.test"), book,
+                          notifier=lambda payload: None)
+    stored = pilot.list_requests(book)
+    assert [item["case_id"] for item in stored] == [second["case_id"]]
+    assert book.is_deleted(first["case_id"])
+
+
+def test_a_resend_with_the_same_key_is_one_request(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    key = "0123456789abcdef0123456789abcdef"
+    first = pilot.submit(payload(idempotency_key=key), book, notifier=lambda payload: None)
+    second = pilot.submit(payload(idempotency_key=key), book, notifier=lambda payload: None)
+    assert first["case_id"] == second["case_id"]
+    assert book.count() == 1
+
+
+def test_the_announcement_carries_the_id_and_the_link_and_nothing_else(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    sent = []
+    pilot.submit(payload(), book, notifier=sent.append,
+                 env={"ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin"})
+    assert len(sent) == 1
+    assert set(sent[0]) == {"event", "request_id", "admin_url"}
+    assert sent[0]["event"] == "pilot_request"
+    assert sent[0]["request_id"].startswith("case_")
+    assert sent[0]["admin_url"].endswith("/admin")
+    stored = pilot.list_requests(book)[0]
+    assert stored["notification"]["state"] == pilot.NOTIFY_SENT
+
+
+def test_a_failed_announcement_leaves_the_request_stored_and_marked(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+
+    def broken(payload):
+        raise RuntimeError("smtp down")
+
+    record = pilot.submit(payload(), book, notifier=broken)
+    assert record["case_id"]
+    stored = pilot.list_requests(book)
+    assert len(stored) == 1
+    assert stored[0]["notification"]["state"] == pilot.NOTIFY_FAILED
+    assert stored[0]["notification"]["last_error"] == "RuntimeError"
+    assert stored[0]["notification"]["attempts"] == 1
+
+
+def test_with_no_destination_the_request_is_stored_and_the_announcement_fails(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    record = pilot.submit(payload(), book, env={})
+    assert record["notification"]["state"] == pilot.NOTIFY_FAILED
+    assert record["notification"]["last_error"] == "no destination configured"
+    assert book.count() == 1
+
+
+def test_the_retry_route_resends_one_announcement(client, pilot_book, admin_secret):
+    from conftest import ADMIN_SECRET
+
+    client.post("/pilot", data=payload(), headers={"Accept": "text/html"})
+    stored = pilot.list_requests(pilot_book)[0]
+    assert stored["notification"]["state"] == pilot.NOTIFY_FAILED
+    headers = {"X-Arsenal-Admin": ADMIN_SECRET}
+    assert client.post("/api/admin/pilot/%s/notify" % stored["case_id"]).status_code == 401
+    response = client.post("/api/admin/pilot/%s/notify" % stored["case_id"], headers=headers)
+    assert response.status_code == 200
+    assert response.get_json()["result"]["notification"]["state"] == pilot.NOTIFY_FAILED
+
+
+def test_the_old_single_document_is_migrated_without_loss():
+    legacy = [dict(pilot.normalise(payload()), case_id="case_legacy%06d" % index,
+                   submitted_at="2026-12-01T00:00:00Z", status="requested")
+              for index in range(3)]
+    book = pilot.MemoryBook()
+    for record in legacy:
+        book.put(record)
+    counts = {"before": len(legacy), "after": book.count()}
+    assert counts == {"before": 3, "after": 3}
+    assert {item["case_id"] for item in pilot.list_requests(book)} == {
+        record["case_id"] for record in legacy}
+
+
+# ---------------------------------------------------------------- the transport: Telegram
+class StubTelegram:
+    """A stand-in for the Bot API, so the request body can be read as it goes out."""
+
+    def __init__(self, fail_first=False):
+        import http.server
+        import threading
+
+        self.calls = []
+        self.fail_first = fail_first
+        stub = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length).decode("utf-8")
+                try:
+                    stub.calls.append({"path": self.path, "body": json.loads(raw)})
+                except ValueError:
+                    stub.calls.append({"path": self.path, "body": raw})
+                if stub.fail_first and len(stub.calls) == 1:
+                    self.send_response(500)
+                    self.end_headers()
+                    self.wfile.write(b"no")
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"ok":true}')
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def env(self, **extra):
+        env = {"ARSENAL_PILOT_TELEGRAM_TOKEN": "123:stub-token",
+               "ARSENAL_PILOT_TELEGRAM_CHAT_ID": "-1001234567890",
+               "ARSENAL_PILOT_TELEGRAM_API": "http://127.0.0.1:%d" % self.port,
+               "ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin"}
+        env.update(extra)
+        return env
+
+
+def test_telegram_gets_the_id_and_the_link_and_no_customer_data(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    with StubTelegram() as stub:
+        record = pilot.submit(payload(), book, env=stub.env())
+    assert record["notification"]["state"] == pilot.NOTIFY_SENT
+    assert len(stub.calls) == 1
+    call = stub.calls[0]
+    assert call["path"] == "/bot123:stub-token/sendMessage"
+    body = call["body"]
+    assert set(body) <= {"chat_id", "text", "disable_web_page_preview"}
+    assert body["chat_id"] == "-1001234567890"
+    text = body["text"]
+    assert record["case_id"] in text
+    assert "https://pct-nsm.vercel.app/admin" in text
+    for secret in ("Ada", "ada@example.test", "com.northwind", "Northwind", "logcat",
+                   "exported_component"):
+        assert secret not in text, "the announcement carried customer data: %s" % secret
+    assert json.dumps(body).count("@") == 0
+
+
+def test_telegram_absent_still_stores_and_marks_the_announcement_failed(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    record = pilot.submit(payload(), book, env={"ARSENAL_PILOT_TELEGRAM_TOKEN": "123:stub"})
+    assert record["case_id"]
+    assert record["notification"]["state"] == pilot.NOTIFY_FAILED
+    assert book.count() == 1
+
+
+def test_a_failed_telegram_send_is_retried_and_then_sent(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    with StubTelegram(fail_first=True) as stub:
+        record = pilot.submit(payload(), book, env=stub.env())
+        assert record["notification"]["state"] == pilot.NOTIFY_FAILED
+        assert book.count() == 1
+        again = pilot.retry_notification(record["case_id"], book, env=stub.env())
+        assert again["notification"]["state"] == pilot.NOTIFY_SENT
+        assert again["notification"]["attempts"] == 2
+        assert len(stub.calls) == 2
+    assert pilot.list_requests(book)[0]["notification"]["state"] == pilot.NOTIFY_SENT

@@ -20,17 +20,26 @@ and a record that says otherwise would be the first untrue thing in the case.
 from __future__ import annotations
 
 import datetime
+import json
+import os
 import re
 import secrets
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
 from . import access
 
+def _iso(moment: Optional[float] = None) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if moment is None else moment))
+
+
 BOOK_VERSION = 1
 MAX_REQUESTS = 500
 DEFAULT_BOOK_PATH_SUFFIX = ".pilot.json"
 
+MAX_CLAIM = 400
+MIN_CLAIM = 12
 MAX_NAME = 120
 MAX_COMPANY = 160
 MAX_EMAIL = 254
@@ -148,6 +157,12 @@ def normalise(payload: Dict[str, Any],
     if not PACKAGE_RE.match(package_name):
         raise PilotError("package_name", "That is not an Android package name. It looks like "
                                          "com.example.app.")
+    claim_sentence = _clean(payload.get("claim_sentence"), MAX_CLAIM)
+    if len(claim_sentence) < MIN_CLAIM:
+        raise PilotError("claim_sentence", "Write the claim in one sentence. Without it there "
+                                           "is nothing to judge the evidence against: the "
+                                           "classification, the evidence and the right to test "
+                                           "do not say what is being claimed.")
 
     claim_type = _choice(payload.get("claim_type"), CLAIM_TYPES, "claim_type", "claim")
     basis = _choice(payload.get("authorisation_basis"), AUTHORISATION_BASES,
@@ -176,6 +191,7 @@ def normalise(payload: Dict[str, Any],
     return {
         "requester": {"name": name, "company": company, "email": email},
         "package_name": package_name,
+        "claim_sentence": claim_sentence,
         "claim_type": claim_type,
         "claim_label": CLAIM_LABELS[claim_type],
         "evidence_kinds": chosen,
@@ -193,54 +209,492 @@ def normalise(payload: Dict[str, Any],
 
 
 # ---------------------------------------------------------------- the book
-def book_from_env():
-    """The requests, in a document of their own beside the access state.
+# One field per request in a hash, an index beside it, and a tombstone hash for deletes. The
+# earlier shape was one document rewritten on every submission, which loses a request when
+# two arrive at once and can resurrect a deleted row when an older write lands over a delete.
+# A hash field is written on its own, so two submissions cannot overwrite each other, and a
+# delete removes one field rather than rewriting everything.
+BOOK_PREFIX = "arsenal:pilot:v2"
+LEGACY_PREFIX = "arsenal:pilot:v1"
+REQUESTS_KEY = BOOK_PREFIX + ":requests"
+INDEX_KEY = BOOK_PREFIX + ":index"
+TOMBSTONES_KEY = BOOK_PREFIX + ":tombstones"
+LEGACY_KEY = LEGACY_PREFIX + ":state"
 
-    Same store, same transport, different key: a pilot request is not a caller and cannot
-    take the key store down with it if the document is ever unreadable.
-    """
+
+class BookError(Exception):
+    """The store refused or broke. The visitor is told nothing was recorded."""
+
+
+class MemoryBook:
+    """The interface, in memory, for tests."""
+
+    kind = "memory"
+
+    def __init__(self):
+        self.requests: Dict[str, Dict[str, Any]] = {}
+        self.index: List[str] = []
+        self.tombstones: Dict[str, Dict[str, Any]] = {}
+        self.lock = threading.Lock()
+
+    def put(self, record):
+        with self.lock:
+            self.requests[record["case_id"]] = record
+            if record["case_id"] not in self.index:
+                self.index.insert(0, record["case_id"])
+
+    def update(self, record):
+        with self.lock:
+            if record["case_id"] in self.requests:
+                self.requests[record["case_id"]] = record
+
+    def get(self, case_id):
+        return self.requests.get(case_id)
+
+    def ids(self, limit=None):
+        return list(self.index[:limit] if limit else self.index)
+
+    def list(self, limit=None):
+        return [self.requests[case_id] for case_id in self.ids(limit)
+                if case_id in self.requests]
+
+    def count(self):
+        return len(self.requests)
+
+    def delete(self, case_id):
+        with self.lock:
+            existed = case_id in self.requests
+            self.requests.pop(case_id, None)
+            self.index = [item for item in self.index if item != case_id]
+            self.tombstones[case_id] = {"case_id": case_id, "deleted_at": _iso(time.time())}
+            return existed
+
+    def is_deleted(self, case_id):
+        return case_id in self.tombstones
+
+    def migrate_legacy(self):
+        return {"before": 0, "after": self.count()}
+
+
+class FileBook:
+    """A directory per request, for a local run. Not a deployment's store."""
+
+    kind = "file"
+
+    def __init__(self, path):
+        self.path = os.path.abspath(path)
+
+    def _file(self, case_id):
+        return os.path.join(self.path, "requests", "%s.json" % case_id)
+
+    def put(self, record):
+        directory = os.path.join(self.path, "requests")
+        os.makedirs(directory, exist_ok=True)
+        target = self._file(record["case_id"])
+        temporary = target + ".part"
+        with open(temporary, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, ensure_ascii=False)
+        os.replace(temporary, target)
+
+    def update(self, record):
+        if self.get(record["case_id"]) is not None:
+            self.put(record)
+
+    def get(self, case_id):
+        try:
+            with open(self._file(case_id), "r", encoding="utf-8") as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return None
+
+    def ids(self, limit=None):
+        directory = os.path.join(self.path, "requests")
+        try:
+            names = [name[:-5] for name in os.listdir(directory) if name.endswith(".json")]
+        except OSError:
+            return []
+        records = [(self.get(case_id) or {}, case_id) for case_id in names]
+        ordered = [case_id for record, case_id in
+                   sorted(records, key=lambda pair: pair[0].get("submitted_at") or "", reverse=True)]
+        return ordered[:limit] if limit else ordered
+
+    def list(self, limit=None):
+        return [record for record in (self.get(case_id) for case_id in self.ids(limit))
+                if record]
+
+    def count(self):
+        return len(self.ids())
+
+    def _tombstones_path(self):
+        return os.path.join(self.path, "tombstones.json")
+
+    def _tombstones(self):
+        try:
+            with open(self._tombstones_path(), "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+            return payload if isinstance(payload, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def delete(self, case_id):
+        existed = self.get(case_id) is not None
+        try:
+            os.remove(self._file(case_id))
+        except FileNotFoundError:
+            pass
+        tombstones = self._tombstones()
+        tombstones[case_id] = {"case_id": case_id, "deleted_at": _iso(time.time())}
+        os.makedirs(self.path, exist_ok=True)
+        with open(self._tombstones_path(), "w", encoding="utf-8") as handle:
+            json.dump(tombstones, handle, ensure_ascii=False)
+        return existed
+
+    def is_deleted(self, case_id):
+        return case_id in self._tombstones()
+
+    def migrate_legacy(self):
+        return {"before": 0, "after": self.count()}
+
+
+class RedisBook:
+    """The deployment's store: a hash of requests, an index list, and a tombstone hash."""
+
+    kind = "redis"
+
+    def __init__(self, base):
+        self.base = base
+
+    def _command(self, *parts):
+        try:
+            return self.base.command(*parts)
+        except Exception as exc:  # unreachable, refused, quota: all the same to the visitor
+            raise BookError(exc.__class__.__name__)
+
+    def put(self, record):
+        payload = json.dumps(record, ensure_ascii=False)
+        self._command("HSET", REQUESTS_KEY, record["case_id"], payload)
+        self._command("LPUSH", INDEX_KEY, record["case_id"])
+
+    def update(self, record):
+        """Overwrite a field in place. The index is left alone: this request is already in it."""
+        if self.is_deleted(record["case_id"]):
+            return
+        self._command("HSET", REQUESTS_KEY, record["case_id"],
+                      json.dumps(record, ensure_ascii=False))
+
+    def get(self, case_id):
+        raw = self._command("HGET", REQUESTS_KEY, case_id)
+        if not raw:
+            return None
+        try:
+            return json.loads(raw)
+        except ValueError:
+            raise BookError("the stored request is not JSON")
+
+    def ids(self, limit=None):
+        raw = self._command("LRANGE", INDEX_KEY, 0, (limit - 1) if limit else -1) or []
+        seen, ordered = set(), []
+        for case_id in raw:
+            if case_id not in seen:
+                seen.add(case_id)
+                ordered.append(case_id)
+        return ordered
+
+    def list(self, limit=None):
+        ids = self.ids(limit)
+        if not ids:
+            return []
+        raw = self._command("HMGET", REQUESTS_KEY, *ids) or []
+        records = []
+        for case_id, value in zip(ids, raw):
+            if not value:
+                # The field is gone (deleted) while the index entry lingered: skip it rather
+                # than resurrect it. This is what keeps a delete from coming back.
+                continue
+            try:
+                records.append(json.loads(value))
+            except ValueError:
+                raise BookError("a stored request is not JSON")
+        return records
+
+    def count(self):
+        total = self._command("HLEN", REQUESTS_KEY)
+        return int(total or 0)
+
+    def delete(self, case_id):
+        existed = self._command("HEXISTS", REQUESTS_KEY, case_id)
+        # The tombstone goes first: a write that lands after this still finds the field gone
+        # and the tombstone present.
+        self._command("HSET", TOMBSTONES_KEY, case_id,
+                      json.dumps({"case_id": case_id, "deleted_at": _iso(time.time())}))
+        self._command("HDEL", REQUESTS_KEY, case_id)
+        self._command("LREM", INDEX_KEY, 0, case_id)
+        return bool(existed)
+
+    def is_deleted(self, case_id):
+        return bool(self._command("HEXISTS", TOMBSTONES_KEY, case_id))
+
+    def migrate_legacy(self):
+        """Move the old single-document requests into the new shape, without losing any.
+
+        The old key is left where it is: a move that deletes its source before the copy is
+        confirmed is a move nobody can check.
+        """
+        raw = self._command("GET", LEGACY_KEY)
+        before = 0
+        if raw:
+            try:
+                document = json.loads(raw)
+                legacy = [item for item in (document.get("requests") or [])
+                          if isinstance(item, dict) and item.get("case_id")]
+            except ValueError:
+                raise BookError("the legacy request document is not JSON")
+            before = len(legacy)
+            for record in legacy:
+                if self._command("HEXISTS", REQUESTS_KEY, record["case_id"]):
+                    continue
+                self._command("HSET", REQUESTS_KEY, record["case_id"],
+                              json.dumps(record, ensure_ascii=False))
+                self._command("LPUSH", INDEX_KEY, record["case_id"])
+        return {"before": before, "after": self.count()}
+
+
+def book_from_env():
+    """The requests, in a store of their own beside the access state."""
     base = access.state_store_from_env()
     if getattr(base, "kind", "") == "redis":
-        return access.RedisRestStateStore(base.url, base.token, "%s:pilot" % base.prefix)
-    return access.FileStateStore(base.path + DEFAULT_BOOK_PATH_SUFFIX)
+        return RedisBook(base)
+    return FileBook(base.path + DEFAULT_BOOK_PATH_SUFFIX)
 
 
-def _load(store) -> List[Dict[str, Any]]:
-    try:
-        document = store.load_doc()
-    except access.StateUnavailable as exc:
-        raise PilotError("", "The pilot requests could not be read: %s" % exc, 503)
-    if not document:
-        return []
-    requests = document.get("requests") if isinstance(document, dict) else None
-    return [item for item in (requests or []) if isinstance(item, dict)]
-
-
-def list_requests(store) -> List[Dict[str, Any]]:
+def list_requests(book) -> List[Dict[str, Any]]:
     """Newest first, as the admin view reads them."""
-    return sorted(_load(store), key=lambda item: item.get("submitted_at") or "", reverse=True)
+    try:
+        return book.list()
+    except BookError as exc:
+        raise PilotError("", "The pilot requests could not be read: %s" % exc, 503)
 
 
-def submit(payload: Dict[str, Any], store, *, address_hash: Optional[str] = None,
-           now: Optional[float] = None) -> Dict[str, Any]:
-    """Record a request. It issues nothing: no case, no pack, no access."""
+def find_by_key(book, key: str) -> Optional[Dict[str, Any]]:
+    """A request already stored under this idempotency key, if there is one."""
+    if not key:
+        return None
+    for record in book.list():
+        if record.get("idempotency_key") == key:
+            return record
+    return None
+
+
+# ---------------------------------------------------------------- notification
+# The transport is Telegram: the owner gets a message the moment a request is written. The
+# message carries the request id and the /admin link and nothing else - no name, no address, no
+# claim, no counts. Everything is configuration; nothing is hardcoded and nothing is invented.
+NOTIFY_URL_ENV = "ARSENAL_PILOT_NOTIFY_URL"          # a webhook, if one is ever configured instead
+NOTIFY_TOKEN_ENV = "ARSENAL_PILOT_NOTIFY_TOKEN"
+TELEGRAM_TOKEN_ENV = "ARSENAL_PILOT_TELEGRAM_TOKEN"
+TELEGRAM_CHAT_ENV = "ARSENAL_PILOT_TELEGRAM_CHAT_ID"
+TELEGRAM_API_ENV = "ARSENAL_PILOT_TELEGRAM_API"      # overridable so a test can point it at a stub
+TELEGRAM_API_DEFAULT = "https://api.telegram.org"
+ADMIN_URL_ENV = "ARSENAL_PILOT_ADMIN_URL"
+
+NOTIFY_PENDING = "pending"
+NOTIFY_SENT = "sent"
+NOTIFY_FAILED = "failed"
+
+
+def _env(env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    return os.environ if env is None else env
+
+
+def notification_destination(env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """A label for where the announcement goes. It is a chat id or a URL, never a secret."""
+    source = _env(env)
+    chat = (source.get(TELEGRAM_CHAT_ENV) or "").strip()
+    if chat:
+        return "telegram:" + chat
+    url = (source.get(NOTIFY_URL_ENV) or "").strip()
+    return url or None
+
+
+def admin_url(env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    return (_env(env).get(ADMIN_URL_ENV) or "").strip() or None
+
+
+def _post_json(url: str, payload: Dict[str, Any], token: Optional[str] = None) -> None:
+    """One POST, five seconds, no redirects, and a non-2xx is a failure."""
+    import urllib.error
+    import urllib.request
+
+    body = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(url, data=body, method="POST")
+    request.add_header("Content-Type", "application/json")
+    if token:
+        request.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(request, timeout=5) as response:
+        if response.status >= 400:
+            raise RuntimeError("the destination answered %d" % response.status)
+
+
+def telegram_notifier(env: Optional[Dict[str, str]] = None):
+    """The chosen transport: the Bot API, from a token and a chat id held in configuration."""
+    source = _env(env)
+    token = (source.get(TELEGRAM_TOKEN_ENV) or "").strip()
+    chat = (source.get(TELEGRAM_CHAT_ENV) or "").strip()
+    if not token or not chat:
+        return None
+    base = (source.get(TELEGRAM_API_ENV) or TELEGRAM_API_DEFAULT).strip().rstrip("/")
+
+    def send(payload: Dict[str, Any]) -> None:
+        lines = ["New proof-pack request: " + payload["request_id"]]
+        if payload.get("admin_url"):
+            lines.append(payload["admin_url"])
+        _post_json(base + "/bot" + token + "/sendMessage",
+                   {"chat_id": chat, "text": "\n".join(lines),
+                    "disable_web_page_preview": True})
+
+    return send
+
+
+def webhook_notifier(env: Optional[Dict[str, str]] = None):
+    """A plain webhook, if that is what is configured instead of Telegram."""
+    source = _env(env)
+    url = (source.get(NOTIFY_URL_ENV) or "").strip()
+    if not url:
+        return None
+    token = (source.get(NOTIFY_TOKEN_ENV) or "").strip()
+
+    def send(payload: Dict[str, Any]) -> None:
+        _post_json(url, payload, token or None)
+
+    return send
+
+
+def notifier_from_env(env: Optional[Dict[str, str]] = None):
+    return telegram_notifier(env) or webhook_notifier(env)
+
+
+def notify(book, record: Dict[str, Any], notifier=None,
+           env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Announce a stored request: the id and the admin link, and nothing about the customer.
+
+    The visitor's answer never depends on this. A request that was stored and not announced
+    is still a stored request, and its state says so until somebody retries it.
+    """
+    send = notifier if notifier is not None else notifier_from_env(env)
+    state = dict(record.get("notification") or {})
+    state.setdefault("attempts", 0)
+    state["destination"] = notification_destination(env)
+    if send is None:
+        # Nothing is configured to receive it. That is a failed announcement, not a pending one:
+        # nobody will be told, and /admin says so until somebody retries it.
+        state.update({"state": NOTIFY_FAILED, "last_error": "no destination configured"})
+    else:
+        payload = {"event": "pilot_request", "request_id": record["case_id"],
+                   "admin_url": admin_url(env)}
+        try:
+            send(payload)
+        except Exception as exc:
+            state.update({"state": NOTIFY_FAILED, "last_error": exc.__class__.__name__})
+            state["attempts"] = int(state.get("attempts") or 0) + 1
+        else:
+            state.update({"state": NOTIFY_SENT, "last_error": None, "sent_at": _iso(time.time())})
+            state["attempts"] = int(state.get("attempts") or 0) + 1
+    record["notification"] = state
+    try:
+        book.update(record)
+    except Exception:
+        # The request itself is stored. The notification state that could not be written is
+        # exactly what /admin shows as pending, which is the truth.
+        pass
+    return record
+
+
+# ---------------------------------------------------------------- the write
+def durable(book, env: Optional[Dict[str, str]] = None) -> bool:
+    """Whether this store survives a redeploy, which is the only kind worth writing to."""
+    source = os.environ if env is None else env
+    if getattr(book, "kind", "") in ("redis", "memory"):
+        return True
+    return not (source.get("VERCEL") or source.get("AWS_LAMBDA_FUNCTION_NAME"))
+
+
+NOT_RECORDED = ("The request could not be recorded, so it was not taken. Nothing was stored. "
+                "Try again in a moment.")
+
+
+def submit(payload: Dict[str, Any], book, *, address_hash: Optional[str] = None,
+           now: Optional[float] = None, notifier=None,
+           env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Record a request, then announce it. It issues nothing: no case work, no pack, no access."""
     record = normalise(payload)
+    key = str(payload.get("idempotency_key") or "").strip()[:64]
+    if key:
+        try:
+            existing = find_by_key(book, key)
+        except BookError:
+            existing = None
+        if existing:
+            return existing
     moment = time.time() if now is None else now
     record.update({
         "case_id": "case_" + secrets.token_hex(6),
-        "submitted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(moment)),
+        "submitted_at": _iso(moment),
         "status": "requested",
         "address_hash": address_hash,
+        "idempotency_key": key or None,
         "next": NEXT_SENTENCE,
     })
-    requests = _load(store)
-    requests.append(record)
+
+    if not durable(book, env):
+        raise PilotError("", NOT_RECORDED, 503)
     try:
-        store.save_doc({"version": BOOK_VERSION, "requests": requests[-MAX_REQUESTS:]})
-    except access.StateUnavailable as exc:
-        raise PilotError("", "The request could not be recorded, so it was not taken: %s" % exc,
-                         503)
-    return record
+        count = book.count()
+    except BookError:
+        raise PilotError("", NOT_RECORDED, 503)
+    if count >= MAX_REQUESTS:
+        raise PilotError(
+            "",
+            "The pilot queue is at its limit, so this request was not recorded. Nothing was "
+            "stored. Try again once the queue has been worked through.",
+            503,
+        )
+    try:
+        book.put(record)
+    except Exception:
+        raise PilotError("", NOT_RECORDED, 503)
+
+    # Only now, with the record written, is the visitor told it was received. The
+    # announcement follows, and it cannot change that answer.
+    return notify(book, record, notifier=notifier, env=env)
+
+
+def retry_notification(case_id: str, book, notifier=None,
+                       env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Try the announcement again for one request. It never touches the request itself."""
+    record = book.get(str(case_id or "").strip())
+    if record is None:
+        raise PilotError("", "No request with that case id.", 404)
+    return notify(book, record, notifier=notifier, env=env)
+
+
+def delete(case_id: str, book) -> Dict[str, Any]:
+    """Remove exactly one request by its case id, and leave a tombstone with no data in it."""
+    wanted = str(case_id or "").strip()
+    try:
+        existed = book.delete(wanted)
+    except BookError as exc:
+        raise PilotError("", "The request could not be deleted: %s" % exc, 503)
+    if not existed:
+        raise PilotError("", "No request with that case id.", 404)
+    return {"deleted": wanted, "remaining": book.count()}
+
+
+def migrate(book) -> Dict[str, int]:
+    """Move any requests in the old single-document shape into this one, and count both."""
+    try:
+        return book.migrate_legacy()
+    except BookError as exc:
+        raise PilotError("", "The migration could not run: %s" % exc, 503)
 
 
 def render_answer(record: Dict[str, Any]) -> str:
@@ -254,7 +708,8 @@ def render_answer(record: Dict[str, Any]) -> str:
         "From %s, %s <%s>" % (requester.get("name", ""), requester.get("company", ""),
                               requester.get("email", "")),
         "Build: %s" % record.get("package_name", ""),
-        "Claim: %s" % record.get("claim_label", ""),
+        "Claim: %s" % record.get("claim_sentence", ""),
+        "Kind of claim: %s" % record.get("claim_label", ""),
         "Evidence held: %s" % ", ".join(record.get("evidence_labels") or []),
         "Authorisation claimed: %s (recorded as %s, not checked)"
         % (authorisation.get("claimed_label", ""), authorisation.get("basis", CLIENT_ATTESTED)),

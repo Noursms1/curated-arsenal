@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import secrets
 import io
 import json
 import os
@@ -4689,9 +4690,14 @@ def _prefers_html() -> bool:
 
 def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
                   error_field: str = ""):
-    """The form, with a refusal rendered beside the field it is about."""
+    """The form, with a refusal rendered beside the field it is about.
+
+    The idempotency key is made here, once, and travels with the submission: a resend after a
+    timeout resolves to the request that already exists instead of making a second one.
+    """
     return render_template(
         "pilot.html",
+        idempotency_key=secrets.token_hex(16),
         claim_types=pilot_module.CLAIM_TYPES,
         evidence_kinds=pilot_module.EVIDENCE_KINDS,
         bases=pilot_module.AUTHORISATION_BASES,
@@ -4733,8 +4739,9 @@ def pilot_page():
 def pilot_submit():
     """Record a pilot request. It issues nothing: no case work, no pack, no access."""
     values = {name: request.form.get(name) or ""
-              for name in ("name", "company", "email", "package_name", "claim_type",
-                           "authorisation_basis", "authorisation_detail", "needed_by", "note")}
+              for name in ("name", "company", "email", "package_name", "claim_sentence",
+                           "claim_type", "authorisation_basis", "authorisation_detail",
+                           "needed_by", "note", "idempotency_key")}
     values["evidence_kinds"] = request.form.getlist("evidence_kinds")
     try:
         record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash())
@@ -4759,6 +4766,33 @@ def api_admin_pilot():
     except pilot_module.PilotError as exc:
         raise ApiDenied("internal_error", exc.message, exc.http_status, {"reason": "pilot_unreadable"})
     return call.respond(result={"requests": requests, "total": len(requests)}, headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>/notify", methods=["POST"])
+@admin_route()
+def api_admin_pilot_notify(case_id: str):
+    """Try the announcement again for one request. The request itself is not touched."""
+    call = current_call()
+    try:
+        record = pilot_module.retry_notification(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_notify"})
+    return call.respond(result={"request": record, "notification": record.get("notification")},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>", methods=["DELETE"])
+@admin_route()
+def api_admin_pilot_delete(case_id: str):
+    """Delete one pilot request by its case id, and nothing else."""
+    call = current_call()
+    try:
+        result = pilot_module.delete(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_delete"})
+    return call.respond(result=result, headers=NO_STORE)
 
 
 @app.route("/admin")
