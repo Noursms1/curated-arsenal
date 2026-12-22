@@ -52,6 +52,13 @@
         "android_insecure_build"
       ],
       "why": "it reads two files on disk and sends nothing. A component that became reachable between two builds is the exposed-component class, and an SDK move that changes what an intent filter exports is the insecure-build class. A permission, a native library or a signer change is reported in the delta and names no class on its own, because none of them adds reach."
+    },
+    "surface_map": {
+      "action": "read",
+      "output_classes": [
+        "authorization_two_account"
+      ],
+      "why": "it sends GET, HEAD and OPTIONS to paths on an in-scope host and records what came back with nobody signed in: whether the body carried data, how many records, and which fields look like identifiers or personal attributes. Data reached with no session on a path that takes an identifier is the missing-authorization class, and the two-account control is what proves it, so a row from this tool is a lead and the report says so. It names no other class: a shell, a 401, a 404, or an answer indistinguishable from the control path produces no class, and the row records which of those it was."
     }
   },
   "version": 1

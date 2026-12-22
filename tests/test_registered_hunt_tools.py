@@ -15,7 +15,7 @@ LIMITS = {
     "surface_map": ["read-only", "state-changing method is never sent", "values never leave the response",
                     "rate-limit signal stops the whole host"],
     "passive_enum": ["passive sources only", "one root request per resolving host", "no flag exists that adds a path",
-                     "estate-wide rate"],
+                     "estate-wide rate", "73 requests across 75 hosts", "rate instruction"],
     "binding_map": ["zero network requests", "not recovered", "string literal"],
     "scope_read": ["zero network requests", "not found", "not evidence the program has no rate rule elsewhere"],
 }
@@ -36,10 +36,58 @@ def test_each_declares_its_limits_in_its_own_description():
 
 
 def test_the_enumerators_cost_is_part_of_its_description():
-    """A tool that got a user's access blocked has that in the record a caller reads first."""
+    """A tool that got a user's access blocked has that in the record a caller reads first.
+
+    The numbers are the point, not the anecdote: a caller deciding whether to run it
+    needs to know what it sent, over how long, before the block - not that a block
+    happened once to somebody.
+    """
     description = TOOLS["passive_enum"]["description"]
     assert "temporary block" in description
     assert "no significant traffic" in description
+    assert "73 requests across 75 hosts" in description
+    assert "six minutes" in description
+    assert "rate instruction" in description
+    review = open(os.path.join(ROOT, TOOLS["passive_enum"]["review_path"]), encoding="utf-8").read()
+    assert "73 requests across 75 hosts" in review
+    assert "rate instruction" in review
+
+
+OUTPUT_CLASS = {
+    "surface_map": "authorization_two_account",
+    "passive_enum": "none of the library's classes",
+    "binding_map": "none of the library's classes",
+}
+
+
+def test_each_states_its_output_class_where_a_reader_meets_it():
+    """What a tool produces is a decision, and it is written where the decision is read."""
+    for tool_id, phrase in OUTPUT_CLASS.items():
+        description = TOOLS[tool_id]["description"]
+        assert "Output class" in description, tool_id
+        assert phrase in description, tool_id
+        review = open(os.path.join(ROOT, TOOLS[tool_id]["review_path"]), encoding="utf-8").read()
+        assert "**Output class:**" in review, tool_id
+        assert phrase in review, tool_id
+
+
+def test_the_declared_class_is_the_one_the_filter_can_read():
+    """A class the library does not know would read as a pass everywhere, so it is checked here.
+
+    Two of the three produce no reportable class at all. That is not a pass and not a
+    hole: the class filter answers `needs_decision` for them, which is the catalogue
+    saying an inventory row and a code location are not findings.
+    """
+    from engine import class_filter
+
+    row = class_filter.load_declarations()["tools"].get("surface_map")
+    assert row, "surface_map is declared, so a program's policy can clear it"
+    assert row["action"] == "read"
+    assert row["output_classes"] == ["authorization_two_account"]
+    assert set(row["output_classes"]) <= set(class_filter.declared_classes())
+    assert class_filter.decide("surface_map", [])["decision"] == class_filter.PASSES
+    for tool_id in ("passive_enum", "binding_map"):
+        assert class_filter.decide(tool_id, [])["decision"] == class_filter.NEEDS_DECISION, tool_id
 
 
 def test_each_has_a_review_that_says_what_it_was_checked_against():

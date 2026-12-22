@@ -115,9 +115,14 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     """The catalogue declares no output classes, so the file must not pretend.
 
     Case 3 is load-bearing precisely because of this: every tool starts there
-    until someone writes a declaration and answers for it. Six rows have been
-    answered for, and this asserts the set exactly, so a seventh cannot arrive
+    until someone writes a declaration and answers for it. Seven rows have been
+    answered for, and this asserts the set exactly, so an eighth cannot arrive
     without someone saying here what answered for it.
+
+    What answered for `surface_map`: it sends read-only requests to an in-scope host
+    and records what came back with nobody signed in, so its row can only be the
+    missing-authorization class, as a lead the two-account control proves. Its review
+    and description say the same thing, and its test holds all three together.
 
     What answered for the two APK rows (35ee366): each declares
     `local_file_read` - it reads files on disk and sends nothing - and each
@@ -136,6 +141,7 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
         "http_security_header_scanner",
         "manual_get_under_guard",
         "manual_get_waypoint_edge_check",
+        "surface_map",
     ]
     assert "brute_force" in declarations["prohibited_actions"]
     row = declarations["tools"]["http_security_header_scanner"]

@@ -3,6 +3,9 @@
 Maps what each path on a host does when nobody is signed in.
 
 - **Group:** `web_surface`
+- **Output class:** `authorization_two_account` - a lead, not a proof. A path that answers with data
+  and identifier fields to nobody signed in is the missing-authorization class; the two-account
+  control is what proves it, and this tool cannot run that control.
 - **Verified:** needs_network - ran against api.kartaview.org, 36 paths, 109 requests, with a control path that answered 404
 - **Checked:** 2026-12-21 against a live program asset named in `cases/surface-map-kartaview.json`
 - **Example:** `python surface_map.py --host https://api.example.org --paths paths.txt --write`

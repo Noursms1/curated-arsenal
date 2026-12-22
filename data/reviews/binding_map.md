@@ -3,6 +3,8 @@
 Recovers the binding sites a compiled front-end bundle reads, with a code location for each.
 
 - **Group:** `code_analysis`
+- **Output class:** none of the library's classes. It produces a code location - where a compiled
+  bundle reads a binding - which is evidence another tool's class is built on, not a class itself.
 - **Verified:** no network - reads a file it is given; ran on a 4.5 MB bundle in under a second
 - **Checked:** 2026-12-21 against the kartaview bundle named in `cases/kartaview-binding-map.json`
 - **Example:** `python binding_map.py --bundle app.js --name deviceId --query sequence`

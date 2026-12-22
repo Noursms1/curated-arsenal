@@ -1741,7 +1741,7 @@
       "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,
-      "description": "Recovers the binding sites a compiled front-end bundle reads, with a code location for each. A name that appears only inside a string literal is reported as literal-only and never as a binding; a computed read is recorded and the result is marked unrecovered; a bundle with no recognisable marker is reported as not recovered rather than as a component that binds nothing. Limits, declared: zero network requests, it reads a file it is given; it recovers AOT-style output and says so when it cannot.",
+      "description": "Recovers the binding sites a compiled front-end bundle reads, with a code location for each. A name that appears only inside a string literal is reported as literal-only and never as a binding; a computed read is recorded and the result is marked unrecovered; a bundle with no recognisable marker is reported as not recovered rather than as a component that binds nothing. Limits, declared: zero network requests, it reads a file it is given; it recovers AOT-style output and says so when it cannot. Output class: none of the library's classes - it produces a code location, which is evidence for another tool's class and not a class of its own.",
       "file_path": "data/scripts/binding_map.py",
       "function_group": "code_analysis",
       "id": "binding_map",
@@ -1788,6 +1788,7 @@
       "is_manual": false,
       "language": "Python",
       "level": 1,
+      "merge_status": "canonical",
       "metrics": {
         "Accuracy": 7,
         "Coverage": 6,
@@ -1812,8 +1813,7 @@
         "method": "engine/controls.py control plus tests/test_taint_flow.py, not scripts/verify_tools.py: this tool needs a source tree and a control",
         "status": "works"
       },
-      "version": "1.0.0",
-      "merge_status": "canonical"
+      "version": "1.0.0"
     },
     {
       "author": "Autonomous Forge v3",
@@ -6553,7 +6553,7 @@
       "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,
-      "description": "Classifies a wildcard's hosts from certificate transparency, DNS, and one request to each host's root. Names come from certificate transparency, resolution from DNS, then a single GET of / with status, server header, redirect target and title recorded, and a classification from that one response. Limits, declared: passive sources only; one root request per resolving host; no flag exists that adds a path, because a request to a guessed path is already an active request; a rate-limit signal stops the run; the estate-wide rate is computed and written into the case file before the first request. Its cost is part of its description: a run of it preceded a temporary block on the user's own account, on a program that had asked for no significant traffic.",
+      "description": "Classifies a wildcard's hosts from certificate transparency, DNS, and one request to each host's root. Names come from certificate transparency, resolution from DNS, then a single GET of / with status, server header, redirect target and title recorded, and a classification from that one response. Limits, declared: passive sources only; one root request per resolving host; no flag exists that adds a path, because a request to a guessed path is already an active request; a rate-limit signal stops the run; the estate-wide rate is computed and written into the case file before the first request. Its cost is part of its description: 73 requests across 75 hosts in about six minutes preceded a temporary block on the user's own account, on a program whose written answer had asked for no significant traffic. Per-host discipline was kept and estate-wide volume was not, and the edge sees the estate: an answer that says no significant traffic is a rate instruction, not a courtesy, so the estate-wide rate is computed and written into the plan before the first request. Output class: none of the library's classes - it produces a host inventory, not a finding, and the class belongs to the tool that reads a host it names.",
       "file_path": "data/scripts/passive_enum.py",
       "function_group": "web_surface",
       "id": "passive_enum",
@@ -6619,10 +6619,10 @@
       ],
       "usage": "python scope_read.py --scopes page1.json [page2.json ...] --policy policy.txt --out artefact.json",
       "verification": {
-        "status": "untested",
+        "checked": "2026-12-21",
         "evidence": "the catalogue harness supplies only generic sample files and this tool needs a saved scope page and a saved policy, so its real verification is tests/test_scope_read.py; the start check still runs it and proves it imports and refuses cleanly without arguments",
         "method": "tests/test_scope_read.py on saved fixtures; the catalogue harness has no saved scope page to give it, so it is recorded untested there",
-        "checked": "2026-12-21"
+        "status": "untested"
       },
       "version": "1.0.0"
     },
@@ -6633,7 +6633,7 @@
       "confidence_score": 80,
       "created_at": "2026-12-21T15:46:00.000000",
       "deprecated": false,
-      "description": "Maps what each path on a host does when nobody is signed in. It records the methods the host advertises, what GET, HEAD and OPTIONS return, whether the body is data or a shell, and the shape of the body without a single value - field names, nesting, record counts, and which fields look like identifiers or personal attributes - then ranks the rows by what would matter. Limits, declared: read-only, GET/HEAD/OPTIONS only and a state-changing method is never sent whatever the path advertises; values never leave the response; a control path and a sibling real path are requested so a row can be read; the first rate-limit signal stops the whole host. It needs network access.",
+      "description": "Maps what each path on a host does when nobody is signed in. It records the methods the host advertises, what GET, HEAD and OPTIONS return, whether the body is data or a shell, and the shape of the body without a single value - field names, nesting, record counts, and which fields look like identifiers or personal attributes - then ranks the rows by what would matter. Limits, declared: read-only, GET/HEAD/OPTIONS only and a state-changing method is never sent whatever the path advertises; values never leave the response; a control path and a sibling real path are requested so a row can be read; the first rate-limit signal stops the whole host. It needs network access. Output class: authorization_two_account - data reached with no session on a path that takes an identifier is the missing-authorization class, and the two-account control is what proves it, so a row here is a lead and never a proof. A shell, a 401, a 404, or a body indistinguishable from the control path produces no class at all.",
       "file_path": "data/scripts/surface_map.py",
       "function_group": "web_surface",
       "id": "surface_map",
