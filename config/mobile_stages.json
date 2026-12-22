@@ -62,10 +62,10 @@
         "unpack": {"state": "offline", "quote": null, "section": null},
         "analyse": {"state": "offline", "quote": null, "section": null},
         "produce": {
-          "state": "silent",
-          "quote": "In addition to in-scope items mentioned above, some additional vulnerability types will be considered in-scope for mobile applications. These include: - Man-in-the-Middle attacks - Attacks requiring physical access to a mobile device",
-          "section": "Scope for Mobile Applications",
-          "note": "The mobile section says which vulnerability classes are in scope; it does not say a proof-of-concept app may be run against the product. Silence, so refused."
+          "state": "permitted",
+          "quote": "As part of your research, do not modify any files or data, including permissions, and do not intentionally view or access any data beyond what is needed to prove the vulnerability.",
+          "section": "Program Terms",
+          "note": "This is the sentence in Program Terms that governs what research on PayPal assets may do, and it is the one that decides the stage: it bounds access at what is needed to prove the vulnerability and forbids modifying files or data, so proving a lead is contemplated while touching PayPal's files or data is not. The mobile section's list of accepted classes decides nothing about running a proof. The reproduction-steps sentence, 'Reports should describe the required preconditions, include reproduction steps with a working PoC, and explain the realistic impact.', sits under 'Malicious/Compromised Merchant and Attacker-Controlled Site Scenarios' and is scoped to merchant integrations and attacker-controlled sites, so it is not the deciding sentence for a proof run against the app; 'Allowed: DoS proof-of-concept (PoC) testing is only permitted against applications where a sandbox environment is available.' is scoped to DoS. The mobile out-of-scope list still closes anything that needs a rooted, jailbroken or otherwise modified device, so the proof runs on an unmodified device against the app's own code."
         }
       },
       "mobile_classes": {
@@ -104,6 +104,112 @@
         "section": "Out of scope vulnerabilities",
         "note": "Mobile best-practice findings pay only with a working proof of concept, which is the stage this record refuses; the analysis that produces the lead is in scope, the demonstration is not."
       }
+    },
+    "grab": {
+      "checked": "2026-12-22",
+      "source": "https://hackerone.com/grab",
+      "policy_copy": null,
+      "package_ids": [
+        {
+          "id": "com.grabtaxi.passenger",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "live scope read 2026-12-22 at hackerone.com/grab/policy_scopes: 'Grab (Android)', Android: Play Store, Eligible, max severity Critical, 'Eligible for updated mobile Apps bounty rewards offering (up to $15,000 for a Critical vulnerability)'"
+        },
+        {
+          "id": "com.grabtaxi.driver2",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "live scope read 2026-12-22: 'Grab Driver', Android: Play Store, Eligible, max severity Critical, same up-to-$15,000 mobile band"
+        },
+        {
+          "id": "com.grab.merchant",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "live scope read 2026-12-22: asset name is the package id itself, Android: Play Store, Eligible, max severity Critical"
+        },
+        {
+          "id": "com.grabpay.merchant",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "live scope read 2026-12-22: 'GrabPay Merchant', Android: Play Store, Eligible, max severity Medium"
+        }
+      ],
+      "identification_header": "X-Bug-Bounty: HackerOne-<username>",
+      "stages": {
+        "discover": {
+          "state": "not_governed",
+          "quote": null,
+          "section": null
+        },
+        "unpack": {
+          "state": "offline",
+          "quote": null,
+          "section": null
+        },
+        "analyse": {
+          "state": "offline",
+          "quote": null,
+          "section": null
+        },
+        "produce": {
+          "state": "permitted",
+          "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
+          "section": "Out of Scope bugs for Android apps",
+          "note": "The sentence closes the crash and puts the exploitation in scope, which is what decides the stage: a proof that sends a crafted Intent to an exported component and leaks sensitive data through it is contemplated, and one that only makes the component answer is not. 'Commonly' is the policy's own hedge, not a promise of reward. The proof is built against the published app: 'Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)' is out of scope, so no runtime hook and no jailbroken or otherwise modified device. The Android list names no clause closing a repackaged or modified APK, so the only closures on that route are the Frida line and the good-faith rule 'Making an effort in good faith by ensuring that there is no leak, manipulation, alteration, modification and/or destruction, in whatsoever manner, to any of user data and Grab proprietary data.'"
+        }
+      },
+      "mobile_classes": {
+        "state": "restricted",
+        "quote": "- Any kind of sensitive data stored in-app private directory ... - Lack of binary protection control in the android app ... - Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
+        "section": "Out of Scope bugs for Android apps",
+        "note": "The list closes the classes a mobile lead usually rests on - private-directory storage, binary protection, obfuscation, pinning, Frida-class runtime work - and names one in scope, the exported-component leak in the intents bullet the produce stage rests on. A finding in a closed class is zero however cleanly the stage runs, so the lead has to be the leak itself."
+      },
+      "note": "The same live scope names other mobile assets that are not recorded as package ids here because they are other brands or not Play packages: OVO's Android app (ovo.id), com.moveit.app.customer, the Huawei AppGallery ids C103149579 and C100447517, and the iOS ids 647268330, 1481198245, 1257641454 and 1142114207. The policy page read on 2026-12-22 is dated November 24, 2026."
+    },
+    "gojek": {
+      "checked": "2026-12-22",
+      "source": "https://hackerone.com/gojek",
+      "policy_copy": null,
+      "package_ids": [
+        {
+          "id": "com.gojek.app",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "live scope read 2026-12-22 at hackerone.com/gojek/policy_scopes: 'Tier 1 Asset', Android: Play Store, In scope, Eligible, max severity Critical"
+        },
+        {
+          "id": "com.gojek.partner",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "live scope read 2026-12-22: 'Tier 1 Asset', 'Download GoPartner App on the Android Play Store', Android: Play Store, In scope, Eligible, max severity Critical"
+        }
+      ],
+      "identification_header": "X-HackerOne-Research: [Your H1 Username]",
+      "stages": {
+        "discover": {
+          "state": "not_governed",
+          "quote": null,
+          "section": null
+        },
+        "unpack": {
+          "state": "offline",
+          "quote": null,
+          "section": null
+        },
+        "analyse": {
+          "state": "offline",
+          "quote": null,
+          "section": null
+        },
+        "produce": {
+          "state": "permitted",
+          "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is in scope) but if you can interact with a service to leak data then please let us know.",
+          "section": "Out of Scope Vulnerabilities for Android/IOS apps",
+          "note": "Same shape as Grab's sentence and the same reading: the crash is closed, the exploitation for sensitive data leakage is in scope, and the policy adds an invitation to report a service that leaks data. The proof is a separate harness against the published app, because the list closes both runtime work - 'Runtime hacking exploits using tools like Frida/ Appmon or any other tools that possible in jailbroken/rooted environment' - and repacking - 'Vulnerabilities reported on modified APK/IPA through an unofficial system'."
+        }
+      },
+      "mobile_classes": {
+        "state": "restricted",
+        "quote": "- Absence of root prevention/detection in APK/IPA ... - Lack of obfuscation in APK/IPA ... - OAuth & App secret hard-coded/recoverable in APK/IPA ... - Runtime hacking exploits using tools like Frida/ Appmon or any other tools that possible in jailbroken/rooted environment ... - Vulnerabilities reported on modified APK/IPA through an unofficial system",
+        "section": "Out of Scope Vulnerabilities for Android/IOS apps",
+        "note": "The list closes hardening gaps, runtime work and repacks, and names the exported-component leak in scope in the intents bullet. The two clauses that decide how a proof is built are the Frida/Appmon line and the modified-APK/IPA line: the harness is a separate app and the package under test is the store build."
+      },
+      "note": "The program page says 'Gojek is not accepting submissions at this time.' when read on 2026-12-22, so a stage this record permits still has nowhere to be submitted; the record is kept because the tool reads the policy text, and the status is written here so permission is not mistaken for an open door. The policy page's own Overview is dated 2022-05-31 and the scope 2022-05-19. Both package ids are Tier 1 assets, whose own bounty table runs to $3,000-$5,000 at Critical."
     }
   }
 }
