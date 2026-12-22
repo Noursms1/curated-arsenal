@@ -115,16 +115,24 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     """The catalogue declares no output classes, so the file must not pretend.
 
     Case 3 is load-bearing precisely because of this: every tool starts there
-    until someone writes a declaration and answers for it. One row has been
-    answered for - the header scanner the wave uses - and every other tool is
-    still a decision waiting to be made, which is what this asserts.
+    until someone writes a declaration and answers for it. Six rows have been
+    answered for, and this asserts the set exactly, so a seventh cannot arrive
+    without someone saying here what answered for it.
+
+    What answered for the two APK rows (35ee366): each declares
+    `local_file_read` - it reads files on disk and sends nothing - and each
+    names only classes that exist in `engine/class_library.py`. Their `why`
+    also says what they do not claim: routing keys and permission or signer
+    moves name no class on their own.
     """
     declarations = class_filter.load_declarations()
     # The three tools the hunt's path uses, and the APK reader the package path
     # uses, have been answered for. Every other tool in the catalogue is still a
     # decision waiting to be made.
     assert sorted(declarations["tools"]) == [
+        "apk_deeplink_map",
         "apk_surface",
+        "apk_version_diff",
         "http_security_header_scanner",
         "manual_get_under_guard",
         "manual_get_waypoint_edge_check",

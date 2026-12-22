@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The catalogue's tally and its declaration set agree with the registry again
+`0000000` - `docs/VERDICTS.md`, `tests/test_class_filter.py`.
+
+`docs/VERDICTS.md` closed its honest-state paragraph with the count the catalogue kept
+when it was smaller: 86 live ids, 63 of them calling the counter, 23 that never do. Two
+APK tools landed since, so `engine.tally.counts()` now computes 88, 63 and 25. This is a
+manual regeneration and the entry says so: grepping `VERDICTS.md` across `scripts/`,
+`engine/` and `tests/` finds no generator that writes that sentence - only
+`tests/test_refusals.py` reads it - so the three numbers were taken from the counter and
+written by hand, which is why the commit records it.
+
+`tests/test_class_filter.py` asserted that exactly four tools had a declared output
+class. The declarations file has held six since `35ee366`, which added the deep-link map
+and the version diff beside the surface reader. Both new rows declare `local_file_read`,
+meaning they read files on disk and send nothing, and both name only classes that exist
+in `engine/class_library.py`, so both had been answered for and the expected set was
+behind the file rather than the file being wrong. The set is now the six, and the test's
+own docstring names what answered for the two, so a seventh cannot arrive without the
+same accounting.
+
 ### The manifest audit reports the exported surface the platform acts on
 `781f809` - `data/scripts/android_manifest_audit.py`, `tests/test_manifest_export_resolution.py`, `data/reviews/android_manifest_audit.md`, `data/tools.json`, `docs/GRAB-EXPORTED-COMPONENT-EVIDENCE.md`.
 
