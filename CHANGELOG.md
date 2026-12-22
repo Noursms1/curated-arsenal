@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The proof pack: three verdicts about the evidence, and a tag on every item
+`8f966c5` - `engine/proof_pack.py`, `engine/redact.py`, `scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+
+A customer sends an APK they are authorised to test, the policy that authorises it, and the evidence they collected. Arsenal produces one pack and never touches the customer's target. The pack is the product, and the way it fails is one level up from the way a scanner fails: a pack that treats a customer's log as a fact certifies it, and a reader reads the certification as verification.
+
+So every item carries one of seven tags - `recomputed_from_supplied_apk`, `observed_in_local_run`, `quoted_from_policy_snapshot`, `client_supplied_unverified`, `derived`, `missing`, `contradicted` - and a claim is only as strong as the weakest tag in its critical chain. `derived` is not a tag of its own: it resolves to the weakest tag among its inputs, so a value computed from the customer's log and the APK is worth what the log is worth. The mapping is fixed in the module: a contradiction anywhere is `unsupported` whatever else is present; a missing link or the customer's unverified evidence is `cannot_determine` and never `supported`; `supported` needs every critical link to be Arsenal's own reading, its own run, or a quote from the policy.
+
+The verdict is computed, never declared: `claim()` refuses a claim that arrives with a verdict, and `render()` refuses to print `supported` while any critical link is `client_supplied_unverified` or `missing`. That refusal is in the renderer rather than in a reviewer's habit, so a pack assembled by hand cannot reach a reader as supported when its own links say otherwise. `validate()` recomputes each verdict from the tags and refuses one written stronger than its evidence, and it refuses pack text that calls the app secure, confirms a vulnerability or promises a bounty.
+
+Every supplied file is hashed at intake and checked against that record on every build, so a file whose bytes changed after it arrived is tagged `contradicted` with both hashes named instead of being quoted as if it were the file that was sent. That is what makes the acceptance tests automatic: the three at the end of `tests/test_proof_pack.py` swap the screenshot, edit a timestamp in the customer's log, and delete the build hash from the run record, and the verdict falls on its own each time.
+
+The sample is one synthetic app with three claims about one exported activity, landing on the three verdicts: `supported` where the export state is Arsenal's own reading and the answer was observed in Arsenal's own run; `unsupported` where the same activity answered a caller with no account and the value it returned is a string literal compiled into the build, so reachability is real and the account takeover the customer claims is not; `cannot_determine` where a screenshot shows a token and nothing ties it to the build. The app is compiled with the Android SDK in `.github/workflows/proof-pack-sample.yml`, installed on an emulator beside a harness that declares no permissions, and asked one ordinary question; the record of that run is committed with the run URL, the commit and the hash of the build it ran against, and the pack refuses an observation whose hash is not the hash of the file it is about.
+
+The redaction log names what was removed and why, per line, and records the decisions that kept a value as well: the token the claims are about stays, with the reason, because a pack that redacts the subject of the claim cannot be read. The pack also carries a measured time record per phase - intake, the local run, the pipeline, assembly, formatting - and records human review and communication as not measured with the reason rather than as zero, so a price can be set from cost without the pack setting one.
+
 ### A tier label carries its id and its severity bands, or says it has none
 `1ba2615` - `engine/intigriti_api.py`, `engine/intigriti_report.py`, `static/js/arsenal-client.js`, `tests/test_intigriti_native.py`.
 
