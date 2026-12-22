@@ -26,6 +26,21 @@ so that removing the enforcement breaks the build.
   two sources of the HackerOne identity agree. `0` is a pass, `1` a refusal, and `2`
   means something could not be established here, which is not a pass either. The cases
   behind each check are `docs/CI-LESSONS.md`.
+## Before a run that publishes
+
+A run that writes a document a reader will treat as the current measurement needs an
+approved plan, and the guard refuses it without one:
+
+- `python3 scripts/run_plan.py plan benchmark` builds the plan from the repository and
+  refuses when the fixtures and the matrix disagree.
+- `python3 scripts/run_plan.py approve <plan> --by <who> --words <what they said>`
+  records a decision someone made. It does not make one.
+- The executor recomputes the plan's hash before it does any work, and compares what
+  happened with what the plan said before it writes anything. A run that ended in any
+  state but `completed` publishes nothing.
+
+The three records, the states and the deviations are `docs/RUN-PLAN.md`.
+
 - Run the suite on the rebased tree. CI runs it again on every push and pull request
   (`.github/workflows/ci.yml`), and a red build is the contract failing in public.
 - A test that cannot run in CI for an environment reason is excluded **by name with

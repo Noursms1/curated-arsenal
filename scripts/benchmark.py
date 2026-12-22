@@ -21,6 +21,14 @@ failure, the second is `cannot_determine`, the third has no rate to compute.
 Zero false positives in n samples is reported as "zero errors in n samples". With n
 negatives and no errors the 95% upper bound on the error rate is about 3/n, which is
 stated beside the number rather than left for a reader to assume zero.
+
+A report is published from an approved plan or not at all. `--write` needs `--plan`, and
+that plan is the one a person approved (`scripts/run_plan.py`): the executor recomputes
+its hash and compares it with the approval before it measures anything, and after the
+run it compares what happened with what the plan said - the code hashes, the fixtures,
+the sample accounting, the request count, the network mode - before a byte reaches
+`docs/BENCHMARK.md`. The execution record (`engine.run_evidence`) is written first, and
+the rendered report is moved into place only from a run that ended `completed`.
 """
 import argparse
 import datetime
@@ -34,12 +42,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from engine import controls, runner  # noqa: E402
+from engine import controls, runner, run_plan  # noqa: E402
+from engine.tool_matrix import rows as _matrix_rows  # noqa: E402
 
 TOOLS_JSON = os.path.join(ROOT, "data", "tools.json")
 MATRIX = os.path.join(ROOT, "docs", "TOOL-MATRIX.md")
 REPORT = os.path.join(ROOT, "docs", "BENCHMARK.md")
-DATASET = "controls-v2"  # bumped when a fixture is added or changed
+DATASET = run_plan.BENCHMARK_DATASET  # bumped when a fixture is added or changed
 
 TP, FN, TN, FP = "true positive", "false negative", "true negative", "false positive"
 FAILED = "test run failure"
@@ -49,22 +58,9 @@ STATUSES = ("green", "no proof", "works, no finding", "broken", "unmeasured", "c
 
 
 def matrix_rows():
-    """Tool id -> the status the matrix gives it. The matrix is the only status source."""
-    rows = {}
-    with open(MATRIX, encoding="utf-8") as handle:
-        for line in handle:
-            if not line.startswith("| `"):
-                continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            tool = cells[0].strip("` ")
-            status = None
-            for cell in reversed(cells):
-                cleaned = cell.replace("*", "").strip()
-                if cleaned in STATUSES:
-                    status = cleaned
-                    break
-            rows[tool] = status or "?"
-    return rows
+    """Kept as a name here because callers and tests reach for it; the parser is in
+    `engine.tool_matrix`, where the run plan can reach it too."""
+    return _matrix_rows()
 
 
 def versions():
@@ -73,7 +69,71 @@ def versions():
     return {tool["id"]: tool.get("version") or "?" for tool in tools}
 
 
-def run_one(tool_id, target, timeout):
+def samples_from(results):
+    """Every sample the run accounted for, with the state it ended in.
+
+    The six states are carried through as they are. Nothing here maps a state onto a
+    verdict: `cannot_determine` is not a silence and `test run failure` is not a miss,
+    and the plan's denominators are checked against these samples, not against the
+    classifications.
+    """
+    samples = []
+    for tool_id in sorted(results):
+        entry = results[tool_id]
+        if entry.get("positive_state"):
+            samples.append({"tool": tool_id, "side": "positive",
+                            "state": entry["positive_state"],
+                            "detail": entry.get("positive_reason") or ""})
+        for state in entry.get("negative_states") or ():
+            samples.append({"tool": tool_id, "side": "negative", "state": state,
+                            "detail": entry.get("negative_reason") or ""})
+    return samples
+
+
+def plan_scope(plan):
+    """The hosts a plan authorises, as the runner wants them: [] refuses every connection."""
+    network = (plan or {}).get("network") or {}
+    if network.get("mode") == "disabled":
+        return []
+    return [str(host) for host in network.get("scope") or []]
+
+
+def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, root=None,
+                directory=None):
+    """Publish a measured run, but only from a plan the run matched.
+
+    The order is the point: the plan is loaded and the approval checked before the
+    report is rendered, the report is rendered into the run's own directory rather than
+    the repository, the execution record is written, and only a run that ended
+    `completed` is moved into place. Any other state leaves `docs/BENCHMARK.md` byte for
+    byte as it was.
+    """
+    from engine import run_evidence
+
+    base = os.path.abspath(root or ROOT)
+    destination = destination or path
+    recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
+    plan = run_plan.load(plan_path, root=base)
+    approval = run_evidence.authorise(plan, directory=directory)
+    samples = samples_from(results)
+    run_id = run_evidence.new_run_id()
+    staging = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                           "pending-%s.md" % run_id)
+    os.makedirs(os.path.dirname(staging), exist_ok=True)
+    write_report(results, path=staging, timeout=timeout, previous_from=path)
+    with open(staging, encoding="utf-8") as handle:
+        findings = run_evidence.scan_for_secrets(handle.read())
+    actual = run_evidence.record(
+        plan, approval, samples=samples, requests=len(samples),
+        network_attempts=run_evidence.network_attempts(samples),
+        writes=[{"path": recorded}],
+        secrets_findings=findings, root=base, directory=directory, run_id=run_id)
+    written = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
+                                  root=base, directory=directory)
+    return {"plan": plan, "approval": approval, "actual": actual, "written": written}
+
+
+def run_one(tool_id, target, timeout, scope_hosts=None):
     """One tool, one fixture: the classification, or the reason there is none."""
     script = os.path.join(ROOT, "data", "scripts", "%s.py" % tool_id)
     if not os.path.isfile(script):
@@ -81,7 +141,7 @@ def run_one(tool_id, target, timeout):
     argv = controls.SPECIAL_ARGV.get(tool_id)
     argv = argv(target) if callable(argv) else [target]
     try:
-        run = runner.run_tool(script, argv, timeout=timeout)
+        run = runner.run_tool(script, argv, timeout=timeout, scope_hosts=scope_hosts)
     except Exception as exc:  # noqa: BLE001 - a tool that cannot be started is a failure, not a verdict
         return {"state": FAILED, "reason": "the run raised %s: %s" % (type(exc).__name__, exc)}
     text = (run.get("stdout") or "").strip()
@@ -102,7 +162,14 @@ def run_one(tool_id, target, timeout):
             "findings": len(payload.get("findings") or [])}
 
 
-def measure(timeout=45):
+def measure(timeout=45, scope_hosts=None):
+    """Every scheduled control, both sides, under the scope the plan authorises.
+
+    `scope_hosts` is passed to the runner, which installs the scope guard in the child.
+    A plan whose network mode is `local_only` reaches the fixture server and nothing
+    else; `disabled` is an empty list, which refuses every connection rather than
+    granting every one.
+    """
     rows = matrix_rows()
     ver = versions()
     results = {}
@@ -117,7 +184,7 @@ def measure(timeout=45):
         entry = {"status": status, "version": ver.get(tool_id, "?"),
                  "positive": positive, "negatives": negatives,
                  "sides": 2 if negatives else 1}
-        pos = run_one(tool_id, positive, timeout)
+        pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts)
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
             entry["positive_findings"] = pos["findings"]
@@ -128,7 +195,7 @@ def measure(timeout=45):
         # rate needs samples rather than a verdict per tool.
         entry["negative_states"] = []
         for negative in negatives:
-            neg = run_one(tool_id, negative, timeout)
+            neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts)
             if neg["state"] == "reported":
                 entry["negative_states"].append(FP if neg["fired"] else TN)
             else:
@@ -162,11 +229,17 @@ def upper_bound(errors, samples):
     return min(1.0, (errors + 1.8) / samples)
 
 
-def write_report(results, path=REPORT, superseded_reason=None, timeout=45, dataset=None):
+def write_report(results, path=REPORT, superseded_reason=None, timeout=45, dataset=None,
+                 previous_from=None):
+    # The report being replaced is read from the document it will replace, not from
+    # wherever this one is being rendered: a publication renders into the run's own
+    # directory first, and a "superseded" section that reads the staging file would be
+    # empty exactly when it matters.
+    previous_source = previous_from or path
     counts = summarise(results)
     previous_text = ""
-    if os.path.isfile(path):
-        previous_text = open(path, encoding="utf-8").read().strip()
+    if os.path.isfile(previous_source):
+        previous_text = open(previous_source, encoding="utf-8").read().strip()
     commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip() or "unknown"
     date = datetime.date.today().isoformat()
@@ -339,8 +412,8 @@ def write_report(results, path=REPORT, superseded_reason=None, timeout=45, datas
              "here is a floor on the tool's behaviour, not a prediction of its yield.\n\n")
     L.append("## Previous run\n\n")
     previous = None
-    if os.path.isfile(path):
-        for line in open(path, encoding="utf-8"):
+    if os.path.isfile(previous_source):
+        for line in open(previous_source, encoding="utf-8"):
             if line.startswith("| false positives |"):
                 previous = line.strip()
                 break
@@ -384,7 +457,15 @@ def write_report(results, path=REPORT, superseded_reason=None, timeout=45, datas
             L.append("| `%s` | `%s` | `%s` |\n" % (tool, os.path.basename(target), digest))
         else:
             L.append("| `%s` | served: `%s` | not a file, no hash |\n" % (tool, target[:80]))
-    L.append("\n## Reproduce\n\n```\npython3 scripts/benchmark.py --write\n```\n\n")
+    L.append("\n## Reproduce\n\n```\n"
+             "python3 scripts/run_plan.py plan benchmark --out /tmp/plan.json\n"
+             "python3 scripts/run_plan.py approve /tmp/plan.json --by \"<who approved>\" "
+             "--words \"<what they said>\"\n"
+             "python3 scripts/benchmark.py --write --plan /tmp/plan.json\n```\n\n"
+             "The first command writes a plan and prints its hash; the second records a "
+             "decision a person made, against that hash; the third measures and publishes "
+             "only if the run matches the plan. A report written without the plan is a "
+             "measurement nobody approved, which is what this report replaces.\n\n")
     L.append("Each fixture is served from this process (`engine/controls.py`); nothing leaves the "
              "machine. A tool that needs a credential or a live service reports `cannot_determine` "
              "here for the same reason it does in `docs/TOOL-MATRIX.md`.\n")
@@ -392,16 +473,54 @@ def write_report(results, path=REPORT, superseded_reason=None, timeout=45, datas
     return counts
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="write docs/BENCHMARK.md")
+    parser.add_argument("--plan", help="the approved plan this run is held to; required "
+                                       "with --write")
+    parser.add_argument("--plan-dir", help="where plans and their records live "
+                                           "(default: $ARSENAL_RUN_PLANS or .arsenal/runs)")
     parser.add_argument("--timeout", type=int, default=45)
-    args = parser.parse_args()
-    results = measure(timeout=args.timeout)
+    args = parser.parse_args(argv)
+
+    plan = None
+    if args.write:
+        if not args.plan:
+            print("refused: a published report needs an approved plan, and --plan is not given.\n"
+                  "  python3 scripts/run_plan.py plan benchmark --out /tmp/plan.json\n"
+                  "  python3 scripts/run_plan.py approve /tmp/plan.json --by \"<who>\"\n"
+                  "  python3 scripts/benchmark.py --write --plan /tmp/plan.json\n"
+                  "A measurement nobody approved is a measurement anyone can call the "
+                  "current one.", file=sys.stderr)
+            return 1
+        from engine import run_evidence
+
+        plan = run_plan.load(args.plan)
+        try:
+            # Before a single request: the plan is the approved one, and the approval holds.
+            run_evidence.authorise(plan, directory=args.plan_dir)
+        except run_evidence.EvidenceError as exc:
+            print("refused: %s" % exc, file=sys.stderr)
+            return 1
+        # The plan pins the timeout; a run at a different one is a different run.
+        timeout = int((plan.get("steps") or [{}])[0].get("timeout_s") or args.timeout)
+    else:
+        timeout = args.timeout
+
+    results = measure(timeout=timeout, scope_hosts=plan_scope(plan) if plan else None)
     print(json.dumps(summarise(results), indent=1))
     if args.write:
-        write_report(results)
-        print("wrote %s" % REPORT)
+        from engine import run_evidence
+
+        try:
+            outcome = publish_run(results, args.plan, timeout=timeout,
+                                  directory=args.plan_dir)
+        except run_evidence.EvidenceError as exc:
+            print("refused: %s" % exc, file=sys.stderr)
+            print("nothing was written to %s" % REPORT, file=sys.stderr)
+            return 1
+        print("wrote %s (%s, run %s)" % (REPORT, outcome["written"]["sha256"][:12],
+                                         outcome["actual"]["run_id"]))
     return 0
 
 
