@@ -288,7 +288,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-22T13:30:13Z |
+| when | 2026-12-22T13:52:16Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -302,14 +302,14 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | phase | seconds | measured |
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.000 | yes |
-| local run (one intent from the harness on an emulator) | 12.139 | yes |
-| pipeline run (three readers over the build) | 0.299 | yes |
-| pack assembly and verdicts | 0.302 | yes |
+| local run (one intent from the harness on an emulator) | 12.945 | yes |
+| pipeline run (three readers over the build) | 0.319 | yes |
+| pack assembly and verdicts | 0.323 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 12.740 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 13.587 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -321,6 +321,6 @@ A tool verdict says what happened in one run. It is not a verdict about the app,
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51069406559` at commit `c6d5f1b0c036fb5a3faea0e6f82bee1c84d24929`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51073921505` at commit `5c4ab794d8af1d25e80865d8fd9cf6689299ca06`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
 
-Produced 2026-12-22T13:30:13Z.
+Produced 2026-12-22T13:52:16Z.
