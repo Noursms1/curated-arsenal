@@ -7,8 +7,11 @@ examined nothing is not a cheap result, it is not a result, and the three zeros
 are not interchangeable:
 
     found           a finding that carries what produced it. Priced.
-    clean-checked   the run counted what it examined and found nothing. Priced:
-                    the work was done, and "nothing here" is an answer.
+    no_finding_in_checked_scope
+                    the run counted what it examined, found nothing, and
+                    recorded the surface, the class of check and the time.
+                    Priced: the work was done, and "nothing here" is an
+                    answer about that scope.
     not-checked     no path, an unread file, a hidden error. Never priced, and
                     a caller that tries to attach a price is refused rather than
                     quietly served a zero.

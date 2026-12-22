@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A run belongs to its caller, a price belongs to a verdict, and a key leaves a record
+`1e083fd` - `app.py`, `engine/history.py`, `engine/billing.py`, `engine/first_result.py`, `engine/usage.py`, `engine/security.py`, `tests/test_billing.py`, `tests/test_first_result.py`, `tests/test_usage.py`, `tests/test_history_owner.py`, `tests/test_ownership_api.py`, `docs/RUN_HISTORY.md`, `docs/MONEY.md`, `docs/ACCESS.md`.
+
+A client token went out into the world today and three things were true at once: any key could read every caller's runs, nothing said what a run was worth before billing it, and nothing recorded what a token did.
+
+**Ownership.** Every kept run now carries its owner - the caller's key label and caller id - and every read is filtered by it: the target list, the target detail, one run, its export, and the validate route that can rewrite a run's findings. Another caller's run answers `404` rather than `403`, because whether it exists is that caller's information. The admin view is the only reader that sees across callers, and `POST /api/admin/history/claim` hands the runs kept before owners existed to one caller by label, once, saying how many it moved and `Nothing to move` the second time. A key that used to read everything now reads its own runs; that is the change.
+
+**The gate.** `engine/billing.py` prices a tool's verdict, not a request: a price attaches to `found` or `no_finding_in_checked_scope` and is refused by name on `not-checked`, an order counts billable and not-checked runs separately and never adds them, an order with an unpriced billable line has no total rather than a wrong one, and a price is a whole number of a named currency's minor unit. This build supplies no price - the mechanism is here, the business model is not. `engine/first_result.py` keeps the state a rule about "after the first successful hunt" needs and which did not exist: per caller, the day and the run they first had a verified result, and only `found` or `no_finding_in_checked_scope` can set it. Nothing enforces it.
+
+**The record.** `engine/usage.py` writes one entry per authenticated tool call - label, tool, target, time, outcome - into the deployment's state store, bounded and counted, and a failed write never fails a caller's request. A refused call is its own kind of entry, which is the line that answers what a token tried. `GET /api/admin/usage` reads it, with counts per label and the first-verified-result summary. A record, not a monitor: nothing alerts, polls, or reads a caller's result.
+
+
 ### The door fits a phone, and the sample stops contradicting itself
 `PENDING` - `templates/index.html`, `templates/sample.html`, `engine/sample_pack.py`, `static/css/style.css`, `tests/test_sample.py`, `tests/test_door.py`.
 
@@ -17,18 +29,6 @@ The home page carried no viewport meta, so a phone laid it out at the browser's 
 Every table in the sample pack sat directly in its column, so a table whose content was wider than that column made the whole page scroll sideways - at 390 px the widest row reached 823 px inside a 326 px box. Each table is now inside a box that scrolls horizontally, so the page itself never does and no column is cut off without a scrollbar saying it is there. The verdict cards a phone shows wrap a long identifier instead of widening the card past the screen.
 
 The hand-written "Read this first" box said the sample build was "signed with a key generated in the job that built it". That was true before the sample was signed off the runner, and false afterwards: the pack below it says the build is signed by the case's one fixed test-only key, pinned, and that this is not the vendor's. The box now says what the pack says. A test holds the two sentences together, and another holds every pack table inside its scroll box.
-
-### A run belongs to its caller, a price belongs to a verdict, and a key leaves a record
-`1e083fd` - `app.py`, `engine/history.py`, `engine/billing.py`, `engine/first_result.py`, `engine/usage.py`, `engine/security.py`, `tests/test_billing.py`, `tests/test_first_result.py`, `tests/test_usage.py`, `tests/test_history_owner.py`, `tests/test_ownership_api.py`, `docs/RUN_HISTORY.md`, `docs/MONEY.md`, `docs/ACCESS.md`.
-
-A client token went out into the world today and three things were true at once: any key could read every caller's runs, nothing said what a run was worth before billing it, and nothing recorded what a token did.
-
-**Ownership.** Every kept run now carries its owner - the caller's key label and caller id - and every read is filtered by it: the target list, the target detail, one run, its export, and the validate route that can rewrite a run's findings. Another caller's run answers `404` rather than `403`, because whether it exists is that caller's information. The admin view is the only reader that sees across callers, and `POST /api/admin/history/claim` hands the runs kept before owners existed to one caller by label, once, saying how many it moved and `Nothing to move` the second time. A key that used to read everything now reads its own runs; that is the change.
-
-**The gate.** `engine/billing.py` prices a tool's verdict, not a request: a price attaches to `found` or `clean-checked` and is refused by name on `not-checked`, an order counts billable and not-checked runs separately and never adds them, an order with an unpriced billable line has no total rather than a wrong one, and a price is a whole number of a named currency's minor unit. This build supplies no price - the mechanism is here, the business model is not. `engine/first_result.py` keeps the state a rule about "after the first successful hunt" needs and which did not exist: per caller, the day and the run they first had a verified result, and only `found` or `clean-checked` can set it. Nothing enforces it.
-
-**The record.** `engine/usage.py` writes one entry per authenticated tool call - label, tool, target, time, outcome - into the deployment's state store, bounded and counted, and a failed write never fails a caller's request. A refused call is its own kind of entry, which is the line that answers what a token tried. `GET /api/admin/usage` reads it, with counts per label and the first-verified-result summary. A record, not a monitor: nothing alerts, polls, or reads a caller's result.
-
 
 ### The home page stops selling tools, the request form gets a claim, and a request is stored once and announced once
 `PENDING` - `templates/index.html`, `templates/pilot.html`, `templates/sample.html`, `templates/admin.html`, `static/css/style.css`, `static/js/admin.js`, `engine/pilot.py`, `app.py`, `README.md`, `docs/PILOT.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_door.py`, `tests/test_pilot.py`.

@@ -301,7 +301,7 @@ A price attaches to **a tool's verdict**, never to a request that happened and
 never to a result nobody verified. `engine/billing.py` builds the line, and an
 order is `billing.order(...)` over the lines one request produced:
 
-- `found` and `clean-checked` are billable. A clean result is work: the run
+- `found` and `no_finding_in_checked_scope` are billable. A clean result is work: the run
   counted what it examined and found nothing.
 - `not-checked` is not billable, and a price offered for it is refused by name
   (`price_refused: not_billable`, or `billing.NotBillable` from the loud form).
@@ -323,7 +323,7 @@ mechanism that decision will read, not the decision.
 `engine/first_result.py` keeps the state a rule like "payment becomes mandatory
 after the first successful hunt" needs, and which did not exist: for each
 caller, the day they first had a verified result, and the run that took them
-over. Only `found` and `clean-checked` count, a `not-checked` run is refused by
+over. Only `found` and `no_finding_in_checked_scope` count, a `not-checked` run is refused by
 name, and only the first is kept - it is a threshold, not a tally. Nothing
 enforces it yet: no payment switch is turned on, and `GET /api/admin/usage`
 reports it beside the usage record.

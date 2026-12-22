@@ -8,8 +8,14 @@ from engine import billing
 
 
 def _verdict(word, reason="x"):
-    return {"verdict": word, "reason": reason, "sentence": "a sentence", "billable": word in
-            ("found", "clean-checked")}
+    block = {"verdict": word, "reason": reason, "sentence": "a sentence",
+             "billable": word in ("found", "no_finding_in_checked_scope")}
+    if word == "no_finding_in_checked_scope":
+        # The middle verdict cannot be stated without the scope it is about.
+        block["limits"] = {"surface": "in-scope.test",
+                           "check_class": "network traffic",
+                           "at": "2026-12-22T10:00:00Z"}
+    return block
 
 
 # ---------------------------------------------------------------- one line
@@ -24,7 +30,7 @@ def test_a_found_result_can_carry_a_price():
 
 
 def test_a_clean_checked_result_can_carry_a_price_because_the_work_was_done():
-    line = billing.line("crtsh", _verdict("clean-checked"), price=1500, currency="USD")
+    line = billing.line("crtsh", _verdict("no_finding_in_checked_scope"), price=1500, currency="USD")
     assert line["billable"] is True and line["priced"] is True
 
 
@@ -51,6 +57,14 @@ def test_attaching_a_price_to_a_verified_line_works():
     assert line["priced"] is False
 
 
+def test_a_price_cannot_attach_to_an_unscoped_nothing_found():
+    """The gate composes with the verdict's own: a scope-less claim is no claim."""
+    from engine.verdict import UnscopedVerdict
+
+    with pytest.raises(UnscopedVerdict):
+        billing.line("nuclei", {"verdict": "no_finding_in_checked_scope"})
+
+
 def test_a_verdict_this_build_cannot_read_is_refused():
     from engine.verdict import VerdictMissing
 
@@ -74,11 +88,11 @@ def test_a_price_without_a_currency_is_refused():
 def test_an_order_counts_billable_and_not_checked_separately():
     lines = [
         billing.line("crtsh", _verdict("found")),
-        billing.line("nuclei", _verdict("clean-checked")),
+        billing.line("nuclei", _verdict("no_finding_in_checked_scope")),
         billing.line("nmap", _verdict("not-checked")),
     ]
     order = billing.order(lines, target="in-scope.test")
-    assert order["counts"] == {"found": 1, "clean-checked": 1, "not-checked": 1}
+    assert order["counts"] == {"found": 1, "no_finding_in_checked_scope": 1, "not-checked": 1}
     assert order["billable"] == 2
     assert order["not_billable"] == 1
     assert order["target"] == "in-scope.test"
@@ -87,7 +101,7 @@ def test_an_order_counts_billable_and_not_checked_separately():
 def test_an_order_with_unpriced_billable_lines_has_no_total():
     lines = [
         billing.line("crtsh", _verdict("found"), price=1500, currency="USD"),
-        billing.line("nuclei", _verdict("clean-checked")),
+        billing.line("nuclei", _verdict("no_finding_in_checked_scope")),
     ]
     order = billing.order(lines)
     assert order["priced"] is False
@@ -98,7 +112,7 @@ def test_an_order_with_unpriced_billable_lines_has_no_total():
 def test_an_order_with_every_billable_line_priced_has_a_total():
     lines = [
         billing.line("crtsh", _verdict("found"), price=1500, currency="USD"),
-        billing.line("nuclei", _verdict("clean-checked"), price=500, currency="USD"),
+        billing.line("nuclei", _verdict("no_finding_in_checked_scope"), price=500, currency="USD"),
         billing.line("nmap", _verdict("not-checked"), price=500, currency="USD"),
     ]
     order = billing.order(lines)

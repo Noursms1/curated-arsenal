@@ -8,7 +8,9 @@ hunt" had nothing to read. A successful hunt is not a request, not a run and not
 a report. It is a result that was verified:
 
     found           a finding carrying what produced it, or
-    clean-checked   a run that counted what it examined and found nothing.
+    no_finding_in_checked_scope
+                    a run that counted what it examined, found nothing, and
+                    recorded the surface, class of check and time it ran.
 
 A not-checked run never counts, however many of them a caller makes, because the
 point of the state is that it cannot be reached by running tools and getting

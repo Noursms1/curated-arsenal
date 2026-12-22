@@ -209,6 +209,11 @@ def test_a_verified_run_records_the_callers_first_result(
         runner, "run_tool",
         lambda *a, **k: {"status": "ok", "exit_code": 0, "timed_out": False,
                          "stderr": "", "duration_ms": 3,
+                         # The middle verdict needs the surface and the time the
+                         # run happened, so a route test that wants it has to let
+                         # the runner report both.
+                         "started_at": "2026-12-22T10:00:00Z",
+                         "finished_at": "2026-12-22T10:00:01Z",
                          "stdout": json.dumps({"status": "completed", "findings": [],
                                                "requests_sent": 2})},
     )
@@ -219,9 +224,9 @@ def test_a_verified_run_records_the_callers_first_result(
         headers=AUTH_A,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
-    assert response.get_json()["verdict"] == "clean-checked"
+    assert response.get_json()["verdict"] == "no_finding_in_checked_scope"
     body = two_keys.get("/api/admin/usage", headers=admin_headers).get_json()["result"]
     summary = body["first_verified_result"]
     assert summary["callers_with_a_verified_result"] == 1
     assert summary["first"][0]["label"] == "caller-a"
-    assert summary["first"][0]["verdict"] == "clean-checked"
+    assert summary["first"][0]["verdict"] == "no_finding_in_checked_scope"

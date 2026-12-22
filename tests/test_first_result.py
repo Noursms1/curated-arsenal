@@ -50,8 +50,8 @@ def test_a_verified_result_is_recorded_with_the_run_that_took_the_caller_over():
 def test_a_clean_checked_run_is_a_verified_result_because_the_work_was_done():
     book = _book()
     book.record(caller_id="key:a", label="a", run_id="r_1",
-                verdict="clean-checked", at="2026-12-22T10:00:00Z")
-    assert book.for_label("a")["verdict"] == "clean-checked"
+                verdict="no_finding_in_checked_scope", at="2026-12-22T10:00:00Z")
+    assert book.for_label("a")["verdict"] == "no_finding_in_checked_scope"
 
 
 def test_a_not_checked_run_never_moves_the_threshold():
@@ -67,7 +67,7 @@ def test_the_first_one_stays_first():
     book.record(caller_id="key:a", label="a", run_id="r_1",
                 verdict="found", at="2026-12-22T10:00:00Z")
     again = book.record(caller_id="key:a", label="a", run_id="r_2",
-                        verdict="clean-checked", at="2026-12-23T10:00:00Z")
+                        verdict="no_finding_in_checked_scope", at="2026-12-23T10:00:00Z")
     assert again["run_id"] == "r_1"
     assert again["at"] == "2026-12-22T10:00:00Z"
 
