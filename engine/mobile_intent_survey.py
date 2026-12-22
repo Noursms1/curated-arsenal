@@ -1206,6 +1206,13 @@ def probe_device(device, args, out_dir):
     hits = find_marker(marker, response, logtext, dump,
                        [line for line in files.splitlines() if line.strip()]) if marker else []
     after = device.observe(args.target)
+    # A second look two seconds later. The router starts another activity rather
+    # than answering, so the foreground right after the send can be the router
+    # itself while the screen it chose is still coming up; without this, "the app
+    # stayed on the router" and "the router had not finished routing yet" would be
+    # the same record.
+    time.sleep(2)
+    after_late = device.observe(args.target)
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
     record = {
@@ -1217,6 +1224,7 @@ def probe_device(device, args, out_dir):
         "detail": detail,
         "response": response,
         "foreground_after": after.get("foreground"),
+        "foreground_after_2s": after_late.get("foreground"),
         "target_alive_before": before["alive"],
         "target_alive_after": after["alive"],
         "crash_lines": after.get("crash_lines")[:5],
