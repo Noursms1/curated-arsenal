@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### An asset the program put out of scope no longer authorises a scan
+`ad87c59` - `engine/intigriti_api.py`, `static/css/style.css`, `static/js/arsenal-client.js`, `tests/test_intigriti_api.py`, `scripts/dump_card_payloads.py`.
+
+The live record marks each domain with a tier, and one of those tiers is Out Of Scope. Every domain in the list was being read as matchable, so a target under an entry the program had excluded passed the scope check while the manifest on the same page called the same entry excluded. The permissive reading won, which is the wrong way round for a check whose whole job is to refuse.
+
+An entry whose tier says Out Of Scope is now counted as excluded, kept out of the matchable set, and recorded as not in scope, so a scan on it is refused with the program's own tier as the reason. The counts line on the program card and the asset table under it now agree, because they read the same split.
+
+The rest of the change is how the card reads at the width it is actually used at: the draft's field table and the asset table both stack to one row per line below 480px, a field label is the muted column while its value is not, an asset keeps the case the program wrote it in, and a refusal no longer prints the same quote twice.
+
 ### Bugcrowd gets its own client, its own gate and a severity that is a classification
 `791c610` - `config/bugcrowd.json`, `config/bugcrowd_vrt_map.json`, `data/vrt/`, `engine/bugcrowd_api.py`, `engine/bugcrowd_profile.py`, `engine/bugcrowd_conduct.py`, `engine/bugcrowd_runtime.py`, `engine/bugcrowd_vrt.py`, `engine/bugcrowd_report.py`, `engine/pipeline.py`, `app.py`, `data/scripts/bugcrowd_scope_manifest.py`, `data/scripts/bugcrowd_submission.py`, `docs/BUGCROWD-NATIVE.md`.
 
