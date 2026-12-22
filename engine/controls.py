@@ -88,6 +88,19 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "a URL in the parameter is fetched by the server and its body returned",
     },
+    "apk_surface": {
+        # A file, not a page: the container is the input, and the same builder that
+        # writes the tests writes this one. The control is one-sided on purpose and
+        # the benchmark says so - a second container with nothing planted proves the
+        # check does not fire on shape alone, and that proof lives in
+        # tests/test_apk_run_path.py rather than in an HTTP twin this server cannot
+        # serve.
+        "fixture_path": "tests/fixtures/apk_surface/planted.apk",
+        "expect": "found",
+        "why": "the container carries planted credentials in two DEX string pools, an "
+               "exported component and a debuggable build, so a check that reads it must "
+               "name them",
+    },
     "xss_stored": {
         "path": "/stored",
         "expect": "found",
@@ -718,6 +731,8 @@ SPECIAL_ARGV: Dict[str, Any] = {
     # control that cannot be invoked the way the tool expects proves nothing.
     "oauth_2_0_misconfig_tester_redirect_uri": lambda target: [
         "-e", target, "-c", "control-client", "-r", "https://client.example/cb"],
+    # A file-based check takes its fixture by path, and prints the report as JSON.
+    "apk_surface": lambda target: ["--apk", target, "--json"],
 }
 
 

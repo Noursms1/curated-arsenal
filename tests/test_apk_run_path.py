@@ -1,0 +1,325 @@
+# -*- coding: utf-8 -*-
+"""The APK path, end to end: a package goes in, a checked report comes out.
+
+What is being proved here, in the order the path takes:
+
+  * the evidence mode. A tool that reads a file sends nothing, so its verdict
+    cannot come from a traffic count. It comes from the files and bytes the
+    contract's read counter measured, and the four ways that count can fail to
+    be evidence are each refused: no counter, a typed number, a measured zero,
+    and half a count.
+  * the upload. A package goes in through the run route, is written into the
+    sandbox a chunk at a time, is refused by its bytes and by the cap, and its
+    hash travels with the result and into the run record.
+  * the gate. The tool is a local file reader, the program's own rule is asked
+    about that class, and a program that rejects a class the package produces
+    suppresses that part or refuses the run.
+  * the control. The container the check is pointed at carries planted
+    credentials, and the same builder writes it, so the committed fixture cannot
+    rot into a file that proves nothing.
+
+The container is the one `tests/re_fixtures.py` writes: every member, every DEX
+table and every planted literal is known because the builder put it there.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import sys
+import zipfile
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+
+import re_fixtures  # noqa: E402
+from conftest import PROGRAM  # noqa: E402
+from engine import class_filter, controls, history, program_rules, runner, verdict  # noqa: E402
+
+import app as app_module  # noqa: E402
+
+FIXTURE = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "verdict_control")
+
+CLEAN_MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.clean">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<application android:debuggable="false" android:allowBackup="false">
+<activity android:name=".Main" android:exported="false"/>
+</application></manifest>"""
+
+
+def planted() -> bytes:
+    with open(FIXTURE, "rb") as handle:
+        return handle.read()
+
+
+def clean_container() -> bytes:
+    """An APK with nothing in it to find: no planted literal, a closed manifest."""
+    dex = re_fixtures.build_dex(
+        ["com.example.clean.Main", "hello"],
+        ["Lcom/example/clean/Main;"],
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("AndroidManifest.xml", CLEAN_MANIFEST.encode("utf-8"))
+        archive.writestr("classes.dex", dex)
+    return buffer.getvalue()
+
+
+# --------------------------------------------------------------------------
+# The evidence mode
+# --------------------------------------------------------------------------
+def _payload_for(name):
+    """One verdict fixture through the real runner and the app's payload builder."""
+    script = os.path.join(FIXTURES, "%s.py" % name)
+    run = runner.run_tool(script, [])
+    tool = {"id": name, "version": "1.0.0",
+            "file_path": os.path.relpath(script, ROOT)}
+    with app_module.app.app_context():
+        return app_module._tool_payload(tool, run, scan_id="scan_reads")
+
+
+def test_a_file_that_was_read_and_held_nothing_is_clean_checked():
+    payload = _payload_for("reads_real")
+    block = payload["verdict"]
+    assert block["verdict"] == verdict.CLEAN_CHECKED, block
+    assert block["billable"] is True
+    assert block["reason"] == "checked_and_clean"
+    assert block["evidence"]["field"] == "bytes_examined"
+    assert block["evidence"]["value"] == payload["bytes_examined"] > 0
+    assert block["evidence"]["files"] == 1
+    assert "read 1 file" in block["sentence"]
+
+
+def test_the_counter_counts_reads_and_not_writes():
+    """The fixture writes its input after the counter is installed."""
+    payload = _payload_for("reads_real")
+    written = len(b"a file this check reads, and nothing in it" * 40)
+    assert payload["bytes_examined"] == written, payload["bytes_examined"]
+
+
+def test_a_read_count_the_tool_typed_itself_is_not_checked():
+    assert verdict.keeps_the_count(os.path.join(FIXTURES, "reads_typed.py"),
+                                   verdict.READ_EVIDENCE_PRODUCERS) is False
+    assert verdict.keeps_the_count(os.path.join(FIXTURES, "reads_real.py"),
+                                   verdict.READ_EVIDENCE_PRODUCERS) is True
+    block = _payload_for("reads_typed")["verdict"]
+    assert block["verdict"] == verdict.NOT_CHECKED, block
+    assert block["reason"] == "producer_missing"
+
+
+def test_a_measured_zero_file_is_not_a_clean_result():
+    block = _payload_for("reads_zero")["verdict"]
+    assert block["verdict"] == verdict.NOT_CHECKED, block
+    assert block["reason"] == "evidence_zero"
+    assert block["evidence"] == {"field": "bytes_examined", "value": 0, "files": 0}
+
+
+def test_half_a_reading_is_not_evidence():
+    block = _payload_for("reads_half")["verdict"]
+    assert block["verdict"] == verdict.NOT_CHECKED, block
+    assert block["reason"] == "reads_incomplete"
+
+
+def test_a_traffic_count_still_decides_when_a_tool_has_one():
+    """The read mode never overrides the mode the tool actually kept."""
+    block = verdict.decide(
+        {"status": "completed", "findings": [], "requests_sent": 2,
+         "files_examined": 1, "bytes_examined": 10},
+        script_path=os.path.join(FIXTURES, "counts_real.py"),
+    )
+    assert block["verdict"] == verdict.CLEAN_CHECKED
+    assert block["evidence"] == {"field": "requests_sent", "value": 2}
+
+
+# --------------------------------------------------------------------------
+# The control
+# --------------------------------------------------------------------------
+def test_the_committed_control_is_the_container_the_builder_writes():
+    blob, truth = re_fixtures.build_apk(planted=True)
+    assert planted() == blob, "the control fixture has drifted from tests/re_fixtures.py"
+    assert truth["planted"], "the builder plants nothing, so the control proves nothing"
+
+
+def test_the_check_fires_on_its_own_control():
+    result = controls.verify("apk_surface")
+    assert result["state"] == controls.PROVEN, result
+    assert result["fired"] is True
+
+
+def test_the_check_stays_silent_on_a_container_with_nothing_in_it():
+    """The other side of the control, which no HTTP twin can serve for a file."""
+    path = os.path.join(runner.work_dir(), "clean.apk")
+    with open(path, "wb") as handle:
+        handle.write(clean_container())
+    run = runner.run_tool(os.path.join(ROOT, "data", "scripts", "apk_surface.py"),
+                          ["--apk", path, "--json"], timeout=120)
+    body = json.loads(run["stdout"])
+    assert body["status"] == "completed", body
+    assert body["findings"] == [], body["findings"]
+    assert body["files_examined"] == 1
+    assert body["bytes_examined"] >= os.path.getsize(path)
+
+
+# --------------------------------------------------------------------------
+# The route
+# --------------------------------------------------------------------------
+@pytest.fixture
+def policy_allows(monkeypatch):
+    """The program's own rule, allowed, and the class asked about is recorded."""
+    asked = {}
+
+    def allowed(scope, allow_attested=False, handle=None, tool_class=None):
+        asked["tool_class"] = tool_class
+        return {"status": "allowed", "decided_by": "rules", "profile": handle}
+
+    monkeypatch.setattr(app_module, "_program_policy", allowed)
+    monkeypatch.setattr(app_module, "_hackerone_lookup", lambda: None)
+    return asked
+
+
+def _post(client, auth, data, filename="app.apk", args=None, **fields):
+    form = {
+        "args": json.dumps(args or ["--apk", app_module.PACKAGE_FIELD, "--json"]),
+        "program": PROGRAM,
+    }
+    form.update(fields)
+    body = dict(form)
+    body["file"] = (io.BytesIO(data), filename)
+    return client.post("/api/run_tool/apk_surface", data=body, headers=auth,
+                       content_type="multipart/form-data")
+
+
+def test_the_tool_is_a_local_file_reader():
+    assert program_rules.tool_class("apk_surface") == program_rules.CLASS_OFFLINE
+
+
+def test_a_package_goes_in_and_a_checked_report_comes_out(client, auth, policy_allows):
+    blob = planted()
+    response = _post(client, auth, blob)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    body = response.get_json()["result"]
+
+    assert body["package"]["sha256"] == hashlib.sha256(blob).hexdigest()
+    assert body["package"]["size"] == len(blob)
+    assert body["files_examined"] == 1
+    assert body["bytes_examined"] >= len(blob)
+    assert body["verdict"]["verdict"] == "found"
+    assert body["verdict"]["billable"] is True
+    assert body["findings"], "the planted container produced no finding"
+    assert body["class_filter"]["decision"] == class_filter.PASSES
+    assert body["run_id"], "the run was not kept"
+    assert "no request sent" in body["evidence_source"]
+
+
+def test_the_policy_gate_is_asked_about_a_local_file_reader(client, auth, policy_allows):
+    response = _post(client, auth, planted())
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert policy_allows["tool_class"] == program_rules.CLASS_OFFLINE
+
+
+def test_the_record_carries_the_hash_the_report_is_about(client, auth, policy_allows):
+    blob = planted()
+    body = _post(client, auth, blob).get_json()["result"]
+    kept = history.History().run(body["run_id"])
+    assert kept is not None, "the run is not in the history"
+    assert kept["artefact"]["sha256"] == hashlib.sha256(blob).hexdigest()
+    assert kept["artefact"]["size"] == len(blob)
+    assert kept["artefact"]["authenticity"] == "hunter_upload"
+    assert kept["tools"][0]["verdict"] == "found"
+
+
+def test_a_clean_container_is_clean_checked_and_billable(client, auth, policy_allows):
+    blob = clean_container()
+    response = _post(client, auth, blob)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    body = response.get_json()["result"]
+    assert body["findings"] == [], body["findings"]
+    assert body["verdict"]["verdict"] == "clean-checked", body["verdict"]
+    assert body["verdict"]["evidence"]["field"] == "bytes_examined"
+    assert body["verdict"]["evidence"]["value"] >= len(blob)
+
+
+def test_a_package_over_the_cap_is_refused_before_it_is_read(client, auth, policy_allows,
+                                                             monkeypatch, tmp_path):
+    monkeypatch.setenv(app_module.PACKAGE_MAX_ENV, "1024")
+    response = _post(client, auth, planted())
+    assert response.status_code == 413, response.get_data(as_text=True)
+    error = response.get_json()["error"]
+    assert error["code"] == "package_too_large"
+    assert error["detail"]["cap_bytes"] == 1024
+    left = os.listdir(os.path.join(runner.work_dir(), "packages"))
+    assert left == [], "a refused upload left %r behind" % (left,)
+
+
+def test_a_upload_that_is_not_a_zip_is_refused_by_its_bytes(client, auth, policy_allows):
+    response = _post(client, auth, b"MZ\x90\x00" + b"\x00" * 64, filename="app.apk")
+    assert response.status_code == 415, response.get_data(as_text=True)
+    assert response.get_json()["error"]["code"] == "unsupported_type"
+
+
+def test_a_package_no_argument_asks_for_is_refused(client, auth, policy_allows):
+    response = _post(client, auth, planted(), args=["--json"])
+    assert response.status_code == 400, response.get_data(as_text=True)
+    assert response.get_json()["error"]["code"] == "package_argument_required"
+
+
+def test_a_package_run_with_no_program_is_refused(client, auth):
+    form = {"args": json.dumps(["--apk", app_module.PACKAGE_FIELD, "--json"])}
+    body = dict(form)
+    body["file"] = (io.BytesIO(planted()), "app.apk")
+    response = client.post("/api/run_tool/apk_surface", data=body, headers=auth,
+                           content_type="multipart/form-data")
+    assert response.status_code == 400, response.get_data(as_text=True)
+    assert response.get_json()["error"]["detail"]["reason"] == "program_required"
+
+
+def _profile_rejecting(*classes):
+    return {"required_headers": {"headers": {}, "problems": [], "explicitly_none": True},
+            "ineligible": [{"class": name, "quote": "we do not accept %s" % name}
+                           for name in classes]}
+
+
+def test_a_program_that_rejects_one_class_keeps_the_rest(client, auth, policy_allows,
+                                                         monkeypatch):
+    monkeypatch.setattr(app_module, "_program_profile",
+                        lambda body, program: (_profile_rejecting("hardcoded_secret"), None))
+    response = _post(client, auth, planted())
+    assert response.status_code == 200, response.get_data(as_text=True)
+    body = response.get_json()["result"]
+    assert body["class_filter"]["decision"] == class_filter.PARTIAL
+    assert body["class_filter"]["suppressed"] == ["hardcoded_secret"]
+
+
+def test_a_program_that_rejects_every_declared_class_refuses_the_run(client, auth,
+                                                                     policy_allows,
+                                                                     monkeypatch):
+    monkeypatch.setattr(
+        app_module, "_program_profile",
+        lambda body, program: (_profile_rejecting(
+            "hardcoded_secret", "android_exposed_component",
+            "android_insecure_build", "android_dangerous_permission"), None))
+    response = _post(client, auth, planted())
+    assert response.status_code == 403, response.get_data(as_text=True)
+    error = response.get_json()["error"]
+    assert error["detail"]["reason"] == "class_filtered"
+
+
+def test_a_tool_with_no_declaration_is_a_question_rather_than_a_pass():
+    """The row this path added is load-bearing: without it the run waits."""
+    decision = class_filter.decide("apk_surface", [])
+    assert decision["decision"] == class_filter.PASSES
+    assert decision["classes"] == ["hardcoded_secret", "android_exposed_component",
+                                   "android_insecure_build", "android_dangerous_permission"]
+    declarations = class_filter.load_declarations()
+    assert "apk_surface" not in {
+        tool for tool, row in declarations["tools"].items()
+        if not row.get("output_classes")}
+    undeclared = class_filter.decide("a_tool_with_no_row", [])
+    assert undeclared["decision"] == class_filter.NEEDS_DECISION

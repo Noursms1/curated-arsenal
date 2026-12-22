@@ -15,15 +15,26 @@ Two things decide it, and neither is the tool's word about itself:
 
   * the finding list, read through the same container gate the record uses, so a
     claim with nothing behind it is not a finding here either;
-  * `requests_sent`, the count `data/scripts/_contract.py` keeps at
-    `http.client` when a tool calls `count_requests()`. It is the one number in
-    this catalogue that a tool does not type itself.
+  * the evidence that it looked, in one of two modes, and in both of them a
+    number the tool does not type itself:
+
+        requests   `requests_sent`, the count `data/scripts/_contract.py` keeps
+                   at `http.client` when a tool calls `count_requests()`. It is
+                   the one traffic number in this catalogue that a tool does not
+                   type, and it is what a tool that reaches a target stands on.
+
+        reads      `files_examined` and `bytes_examined`, the counts the same
+                   module keeps at `open()` when a tool calls `count_reads()`.
+                   A tool that reads a file sends nothing, so its traffic count
+                   is zero however much it examined; the reading is its evidence
+                   and it has to be measured where the reading happens.
 
 The producer is checked in the tool's source, not taken on trust: a tool whose
-script never calls the counter cannot be clean-checked on a number it printed,
-because the number would be a claim. That is the whole contract, one field and
-one producer, and it is the same for every tool. A tool that does not count is
-not-checked, which is the honest answer for it until it does.
+script never calls the counter its numbers would come from cannot be
+clean-checked, because the numbers would be a claim. That is the whole contract,
+two modes with one field each and one producer each, and it is the same for
+every tool. A tool that does not count is not-checked, which is the honest
+answer for it until it does.
 
 What this module does not do: it does not decide whether a finding is a real
 vulnerability (engine.proof and engine.acceptance own that), and it does not
@@ -57,6 +68,12 @@ BILLABLE = (FOUND, CLEAN_CHECKED)
 EVIDENCE_FIELD = "requests_sent"
 EVIDENCE_PRODUCERS = ("count_requests", "add_requests_sent")
 
+# The second mode, for a tool that reads a file and sends nothing. Both numbers
+# are required: a file count with no bytes is a list of names, and a byte count
+# with no file is a number from nowhere.
+READ_EVIDENCE_FIELDS = ("files_examined", "bytes_examined")
+READ_EVIDENCE_PRODUCERS = ("count_reads",)
+
 # Why a run got the verdict it got. A closed set: a reason a reader cannot look
 # up is a sentence nobody can act on.
 REASONS = (
@@ -73,6 +90,7 @@ REASONS = (
     "diagnostics",
     "nothing_to_scan",
     "no_count",
+    "reads_incomplete",
     "evidence_zero",
     "producer_missing",
     "undecided",
@@ -86,7 +104,7 @@ class VerdictMissing(ValueError):
 # --------------------------------------------------------------------------
 # Is the count real?
 # --------------------------------------------------------------------------
-_COUNTERS: Dict[Tuple[str, float], bool] = {}
+_COUNTERS: Dict[Tuple[str, float, Tuple[str, ...]], bool] = {}
 
 
 def _dotted(node: ast.AST) -> Optional[str]:
@@ -100,7 +118,8 @@ def _dotted(node: ast.AST) -> Optional[str]:
     return None
 
 
-def keeps_the_count_in_source(text: str) -> bool:
+def keeps_the_count_in_source(text: str,
+                             producers: Tuple[str, ...] = EVIDENCE_PRODUCERS) -> bool:
     """Whether this source calls the counter that makes `requests_sent` real.
 
     Read from the syntax tree, so a comment that mentions the count is not a
@@ -118,28 +137,31 @@ def keeps_the_count_in_source(text: str) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             name = _dotted(node.func) or ""
-            if name.split(".")[-1] in EVIDENCE_PRODUCERS:
+            if name.split(".")[-1] in producers:
                 return True
     return False
 
 
-def keeps_the_count(script_path: Optional[str]) -> bool:
-    """Whether this script calls the counter that makes `requests_sent` real.
+def keeps_the_count(script_path: Optional[str],
+                    producers: Tuple[str, ...] = EVIDENCE_PRODUCERS) -> bool:
+    """Whether this script calls the counter that makes its evidence real.
 
     Read from the syntax tree, so a comment that mentions the count is not a
-    count and a differently spaced call still resolves. Cached per file mtime.
+    count and a differently spaced call still resolves. Cached per file mtime and
+    per producer set: the traffic counter and the read counter are different
+    producers, and a tool that keeps one does not keep the other.
     """
     if not script_path or not os.path.isfile(script_path):
         return False
     try:
-        key = (script_path, os.path.getmtime(script_path))
+        key = (script_path, os.path.getmtime(script_path), tuple(producers))
         if key in _COUNTERS:
             return _COUNTERS[key]
         with open(script_path, "r", encoding="utf-8-sig", errors="replace") as handle:
             text = handle.read()
     except OSError:
         return False
-    found = keeps_the_count_in_source(text)
+    found = keeps_the_count_in_source(text, producers)
     _COUNTERS[key] = found
     return found
 
@@ -257,28 +279,68 @@ def decide(payload: Any, *, script_path: Optional[str] = None) -> Dict[str, Any]
             "a clean result." % (len(diagnostics),
                                  "" if len(diagnostics) == 1 else "s"))
 
-    counted = _number(payload, EVIDENCE_FIELD)
-    if counted is None:
+    # Which evidence a run can stand on is decided by what the tool keeps, not by
+    # which number happens to be in the payload. A file reader that also carries a
+    # zero traffic count - because a module it imports installs that counter - is
+    # still a reader, and its reading is the evidence.
+    sent = _number(payload, EVIDENCE_FIELD)
+    keeps_traffic = keeps_the_count(script_path)
+    keeps_reads = keeps_the_count(script_path, READ_EVIDENCE_PRODUCERS)
+
+    if keeps_traffic and sent is None:
         return _result(
             NOT_CHECKED, "no_count",
             "Not checked: the run counted nothing it examined, so its silence is not a "
             "clean result.")
-    if not keeps_the_count(script_path):
+    if keeps_traffic and sent >= 1:
+        return _result(
+            CLEAN_CHECKED, "checked_and_clean",
+            "Checked and clean: the run counted %d %s and found nothing."
+            % (sent, EVIDENCE_FIELD),
+            {"field": EVIDENCE_FIELD, "value": sent})
+    if keeps_traffic and not keeps_reads:
+        return _result(
+            NOT_CHECKED, "evidence_zero",
+            "Not checked: the run counted %d %s, so the empty finding list is not a clean "
+            "result." % (sent, EVIDENCE_FIELD),
+            {"field": EVIDENCE_FIELD, "value": sent})
+
+    files = _number(payload, READ_EVIDENCE_FIELDS[0])
+    read_bytes = _number(payload, READ_EVIDENCE_FIELDS[1])
+    if keeps_reads:
+        if files is None or read_bytes is None:
+            missing = (READ_EVIDENCE_FIELDS[0] if files is None
+                       else READ_EVIDENCE_FIELDS[1])
+            return _result(
+                NOT_CHECKED, "reads_incomplete",
+                "Not checked: the run reported one half of a reading and not %s, and half "
+                "a count is not evidence." % missing)
+        if files < 1 or read_bytes < 1:
+            return _result(
+                NOT_CHECKED, "evidence_zero",
+                "Not checked: the run counted %d file(s) and %d byte(s), so the empty "
+                "finding list is not a clean result." % (files, read_bytes),
+                {"field": READ_EVIDENCE_FIELDS[1], "value": read_bytes, "files": files})
+        return _result(
+            CLEAN_CHECKED, "checked_and_clean",
+            "Checked and clean: the run read %d file(s), %d bytes, and found nothing."
+            % (files, read_bytes),
+            {"field": READ_EVIDENCE_FIELDS[1], "value": read_bytes, "files": files})
+
+    if sent is not None:
         return _result(
             NOT_CHECKED, "producer_missing",
             "Not checked: the tool prints a count it does not keep, so its own output "
             "cannot show what it examined.")
-    if counted < 1:
+    if files is not None or read_bytes is not None:
         return _result(
-            NOT_CHECKED, "evidence_zero",
-            "Not checked: the run counted %d %s, so the empty finding list is not a clean "
-            "result." % (counted, EVIDENCE_FIELD),
-            {"field": EVIDENCE_FIELD, "value": counted})
+            NOT_CHECKED, "producer_missing",
+            "Not checked: the tool prints how much it read and keeps no read counter, so "
+            "its own output cannot show what it examined.")
     return _result(
-        CLEAN_CHECKED, "checked_and_clean",
-        "Checked and clean: the run counted %d %s and found nothing."
-        % (counted, EVIDENCE_FIELD),
-        {"field": EVIDENCE_FIELD, "value": counted})
+        NOT_CHECKED, "no_count",
+        "Not checked: the run counted nothing it examined, so its silence is not a "
+        "clean result.")
 
 
 def attach(payload: Dict[str, Any], *, tool: Optional[Dict[str, Any]] = None,

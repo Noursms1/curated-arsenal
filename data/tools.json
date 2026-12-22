@@ -599,7 +599,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
-      "code_sha256": "f4dbb5e2c661321c2e14b0050600c3a1828694dab84f3b2d28016ae38480efdd",
+      "code_sha256": "031f8d05afb33c3a9ec147a332832cddf7af52dab374acc404208bbd4f0a14ad",
       "confidence_score": 82,
       "created_at": "2026-12-21T20:00:00.000000",
       "deprecated": false,
@@ -767,7 +767,7 @@
     {
       "author": "NSMSO",
       "category": "Build",
-      "code_sha256": "bc1506e11bd6e1e619c00f71ec81ef94d9ed7203d8fa95bc625e2ce04fc40361",
+      "code_sha256": "10b1d5cd9806c14cc5911e4181f8cafcc8f910814f04bc80d63b11c3aeb4d678",
       "confidence_score": 95,
       "created_at": "2026-12-17T20:16:00.000000",
       "deprecated": false,

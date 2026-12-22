@@ -25,6 +25,7 @@ import io
 import json
 import os
 import sys
+import uuid
 from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
@@ -68,6 +69,32 @@ ACCESS = AccessControl(
 )
 NO_STORE = {"Cache-Control": "no-store"}
 
+# A run whose input is a file rather than a host carries that file in the request
+# body. The field the arguments name it with is a placeholder: the caller writes
+# `@package` where the tool's file argument goes, and the route replaces it with
+# the path of the copy it wrote into the run's own sandbox. The path is never
+# taken from the caller, because a caller that could name a path could name one
+# outside the sandbox.
+PACKAGE_FIELD = "@package"
+PACKAGE_MAX_ENV = "ARSENAL_PACKAGE_MAX_BYTES"
+PACKAGE_CHUNK_BYTES = 1024 * 1024
+
+
+def package_max_bytes() -> int:
+    """The largest package this deployment accepts, and the cap it refuses over.
+
+    The default is the artefact intake's own cap, which sits under the body
+    ceiling most serverless hosts apply, so a refusal is ours and carries a code.
+    A deployment that can take a bigger body - a container host rather than a
+    function - raises it here, and the body ceiling follows it at import time.
+    """
+    raw = os.environ.get(PACKAGE_MAX_ENV, "")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return artefacts.MAX_ARTEFACT_BYTES
+    return value if value > 0 else artefacts.MAX_ARTEFACT_BYTES
+
 
 def engagements() -> EngagementStore:
     """The scope store for this request, overridable in app.config for tests."""
@@ -93,7 +120,10 @@ app.config.setdefault("JSON_SORT_KEYS", False)
 # The platform's own body ceiling stays a little above the cap intake enforces,
 # so an upload just over the cap is refused by our check, with a record and a
 # code, instead of by the host with an empty 413.
-app.config.setdefault("MAX_CONTENT_LENGTH", artefacts.MAX_ARTEFACT_BYTES + 64 * 1024)
+app.config.setdefault(
+    "MAX_CONTENT_LENGTH",
+    max(artefacts.MAX_ARTEFACT_BYTES, package_max_bytes()) + 64 * 1024,
+)
 
 
 @functools.lru_cache(maxsize=1)
@@ -141,6 +171,154 @@ def _json_body() -> Dict[str, Any]:
     if not isinstance(body, dict):
         raise ApiDenied("invalid_request", "Request body must be a JSON object.", 400)
     return body
+
+
+# The form fields that carry a boolean rather than text. A form has no types, so
+# each of these is read the way the JSON body's own truthiness is read.
+_FORM_FLAGS = ("allow_attested", "allow_unverified")
+
+
+def _request_body() -> Dict[str, Any]:
+    """The body of a run request, JSON or multipart.
+
+    A run whose input is a file cannot be JSON, so the same route takes a form:
+    its fields are the JSON body's own keys, and `args` travels as a JSON array in
+    one of them. One route, because the gate in front of a run is the same gate
+    whether the input is a host or a package, and a second route is how the two
+    drift apart.
+    """
+    if not (request.files or request.form):
+        return _json_body()
+    body: Dict[str, Any] = {}
+    for key, value in request.form.items():
+        if key == "args":
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                raise ApiDenied(
+                    "invalid_request",
+                    "args must be a JSON array of strings, not %r." % (value[:60],),
+                    400,
+                    {"reason": "args_not_json"},
+                )
+            if not isinstance(parsed, list):
+                raise ApiDenied(
+                    "invalid_request", "args must be a JSON array of strings.", 400,
+                    {"reason": "args_not_json"},
+                )
+            body["args"] = [str(item) for item in parsed]
+        elif key in _FORM_FLAGS:
+            body[key] = str(value).strip().lower() in ("1", "true", "yes", "on")
+        else:
+            body[key] = value
+    return body
+
+
+def _discard(path: str) -> None:
+    """Remove a partial upload. A refusal leaves nothing behind."""
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def _receive_package() -> Dict[str, Any]:
+    """Take an uploaded package into the run's sandbox, and hash it on the way in.
+
+    The bytes are written as they arrive, a chunk at a time, so the package is
+    never held whole in the web process and an oversize upload is refused while it
+    is being read rather than after. The type comes from the first bytes, never
+    from the name. Nothing here opens the package: the tool that reads it is the
+    only thing that parses it, and it parses it in its own process.
+    """
+    upload = request.files.get("file")
+    if upload is None:
+        raise ApiDenied(
+            "file_required",
+            "Send the package as the multipart field 'file', with 'args' naming %r where "
+            "the tool's file argument goes." % PACKAGE_FIELD,
+            400,
+            {"reason": "file_required"},
+        )
+    limit = package_max_bytes()
+    directory = os.path.join(runner.work_dir(), "packages")
+    os.makedirs(directory, exist_ok=True)
+    partial = os.path.join(directory, ".incoming-%s" % uuid.uuid4().hex)
+    digest = hashlib.sha256()
+    size = 0
+    head = b""
+    try:
+        with open(partial, "wb") as handle:
+            while True:
+                chunk = upload.stream.read(PACKAGE_CHUNK_BYTES)
+                if not chunk:
+                    break
+                if not head:
+                    head = chunk[:artefacts.SNIFF_BYTES]
+                size += len(chunk)
+                if size > limit:
+                    raise ApiDenied(
+                        "package_too_large",
+                        "The package is larger than the %d bytes this deployment accepts. "
+                        "A larger package is read with the same tool and the same evidence "
+                        "on the command line: python data/scripts/apk_surface.py --apk "
+                        "<file> --json." % limit,
+                        413,
+                        {"reason": "package_too_large", "cap_bytes": limit},
+                    )
+                digest.update(chunk)
+                handle.write(chunk)
+    except ApiDenied:
+        _discard(partial)
+        raise
+    except OSError as exc:
+        _discard(partial)
+        raise ApiDenied(
+            "package_unreadable", "The upload could not be written: %s" % exc, 500,
+            {"reason": "package_unreadable"},
+        )
+    if not size:
+        _discard(partial)
+        raise ApiDenied("empty_package", "The upload carried no bytes.", 400,
+                        {"reason": "empty_package"})
+    detected = artefacts.detect_type(head)
+    if detected != "apk_or_zip":
+        _discard(partial)
+        raise ApiDenied(
+            "unsupported_type",
+            "The first bytes of this upload are not a zip container, so it is not an "
+            "Android package. The type is read from the bytes, not from the name.",
+            415,
+            {"reason": "unsupported_type", "detected_type": detected},
+        )
+    digest_hex = digest.hexdigest()
+    name = "%s.apk" % digest_hex[:32]
+    os.replace(partial, os.path.join(directory, name))
+    return {
+        "sha256": digest_hex,
+        "size": size,
+        "filename": upload.filename,
+        "stored_as": "packages/%s" % name,
+    }
+
+
+def _with_package(argv: List[str], package: Dict[str, Any]) -> List[str]:
+    """The arguments with the package placeholder replaced by the copy's path.
+
+    The path is relative to the sandbox and starts with `./`, so the runner's own
+    check keeps it inside the directory the tool runs in, and the target reader
+    does not mistake a file for a host.
+    """
+    if PACKAGE_FIELD not in argv:
+        raise ApiDenied(
+            "package_argument_required",
+            "A package was uploaded and no argument asks for it: pass %r where the "
+            "tool's file argument goes." % PACKAGE_FIELD,
+            400,
+            {"reason": "package_argument_required"},
+        )
+    return [("./" + package["stored_as"]) if token == PACKAGE_FIELD else token
+            for token in argv]
 
 
 def _token_value(token: str) -> str:
@@ -668,7 +846,7 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
     # that reports it had it dropped here, so every clean verdict was
     # unreachable through the pipeline while the tool itself was fine.
     if isinstance(parsed, dict):
-        for key in ("requests_sent", "diagnostics"):
+        for key in ("requests_sent", "files_examined", "bytes_examined", "diagnostics"):
             if key in parsed:
                 payload[key] = parsed[key]
     payload["findings"] = findings_model.from_tool_output(
@@ -1287,7 +1465,8 @@ def api_run_tool(tool_id: str):
     call.tool_id = tool.get("id")
     call.tool_version = registry().version_of(tool)
 
-    body = _json_body()
+    body = _request_body()
+    package: Optional[Dict[str, Any]] = None
     try:
         argv = runner.validate_argv(body.get("args", []))
     except runner.ArgError as exc:
@@ -1368,6 +1547,15 @@ def api_run_tool(tool_id: str):
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
         _note_tools(call, [{"id": tool.get("id"), "used": bool(_took.get("used"))}])
+    # The package is taken after the gates, so a run this program's rules refuse
+    # does not spend an upload on a refusal, and before the run, so the file the
+    # tool is given is the file whose hash the record will carry.
+    if request.files:
+        package = _receive_package()
+        try:
+            argv = runner.validate_argv(_with_package(argv, package))
+        except runner.ArgError as exc:
+            raise ApiDenied("invalid_request", str(exc), 400)
     # The hosts this run may reach. A run with no targets still passes the list,
     # empty: the guard then refuses every connection rather than reading an
     # absent list as no limit.
@@ -1378,6 +1566,14 @@ def api_run_tool(tool_id: str):
         tool, result, target=targets[0] if targets else None,
         asset=_scope_asset(call), scan_id=call.scan_id,
     )
+    if package:
+        # The hash travels with the result, because a static report about a file is
+        # only about that file: the same package name from two builds is two
+        # different inputs, and a finding a reader cannot tie to bytes is a claim.
+        payload["package"] = dict(package)
+        payload["evidence_source"] = (
+            "the file itself: %d bytes read from %s, and no request sent"
+            % (package["size"], package["sha256"]))
     _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200,
             payload["verdict"], handle, program_headers=required_headers)
     if class_decision:
@@ -1430,8 +1626,17 @@ def api_run_tool(tool_id: str):
                      else {"exit_code": payload.get("exit_code"),
                            "reason": None if payload.get("exit_code") is not None
                            else "no_exit_code"}),
-        skip_if_empty=True,
-        context=([dict(class_decision, kind="class_filter")] if class_decision else None),
+        skip_if_empty=not package,
+        context=(
+            ([dict(class_decision, kind="class_filter")] if class_decision else [])
+            + ([{"kind": "package", "sha256": package["sha256"],
+                 "size": package["size"], "filename": package["filename"]}]
+               if package else [])
+        ) or None,
+        # A run whose input is a file names the file's hash in the record, so a
+        # later reader can say which build the report is about.
+        artefact=(dict(package, authenticity="hunter_upload", source="site upload")
+                  if package else None),
     )
     if aliased_from:
         payload["aliased_from"] = aliased_from

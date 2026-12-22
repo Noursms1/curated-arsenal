@@ -9,6 +9,67 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### An APK goes in and a checked report comes out, on evidence a file reader can actually produce
+`PENDING` - `data/scripts/_contract.py`, `engine/verdict.py`, `app.py`,
+`engine/class_library.py`, `engine/controls.py`, `config/tool_output_classes.json`,
+`config/program_rules.json`, `data/scripts/apk_surface.py`,
+`data/scripts/android_manifest_audit.py`, `engine/contract.py`, `data/tools.json`,
+`tests/test_apk_run_path.py`, `tests/fixtures/apk_surface/planted.apk`,
+`tests/fixtures/verdict_control/reads_*.py`.
+
+The verdict layer measured one thing: `requests_sent`. A tool that reads a file
+sends nothing, so its clean run counted zero requests and could only ever be
+`not-checked` - never billable, and refused by a gate that reads the verdict. The
+APK reader was in the catalogue and could not be paid for a single run.
+
+There is now a second evidence mode, and it is one field and one branch rather
+than a framework. `_contract.count_reads()` counts at the three standard ways a
+process opens a file for reading - `open()`, `io.open`, and `pathlib.Path.open`,
+which holds its own reference to the opener - and `report()` carries
+`files_examined` and `bytes_examined`. Both numbers are required, because a file
+count with no bytes is a list of names. The same producer rule applies in the
+same place: a tool whose source never calls `count_reads()` cannot be
+clean-checked on numbers it printed, and the verdict says `producer_missing`. The
+mode is chosen by what the tool keeps, not by which number happens to be in the
+payload, so a file reader that also carries a stray zero traffic count is still
+read on its reading. Declared limit: a tool that reads through `os.open`/`os.read`
+directly is not counted, and reads as `not-checked` rather than as clean.
+
+A package can now be given to such a tool through the run route itself: a
+multipart request carries the file, the arguments name it with `@package`, and
+the route writes it into the run's own sandbox a chunk at a time, refuses it by
+its bytes and by a stated cap, and replaces the placeholder with a path inside
+that sandbox. The package's sha256, size and filename travel on the result and
+into the kept run record, because a static report is only about the bytes it
+read. The body ceiling is the deployment's own: `ARSENAL_PACKAGE_MAX_BYTES`
+raises it, and a package above the cap is refused with the cap and the command
+line that reads it instead.
+
+The gate now applies to the package path rather than around it: `apk_surface` and
+`android_manifest_audit` are local-file readers in `config/program_rules.json`,
+so a run names the program it is for and the program's own rule is asked about
+that class. `apk_surface` declares its four output classes in
+`config/tool_output_classes.json` - a hard-coded credential, an exported
+component, a debug or cleartext build, and a permission that reaches the person -
+and `engine/class_library.py` carries all four with their taxonomy, so a program
+that rejects one has that part suppressed and the rest reported, and a program
+that rejects all four refuses the run. A tool with no declaration is still a
+question rather than a pass.
+
+The control is the container `tests/re_fixtures.py` writes, committed as
+`tests/fixtures/apk_surface/planted.apk` with a test that rebuilds it and fails
+if the committed bytes drift: the check must name the planted credentials in the
+DEX that carries them, and the same builder's container with nothing planted must
+produce no finding.
+
+Run on a real package: `org.fdroid.fdroid`, 12,774,751 bytes,
+sha256 `dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959`, read in
+1.1 s - 973 archive entries, 3 DEX with matching checksums and signatures, 24,530
+classes, 137,912 strings, 4 native libraries, no credential-shaped literal, and 7
+manifest findings (backup allowed, cleartext allowed, exported components, four
+permissions that reach the person). Evidence: 1 file, 12,858,211 bytes, 0
+requests. Every one of those findings is a lead until a person confirms it, and
+none of them is a paid class by itself.
 ### Three refusals, kept as records, and a coverage number the page has to answer for
 `e57907b` - `data/refusals/`, `engine/refusals.py`, `engine/tally.py`,
 `engine/verdict.py`, `templates/refusals.html`, `templates/index.html`, `app.py`,

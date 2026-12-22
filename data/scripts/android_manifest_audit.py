@@ -28,6 +28,9 @@ import _contract  # noqa: E402
 
 # Count the traffic this tool sends: the envelope carries requests_sent.
 _contract.count_requests()
+# It reads a manifest and sends nothing: the reading is its evidence, and the
+# traffic counter is zero however much of the file it examined.
+_contract.count_reads()
 from pathlib import Path
 
 ENTRY_LIMIT = 50_000

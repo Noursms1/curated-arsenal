@@ -120,9 +120,11 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     still a decision waiting to be made, which is what this asserts.
     """
     declarations = class_filter.load_declarations()
-    # The three tools the hunt's path uses have been answered for. Every other
-    # tool in the catalogue is still a decision waiting to be made.
+    # The three tools the hunt's path uses, and the APK reader the package path
+    # uses, have been answered for. Every other tool in the catalogue is still a
+    # decision waiting to be made.
     assert sorted(declarations["tools"]) == [
+        "apk_surface",
         "http_security_header_scanner",
         "manual_get_under_guard",
         "manual_get_waypoint_edge_check",
@@ -137,3 +139,8 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     assert set(row["output_classes"]) <= set(known)
     for tool_id in ("crtsh", "nuclei_scan", "tls_analysis", "subdomain_takeover"):
         assert tool_id not in declarations["tools"]
+    # The package reader's row names every class it can produce, and a class it
+    # cannot produce would be a pass it never earned.
+    package_row = declarations["tools"]["apk_surface"]
+    assert package_row["action"] == "local_file_read"
+    assert set(package_row["output_classes"]) <= set(known)

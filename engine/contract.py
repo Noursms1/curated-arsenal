@@ -85,6 +85,14 @@ ERROR_CODES = (
     "signing_not_verified",
     "verifier_unavailable",
     "verifier_timed_out",
+    # A package given to a file-reading tool. Each one is a different refusal: an
+    # upload that is too large for this deployment is not a bad request to retry,
+    # and an argument list that never asks for the file is a caller error, not a
+    # refusal of the file.
+    "package_too_large",
+    "package_argument_required",
+    "package_unreadable",
+    "empty_package",
 )
 
 # Fields that carry a severity enum. Anything in here is rewritten to one of

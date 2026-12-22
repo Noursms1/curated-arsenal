@@ -213,9 +213,17 @@ def test_compiled_manifest_reports_the_same_as_the_plain_one():
     plain = sandbox() / "manifest.xml"
     plain.write_text(MANIFEST, encoding="utf-8")
     baseline = report(run("android_manifest_audit.py", plain))
+    # A run now says how many files and bytes it read, and these two inputs are
+    # not the same size: those two numbers describe the run, not the manifest, so
+    # they are taken out of both sides and what is compared is the report.
+    for key in ("files_examined", "bytes_examined"):
+        baseline.pop(key, None)
     for utf8 in (True, False):
         path = apk(manifest=compiled_xml(MANIFEST, utf8))
-        assert report(run("android_manifest_audit.py", path)) == baseline, "utf8=%s" % utf8
+        reported = report(run("android_manifest_audit.py", path))
+        for key in ("files_examined", "bytes_examined"):
+            reported.pop(key, None)
+        assert reported == baseline, "utf8=%s" % utf8
 
 
 def test_a_broken_manifest_fails_with_exit_2_and_nothing_on_stdout():

@@ -304,6 +304,12 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    # The evidence this run stands on. A tool that reads a file sends nothing, so
+    # its traffic count is zero however much it examined; the counter is installed
+    # here, before the first read, and the numbers the payload carries are what the
+    # process took out of its files rather than what this tool says it read.
+    _contract.count_reads()
+
     path = args.apk
     if re.match(r"^[a-z]+://", path, re.I):
         return _refuse("not_a_local_file", "%r is a remote target; this tool reads a file on disk" % path)

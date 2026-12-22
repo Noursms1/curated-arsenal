@@ -116,6 +116,11 @@ def report(*, tool, target=None, status="completed", summary=None, findings=None
         # Only when the tool counted: a number nobody measured is worse than no
         # number at all.
         payload["requests_sent"] = _REQUEST_COUNT["sent"]
+    if _READ_COUNT["installed"]:
+        # The same rule for the other kind of evidence: a tool that reads a file
+        # sends nothing, so its traffic count is zero however much it examined.
+        payload["files_examined"] = len(_READ_COUNT["files"])
+        payload["bytes_examined"] = _READ_COUNT["bytes"]
     for key, value in (extra or {}).items():
         payload.setdefault(key, value)
     return payload
@@ -187,6 +192,135 @@ def add_requests_sent(payload):
     """Put the count on a payload a tool builds itself instead of with report()."""
     if isinstance(payload, dict) and _REQUEST_COUNT["installed"]:
         payload["requests_sent"] = _REQUEST_COUNT["sent"]
+    return payload
+
+
+# --------------------------------------------------------------------------
+# How much of a file a tool examined
+# --------------------------------------------------------------------------
+# A tool that reads a file puts nothing on the wire, so `requests_sent` is zero
+# for it and a clean answer from it would read as a run that examined nothing.
+# The evidence has to be the reading itself, counted where the reading happens
+# rather than typed into the payload afterwards: `count_reads()` installs the
+# counter at `open()`, which is where every file read in the process starts, and
+# the two numbers are what the process actually took out of its files.
+#
+# Two numbers, because one is not evidence. A file count with no bytes is a list
+# of names, and a byte count with no file is a number from nowhere.
+_READ_COUNT = {"files": set(), "bytes": 0, "installed": False}
+
+
+class _CountingReader:
+    """A file object that counts what a caller takes out of it.
+
+    Every read path a file object offers is counted, including the iteration and
+    `readinto` paths a zip reader uses, so a container is counted by the bytes it
+    hands over and not by the bytes its header declares.
+    """
+
+    def __init__(self, handle, path):
+        self._handle = handle
+        self._path = path
+        _READ_COUNT["files"].add(path)
+
+    def _count(self, data):
+        if isinstance(data, str):
+            _READ_COUNT["bytes"] += len(data.encode("utf-8", "replace"))
+        elif data:
+            _READ_COUNT["bytes"] += len(data)
+        return data
+
+    def read(self, *args, **kwargs):
+        return self._count(self._handle.read(*args, **kwargs))
+
+    def readline(self, *args, **kwargs):
+        return self._count(self._handle.readline(*args, **kwargs))
+
+    def readlines(self, *args, **kwargs):
+        return [self._count(line) for line in self._handle.readlines(*args, **kwargs)]
+
+    def readinto(self, buffer):
+        read = self._handle.readinto(buffer)
+        if read:
+            _READ_COUNT["bytes"] += read
+        return read
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return self._count(next(self._handle))
+
+    def __enter__(self):
+        self._handle.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self._handle.__exit__(*exc)
+
+    def __getattr__(self, name):
+        return getattr(self._handle, name)
+
+
+def count_reads():
+    """Count the files and bytes this process reads. Safe to call more than once.
+
+    Installed at every standard way of opening a file for reading: `open()` in the
+    builtins, `io.open`, and `pathlib.Path.open` (which `read_text` and
+    `read_bytes` both go through, and which holds its own reference to the opener
+    so patching `io` alone leaves it uncounted). Only reads are counted: a tool
+    that writes a report is not examining its input by writing.
+
+    The limit, declared: a tool that reads through `os.open` and `os.read`
+    directly is not counted, because there is no single place those pass through
+    that also knows how many bytes came back. A tool like that reads as zero and
+    its run is not-checked, which is the safe direction - an uncounted read is
+    never a false clean.
+    """
+    if _READ_COUNT["installed"]:
+        return
+    import builtins
+    import io
+    import os as _os
+    import pathlib
+
+    def _wrap(handle, file, mode):
+        if any(flag in mode for flag in ("w", "a", "x", "+")):
+            return handle
+        try:
+            path = _os.path.realpath(_os.fspath(file))
+        except TypeError:
+            # A descriptor rather than a path: there is no file to name, and a
+            # count with no name is not a reading this can stand on.
+            return handle
+        return _CountingReader(handle, path)
+
+    original_open = builtins.open
+
+    def counting_open(file, mode="r", *args, **kwargs):
+        return _wrap(original_open(file, mode, *args, **kwargs), file, mode)
+
+    original_path_open = pathlib.Path.open
+
+    def counting_path_open(self, mode="r", *args, **kwargs):
+        return _wrap(original_path_open(self, mode, *args, **kwargs), self, mode)
+
+    builtins.open = counting_open
+    io.open = counting_open
+    pathlib.Path.open = counting_path_open
+    _READ_COUNT["installed"] = True
+
+
+def reads_examined():
+    """How many files this process read, and how many bytes it took from them."""
+    return {"files": len(_READ_COUNT["files"]), "bytes": _READ_COUNT["bytes"]}
+
+
+def add_reads(payload):
+    """Put the read counts on a payload a tool builds itself instead of with report()."""
+    if isinstance(payload, dict) and _READ_COUNT["installed"]:
+        payload["files_examined"] = len(_READ_COUNT["files"])
+        payload["bytes_examined"] = _READ_COUNT["bytes"]
     return payload
 
 
