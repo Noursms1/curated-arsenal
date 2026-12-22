@@ -36,6 +36,41 @@ paths are still tree-relative while `--plan-dir` may point outside the tree, so 
 plan, record and attempt files register as `write_outside_permitted` even though the tree is
 untouched. That last one is unchanged here and needs its own decision.
 
+### A second container: the readers an Android package needs, and the questions it refuses
+`SECURITY_LAB_DEEP_SHA` - `docker/security-lab-deep/`, `engine/security_lab_deep.py`,
+`data/scripts/security_lab_deep.py`, `config/program_rules.json`,
+`config/tool_output_classes.json`, `data/tools.json`, `data/tool_tests.json`,
+`data/tool_verification.json`, `engine/controls.py`, `data/reviews/security_lab_deep.md`,
+`tests/test_security_lab_deep.py`, `tests/test_security_lab_deep_container.py`,
+`.github/workflows/ci.yml`.
+
+The first image reads bytes: four binaries, no shell, no interpreter. That is why
+it can prove what it proves - and why a 66 MB vendor package produced unnamed
+exported components and one ambiguous key from it. This adds a second image for
+the readers a package actually needs: androguard for the manifest as Android reads
+it and the DEX tables, apktool for the decoded resources and config, jadx for what
+the code does with what it receives. It is a second image and not a bigger first
+one because a Python package and two JVM programs bring interpreters that execute
+arbitrary input, and a proven property weakened to admit a new tool is worse than
+a second boundary.
+
+Its allow-list is derived from the questions a package has to answer - components,
+config, behaviour, signing - and the questions it cannot answer are refused by
+name: apksigner for a verified signature, aapt2 for resolved resources, yara for
+secrets outside a DEX, a dataflow engine for whether an exported component is
+exploitable, the first image's ELF readers for native libraries. The caps are
+sized from measurement (androguard: 18 s and 890 MB peak on a 66 MB package; jadx:
+minutes and gigabytes), not from the first image's numbers, which would have
+refused every deep read as a timeout.
+
+Containment is proven by tripping it in the CI job `security_lab deep image`, with
+an uncontained control beside each attempt, and the probes run *through the
+interpreter* because that is what is new: code execution inside the container is
+the realistic worst case here, and a binary written to the output area is refused
+by a `noexec` tmpfs. The tool is then run through the product - registry, gate,
+class filter, package hash, run record - because an image that works and is not
+connected is the same as no image.
+
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `tests/test_proof_pack_caller_identity.py`, `cases/proof-pack-sample/out/proof-pack.json`.

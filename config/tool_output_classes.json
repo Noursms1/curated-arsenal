@@ -244,6 +244,16 @@
       "action": "read",
       "emits_no_findings": true,
       "why": "reads a program's saved scope pages and policy text and writes one JSON artefact: the output is the program's own words, which is the opposite of a finding"
+    },
+    "security_lab_deep": {
+      "action": "local_file_read",
+      "output_classes": [
+        "hardcoded_secret",
+        "android_exposed_component",
+        "android_insecure_build",
+        "android_dangerous_permission"
+      ],
+      "why": "it reads one file on disk inside a closed container and sends nothing. What it produces is what the package carries: a credential-shaped literal in a DEX string pool, a component the manifest exports without a permission, a build flag that lets a debugger or a backup in, a permission that reaches the person using the app. The behaviour summary a decompile returns is a lead in `results`, not a finding, because a construct in a class is not a verdict until someone follows the value into it."
     }
   },
   "version": 1

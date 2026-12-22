@@ -2270,6 +2270,23 @@
    "stdin": "",
    "stdout_tail": "Report written to yara_report.json\n",
    "tool_id": "yara_rule_tester_validate_rules_against"
+  },
+  {
+   "argv": [
+    "--reader",
+    "dex_surface",
+    "--apk",
+    "/tmp/arsenal-work/package.apk"
+   ],
+   "duration_ms": 0,
+   "evidence": "the container job: the image is built, each containment property is tripped with an uncontained control beside it, and the tool is then run through the product route - registry, gate, class filter, package hash, run record",
+   "exit_code": null,
+   "status": "untested",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "security_lab_deep",
+   "reason": "no container runtime on the verifier's host; the CI job 'security_lab deep image' is where it runs"
   }
  ]
 }

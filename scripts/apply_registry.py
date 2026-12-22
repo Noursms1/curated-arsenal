@@ -60,6 +60,10 @@ GROUP_MAP = {
         # comes before it: is this file the vendor's build of the app at all.
         "apk_surface", "dex_code", "apk_provenance", "apk_deeplink_map",
         "apk_version_diff",
+        # The package read by the tools a package needs, in the deep container:
+        # androguard for the manifest and the DEX tables, apktool for the decoded
+        # resources, jadx for what the code does with what it receives.
+        "security_lab_deep",
     ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution
