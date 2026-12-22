@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# One probe per screen value the DEX names, plus one on GrabAuthActivity as a
-# non-partner caller.
+# One probe per screen value the DEX names, in two series, plus one on GrabAuthActivity
+# as a non-partner caller.
 #
-# The boundary: every value sent here is the app's own vocabulary. The screen
-# values and the query key come from the DEX analysis in
-# docs/GRAB-EXPORTED-COMPONENT-EVIDENCE.md, the scheme and host from the manifest's
-# own intent filters (resolved from a resource reference), and the extra key from
-# the class that reads it. The one thing this script supplies is the marker, because
-# the marker is what is being traced.
+# The boundary: every value sent here is the app's own vocabulary. The screen values
+# and the query keys come from the DEX analysis in docs/GRAB-EXPORTED-COMPONENT-EVIDENCE.md,
+# the scheme and host from the manifest's own intent filters (resolved from a resource
+# reference), and the extra key from the class that reads it. The one thing this
+# script supplies is the marker, because the marker is what is being traced.
 #
-# One probe per screen value, one intent each, network cut, stop on the first crash.
+# Series A: grab://open?screenType=<value>
+# Series B: grab://open?screenType=<value>&IS_INTERNAL_DEEPDROP=true
+#
+# The flag is the router's own internal-deep-drop marker, read from the URI by its own
+# code. The two series are kept apart on purpose: the question is whether the same
+# screen behaves differently when a caller sets it, and a single mixed table could not
+# answer that. One probe per screen value per series, one intent each, network cut,
+# and each series stops on its own first crash.
 set -uo pipefail
 
 : "${GRAB_PACKAGE:?GRAB_PACKAGE is not set}"
@@ -22,19 +28,22 @@ EXTRA_KEY="actions.fulfillment.extra.ACTION_TOKEN"
 screens="ALLSUBSCRIPTIONS BOOKING EXPRESS GRABFOOD GRABPAYWIDGET HELPCENTER MESSAGECENTER ACTIVATE_PHYSICAL_CARD"
 
 rc_all=0
-for screen in $screens; do
-  echo "::group::deeplink probe screenType=$screen"
-  python3 engine/mobile_intent_survey.py \
-    --target "$GRAB_PACKAGE" \
-    --out "$OUT/probe-$screen" \
-    --mode offline \
-    --probe "$DEEP" \
-    --probe-action android.intent.action.VIEW \
-    --probe-data "grab://open?screenType=$screen" \
-    --marker-in-extras "$EXTRA_KEY"
-  rc=$?
-  [ "$rc" -ne 0 ] && rc_all=$rc
-  crashed=$(python3 - "$OUT/probe-$screen/probe.json" <<'PY'
+for series in "plain|" "internal|&IS_INTERNAL_DEEPDROP=true"; do
+  name=${series%%|*}
+  flag=${series#*|}
+  for screen in $screens; do
+    echo "::group::deeplink probe $name screenType=$screen"
+    python3 engine/mobile_intent_survey.py \
+      --target "$GRAB_PACKAGE" \
+      --out "$OUT/probe-$name-$screen" \
+      --mode offline \
+      --probe "$DEEP" \
+      --probe-action android.intent.action.VIEW \
+      --probe-data "grab://open?screenType=$screen$flag" \
+      --marker-in-extras "$EXTRA_KEY"
+    rc=$?
+    [ "$rc" -ne 0 ] && rc_all=$rc
+    crashed=$(python3 - "$OUT/probe-$name-$screen/probe.json" <<'PY'
 import json, sys
 try:
     record = json.load(open(sys.argv[1]))
@@ -44,11 +53,12 @@ except Exception:
 print("yes" if record.get("outcome") == "crash" else "no")
 PY
 )
-  echo "::endgroup::"
-  if [ "$crashed" = "yes" ]; then
-    echo "::warning title=deeplink probe::the target crashed on screenType=$screen; stopping the series"
-    break
-  fi
+    echo "::endgroup::"
+    if [ "$crashed" = "yes" ]; then
+      echo "::warning title=deeplink probe::the target crashed on $name screenType=$screen; stopping that series"
+      break
+    fi
+  done
 done
 
 echo "::group::GrabAuthActivity, as a caller that is not a partner"
@@ -57,6 +67,75 @@ python3 engine/mobile_intent_survey.py \
   --out "$OUT/probe-grabauth-nopartner" \
   --mode offline \
   --probe "$AUTH" || rc_all=$?
+echo "::endgroup::"
+
+echo "::group::the two series compared"
+python3 - "$OUT" <<'PY'
+import json, os, sys
+
+out = sys.argv[1]
+screens = ["ALLSUBSCRIPTIONS", "BOOKING", "EXPRESS", "GRABFOOD", "GRABPAYWIDGET",
+           "HELPCENTER", "MESSAGECENTER", "ACTIVATE_PHYSICAL_CARD"]
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except Exception:
+        return None
+
+
+def summarise(record):
+    if not record:
+        return None
+    return {
+        "outcome": record.get("outcome"),
+        "foreground": record.get("foreground_after"),
+        "detail": record.get("detail"),
+        "marker_hits": [hit.get("where") for hit in (record.get("marker_hits") or [])],
+        "left_app": bool(record.get("foreground_after")
+                         and "com.grabtaxi.passenger" not in record["foreground_after"]),
+    }
+
+
+rows = []
+for screen in screens:
+    plain = summarise(load(os.path.join(out, "probe-plain-%s" % screen, "probe.json")))
+    internal = summarise(load(os.path.join(out, "probe-internal-%s" % screen, "probe.json")))
+    if plain is None and internal is None:
+        continue
+    changed = (plain or {}).get("foreground") != (internal or {}).get("foreground") \
+        or (plain or {}).get("outcome") != (internal or {}).get("outcome")
+    rows.append({"screen": screen, "plain": plain, "internal": internal, "differs": changed})
+
+report = {"rows": rows, "differing": [r["screen"] for r in rows if r["differs"]]}
+with open(os.path.join(out, "deeplink-compare.json"), "w", encoding="utf-8") as handle:
+    json.dump(report, handle, indent=1)
+    handle.write("\n")
+
+lines = ["", "### Deep-link probes: the flag against the same screen without it", "",
+         "| screenType | without the flag | with IS_INTERNAL_DEEPDROP=true | differs |",
+         "| --- | --- | --- | --- |"]
+for row in rows:
+    def cell(side):
+        if side is None:
+            return "(no probe)"
+        fg = side.get("foreground") or "?"
+        fg = fg.split()[-1][:60]
+        return "%s, at `%s`" % (side.get("outcome"), fg)
+    lines.append("| %s | %s | %s | %s |" % (
+        row["screen"], cell(row["plain"]), cell(row["internal"]),
+        "**yes**" if row["differs"] else "no"))
+lines.append("")
+lines.append("Differing screens: %s" % (", ".join(report["differing"]) or "none"))
+markdown = "\n".join(lines)
+print(markdown)
+summary = os.environ.get("GITHUB_STEP_SUMMARY")
+if summary:
+    with open(summary, "a", encoding="utf-8") as handle:
+        handle.write(markdown + "\n")
+PY
 echo "::endgroup::"
 
 exit "$rc_all"
