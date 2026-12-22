@@ -2118,6 +2118,22 @@ def sample_pack():
     return render_template("sample.html", pack=page), (200 if page["available"] else 503)
 
 
+@app.route("/workbench")
+def operator_workbench():
+    """The operator's own surface: every tool, the two scanners, and the programs.
+
+    The door at `/` sells the pack and carries no console, so the tools need a
+    route of their own. This one is not linked from the door: it is reached from
+    /settings, and every call it makes still needs the key in the browser tab.
+    Nothing here runs without that key, and nothing here is a product surface.
+    """
+    return render_template(
+        "workbench.html",
+        tools=registry().public_tools(),
+        tool_count=len(registry().public_tools()),
+    )
+
+
 @app.route("/settings")
 def operator_settings():
     """Where the operator's own keys go.
