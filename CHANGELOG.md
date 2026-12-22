@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### Bugcrowd gets its own client, its own gate and a severity that is a classification
-`BUGCROWD_COMMIT` - `config/bugcrowd.json`, `config/bugcrowd_vrt_map.json`, `data/vrt/`, `engine/bugcrowd_api.py`, `engine/bugcrowd_profile.py`, `engine/bugcrowd_conduct.py`, `engine/bugcrowd_runtime.py`, `engine/bugcrowd_vrt.py`, `engine/bugcrowd_report.py`, `engine/pipeline.py`, `app.py`, `data/scripts/bugcrowd_scope_manifest.py`, `data/scripts/bugcrowd_submission.py`, `docs/BUGCROWD-NATIVE.md`.
+`791c610` - `config/bugcrowd.json`, `config/bugcrowd_vrt_map.json`, `data/vrt/`, `engine/bugcrowd_api.py`, `engine/bugcrowd_profile.py`, `engine/bugcrowd_conduct.py`, `engine/bugcrowd_runtime.py`, `engine/bugcrowd_vrt.py`, `engine/bugcrowd_report.py`, `engine/pipeline.py`, `app.py`, `data/scripts/bugcrowd_scope_manifest.py`, `data/scripts/bugcrowd_submission.py`, `docs/BUGCROWD-NATIVE.md`.
 
 Bugcrowd publishes a researcher API, rates a finding by a taxonomy rather than a score, and states its automation rule as something that happens during a run. Treating it as another HackerOne would have produced the same three defects the Intigriti work fixed, in a new place.
 
