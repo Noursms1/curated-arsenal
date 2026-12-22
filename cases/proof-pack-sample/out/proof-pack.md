@@ -15,7 +15,7 @@ Three verdicts, about the evidence and never about the app.
 | --- | --- |
 | `supported` | every critical link is Arsenal's own reading, run or quote |
 | `unsupported` | the evidence contradicts the claim |
-| `cannot_determine` | a critical link is the customer's unverified evidence, or is missing, and the pack names which |
+| `cannot_determine` | a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which |
 
 Every item carries one tag, and a claim is only as strong as the weakest tag in its critical chain.
 
@@ -299,15 +299,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.002 | yes |
+| intake (hash the supplied files) | 0.003 | yes |
 | local run (one intent from the harness on an emulator) | 14.897 | yes |
-| pipeline run (three readers over the build) | 0.315 | yes |
-| pack assembly and verdicts | 0.329 | yes |
+| pipeline run (three readers over the build) | 0.336 | yes |
+| pack assembly and verdicts | 0.352 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 15.544 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 15.588 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 

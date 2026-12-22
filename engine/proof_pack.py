@@ -83,8 +83,8 @@ VERDICTS = (SUPPORTED, UNSUPPORTED, CANNOT_DETERMINE)
 MEANING = {
     SUPPORTED: "every critical link is Arsenal's own reading, run or quote",
     UNSUPPORTED: "the evidence contradicts the claim",
-    CANNOT_DETERMINE: ("a critical link is the customer's unverified evidence, or is "
-                       "missing, and the pack names which"),
+    CANNOT_DETERMINE: ("a critical link is the customer's unverified evidence, is missing, "
+                       "or was checked and is inconclusive, and the pack names which"),
 }
 
 NOT_SAID = (
@@ -286,6 +286,29 @@ def weakest(tags: Iterable[str]) -> str:
     return MISSING
 
 
+def verdict_for_tag(tag: str) -> str:
+    """The verdict a claim's weakest link gives it. One mapping, in one place.
+
+    `contradicted` is the only route to `unsupported`: it is the one tag that says
+    the evidence says the opposite, so nothing weaker may be reported as if it
+    did. `missing` and `client_supplied_unverified` are `cannot_determine`, and so
+    is evidence that was checked and could not settle the question - a run the
+    verdict layer recorded as `not-checked` reaches this layer as `missing`, with
+    the run's own reason, and that is the inconclusive case rather than a
+    contradiction. Every strong tag gives `supported`.
+
+    This function exists so the mapping cannot drift into the two places that
+    compute a verdict (`judge` and `expected_verdict`): a future edit that wants a
+    weak claim promoted has to change this one table, and the tests walk the
+    sample through it.
+    """
+    if tag == CONTRADICTED:
+        return UNSUPPORTED
+    if tag in STRONG:
+        return SUPPORTED
+    return CANNOT_DETERMINE
+
+
 def _run_problem(item: Dict[str, Any]) -> Optional[str]:
     """Why the run behind this item cannot carry a claim, or None.
 
@@ -366,26 +389,23 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
                            if isinstance(item.get("run"), dict) else None,
         })
     tag = weakest(item["tag"] for item in chain)
-
-    if CONTRADICTED in [item["tag"] for item in chain]:
-        word = UNSUPPORTED
+    word = verdict_for_tag(tag)
+    if word == UNSUPPORTED:
         first = next(item for item in chain if item["tag"] == CONTRADICTED)
         reason = "the evidence contradicts the claim: %s (%s)" % (first["shows"], first["id"])
-    elif tag in (MISSING, CLIENT):
-        word = CANNOT_DETERMINE
-        first = next(item for item in chain if item["tag"] == tag)
+    elif word == CANNOT_DETERMINE:
+        same = [item for item in chain if item["tag"] == tag]
+        first = same[0] if same else next(item for item in chain
+                                          if item["tag"] not in STRONG)
         if first.get("problem"):
             reason = ("the claim cannot be determined: %s is missing because %s"
                       % (first["id"], first["problem"]))
         else:
             reason = ("the claim cannot be determined: %s is %s (%s)"
-                      % (first["id"], _TAG_SHORT.get(tag, tag), first["shows"]))
-    elif tag in STRONG:
-        word = SUPPORTED
+                      % (first["id"], _TAG_SHORT.get(first["tag"], first["tag"]),
+                         first["shows"]))
+    else:
         reason = "every critical link is Arsenal's own reading, run or quote"
-    else:  # pragma: no cover - weakest() cannot return DERIVED
-        word = CANNOT_DETERMINE
-        reason = "the chain does not resolve to a tag this build knows"
 
     # The second tree: a tool verdict is not a pack verdict. A chain that reaches
     # supported while a run verdict rides on a link tagged anything but Arsenal's
@@ -415,19 +435,14 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
 def expected_verdict(finding: Dict[str, Any]) -> str:
     """The verdict the tags in a finding's own chain support. Never trusts the word."""
     tags = [item.get("tag") for item in finding.get("chain") or []]
-    if CONTRADICTED in tags:
-        return UNSUPPORTED
-    weakest_tag = weakest(tags)
-    if weakest_tag in (MISSING, CLIENT):
-        return CANNOT_DETERMINE
-    if weakest_tag in STRONG:
+    word = verdict_for_tag(weakest(tags))
+    if word == SUPPORTED:
         # The same rule `judge()` applies, read from the chain the finding carries:
         # a run verdict on a link that is not Arsenal's own reading or run is not
         # a walked chain, so it cannot be supported here either.
         if _unwalked_run(finding):
             return CANNOT_DETERMINE
-        return SUPPORTED
-    return CANNOT_DETERMINE
+    return word
 
 
 # --------------------------------------------------------------------------

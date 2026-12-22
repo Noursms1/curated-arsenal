@@ -20,8 +20,9 @@ the time the work took.
     supported          every critical link in the claim's chain is Arsenal's own
                        reading, its own run, or a quote from the policy
     unsupported        the evidence contradicts the claim
-    cannot_determine   a critical link is the customer's unverified evidence, or is
-                       missing, and the pack names which
+    cannot_determine   a critical link is the customer's unverified evidence, is
+                       missing, or was checked and is inconclusive, and the pack
+                       names which
 
 None of the three is a statement about the app. The pack does not say the app is
 free of vulnerabilities, that a vulnerability is confirmed, or that a report will

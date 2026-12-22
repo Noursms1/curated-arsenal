@@ -161,6 +161,37 @@ def test_a_derived_link_from_an_observed_one_still_counts_as_walked():
     assert verdict["verdict"] == proof_pack.SUPPORTED, verdict
 
 
+def test_the_mapping_from_a_weakest_link_to_a_verdict_is_one_table():
+    """`contradicted` is the only route to unsupported.
+
+    The gap this closes: evidence that was checked and is inconclusive proves
+    neither the claim nor its opposite, and the old definition had nowhere for it
+    to go, so it landed in `unsupported` - a stronger statement than the evidence
+    supports. The table is now explicit, and every tag is walked here.
+    """
+    assert proof_pack.verdict_for_tag(proof_pack.CONTRADICTED) == proof_pack.UNSUPPORTED
+    for tag in (proof_pack.MISSING, proof_pack.CLIENT):
+        assert proof_pack.verdict_for_tag(tag) == proof_pack.CANNOT_DETERMINE
+    for tag in (proof_pack.RECOMPUTED, proof_pack.OBSERVED, proof_pack.QUOTED):
+        assert proof_pack.verdict_for_tag(tag) == proof_pack.SUPPORTED
+    # A tag this build does not know is never a promotion.
+    assert proof_pack.verdict_for_tag("something_new") == proof_pack.CANNOT_DETERMINE
+
+
+def test_evidence_that_was_checked_and_is_inconclusive_is_not_unsupported():
+    """A run that examined the question and could not settle it is not a
+    contradiction, and must not be reported as one."""
+    links = [_link(id="L1", tag=proof_pack.OBSERVED, source="a local run",
+                   shows="the activity answered, but the response carried no account",
+                   run={"verdict": "not-checked", "reason": "run_partial"})]
+    verdict = proof_pack.judge(_claim(["L1"]), links)
+    assert verdict["verdict"] == proof_pack.CANNOT_DETERMINE, verdict
+    assert verdict["tag"] == proof_pack.MISSING
+    assert "cannot be determined" in verdict["reason"]
+    assert proof_pack.CANNOT_DETERMINE in proof_pack.MEANING
+    assert "inconclusive" in proof_pack.MEANING[proof_pack.CANNOT_DETERMINE]
+
+
 # --------------------------------------------------------------------------
 # The renderer's refusal
 # --------------------------------------------------------------------------
@@ -287,6 +318,28 @@ def _copy_case(tmp_path):
     target = tmp_path / "case"
     shutil.copytree(CASE_DIR, target)
     return str(target)
+
+
+def test_every_claim_in_the_sample_sits_on_the_side_its_weakest_link_gives_it():
+    """The sample walked through the mapping, claim by claim.
+
+    A future edit that quietly promotes a weak claim fails here: each finding's
+    verdict has to equal what its own weakest link gives it, and the three claims
+    are named so a change in the sample's shape is visible too.
+    """
+    _needs_sample()
+    pack = _build(CASE_DIR)
+    for finding in pack["findings"]:
+        weakest = proof_pack.weakest(item["tag"] for item in finding["chain"])
+        assert finding["verdict"] == proof_pack.verdict_for_tag(weakest), (
+            finding["id"], weakest, finding["verdict"])
+    by_id = {finding["id"]: finding for finding in pack["findings"]}
+    assert by_id["C-1"]["tag"] == proof_pack.OBSERVED
+    assert by_id["C-1"]["verdict"] == proof_pack.SUPPORTED
+    assert by_id["C-2"]["tag"] == proof_pack.CONTRADICTED
+    assert by_id["C-2"]["verdict"] == proof_pack.UNSUPPORTED
+    assert by_id["C-3"]["tag"] == proof_pack.MISSING
+    assert by_id["C-3"]["verdict"] == proof_pack.CANNOT_DETERMINE
 
 
 def test_the_sample_lands_on_all_three_verdicts():

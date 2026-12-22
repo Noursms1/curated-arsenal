@@ -21,7 +21,7 @@
   "meaning": {
    "supported": "every critical link is Arsenal's own reading, run or quote",
    "unsupported": "the evidence contradicts the claim",
-   "cannot_determine": "a critical link is the customer's unverified evidence, or is missing, and the pack names which"
+   "cannot_determine": "a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which"
   },
   "tags": {
    "recomputed_from_supplied_apk": "computed by Arsenal from the APK it holds",
@@ -687,7 +687,7 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0019620499999746244
+    "seconds": 0.0027607029999998645
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
@@ -696,11 +696,11 @@
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.3154815419999295
+    "seconds": 0.3360483719999934
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.3294509069999094
+    "seconds": 0.3519105600000003
    },
    {
     "phase": "human review",
@@ -713,7 +713,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 15.543894498999814
+  "total_seconds": 15.587719634999994
  },
  "gaps": [
   {
