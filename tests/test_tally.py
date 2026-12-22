@@ -56,15 +56,46 @@ def test_the_document_lists_every_count():
             % (name, table[name]["value"]))
 
 
-def test_a_snapshot_records_its_commit():
+def test_a_snapshot_records_its_commit_and_the_newest_carries_every_count():
+    """Completeness is asked of the newest snapshot, and the reason is in the name.
+
+    A historical snapshot can only record the counts that existed at the commit it was
+    taken at, so asking an older record for a count added later would force today's
+    numbers into a past commit. Every snapshot still has to resolve to a commit and say
+    when it was taken, and the newest has to carry every current count.
+    """
     commits = tally_module.load_snapshots()
     assert commits, ("docs/.counts-snapshots.json is empty; a document that quotes a past "
                      "measurement has nothing to be checked against")
-    for sha, record in commits.items():
-        assert record.get("sha", "").startswith(sha), "%s does not resolve to a commit" % sha
-        assert record.get("committed_at"), "%s does not record when it was committed" % sha
-        missing = [name for name in tally_module.NAMES if name not in record.get("counts", {})]
-        assert not missing, "%s does not record %s; regenerate it" % (sha, missing)
+    assert tally_module.snapshot_problems(commits) == []
+
+
+def test_a_missing_count_in_the_newest_snapshot_is_still_refused():
+    """The teeth, kept rather than assumed: scoping the assertion to the newest snapshot
+    must not turn it into a formality, so a newest snapshot that drops a count fails."""
+    commits = tally_module.load_snapshots()
+    newest = max(commits, key=lambda key: (commits[key].get("committed_at") or "", key))
+    tampered = {sha: dict(record) for sha, record in commits.items()}
+    counts = dict(tampered[newest].get("counts") or {})
+    counts.pop("counter_tools", None)
+    tampered[newest]["counts"] = counts
+    problems = tally_module.snapshot_problems(tampered)
+    assert any("counter_tools" in problem for problem in problems), problems
+
+
+def test_an_older_snapshot_is_not_asked_for_a_count_that_did_not_exist_then():
+    """The other half of the scoping: the same missing name in an older record is not a
+    problem, which is what stops every new count from rewriting the past."""
+    commits = tally_module.load_snapshots()
+    if len(commits) < 2:
+        return
+    newest = max(commits, key=lambda key: (commits[key].get("committed_at") or "", key))
+    older = [sha for sha in commits if sha != newest][0]
+    tampered = {sha: dict(record) for sha, record in commits.items()}
+    counts = dict(tampered[older].get("counts") or {})
+    counts.pop("counter_tools", None)
+    tampered[older]["counts"] = counts
+    assert tally_module.snapshot_problems(tampered) == []
 
 
 def test_the_api_serves_the_same_table(client):

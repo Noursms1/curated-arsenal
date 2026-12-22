@@ -33,7 +33,7 @@ import glob
 import json
 import os
 import subprocess
-from typing import Any, Callable, Dict, Iterable, List, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS_JSON = "data/tools.json"
@@ -352,6 +352,34 @@ def load_snapshots(root: str | None = None) -> Dict[str, Any]:
         return {}
     with open(path, "r", encoding="utf-8") as handle:
         return json.load(handle).get("commits", {})
+
+
+def snapshot_problems(commits: Dict[str, Any], names: Optional[Sequence[str]] = None) -> List[str]:
+    """What is wrong with the recorded snapshots, and why completeness is asked of one.
+
+    A historical snapshot can only record the counts that existed at the commit it was
+    taken at: demanding today's names from an older record would force today's numbers
+    into a past commit, which is the lie this module exists to catch. So completeness is
+    asked of the newest snapshot only - it must carry every current name - while every
+    snapshot, old or new, must still resolve to a commit and say when it was taken. A
+    count added without a snapshot therefore fails, which is the teeth.
+    """
+    problems: List[str] = []
+    if not commits:
+        return ["no snapshot is recorded at all"]
+    wanted = list(names if names is not None else NAMES)
+    for sha, record in commits.items():
+        if not str(record.get("sha", "")).startswith(sha):
+            problems.append("%s does not resolve to a commit" % sha)
+        if not record.get("committed_at"):
+            problems.append("%s does not record when it was committed" % sha)
+    newest_sha = max(commits, key=lambda key: (commits[key].get("committed_at") or "", key))
+    missing = [name for name in wanted if name not in (commits[newest_sha].get("counts") or {})]
+    if missing:
+        problems.append(
+            "the newest snapshot %s does not record %s; record one with: "
+            "python3 scripts/tally.py --snapshot <sha>" % (newest_sha, missing))
+    return problems
 
 
 def snapshot_value(sha: str, name: str, root: str | None = None) -> int:
