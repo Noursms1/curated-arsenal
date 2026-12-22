@@ -603,7 +603,14 @@ def within_budget(requests_sent: Optional[int], budget: int) -> bool:
     return 0 <= int(requests_sent) <= int(budget)
 
 
-_FIXTURES: Dict[str, str] = {}
+# Keyed by tool *and* by the sandbox the fixture was copied into. A path cached under one work
+# directory is outside the next one, and the runner refuses a path outside the sandbox - so a
+# cache keyed by tool alone made one test's success depend on another test's work directory.
+_FIXTURES: Dict[Any, str] = {}
+
+
+def _fixture_key(tool_id: str, work_dir: str) -> Any:
+    return (tool_id, work_dir)
 
 
 def fixture_for(tool_id: str) -> Optional[str]:
@@ -618,18 +625,21 @@ def fixture_for(tool_id: str) -> Optional[str]:
         # reviewable as the file it is. The runner refuses a path outside the
         # sandbox, so the reviewed file is copied into the sandbox the tool runs
         # in rather than the sandbox being widened to reach the file.
-        if tool_id in _FIXTURES:
-            return _FIXTURES[tool_id]
         import shutil
 
         from engine import runner as runner_model
 
+        work = runner_model.work_dir()
+        key = _fixture_key(tool_id, work)
+        if key in _FIXTURES:
+            return _FIXTURES[key]
+
         source = os.path.join(_ROOT, spec["fixture_path"])
-        target_dir = os.path.join(runner_model.work_dir(), "controls", tool_id)
+        target_dir = os.path.join(work, "controls", tool_id)
         os.makedirs(target_dir, exist_ok=True)
         target = os.path.join(target_dir, os.path.basename(source))
         shutil.copyfile(source, target)
-        _FIXTURES[tool_id] = target
+        _FIXTURES[key] = target
         return target
     if "fixture" not in spec:
         return None
