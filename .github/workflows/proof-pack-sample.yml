@@ -33,8 +33,12 @@ on:
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/proof_pack_sample_run.sh"
 
+# Read-only. This workflow produces a record and a pack; it does not write to the
+# branch. A commit-back would mix provenance, bypass review and race with anyone
+# else pushing, so the generated output is uploaded and a difference from the
+# committed tree is a red job that says what differs.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   # Grouped by the commit, and never cancelling. A run that has booted an
@@ -95,6 +99,16 @@ jobs:
           java-version: "17"
 
       - name: Build the harness APK and the sample APK
+        env:
+          # One fixed test key for the synthetic build, from the repository's
+          # secrets. The build refuses without it rather than generating a key per
+          # run: a per-run key changes the signer and the hash every time, which
+          # prevents installing over the previous build and breaks the comparison
+          # the pack is built on. See cases/proof-pack-sample/signer.json.
+          SAMPLE_KEYSTORE_B64: ${{ secrets.PROOF_PACK_SAMPLE_KEYSTORE_B64 }}
+          SAMPLE_KEYSTORE_PASS: ${{ secrets.PROOF_PACK_SAMPLE_KEYSTORE_PASS }}
+          SAMPLE_KEY_PASS: ${{ secrets.PROOF_PACK_SAMPLE_KEY_PASS }}
+          SAMPLE_KEY_ALIAS: ${{ secrets.PROOF_PACK_SAMPLE_KEY_ALIAS }}
         run: |
           set -euo pipefail
           bash scripts/build_intent_harness_apk.sh "$RUNNER_TEMP/intent-harness.apk"
@@ -151,40 +165,31 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: proof-pack-sample-run
-          path: ${{ runner.temp }}/proof-pack-sample-run
+          path: |
+            ${{ runner.temp }}/proof-pack-sample-run
+            cases/proof-pack-sample/out
+            cases/proof-pack-sample/sample.apk
+            cases/proof-pack-sample/local-run
           if-no-files-found: warn
 
-      - name: Commit the observation, the build and the pack
-        # [skip ci]: this commit carries the record of a run, not a change that
-        # needs its own. It is committed rather than only uploaded because an
-        # artefact expires and a reader of the pack has to be able to check the
-        # record the verdicts rest on.
-        #
-        # The branch moves while an emulator boots, so this is a rebase and one
-        # retry rather than a straight push. A rejected push that changes nothing
-        # is exactly how a run's record disappears with no signal, so a push that
-        # still cannot land fails this job and names where the record is: the run
-        # artefact, uploaded above whether or not this step succeeds.
+      - name: Say whether the committed record is what this run produced
+        # No push. The record is uploaded above; this step's job is to say, in the
+        # job's own output, whether the committed build, record and pack are still
+        # what a run produces. A difference is red with the keys that differ
+        # named, because a record that quietly stops matching its build is the
+        # defect this product exists to prevent, one level up again.
         if: always()
         run: |
           set -euo pipefail
           if [ ! -f cases/proof-pack-sample/local-run/observation.json ]; then
-            echo "::error title=no observation::this run wrote no observation, so there is no record to keep"
-            exit 0
+            echo "::error title=no observation::this run wrote no observation, so there is no record to compare"
+            exit 1
           fi
-          git config user.name "arsenal-ci"
-          git config user.email "arsenal-ci@users.noreply.github.com"
-          git add cases/proof-pack-sample
-          if git diff --cached --quiet; then
-            echo "the record is unchanged" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          git commit -m "proof-pack-sample: the local run and the pack it produced [skip ci]"
-          if git pull --rebase origin "${GITHUB_REF_NAME}" \
-              && git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
-            echo "the record landed on ${GITHUB_REF_NAME} at $(git rev-parse --short HEAD)" \
+          if python3 scripts/build_proof_pack_sample.py --check; then
+            echo "the committed build, record and pack are what this run produced" \
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error title=record did not land::this run produced an observation and it did not reach ${GITHUB_REF_NAME}. The observation is in the run artefact proof-pack-sample-run; the branch keeps the record it already had."
+          echo "::error title=the committed pack is not what this run produced::the generated files are in the run artefact proof-pack-sample-run; commit them from a reviewed change, not from this job"
+          git --no-pager diff --stat cases/proof-pack-sample || true
           exit 1

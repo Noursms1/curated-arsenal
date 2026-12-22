@@ -456,6 +456,54 @@ def test_the_committed_pack_is_what_the_pipeline_produces():
     assert builder._normalised(stored) == builder._normalised(fresh)
 
 
+def test_the_workflow_does_not_write_to_the_branch():
+    """A record committed by the job that made it is not reviewable evidence.
+
+    The run uploads what it produced and says whether the committed record still
+    matches; it never pushes. A write token in this job would also let a
+    compromised step land a record nobody read.
+    """
+    text = open(os.path.join(ROOT, ".github", "workflows",
+                             "proof-pack-sample.yml"), encoding="utf-8").read()
+    body = "\n".join(line for line in text.splitlines()
+                     if not line.strip().startswith("#"))
+    assert "contents: write" not in body
+    assert "git push" not in body
+    assert "PROOF_PACK_SAMPLE_KEYSTORE_B64" in body
+    assert "proof-pack-sample-run" in body
+
+
+def test_the_build_is_signed_by_the_one_pinned_test_key():
+    """A build signed by another key is not the build the pack is about.
+
+    The fingerprint is pinned in `cases/proof-pack-sample/signer.json`, and the
+    build script refuses a keystore whose fingerprint is not the pin. This test
+    checks the same property on the committed build, so a rebuild with a
+    different key fails here even if nobody reads the build log.
+    """
+    import subprocess
+    _needs_sample()
+    signer = json.loads(open(os.path.join(CASE_DIR, "signer.json"), encoding="utf-8").read())
+    script = os.path.join(ROOT, "data", "scripts", "apk_provenance.py")
+    out = subprocess.run([sys.executable, script, "--apk",
+                          os.path.join(CASE_DIR, "sample.apk"), "--json"],
+                         capture_output=True, text=True, timeout=120).stdout
+    provenance = json.loads(out)["results"]["provenance"]
+    observed = {item["sha256"].replace(":", "").lower()
+                for item in provenance.get("signers") or []}
+    pinned = signer["sha256"].replace(":", "").lower()
+    assert observed == {pinned}, (observed, pinned)
+
+
+def test_a_pack_build_never_modifies_the_build_it_reads():
+    """The original signer is part of the evidence, so nothing may rewrite the file."""
+    _needs_sample()
+    apk = os.path.join(CASE_DIR, "sample.apk")
+    before = proof_pack.digest(apk)
+    _build(CASE_DIR)
+    assert proof_pack.digest(apk) == before
+
+
 def test_every_line_of_prose_in_the_pack_starts_with_a_capital():
     """A templated line whose subject went missing is caught here, not by a reader.
 

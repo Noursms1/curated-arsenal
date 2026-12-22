@@ -578,6 +578,7 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
     audit_run = runs["android_manifest_audit"]["parsed"] or {}
     link_run = runs["apk_deeplink_map"]["parsed"] or {}
 
+    signer = json.loads(_read(os.path.join(case_dir, "signer.json")))
     artefact = {
         "name": APK_NAME,
         "sha256": apk_sha,
@@ -585,10 +586,14 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
         "package": surface_run.get("target") or truth["package"],
         "tag": proof_pack.CLIENT,
         "members": (surface_run.get("results") or {}).get("entries") or [],
-        "signature_note": ("signed with a key made in the run that built it, so the bytes "
-                           "are the build that ran and nothing ties them to the vendor"),
+        "signature_note": ("signed by the case's one test key, %s, which is not the "
+                           "vendor's" % signer["sha256"]),
         "identity_note": ("the build is what the customer says it is: the signature is the "
-                          "sample's own, and Arsenal did not obtain the file from the vendor"),
+                          "sample's own test key, and Arsenal did not obtain the file from "
+                          "the vendor"),
+        "no_modification": ("Nothing in this pipeline modifies or re-signs a build. The "
+                            "bytes and the signature in this pack are the ones the local "
+                            "run installed."),
     }
 
     detections = []
@@ -799,8 +804,12 @@ def main(argv=None) -> int:
             print("no committed pack to compare with")
             return 1
         stored = json.loads(_read(committed))
-        if _normalised(stored) != _normalised(pack):
-            print("the committed pack is not what the pipeline produces now")
+        now, before = _normalised(pack), _normalised(stored)
+        if now != before:
+            differing = [key for key in sorted(set(now) | set(before))
+                         if now.get(key) != before.get(key)]
+            print("the committed pack is not what the pipeline produces now: %s differ"
+                  % ", ".join(differing))
             return 1
         print("the committed pack is what the pipeline produces")
         return 0

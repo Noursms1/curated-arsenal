@@ -152,6 +152,30 @@ Rebuild the pack from the committed build and run record:
 `--check` compares the committed pack with what the pipeline produces now,
 excluding the clock and the measured timings.
 
+## The build and its key
+
+The sample's build is signed with one fixed test key, the same key every run.
+`cases/proof-pack-sample/signer.json` records its fingerprint and nothing else
+about it, and the build script refuses a keystore whose fingerprint is not that
+pin, so a rebuild with a different key fails loudly instead of producing a
+different build under the same name. The keystore and its passwords live in the
+repository's secrets (`PROOF_PACK_SAMPLE_KEYSTORE_B64`, `PROOF_PACK_SAMPLE_KEYSTORE_PASS`,
+`PROOF_PACK_SAMPLE_KEY_PASS`, `PROOF_PACK_SAMPLE_KEY_ALIAS`); the build refuses to
+start when they are absent, and no key material is in the tree.
+
+One key rather than one per run, for two reasons a reader of the pack depends on.
+A per-run key changes the signer and the hash every time, so the next build
+cannot be installed over the previous one and the pack cannot say it is about
+the build a reader has. And a fingerprint a reader can compare is a fact about
+the build; a fresh one each time is a fact about the job.
+
+The customer's build is a different matter. The signature on it is part of the
+evidence: it says who built it, and re-signing it would destroy exactly the fact
+the pack is asked to establish. Nothing in this pipeline modifies or re-signs a
+build, and the pack states that in the artefact section rather than leaving it
+implied. Arsenal reads the delivered copy and records its hash; the file is not
+rewritten.
+
 ## What the pack does not do
 
 - It does not decide whether a finding is worth submitting. `docs/PROOF.md` and

@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### One fixed test key for the sample, and a pipeline that cannot re-sign anything
+`f18ed25` - `cases/proof-pack-sample/signer.json`, `scripts/build_proof_pack_sample_apk.sh`, `scripts/build_proof_pack_sample.py`, `engine/proof_pack.py`, `.github/workflows/proof-pack-sample.yml`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+
+The sample's build was signed with a key made in the job that built it, which meant
+the signer and the hash changed every run: the next build could not be installed
+over the last one, and the fingerprint a reader would compare was a fact about the
+job rather than about the build. It is now one fixed test key. Its fingerprint is
+pinned in `cases/proof-pack-sample/signer.json`, the build refuses a keystore that
+does not match the pin, and a test checks the committed build against the pin, so a
+changed key fails loudly instead of quietly producing a different build. The
+keystore and its passwords are repository secrets; the build refuses to start when
+they are absent, and no key material is in the tree.
+
+The workflow no longer commits back to the branch. A commit from CI mixes the
+record with the work that produced it, races anyone else pushing, and needs a write
+token held by the job. The run uploads what it produced as `proof-pack-sample-run`,
+and a separate step says in the job's own output whether the committed build,
+record and pack are still what a run produces; a difference is a red job naming the
+keys that differ. `--check` names them.
+
+Nothing in the pipeline modifies or re-signs a build, and the pack now says so in
+its artefact section. The customer's original signer is evidence of who built the
+file; re-signing it would destroy the fact the pack exists to establish.
+
 ### The verdict that names its scope, and the two trees kept apart
 `9d7526d` - `engine/verdict.py`, `engine/proof_pack.py`, `engine/settlement.py`, `engine/tally.py`, `engine/audit.py` call sites in `app.py`, `static/js/arsenal-client.js`, `config/bugcrowd_vrt_map.json`, `docs/VERDICTS.md`, `docs/MONEY.md`, `docs/NUMBERS.md`, `docs/PROOF-PACK.md`, `cases/proof-pack-sample/out/`, `tests/test_verdict.py`, `tests/test_settlement.py`, `tests/test_apk_run_path.py`, `tests/test_proof_pack.py`.
 

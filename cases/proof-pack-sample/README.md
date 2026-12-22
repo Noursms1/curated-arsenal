@@ -7,8 +7,9 @@ record of the run the supported claim rests on, and the pack itself.
 
 **Synthetic.** The company, the program, the tester and the app were written for
 this case. The package id is under `.example`, which nobody can register, and the
-build is signed with a key generated in the job that built it. Nothing here is a
-real application and nothing was tested against anybody's system.
+build is signed with the case's one fixed test key, whose fingerprint is pinned in
+`signer.json`. Nothing here is a real application and nothing was tested against
+anybody's system.
 
 ## What is in the case
 
@@ -23,6 +24,7 @@ real application and nothing was tested against anybody's system.
 | `inputs/intake.json` | the hashes of those files, recorded when they arrived |
 | `local-run/observation.json` | what the emulator run observed, with the run URL, the commit and the hash of the build it ran against |
 | `sample.apk` | the build that run installed, which is the build the pack is about |
+| `signer.json` | the fingerprint of the one test key the build is signed with; the build refuses any other |
 | `out/proof-pack.md` | the pack, as a reader reads it |
 | `out/proof-pack.json` | the same pack, as the next tool reads it |
 | `out/evidence/` | the redacted copies of the customer's files that the pack keeps |

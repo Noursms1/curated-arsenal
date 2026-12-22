@@ -867,6 +867,9 @@ def render(a_pack: Dict[str, Any]) -> str:
     add("| build identity | %s | `%s` |"
         % (_cell(artefact.get("identity_note")), CLIENT))
     add("")
+    add(artefact.get("no_modification")
+        or "Nothing in this pipeline modifies or re-signs a build.")
+    add("")
     add("A hash proves the file did not change after Arsenal received it. It does not "
         "prove the file is the vendor's published build, and it does not make anything "
         "else in this pack true.")

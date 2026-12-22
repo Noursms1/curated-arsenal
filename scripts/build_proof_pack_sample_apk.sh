@@ -61,12 +61,33 @@ if printf '%s' "$perms" | grep -q 'android.permission.INTERNET'; then
   exit 1
 fi
 
-keytool -genkeypair -keystore "$work/sample.keystore" -storetype PKCS12 \
-  -storepass sample -keypass sample -alias sample -keyalg RSA -keysize 2048 \
-  -validity 10000 -dname "CN=Northwind Tickets (synthetic), O=Curated Arsenal" >/dev/null 2>&1
+# One fixed test key, from the repository's secrets. Not generated here: a key per
+# run changes the signer and the hash every time, which prevents installing over
+# the previous build and breaks the comparison the pack is built on. A missing
+# secret refuses rather than quietly becoming a per-run key.
+: "${SAMPLE_KEYSTORE_B64:?the signing keystore for the sample is a repository secret (PROOF_PACK_SAMPLE_KEYSTORE_B64), not a file in the tree}"
+: "${SAMPLE_KEYSTORE_PASS:?PROOF_PACK_SAMPLE_KEYSTORE_PASS is not set}"
+: "${SAMPLE_KEY_PASS:?PROOF_PACK_SAMPLE_KEY_PASS is not set}"
+: "${SAMPLE_KEY_ALIAS:=sample}"
+printf '%s' "$SAMPLE_KEYSTORE_B64" | base64 -d > "$work/sample.keystore"
+chmod 600 "$work/sample.keystore"
 
 zipalign -f 4 "$work/base.apk" "$work/aligned.apk"
-apksigner sign --ks "$work/sample.keystore" --ks-pass pass:sample \
-  --key-pass pass:sample --out "$out" "$work/aligned.apk"
+apksigner sign --ks "$work/sample.keystore" --ks-key-alias "$SAMPLE_KEY_ALIAS" \
+  --ks-pass "pass:$SAMPLE_KEYSTORE_PASS" --key-pass "pass:$SAMPLE_KEY_PASS" \
+  --out "$out" "$work/aligned.apk"
 apksigner verify --print-certs "$out" | head -5
+
+# The pin. A build signed by a different key is not the build the pack is about,
+# so it fails here with both fingerprints named rather than reaching a run.
+observed=$(apksigner verify --print-certs "$out" \
+  | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1 | tr 'A-F' 'a-f')
+pinned=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['sha256'].replace(':','').lower())" \
+  "$here/cases/proof-pack-sample/signer.json")
+if [ "$observed" != "$pinned" ]; then
+  echo "refusing: the build is signed by $observed, and the pinned test key is $pinned" >&2
+  echo "the key in the secrets is not the key this case pins; a rotation is deliberate and is made by changing sha256 in signer.json (see its how_to_replace block) in its own reviewed commit" >&2
+  exit 1
+fi
+echo "signed by the pinned test key $pinned"
 echo "built $out ($(wc -c < "$out") bytes, sha256 $(sha256sum "$out" | cut -d' ' -f1))"

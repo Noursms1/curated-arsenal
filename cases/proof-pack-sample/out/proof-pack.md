@@ -68,8 +68,10 @@ These classes are refused rather than pushed into the nearest heading, because a
 | sha256 | `037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2` | `recomputed_from_supplied_apk` |
 | bytes | 8591 | `recomputed_from_supplied_apk` |
 | package | com.northwind.tickets | `recomputed_from_supplied_apk` |
-| signature | signed with a key made in the run that built it, so the bytes are the build that ran and nothing ties them to the vendor | `recomputed_from_supplied_apk` |
-| build identity | the build is what the customer says it is: the signature is the sample's own, and Arsenal did not obtain the file from the vendor | `client_supplied_unverified` |
+| signature | signed by the case's one test key, a6:08:ef:d9:42:b3:64:02:53:b4:7f:a6:5b:1a:b9:76:fb:f0:09:f6:29:70:f5:ea:44:fc:5e:04:cb:49:15:4e, which is not the vendor's | `recomputed_from_supplied_apk` |
+| build identity | the build is what the customer says it is: the signature is the sample's own test key, and Arsenal did not obtain the file from the vendor | `client_supplied_unverified` |
+
+Nothing in this pipeline modifies or re-signs a build. The bytes and the signature in this pack are the ones the local run installed.
 
 A hash proves the file did not change after Arsenal received it. It does not prove the file is the vendor's published build, and it does not make anything else in this pack true.
 
@@ -301,13 +303,13 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.002 | yes |
 | local run (one intent from the harness on an emulator) | 14.897 | yes |
-| pipeline run (three readers over the build) | 0.317 | yes |
-| pack assembly and verdicts | 0.331 | yes |
+| pipeline run (three readers over the build) | 0.225 | yes |
+| pack assembly and verdicts | 0.245 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 15.548 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 15.370 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 

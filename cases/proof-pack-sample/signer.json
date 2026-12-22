@@ -1,0 +1,26 @@
+{
+ "purpose": "The one test key the synthetic sample build is signed with. Not a per-run key: a per-run key changes the signer and the hash every time, which prevents installing over the previous build and breaks the comparison the pack is built on.",
+ "sha256": "a6:08:ef:d9:42:b3:64:02:53:b4:7f:a6:5b:1a:b9:76:fb:f0:09:f6:29:70:f5:ea:44:fc:5e:04:cb:49:15:4e",
+ "subject": "CN=Northwind Tickets (synthetic), O=Curated Arsenal",
+ "key_type": "RSA 2048",
+ "where_the_key_lives": {
+  "keystore": "GitHub secret PROOF_PACK_SAMPLE_KEYSTORE_B64 (the PKCS#12 file, base64)",
+  "store_password": "GitHub secret PROOF_PACK_SAMPLE_KEYSTORE_PASS",
+  "key_password": "GitHub secret PROOF_PACK_SAMPLE_KEY_PASS",
+  "alias": "GitHub secret PROOF_PACK_SAMPLE_KEY_ALIAS (defaults to sample)"
+ },
+ "rules": [
+  "The keystore and its passwords are never in this repository. A key that appears in the tree is not a test key, it is a leaked key.",
+  "The build refuses rather than generating a key when the secret is absent, so a missing secret cannot silently become a per-run key.",
+  "The build fails when the signer's fingerprint is not the one recorded here, and names both values.",
+  "Nothing in the pipeline re-signs a customer's build. The original signer is part of the evidence."
+ ],
+ "state": "pinned to the key that signed the committed build. That key was made inside the run that produced the build and its private half is not kept, so the fixed key in the repository secrets must be a deliberately created key whose fingerprint replaces this one in one reviewed change; until then the build refuses with both fingerprints named.",
+ "how_to_replace": {
+  "1_make_the_key": "keytool -genkeypair -keystore sample.p12 -storetype PKCS12 -alias sample -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Northwind Tickets (synthetic), O=Curated Arsenal'",
+  "2_read_the_fingerprint": "keytool -list -v -keystore sample.p12 -alias sample | sed -n 's/.*SHA256: //p'",
+  "3_set_the_secrets": "base64 -w0 sample.p12  ->  PROOF_PACK_SAMPLE_KEYSTORE_B64, plus PROOF_PACK_SAMPLE_KEYSTORE_PASS, PROOF_PACK_SAMPLE_KEY_PASS, PROOF_PACK_SAMPLE_KEY_ALIAS",
+  "4_pin_it": "replace sha256 above with that fingerprint, in its own commit, and delete the keystore file from the machine that made it",
+  "5_regenerate": "the next run builds a new APK under the new key; commit the build, the record and the pack together from that run's artefact"
+ }
+}

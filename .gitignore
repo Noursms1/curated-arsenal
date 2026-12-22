@@ -34,3 +34,8 @@ data/access/
 # audit scratch: captures, static passes and the generators that made the report
 .audit/
 .venv/
+
+# apk_provenance writes the full member-and-signature document beside itself
+# when a caller does not ask for the short form. It is derived from an APK on
+# demand, so it is scratch, not a record: the pack keeps the fields it cites.
+apk_provenance-full-*.json
