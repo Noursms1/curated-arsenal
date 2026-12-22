@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The generated record reaches the repository by a pull request, from a job that may write nothing else
+`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+
+The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+
+The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+
 ### The check now reads the document, not only the data behind it
 `PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
 

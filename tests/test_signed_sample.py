@@ -186,6 +186,94 @@ def test_an_unsigned_build_that_is_not_here_is_refused(tmp_path):
     assert "nothing to compare the signed content with" in out
 
 
+def _proposal_module():
+    import importlib.util
+    path = os.path.join(ROOT, "scripts", "proof_pack_generated_changes.py")
+    spec = importlib.util.spec_from_file_location("proof_pack_generated_changes", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _repo(tmp_path):
+    """A git repository with one committed file, and the case directory in it."""
+    def run(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True,
+                       capture_output=True, text=True)
+    run("init", "-q")
+    run("config", "user.email", "test@example.com")
+    run("config", "user.name", "test")
+    (tmp_path / "cases" / "proof-pack-sample" / "out").mkdir(parents=True)
+    (tmp_path / "cases" / "proof-pack-sample" / "out" / "proof-pack.md").write_text("pack\n")
+    (tmp_path / "README.md").write_text("readme\n")
+    run("add", "-A")
+    run("commit", "-q", "-m", "start")
+    return tmp_path
+
+
+def test_a_run_that_changed_nothing_proposes_nothing(tmp_path):
+    module = _proposal_module()
+    code, allowed, refused = module.classify(str(_repo(tmp_path)))
+    assert (code, allowed, refused) == (module.NOTHING, [], [])
+
+
+def test_a_run_that_changed_only_the_generated_files_may_propose_them(tmp_path):
+    module = _proposal_module()
+    repo = _repo(tmp_path)
+    (repo / "cases" / "proof-pack-sample" / "out" / "proof-pack.md").write_text("regenerated\n")
+    (repo / "cases" / "proof-pack-sample" / "signed.json").write_text("{}\n")
+    code, allowed, refused = module.classify(str(repo))
+    assert code == module.OK, (code, allowed, refused)
+    assert "cases/proof-pack-sample/signed.json" in allowed
+    assert "cases/proof-pack-sample/out/proof-pack.md" in allowed
+    assert refused == []
+
+
+def test_a_change_outside_the_generated_set_is_refused_and_named(tmp_path):
+    module = _proposal_module()
+    repo = _repo(tmp_path)
+    (repo / "cases" / "proof-pack-sample" / "out" / "proof-pack.md").write_text("regenerated\n")
+    (repo / "engine").mkdir(exist_ok=True)
+    (repo / "engine" / "proof_pack.py").write_text("# not this job's to write\n")
+    code, allowed, refused = module.classify(str(repo))
+    assert code == module.REFUSED
+    assert refused == ["engine/proof_pack.py"]
+
+
+def test_the_proposal_step_is_scoped_and_guarded():
+    """The one write in the workflow proposes generated files and stops."""
+    import yaml
+    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
+                                                "proof-pack-sample.yml"), encoding="utf-8"))
+    assert document["permissions"] == {"contents": "read"}
+    job = document["jobs"]["local-run"]
+    assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
+    step = next(item for item in job["steps"]
+                if item.get("name", "").startswith("Propose the generated files"))
+    assert "refs/heads/proof-pack-sample/generated" in step["if"]
+    script = step["run"]
+    assert "--force" not in script
+    assert "gh pr create" in script
+    assert "gh pr merge" not in script
+    assert "git push origin main" not in script
+    # The paths the step may stage are the generated set, spelled out.
+    staged = script[script.index("git add --"):]
+    staged = staged[:staged.index("\n", staged.index("cases/proof-pack-sample/out"))]
+    for path in ("sample.apk", "signed.json", "observation.json", "cases/proof-pack-sample/out"):
+        assert path in staged, path
+
+
+def test_the_record_check_compares_against_the_committed_copies():
+    """A check that reads the files the same job regenerated always passes."""
+    import yaml
+    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
+                                                "proof-pack-sample.yml"), encoding="utf-8"))
+    step = next(item for item in document["jobs"]["local-run"]["steps"]
+                if item.get("name", "").startswith("Say whether the committed record"))
+    assert "git show HEAD:cases/proof-pack-sample/out/proof-pack.md" in step["run"]
+    assert "--against" in step["run"]
+
+
 def test_the_workflow_checks_the_signature_before_it_installs():
     """The order is the property: a file that failed the check never reaches a device."""
     text = open(os.path.join(ROOT, ".github", "workflows",
