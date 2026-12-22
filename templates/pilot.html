@@ -69,9 +69,19 @@
                 {% if bad == 'claim_type' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label>Which evidence do you already have?</label>
-                {% for value, label in evidence_kinds %}
+                {% for value, label in evidence_kinds if value != 'none_yet' %}
                 <label class="pilot-check">
                     <input type="checkbox" name="evidence_kinds" value="{{ value }}"
+                           data-kind="evidence"
+                           {% if value in values.get('evidence_kinds', []) %}checked{% endif %}>
+                    {{ label }}
+                </label>
+                {% endfor %}
+                {% for value, label in evidence_kinds if value == 'none_yet' %}
+                <p class="pilot-aside">Or, if you have nothing yet, say so here. It is an answer of its own, not one more kind of evidence:</p>
+                <label class="pilot-check">
+                    <input type="checkbox" name="evidence_kinds" value="{{ value }}"
+                           data-kind="nothing"
                            {% if value in values.get('evidence_kinds', []) %}checked{% endif %}>
                     {{ label }}
                 </label>
@@ -111,6 +121,22 @@
 
                 <button type="submit">Request a proof review</button>
             </form>
+            <script>
+            // "Nothing yet" is an answer of its own, so it cannot be held with a real kind.
+            (function () {
+                var boxes = document.querySelectorAll('.pilot-check input[data-kind]');
+                boxes.forEach(function (box) {
+                    box.addEventListener('change', function () {
+                        if (!box.checked) { return; }
+                        boxes.forEach(function (other) {
+                            if (other !== box && other.dataset.kind !== box.dataset.kind) {
+                                other.checked = false;
+                            }
+                        });
+                    });
+                });
+            }());
+            </script>
         </div>
     </main>
 </body>

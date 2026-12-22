@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A tag never breaks inside a word, and "nothing yet" is an answer of its own
+`pending` - `static/css/style.css`, `templates/pilot.html`, `tests/test_pilot.py`.
+
+The weakest-link column of the sample's verdict table is the product's central idea, and it was rendering as `observed_in_loc al_run`: inline code in the pack tables carried `word-break: break-word`, so a tag broke inside itself wherever the column was narrow. A tag is one word, so it is now `nowrap` and the table scrolls sideways instead of breaking it; at 1280 the column reads as one token, and at 390 the tag stays whole while the reader scrolls for the rest of the row. The narrow layout also tightens the pack's type and cell padding so the definition tables fit.
+
+On the pilot form, "nothing yet" sat in the same list as the evidence types, which read as one more option rather than as the exclusive answer it is. It now sits under its own label, below a rule, and a small script keeps the two answers exclusive: choosing it clears any kind, and choosing a kind clears it. `engine.pilot` already refused the combination, so the page and the record now agree.
+
 ### The sample page renders the pack it is showing, and the door's details are fixed
 `d30918d` - `engine/sample_pack.py`, `templates/sample.html`, `templates/index.html`, `templates/pilot.html`, `app.py`, `static/css/style.css`, `requirements.txt`, `scripts/audit_imports.py`, `docs/DEPENDENCIES.md`, `docs/INVENTORY.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_sample.py`.
 

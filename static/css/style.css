@@ -482,7 +482,7 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .sample-pack table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; display: block; overflow-x: auto; }
 .sample-pack th, .sample-pack td { text-align: left; padding: 8px 10px; border: 1px solid var(--border); vertical-align: top; }
 .sample-pack th { background: #161b22; color: #8b949e; font-weight: normal; }
-.sample-pack code { background: #161b22; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #e6edf3; word-break: break-word; }
+.sample-pack code { background: #161b22; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #e6edf3; word-break: normal; overflow-wrap: normal; white-space: nowrap; }
 .sample-pack strong { color: #fff; }
 .sample-pack hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
 
@@ -500,3 +500,32 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 /* The title sits on the same left edge as the door block under it. */
 header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
 .access-box .pilot-check input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 16px; }
+
+/* A tag is one word: it never breaks inside itself, and the table scrolls instead. */
+.sample-pack td code, .sample-pack th code { white-space: nowrap; }
+
+/* The evidence checkboxes are part of the page, not the browser's default in a dark theme. */
+.access-box .pilot-check input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 16px; height: 16px; flex: 0 0 16px; margin: 3px 0 0;
+  border: 1px solid #30363d; border-radius: 3px; background: #000;
+  position: relative; cursor: pointer;
+}
+.access-box .pilot-check input[type="checkbox"]:hover { border-color: var(--accent); }
+.access-box .pilot-check input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+.access-box .pilot-check input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px;
+  border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.access-box .pilot-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pilot-aside { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: #8b949e; }
+
+/* A narrow screen: the tables keep their answers in view by tightening, not by shrinking
+   a tag or hiding the verdict. The row number is decorative and goes first. */
+@media (max-width: 560px) {
+  .sample-pack { padding: 0 12px 48px; }
+  .sample-pack table { font-size: 11.5px; }
+  .sample-pack th, .sample-pack td { padding: 6px 7px; }
+  .sample-pack code { font-size: 10.5px; padding: 1px 3px; }
+  .sample-pack td code, .sample-pack th code { white-space: nowrap; }
+}
