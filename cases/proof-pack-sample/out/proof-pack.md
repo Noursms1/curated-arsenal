@@ -65,10 +65,10 @@ These classes are refused rather than pushed into the nearest heading, because a
 | field | value | tag |
 | --- | --- | --- |
 | file | northwind-tickets-4.2.1.apk | `client_supplied_unverified` |
-| sha256 | `037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2` | `recomputed_from_supplied_apk` |
-| bytes | 8591 | `recomputed_from_supplied_apk` |
+| sha256 | `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef` | `recomputed_from_supplied_apk` |
+| bytes | 8595 | `recomputed_from_supplied_apk` |
 | package | com.northwind.tickets | `recomputed_from_supplied_apk` |
-| signature | signed by the case's one test key, a6:08:ef:d9:42:b3:64:02:53:b4:7f:a6:5b:1a:b9:76:fb:f0:09:f6:29:70:f5:ea:44:fc:5e:04:cb:49:15:4e, which is not the vendor's | `recomputed_from_supplied_apk` |
+| signature | signed by the case's one test key, EA:EE:79:B6:5E:A2:1E:62:DB:A7:5E:29:63:F4:87:E1:8F:47:BB:E3:75:E5:38:50:DB:F6:DE:9C:A7:47:58:B9, which is not the vendor's | `recomputed_from_supplied_apk` |
 | build identity | the build is what the customer says it is: the signature is the sample's own test key, and Arsenal did not obtain the file from the vendor | `client_supplied_unverified` |
 
 Nothing in this pipeline modifies or re-signs a build. The bytes and the signature in this pack are the ones the local run installed.
@@ -77,12 +77,12 @@ A hash proves the file did not change after Arsenal received it. It does not pro
 
 | member | bytes | sha256 |
 | --- | --- | --- |
-| `AndroidManifest.xml` | 2276 | `cc9f9365d5e3582da62fc9dd4f3cd4beb2beb24acce6551779943d38ea8e4b04` |
+| `AndroidManifest.xml` | 2276 | `c8d37672149b4d0246bc0b7f49ebb5121bbfccfa4cf696b08c127c00bd4011d0` |
 | `resources.arsc` | 40 | `1fa3cb291285348ec1b33c85e7317d989467707f4791c4e5302f2d312d1e18c8` |
-| `classes.dex` | 1460 | `bdaf9fa4d39be11c90c4c0deed73bd42675ebb70c8b18c0667c0be3df0a77b2d` |
-| `META-INF/SAMPLE.SF` | 412 | `2874a646d6f0a13eee728ea96b5cdd8fe0bd388c7ddcc53975828d5d6e5946f3` |
-| `META-INF/SAMPLE.RSA` | 1256 | `07c221a08f699eb51dc30367bab7aaea4c664aa2b4e87b9cf466f3f0f5e699a4` |
-| `META-INF/MANIFEST.MF` | 285 | `878e2cd1604b010e935f2ac472c20f7f90633cfe8fd533c709867f05c0a0274a` |
+| `classes.dex` | 1460 | `d4baaec2adadb7b15aad15dae513d5b98b081077e53da35f0382bc08e07225f0` |
+| `META-INF/PROOFPAC.SF` | 412 | `d2853f55f10c6ec15a21fdb7067e4aff648ef4f5906119080e8f6d8208b5cbda` |
+| `META-INF/PROOFPAC.RSA` | 1276 | `4639d98b2edf7c18cdc2dee00a1bdbdea827b21efd4ff353d7e77aeece7afbbf` |
+| `META-INF/MANIFEST.MF` | 285 | `45df7acbc958cb1f7c4f55d72cc78592f00699a75d42ad15cb1e67b6cdd3de70` |
 
 ## Manifest and intent surface
 
@@ -288,7 +288,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-22T11:05:47Z |
+| when | 2026-12-22T13:12:38Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -301,15 +301,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.002 | yes |
-| local run (one intent from the harness on an emulator) | 14.897 | yes |
-| pipeline run (three readers over the build) | 0.225 | yes |
-| pack assembly and verdicts | 0.245 | yes |
+| intake (hash the supplied files) | 0.000 | yes |
+| local run (one intent from the harness on an emulator) | 12.257 | yes |
+| pipeline run (three readers over the build) | 0.295 | yes |
+| pack assembly and verdicts | 0.299 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 15.370 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 12.852 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -321,6 +321,6 @@ A tool verdict says what happened in one run. It is not a verdict about the app,
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51040906720` at commit `d2338c6ff8df4e90c786eeac5fcf786de765097c`, against a build hashing to `037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51065725751` at commit `26e1b2a73d1ce7aa7e9909ad1f911ae83621ff1c`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
 
-Produced 2026-12-22T11:05:47Z.
+Produced 2026-12-22T13:12:38Z.

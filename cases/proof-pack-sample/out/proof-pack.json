@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-22T11:05:47Z",
+ "generated_at": "2026-12-22T13:12:38Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -46,18 +46,18 @@
  },
  "artefact": {
   "name": "northwind-tickets-4.2.1.apk",
-  "sha256": "037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2",
-  "bytes": 8591,
+  "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
+  "bytes": 8595,
   "package": "com.northwind.tickets",
   "tag": "client_supplied_unverified",
   "members": [
    {
     "name": "AndroidManifest.xml",
     "size": 2276,
-    "compressed_size": 818,
+    "compressed_size": 817,
     "method": "deflate",
-    "crc32": "ad511c15",
-    "sha256": "cc9f9365d5e3582da62fc9dd4f3cd4beb2beb24acce6551779943d38ea8e4b04"
+    "crc32": "eae7d385",
+    "sha256": "c8d37672149b4d0246bc0b7f49ebb5121bbfccfa4cf696b08c127c00bd4011d0"
    },
    {
     "name": "resources.arsc",
@@ -70,37 +70,37 @@
    {
     "name": "classes.dex",
     "size": 1460,
-    "compressed_size": 883,
+    "compressed_size": 881,
     "method": "deflate",
-    "crc32": "7bb7155f",
-    "sha256": "bdaf9fa4d39be11c90c4c0deed73bd42675ebb70c8b18c0667c0be3df0a77b2d"
+    "crc32": "47db096b",
+    "sha256": "d4baaec2adadb7b15aad15dae513d5b98b081077e53da35f0382bc08e07225f0"
    },
    {
-    "name": "META-INF/SAMPLE.SF",
+    "name": "META-INF/PROOFPAC.SF",
     "size": 412,
-    "compressed_size": 299,
+    "compressed_size": 298,
     "method": "deflate",
-    "crc32": "7c97b379",
-    "sha256": "2874a646d6f0a13eee728ea96b5cdd8fe0bd388c7ddcc53975828d5d6e5946f3"
+    "crc32": "a2bc4d37",
+    "sha256": "d2853f55f10c6ec15a21fdb7067e4aff648ef4f5906119080e8f6d8208b5cbda"
    },
    {
-    "name": "META-INF/SAMPLE.RSA",
-    "size": 1256,
-    "compressed_size": 1087,
+    "name": "META-INF/PROOFPAC.RSA",
+    "size": 1276,
+    "compressed_size": 1091,
     "method": "deflate",
-    "crc32": "8071c8f8",
-    "sha256": "07c221a08f699eb51dc30367bab7aaea4c664aa2b4e87b9cf466f3f0f5e699a4"
+    "crc32": "838507ff",
+    "sha256": "4639d98b2edf7c18cdc2dee00a1bdbdea827b21efd4ff353d7e77aeece7afbbf"
    },
    {
     "name": "META-INF/MANIFEST.MF",
     "size": 285,
-    "compressed_size": 218,
+    "compressed_size": 216,
     "method": "deflate",
-    "crc32": "465b3cb1",
-    "sha256": "878e2cd1604b010e935f2ac472c20f7f90633cfe8fd533c709867f05c0a0274a"
+    "crc32": "2199b0cf",
+    "sha256": "45df7acbc958cb1f7c4f55d72cc78592f00699a75d42ad15cb1e67b6cdd3de70"
    }
   ],
-  "signature_note": "signed by the case's one test key, a6:08:ef:d9:42:b3:64:02:53:b4:7f:a6:5b:1a:b9:76:fb:f0:09:f6:29:70:f5:ea:44:fc:5e:04:cb:49:15:4e, which is not the vendor's",
+  "signature_note": "signed by the case's one test key, EA:EE:79:B6:5E:A2:1E:62:DB:A7:5E:29:63:F4:87:E1:8F:47:BB:E3:75:E5:38:50:DB:F6:DE:9C:A7:47:58:B9, which is not the vendor's",
   "identity_note": "the build is what the customer says it is: the signature is the sample's own test key, and Arsenal did not obtain the file from the vendor",
   "no_modification": "Nothing in this pipeline modifies or re-signs a build. The bytes and the signature in this pack are the ones the local run installed."
  },
@@ -369,7 +369,7 @@
    "inputs": [],
    "locator": "AndroidManifest.xml: <activity android:name=\".share.ShareReceiverActivity\">",
    "excerpt": "Exported activity: .share.ShareReceiverActivity",
-   "sha256": "037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2",
+   "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": {
     "verdict": "found",
     "reason": "found_with_pair"
@@ -380,11 +380,11 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51040906720",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51065725751",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
-   "sha256": "037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2",
+   "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": null
   },
   {
@@ -394,9 +394,9 @@
    "shows": "the token the harness received, NW-DEMO-TOKEN-0001, is byte-identical to a string literal in classes.dex, so it is compiled into the build and is the same in every install",
    "source": "the container's own members",
    "inputs": [],
-   "locator": "AndroidManifest.xml, resources.arsc, classes.dex, META-INF/SAMPLE.SF, META-INF/SAMPLE.RSA, META-INF/MANIFEST.MF",
+   "locator": "AndroidManifest.xml, resources.arsc, classes.dex, META-INF/PROOFPAC.SF, META-INF/PROOFPAC.RSA, META-INF/MANIFEST.MF",
    "excerpt": "searched 6 members for NW-DEMO-TOKEN-0001: classes.dex",
-   "sha256": "037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2",
+   "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": {
     "verdict": "found",
     "reason": "found_with_pair"
@@ -521,10 +521,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51040906720",
-  "commit": "d2338c6ff8df4e90c786eeac5fcf786de765097c",
-  "apk_sha256": "037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2",
-  "produced_at": "2026-12-22T11:05:47Z",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51065725751",
+  "commit": "26e1b2a73d1ce7aa7e9909ad1f911ae83621ff1c",
+  "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
+  "produced_at": "2026-12-22T13:12:38Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -679,7 +679,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-22T11:05:47Z",
+  "when": "2026-12-22T13:12:38Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -688,20 +688,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0023069099999588616
+    "seconds": 0.0001934219999952802
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 14.897,
+    "seconds": 12.257,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.22514006000005793
+    "seconds": 0.2952888370000153
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.24491402000001017
+    "seconds": 0.29895036799999275
    },
    {
     "phase": "human review",
@@ -714,7 +714,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 15.369360990000027
+  "total_seconds": 12.851432627000003
  },
  "gaps": [
   {
