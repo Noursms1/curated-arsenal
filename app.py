@@ -797,14 +797,20 @@ def _intigriti_lookup(reference: Optional[str] = None):
     """
     from engine import intigriti_api
 
+    from engine import intigriti_profile
+
     credentials = _intigriti_credentials()
     if credentials is None:
         return None
-    pat, _username = credentials
+    pat, username = credentials
     wanted = str(reference or "").strip()
 
     def lookup(program: str):
-        return intigriti_api.fetch_program_scope(wanted or program, pat)
+        record, scope = intigriti_api.fetch_program_bundle(wanted or program, pat)
+        # The profile travels on the scope so the gate reads the program's own
+        # structured rules, not a keyword match over its prose.
+        scope.profile = intigriti_profile.build_profile(record, username=username)
+        return scope
 
     return lookup
 
@@ -822,6 +828,54 @@ def _program_source(body: Dict[str, Any]) -> str:
             {"reason": "unknown_program_source"},
         )
     return value
+
+
+SOURCE_LABELS = {"hackerone": "HackerOne", "intigriti": "Intigriti"}
+
+
+def _resolve_source(body: Dict[str, Any]) -> str:
+    """Which platform this request's program is on, or a refusal.
+
+    A named source is used exactly as given. An unnamed one is defaulted to
+    HackerOne only when nothing in the request could point at Intigriti: with an
+    Intigriti token present, the same handle could live on either platform, and a
+    scan verified against the platform the caller did not pick is the one thing a
+    scope check must never do. So that case is refused and named, not guessed.
+    """
+    named = _program_source(body)
+    if named:
+        return named
+    if _intigriti_credentials() is not None:
+        raise ApiDenied(
+            "invalid_request",
+            "This request carries an Intigriti token, so program_source has to say which "
+            "platform the program is on: 'hackerone' or 'intigriti'. Nothing here is "
+            "verified against a platform you did not name.",
+            400,
+            {"reason": "program_source_required"},
+        )
+    return "hackerone"
+
+
+def _scope_lookup(body: Dict[str, Any], program: str):
+    """The live scope lookup for this request's program, and the platform it is on.
+
+    Every scan route goes through this, so a route cannot quietly ask HackerOne
+    about a program the caller named as Intigriti (or the reverse).
+    """
+    source = _resolve_source(body)
+    if source == "intigriti":
+        pat, _username = _require_intigriti_credentials()
+        reference = str(body.get("program_id") or program or "").strip()
+        if not reference:
+            raise ApiDenied(
+                "invalid_request",
+                "An Intigriti program needs program_id (the program's guid) or a handle.",
+                400,
+                {"reason": "program_required"},
+            )
+        return _intigriti_lookup(reference), source
+    return _hackerone_lookup(), source
 
 
 def _program_profile(body: Dict[str, Any], program: str):
@@ -848,10 +902,65 @@ def _program_profile(body: Dict[str, Any], program: str):
             {"reason": "program_required"},
         )
     try:
-        record = intigriti_api.fetch_program(program_id, pat)
+        record, _scope = intigriti_api.fetch_program_bundle(program_id, pat)
     except intigriti_api.IntigritiError as exc:
         raise _intigriti_failure(exc)
     return intigriti_profile.build_profile(record, username=username), record
+
+
+def _identification_handle(body: Dict[str, Any], source: str) -> Optional[str]:
+    """The researcher's own name on the platform the program is on.
+
+    A program's required header is written with a <username> placeholder, and the
+    username is the one belonging to the platform that asked for it.
+    """
+    if source == "intigriti":
+        credentials = _intigriti_credentials()
+        return credentials[1] if credentials else None
+    return _hackerone_handle(body)
+
+
+def _run_profile(body: Dict[str, Any], program: str, scope: Any, source: str):
+    """The profile a run's identification is built from.
+
+    A scope that carries its own profile (Intigriti) is used as it came; a
+    HackerOne program's profile is the one a person read and committed.
+    """
+    attached = getattr(scope, "profile", None) if scope is not None else None
+    if attached:
+        return attached
+    if source == "intigriti":
+        profile, _record = _program_profile(body, program)
+        return profile
+    if not program:
+        return None
+    from engine import program_profiles
+
+    return program_profiles.get_profile(program)
+
+
+def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source: str) -> Dict[str, str]:
+    """The identification headers every request in this run must carry.
+
+    A header the run cannot form is a refusal, not a run that goes out
+    unidentified: the program asked to be able to tell this traffic apart.
+    """
+    from engine import program_profiles
+
+    if not profile:
+        return {}
+    block = program_profiles.required_headers(
+        profile, handle=_identification_handle(body, source)
+    )
+    if block.get("problems"):
+        raise ApiDenied(
+            "scope_denied",
+            "this program requires a header this run cannot form: %s"
+            % "; ".join(block["problems"]),
+            403,
+            {"reason": "program_header_unreadable", "problems": block["problems"]},
+        )
+    return dict(block.get("headers") or {})
 
 
 def _hackerone_lookup():
@@ -1433,7 +1542,14 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
     if not text:
         lookup = (call.fields or {}).get("scope_lookup") or _hackerone_lookup()
         text = _scope_policy(lookup, program)
-        source = "hackerone"
+        # Name the platform the text was read from: the authorisation record
+        # already carries which one verified the scope.
+        authorisation = getattr(call, "authorization", None)
+        platform_source = str(getattr(authorisation, "source", "") or "")
+        source = {
+            "intigriti_api": "intigriti",
+            "hackerone_api": "hackerone",
+        }.get(platform_source, "hackerone")
     if not text:
         return None
     return {"text": text, "source": source, "read_at": _now_iso()}
@@ -1721,12 +1837,14 @@ def api_run_tool(tool_id: str):
         _refuse_unverifiable_arguments(argv, targets)
     if targets:
         program = _require_program(body, targets)
-        lookup = _memo_lookup(_hackerone_lookup())
+        lookup, source = _scope_lookup(body, program)
+        lookup = _memo_lookup(lookup)
         call.fields["scope_lookup"] = lookup
         allow_attested = _allow_attested(body)
         for target in targets:
             call.authorize(
-                program, target, declared, lookup, allow_attested, strict, tool_class
+                program, target, declared, lookup, allow_attested, strict, tool_class,
+                source=source,
             )
 
     # The scope says where a run may go; the program's own rule says whether it
@@ -1744,7 +1862,8 @@ def api_run_tool(tool_id: str):
         # names the program it is being read for, and passes the same gate a host
         # does, with the class the registry gives the tool.
         program = _require_program(body, targets)
-        lookup = _memo_lookup(_hackerone_lookup())
+        lookup, source = _scope_lookup(body, program)
+        lookup = _memo_lookup(lookup)
         call.fields["scope_lookup"] = lookup
         _policy_gate_or_deny(body, program, lookup, _allow_attested(body), tool_class)
 
@@ -1959,6 +2078,7 @@ def _suggestion_verdict(
     store_asset: Optional[Dict[str, Any]] = None,
     tool_id: Optional[str] = None,
     policy: Optional[Dict[str, Any]] = None,
+    source: str = "",
 ) -> Dict[str, Any]:
     """What api_run_tool would do with this argv, without doing it.
 
@@ -2054,6 +2174,7 @@ def _suggestion_verdict(
                 allow_attested=allow_attested,
                 strict=strict,
                 tool_class=tool_class,
+                source=source,
             )
         except ScopeDenied as denied:
             verdict = {"runnable": False, "reason": denied.message}
@@ -2244,11 +2365,15 @@ def _program_policy(scope: Any, allow_attested: bool = False,
         automation = (record or {}).get("automation")
         if isinstance(automation, dict) and automation.get("state"):
             profile = {"handle": handle, "automation": automation}
+    # A source that publishes its rules as fields (Intigriti) puts the profile
+    # on the scope. It decides before the keyword rules do, so a structured rule
+    # - a zero rate, a header that cannot be formed - is not overruled by prose.
+    scope_profile = getattr(scope, "profile", None) if scope is not None else None
     verdict = program_rules.check(
         policy_text,
         getattr(scope, "instructions", None) if scope is not None else None,
         tool_class or program_rules.CLASS_AUTOMATED,
-        profile=profile,
+        profile=scope_profile or profile,
         handle=handle,
         allow_attested=allow_attested,
     )
@@ -2311,7 +2436,10 @@ def api_tool_suggestions():
     strict = _scope_mode(body) == "program"
     declared = _declared_entry(body)
     allow_attested = _allow_attested(body)
-    lookup = _hackerone_lookup()
+    source = ""
+    lookup = None
+    if program:
+        lookup, source = _scope_lookup(body, program)
 
     asset_types: List[str] = []
     scope = None
@@ -2320,12 +2448,13 @@ def api_tool_suggestions():
         try:
             if lookup is not None:
                 scope = lookup(program)
-            elif call.engagements is not None:
+            elif call.engagements is not None and source != "intigriti":
                 engagement = call.engagements.get(program)
                 if engagement is not None:
                     scope_note = "the scope file stored for this program"
-        except Exception as exc:  # HackerOneError, or anything the lookup raises
-            scope_note = "HackerOne could not return this program's scope: %s" % exc
+        except Exception as exc:  # the platform's own error, or anything the lookup raises
+            scope_note = "%s could not return this program's scope: %s" % (
+                SOURCE_LABELS.get(source, "HackerOne"), exc)
         if scope is not None:
             asset_types = list(getattr(scope, "other_assets", {}) or {})
 
@@ -2371,6 +2500,7 @@ def api_tool_suggestions():
             store_asset,
             tool.get("id"),
             verdict_for(tool_class),
+            source,
         )
         candidates.append(
             {
@@ -2394,6 +2524,7 @@ def api_tool_suggestions():
             "target": target,
             "detected_type": plan["detected_type"],
             "program": program or None,
+            "program_source": source or None,
             "scope_source": scope_note,
             "policy": policy_verdicts.get(program_rules.CLASS_AUTOMATED),
             # One verdict per class, so a caller can see why a passive tool is
@@ -2601,10 +2732,11 @@ def api_workflow_recon():
     if not target:
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = _require_program(body, [target])
-    lookup = _hackerone_lookup()
+    lookup, source = _scope_lookup(body, program)
     allow_attested = _allow_attested(body)
     strict = _scope_mode(body) == "program"
-    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict,
+                   source=source)
 
     # A session named by the run is opened and checked here, before anything is
     # fetched: its program, its host, and the program's own rules. A session
@@ -2626,6 +2758,11 @@ def api_workflow_recon():
     max_hosts = max(1, min(max_hosts, 50))
 
     scope = _program_scope(lookup, program)
+    # The chain's own requests go to the program's hosts, so the program's
+    # required identification goes on them too: a run that skipped it would be
+    # traffic the program asked not to receive.
+    run_profile = _run_profile(body, program, scope, source)
+    run_headers = _run_headers(run_profile, body, source)
     report = recon.run(
         target,
         program=program,
@@ -2635,8 +2772,10 @@ def api_workflow_recon():
         include_endpoints=bool(body.get("include_endpoints", True)),
         max_route_checks=_route_check_cap(body),
         policy=getattr(scope, "policy", None) if scope is not None else None,
+        profile=run_profile,
         allow_attested=allow_attested,
         session=(call.fields or {}).get("session_material"),
+        headers=run_headers,
     )
     step = report["steps"]["subdomains"]
     result: Dict[str, Any] = {
@@ -2690,7 +2829,8 @@ def api_workflow_recon():
         call.tool_version = registry().version_of(scanner)
         for host in live:
             try:
-                call.authorize(program, host, _declared_entry(body), lookup, allow_attested, strict)
+                call.authorize(program, host, _declared_entry(body), lookup, allow_attested,
+                               strict, source=source)
             except ApiDenied as denied:
                 skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
                 continue
@@ -2768,12 +2908,11 @@ def api_recon():
     if not target:
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = _require_program(body, [target])
-    source = _program_source(body)
-    reference = str(body.get("program_id") or program or "").strip()
-    lookup = _intigriti_lookup(reference) if source == "intigriti" else _hackerone_lookup()
+    lookup, source = _scope_lookup(body, program)
     allow_attested = _allow_attested(body)
     strict = _scope_mode(body) == "program"
-    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict,
+                   source=source)
 
     asset_types: List[str] = []
     scope = None
@@ -2791,6 +2930,8 @@ def api_recon():
         raise ApiDenied("invalid_request", "max_hosts must be a whole number.", 400)
     max_hosts = max(1, min(max_hosts, 50))
 
+    run_profile = _run_profile(body, program, scope, source)
+    run_headers = _run_headers(run_profile, body, source)
     report = recon.run(
         target,
         program=program,
@@ -2800,7 +2941,9 @@ def api_recon():
         include_endpoints=bool(body.get("include_endpoints", True)),
         max_route_checks=_route_check_cap(body),
         policy=getattr(scope, "policy", None) if scope is not None else None,
+        profile=run_profile,
         allow_attested=allow_attested,
+        headers=run_headers,
     )
     # The scan pipeline, when the caller asks for it: the map decides which tool
     # runs on which parameter, and every result lands in this same run.
@@ -2850,11 +2993,13 @@ def api_smart_scan():
     if target_type == "unknown":
         raise ApiDenied("invalid_target", "target is not a domain, IP address or URL.", 400)
     program = _require_program(body, [target])
-    lookup = _memo_lookup(_hackerone_lookup())
+    lookup, source = _scope_lookup(body, program)
+    lookup = _memo_lookup(lookup)
     call.fields["scope_lookup"] = lookup
     allow_attested = _allow_attested(body)
     strict = _scope_mode(body) == "program"
-    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict)
+    call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict,
+                   source=source)
 
     call.fields["credential"] = _preflight_hackerone_credentials()
     plans = scan_planner.plan_for_target(target, registry().public_tools())
@@ -3678,9 +3823,9 @@ def api_validate_findings():
     if target:
         program = _require_program(body, [target])
         strict = _scope_mode(body) == "program"
-        lookup = _hackerone_lookup()
+        lookup, source = _scope_lookup(body, program)
         call.authorize(program, target, _declared_entry(body), lookup,
-                       _allow_attested(body), strict)
+                       _allow_attested(body), strict, source=source)
     else:
         lookup = None
     result = _validate(call, body, [item for item in findings if isinstance(item, dict)],
@@ -3701,9 +3846,9 @@ def api_validate_run(run_id: str):
     program = run.get("program")
     if target:
         strict = _scope_mode(body) == "program"
-        lookup = _hackerone_lookup()
+        lookup, source = _scope_lookup(body, program)
         call.authorize(program, target, _declared_entry(body), lookup,
-                       _allow_attested(body), strict)
+                       _allow_attested(body), strict, source=source)
     else:
         lookup = None
     result = _validate(call, body, run.get("findings") or [], target, run=run, lookup=lookup)

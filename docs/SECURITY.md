@@ -76,11 +76,19 @@ behaves as it did before. Wiping the state store reverts every caller to the
 committed baseline, so it is the one way a suspension can be lifted without a
 decision. `docs/ACCESS.md` has the full model.
 
-## Scope: verified_hackerone, verified or attested
+## Scope: verified_hackerone, verified_intigriti, verified or attested
 
-The API key is the real control. Scope is a second gate, and it comes in three
+The API key is the real control. Scope is a second gate, and it comes in four
 strengths. The response never blurs them: `authorization.verification` is
-`verified_hackerone`, `verified` or `attested`.
+`verified_hackerone`, `verified_intigriti`, `verified` or `attested`, and the
+platform that answered is named in `verified_against` and `source`.
+
+The platform is the one the caller named in `program_source`. A request that
+names Intigriti is answered by Intigriti or refused: it is never satisfied by a
+stored HackerOne engagement and never falls back to a HackerOne lookup, because
+the same handle on two platforms is two different programs with two different
+scopes. A request that carries an Intigriti token and names no source is refused
+(`program_source_required`), since the server would otherwise have to guess.
 
 **verified_hackerone** - the request carried HackerOne API credentials, so the
 server pulled the program's structured scope from `api.hackerone.com` during
@@ -88,6 +96,14 @@ that request and matched the target against it. This is the strongest path: the
 scope is the program's own, not a copy that can drift. `verified_against` reads
 `api.hackerone.com` and `source` reads `hackerone_api`. The lookup is checked
 before the target check and before any process starts.
+
+**verified_intigriti** - the request named Intigriti and carried a personal
+access token, so the server pulled the program's domains and rules of engagement
+from `api.intigriti.com` during that request and matched the target against them.
+`verified_against` reads `api.intigriti.com` and `source` reads `intigriti_api`.
+The rules of engagement are fields, so the gate reads the program's own rate and
+required header rather than a reading of its prose; a zero rate is a prohibition
+and refuses the run.
 
 **verified** - a scope file is committed at `data/engagements/<handle>.json` for
 that program. The target must match one of its entries. If the caller also
@@ -155,6 +171,7 @@ the response says so.
 | path | what was checked against | label |
 | --- | --- | --- |
 | HackerOne API | the program's scope from `api.hackerone.com` this request | `verified_hackerone` |
+| Intigriti API | the program's domains and rules from `api.intigriti.com` this request | `verified_intigriti` |
 | committed file | `data/engagements/<handle>.json` at this commit | `verified` |
 | declaration | what the caller said, and nothing else | `attested` |
 

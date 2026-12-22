@@ -153,12 +153,42 @@ A HackerOne program with no Intigriti counterpart resolves exactly as it did
 before this module existed: same scope lookup, same profile lookup, no rate
 field, no headers.
 
+## What a scan does with it
+
+A scan names its platform: `program_source: "intigriti"` on every route that
+checks a scope, and the panel's selection writes it. The selection carries the
+handle, the program's guid and the platform, so the scan route does not have to
+guess which platform a handle belongs to.
+
+- The **scope** comes from Intigriti or the run is refused. A stored HackerOne
+  engagement for the same handle is not consulted for an Intigriti selection,
+  and a HackerOne lookup is not made: two platforms with one handle are two
+  programs.
+- The **gate** reads the profile built from the rules of engagement, so a zero
+  rate refuses the run even when the rules description reads friendly.
+- The **rate** reaches the pipeline's spacing and the recon chain's route delay.
+- The **required header** goes on every request the run makes to the program's
+  hosts: the recon chain's page fetch, its route checks, and every tool run.
+  The recon report's `identification` block lists the headers by name.
+- The **record** says `verified_intigriti`, `source: intigriti_api`,
+  `verified_against: api.intigriti.com`, and a refused token is
+  `intigriti_credentials_rejected`, named as Intigriti.
+
+The panel's program picker and the program field are one selection: picking an
+Intigriti program writes the handle and the platform the way picking a HackerOne
+program does.
+
 ## Not done, and why
 
 - **No real program has been fetched.** The API answers 401 without a token, so
   every test runs against fixtures shaped from the published OpenAPI definitions
   and the live paths were checked for existence only. The first real call needs a
   PAT and the researcher's Intigriti username.
+- **`engine/program_sources.py` is not on the request path.** It resolves one
+  program across both platforms and reports which answered, and it is still the
+  place the precedence rule is stated and tested, but the routes resolve a single
+  named source rather than trying both. Trying both is exactly the guess the
+  named-source rule forbids.
 - **Domain types are read from their names, not their ids.** The API sends
   `{"id": 2, "value": "Wildcard"}`; the docs never list the numbering, so the
   value is what is read. A type this build does not recognise is counted as

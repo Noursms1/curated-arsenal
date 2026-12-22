@@ -258,6 +258,7 @@ def run(
     profile: Optional[Dict[str, Any]] = None,
     allow_attested: bool = False,
     session: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Run the chain and return the report. Never raises for a source failure.
 
@@ -303,7 +304,12 @@ def run(
     # 3 and 4 -- one page fetch, shared by the endpoint and fingerprint steps
     page: Optional[http.Answer] = None
     if target_host:
+        # The program's own required identification replaces what this app would
+        # have sent: a program that asked for a header asked for it on every
+        # request, and the chain's first request to the target is this one.
         page_headers = dict(http.BROWSER_HEADERS, **{"User-Agent": http.BROWSER_USER_AGENT})
+        if headers:
+            page_headers.update(headers)
         page = http.fetch(
             "https://%s/" % target_host,
             timeout=timeout,
@@ -465,6 +471,13 @@ def run(
         },
     }
 
+    # What identification this run sent, by name. The values are the program's
+    # own requirement, not a secret, but the names are what a reader needs to
+    # check the run against the program's rules.
+    report["identification"] = {
+        "headers": sorted(str(name) for name in (headers or {})),
+        "source": "program" if headers else None,
+    }
     report["edge"] = _edge_for(dns_step.get("hosts") or [], by_address, page, target_host)
     # The plan is built twice on purpose: the first pass is what decides which
     # paths are worth spending the cap on, the second carries the answers back
@@ -489,6 +502,7 @@ def run(
         priority=[item.get("endpoint") for item in preview.get("entries") or []],
         allow_attested=bool(allow_attested),
         session=session,
+        headers=headers,
     )
     if route_checks.get("state") == "checked":
         endpoints_step["sentence"] = (endpoints_step.get("sentence") or "").strip() + " " + (
@@ -589,6 +603,7 @@ def _confirm_routes(
     allow_attested: bool = False,
     fetcher: Any = None,
     session: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Ask the candidate paths whether they answer, if the program allows it.
 
@@ -651,6 +666,7 @@ def _confirm_routes(
         priority=priority,
         fetcher=fetcher,
         session=session,
+        headers=headers,
     )
     summary["posture"] = posture
     summary["session"] = _session_note(session)

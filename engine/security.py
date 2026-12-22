@@ -201,6 +201,7 @@ class ApiCall:
         allow_attested: bool = False,
         strict: bool = False,
         tool_class: str = "automated",
+        source: str = "",
     ) -> Authorization:
         """Check the target under a program, then apply that program's limit.
 
@@ -224,6 +225,7 @@ class ApiCall:
                 allow_attested=allow_attested,
                 strict=strict,
                 tool_class=tool_class,
+                source=source,
             )
         except ScopeDenied as denied:
             # A missing or malformed declaration is a bad request; a target that
@@ -234,7 +236,12 @@ class ApiCall:
                 "invalid_program",
                 "program_scope_required",
             )
-            if denied.reason in ("hackerone_unavailable", "hackerone_credentials_rejected"):
+            if denied.reason in (
+                "hackerone_unavailable",
+                "hackerone_credentials_rejected",
+                "intigriti_unavailable",
+                "intigriti_credentials_rejected",
+            ):
                 raise ApiDenied(
                     "upstream_unavailable",
                     denied.message,

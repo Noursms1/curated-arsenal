@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from engine import intigriti_profile, pipeline, program_profiles
+from engine import intigriti_api, intigriti_profile, pipeline, program_profiles
 from engine.intigriti_api import parse_program
 
 FIXTURES = Path(__file__).parent / "fixtures" / "intigriti"
@@ -239,3 +239,55 @@ def test_the_run_hands_the_headers_to_the_runner():
     assert outcome["state"] == "ran"
     assert seen["headers"] == {"X-Bug-Bounty": "Intigriti-nour"}
     assert outcome["rate"]["source"] == "profile"
+
+
+# --- the placeholder is not written one way --------------------------------
+@pytest.mark.parametrize(
+    "form",
+    ["X-Bug-Bounty: <username>", "X-Bug-Bounty: {username}", "X-Bug-Bounty: {Username}"],
+)
+def test_every_spelling_of_the_username_placeholder_is_filled(form):
+    """Live programs publish all three, and one spelling is not the others.
+
+    A client that knows only "<username>" refuses "{Username}" as an unfillable
+    header, which on those programs is every run.
+    """
+    program = intigriti_api.Program(
+        program_id="guid",
+        handle="acme",
+        name="Acme",
+        domains=(intigriti_api.Domain(identifier="acme.example", type_name="Url"),),
+        rules=intigriti_api.RulesOfEngagement(
+            version_id="v1",
+            description="Automated testing is permitted.",
+            requirements=intigriti_api.TestingRequirements(
+                automated_tooling=5, request_header=form
+            ),
+        ),
+        fetched_at="2026-12-19T10:00:00Z",
+    )
+    built = intigriti_profile.build_profile(program, username="nour")
+    headers, problems = intigriti_profile.headers_of(built)
+    assert problems == []
+    assert headers == {"X-Bug-Bounty": "nour"}
+
+
+def test_an_unfilled_placeholder_is_still_refused():
+    program = intigriti_api.Program(
+        program_id="guid",
+        handle="acme",
+        name="Acme",
+        domains=(intigriti_api.Domain(identifier="acme.example", type_name="Url"),),
+        rules=intigriti_api.RulesOfEngagement(
+            version_id="v1",
+            description="Automated testing is permitted.",
+            requirements=intigriti_api.TestingRequirements(
+                automated_tooling=5, request_header="X-Bug-Bounty: {Username}"
+            ),
+        ),
+        fetched_at="2026-12-19T10:00:00Z",
+    )
+    built = intigriti_profile.build_profile(program, username=None)
+    headers, problems = intigriti_profile.headers_of(built)
+    assert headers == {}
+    assert problems

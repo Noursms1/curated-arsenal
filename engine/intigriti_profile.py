@@ -40,7 +40,13 @@ from . import intigriti_api, program_profiles
 from .intigriti_api import Program, RulesOfEngagement, TestingRequirements
 
 USERNAME_PLACEHOLDER = "<username>"
-_PLACEHOLDER_RE = re.compile(r"<\s*username\s*>", re.I)
+# The username placeholder is not written one way. Intigriti's own example uses
+# "<username>", and programs publish "{Username}" and "{username}" as well; a
+# client that knows one spelling refuses the others as an unfillable header,
+# which on the programs that use them is every run. All three are filled, and
+# anything left over is still a problem rather than a literal sent to the
+# program.
+_PLACEHOLDER_RE = re.compile(r"(?:<\s*username\s*>|\{\s*username\s*\})", re.I)
 _UA_PREFIX_RE = re.compile(r"^\s*user-agent\s*:\s*", re.I)
 
 SECTION_TESTING = "Testing requirements"

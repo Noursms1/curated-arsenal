@@ -72,8 +72,45 @@ PROGRAM_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 HACKERONE_HOSTS = ("hackerone.com", "www.hackerone.com")
 
 
-def _hackerone_reason(exc: BaseException, message: str) -> str:
-    """Which HackerOne failure this is, without relying on the message alone."""
+# What a scope verified against each platform is recorded as. The audit trail is
+# what a program would be shown if it asked how a scan was authorised, so the
+# platform that answered is named rather than assumed to be the first one.
+PLATFORMS: Dict[str, Dict[str, str]] = {
+    "hackerone": {
+        "label": "HackerOne",
+        "api": "hackerone_api",
+        "host": "api.hackerone.com",
+        "verification": "verified_hackerone",
+        "reason": "hackerone",
+    },
+    "intigriti": {
+        "label": "Intigriti",
+        "api": "intigriti_api",
+        "host": "api.intigriti.com",
+        "verification": "verified_intigriti",
+        "reason": "intigriti",
+    },
+}
+
+
+def platform_of(source: Any) -> Dict[str, str]:
+    """The record fields for one program source, defaulting to HackerOne."""
+    key = str(source or "").strip().lower() or "hackerone"
+    return PLATFORMS.get(key, PLATFORMS["hackerone"])
+
+
+def _hackerone_reason(exc: BaseException, message: str, source: Any = "hackerone") -> str:
+    """Which platform failure this is, and which platform it came from."""
+    platform = platform_of(source)
+    prefix = platform["reason"]
+    try:
+        from .intigriti_api import IntigritiCredentialsRejected
+    except Exception:  # pragma: no cover - the module ships with the app
+        IntigritiCredentialsRejected = None  # type: ignore[assignment]
+    if IntigritiCredentialsRejected is not None and isinstance(
+        exc, IntigritiCredentialsRejected
+    ):
+        return "intigriti_credentials_rejected"
     try:
         from .hackerone_api import HackerOneCredentialsRejected
     except Exception:  # pragma: no cover - the module ships with the app
@@ -84,8 +121,8 @@ def _hackerone_reason(exc: BaseException, message: str) -> str:
         return "hackerone_credentials_rejected"
     lowered = message.lower()
     if "credential" in lowered and "reject" in lowered:
-        return "hackerone_credentials_rejected"
-    return "hackerone_unavailable"
+        return prefix + "_credentials_rejected"
+    return prefix + "_unavailable"
 
 
 class EngagementError(Exception):
@@ -212,7 +249,8 @@ def _eligibility_words(detail: Dict[str, Any]) -> str:
 
 
 def _wrong_scan_type_message(
-    host: str, program: str, detail: Dict[str, Any], scope: Any = None
+    host: str, program: str, detail: Dict[str, Any], scope: Any = None,
+    platform: str = "HackerOne",
 ) -> str:
     """The target is in scope, as an asset type a hostname scan cannot check.
 
@@ -256,7 +294,8 @@ def _wrong_scan_type_message(
     counts = getattr(scope, "counts", None) or {}
     if counts.get("total"):
         arithmetic = counts_arithmetic(counts)
-        message += " HackerOne lists %s for this program: %s.%s" % (
+        message += " %s lists %s for this program: %s.%s" % (
+            platform,
             asset_count(counts["total"]),
             describe_counts(counts),
             (" That is %s." % arithmetic) if arithmetic else "",
@@ -264,7 +303,8 @@ def _wrong_scan_type_message(
     return message
 
 
-def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
+def _not_in_scope_message(host: str, program: str, scope: Any,
+                          platform: str = "HackerOne") -> str:
     """Why a target matched nothing, and how the program's assets break down.
 
     A program's structured scope mixes asset types: hosts, wildcards and IP
@@ -285,8 +325,8 @@ def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
     matchable = int(counts.get("matchable") or 0)
     if not counts.get("unmatchable") and not counts.get("excluded"):
         return (
-            "Target '%s' matches none of the %d in-scope assets HackerOne returns "
-            "for program '%s'." % (host, matchable, program)
+            "Target '%s' matches none of the %d in-scope assets %s returns "
+            "for program '%s'." % (host, matchable, platform, program)
         )
     total = counts.get("total")
     if total is None:
@@ -294,10 +334,11 @@ def _not_in_scope_message(host: str, program: str, scope: Any) -> str:
     arithmetic = counts_arithmetic(counts)
     return (
         "Target '%s' does not match any asset this scan can check for program "
-        "'%s'. HackerOne lists %s for it: %s.%s"
+        "'%s'. %s lists %s for it: %s.%s"
         % (
             host,
             program,
+            platform,
             asset_count(total),
             describe_counts(counts),
             (" That is %s." % arithmetic) if arithmetic else "",
@@ -417,25 +458,37 @@ class EngagementStore:
         allow_attested: bool = False,
         strict: bool = False,
         tool_class: str = "automated",
+        source: str = "",
     ) -> Authorization:
         """Decide whether a target may be scanned under a program.
 
         Two paths, and the response says which one was taken.
 
-        verified: a scope file is committed for this program. The target must
-        match one of its entries, and if the caller also declared an entry the
-        declaration must agree with the stored scope.
+        verified: a scope file is committed for this program, or a live lookup
+        for the platform the caller named answered. The target must match one of
+        its entries, and if the caller also declared an entry the declaration
+        must agree with it.
 
         attested: no scope file exists for this program. The caller must name
         the in-scope entry it is scanning under, and the target must match that
         declaration. Nothing here can check the program's published policy, so
         the record says attested and names the caller's key label.
+
+        `source` is the platform the caller named, and `hackerone` is the live
+        lookup for that platform (the argument keeps its name for every existing
+        caller; it is a lookup, not a HackerOne-only one). A request that named a
+        platform is answered by that platform or not at all: an Intigriti
+        selection is never satisfied by a stored HackerOne engagement, and never
+        falls back to a HackerOne lookup. That is the one thing a scope check
+        must not do - widen, or answer for a program the caller did not pick.
         """
         try:
             handle = normalise_program(program)
         except EngagementError as exc:
             raise ScopeDenied("invalid_program", str(exc))
         host = extract_host(target)
+        platform = platform_of(source)
+        live_only = str(source or "").strip().lower() == "intigriti"
 
         if strict:
             # A caller that selected a program gets that program's scope or
@@ -446,15 +499,20 @@ class EngagementStore:
             # has to agree with the stored entry. What is not accepted here is
             # the caller's own declaration standing in for a scope nobody wrote
             # down - that stays on the attested path, and only when allowed.
-            engagement = self.get(handle)
-            if engagement is not None:
-                return self._authorize_stored(engagement, host, declared_entry)
+            #
+            # A stored engagement is a HackerOne record, so it cannot answer for
+            # an Intigriti program: the same handle on two platforms is two
+            # different programs with two different scopes.
+            if not live_only:
+                engagement = self.get(handle)
+                if engagement is not None:
+                    return self._authorize_stored(engagement, host, declared_entry)
             if hackerone is None:
                 raise ScopeDenied(
                     "program_scope_required",
-                    "A program is selected, so its scope has to come from HackerOne "
-                    "for this request. Send HackerOne API credentials, or clear the "
-                    "program selection to use another path.",
+                    "A program is selected, so its scope has to come from %s for this "
+                    "request. Send %s credentials, or clear the program selection to use "
+                    "another path." % (platform["label"], platform["label"]),
                 )
             return self._authorize_hackerone(
                 handle,
@@ -464,6 +522,7 @@ class EngagementStore:
                 tool_class=tool_class,
                 allow_attested=allow_attested,
                 attested_by=attested_by,
+                source=source,
             )
 
         if hackerone is not None:
@@ -474,6 +533,16 @@ class EngagementStore:
                 tool_class=tool_class,
                 allow_attested=allow_attested,
                 attested_by=attested_by,
+                source=source,
+            )
+
+        if live_only:
+            # Named Intigriti with no Intigriti lookup: there is no other source
+            # this request may be answered from.
+            raise ScopeDenied(
+                "intigriti_credentials_required",
+                "This program was named as an Intigriti program, so its scope has to come "
+                "from Intigriti for this request. Send an Intigriti personal access token.",
             )
 
         engagement = self.get(handle)
@@ -544,13 +613,22 @@ class EngagementStore:
         tool_class: str = "automated",
         allow_attested: bool = False,
         attested_by: Optional[str] = None,
+        source: str = "",
     ) -> Authorization:
-        """Match the target against the scope HackerOne returns for this program."""
+        """Match the target against the scope the named platform returns.
+
+        The argument is still called `hackerone` because every caller passed it
+        by that name before a second platform existed; what it holds is the live
+        lookup for the platform the caller named, and the record says which one
+        answered.
+        """
+        platform = platform_of(source)
+        label = platform["label"]
         try:
             scope = hackerone(program)
-        except Exception as exc:  # HackerOneError, or anything the lookup raises
-            message = str(exc) or "HackerOne could not confirm the scope for this program."
-            raise ScopeDenied(_hackerone_reason(exc, message), message)
+        except Exception as exc:  # the platform's own error, or anything the lookup raises
+            message = str(exc) or "%s could not confirm the scope for this program." % label
+            raise ScopeDenied(_hackerone_reason(exc, message, source), message)
         excluded = first_match(scope.out_of_scope, host)
         if excluded is not None:
             detail = scope.detail_for(excluded.label) if hasattr(scope, "detail_for") else {}
@@ -574,19 +652,30 @@ class EngagementStore:
             if unmatchable:
                 raise ScopeDenied(
                     "in_scope_wrong_scan_type",
-                    _wrong_scan_type_message(host, program, unmatchable, scope),
+                    _wrong_scan_type_message(host, program, unmatchable, scope, label),
                 )
-            raise ScopeDenied("not_in_scope", _not_in_scope_message(host, program, scope))
+            raise ScopeDenied(
+                "not_in_scope", _not_in_scope_message(host, program, scope, label)
+            )
         detail = scope.detail_for(asset.label) if hasattr(scope, "detail_for") else {}
 
         # The program's own rules decide whether this kind of tool may run at
         # all. Checked after the target, before anything starts.
+        #
+        # The profile travels with the scope when the source publishes its rules
+        # as fields (Intigriti), and it is passed here rather than looked up by
+        # handle: a structured rule the program set itself - a zero rate, a
+        # header the run cannot form - has to be able to refuse, and a keyword
+        # rule over friendly prose would not. HackerOne scopes carry no profile,
+        # so nothing changes for them: the keyword rules and the stored profile
+        # decide exactly as before.
         from . import program_rules
 
         rules = program_rules.check(
             getattr(scope, "policy", None),
             getattr(scope, "instructions", None),
             tool_class,
+            profile=getattr(scope, "profile", None),
             handle=getattr(scope, "program", None),
             allow_attested=allow_attested,
         )
@@ -601,16 +690,17 @@ class EngagementStore:
 
         return Authorization(
             program=program,
-            program_name=program,
+            program_name=getattr(scope, "program_name", "") or program,
             scope_entry=asset.label,
             scope_entry_type=asset.kind,
-            verification="verified_hackerone",
-            source="hackerone_api",
+            verification=platform["verification"],
+            source=platform["api"],
             scope_stored_at=scope.fetched_at,
-            verified_against="api.hackerone.com",
+            verified_against=platform["host"],
             scope_mode="program" if strict else None,
-            # The scope is verified against HackerOne; the program's rule posture
-            # may still be a last-known one, and a run under it is attested.
+            # The scope is verified against the platform; the program's rule
+            # posture may still be a last-known one, and a run under it is
+            # attested.
             rule_attestation=rules.get("attestation_note") if rules.get("attested") else None,
             attested_by=attested_by if rules.get("attested") else None,
             asset={

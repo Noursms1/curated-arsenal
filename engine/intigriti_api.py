@@ -101,6 +101,11 @@ HOST_DOMAIN_TYPES = {
     "network": "cidr",
     "ip-range": "cidr",
     "ip range": "cidr",
+    # The live API sends the type name "IpRange" (and "Url", "iOS"), while the
+    # published table writes them with spaces. The name is what is matched, so
+    # the spellings it is seen with are all here; an IP range read as unmatchable
+    # is a refusal of a target that is in scope.
+    "iprange": "cidr",
 }
 
 
@@ -561,6 +566,13 @@ class ProgramScope:
     domains_version_id: str = ""
     rules_version_id: str = ""
     source: str = "intigriti"
+    # The profile built from this program's rules of engagement, when the caller
+    # that fetched the record also built one. The gate reads it so a structured
+    # rule - a zero rate, a required header - decides, instead of the prose.
+    profile: Optional[Dict[str, Any]] = None
+    # The record this scope was built from, so the profile can be built without
+    # a second lookup. Never serialised: it is the same data the scope carries.
+    record: Optional[Program] = None
 
     def detail_for(self, label: str) -> Dict[str, Any]:
         return dict(self.details.get(label) or {})
@@ -752,15 +764,28 @@ def fetch_program_scope(program_id: str, pat: str) -> ProgramScope:
 
     A burst of scans against one program makes one lookup rather than one per
     request, and the cache key is a hash of the token so the token itself is not
-    held as a key.
+    held as a key. The record the scope was built from travels on the scope, so
+    a caller that needs both (the gate wants the profile built from the record,
+    the authorisation wants the scope) still pays one lookup.
     """
     key = "%s|%s" % (_fingerprint(pat), (program_id or "").strip().lower())
     cached = CACHE.get(key)
     if cached is not None:
         return cached
-    scope = scope_from(fetch_program(program_id, pat))
+    record = fetch_program(program_id, pat)
+    scope = scope_from(record)
+    scope.record = record
     CACHE.set(key, scope)
     return scope
+
+
+def fetch_program_bundle(program_id: str, pat: str) -> Tuple[Program, ProgramScope]:
+    """The record and the scope a single lookup produced."""
+    scope = fetch_program_scope(program_id, pat)
+    record = getattr(scope, "record", None)
+    if record is None:  # pragma: no cover - only a scope built by hand
+        record = fetch_program(program_id, pat)
+    return record, scope
 
 
 def fetch_domains(program_id: str, version_id: str, pat: str) -> ProgramScope:

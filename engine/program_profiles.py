@@ -646,6 +646,15 @@ def drift(profile: Optional[Dict[str, Any]], live_text: Optional[str]) -> Option
     """
     if not profile or not live_text or not live_text.strip():
         return None
+    source = profile.get("source") or {}
+    if str(source.get("retrieved_via") or "") == "intigriti_researcher_api":
+        # A field-derived profile is not a reading of prose. Its automation
+        # quote is a sentence this app wrote from the program's own numbers, so
+        # it can never appear in the rules description, and comparing the two
+        # would report every Intigriti program as changed on every request. It
+        # was also built from the record fetched in this request, which makes it
+        # the current reading rather than a last-known one.
+        return None
     anchor = anchor_quote(profile)
     if not anchor:
         return None

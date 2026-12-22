@@ -18,6 +18,7 @@ from engine.intigriti_api import (
     IntigritiCredentialsRejected,
     IntigritiForbidden,
     IntigritiUnavailable,
+    assets_of,
     auth_headers,
     fetch_program,
     fetch_program_scope,
@@ -238,3 +239,30 @@ def test_the_scope_cache_answers_a_burst_with_one_lookup(monkeypatch):
     assert first is second
     assert len(seen) == 1
     intigriti_api.CACHE.clear()
+
+
+def test_the_live_ip_range_type_name_is_a_matchable_cidr():
+    """The API sends "IpRange"; the published table writes "IP range".
+
+    The type is read by name, so the spelling the API actually uses has to be
+    one the table knows: an IP range read as unmatchable is a refusal of a
+    target that is in scope.
+    """
+    program = parse_program(
+        {
+            "id": "guid",
+            "handle": "acme",
+            "name": "Acme",
+            "domains": {
+                "id": "d1",
+                "content": [
+                    {"id": "1", "endpoint": "203.0.113.0/24", "type": {"id": 4, "value": "IpRange"}},
+                    {"id": "2", "endpoint": "https://acme.example", "type": {"id": 1, "value": "Url"}},
+                ],
+            },
+        }
+    )
+    assets, details, other, counts = assets_of(program)
+    assert other == {}
+    assert counts["matchable"] == 2
+    assert any(asset.kind == "cidr" for asset in assets)

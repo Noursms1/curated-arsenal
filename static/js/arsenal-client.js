@@ -17,6 +17,11 @@
     const H1_TOKEN = "arsenalHackerOneToken";
     const INT_USER = "arsenalIntigritiUser";
     const INT_TOKEN = "arsenalIntigritiToken";
+    /* Which platform the selected program is on. The selection is one answer
+     * ("which program"), and this is the other half of it: the same handle can
+     * live on both platforms, and a scan verified against the one the user did
+     * not pick is worse than no scan. */
+    const PROGRAM_SOURCE = "arsenalProgramSource";
 
     /* Asked at most once per page load, so a dismissed or missing dialog does
      * not stall every scan. The settings panel is the reliable way in. */
@@ -185,6 +190,21 @@
         }
         body.program = handle;
         body.scope_mode = "program";
+        /* The platform travels with the request. Without it the server can only
+         * guess, and a guess is how a scan ends up verified against a program
+         * with the same handle on the other platform. */
+        const source = programSource();
+        body.program_source = source;
+        const selected = currentProgram();
+        const storedHandle = selected && selected.handle
+            ? String(selected.handle).trim().toLowerCase()
+            : "";
+        const typed = handle.trim().toLowerCase();
+        const sameSelection = !storedHandle || typed === storedHandle;
+        const id = selected && (selected.program_id || selected.id);
+        if (source === "intigriti" && id && sameSelection) {
+            body.program_id = String(id);
+        }
         settings.body = JSON.stringify(body);
         return settings;
     }
@@ -200,6 +220,16 @@
         if (creds.username && creds.token) {
             headers["X-HackerOne-Username"] = creds.username;
             headers["X-HackerOne-Token"] = creds.token;
+        }
+        /* Both pairs travel, and the body's program_source says which one the
+         * request is for. The server refuses a program named as Intigriti when
+         * no Intigriti token arrived, rather than falling back to HackerOne. */
+        const intigriti = intigritiCredentials();
+        if (intigriti.token) {
+            headers["X-Intigriti-Token"] = intigriti.token;
+        }
+        if (intigriti.username) {
+            headers["X-Intigriti-Username"] = intigriti.username;
         }
         settings.headers = headers;
         const response = await fetch(url, settings);
@@ -257,6 +287,7 @@
         }
         const label = {
             verified_hackerone: "verified by HackerOne",
+            verified_intigriti: "verified by Intigriti",
             verified: "verified by committed scope",
             attested: "attested by you, not verified"
         }[authorization.verification] || authorization.verification;
@@ -322,12 +353,17 @@
     /* The program the panel is showing, kept so a scan result can be annotated
      * with the asset it matched. Findings are ours: the tool produces them, and
      * this only says which in-scope asset and eligibility they fall under. */
-    function rememberProgram(detail) {
+    function rememberProgram(detail, source) {
+        const origin = String(
+            source || (detail && detail.source) || ""
+        ).trim().toLowerCase();
         try {
             if (detail) {
                 sessionStorage.setItem("arsenalProgramDetail", JSON.stringify(detail));
+                sessionStorage.setItem(PROGRAM_SOURCE, origin || "hackerone");
             } else {
                 sessionStorage.removeItem("arsenalProgramDetail");
+                sessionStorage.removeItem(PROGRAM_SOURCE);
             }
         } catch (error) {
             /* a full storage quota is not worth failing a scan over */
@@ -394,6 +430,11 @@
             field.value = stored;
         }
         return stored;
+    }
+
+    function programSource() {
+        const stored = sessionStorage.getItem(PROGRAM_SOURCE) || "";
+        return stored.trim().toLowerCase() || "hackerone";
     }
 
     function assetFor(target) {
@@ -1840,6 +1881,31 @@
                 return;
             }
             const shown = renderIntigritiProgram(data.result || {});
+            /* The selection is the same selection the scan reads: the handle in
+             * the program field, the guid beside it, and the platform it came
+             * from. Picking a program here used to change nothing a scan saw. */
+            const record = data.result || {};
+            const programRecord = record.program || {};
+            const scopeRecord = record.scope || {};
+            rememberProgram(
+                {
+                    handle: programRecord.handle || picked,
+                    program_id: programRecord.id || id,
+                    name: programRecord.name || "",
+                    source: "intigriti",
+                    assets: (scopeRecord.entries || [])
+                        .filter(function (entry) { return entry && entry.matchable; })
+                        .map(function (entry) {
+                            return {
+                                asset_identifier: entry.endpoint,
+                                asset_type: String(entry.type || "").toLowerCase() === "wildcard"
+                                    ? "WILDCARD"
+                                    : "URL"
+                            };
+                        })
+                },
+                "intigriti"
+            );
             paint(
                 intProgramsStatus,
                 ok(shown.name + ": " + shown.rate + "; required header " + shown.header + ".")

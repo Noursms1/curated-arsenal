@@ -1,0 +1,303 @@
+# -*- coding: utf-8 -*-
+"""A scan under an Intigriti program: the platform, the header, and the refusal.
+
+Four things this file exists for, each of them a defect the audit found:
+
+  * a scan selected against an Intigriti program is verified by Intigriti and
+    says so, and HackerOne is never asked about it;
+  * the same handle on two platforms is refused rather than answered by
+    whichever one the server happened to try;
+  * a refusal names the platform that refused, not the other one;
+  * the program's required identification header reaches the recon chain's own
+    requests, not only the tool runs.
+
+Plus the gate: a program that publishes a zero rate has forbidden automated
+testing, and friendly prose must not talk it out of that.
+
+Every test is hermetic. The platform clients and the recon chain's sources are
+stubbed, so nothing here reaches a network.
+"""
+from __future__ import annotations
+
+import pytest
+
+from engine import hackerone_api, intigriti_api, recon
+from engine.sources import archive
+from engine.sources import asn as asn_source
+from engine.sources import ct, dns_intel, endpoints, http, states
+
+PAT = "pat-0123456789abcdef"
+INTIGRITI = {"X-Intigriti-Token": PAT, "X-Intigriti-Username": "nour"}
+HACKERONE = {"X-HackerOne-Username": "nour-h1", "X-HackerOne-Token": "h1-token"}
+HOST = "in-scope.intigriti.test"
+PROGRAM_ID = "8f14e45f-ceea-467a-9a3a-1c0ffee12345"
+POLICY = "Automated scanning of the in-scope assets is permitted."
+
+
+@pytest.fixture(autouse=True)
+def _fresh_scope_cache():
+    """A scope cache shared by every test would answer for another test's program."""
+    intigriti_api.CACHE.clear()
+    yield
+    intigriti_api.CACHE.clear()
+
+
+def program(
+    *,
+    rate: int | None = 5,
+    request_header: str | None = "X-Bug-Bounty: <username>",
+    description: str = POLICY,
+):
+    return intigriti_api.Program(
+        program_id=PROGRAM_ID,
+        handle="acme",
+        name="Acme",
+        domains=(
+            intigriti_api.Domain(identifier=HOST, type_name="url"),
+        ),
+        rules=intigriti_api.RulesOfEngagement(
+            version_id="rules-1",
+            description=description,
+            requirements=intigriti_api.TestingRequirements(
+                automated_tooling=rate,
+                request_header=request_header,
+            ),
+            safe_harbour=True,
+        ),
+        fetched_at="2026-12-19T10:00:00Z",
+    )
+
+
+def stub_intigriti(monkeypatch, record=None, calls=None):
+    record = record or program()
+
+    def fetch(program_id, pat, timeout=15):
+        if calls is not None:
+            calls.append((program_id, pat))
+        return record
+
+    monkeypatch.setattr(intigriti_api, "fetch_program", fetch)
+    return record
+
+
+def stub_hackerone(monkeypatch, calls=None):
+    def fetch(program, username, token, **kwargs):
+        if calls is not None:
+            calls.append((program, username))
+        raise AssertionError("HackerOne was asked about a program the caller named Intigriti")
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope", fetch)
+
+
+def stub_chain(monkeypatch, fetched=None):
+    """The recon chain with every source stubbed, and every fetch recorded."""
+    page = http.Answer(
+        url="https://%s/" % HOST,
+        state=states.ANSWERED,
+        status=200,
+        body="<html><a href='/api/v1/team'>t</a></html>",
+        headers={"server": "nginx"},
+        final_url="https://%s/" % HOST,
+    )
+
+    def fetch(url, **kwargs):
+        if fetched is not None:
+            fetched.append((url, dict(kwargs.get("headers") or {})))
+        return page
+
+    monkeypatch.setattr(ct, "discover", lambda *a, **k: {"hosts": [], "outcomes": [], "state": states.EMPTY})
+    monkeypatch.setattr(dns_intel, "resolve", lambda *a, **k: {"hosts": [], "count": 0})
+    monkeypatch.setattr(asn_source, "lookup", lambda *a, **k: {"records": [], "skipped_addresses": []})
+    monkeypatch.setattr(http, "fetch", fetch)
+    # The archive is the one provider that reaches the network without going
+    # through engine.sources.http, so it is stubbed by name.
+    monkeypatch.setattr(
+        archive,
+        "discover",
+        lambda *a, **k: {"endpoints": [], "count": 0, "outcomes": [], "state": states.EMPTY},
+    )
+    monkeypatch.setattr(
+        endpoints,
+        "extract",
+        lambda host, **kwargs: {
+            "endpoints": [],
+            "count": 0,
+            "outcomes": [],
+            "state": states.EMPTY,
+            "sentence": "no endpoint",
+            "page_url": "https://%s/" % HOST,
+            "duration_ms": 0,
+        },
+    )
+    return fetched
+
+
+def recon_body(**overrides):
+    body = {
+        "target": HOST,
+        "program": "acme",
+        "program_source": "intigriti",
+        "program_id": PROGRAM_ID,
+    }
+    body.update(overrides)
+    return body
+
+
+# --------------------------------------------------------------- the platform
+def test_a_scan_under_an_intigriti_program_is_verified_by_intigriti(
+    client, auth, monkeypatch
+):
+    stub_intigriti(monkeypatch)
+    h1_calls = []
+    stub_hackerone(monkeypatch, h1_calls)
+    stub_chain(monkeypatch)
+
+    response = client.post(
+        "/api/recon",
+        json=recon_body(),
+        headers=dict(auth, **INTIGRITI, **HACKERONE),
+    )
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    authorization = response.get_json()["authorization"]
+    assert authorization["verification"] == "verified_intigriti"
+    assert authorization["source"] == "intigriti_api"
+    assert authorization["verified_against"] == "api.intigriti.com"
+    assert authorization["scope_entry"] == HOST
+    assert authorization["program"] == "acme"
+    assert h1_calls == []
+
+
+def test_the_scope_comes_from_intigriti_and_not_from_a_stored_engagement(
+    client, auth, monkeypatch, engagements_dir
+):
+    """A stored HackerOne engagement for the handle must not answer for Intigriti."""
+    import json
+    import os
+
+    from conftest import engagement_record
+
+    record = engagement_record(program="acme")
+    with open(os.path.join(engagements_dir, "acme.json"), "w", encoding="utf-8") as handle:
+        json.dump(record, handle)
+
+    stub_intigriti(monkeypatch)
+    stub_hackerone(monkeypatch, [])
+    stub_chain(monkeypatch)
+
+    response = client.post("/api/recon", json=recon_body(), headers=dict(auth, **INTIGRITI))
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    authorization = response.get_json()["authorization"]
+    assert authorization["verification"] == "verified_intigriti"
+    assert authorization["source"] == "intigriti_api"
+
+
+# --------------------------------------------------------------- the refusal
+def test_a_refused_intigriti_token_names_intigriti(client, auth, monkeypatch):
+    def refuse(program_id, pat, timeout=15):
+        raise intigriti_api.IntigritiCredentialsRejected(intigriti_api.REJECTED_MESSAGE)
+
+    monkeypatch.setattr(intigriti_api, "fetch_program", refuse)
+    stub_chain(monkeypatch)
+
+    response = client.post("/api/recon", json=recon_body(), headers=dict(auth, **INTIGRITI))
+
+    assert response.status_code == 502
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "intigriti_credentials_rejected"
+    assert "Intigriti" in payload["error"]["message"]
+    assert "HackerOne" not in payload["error"]["message"]
+    assert PAT not in response.get_data(as_text=True)
+
+
+def test_an_unnamed_source_with_two_credentials_is_refused(client, auth, monkeypatch):
+    """The same handle can live on both platforms: the server does not pick one."""
+    intigriti_calls = []
+    h1_calls = []
+    stub_intigriti(monkeypatch, calls=intigriti_calls)
+    stub_hackerone(monkeypatch, h1_calls)
+    stub_chain(monkeypatch)
+
+    body = recon_body()
+    body.pop("program_source")
+    response = client.post(
+        "/api/recon", json=body, headers=dict(auth, **INTIGRITI, **HACKERONE)
+    )
+
+    assert response.status_code == 400
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "program_source_required"
+    assert "program_source" in payload["error"]["message"]
+    assert intigriti_calls == []
+    assert h1_calls == []
+
+
+def test_a_named_hackerone_program_never_asks_intigriti(client, auth, monkeypatch):
+    intigriti_calls = []
+    stub_intigriti(monkeypatch, calls=intigriti_calls)
+    stub_chain(monkeypatch)
+
+    from engine.hackerone_api import ProgramScope
+    from engine.scope import Asset
+
+    def fetch(program, username, token, **kwargs):
+        return ProgramScope(
+            program=program,
+            assets=[Asset("exact", HOST)],
+            fetched_at="2026-12-19T10:00:00Z",
+            policy=POLICY,
+        )
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope", fetch)
+
+    body = recon_body(program_source="hackerone")
+    body.pop("program_id")
+    response = client.post("/api/recon", json=body, headers=dict(auth, **INTIGRITI, **HACKERONE))
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    authorization = response.get_json()["authorization"]
+    assert authorization["verification"] == "verified_hackerone"
+    assert authorization["source"] == "hackerone_api"
+    assert authorization["verified_against"] == "api.hackerone.com"
+    assert intigriti_calls == []
+
+
+# --------------------------------------------------------------- the header
+def test_the_recon_chain_sends_the_required_header(client, auth, monkeypatch):
+    stub_intigriti(monkeypatch)
+    fetched = stub_chain(monkeypatch, fetched=[])
+
+    response = client.post("/api/recon", json=recon_body(), headers=dict(auth, **INTIGRITI))
+
+    assert response.status_code == 200, response.get_data(as_text=True)
+    report = response.get_json()["result"]
+    assert report["identification"] == {"headers": ["X-Bug-Bounty"], "source": "program"}
+    page_calls = [headers for url, headers in fetched if url.startswith("https://%s/" % HOST)]
+    assert page_calls, "the chain never asked the target for its page"
+    assert page_calls[0].get("X-Bug-Bounty") == "nour"
+
+
+def test_a_header_that_cannot_be_formed_refuses_the_run(client, auth, monkeypatch):
+    """A bare header name with no Intigriti username has no value to send."""
+    stub_intigriti(monkeypatch)
+    stub_chain(monkeypatch)
+
+    headers = dict(auth, **{"X-Intigriti-Token": PAT})
+    response = client.post("/api/recon", json=recon_body(), headers=headers)
+
+    assert response.status_code == 403
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "program_header_unreadable"
+
+
+# --------------------------------------------------------------- the gate
+def test_a_zero_rate_refuses_even_when_the_prose_is_friendly(client, auth, monkeypatch):
+    stub_intigriti(monkeypatch, program(rate=0, description=POLICY))
+    stub_chain(monkeypatch)
+
+    response = client.post("/api/recon", json=recon_body(), headers=dict(auth, **INTIGRITI))
+
+    assert response.status_code == 403
+    payload = response.get_json()
+    assert payload["error"]["detail"]["reason"] == "program_rule_forbidden"

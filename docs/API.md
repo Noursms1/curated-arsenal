@@ -252,15 +252,34 @@ same. Every result is attributable to a program and the asset it matched.
 
 Without `scope_mode`, the paths below are unchanged.
 
-## Engagements: verified_hackerone, verified or attested
+## Engagements: verified_hackerone, verified_intigriti, verified or attested
 
-A scan names a program and, optionally, the in-scope entry it runs under. Three
-paths, and the response always says which one it took.
+A scan names a program and, optionally, the in-scope entry it runs under. Four
+paths, and the response always says which one it took, on which platform.
 
-**verified_hackerone.** The request carried HackerOne API credentials and the
-target matched the scope HackerOne returned for that program during the request.
-`verified_against` is `api.hackerone.com`. This path wins when credentials are
-sent, even if a scope file is also committed.
+**Which platform.** `program_source` is `hackerone` or `intigriti` and it names
+the platform the program lives on. Every route that checks a scope reads it:
+`/api/run_tool`, `/api/tool_suggestions`, `/api/workflow/recon`, `/api/recon`,
+`/api/smart_scan` and the two validate routes. A named source is answered by
+that platform or not at all: an Intigriti selection is never satisfied by a
+stored HackerOne engagement, and never falls back to a HackerOne lookup. When
+the request carries an Intigriti token and names no source, it is refused with
+`400` `program_source_required` rather than guessed, because the same handle can
+live on both platforms. With no Intigriti token in the request, an unnamed
+source is HackerOne: nothing else could verify it.
+
+**verified_hackerone.** The request named `hackerone`, carried HackerOne API
+credentials and the target matched the scope HackerOne returned for that program
+during the request. `verified_against` is `api.hackerone.com`. This path wins
+when credentials are sent, even if a scope file is also committed.
+
+**verified_intigriti.** The request named `intigriti`, carried an Intigriti
+personal access token and the target matched the program's domains as Intigriti
+returned them during the request. `verified_against` is `api.intigriti.com` and
+`source` is `intigriti_api`. The program's rules of engagement decide the gate:
+a stated rate, a required header and a zero rate are read as fields, so friendly
+prose cannot overrule them. A refused token comes back as `502`
+`intigriti_credentials_rejected`, naming Intigriti.
 
 **verified.** If `data/engagements/<handle>.json` is committed for the program,
 the target must match one of its entries. A declared `scope_entry` must agree
@@ -463,7 +482,9 @@ two documented authentication schemes the API accepted.
 `POST /api/recon` accepts `program_source: "intigriti"` with `program_id`, and
 then uses that program's scope for the authorisation check, its rules for the
 gate, its rate for the pipeline's spacing, and its headers on every request the
-tools make. Nothing about the HackerOne path changes when the field is absent.
+run makes: the recon chain's page fetch and route checks carry them too, and the
+report's `identification` block lists them by name. Nothing about the HackerOne
+path changes when the field is absent and no Intigriti token is sent.
 
 Both sources answer `502` `upstream_unavailable`, with reason
 `intigriti_credentials_rejected` for a refused token and `intigriti_forbidden`

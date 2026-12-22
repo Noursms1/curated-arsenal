@@ -9,6 +9,37 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### An Intigriti program is scanned as an Intigriti program, and says so
+`engine/engagements.py`, `engine/intigriti_api.py`, `engine/program_profiles.py`,
+`engine/recon.py`, `engine/sources/endpoints.py`, `app.py`, `static/js/arsenal-client.js`,
+`tests/test_intigriti_scan.py`, `docs/API.md`, `docs/SECURITY.md`, `docs/INTIGRITI.md`.
+
+The Intigriti client was real and the panel showed a program's rate and header, but
+nothing a person could click used any of it: the selection never reached the program
+field, scan requests never carried the token, and every scan route the UI calls looked
+HackerOne up. Five things changed.
+
+- **The platform travels with the request.** `program_source` is read by every route
+  that checks a scope, and the panel writes it with the handle and the guid. A request
+  that carries an Intigriti token and names no source is refused with
+  `program_source_required` instead of guessed: the same handle can live on both
+  platforms. An Intigriti selection is never answered by a stored HackerOne engagement
+  and never falls back to a HackerOne lookup.
+- **The record names the platform that verified.** `verified_intigriti`,
+  `source: intigriti_api`, `verified_against: api.intigriti.com`; a refused token is
+  `intigriti_credentials_rejected` and its message says Intigriti, not HackerOne. The
+  UI prints "verified by Intigriti" for it.
+- **The required header reaches the recon chain.** `recon.run` takes the headers, the
+  page fetch and every route check send them, and the report lists them by name in
+  `identification`. A header the run cannot form refuses the run rather than sending
+  the traffic unidentified.
+- **The structured rules can refuse.** `authorize()` passes the profile the scope
+  carries, so a zero rate is a prohibition even when the rules description is friendly.
+  A field-derived profile is no longer reported as drifted against prose it never came
+  from.
+- **The panel's picker is the selection.** Choosing an Intigriti program sets the
+  handle, the guid and the platform the way choosing a HackerOne program does.
+
 ### The hunt tools declare what they produce, and the enumerator's cost is in its limits
 `1c623dc` - `config/tool_output_classes.json`, `data/tools.json`, `data/reviews/{surface_map,passive_enum,binding_map}.md`, `tests/test_registered_hunt_tools.py`, `tests/test_class_filter.py`.
 

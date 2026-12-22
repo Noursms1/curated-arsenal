@@ -1027,6 +1027,7 @@ def check_route(
     timeout: float = 12,
     fetcher: Any = None,
     session: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """One GET, and one follow when it redirects, recorded as facts.
 
@@ -1043,13 +1044,18 @@ def check_route(
 
     fetch = fetcher or http.fetch
     began = _time.monotonic()
+    # The program's required identification replaces the browser defaults: it is
+    # a condition of testing this program, not a preference.
+    sent = dict(_browser_headers(session))
+    if headers:
+        sent.update(headers)
     answer = fetch(
         url,
         timeout=timeout,
         expect="html",
         retries=0,
         max_bytes=ROUTE_MAX_BYTES,
-        headers=_browser_headers(session),
+        headers=sent,
         allow_redirects=False,
     )
     status = getattr(answer, "status", None)
@@ -1073,7 +1079,7 @@ def check_route(
                 expect="html",
                 retries=0,
                 max_bytes=ROUTE_MAX_BYTES,
-                headers=_browser_headers(session),
+                headers=sent,
                 allow_redirects=False,
             )
             follow_status = getattr(followed, "status", None)
@@ -1163,6 +1169,7 @@ def confirm_paths(
     sleeper: Any = None,
     priority: Optional[Sequence[str]] = None,
     session: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Ask each candidate path once and write what came back onto the entry.
 
@@ -1185,7 +1192,9 @@ def confirm_paths(
         url = value if is_absolute_url(value) else _home_url(host).rstrip("/") + (
             value if value.startswith("/") else "/" + value
         )
-        result = check_route(url, timeout=timeout, fetcher=fetcher, session=session)
+        result = check_route(
+            url, timeout=timeout, fetcher=fetcher, session=session, headers=headers
+        )
         follow = result.get("followed") or {}
         if follow.get("status") is not None:
             followed_count += 1
