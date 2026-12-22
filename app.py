@@ -42,7 +42,9 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     sample_pack as sample_module,
                     pipeline, program_profiles, program_rules, recon, refusals as refusals_module,
                     runner, scan_planner, sessions, validation, container,
-                    verdict as verdict_model)
+                    verdict as verdict_model,
+                    billing as billing_model, first_result as first_result_model,
+                    usage as usage_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -1329,6 +1331,18 @@ def _record(
     from engine import program_headers as program_headers_module
 
     block = verdict if isinstance(verdict, dict) else {"verdict": verdict}
+    owner = _owner_of(call)
+    if owner is not None:
+        # What this key did, kept where the owner can read it back: the label,
+        # the tool, the target, when, and how the run ended. A record, not a
+        # monitor - nothing reads a caller's result on his behalf.
+        usage_book().record(
+            kind="run", label=owner.get("label"), caller_id=owner.get("id"),
+            route=request.endpoint, tool=(tool or {}).get("id"), target=target,
+            outcome=status, http_status=http_status,
+            verdict=block.get("verdict"), scan_id=call.scan_id,
+        )
+        call.fields["usage_recorded"] = True
     authorization = call.authorization
     audit.record_run(
         scan_id=call.scan_id,
@@ -1688,6 +1702,73 @@ def history_book():
         raise ApiDenied("state_unavailable", str(exc), 503)
 
 
+def usage_book():
+    """The usage record on the deployment's state store, built per call."""
+    return usage_model.Usage()
+
+
+def first_results():
+    """The first-verified-result record, built per call."""
+    return first_result_model.FirstResult()
+
+
+def _owner_of(call) -> Optional[Dict[str, Any]]:
+    """Who this request belongs to, as a run record writes it.
+
+    A request with no key label is not a caller: it is the admin view or an open
+    route, and neither of them owns a run. None is what makes a read unfiltered
+    for the admin view, so this is the one place the difference is decided.
+    """
+    label = str(getattr(call, "key_label", "") or "").strip()
+    if not label:
+        return None
+    return {"id": getattr(call, "caller_id", None) or "key:" + label, "label": label}
+
+
+def _usage_refusal(call, denied) -> None:
+    """One usage entry for an authenticated call that was refused.
+
+    Written by the route decorator rather than here when the refusal happened
+    before the view ran; this is the form the app calls when a view refuses.
+    """
+    owner = _owner_of(call)
+    if owner is None:
+        return
+    usage_book().record(
+        kind="refused", label=owner.get("label"), caller_id=owner.get("id"),
+        route=request.endpoint, tool=getattr(call, "tool_id", None),
+        target=(call.fields or {}).get("usage_target"),
+        outcome=(denied.detail or {}).get("reason") or denied.code,
+        http_status=denied.http_status, scan_id=call.scan_id,
+    )
+    call.fields["usage_recorded"] = True
+
+
+def _note_first_result(call, tools: List[Dict[str, Any]], run_id: Optional[str]) -> None:
+    """Keep this caller's first verified result, the day it happened.
+
+    Called with the run's per-tool verdicts. A not-checked run does not move the
+    threshold, and a record that cannot be written must not fail a run: the
+    threshold is a fact about the caller, not part of their result.
+    """
+    owner = _owner_of(call)
+    if owner is None or not owner.get("label"):
+        return
+    for item in tools or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("verdict") or "") not in verdict_model.BILLABLE:
+            continue
+        try:
+            first_results().record(
+                caller_id=owner.get("id"), label=owner["label"], run_id=run_id,
+                verdict=item.get("verdict"), at=_now_iso(),
+            )
+        except Exception:  # noqa: BLE001 - the threshold never fails a run
+            pass
+        return
+
+
 def _memo_lookup(lookup: Any) -> Any:
     """A scope lookup that asks about a program once per request.
 
@@ -1889,6 +1970,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
         entry = book.record(
             policy=policy,
             skip_if_empty=skip_if_empty,
+            owner=_owner_of(call),
             session=(call.fields or {}).get("session"),
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
@@ -1901,7 +1983,9 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             environment=environment, artefact=artefact,
             manifest_sha256=manifest_sha256, job_id=job_id,
         )
-        return (entry or {}).get("run_id")
+        run_id = (entry or {}).get("run_id")
+        _note_first_result(call, tools, run_id)
+        return run_id
     except (history.HistoryError, ApiDenied):
         return None
 
@@ -2270,6 +2354,12 @@ def api_run_tool(tool_id: str):
         "hackerone_handle": handle,
         "verdict": (payload.get("verdict") or {}).get("verdict"),
         "billable": bool((payload.get("verdict") or {}).get("billable")),
+        # What a price may attach to: this tool's verdict, not the request. The
+        # line carries no price because this build chooses no price; it says
+        # which of the three results this run produced.
+        "billing": billing_model.order(
+            [billing_model.line(tool.get("id"), payload.get("verdict"))],
+            target=targets[0] if targets else None),
     }
     # A single tool run produces findings that have to be validated and has to
     # be visible in the target's history, so it keeps a run record like a smart
@@ -3405,6 +3495,12 @@ def api_smart_scan():
     # What the whole order of runs was worth: the runs that can be billed, the
     # ones that examined nothing, and never one number for both.
     verdicts = verdict_model.tally([item.get("verdict") for item in results])
+    # One line per tool, each on its own verdict, and a total only when every
+    # billable line is priced. This build supplies no prices, so the order says
+    # what it can bill and that it is not priced, rather than inventing a number.
+    billing = billing_model.order(
+        [billing_model.line(item.get("tool_id"), item.get("verdict")) for item in results],
+        target=target)
     decorated = sessions.scrub_document(
         _decorate_result({"findings": collected, "results": results}, "the scan"),
         _session_secrets(call), _session_keep(call))
@@ -3429,6 +3525,7 @@ def api_smart_scan():
                 1 for item in results if item.get("status") == "not_checked"
             ),
             "verdicts": verdicts,
+            "billing": billing,
             "results": results,
         },
         extra={"hackerone_handle": handle},
@@ -4430,7 +4527,7 @@ def api_validate_run(run_id: str):
     call = current_call()
     body = _json_body()
     book = history_book()
-    run = book.run(run_id)
+    run = book.run(run_id, owner=_owner_of(call))
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404, {"run_id": run_id})
     target = str(run.get("target") or "").strip()
@@ -4457,11 +4554,16 @@ def api_history():
     call = current_call()
     program = (request.args.get("program") or "").strip() or None
     book = history_book()
+    owner = _owner_of(call)
     return call.respond(
         result={
             "program": program,
-            "targets": book.targets(program),
+            "targets": book.targets(program, owner=owner),
             "storage": book.storage(),
+            # Whose history this is. A caller sees its own runs; the admin view
+            # sees every caller's, and says so rather than looking identical.
+            "scope": ("every caller's runs (admin view)" if owner is None
+                      else "this key's runs: %s" % owner["label"]),
         }
     )
 
@@ -4475,8 +4577,9 @@ def api_history_target():
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = (request.args.get("program") or "").strip() or None
     book = history_book()
-    latest = book.latest_with_diff(program, target)
-    runs = book.runs(program=program, target=target, limit=20)
+    owner = _owner_of(call)
+    latest = book.latest_with_diff(program, target, owner=owner)
+    runs = book.runs(program=program, target=target, limit=20, owner=owner)
     return call.respond(
         result={
             "target": target,
@@ -4497,7 +4600,7 @@ def api_history_target():
 @tool_route(engagements, keys, access)
 def api_history_run(run_id: str):
     call = current_call()
-    run = history_book().run(run_id)
+    run = history_book().run(run_id, owner=_owner_of(call))
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404,
                         {"run_id": run_id})
@@ -4508,7 +4611,7 @@ def api_history_run(run_id: str):
 @tool_route(engagements, keys, access)
 def api_history_export(run_id: str):
     call = current_call()
-    run = history_book().run(run_id)
+    run = history_book().run(run_id, owner=_owner_of(call))
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404,
                         {"run_id": run_id})
@@ -4968,6 +5071,107 @@ def api_admin_suspend(caller_id: str):
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/history", methods=["GET"])
+@admin_route()
+def api_admin_history():
+    """Every caller's runs, with the label each one belongs to.
+
+    The admin view is the only reader that sees across callers. It is the same
+    document the callers read, filtered the other way, so a run cannot be in one
+    view and not the other.
+    """
+    call = current_call()
+    program = (request.args.get("program") or "").strip() or None
+    book = history_book()
+    try:
+        rows = book.runs(program=program, limit=200)
+        targets = book.targets(program)
+    except history.HistoryError as exc:
+        raise ApiDenied("state_unavailable", str(exc), 503)
+    return call.respond(
+        result={
+            "program": program,
+            "runs": [
+                {
+                    "run_id": row.get("run_id"),
+                    "at": row.get("at"),
+                    "route": row.get("route"),
+                    "program": row.get("program"),
+                    "target": row.get("target"),
+                    "verdict": row.get("verdict"),
+                    "owner": (history.owner_of(row) or {}).get("label"),
+                    "counts": row.get("counts"),
+                }
+                for row in rows
+            ],
+            "targets": targets,
+            "storage": book.storage(),
+            "scope": "every caller's runs (admin view)",
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/history/run/<run_id>", methods=["GET"])
+@admin_route()
+def api_admin_history_run(run_id: str):
+    call = current_call()
+    run = history_book().run(run_id)
+    if run is None:
+        raise ApiDenied("not_found", "No run with that id is kept.", 404, {"run_id": run_id})
+    return call.respond(result={"run": run, "owner": history.owner_of(run)},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/history/claim", methods=["POST"])
+@admin_route()
+def api_admin_history_claim():
+    """Give the runs kept before owners existed to one caller.
+
+    The runs made before this record carried an owner belong to nobody, so a
+    caller that had history yesterday would open the panel to an empty list
+    today. This is the one-time move that hands them back, and it says how many
+    runs it moved.
+    """
+    call = current_call()
+    body = _json_body()
+    label = str(body.get("label") or "").strip()
+    if not label:
+        raise ApiDenied("invalid_request", "label is required: name the caller the "
+                        "unowned runs belong to.", 400, {"reason": "label_required"})
+    try:
+        moved = history_book().claim_unowned({"id": "key:" + label, "label": label})
+    except history.HistoryError as exc:
+        raise ApiDenied("state_unavailable", str(exc), 503)
+    return call.respond(result=moved, headers=NO_STORE)
+
+
+@app.route("/api/admin/usage", methods=["GET"])
+@admin_route()
+def api_admin_usage():
+    """What each key did: the label, the tool, the target, when, and how it ended.
+
+    A record, not a monitor: it answers a question asked after the fact, and it
+    never reads a caller's result.
+    """
+    call = current_call()
+    label = (request.args.get("label") or "").strip() or None
+    try:
+        limit = int(request.args.get("limit") or 50)
+    except ValueError:
+        raise ApiDenied("invalid_request", "limit must be a number.", 400)
+    book = usage_book()
+    return call.respond(
+        result={
+            "entries": book.entries(label=label, limit=min(max(limit, 1), 500)),
+            "counts": book.counts(),
+            "storage": book.storage(),
+            "first_verified_result": first_results().summary(),
+        },
+        headers=NO_STORE,
+    )
 
 
 @app.route("/api/admin/callers/<caller_id>/reactivate", methods=["POST"])
