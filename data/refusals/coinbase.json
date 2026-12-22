@@ -1,0 +1,84 @@
+{
+  "program": "Coinbase",
+  "handle": "coinbase",
+  "public": true,
+  "policy_url": "https://hackerone.com/coinbase",
+  "policy_snapshot": "data/policies/coinbase.md",
+  "read_at": "2026-12-22",
+  "quote_verified": {
+    "at": "2026-12-22T02:44:00+02:00",
+    "against": "https://hackerone.com/coinbase",
+    "how": "read live: the words automat, scanner and scanning do not occur in the policy, and it names no request header."
+  },
+  "clause": {
+    "quote": null,
+    "section": null,
+    "silence": true,
+    "note": "There is no clause to quote. The policy says nothing about automated tools or scanners, so the absence is the finding rather than a sentence read two ways."
+  },
+  "readings": [
+    {
+      "reading": "Silence is not permission. A program that has not said automated testing is allowed has not allowed it, and a catalogue that runs anyway is taking a decision the program never gave it. The policy forbids specific conduct (rate-limit abuse, DoS, social engineering) and says nothing about tooling, which leaves the question open rather than answered.",
+      "outcome": "refused"
+    },
+    {
+      "reading": "Silence leaves the decision with the caller, who carries the responsibility for it. The policy is a list of prohibited conduct, tooling is not on the list, and a run that stays inside the listed rules has broken none of them.",
+      "outcome": "permitted"
+    }
+  ],
+  "ruling": {
+    "status": "open",
+    "reason": "gate:unstated",
+    "sentence": "We could not determine permission: the policy never mentions tooling, and the gate has no state for silence that refuses. Silence reaches the run as unstated, which the product reads as the caller's authority.",
+    "what_happened": "Today a run on this profile is refused before the silence is reached: the profile carries no required_headers block, and the gate refuses a run that would carry no identification header. That refusal answers a different question. With a header recorded the gate's status for this profile is unstated, the verdict on automation is None, and the run's own sentence says it runs on the caller's authority. So the defect is open and untested in practice: it appears the moment this program specifies a header."
+  },
+  "opens_when": "Coinbase states whether automated testing is allowed, or the gate gains a state for silence that refuses. The first turns this into one of the other two records; the second turns it into a refusal with the same shape.",
+  "defect": {
+    "what": "Silence has no refusing state. A policy that never mentions tooling reaches the run as unstated, which reads in the product as the caller's authority, so the honest recording of silence buys no safety.",
+    "code": [
+      {
+        "path": "engine/program_profiles.py",
+        "line": 279,
+        "symbol": "automation_verdict",
+        "what": "returns None for a profile that is not stated, which leaves the gate with nothing to say"
+      },
+      {
+        "path": "engine/pipeline.py",
+        "line": 256,
+        "symbol": "gate_for",
+        "what": "the gate's default status is unstated, and unstated is not a refusal"
+      },
+      {
+        "path": "engine/pipeline.py",
+        "line": 700,
+        "symbol": "plan",
+        "what": "the run's own sentence says it runs on the caller's authority, which is where the silence becomes the caller's decision"
+      }
+    ],
+    "test_that_would_pin_the_fix": "tests/test_refusals.py::test_a_silent_policy_is_not_a_permission"
+  },
+  "code": [
+    {
+      "path": "engine/program_profiles.py",
+      "line": 279,
+      "symbol": "automation_verdict",
+      "what": "a silent profile has no verdict, so nothing refuses the run"
+    },
+    {
+      "path": "engine/pipeline.py",
+      "line": 256,
+      "symbol": "gate_for",
+      "what": "the status a silent program reaches the run with"
+    }
+  ],
+  "test": {
+    "path": "tests/test_refusals.py",
+    "name": "test_a_silent_policy_is_not_a_permission",
+    "state": "xfail",
+    "what": "written to fail until the gate refuses silence. It is marked xfail(strict=True), so the day the gate is fixed the suite fails and this record has to be rewritten as a refusal."
+  },
+  "commit": {
+    "sha": "eb9ef48dcb93654691fa4a53c7958ebf222994cc",
+    "subject": "A profile per program, and the card and the gate read it before the generic rules"
+  }
+}

@@ -82,10 +82,57 @@ class Rows:
     """
 
     def __init__(self, tools: Sequence[Dict[str, Any]], scripts: Sequence[str],
-                 reviews: Sequence[str]):
+                 reviews: Sequence[str], root: str | None = None,
+                 commit: str | None = None):
         self.tools = list(tools)
         self.scripts = list(scripts)
         self.reviews = list(reviews)
+        self.root = root
+        self.commit = commit
+        self._counter: tuple | None = None
+
+    def source(self, relative_path: str) -> str | None:
+        """The text of one file, from the checkout or from the commit.
+
+        A count that reads what a script does, rather than only its name, has to
+        be computable both ways: from the worktree for today's page, and from a
+        commit for a document that records a past measurement.
+        """
+        if self.commit:
+            done = subprocess.run(
+                ["git", "-C", self.root or ROOT, "show",
+                 "%s:%s" % (self.commit, relative_path)],
+                capture_output=True, text=True,
+            )
+            return done.stdout if done.returncode == 0 else None
+        try:
+            with open(os.path.join(self.root or ROOT, relative_path), "r",
+                      encoding="utf-8-sig", errors="replace") as handle:
+                return handle.read()
+        except OSError:
+            return None
+
+    def counter_split(self) -> tuple:
+        """Live tools that keep the counter, and live tools that never call it.
+
+        Computed once per set of rows, because each answer reads and parses a
+        script and the two counts are the same pass split in two.
+        """
+        if self._counter is None:
+            from engine import verdict as verdict_module
+
+            kept = without = 0
+            for tool in self.tools:
+                if not _live(tool):
+                    continue
+                path = str(tool.get("file_path") or "")
+                text = self.source(path) if path else None
+                if text and verdict_module.keeps_the_count_in_source(text):
+                    kept += 1
+                else:
+                    without += 1
+            self._counter = (kept, without)
+        return self._counter
 
     @classmethod
     def from_worktree(cls, root: str | None = None) -> "Rows":
@@ -96,7 +143,7 @@ class Rows:
         scripts = sorted(glob.glob(os.path.join(root, SCRIPTS, "*.py")))
         reviews = sorted(glob.glob(os.path.join(root, REVIEWS, "*.md")))
         relative = lambda paths: [os.path.relpath(p, root).replace(os.sep, "/") for p in paths]
-        return cls(tools, relative(scripts), relative(reviews))
+        return cls(tools, relative(scripts), relative(reviews), root)
 
     @classmethod
     def from_commit(cls, sha: str, root: str | None = None) -> "Rows":
@@ -113,7 +160,7 @@ class Rows:
         tree = git("ls-tree", "-r", "--name-only", sha, SCRIPTS, REVIEWS).split("\n")
         scripts = [p for p in tree if p.startswith(SCRIPTS + "/") and p.endswith(".py")]
         reviews = [p for p in tree if p.startswith(REVIEWS + "/") and p.endswith(".md")]
-        return cls(tools, scripts, reviews)
+        return cls(tools, scripts, reviews, root, commit=sha)
 
 
 # (name, what it counts, the rows it is counted from, how it is counted)
@@ -209,6 +256,15 @@ DEFINITIONS: Sequence[tuple] = (
      "live records whose `review_path` is a review on disk",
      TOOLS_JSON, lambda r: sum(
          1 for t in r.tools if _live(t) and t.get("review_path") in set(r.reviews))),
+    ("counter_tools",
+     "live records whose script calls the counter that makes `requests_sent` real, "
+     "read from the script's syntax tree: the tools whose clean runs can be "
+     "clean-checked rather than not-checked",
+     TOOLS_JSON + " + " + SCRIPTS, lambda r: r.counter_split()[0]),
+    ("live_tools_without_counter",
+     "live records whose script never calls the counter: their clean runs read "
+     "`not-checked` until they count what they do",
+     TOOLS_JSON + " + " + SCRIPTS, lambda r: r.counter_split()[1]),
 )
 
 NAMES: Sequence[str] = tuple(name for name, _, _, _ in DEFINITIONS)
@@ -242,6 +298,7 @@ DECOMPOSITIONS: Sequence[tuple] = (
     ("authored_forge", ("live_forge_authored", "retired_forge_authored")),
     ("authored_not_forge", ("live_other_authored", "retired_other_authored")),
     ("script_files", ("tool_scripts", "shared_modules")),
+    ("live_tools", ("counter_tools", "live_tools_without_counter")),
 )
 
 

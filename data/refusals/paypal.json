@@ -1,0 +1,68 @@
+{
+  "program": "PayPal",
+  "handle": "paypal",
+  "public": true,
+  "policy_url": "https://hackerone.com/paypal",
+  "policy_snapshot": null,
+  "read_at": "2026-12-22",
+  "quote_verified": {
+    "at": "2026-12-22T02:44:00+02:00",
+    "against": "https://hackerone.com/paypal",
+    "how": "read live. The sentence is a bullet under the heading Denial of Service, and the record quotes it from that read. No snapshot of this policy is committed, because no profile of it passes the gate below."
+  },
+  "clause": {
+    "quote": "No Automated Scanning: Automated tools or scripts designed to overload our infrastructure, or services are not permitted for use in testing. Researchers should refrain from testing techniques that could degrade service availability.",
+    "section": "Denial of Service",
+    "silence": false,
+    "note": "The policy also carries a holiday announcement asking that testing avoid anything that could affect availability or performance until 2027-02-01, and saying disruptive testing disqualifies reports from reward. That is a narrower window on the same question, not an answer to it."
+  },
+  "readings": [
+    {
+      "reading": "The prohibition attaches to tools or scripts designed to overload, and to techniques that could degrade availability. A read-only pass at one request per second is neither, and the same section's other bullets are written for impact (a single request, a significant disruption) rather than for tooling.",
+      "outcome": "permitted"
+    },
+    {
+      "reading": "The line is headed No Automated Scanning and says automated tools are not permitted for use in testing. A triager can cite it without reaching the words designed to overload, and a reading that needs the qualifier is a reading the program did not write down.",
+      "outcome": "refused"
+    }
+  ],
+  "ruling": {
+    "status": "refused",
+    "reason": "profile:automation_forbidden",
+    "recorded_state": "needs_validation",
+    "recorded_section": "Denial of Service",
+    "section_rule": true,
+    "sentence": "We could not determine permission: the prohibition attaches to tools designed to overload, but the line is headed No Automated Scanning under Denial of Service, so a throttled pass cannot be separated from it by reading alone."
+  },
+  "opens_when": "PayPal states that throttled, read-only automated testing is permitted, or answers in writing, or the sentence moves out of Denial of Service. A profile that records the sentence as a permission then passes the section rule and the gate allows the run.",
+  "code": [
+    {
+      "path": "engine/program_profiles.py",
+      "line": 237,
+      "symbol": "automation_state",
+      "what": "applies the section rule to the state a profile recorded, so a permission recorded under Denial of Service is read as a prohibition"
+    },
+    {
+      "path": "engine/program_profiles.py",
+      "line": 398,
+      "symbol": "automation_section",
+      "what": "reads the heading the sentence is really under from the policy text rather than from the profile's own label"
+    },
+    {
+      "path": "engine/program_profiles.py",
+      "line": 459,
+      "symbol": "section_problems",
+      "what": "reports the disagreement, so the record can be checked rather than remembered"
+    }
+  ],
+  "test": {
+    "path": "tests/test_program_profiles.py",
+    "name": "test_a_sentence_under_a_prohibiting_heading_is_never_a_permission",
+    "state": "passing",
+    "what": "carries the rule the gate applied. No PayPal profile is committed: every honest profile of this policy records a permission and is then refused by the same rule, which is the gap this record exists to show."
+  },
+  "commit": {
+    "sha": "d142021f8de2a7c583493a73567a3d0bd1552e74",
+    "subject": "Slack's profile reads the section, not just the sentence"
+  }
+}

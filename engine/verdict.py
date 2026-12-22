@@ -100,6 +100,29 @@ def _dotted(node: ast.AST) -> Optional[str]:
     return None
 
 
+def keeps_the_count_in_source(text: str) -> bool:
+    """Whether this source calls the counter that makes `requests_sent` real.
+
+    Read from the syntax tree, so a comment that mentions the count is not a
+    count and a differently spaced call still resolves. This is the predicate
+    for a caller that holds the text rather than a path: `engine.tally` counts
+    how many live tools keep the counter from the registry, and at a commit it
+    reads the source out of git instead of off disk. One predicate, two
+    readers, so a number about the counter and a verdict about a run cannot
+    disagree.
+    """
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = _dotted(node.func) or ""
+            if name.split(".")[-1] in EVIDENCE_PRODUCERS:
+                return True
+    return False
+
+
 def keeps_the_count(script_path: Optional[str]) -> bool:
     """Whether this script calls the counter that makes `requests_sent` real.
 
@@ -113,16 +136,10 @@ def keeps_the_count(script_path: Optional[str]) -> bool:
         if key in _COUNTERS:
             return _COUNTERS[key]
         with open(script_path, "r", encoding="utf-8-sig", errors="replace") as handle:
-            tree = ast.parse(handle.read())
-    except (OSError, SyntaxError, ValueError):
+            text = handle.read()
+    except OSError:
         return False
-    found = False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            name = _dotted(node.func) or ""
-            if name.split(".")[-1] in EVIDENCE_PRODUCERS:
-                found = True
-                break
+    found = keeps_the_count_in_source(text)
     _COUNTERS[key] = found
     return found
 

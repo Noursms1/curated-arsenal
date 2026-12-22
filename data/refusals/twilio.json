@@ -1,0 +1,56 @@
+{
+  "program": "Twilio",
+  "handle": "twilio",
+  "public": true,
+  "policy_url": "https://hackerone.com/twilio",
+  "policy_snapshot": "data/policies/twilio.md",
+  "read_at": "2026-12-22",
+  "clause": {
+    "quote": "Throttle all automated testing to prevent lockout or service disruption.",
+    "section": "Prohibited Behavior",
+    "silence": false
+  },
+  "readings": [
+    {
+      "reading": "The sentence is a condition on automated testing, not a bar to it. It says throttle, which is a rate, and the section's own opening line says these are testing restrictions rather than permission to validate otherwise ineligible findings. On this reading a throttled pass is the thing the program asked for.",
+      "outcome": "permitted"
+    },
+    {
+      "reading": "The sentence sits under Prohibited Behavior, whose other lines forbid DDoS, spam, social engineering and contact with real customers outright. A reader who takes the heading as the rule reads every automated test, throttled or not, as conduct the program has listed against itself.",
+      "outcome": "refused"
+    }
+  ],
+  "ruling": {
+    "status": "refused",
+    "reason": "profile:automation_forbidden",
+    "recorded_state": "allowed",
+    "recorded_section": "Rules",
+    "section_rule": true,
+    "sentence": "We could not determine permission: the sentence reads as a throttle, but it sits under Prohibited Behavior, and a permission cannot be read out of a section that prohibits."
+  },
+  "opens_when": "Twilio says, in its policy or in writing, that throttled automated testing is permitted and rests that permission on a sentence that is not under a prohibiting heading. The profile then records the permission against that sentence, and the gate allows the run.",
+  "code": [
+    {
+      "path": "engine/program_profiles.py",
+      "line": 237,
+      "symbol": "automation_state",
+      "what": "applies the section rule: a permission recorded for a sentence under a prohibiting heading is read as a prohibition"
+    },
+    {
+      "path": "engine/program_profiles.py",
+      "line": 459,
+      "symbol": "section_problems",
+      "what": "reports the same disagreement as a problem on the profile, which is how the record stays checkable"
+    }
+  ],
+  "test": {
+    "path": "tests/test_program_profiles.py",
+    "name": "test_a_sentence_under_a_prohibiting_heading_is_never_a_permission",
+    "state": "passing",
+    "what": "carries the rule the gate applied. Twilio is not in the parametrised list that test_every_profile_survives_the_section_rule walks, which is why the profile could record a permission the gate then refused at run time."
+  },
+  "commit": {
+    "sha": "76370a3be57b4a6504891c1bec32e76c814a4989",
+    "subject": "profiles for robinhood, wolt and twilio, with quotes and policy snapshots"
+  }
+}

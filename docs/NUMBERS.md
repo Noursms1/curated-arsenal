@@ -39,6 +39,8 @@ table by hand: change the rows, or change the definition, then regenerate.
 | `categories` | 13 | distinct `category` values across every record | `data/tools.json` |
 | `live_with_script` | 85 | live records whose `file_path` is a script on disk | `data/tools.json` |
 | `live_with_review` | 85 | live records whose `review_path` is a review on disk | `data/tools.json` |
+| `counter_tools` | 63 | live records whose script calls the counter that makes `requests_sent` real, read from the script's syntax tree: the tools whose clean runs can be clean-checked rather than not-checked | `data/tools.json + data/scripts` |
+| `live_tools_without_counter` | 22 | live records whose script never calls the counter: their clean runs read `not-checked` until they count what they do | `data/tools.json + data/scripts` |
 
 ## The decompositions, checked
 
@@ -56,6 +58,7 @@ whole, the document says so instead of printing the sum.
 | `authored_forge` | `live_forge_authored`, `retired_forge_authored` | 84 = 33 + 51 | yes |
 | `authored_not_forge` | `live_other_authored`, `retired_other_authored` | 82 = 52 + 30 | yes |
 | `script_files` | `tool_scripts`, `shared_modules` | 167 = 163 + 4 | yes |
+| `live_tools` | `counter_tools`, `live_tools_without_counter` | 85 = 63 + 22 | yes |
 
 ## Two totals, four different sets
 

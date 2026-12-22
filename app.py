@@ -31,8 +31,8 @@ from flask import Flask, abort, current_app, render_template, request, send_file
 
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pipeline, program_profiles,
-                    program_rules, recon, runner, scan_planner, sessions, validation, container,
-                    verdict as verdict_model)
+                    program_rules, recon, refusals as refusals_module, runner, scan_planner,
+                    sessions, validation, container, verdict as verdict_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -1169,6 +1169,23 @@ def index():
     tools = registry().public_tools(include_deprecated=False)
     deprecated = [tool for tool in registry().tools if tool.get("deprecated")]
     return render_template("index.html", tools=tools, deprecated_count=len(deprecated))
+
+
+@app.route("/refusals")
+def refusals():
+    """What we could not determine, with the record of each refusal.
+
+    Outside the paywall on purpose: no key, no login, no account. The refusal is
+    the advertisement; the audit record, team profiles and agent wiring are what
+    is paid for. The coverage number comes from `engine/tally.py`, so the page
+    answers for it instead of stating it.
+    """
+    return render_template(
+        "refusals.html",
+        cases=refusals_module.load(),
+        coverage=refusals_module.coverage(),
+        blob=refusals_module.blob_url,
+    )
 
 
 @app.route("/tool/<tool_id>")

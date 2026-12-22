@@ -394,3 +394,31 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .session-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #c9d1d9; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .session-empty { font-size: 12px; color: #8b949e; margin: 6px 0; }
 .session-pick { background: #000; color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 6px; font-size: 12px; }
+
+/* The refusals page: the clause, both readings, the ruling, and what opens it. */
+.refusals { max-width: 880px; margin: 0 auto; padding: 0 20px 60px; }
+.refusals h2 { color: var(--text); font-size: 26px; margin: 30px 0 10px; }
+.refusal-lead { font-size: 15px; color: #c9d1d9; max-width: 760px; }
+.refusal-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px 22px; margin: 22px 0; }
+.refusal-card.refused { border-left: 4px solid #ff7b72; }
+.refusal-card.open { border-left: 4px solid #d29922; }
+.refusal-card h3 { margin: 0 0 14px; color: var(--accent); font-size: 20px; }
+.refusal-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8b949e; margin: 18px 0 6px; }
+.refusal-card p { margin: 6px 0; font-size: 14px; line-height: 1.55; }
+.refusal-quote { margin: 8px 0; padding: 10px 16px; border-left: 3px solid var(--border); background: #0d1117; font-size: 14px; color: #e6edf3; font-style: italic; }
+.refusal-quote footer { font-style: normal; font-size: 12px; color: #8b949e; margin-top: 6px; }
+.refusal-readings { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0; }
+.refusal-reading { background: #0d1117; border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+.refusal-reading p { font-size: 13px; color: #c9d1d9; }
+.refusal-reading .outcome { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.refusal-reading .outcome.permitted { color: #3fb950; }
+.refusal-reading .outcome.refused { color: #ff7b72; }
+.refusal-meta { font-size: 12.5px; color: #8b949e; }
+.refusal-meta code { color: #c9d1d9; }
+.refusal-meta a { color: var(--accent); text-decoration: none; }
+.badge-refused, .badge-open { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; border-radius: 10px; padding: 3px 9px; margin-left: 8px; vertical-align: middle; }
+.badge-refused { background: #3d1518; color: #ff7b72; }
+.badge-open { background: #3d2b00; color: #d29922; }
+.coverage { background: #0d1117; border: 1px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 20px 0; }
+.coverage p { margin: 4px 0; font-size: 14.5px; }
+@media (max-width: 720px) { .refusal-readings { grid-template-columns: 1fr; } }

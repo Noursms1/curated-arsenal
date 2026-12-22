@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Refusals | Curated Arsenal</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body>
+    <header>
+        <h1>⚔️ Curated Arsenal</h1>
+        <p>Production-ready security tools, reviewed and refined.</p>
+        <p style="font-size:13px;">
+            <a href="/" style="color:var(--accent);">Tools</a>
+            · <a href="/refusals" style="color:var(--accent);">Refusals</a>
+            · <a href="/request-access" style="color:var(--accent);">Request access</a>
+        </p>
+    </header>
+
+    <main class="refusals">
+        <h2>Where we could not determine permission</h2>
+
+        <p class="refusal-lead">
+            Programs whose rules about automated tooling could not be settled by reading
+            them. Each record carries the program's own words, the two ways they can be
+            read, what this catalogue did, and the condition that would open it.
+        </p>
+        <p class="refusal-lead">
+            These are policy readings, not vulnerability reports. Nothing here carries a
+            host, a path, a request or a response, and none of it is a finding.
+        </p>
+        <p class="refusal-lead">
+            The sentence is always "we could not determine permission". Never "the program
+            is wrong": the failure being recorded is ours, and each record names the line
+            and the test where it happened.
+        </p>
+
+        <div class="coverage">
+            <p>
+                <strong>{{ coverage.kept }} of {{ coverage.live }} live tools</strong> keep the
+                counter that makes a run's request count real. {{ coverage.without }} never
+                call it, and a clean run from one of them reads <code>not-checked</code>
+                rather than clean, because a number a tool prints is a claim.
+            </p>
+            <p class="refusal-meta">
+                Computed from the registry and the scripts by <code>engine/tally.py</code>,
+                not typed here: fixing one of those tools changes this number, and
+                <code>tests/test_refusals.py</code> fails when the page and the registry
+                disagree.
+            </p>
+        </div>
+
+        {% for case in cases %}
+        <article class="refusal-card {{ 'open' if case.ruling.status == 'open' else 'refused' }}">
+            <h3>
+                {{ case.program }}
+                {% if case.ruling.status == 'open' %}
+                <span class="badge-open">Open defect</span>
+                {% else %}
+                <span class="badge-refused">Refused</span>
+                {% endif %}
+            </h3>
+
+            <p class="refusal-label">The clause</p>
+            {% if case.clause.silence %}
+            <blockquote class="refusal-quote">
+                The policy says nothing about automated tools or scanners, and names no
+                request header. There is no sentence to quote: the absence is the finding.
+            </blockquote>
+            {% else %}
+            <blockquote class="refusal-quote">
+                {{ case.clause.quote }}
+                <footer>{{ case.program }}, {{ case.clause.section }}</footer>
+            </blockquote>
+            {% endif %}
+            {% if case.clause.note %}
+            <p class="refusal-meta">{{ case.clause.note }}</p>
+            {% endif %}
+
+            <p class="refusal-label">The two readings</p>
+            <div class="refusal-readings">
+                {% for reading in case.readings %}
+                <div class="refusal-reading">
+                    <span class="outcome {{ reading.outcome }}">
+                        {% if reading.outcome == 'permitted' %}A run is permitted{% else %}A run is refused{% endif %}
+                    </span>
+                    <p>{{ reading.reading }}</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <p class="refusal-label">What this catalogue did</p>
+            <p>{{ case.ruling.sentence }}</p>
+            {% if case.ruling.what_happened %}
+            <p class="refusal-meta">{{ case.ruling.what_happened }}</p>
+            {% endif %}
+
+            {% if case.defect %}
+            <p class="refusal-label">The defect</p>
+            <p>{{ case.defect.what }}</p>
+            {% endif %}
+
+            <p class="refusal-label">What would open it</p>
+            <p>{{ case.opens_when }}</p>
+
+            <p class="refusal-meta">
+                Code:
+                {% for entry in case.code %}<a href="{{ blob(entry.path, entry.line, case.commit.sha) }}"><code>{{ entry.path }}:{{ entry.line }}</code></a> ({{ entry.symbol }}){% if not loop.last %}; {% endif %}{% endfor %}.
+                {% if case.test %}
+                Test: <a href="{{ blob(case.test.path, None, case.commit.sha) }}"><code>{{ case.test.name }}</code></a>{% if case.test.state == 'xfail' %}, marked xfail so it fails until the gate refuses silence{% endif %}.
+                {% endif %}
+                Commit: <a href="{{ blob(None, None, case.commit.sha) }}"><code>{{ case.commit.sha[:7] }}</code></a>.
+            </p>
+        </article>
+        {% endfor %}
+
+        <p class="refusal-meta">
+            This page has no key, no login and no account. The refusal is free; the audit
+            record, team profiles and agent wiring are what the paid plan is for.
+        </p>
+    </main>
+</body>
+</html>
