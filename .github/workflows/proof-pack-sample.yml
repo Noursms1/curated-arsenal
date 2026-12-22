@@ -11,12 +11,13 @@ name: Proof pack sample
 # build the synthetic app from cases/proof-pack-sample/app, boot a headless
 # emulator, send one ordinary SEND intent from the harness to the exported
 # activity, and write down what came back with the hash of the build it came back
-# from. Then it builds the pack from that record and commits both back to the
-# branch, because the observation is evidence and evidence that only exists in a
-# job's temp directory is not evidence a reader can check.
-#
-# The commit is marked [skip ci]: it carries a record of a run, not a change that
-# needs its own run.
+# from. Then it builds the pack from that record. The observation is evidence, and
+# evidence that only exists in a job's temp directory is not evidence a reader can
+# check, so the build, the record and the pack are uploaded as the run artefact
+# proof-pack-sample-run, and a last step says whether the committed copies are
+# still what a run produces. The job never commits or pushes: a record written by
+# the job that made it is not reviewable, and a write token here is a write token
+# on a step nobody read.
 
 on:
   workflow_dispatch:
