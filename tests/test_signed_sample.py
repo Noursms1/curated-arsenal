@@ -255,6 +255,11 @@ def test_the_proposal_step_is_scoped_and_guarded():
     assert "--force" not in script
     assert "gh pr create" in script
     assert "gh pr merge" not in script
+    # A refused pull request is a warning, not a red job: the branch carries the
+    # files, and the pipeline must not teach people to ignore red over a convenience.
+    refusal = script[script.index("no pull request was opened"):]
+    assert "exit 0" in refusal
+    assert "::warning" in script
     assert "git push origin main" not in script
     # The paths the step may stage are the generated set, spelled out.
     staged = script[script.index("git add --"):]

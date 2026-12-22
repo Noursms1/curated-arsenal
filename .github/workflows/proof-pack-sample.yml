@@ -335,14 +335,30 @@ jobs:
             echo
             echo "Nothing here was merged by the workflow; it proposes and stops."
           } > "$body"
-          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
-            echo "updated the open proposal on $branch" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            if ! pr_error=$(gh pr create --base "$base" --head "$branch" \
-                 --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
-                 --body-file "$body" 2>&1); then
-              echo "::error title=the pull request was refused::$pr_error"
-              exit 1
-            fi
-            echo "$pr_error" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The pull request is a convenience; the branch is the mechanism. A
+          # repository can refuse to let a workflow open pull requests, and that is
+          # a reasonable setting to keep: a pipeline that goes red because a
+          # convenience is unavailable teaches people to ignore red, which is the
+          # habit this whole afternoon has been about removing.
+          if ! open_pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number' 2>&1); then
+            echo "::warning title=the open pull request could not be checked::$open_pr"
+            open_pr=""
           fi
+          if [ -n "$open_pr" ]; then
+            echo "updated the open proposal on $branch (pull request #$open_pr)" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! pr_error=$(gh pr create --base "$base" --head "$branch" \
+               --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
+               --body-file "$body" 2>&1); then
+            echo "::warning title=no pull request was opened::$pr_error"
+            {
+              echo "The generated files are on branch \`$branch\`."
+              echo
+              echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "- open the pull request by hand if you want one; nothing else is waiting on it"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$pr_error" | tee -a "$GITHUB_STEP_SUMMARY"
