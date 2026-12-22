@@ -325,10 +325,10 @@ def write_report(results, path=REPORT, superseded_reason=None, timeout=45, datas
             e.get("positive_state", "-"), negative_cell,
             "; ".join(notes).replace("|", "/")[:220]))
     L.append("\n## What is not measured, and why\n\n")
-    L.append("- **Precision and the false positive rate cover %d tools**, the ones with a negative "
-             "twin. The other %d have a positive fixture only or none, so their silence on a clean "
-             "target is still unproven and no rate is computed for them.\n"
-             % (len(two_sided), len(one_sided) + len(none)))
+    L.append("- **Precision and the false positive rate cover only the tools with a negative "
+             "twin.** A tool with a positive fixture only, or none at all, has no silence to "
+             "measure on a clean target, so no rate is computed for it. The per-tool table above "
+             "says which side each tool has.\n")
     L.append("- **Per-capability rates are not claimed.** One negative per capability estimates "
              "nothing about that capability; the aggregate is the only number with enough samples "
              "to state a bound.\n")
