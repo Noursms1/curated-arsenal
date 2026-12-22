@@ -594,16 +594,42 @@ def _refuse_unverifiable_arguments(argv: List[str], targets: List[str]) -> None:
 
 
 def _hackerone_handle(body: Dict[str, Any]) -> Optional[str]:
-    """The researcher handle to send, from the request or the deployment config."""
-    from engine.hackerone_header import HANDLE_ENV, normalize_handle
+    """The researcher handle to send, from the request or the deployment config.
+
+    Two independent sources name the same person: the HackerOne API username this
+    request authenticates with (``X-HackerOne-Username``, or the deployment's
+    ``HACKERONE_API_USERNAME``), and this handle, which becomes the outbound
+    ``HackerOne:`` header. They can drift - a browser tab still holding an old
+    username while the deployment's handle has moved on - and a stale handle emits
+    a header that names the wrong researcher on traffic that is otherwise
+    authorised. So a run where both are known and they disagree is refused here,
+    before any tool starts, rather than sent under an identity the caller did not
+    choose. One source, or none, has nothing to disagree with, and the state is
+    reported with the refusal so the drift is visible.
+    """
+    from engine import hackerone_api, hackerone_header
 
     raw = body.get("hackerone_handle")
     if raw is None or not str(raw).strip():
-        raw = os.environ.get(HANDLE_ENV)
+        raw = os.environ.get(hackerone_header.HANDLE_ENV)
     try:
-        return normalize_handle(raw)
+        handle = hackerone_header.normalize_handle(raw)
     except ValueError as exc:
         raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_handle"})
+    username = (request.headers.get(hackerone_api.USERNAME_HEADER) or "").strip()
+    if not username:
+        username = (os.environ.get(hackerone_api.USERNAME_ENV) or "").strip()
+    identity = hackerone_header.identity_state(username, handle)
+    if identity["state"] == hackerone_header.DISAGREES:
+        raise ApiDenied(
+            "invalid_request",
+            identity["detail"],
+            400,
+            {"reason": "hackerone_identity_disagrees",
+             "username": identity["username"],
+             "handle": identity["handle"]},
+        )
+    return handle
 
 
 def _hackerone_credentials():

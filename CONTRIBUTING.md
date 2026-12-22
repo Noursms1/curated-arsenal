@@ -19,6 +19,13 @@ so that removing the enforcement breaks the build.
 ## Before a push
 
 - Rebase on `origin/main`; never force-push.
+- Run `python3 scripts/preflight.py all --repo Noursms1/curated-arsenal` first. It
+  checks the facts the suite cannot see - a workflow `script:` the emulator action
+  would split, a push that would join a busy concurrency group, the token's own
+  account of its permissions, a package's ABIs against the device's, and whether the
+  two sources of the HackerOne identity agree. `0` is a pass, `1` a refusal, and `2`
+  means something could not be established here, which is not a pass either. The cases
+  behind each check are `docs/CI-LESSONS.md`.
 - Run the suite on the rebased tree. CI runs it again on every push and pull request
   (`.github/workflows/ci.yml`), and a red build is the contract failing in public.
 - A test that cannot run in CI for an environment reason is excluded **by name with

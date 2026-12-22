@@ -20,7 +20,7 @@ sent: an absent header is better than an invented handle.
 from __future__ import annotations
 
 import re
-from typing import Optional
+from typing import Dict, Optional
 
 HEADER_NAME = "HackerOne"
 HANDLE_ENV = "ARSENAL_HACKERONE_HANDLE"
@@ -65,6 +65,74 @@ def normalize_handle(raw: Optional[str]) -> Optional[str]:
             "dash, underscore or dot, up to 64 characters."
         )
     return value
+
+
+# The four answers `identity_state` can give. A run is refused on DISAGREES and
+# on nothing else: one source, or none, has nothing to disagree with.
+AGREES = "agrees"
+DISAGREES = "disagrees"
+SINGLE_SOURCE = "single_source"
+ABSENT = "absent"
+
+
+def _bare(value: Optional[str]) -> str:
+    return str(value or "").strip().lstrip("@")
+
+
+def identity_state(username: Optional[str], handle: Optional[str]) -> Dict[str, str]:
+    """Do the API username and the outbound handle name the same researcher?
+
+    Two independent sources supply the identity a run goes out under: the
+    HackerOne API username the request authenticates with (the Basic-auth
+    username typed per browser tab, or the deployment's HACKERONE_API_USERNAME),
+    and the handle that becomes the ``HackerOne:`` header (per request, or the
+    deployment's ARSENAL_HACKERONE_HANDLE). They are the same person by
+    definition, so a run where both are known and they differ authenticates as
+    one researcher and identifies as another - and the header is the one the
+    program reads.
+
+    Usernames are compared case-insensitively, because HackerOne treats them that
+    way: a difference of case is not a difference of person.
+    """
+    left = _bare(username)
+    right = _bare(handle)
+    if not left and not right:
+        return {
+            "state": ABSENT,
+            "detail": "neither source names a researcher, so no header is sent and "
+                      "there is nothing to compare",
+            "username": "",
+            "handle": "",
+        }
+    if not left or not right:
+        known = "username" if left else "handle"
+        return {
+            "state": SINGLE_SOURCE,
+            "detail": "only the %s is set, so there is no second source to disagree "
+                      "with" % known,
+            "username": left,
+            "handle": right,
+        }
+    if left.casefold() == right.casefold():
+        return {
+            "state": AGREES,
+            "detail": "the API username and the outbound handle name the same "
+                      "researcher (%s)" % left,
+            "username": left,
+            "handle": right,
+        }
+    return {
+        "state": DISAGREES,
+        "detail": "the HackerOne API username is %r and the handle sent as the "
+                  "HackerOne header is %r. They must name the same researcher: one of "
+                  "the two is stale, and the header is what the program reads, so the "
+                  "run is refused rather than sent identifying as someone else. "
+                  "Clear the tab's saved username or correct "
+                  "ARSENAL_HACKERONE_HANDLE so both name the same account."
+                  % (left, right),
+        "username": left,
+        "handle": right,
+    }
 
 
 def install(handle: str) -> bool:

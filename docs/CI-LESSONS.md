@@ -1,0 +1,170 @@
+# CI lessons: five failures the suite could not see, and the checks that now precede them
+
+> A check that has never been seen to fire is not a check.
+
+Every entry here is a failure that happened outside the repository's own tests: in a
+workflow input, in a concurrency group, in a token's permissions, in a package's ABIs,
+in two sources of one identity. None of them could fail a pytest run, because none of
+them is a fact about this tree - they are facts about the push, the runner, the token
+and the device, and each was discovered after work had already been written.
+
+The code half is `engine/preflight.py` and the command is `scripts/preflight.py`.
+`scripts/presubmit.py` runs the suite; `scripts/preflight.py` runs the checks the
+suite cannot see, and its exit codes keep the third answer honest: `0` every check
+said ok, `1` something refused, `2` nothing refused but something could not be
+established here. An `unknown` is never a pass.
+
+| # | the failure | status | where it fires |
+| --- | --- | --- | --- |
+| 1 | a loop written inline in a workflow `script:` | enforced | `engine.preflight.scan_workflow_text`, in CI over this repository's own workflows |
+| 2 | a push that joins a busy concurrency group | enforced as a preflight | `engine.preflight.push_series`, `scripts/preflight.py push-gate` |
+| 3 | a token without the permission the workflow path needs | enforced as a preflight, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
+| 4 | a package whose native code the device cannot map | enforced as a preflight, and read by the launch probe | `engine.preflight.abi_run_path` |
+| 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
+
+## 1. The emulator action runs its `script:` one line at a time
+
+**What happened.** A loop written inline in the `script:` input of
+`reactivecircus/android-emulator-runner` arrived at the shell as separate commands and
+died with `syntax error: end of file unexpected`. The YAML was valid; the action ran it
+with `sh -c` once per line, so the `for ... do` line was a command on its own.
+
+**The evidence.** Both scripts the emulator jobs call exist because of it, and each
+says so in its own header: `scripts/emulator_capability_check.sh` - "it exists as a
+file rather than inline YAML because the emulator action executes its script one line
+at a time with `sh -c`" - and `scripts/grab_launch_probe.sh`, which repeats the reason
+for the second job. The workflow's `script:` is one line in both places:
+`script: bash scripts/<name>.sh`.
+
+**The check.** `scan_workflow_text` reads a workflow, and for every step that uses the
+emulator action, refuses a `script:` whose value holds two or more non-blank lines, or
+escaped newlines in a quoted value. The refusal names the workflow, the line and the
+count, and says what to do instead: put the body in a file under `scripts/` and call it
+with one line.
+
+**Where it fires.** `tests/test_preflight.py` holds both faces - an inline loop is
+refused with its line number, a one-line call is accepted - and one test applies the
+check to this repository's own `.github/workflows`, so a regression fails in CI rather
+than in the next emulator run. A multi-line `script:` under a *different* action is not
+this rule and is not refused: the rule is about the action that splits lines.
+
+## 2. A queued run is cancelled by a newer one in the same concurrency group
+
+**What happened.** Three pushes in two minutes cancelled every waiting run, so a green
+verdict kept sliding to a later commit and the commit that was actually pushed twice
+was never the one tested.
+
+**What the obvious fix does not do.** `ci.yml` already sets
+`cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}` and its comment says runs
+on main "queue behind each other instead of cancelling". That is true for one waiting
+run and not for a series: GitHub keeps one running and one pending run per concurrency
+group, and a newly queued run cancels the one already pending whether or not
+`cancel-in-progress` is set. So with three pushes the middle commit is discarded either
+way. The group cannot be made to keep every commit without either giving every commit
+its own group - which removes the supersede behaviour branches rely on and multiplies
+runner minutes - or serialising the pushes themselves.
+
+**The check.** `push_series` reads the runs for the ref and refuses while any of them
+is queued or in progress, naming each run and its head SHA, and says to wait. The push
+that follows then starts a series of one, and no verdict is discarded. This is the
+"serialise pushes" half of the lesson, and it changes nothing about how runs are
+grouped, so the workflow is left alone. The preflight is only as good as the token it
+reads with: without one it says `unknown`, not ok.
+
+**Where it fires.** `tests/test_preflight.py`: a queued run refuses the push and the
+refusal names its URL, a running run refuses too, a finished series is accepted, and an
+unreadable series is `unknown`. `fetch_runs` reduces `refs/heads/main` to the branch
+name the API filters on, so a caller can pass either.
+
+## 3. A fine-grained token without the permission the workflow path needs
+
+**What happened.** The token could write the tree but not the workflow path. The
+failure surfaced as a 403 on `.github/workflows/` only after the work was written, so
+the change had to be unwound rather than not started.
+
+**The check.** `token_permission` asks the repository's workflow path one question
+before anything is built. A classic token reports its scopes on every response, so a
+missing `workflow` scope is a definite refusal and the message names the scopes it does
+carry. A 403 is a refusal, and the message carries the permission GitHub says the
+endpoint needs (`x-accepted-github-permissions`). A 404 is a permission answer too: a
+fine-grained token that does not select this repository answers 404, not 403.
+
+**Declared limit, and it is the whole point.** A fine-grained token does not report its
+Workflows permission on any read endpoint. So when the token reads the path
+successfully and carries no scope header, this check answers `unknown` - "proven only by
+a push that touches `.github/workflows/`; treat it as unproven, not granted" - and never
+`ok`. That is the honest answer, and it is the one the 403 earned: a check that cannot
+see the permission must not report having seen it.
+
+**Where it fires.** `tests/test_preflight.py`: a 403 naming the permission is refused,
+a classic token without `workflow` is refused, one with it is accepted, a fine-grained
+token is `unknown`, no token is `unknown`, and a network failure is `unknown`.
+
+## 4. A package whose native code the device cannot map
+
+**What happened.** Grab's package ships `arm64-v8a` native libraries only, and the
+emulator the repository boots is `x86_64`. A launch can therefore fail on ABI before
+any anti-tamper logic is reached, and the failure would be read as the app refusing to
+run when the truth is that a library could not be mapped.
+
+**The evidence.** The `grab-launch` job pins `EMULATOR_ABI: x86_64` and the package's
+ABI note is written into `scripts/grab_launch_probe.sh`: "The APK carries arm64-v8a
+native libraries only. On this x86_64 image they run through the platform's ARM
+translation, or they do not run at all." The probe prints the device's abilist and
+counts the `lib/arm64-v8a` entries, but nothing compared the two before installing.
+
+**The check.** `abi_run_path` compares the package's own `lib/<abi>/` entries against
+the device's `ro.product.cpu.abilist` and names each ABI: `native` when it is the
+device's primary ABI, `translated` when the device advertises it behind its own, and
+`cannot_run` when the device does not advertise it at all. A package with no native
+code runs anywhere. `apk_abi_check` reads the entries from the file; `scripts/preflight.py
+apk-abi` runs it from a shell; `scripts/grab_launch_probe.sh` prints its verdict into
+the job summary before the install, so the prediction is beside the observation.
+
+**Where it fires.** `tests/test_preflight.py`: the arm64-only package on `x86_64,x86` is
+refused and the refusal names both sides and `dlopen`; the same package on a device that
+advertises `arm64-v8a` behind `x86_64` is accepted as `translated`; the device's own ABI
+is `native`; one runnable ABI is enough; no native code runs anywhere; no abilist is
+`unknown`; a file that is not a package is `unknown`.
+
+## 5. One researcher, two sources, and no comparison between them
+
+**What happened.** The HackerOne identity a run goes out under comes from two
+independent places: the API username the request authenticates with, typed per browser
+tab or set on the deployment, and the handle that becomes the outbound `HackerOne:`
+header, from the request or from `ARSENAL_HACKERONE_HANDLE`. They can drift - a tab
+holding an old username while the deployment's handle has moved on - and a stale handle
+emits a header that names the wrong researcher on traffic that is otherwise authorised.
+
+**The check.** `identity_state` compares the two and answers `agrees`, `disagrees`,
+`single_source` or `absent`. Only `disagrees` refuses, and it refuses before any tool
+starts: `app._hackerone_handle` resolves both and raises
+`hackerone_identity_disagrees` with both values in the detail. That function is the one
+choke point every route calls to resolve the handle, so the route and the panel cannot
+drift apart on this question. Usernames are compared case-insensitively, because
+HackerOne treats them that way.
+
+**Declared limit.** `scripts/preflight.py hackerone-identity` can only compare what it
+can see: when `ARSENAL_HACKERONE_HANDLE` is not set in the shell it says `unknown`,
+because the deployment's value is not visible from here and an unset local variable is
+not evidence about the deployment. The request path does not have that gap - both
+values are in hand at the moment a run is made - which is why the enforcement lives
+there and the command is a convenience.
+
+**Where it fires.** `tests/test_hackerone_identity.py`: a tab username that disagrees
+with the handle is refused with both names in the detail, the deployment's username is
+compared the same way, the same name in both sources passes, a run with no username is
+not refused (an attested run has nothing to compare), a difference of case is not a
+disagreement, and the run route refuses before the tool is started.
+
+## What is still a rule, not a check
+
+**A push that rewrites history or force-pushes.** Nothing here detects it; the
+repository's rule is "never force-push" in `CONTRIBUTING.md`, and a gate would have to
+read the remote's ref before the push, which is the same read the push gate does for a
+different question. Worth adding when a force-push costs something.
+
+**The order of the checks.** The command runs them in the order that spends the least
+before refusing: the static workflow scan, then the token, then the runs, then the
+package, then the identity. That order is a choice, not a rule with a test, and it
+belongs here so nobody reads it as one.

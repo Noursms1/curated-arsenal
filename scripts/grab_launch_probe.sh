@@ -56,6 +56,17 @@ say "device: api=$api_level release=$release abi=$abi abilist=$abilist model=$mo
 # the abilist above and the load errors below are the evidence.
 say "apk arm64 libraries: $(unzip -l "$GRAB_APK" 'lib/*' 2>/dev/null | awk '/lib\/arm64-v8a/ {n++} END {print n+0}') arm64-v8a entries"
 
+# The ABIs compared before anything is installed: the package's own lib/<abi>/
+# entries against the abilist above, through the repository's own preflight, so
+# this line and `scripts/preflight.py apk-abi` cannot give two answers. The job
+# keeps asking its question either way - this is the prediction, and the install,
+# the launch and the logcat below are the observation. A refusal here is a fact to
+# read, not a reason to exit.
+abi_json=$(python3 scripts/preflight.py apk-abi --apk "$GRAB_APK" --abilist "$abilist" --json 2>/dev/null)
+abi_state=$(printf '%s' "$abi_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0].get("state","unknown"))' 2>/dev/null || echo unknown)
+abi_detail=$(printf '%s' "$abi_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0].get("detail",""))' 2>/dev/null || echo "")
+say "abi preflight: ${abi_state:-unknown} - ${abi_detail}"
+
 # --- install ------------------------------------------------------------------
 section "Install"
 install_out=$(timeout 900 adb install -r "$GRAB_APK" 2>&1)
@@ -164,6 +175,7 @@ say "VERDICT: $verdict"
   echo "| pidof t+60 | \`${pid60:-<none>}\` |"
   echo "| focus at t+60 | \`$focus60\` |"
   echo "| device | api $api_level / $release, $abi, \`$abilist\`, ro.kernel.qemu=$qemu |"
+  echo "| abi preflight | ${abi_state:-unknown} - ${abi_detail:-not run} |"
   echo
   echo "Signal lines from logcat (integrity, attestation, root, emulator, crash):"
   echo '```'
