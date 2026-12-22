@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-23
 
 ### The Capital.com surface, read offline: 197 deep links and one unguarded provider
-`0000000` - `cases/capital-com-surface.json`.
+`e98c646` - `cases/capital-com-surface.json`.
 
 With gate 4 open, the store build was read without installing anything. The manifest
 audit resolves the effective export state rather than the declared attribute: three
