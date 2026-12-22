@@ -1,0 +1,10 @@
+--------- beginning of main
+12-21 18:02:41.004  4121  4121 I ActivityManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.northwind.tickets/.ui.MainActivity} from uid 10188
+12-21 18:02:44.118  4121  4121 I ActivityManager: START u0 {act=android.intent.action.SEND typ=text/plain flg=0x10000000 cmp=com.northwind.tickets/.share.ShareReceiverActivity (has extras)} from uid 10188
+12-21 18:02:44.201  4121  4121 I ActivityManager: Start proc 4517:com.northwind.tickets/u0a231 for activity {com.northwind.tickets/.share.ShareReceiverActivity}
+12-21 18:02:44.690  4517  4530 I SyncClient: starting sync for account analyst@northwind-test.example on device SM-G991B serial R58M40ABCDE
+12-21 18:02:44.702  4517  4530 I SyncClient: POST https://sync.northwind-internal.example/v2/sync cookie=nw_session=8f3c9a2b1c4d5e6f70819
+12-21 18:02:45.010  4121  4121 I ActivityManager: START u0 {cmp=com.northwind.tickets/.internal.SyncService} from uid 10231
+12-21 18:02:45.244  4517  4530 I SyncClient: sync completed, 0 tickets updated
+--------- beginning of system
+12-21 18:02:45.301  4121  4121 I ActivityManager: Process com.northwind.tickets (pid 4517) has died

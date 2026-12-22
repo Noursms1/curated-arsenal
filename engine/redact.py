@@ -161,3 +161,159 @@ def redact_argv(argv: Optional[Sequence[Any]]) -> Dict[str, Any]:
             return {"argv": None, "redacted": 0, "reason": refusal.reason,
                     "at_index": index}
     return {"argv": kept, "redacted": redacted, "reason": None}
+
+
+# --------------------------------------------------------------------------
+# Documents: the evidence a customer sends, before a pack keeps it
+# --------------------------------------------------------------------------
+"""The argv rules above protect a durable record of a command line. A proof pack
+keeps something else: the evidence a customer sends, which is prose written by a
+scanner or a device, and it is full of the same secrets in shapes no argument
+ever takes - a session cookie in a log line, an account address in a sync
+message, a device serial beside a process id.
+
+So the document rules are separate, and they carry one thing the argv rules do
+not: a reason per removal. The pack has to show what was removed and why, not
+only that redaction happened, and a log that says "redacted: true" is a claim
+the reader cannot check. Each removal names the rule, the class of thing it was,
+the line it was on, and why that class is removed rather than kept.
+
+Two rules are deliberately not removals. An AWS access key id identifies the
+account a claim is about and is not the secret half of the pair, so it is
+*considered and kept*, with the reason recorded: a pack that redacts the subject
+of the claim cannot be read, and a reader who sees what was considered and why
+can disagree with the decision. `kept` entries are how that decision is visible.
+"""
+
+DOCUMENT_RULES = (
+    {
+        "id": "jwt",
+        "class": "credential",
+        "why": "a signed token that authenticates as whoever it was issued to",
+        "pattern": re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b"),
+    },
+    {
+        "id": "bearer",
+        "class": "credential",
+        "why": "an authorisation header value, which is a working credential",
+        "pattern": re.compile(r"(?i)\b(bearer|basic)\s+([A-Za-z0-9._\-+/=]{8,})"),
+        "group": 2,
+    },
+    {
+        "id": "session_cookie",
+        "class": "session",
+        "why": "a session identifier that is live for as long as the server keeps it",
+        "pattern": re.compile(r"(?i)\b([A-Za-z0-9_\-]*(?:session|sess|sid|auth)[A-Za-z0-9_\-]*)=([^\s;&\"']{6,})"),
+        "group": 2,
+    },
+    {
+        "id": "assigned_secret",
+        "class": "credential",
+        "why": "a secret written beside the name that identifies it",
+        "pattern": re.compile(r"(?i)\b(?:secret|password|passwd|api_?key|token)\s*[:=]\s*[\"']?([A-Za-z0-9._\-+/=]{12,})[\"']?"),
+        "group": 1,
+    },
+    {
+        "id": "email",
+        "class": "personal_data",
+        "why": "an address that identifies a person, and the account it belongs to",
+        "pattern": re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
+    },
+    {
+        "id": "device_serial",
+        "class": "device_identifier",
+        "why": "a serial that identifies one physical handset",
+        "pattern": re.compile(r"(?i)\bserial[ :]+([A-Z0-9]{8,})"),
+        "group": 1,
+    },
+    {
+        "id": "internal_host",
+        "class": "infrastructure",
+        "why": "a host inside the customer's own network, which is not theirs to publish",
+        # Case-sensitive on purpose: a host is lower case, and with re.I this
+        # matched a Java component name ("internal.SyncService") and removed the
+        # subject of a claim from the evidence.
+        "pattern": re.compile(r"\b(?:[a-z0-9\-]+\.)*(?:[a-z0-9\-]*internal[a-z0-9\-]*|corp|lan|local|intranet)\.[a-z]{2,}\b"),
+    },
+)
+
+# Matched, considered, and kept, with the reason the pack can be argued with.
+DOCUMENT_KEPT = (
+    {
+        "id": "aws_access_key_id",
+        "class": "account_identifier",
+        "why": "an access key id names the account a claim is about and is not the secret "
+               "half of the pair; removing it would remove the subject of the claim",
+        "pattern": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{12,}\b"),
+    },
+)
+
+_TOKEN_RE = re.compile(r"<redacted:[a-z_]+#\d+>")
+
+
+def redact_document(text: Any, *, rules: Optional[Sequence[Dict[str, Any]]] = None,
+                    keep_rules: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Redact one evidence file and log every removal with its reason.
+
+    Returns `{"text": str, "removals": [...], "kept": [...], "counts": {...}}`.
+    The same value is replaced by the same token throughout the document, so a
+    reader can follow one credential across lines without seeing it, and a value
+    that appears twice is logged once per line it was removed from.
+
+    Nothing in the result carries a removed value. `redact_document` never
+    returns what it took out, which is why the caller records a hash of the file
+    before and after instead of the difference.
+    """
+    body = "" if text is None else str(text)
+    rules = list(rules if rules is not None else DOCUMENT_RULES)
+    keep_rules = list(keep_rules if keep_rules is not None else DOCUMENT_KEPT)
+
+    tokens: Dict[tuple, str] = {}
+    counters: Dict[str, int] = {}
+    removals: List[Dict[str, Any]] = []
+    kept: List[Dict[str, Any]] = []
+
+    lines = body.split("\n")
+    for number, line in enumerate(lines, start=1):
+        for rule in rules:
+            group = rule.get("group")
+
+            def _replace(match, rule=rule, group=group, number=number):
+                value = match.group(group) if group else match.group(0)
+                if _TOKEN_RE.fullmatch(value or ""):
+                    return match.group(0)
+                key = (rule["id"], value)
+                if key not in tokens:
+                    counters[rule["id"]] = counters.get(rule["id"], 0) + 1
+                    tokens[key] = "<redacted:%s#%d>" % (rule["id"], counters[rule["id"]])
+                removals.append({
+                    "line": number,
+                    "rule": rule["id"],
+                    "class": rule["class"],
+                    "why": rule["why"],
+                    "replacement": tokens[key],
+                })
+                if group:
+                    start, end = match.span(group)
+                    whole_start = match.start(0)
+                    return (match.group(0)[:start - whole_start] + tokens[key]
+                            + match.group(0)[end - whole_start:])
+                return tokens[key]
+
+            line = rule["pattern"].sub(_replace, line)
+        for rule in keep_rules:
+            for match in rule["pattern"].finditer(line):
+                kept.append({
+                    "line": number,
+                    "rule": rule["id"],
+                    "class": rule["class"],
+                    "why": rule["why"],
+                })
+        lines[number - 1] = line
+
+    return {
+        "text": "\n".join(lines),
+        "removals": removals,
+        "kept": kept,
+        "counts": {rule["id"]: counters.get(rule["id"], 0) for rule in rules if counters.get(rule["id"])},
+    }
