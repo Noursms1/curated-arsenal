@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The hunt tools declare what they produce, and the enumerator's cost is in its limits
+`1c623dc` - `config/tool_output_classes.json`, `data/tools.json`, `data/reviews/{surface_map,passive_enum,binding_map}.md`, `tests/test_registered_hunt_tools.py`, `tests/test_class_filter.py`.
+
+A registered tool with no declared output class is refused before it runs: the class
+filter answers `needs_decision`, because a missing declaration reads as permission
+if it is passed in silence. `surface_map` now answers it - `authorization_two_account`,
+action `read` - and says in the same row that a row from it is a lead the two-account
+control proves, and that a shell, a 401, a 404 or an answer indistinguishable from the
+control path produces no class.
+
+`passive_enum` and `binding_map` name no class and say why: a host inventory and a
+code location are not findings, so they stay a question for a person rather than
+borrowing a class that would clear them everywhere.
+
+`passive_enum`'s declared limits now carry the cost that made them: 73 requests across
+75 hosts in about six minutes preceded a temporary block on the owner's account, and
+the lesson is stated where a caller reads it - an answer that says no significant
+traffic is a rate instruction, so the estate-wide rate is computed before the first
+request.
+
 ### The exported-surface survey runs end to end, and reports what it saw
 `865711e` - `engine/mobile_intent_survey.py`, `harness/intent/`, `tests/test_mobile_intent_survey.py`, `scripts/grab_intent_survey.sh`, `docs/ANDROID-TOOLCHAIN.md`.
 
