@@ -26,12 +26,20 @@ on:
       - "scripts/build_emulator_fixture_apk.sh"
       - "scripts/emulator_capability_check.sh"
       - "scripts/grab_launch_probe.sh"
+      - "scripts/build_intent_harness_apk.sh"
+      - "scripts/grab_intent_survey.sh"
+      - "harness/intent/**"
+      - "engine/mobile_intent_survey.py"
   pull_request:
     paths:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
       - "scripts/emulator_capability_check.sh"
       - "scripts/grab_launch_probe.sh"
+      - "scripts/build_intent_harness_apk.sh"
+      - "scripts/grab_intent_survey.sh"
+      - "harness/intent/**"
+      - "engine/mobile_intent_survey.py"
 
 permissions:
   contents: read
@@ -349,3 +357,151 @@ jobs:
             df -h /
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The third job in this file is the one that produces evidence rather than a
+  # capability answer: it sends one ordinary intent to every exported component of
+  # the store build and records what came back, with the device's network cut
+  # first so the whole test is local IPC and nothing reaches the vendor's servers.
+  #
+  # It is a separate job from grab-launch on purpose. That job answers "does the
+  # app run here" and is deliberately bounded to the launcher activity; folding a
+  # survey into it would make one job's evidence depend on the other's scope.
+  #
+  # What it refuses to do, and each refusal is a class in engine/mobile_intent_survey.py:
+  # more than one intent per component, a malformed or fuzzed intent, a survey that
+  # continues past a crash, and a run whose network cut could not be proved.
+  grab-intent-survey:
+    name: survey com.grabtaxi.passenger's exported surface, offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMULATOR_API_LEVEL: 30
+      EMULATOR_ABI: x86_64
+      GRAB_PACKAGE: com.grabtaxi.passenger
+      GRAB_APK_URL: https://pool.apk.aptoide.com/appupdater/com-grabtaxi-passenger-50810004-76230203-a21dcdc7e66db7dd986706201499e7e8.apk
+      GRAB_APK_SHA256: 84cabefb96671f2a87a9c5bde06f86957f6b9ac113d27663789790f21df630dc
+      MAX_COMPONENTS: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disk baseline
+        run: |
+          set -euo pipefail
+          {
+            echo "### Disk before (grab-intent-survey)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
+          mapfile -t platforms < <(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V)
+          if [ "${#platforms[@]}" -gt 0 ]; then
+            keep_platform=""
+            for candidate in "${platforms[@]}"; do
+              case "$candidate" in
+                *beta*|*preview*|*canary*|-rc*) ;;
+                *) keep_platform="$candidate" ;;
+              esac
+            done
+            [ -n "$keep_platform" ] || keep_platform="${platforms[-1]}"
+            for p in "${platforms[@]}"; do
+              [ "$p" = "$keep_platform" ] || rm -rf "$p"
+            done
+            echo "kept platform: $keep_platform"
+          fi
+          mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
+          if [ "${#build_tools[@]}" -gt 0 ]; then
+            keep_bt="${build_tools[-1]}"
+            for b in "${build_tools[@]}"; do
+              [ "$b" = "$keep_bt" ] || rm -rf "$b"
+            done
+            echo "kept build-tools: $keep_bt"
+          fi
+          df -h / | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the intent harness APK
+        # Built from harness/intent in this job, signed with a throwaway key made
+        # here, never committed. Its manifest declares no INTERNET permission and
+        # the builder refuses the build if one appears.
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/intent-harness.apk"
+          bash scripts/build_intent_harness_apk.sh "$apk"
+          echo "HARNESS_APK=$apk" >> "$GITHUB_ENV"
+          ls -l "$apk"
+
+      - name: Fetch the package and prove it is Grab's build
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/grab.apk"
+          curl -fsSL --retry 3 --max-time 900 -A 'curated-arsenal-ci' -o "$apk" "$GRAB_APK_URL"
+          echo "$GRAB_APK_SHA256  $apk" | sha256sum -c -
+          echo "GRAB_APK=$apk" >> "$GITHUB_ENV"
+          python3 data/scripts/apk_provenance.py --apk "$apk" \
+            --program grab --stage analyse --package "$GRAB_PACKAGE" \
+            --expected-sha256 "$GRAB_APK_SHA256" \
+            --expected-cn "MyTeksi Sdn Bhd" \
+            --expected-signer-sha256 1f:4d:d5:4c:31:c5:6e:32:be:03:4b:f1:21:1f:aa:51:c4:9f:70:61:a8:ea:ce:04:42:99:75:bf:c0:a5:37:8b \
+            --source-url "$GRAB_APK_URL" --json > "$RUNNER_TEMP/grab-provenance.json"
+          python3 - "$RUNNER_TEMP/grab-provenance.json" <<'PYEOF'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          p = d["results"]["provenance"]
+          print("verdict:", p["verdict"], "signer:", p["signers"][0]["subject"]["CN"])
+          if p["verdict"] != "proven":
+              raise SystemExit("package did not prove: " + json.dumps(p["checks"]))
+          PYEOF
+
+      - name: Mark emulator step start
+        run: echo "EMULATOR_STEP_T0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Boot headless emulator and survey the exported surface
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: google_apis
+          arch: ${{ env.EMULATOR_ABI }}
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: bash scripts/grab_intent_survey.sh
+
+      - name: Upload the survey evidence
+        # The table, the per-component records, the full logcat and the screenshots
+        # are the deliverable: a reader has to be able to take one component's
+        # record and see the intent, the response and the log lines without the rest.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grab-intent-survey
+          path: ${{ runner.temp }}/grab-intent-survey
+          if-no-files-found: warn
+
+      - name: Disk after
+        if: always()
+        run: |
+          set -euo pipefail
+          df -h / | tee -a "$GITHUB_STEP_SUMMARY"

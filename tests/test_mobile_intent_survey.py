@@ -1,0 +1,243 @@
+# -*- coding: utf-8 -*-
+"""The survey's own logic, with no device anywhere near it.
+
+Two rules decide whether the survey is worth running, and both are tested here
+against canned responses rather than an emulator: the ranking has to put the
+component that handed back data above the component that merely answered, and a
+crash has to stop the survey at the component that caused it.
+
+The crash test carries its own control. The same fixture with the crash removed
+must survey every component, so a survey that stopped early because the loop was
+wrong cannot pass as a survey that stopped for the crash. A stop rule that cannot
+be shown to fire is not a rule.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from engine import mobile_intent_survey as survey  # noqa: E402
+
+
+DUMP = {
+    "op": "list",
+    "target": "com.example.target",
+    "package": {"versionName": "1.0", "versionCode": 1, "targetSdk": 28, "debuggable": False},
+    "components": [
+        {"kind": "activity", "name": "com.example.target.Main", "exported": True,
+         "permission": None, "enabled": True, "launchMode": 0},
+        {"kind": "activity", "name": "com.example.target.Hidden", "exported": False,
+         "permission": None, "enabled": True, "launchMode": 0},
+        {"kind": "activity", "name": "com.example.target.Off", "exported": True,
+         "permission": None, "enabled": False, "launchMode": 0},
+        {"kind": "service", "name": "com.example.target.Sync", "exported": True,
+         "permission": None, "enabled": True},
+        {"kind": "service", "name": "com.example.target.Guarded", "exported": True,
+         "permission": "com.example.target.BIND", "enabled": True},
+        {"kind": "provider", "name": "com.example.target.Store", "exported": True,
+         "permission": None, "enabled": True, "authority": "com.example.target.store"},
+        {"kind": "receiver", "name": "com.example.target.Push", "exported": True,
+         "permission": None, "enabled": True},
+    ],
+}
+
+
+def components():
+    return survey.exported_only(survey.normalise_components(DUMP))
+
+
+def response(outcome, detail="", data_back=None, op="send"):
+    return {"op": op, "outcome": outcome, "detail": detail, "data_back": data_back}
+
+
+def drive(responses, crash_at=None, max_components=120):
+    """Run the survey over the fixture with canned responses, in the real order."""
+    sent = []
+    queue = dict(responses)
+
+    def send(component, intent):
+        sent.append(component["name"])
+        return queue.get(component["name"], response("not_found"))
+
+    def observe():
+        if crash_at and sent and sent[-1] == crash_at:
+            return {"alive": False, "crash_lines": ["FATAL EXCEPTION: main"], "foreground": ""}
+        return {"alive": True, "crash_lines": [], "foreground": "com.example.target/.Main"}
+
+    result = survey.run_survey(components(), send, observe, max_components=max_components)
+    return result, sent
+
+
+def test_only_enabled_exported_components_are_surveyed():
+    names = [c["name"] for c in components()]
+    assert "com.example.target.Hidden" not in names, "an unexported component is not the surface"
+    assert "com.example.target.Off" not in names, "a disabled component cannot be reached"
+    assert len(names) == 5
+
+
+def test_components_are_ordered_providers_first_and_receivers_last():
+    order = [c["kind"] for c in survey.order_components(components())]
+    assert order[0] == "provider"
+    assert order[-1] == "receiver"
+    assert order.index("service") < order.index("activity")
+
+
+def test_the_intent_is_the_barest_well_formed_one():
+    for component in components():
+        intent = survey.build_intent(component)
+        assert intent["component"] == component["name"]
+        assert intent["action"] is None, "no action is invented for %s" % component["name"]
+        assert intent["extras"] == {}, "no extra is invented for %s" % component["name"]
+        if component["kind"] == "provider":
+            assert intent["data"] == "content://com.example.target.store"
+        else:
+            assert intent["data"] is None
+
+
+def test_a_provider_without_an_authority_is_not_sent_a_made_up_uri():
+    assert survey.build_intent({"kind": "provider", "name": "x", "authority": None}) is None
+
+
+def test_probe_mode_takes_the_caller_intent_and_keeps_the_rest_minimal():
+    component = components()[0]
+    intent = survey.probe_intent(component, action="android.intent.action.VIEW",
+                                 data="content://x/1", extras={"id": "1"})
+    assert intent["action"] == "android.intent.action.VIEW"
+    assert intent["data"] == "content://x/1"
+    assert intent["extras"] == {"id": "1"}
+
+
+def test_the_ranking_orders_by_what_came_back_not_by_whether_it_answered():
+    records = [
+        {"component": "com.example.target.Main", "kind": "activity", "outcome": "started",
+         "response": response("started"), "foreground_after": "com.example.target/.Main"},
+        {"component": "com.example.target.Push", "kind": "receiver", "outcome": "sent",
+         "response": response("sent")},
+        {"component": "com.example.target.Sync", "kind": "service", "outcome": "bound",
+         "response": response("bound", "android.os.IBinder")},
+        {"component": "com.example.target.Store", "kind": "provider", "outcome": "queried",
+         "response": response("queried", data_back={
+             "columns": ["_id", "email", "phone", "token"],
+             "row_count": 12, "rows_read": 3,
+             "columns_with_values": ["email", "phone", "token"]})},
+        {"component": "com.example.target.Guarded", "kind": "service", "outcome": "refused",
+         "response": response("refused", "SecurityException: Permission Denial")},
+    ]
+    ranked = survey.rank(records)
+    assert ranked[0]["component"] == "com.example.target.Store"
+    assert "email" in ranked[0]["reason"]
+    assert "12 row(s)" in ranked[0]["reason"]
+    assert ranked[1]["component"] == "com.example.target.Sync"
+    assert ranked[-1]["component"] == "com.example.target.Guarded", \
+        "a refusal is recorded but is not a candidate"
+    assert [r["score"] for r in ranked] == sorted((r["score"] for r in ranked), reverse=True)
+
+
+def test_a_sensitive_column_name_with_no_rows_still_outranks_a_bare_activity():
+    thin = {"component": "p", "kind": "provider", "outcome": "queried",
+            "response": response("queried", data_back={
+                "columns": ["_id", "session_token"], "row_count": 0,
+                "rows_read": 0, "columns_with_values": []})}
+    activity = {"component": "a", "kind": "activity", "outcome": "started",
+                "response": response("started"), "foreground_after": "a/.Main"}
+    ranked = survey.rank([activity, thin])
+    assert ranked[0]["component"] == "p"
+
+
+def test_generic_column_names_are_not_treated_as_sensitive():
+    assert survey.sensitive_names(["_id", "id", "name", "status", "count"]) == []
+    assert survey.sensitive_names(["email", "session_token", "lat"]) == ["email", "session_token", "lat"]
+
+
+def test_an_activity_that_bounced_elsewhere_scores_below_one_that_stayed():
+    reached = {"component": "a", "kind": "activity", "outcome": "started",
+               "response": response("started"), "foreground_after": "pkg/.a"}
+    bounced = {"component": "b", "kind": "activity", "outcome": "started",
+               "response": response("started"), "foreground_after": "pkg/.Login"}
+    ranked = survey.rank([bounced, reached])
+    assert ranked[0]["component"] == "a"
+
+
+def test_a_crash_stops_the_survey_and_names_the_component():
+    responses = {
+        "com.example.target.Store": response("queried", data_back={
+            "columns": ["_id", "email"], "row_count": 2, "rows_read": 2,
+            "columns_with_values": ["email"]}),
+        "com.example.target.Sync": response("bound", "android.os.IBinder"),
+    }
+    result, sent = drive(responses, crash_at="com.example.target.Sync")
+    assert result["stopped_on_crash"] == "com.example.target.Sync"
+    assert result["class_closed"] == "crash_only"
+    assert sent[-1] == "com.example.target.Sync"
+    assert "com.example.target.Push" not in sent, "nothing is sent after the crash"
+    assert len(sent) == 3
+    assert result["records"][-1]["outcome"] == "crash"
+    assert result["records"][-1]["crash_lines"]
+
+
+def test_the_same_fixture_without_the_crash_surveys_every_component():
+    """The control for the stop rule: the crash is what stopped it, not the loop."""
+    result, sent = drive({})
+    assert result["stopped_on_crash"] is None
+    assert result["class_closed"] is None
+    assert len(sent) == 5
+    assert len(result["records"]) == 5
+
+
+def test_a_process_that_died_without_a_crash_line_is_still_a_crash():
+    sent = []
+
+    def send(component, intent):
+        sent.append(component["name"])
+        return response("started")
+
+    def observe():
+        return {"alive": not sent or sent[-1] != "com.example.target.Main",
+                "crash_lines": [], "foreground": ""}
+
+    result = survey.run_survey(components(), send, observe)
+    assert result["stopped_on_crash"] == "com.example.target.Main"
+    assert result["records"][-1]["outcome"] == "crash"
+
+
+def test_the_cap_is_recorded_rather_than_silently_applied():
+    result, sent = drive({}, max_components=2)
+    assert len(sent) == 2
+    assert result["skipped_for_cap"], "a component not surveyed is named, not dropped"
+    assert result["max_components"] == 2
+
+
+def test_an_unknown_outcome_is_an_error_not_a_result():
+    assert survey.classify({"op": "send", "outcome": "exploded"})[0] == "harness_error"
+    assert survey.classify({"op": "error", "detail": "boom"}) == ("harness_error", "boom")
+    assert survey.classify(None)[0] == "harness_error"
+
+
+def test_outbound_attempts_are_read_from_the_target_and_not_from_noise():
+    logtext = (
+        "12-22 02:31:10.100  5415  5457 E GrabNet: Unable to resolve host \"api.grab.com\"\n"
+        "12-22 02:31:10.200  1234  1234 E Other: Unable to resolve host \"x\"\n"
+        "12-22 02:31:11.000  5415  5415 I GrabUi: rendering\n"
+    )
+    hits = survey.outbound_attempts(logtext, {"5415"})
+    assert len(hits) == 1
+    assert "api.grab.com" in hits[0]
+    assert survey.outbound_attempts(logtext, set()) and len(survey.outbound_attempts(logtext, set())) == 2
+
+
+def test_the_summary_counts_reachability_separately_from_refusal():
+    result, _ = drive({
+        "com.example.target.Store": response("queried", data_back={
+            "columns": ["_id"], "row_count": 0, "rows_read": 0, "columns_with_values": []}),
+        "com.example.target.Guarded": response("refused", "SecurityException"),
+    })
+    summary = survey.summarise(result["records"])
+    assert summary["components_surveyed"] == 5
+    assert summary["reachable"] == 1
+    assert summary["refused"] == 1
+    assert summary["by_outcome"]["not_found"] == 3

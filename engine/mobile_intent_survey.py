@@ -1,0 +1,999 @@
+# -*- coding: utf-8 -*-
+"""Survey a package's exported surface from an unprivileged app, one intent each.
+
+The question stage four asks is whether an exported component is *reachable*, and
+reachability is not a manifest fact: a component can be exported and still refuse
+an unprivileged caller with a permission, and a component that answers can answer
+with nothing worth having. So the survey does one thing per component - send the
+most ordinary intent a third-party app could send - and records what came back.
+
+Three rules shape it, and each one is a refusal class rather than a comment:
+
+* **One intent per component, and none of them malformed.** No loops over a
+  component, no mutated extras, no fuzzing. Grab's policy closes crashes from
+  malformed intents outright, so a survey that crashes the target has produced a
+  closed finding and a bad-faith test in the same move. A crash stops the survey
+  (`class_closed = "crash_only"`), names the component, and does not continue.
+* **No network.** The test is local IPC on one device; nothing the target does
+  needs to reach its own servers. The driver cuts the device's network before the
+  survey, verifies egress fails, and stamps every record with the mode it ran
+  under. A survey that cannot prove the cut refuses (`network_not_cut`) rather
+  than reporting results whose provenance is unknown.
+* **No authenticated session.** The app sits on its login wall; a component only
+  reachable after sign-in is out of scope for this pass. Every record carries
+  `session: "no_session"` and, for an activity, the foreground activity after the
+  send, so a bounce to the login screen is recorded as a bounce rather than read
+  as a reachable component.
+
+The split between this module and `harness/intent` is deliberate: the app sends
+the intent (it has to be an unprivileged app, not the adb shell user) and the
+driver decides. Ranking and the stop rule live here because they can be tested
+against canned responses with no device, which is the only way to know they
+classify correctly before a device is involved.
+
+Declared limits: a receiver is sent a plain broadcast, which has no result channel
+(an ordered broadcast would be a different intent); a provider is queried at its
+bare authority, so a provider that only answers on a specific path reports an
+empty cursor; and the harness reads a cursor's shape, not its values - the finding
+is that a column called `email` is populated for an unprivileged caller, not the
+contents of the row.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+# The order components are surveyed in, and it is not the manifest's order.
+# Providers and services are where data crosses a process boundary; activities
+# follow because they are the most common exported surface but usually just show
+# UI; receivers go last because a broadcast into a broken receiver is the classic
+# crash, and a crash ends the survey. Doing the crash-prone kind last buys the
+# most records before the stop rule fires.
+KIND_ORDER = ("provider", "service", "activity", "receiver")
+
+# The outcome vocabulary, shared with the harness's JSON so the two cannot drift
+# into two spellings for one result.
+OUTCOMES = (
+    "started",           # activity accepted the intent
+    "bound",             # service accepted the binding and returned a binder
+    "bound_no_callback", # bound, but no callback inside the wait
+    "null_binding",      # service accepted the binding and returned no binder
+    "sent",              # broadcast accepted; a plain broadcast has no result
+    "queried",           # provider answered a query
+    "query_null",        # provider returned a null cursor
+    "refused",           # SecurityException, or a bind the platform refused
+    "not_found",         # no such component for this caller
+    "threw",             # anything else the caller could observe
+    "crash",             # the target died during this component's intent
+    "harness_error",     # the harness itself could not run the request
+)
+
+REACHABLE = ("started", "bound", "null_binding", "sent", "queried", "query_null")
+
+REFUSALS = (
+    "adb_absent",
+    "device_not_ready",
+    "target_not_installed",
+    "harness_not_installed",
+    "network_not_cut",
+    "no_exported_components",
+    "package_not_found",
+)
+
+# Column and field names that say a row carries something an unprivileged app
+# should not have. Deliberately a list of nouns, not a scoring model: the reason
+# printed beside a candidate quotes the names that matched, so a reader can
+# disagree with the ranking without reading this module.
+SENSITIVE_HINTS = (
+    "email", "mail", "phone", "msisdn", "token", "auth", "session", "cookie",
+    "password", "passwd", "secret", "apikey", "api_key", "key", "user",
+    "account", "profile", "address", "payment", "card", "wallet", "balance",
+    "order", "booking", "trip", "ride", "message", "chat", "contact", "location",
+    "lat", "lng", "gps", "device", "imei", "imsi", "adid", "push", "fcm",
+    "receipt", "invoice", "driver", "passenger", "nric", "dob", "birth",
+    "history", "credential", "otp", "pin",
+)
+
+# Names that are in every cursor and mean nothing on their own.
+GENERIC_COLUMNS = ("id", "_id", "rowid", "_rowid_", "uuid", "name", "type",
+                   "value", "data", "time", "date", "count", "status")
+
+
+def normalise_components(dump):
+    """The harness's component list, reduced to the fields the survey uses."""
+    if not isinstance(dump, dict):
+        raise ValueError("component dump is not an object")
+    raw = dump.get("components")
+    if not isinstance(raw, list):
+        raise ValueError("component dump has no components list")
+    out = []
+    for item in raw:
+        if not isinstance(item, dict) or not item.get("name") or not item.get("kind"):
+            continue
+        if item.get("kind") not in KIND_ORDER:
+            continue
+        if item.get("enabled") is False:
+            continue
+        out.append({
+            "kind": item["kind"],
+            "name": item["name"],
+            "exported": bool(item.get("exported")),
+            "permission": item.get("permission") or None,
+            "authority": item.get("authority") or None,
+            "read_permission": item.get("readPermission") or None,
+            "grant_uri_permissions": bool(item.get("grantUriPermissions")),
+            "process": item.get("process") or None,
+        })
+    return out
+
+
+def exported_only(components):
+    return [c for c in components if c["exported"]]
+
+
+def order_components(components):
+    def key(c):
+        return (KIND_ORDER.index(c["kind"]), c["name"])
+    return sorted(components, key=key)
+
+
+def build_intent(component):
+    """The most ordinary intent a third-party app could send to this component.
+
+    No action, no data, no extras for activities, services and receivers: a bare
+    component intent is the minimal well-formed intent, and anything more would be
+    an invented requirement the component never asked for. A provider is the
+    exception by nature - there is no intent to send - so the ordinary access is a
+    query at the authority the manifest declares.
+    """
+    kind = component["kind"]
+    intent = {
+        "kind": kind,
+        "component": component["name"],
+        "action": None,
+        "data": None,
+        "extras": {},
+    }
+    if kind == "provider":
+        authority = component.get("authority")
+        if not authority:
+            return None
+        intent["data"] = "content://%s" % authority
+    return intent
+
+
+def probe_intent(component, action=None, data=None, extras=None):
+    """A named component and a caller-specified intent, for the probe mode."""
+    intent = build_intent(component) or {
+        "kind": component["kind"],
+        "component": component["name"],
+        "action": None,
+        "data": None,
+        "extras": {},
+    }
+    if action:
+        intent["action"] = action
+    if data:
+        intent["data"] = data
+    if extras:
+        intent["extras"] = dict(extras)
+    return intent
+
+
+def sensitive_names(names):
+    hits = []
+    for name in names or []:
+        low = str(name).lower()
+        if low in GENERIC_COLUMNS or len(low) < 3:
+            continue
+        for hint in SENSITIVE_HINTS:
+            if hint in low:
+                hits.append(name)
+                break
+    return hits
+
+
+def classify(response):
+    """What the harness's record means, in the vocabulary above."""
+    if not isinstance(response, dict):
+        return "harness_error", "no response object"
+    if response.get("op") == "error":
+        return "harness_error", str(response.get("detail") or response.get("error") or "")
+    outcome = response.get("outcome")
+    if outcome not in OUTCOMES:
+        return "harness_error", "unknown outcome %r" % (outcome,)
+    return outcome, str(response.get("detail") or "")
+
+
+def _provider_reason(response):
+    back = response.get("data_back") or {}
+    columns = back.get("columns") or []
+    rows = back.get("row_count")
+    filled = back.get("columns_with_values") or []
+    hot = sensitive_names(columns)
+    parts = []
+    if rows:
+        parts.append("%s row(s)" % rows)
+    else:
+        parts.append("no rows")
+    if columns:
+        parts.append("%s column(s)" % len(columns))
+    if hot:
+        parts.append("named: " + ", ".join(hot[:8]))
+    if filled:
+        hot_filled = [c for c in filled if c in hot]
+        if hot_filled:
+            parts.append("populated: " + ", ".join(hot_filled[:8]))
+    return "cursor at the bare authority: " + "; ".join(parts)
+
+
+def score(record):
+    """How much this record looks like data an unprivileged app should not have.
+
+    The bands are ordered by what came back, not by whether anything answered:
+    every Android app has components that answer. A provider that returns rows
+    with credential-shaped column names is the top of the list; a service that
+    hands back a binder is a channel rather than a leak; an activity that starts
+    is the ordinary case and scores low; a refusal is recorded but is not a
+    candidate, because an unprivileged app that is refused has not reached
+    anything.
+    """
+    outcome = record.get("outcome")
+    response = record.get("response") or {}
+    if outcome == "queried":
+        back = response.get("data_back") or {}
+        columns = back.get("columns") or []
+        rows = back.get("row_count") or 0
+        hot = sensitive_names(columns)
+        hot_filled = [c for c in (back.get("columns_with_values") or []) if c in hot]
+        base = 80 if rows else 55
+        if hot_filled:
+            base += 20
+        elif hot:
+            base += 10
+        if rows and not columns:
+            base -= 20
+        return base, _provider_reason(response)
+    if outcome == "query_null":
+        return 45, "the provider answered with a null cursor, which is a schema answer without rows"
+    if outcome == "bound":
+        return 40, "the service accepted the binding: %s" % (response.get("detail") or "binder returned")
+    if outcome == "bound_no_callback":
+        return 30, "the service accepted the binding and did not call back inside the wait"
+    if outcome == "null_binding":
+        return 28, "the service accepted the binding and returned no binder"
+    if outcome == "started":
+        fg = record.get("foreground_after") or ""
+        if fg and record.get("component") and record["component"] in fg:
+            return 25, "the activity started and stayed in the foreground"
+        if fg:
+            return 15, "the activity started but the foreground afterwards was %s" % fg
+        return 20, "the activity started (no foreground reading)"
+    if outcome == "sent":
+        return 12, "the broadcast was accepted; a plain broadcast carries no result"
+    if outcome == "refused":
+        return 8, "refused: %s" % (response.get("detail") or "no detail")
+    if outcome == "not_found":
+        return 5, "the platform reports no such component for this caller"
+    if outcome == "threw":
+        return 3, "the send threw: %s" % (response.get("detail") or "no detail")
+    return 0, "no result"
+
+
+def rank(records):
+    """Candidates worth a closer probe, ordered by what came back.
+
+    A crash is not ranked: it ended the survey and belongs to the closed class,
+    not to the list of things to look at next.
+    """
+    scored = []
+    for record in records:
+        if record.get("outcome") == "crash":
+            continue
+        value, reason = score(record)
+        scored.append({
+            "component": record.get("component"),
+            "kind": record.get("kind"),
+            "outcome": record.get("outcome"),
+            "score": value,
+            "reason": reason,
+        })
+    scored.sort(key=lambda r: (-r["score"], KIND_ORDER.index(r["kind"]), r["component"] or ""))
+    return scored
+
+
+def run_survey(components, send, observe, max_components=120, on_record=None):
+    """Send one intent to each component, stopping at the first crash.
+
+    `send(component) -> response` and `observe() -> {"alive": bool, "crash_lines":
+    [...]}` are injected, which is what lets the whole rule be tested against
+    canned responses with no device and no adb.
+
+    A crash is the target process dying, or a line arriving in the crash buffer,
+    during that component's intent. Both signals are used because either one alone
+    misses a case: a native crash can land in the buffer after the process is gone,
+    and a process killed without a crash line is still gone.
+    """
+    ordered = order_components(components)
+    planned = ordered[:max_components]
+    skipped = [c["name"] for c in ordered[max_components:]]
+    records = []
+    stopped = None
+
+    for index, component in enumerate(planned):
+        intent = build_intent(component)
+        if intent is None:
+            records.append({
+                "index": index,
+                "kind": component["kind"],
+                "component": component["name"],
+                "exported": component["exported"],
+                "permission": component["permission"],
+                "intent": None,
+                "outcome": "harness_error",
+                "detail": "no authority recorded for this provider",
+                "response": None,
+                "session": "no_session",
+            })
+            continue
+        before = observe() or {}
+        response = send(component, intent)
+        after = observe() or {}
+        outcome, detail = classify(response)
+        crashed = bool(after.get("crash_lines")) or (
+            bool(before.get("alive")) and not bool(after.get("alive"))
+        )
+        record = {
+            "index": index,
+            "kind": component["kind"],
+            "component": component["name"],
+            "exported": component["exported"],
+            "permission": component["permission"],
+            "intent": intent,
+            "outcome": "crash" if crashed else outcome,
+            "detail": detail,
+            "response": response,
+            "foreground_after": after.get("foreground"),
+            "target_alive_before": bool(before.get("alive")),
+            "target_alive_after": bool(after.get("alive")),
+            "crash_lines": (after.get("crash_lines") or [])[:5],
+            "session": "no_session",
+        }
+        records.append(record)
+        if on_record is not None:
+            on_record(record)
+        if crashed:
+            stopped = component["name"]
+            break
+
+    return {
+        "records": records,
+        "surveyed": len(records),
+        "planned": len(planned),
+        "skipped_for_cap": skipped,
+        "max_components": max_components,
+        "stopped_on_crash": stopped,
+        "class_closed": "crash_only" if stopped else None,
+    }
+
+
+def summarise(records):
+    counts = {}
+    for record in records:
+        counts[record["outcome"]] = counts.get(record["outcome"], 0) + 1
+    reachable = [r for r in records if r["outcome"] in REACHABLE]
+    refused = [r for r in records if r["outcome"] == "refused"]
+    return {
+        "components_surveyed": len(records),
+        "reachable": len(reachable),
+        "refused": len(refused),
+        "by_outcome": counts,
+    }
+
+
+def render_table(records):
+    lines = [
+        "| # | kind | component | outcome | what came back |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for record in records:
+        detail = (record.get("detail") or "").replace("|", "\\|").replace("\n", " ")
+        if len(detail) > 160:
+            detail = detail[:157] + "..."
+        lines.append("| %s | %s | `%s` | %s | %s |" % (
+            record.get("index"), record.get("kind"), record.get("component"),
+            record.get("outcome"), detail))
+    return "\n".join(lines)
+
+
+def render_ranked(ranked, limit=15):
+    lines = []
+    for position, item in enumerate(ranked[:limit], start=1):
+        lines.append("%d. `%s` (%s, %s) - %s" % (
+            position, item["component"], item["kind"], item["outcome"], item["reason"]))
+    return "\n".join(lines)
+
+
+# --- the device ------------------------------------------------------------
+#
+# Everything below this line talks to adb and is not covered by the offline
+# tests: the tests drive run_survey with canned responses, and the adb path is
+# exercised by the CI job, which is the only place a device exists.
+
+
+class Device(object):
+    def __init__(self, adb="adb", serial=None, timeout=120):
+        self.adb = adb
+        self.serial = serial
+        self.timeout = timeout
+
+    def _argv(self, args):
+        argv = [self.adb]
+        if self.serial:
+            argv += ["-s", self.serial]
+        return argv + list(args)
+
+    def run(self, args, timeout=None):
+        proc = subprocess.run(
+            self._argv(args),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            timeout=timeout or self.timeout,
+        )
+        return proc.returncode, proc.stdout.decode("utf-8", "replace")
+
+    def shell(self, command, timeout=None):
+        rc, out = self.run(["shell", command], timeout=timeout)
+        return rc, out.replace("\r", "")
+
+    def shell_text(self, command, timeout=None):
+        return self.shell(command, timeout=timeout)[1].strip()
+
+    def wait_for_boot(self, deadline_s=300):
+        end = time.time() + deadline_s
+        while time.time() < end:
+            if self.shell_text("getprop sys.boot_completed") == "1":
+                return True
+            time.sleep(2)
+        return False
+
+    def installed(self, package):
+        rc, out = self.shell("pm list packages %s" % shlex.quote(package))
+        return ("package:%s" % package) in out
+
+    def install(self, apk):
+        rc, out = self.run(["install", "-r", apk], timeout=900)
+        return rc, out
+
+    def pidof(self, package):
+        rc, out = self.shell("pidof %s" % shlex.quote(package))
+        return out.strip()
+
+    def screenshot(self, path):
+        proc = subprocess.run(
+            self._argv(["exec-out", "screencap", "-p"]),
+            stdout=open(path, "wb"), stderr=subprocess.PIPE, timeout=120,
+        )
+        return proc.returncode == 0 and os.path.getsize(path) > 0
+
+    def crash_lines(self):
+        rc, out = self.shell("logcat -b crash -d -v brief")
+        lines = [line for line in out.splitlines() if line.strip()]
+        # The buffer's own header lines are not crashes.
+        return [line for line in lines if not line.startswith("---------")]
+
+    def logcat(self, timeout=120):
+        rc, out = self.shell("logcat -d -v threadtime", timeout=timeout)
+        return out
+
+    def clear_logs(self):
+        self.shell("logcat -c; logcat -b crash -c")
+
+    def observe(self, package):
+        """One round trip: alive, crash buffer, and what is in the foreground."""
+        script = (
+            "echo ALIVE; pidof %s; "
+            "echo CRASH; logcat -b crash -d -v brief; "
+            "echo FOCUS; dumpsys activity activities | grep -m1 mResumedActivity"
+        ) % shlex.quote(package)
+        rc, out = self.shell(script)
+        alive = ""
+        crash = []
+        focus = ""
+        section = None
+        for line in out.splitlines():
+            if line.strip() == "ALIVE":
+                section = "alive"
+                continue
+            if line.strip() == "CRASH":
+                section = "crash"
+                continue
+            if line.strip() == "FOCUS":
+                section = "focus"
+                continue
+            if section == "alive" and line.strip():
+                alive = line.strip()
+            elif section == "crash" and line.strip() and not line.startswith("---"):
+                crash.append(line.strip())
+            elif section == "focus" and line.strip():
+                focus = line.strip()
+        return {"alive": bool(alive), "crash_lines": crash, "foreground": focus}
+
+    def cut_network(self, mode):
+        """Cut the device off, and say how. Returns the evidence of the cut."""
+        evidence = []
+        if mode == "loopback":
+            rc, out = self.run(["root"])
+            evidence.append("adb root: rc=%s %s" % (rc, out.strip().splitlines()[-1] if out.strip() else ""))
+            time.sleep(2)
+            self.run(["wait-for-device"])
+            rules = (
+                "iptables -F OUTPUT; "
+                "iptables -A OUTPUT -o lo -j ACCEPT; "
+                "iptables -A OUTPUT -j DROP; "
+                "iptables -S OUTPUT"
+            )
+            rc, out = self.shell(rules)
+            evidence.append("iptables: rc=%s" % rc)
+            evidence.append(out.strip())
+            return evidence
+        commands = [
+            "settings put global airplane_mode_on 1",
+            "am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true",
+            "svc wifi disable",
+            "svc data disable",
+        ]
+        for command in commands:
+            rc, out = self.shell(command)
+            evidence.append("%s -> rc=%s %s" % (command, rc, out.strip()[:120]))
+        time.sleep(3)
+        evidence.append("airplane_mode_on=%s" % self.shell_text("settings get global airplane_mode_on"))
+        return evidence
+
+    def verify_cut(self):
+        """Does egress actually fail? A cut that is not proved is not a cut."""
+        probes = []
+        ok = True
+        for target in ("1.1.1.1", "grab.com", "www.google.com"):
+            rc, out = self.shell("ping -c 1 -W 2 %s" % target, timeout=40)
+            reached = rc == 0
+            probes.append({"probe": "ping %s" % target, "reached": reached,
+                           "output": out.strip()[:300]})
+            if reached:
+                ok = False
+        # A TCP connect through the shell is a second opinion on the same fact:
+        # ping is ICMP and can be filtered while TCP is not.
+        rc, out = self.shell("echo | toybox nc -w 3 1.1.1.1 443 >/dev/null 2>&1; echo rc=$?", timeout=40)
+        probes.append({"probe": "nc 1.1.1.1:443", "reached": "rc=0" in out, "output": out.strip()[:200]})
+        if "rc=0" in out:
+            ok = False
+        return ok, probes
+
+
+class HarnessError(Exception):
+    pass
+
+
+def harness_path(harness_package, name):
+    return "/sdcard/Android/data/%s/files/%s" % (harness_package, name)
+
+
+def run_harness(device, harness_package, extras, result_file, timeout_s=40):
+    """Launch the harness once and read back the file it wrote.
+
+    The harness does its work on a background thread and finishes when it is
+    done, so `am start -W` returning means the activity was created, not that the
+    intent was sent. The result is therefore polled for rather than assumed.
+    """
+    path = harness_path(harness_package, result_file)
+    device.shell("rm -f %s" % path)
+    command = "am start -W -n %s/.HarnessActivity" % harness_package
+    for key, value in extras.items():
+        if value is None:
+            continue
+        command += " --es %s %s" % (key, shlex.quote(str(value)))
+    rc, out = device.shell(command, timeout=120)
+    if "Error:" in out or "does not exist" in out:
+        raise HarnessError("harness did not start: %s" % out.strip()[:400])
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        rc, body = device.shell("cat %s" % path)
+        body = body.strip()
+        if body.startswith("{"):
+            try:
+                return json.loads(body)
+            except ValueError:
+                pass
+        time.sleep(0.25)
+    raise HarnessError("harness wrote no %s within %ss (am start said: %s)"
+                       % (path, timeout_s, out.strip()[:200]))
+
+
+def list_components(device, harness_package, target):
+    dump = run_harness(device, harness_package, {"op": "list", "target": target}, "components.json")
+    if dump.get("op") == "error":
+        raise HarnessError("list failed: %s" % dump.get("detail"))
+    return dump
+
+
+def send_intent(device, harness_package, intent, target):
+    extras = {"op": "send", "target": target, "kind": intent["kind"],
+              "component": intent["component"]}
+    if intent.get("action"):
+        extras["action"] = intent["action"]
+    if intent.get("data"):
+        extras["data"] = intent["data"]
+    if intent.get("extras"):
+        extras["extras"] = ",".join("%s=%s" % (k, v) for k, v in intent["extras"].items())
+    return run_harness(device, harness_package, extras, "result.json")
+
+
+NETWORK_FAILURES = re.compile(
+    r"Unable to resolve host|UnknownHostException|ENETUNREACH|Network is unreachable|"
+    r"ECONNREFUSED|ConnectException|SocketTimeoutException|ETIMEDOUT|"
+    r"No address associated with hostname|EAI_AGAIN|Could not connect",
+    re.I,
+)
+
+
+def outbound_attempts(logtext, pids, limit=40):
+    """What the target tried to reach while it could not reach anything.
+
+    This is the second proof that the network was cut: the app's own code says it
+    tried and failed. It is also the first thing a reader wants to know about what
+    an app does on launch, which is why it is kept rather than discarded as noise.
+    """
+    hits = []
+    for line in logtext.splitlines():
+        if not NETWORK_FAILURES.search(line):
+            continue
+        if pids and not any((" %s " % pid) in line for pid in pids):
+            continue
+        hits.append(line.strip()[:300])
+        if len(hits) >= limit:
+            break
+    return hits
+
+
+def _safe(name):
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_")[-90:]
+
+
+def _write_json(path, payload):
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=1, sort_keys=False)
+        handle.write("\n")
+
+
+def survey_device(device, args, out_dir):
+    """The whole device-side run: install, cut, list, survey, write evidence."""
+    os.makedirs(out_dir, exist_ok=True)
+    evidence_dir = os.path.join(out_dir, "evidence")
+    components_dir = os.path.join(evidence_dir, "components")
+    shots_dir = os.path.join(evidence_dir, "screens")
+    for path in (evidence_dir, components_dir, shots_dir):
+        os.makedirs(path, exist_ok=True)
+
+    report = {
+        "target": args.target,
+        "harness": args.harness_package,
+        "device": {},
+        "network": {},
+        "artifacts": {},
+        "records": [],
+        "ranked": [],
+        "summary": {},
+        "stopped_on_crash": None,
+        "class_closed": None,
+        "refusal": None,
+    }
+
+    if not device.wait_for_boot():
+        report["refusal"] = {"class": "device_not_ready", "detail": "sys.boot_completed never reached 1"}
+        return report, 2
+
+    report["device"] = {
+        "api": device.shell_text("getprop ro.build.version.sdk"),
+        "release": device.shell_text("getprop ro.build.version.release"),
+        "abi": device.shell_text("ro.product.cpu.abi"),
+        "model": device.shell_text("ro.product.model"),
+        "qemu": device.shell_text("ro.kernel.qemu"),
+        "build_type": device.shell_text("ro.build.type"),
+    }
+
+    if args.apk:
+        rc, out = device.install(args.apk)
+        report["artifacts"]["target_install"] = out.strip()[:2000]
+        if rc != 0 or not device.installed(args.target):
+            report["refusal"] = {"class": "target_not_installed", "detail": out.strip()[:2000]}
+            return report, 2
+    elif not device.installed(args.target):
+        report["refusal"] = {"class": "target_not_installed",
+                             "detail": "%s is not installed on this device" % args.target}
+        return report, 2
+
+    shots = []
+    shot = os.path.join(shots_dir, "01-target-installed.png")
+    if device.screenshot(shot):
+        shots.append(shot)
+
+    if args.harness_apk:
+        rc, out = device.install(args.harness_apk)
+        report["artifacts"]["harness_install"] = out.strip()[:2000]
+    if not device.installed(args.harness_package):
+        report["refusal"] = {"class": "harness_not_installed",
+                             "detail": "%s is not installed" % args.harness_package}
+        return report, 2
+
+    # Cut the network, and prove it. The first mode is airplane plus the radios;
+    # if egress still works, the interface-level block is tried before any result
+    # is produced, because a result whose network state is unknown is not evidence.
+    mode = args.mode
+    cut_evidence = device.cut_network(mode)
+    cut_ok, probes = device.verify_cut()
+    if not cut_ok and mode != "loopback":
+        mode = "loopback"
+        cut_evidence += device.cut_network(mode)
+        cut_ok, probes2 = device.verify_cut()
+        probes += probes2
+    report["network"] = {"mode": mode, "verified": cut_ok,
+                         "evidence": cut_evidence, "probes": probes}
+    if not cut_ok:
+        report["refusal"] = {"class": "network_not_cut",
+                             "detail": "egress still worked after both cut modes"}
+        return report, 2
+
+    shot = os.path.join(shots_dir, "02-before-survey.png")
+    if device.screenshot(shot):
+        shots.append(shot)
+
+    dump = list_components(device, args.harness_package, args.target)
+    _write_json(os.path.join(out_dir, "components.json"), dump)
+    components = exported_only(normalise_components(dump))
+    report["package"] = dump.get("package") or {}
+    report["declared_components"] = len(dump.get("components") or [])
+    report["exported_components"] = len(components)
+    if not components:
+        report["refusal"] = {"class": "no_exported_components",
+                             "detail": "the package manager reports no exported component"}
+        return report, 2
+
+    combined_log = os.path.join(evidence_dir, "logcat.txt")
+    open(combined_log, "w", encoding="utf-8").close()
+    pids = set()
+    state = {"first_response_taken": False, "counter": 2}
+
+    def send(component, intent):
+        device.clear_logs()
+        response = send_intent(device, args.harness_package, intent, args.target)
+        response["_logcat"] = device.logcat()
+        pid = device.pidof(args.target)
+        if pid:
+            for one in pid.split():
+                pids.add(one)
+        return response
+
+    def observe():
+        return device.observe(args.target)
+
+    def on_record(record):
+        response = record.get("response") or {}
+        logtext = response.pop("_logcat", "") if isinstance(response, dict) else ""
+        record["network_mode"] = mode
+        with open(combined_log, "a", encoding="utf-8") as handle:
+            handle.write("\n=== %02d %s %s (%s)\n" % (
+                record["index"], record["kind"], record["component"], record["outcome"]))
+            handle.write(logtext)
+        name = "%02d-%s-%s.json" % (record["index"], record["kind"], _safe(record["component"]))
+        if record["outcome"] in REACHABLE and not state["first_response_taken"]:
+            state["first_response_taken"] = True
+            state["counter"] += 1
+            shot = os.path.join(shots_dir, "%02d-first-response-%s-%s.png" % (
+                state["counter"], record["kind"], _safe(record["component"])))
+            if device.screenshot(shot):
+                record["screenshot"] = os.path.basename(shot)
+                shots.append(shot)
+        if record["outcome"] == "crash":
+            state["counter"] += 1
+            shot = os.path.join(shots_dir, "%02d-crash-%s-%s.png" % (
+                state["counter"], record["kind"], _safe(record["component"])))
+            if device.screenshot(shot):
+                record["screenshot"] = os.path.basename(shot)
+                shots.append(shot)
+        _write_json(os.path.join(components_dir, name), {
+            "component": record["component"],
+            "kind": record["kind"],
+            "outcome": record["outcome"],
+            "intent": record["intent"],
+            "response": response,
+            "foreground_after": record.get("foreground_after"),
+            "target_alive_before": record.get("target_alive_before"),
+            "target_alive_after": record.get("target_alive_after"),
+            "crash_lines": record.get("crash_lines"),
+            "network_mode": mode,
+            "session": "no_session",
+            "logcat": logtext.splitlines()[:400],
+        })
+
+    result = run_survey(components, send, observe,
+                        max_components=args.max_components, on_record=on_record)
+    report.update(result)
+    report["ranked"] = rank(result["records"])
+    report["summary"] = summarise(result["records"])
+    report["outbound_attempts"] = outbound_attempts(open(combined_log, encoding="utf-8").read(), pids)
+    report["target_pids"] = sorted(pids)
+
+    shot = os.path.join(shots_dir, "99-after-survey.png")
+    if device.screenshot(shot):
+        shots.append(shot)
+    report["screenshots"] = [os.path.relpath(p, out_dir) for p in shots]
+    report["artifacts"]["logcat"] = os.path.relpath(combined_log, out_dir)
+    report["artifacts"]["components_dir"] = os.path.relpath(components_dir, out_dir)
+    return report, 0
+
+
+def probe_device(device, args, out_dir):
+    """One named component and one caller-specified intent, captured in full."""
+    os.makedirs(out_dir, exist_ok=True)
+    if not device.wait_for_boot():
+        return {"refusal": {"class": "device_not_ready", "detail": "no boot"}}, 2
+    if not device.installed(args.target):
+        return {"refusal": {"class": "target_not_installed",
+                            "detail": args.target}}, 2
+    if not device.installed(args.harness_package):
+        return {"refusal": {"class": "harness_not_installed",
+                            "detail": args.harness_package}}, 2
+
+    dump = list_components(device, args.harness_package, args.target)
+    components = normalise_components(dump)
+    chosen = None
+    for component in components:
+        if component["name"] == args.probe or component["name"].endswith(args.probe):
+            chosen = component
+            break
+    if chosen is None:
+        return {"refusal": {"class": "package_not_found",
+                            "detail": "no component named %s in %s" % (args.probe, args.target)}}, 2
+
+    extras = {}
+    if args.probe_extras:
+        for pair in args.probe_extras.split(","):
+            if "=" in pair:
+                key, value = pair.split("=", 1)
+                extras[key.strip()] = value
+    intent = probe_intent(chosen, action=args.probe_action, data=args.probe_data, extras=extras)
+
+    mode = args.mode
+    cut_evidence = device.cut_network(mode)
+    cut_ok, probes = device.verify_cut()
+    if not cut_ok and mode != "loopback":
+        mode = "loopback"
+        cut_evidence += device.cut_network(mode)
+        cut_ok, probes2 = device.verify_cut()
+        probes += probes2
+    if not cut_ok:
+        return {"refusal": {"class": "network_not_cut", "detail": "egress still worked"}}, 2
+
+    device.clear_logs()
+    before = device.observe(args.target)
+    response = send_intent(device, args.harness_package, intent, args.target)
+    logtext = device.logcat()
+    after = device.observe(args.target)
+    outcome, detail = classify(response)
+    crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
+    record = {
+        "component": chosen["name"],
+        "kind": chosen["kind"],
+        "exported": chosen["exported"],
+        "intent": intent,
+        "outcome": "crash" if crashed else outcome,
+        "detail": detail,
+        "response": response,
+        "foreground_after": after.get("foreground"),
+        "target_alive_before": before["alive"],
+        "target_alive_after": after["alive"],
+        "crash_lines": after.get("crash_lines")[:5],
+        "network_mode": mode,
+        "network": {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes},
+        "session": "no_session",
+        "logcat": logtext.splitlines()[:400],
+    }
+    _write_json(os.path.join(out_dir, "probe.json"), record)
+    return record, 0
+
+
+def render_markdown(report):
+    lines = []
+    lines.append("### Exported surface survey: `%s`" % report.get("target"))
+    lines.append("")
+    if report.get("refusal"):
+        lines.append("**Refused: `%s`** - %s" % (
+            report["refusal"]["class"], report["refusal"].get("detail", "")))
+        return "\n".join(lines)
+    network = report.get("network") or {}
+    lines.append("| fact | value |")
+    lines.append("| --- | --- |")
+    lines.append("| package | `%s` %s (versionCode %s) |" % (
+        report.get("target"), (report.get("package") or {}).get("versionName", "?"),
+        (report.get("package") or {}).get("versionCode", "?")))
+    lines.append("| device | api %s / %s, %s, ro.kernel.qemu=%s |" % (
+        (report.get("device") or {}).get("api"), (report.get("device") or {}).get("release"),
+        (report.get("device") or {}).get("abi"), (report.get("device") or {}).get("qemu")))
+    lines.append("| network | mode `%s`, egress blocked: %s |" % (
+        network.get("mode"), "yes" if network.get("verified") else "NO"))
+    lines.append("| exported components | %s of %s declared |" % (
+        report.get("exported_components"), report.get("declared_components")))
+    lines.append("| surveyed | %s |" % report.get("surveyed"))
+    summary = report.get("summary") or {}
+    lines.append("| reachable | %s |" % summary.get("reachable"))
+    lines.append("| refused | %s |" % summary.get("refused"))
+    if report.get("stopped_on_crash"):
+        lines.append("| **stopped on crash** | `%s` (the crash-only class is closed here) |"
+                     % report["stopped_on_crash"])
+    lines.append("")
+    lines.append(render_table(report.get("records") or []))
+    lines.append("")
+    lines.append("### Ranked candidates")
+    lines.append("")
+    ranked = report.get("ranked") or []
+    lines.append(render_ranked(ranked) if ranked else "(nothing to rank)")
+    attempts = report.get("outbound_attempts") or []
+    lines.append("")
+    lines.append("### Outbound attempts by the target while offline (%d)" % len(attempts))
+    lines.append("")
+    lines.append("```")
+    lines.extend(attempts[:15] if attempts else ["(none captured)"])
+    lines.append("```")
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--adb", default=os.environ.get("ADB", "adb"))
+    parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"))
+    parser.add_argument("--target", required=True)
+    parser.add_argument("--apk", default=None, help="target APK to install first")
+    parser.add_argument("--harness-apk", default=None)
+    parser.add_argument("--harness-package", default="com.pct.intentharness")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--mode", default="offline", choices=("offline", "loopback"))
+    parser.add_argument("--max-components", type=int, default=120)
+    parser.add_argument("--probe", default=None,
+                        help="component name (or its unique suffix) to send one intent to")
+    parser.add_argument("--probe-action", default=None)
+    parser.add_argument("--probe-data", default=None)
+    parser.add_argument("--probe-extras", default=None, help='k=v,k2=v2')
+    args = parser.parse_args(argv)
+
+    device = Device(adb=args.adb, serial=args.serial)
+    try:
+        if args.probe:
+            report, code = probe_device(device, args, args.out)
+        else:
+            report, code = survey_device(device, args, args.out)
+    except (HarnessError, subprocess.TimeoutExpired) as exc:
+        report = {"target": args.target, "refusal": {"class": "harness_error", "detail": str(exc)}}
+        code = 2
+
+    _write_json(os.path.join(args.out, "survey.json"), report)
+    markdown = render_markdown(report)
+    with open(os.path.join(args.out, "survey.md"), "w", encoding="utf-8") as handle:
+        handle.write(markdown + "\n")
+    print(markdown)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write("\n" + markdown + "\n")
+    if report.get("refusal"):
+        print("REFUSED: %s - %s" % (report["refusal"]["class"], report["refusal"].get("detail")))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

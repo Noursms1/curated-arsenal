@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The intent harness: an ordinary unprivileged third-party app that sends one
+  well-formed intent at a time to a package the operator names, and records what
+  came back.
+
+  It asks for no dangerous permission and declares no INTERNET permission at all.
+  That is not a detail: the threat model a program like Grab names is "an
+  unprivileged app on the device", and an app that can reach the network or the
+  user's data is not that app. It also means the harness cannot leak anything it
+  reads, which is the stage-four bound ("no data off the device") enforced by the
+  manifest rather than by a promise.
+
+  targetSdkVersion 29 is deliberate. Package visibility filtering starts at
+  targetSdk 30, and the harness has to see a package it was not built knowing
+  about. On 29 the platform does not filter the component list, so no <queries>
+  element naming a specific target is needed and the same APK works for any
+  package.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.pct.intentharness"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="29" />
+    <application android:label="PCT intent harness" android:allowBackup="false">
+        <provider
+            android:name=".ResultsProvider"
+            android:authorities="com.pct.intentharness.results"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+        <activity
+            android:name=".HarnessActivity"
+            android:exported="true"
+            android:excludeFromRecents="true" />
+    </application>
+</manifest>

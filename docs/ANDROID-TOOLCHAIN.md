@@ -20,7 +20,7 @@ Two things decide whether a stage may run, and neither is the operator's intent:
 | 1 | discover | which Android assets the live scope names, and is this file the vendor's build of one | `apk_provenance` | **built** |
 | 2 | unpack | what the package contains when decoded - manifest, resources, DEX, native libraries | `apk_unpack` | specified, waits on `security-lab-deep` |
 | 3 | analyse | what the decoded package does: exported components and their guards, secrets, certificates, native surface | `apk_analyse` | specified, waits on stage 2 |
-| 4 | produce | build and run a proof-of-concept APK that exercises one lead | `apk_proof` | specified, not built; depends on stage 3 |
+| 4 | produce | build and run a proof-of-concept APK that exercises one lead | `apk_proof` | the survey half is built: harness, driver, offline run and the ranked list; the probe half is the same harness with a named component |
 
 ## The route: eight gates before any work
 
@@ -152,7 +152,7 @@ report the components but none of the guard findings.
 `artefact_hash_mismatch`, `no_decoded_tree`, `too_large`. It refuses rather than
 reporting on a tree it did not hash.
 
-### Stage 4 - `apk_proof` (specified, not built)
+### Stage 4 - `apk_proof` (the survey half is built)
 
 **Question.** Does the lead actually fire: can an app on the device start this
 exported component with these extras, and what happens when it does.
@@ -193,10 +193,50 @@ fail proves nothing.
 `stage_forbidden_by_policy`, `component_not_exported`, `build_failed`,
 `install_failed`.
 
-**Why it is not built yet.** It depends on stage 3 naming a component and the extras
-it wants, and on the deep image to build the proof against the same decoded tree. The
-policy record is no longer what holds it back: produce is permitted for Grab, bounded
-for PayPal, and permitted for Gojek only behind a program that is closed to
+**What is built.** The half that does not need stage 3 to name anything: a survey of
+the whole exported surface, which is what tells you which components are worth naming
+in the first place. Three pieces:
+
+- `harness/intent` - a separate APK, built from source in the job and signed with a
+  throwaway key, that reads the target's components from the package manager and sends
+  one ordinary intent to each. It asks for no dangerous permission and declares no
+  INTERNET permission at all; the builder refuses the build if one appears. It is
+  deliberately dumb: one intent per invocation, a record, a file, done. The loop and
+  the judgement live in Python, where they can be tested without a device.
+- `engine/mobile_intent_survey.py` - the driver. It installs, cuts the network,
+  proves the cut, lists the components, sends one intent per component in the order
+  providers, services, activities, receivers, stops at the first crash, and ranks what
+  came back. `tests/test_mobile_intent_survey.py` drives the whole rule against canned
+  responses, with the same fixture minus the crash as its control.
+- `scripts/termux_intent_survey.sh` - the same test on a physical phone, with no adb
+  and no CI. The harness sends the intents itself and the script reads the result back
+  through a read-only provider on the harness's own authority, because on Android 11+
+  another app cannot read the harness's files and asking for storage permission to
+  move one JSON file would be a dangerous permission the harness does not need.
+
+**Three things the survey refuses, because the program closes them.** One intent per
+component and none of them malformed: Grab closes crashes from malformed intents, so a
+survey that crashes the app has produced a closed finding and a bad-faith test in the
+same move. A crash stops the survey and names the component (`class_closed =
+crash_only`) rather than continuing. And no network: the test is local IPC on one
+device, so the device's network is cut before the survey and egress is proved to fail,
+with every record stamped with the mode it ran under. If the cut cannot be proved the
+driver refuses (`network_not_cut`) instead of producing results whose provenance is
+unknown.
+
+**What the survey does not do.** It does not carry an authenticated session: the app
+sits on its login wall, every record says `session: no_session`, and an activity that
+bounces to the login screen is recorded as a bounce. It does not read a cursor's
+values, only its shape - the finding is that a column called `email` is populated for
+an unprivileged caller, not the contents of the row. A receiver is sent a plain
+broadcast, which has no result channel. And on a physical phone the harness cannot
+attribute a crash to a component, because a third-party app cannot read another app's
+crash buffer; `crash_observability` says so in the run's own output.
+
+**What is still missing.** The probe half as a tool: stage 3 naming a component and
+the extras it wants, and the deep image building the proof against the same decoded
+tree. The policy record is not what holds it back: produce is permitted for Grab,
+bounded for PayPal, and permitted for Gojek only behind a program that is closed to
 submissions. So the tool is buildable for Grab, and the bounds it has to carry are the
 ones the admitted rows below name - an unmodified device, no modification of the
 program's files or data, no runtime hooking, and a leak rather than a crash.
