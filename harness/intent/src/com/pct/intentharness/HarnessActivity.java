@@ -111,6 +111,7 @@ public final class HarnessActivity extends Activity {
         final String extras = str(in, "extras", "");
 
         final String fileName = "list".equals(op) ? "components.json" : "result.json";
+        final String nonce = str(in, "nonce", null);
         final boolean[] done = new boolean[1];
 
         // A watchdog, because one component can wedge the whole op: bindService
@@ -168,6 +169,14 @@ public final class HarnessActivity extends Activity {
                     // answer, not in a different file it never reads.
                     json = errorJson("harness_error", t.toString());
                     Log.e(TAG, "HARNESS_ERROR " + t, t);
+                }
+                if (nonce != null && json.endsWith("}")) {
+                    // The nonce is the caller's answer to a stale read: both files
+                    // stay where the last op left them, so a caller that finds a
+                    // file before this op has written one would otherwise read the
+                    // previous component's answer and believe it.
+                    json = json.substring(0, json.length() - 1)
+                            + ",\"nonce\":" + q(nonce) + "}";
                 }
                 write(json, name);
                 done[0] = true;

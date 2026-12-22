@@ -261,6 +261,13 @@ A provider carries no marker at all: it takes no intent and no extras, so its ev
 is the shape of the cursor it answers with, and the record says so instead of pretending
 it was traced.
 
+The first run of the marker pass found the marker in logcat for six of seven
+components, and every one of those hits was the harness's own `HARNESS_RESULT` line
+echoing the intent it had just sent. That is the most convincing kind of wrong answer:
+it looks like a flow and it is a copy of the question. The trace now drops any line
+carrying the harness's own tags, so a hit is something another process did with the
+value, and a component whose only appearance is the echo is a clean negative.
+
 **Three things the survey refuses, because the program closes them.** One intent per
 component and none of them malformed: Grab closes crashes from malformed intents, so a
 survey that crashes the app has produced a closed finding and a bad-faith test in the

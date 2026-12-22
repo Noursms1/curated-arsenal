@@ -353,3 +353,15 @@ def test_three_wedged_components_stop_the_survey_without_closing_the_crash_class
     assert result["class_closed"] is None, "a wedged harness must not report the crash class closed"
     assert str(result["stopped_on"]).startswith("harness_error:")
     assert len(result["records"]) == 3, "three in a row is enough to stop"
+
+
+def test_the_harness_echoing_its_own_intent_is_not_a_flow():
+    """The most convincing wrong answer: the marker "found" in the harness's own log."""
+    marker = "PCTMARK-03-abcdef"
+    echo = ('12-22 03:20:14.884  5921  6338 I PctIntentHarness: HARNESS_RESULT '
+            '{"op":"send","component":"x","intent":{"extras":{"pct_marker":"%s"}}}' % marker)
+    carried = ('12-22 03:20:15.100  6156  6156 I GrabCore: forwarding %s to the next screen'
+               % marker)
+    hits = survey.find_marker(marker, {"outcome": "started"}, echo + "\n" + carried + "\n", "", [])
+    assert len(hits) == 1, "only the line that is not the harness's own echo counts"
+    assert "GrabCore" in hits[0]["evidence"]

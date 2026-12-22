@@ -3,11 +3,21 @@
 # in .github/workflows/android-emulator.yml. A file rather than inline YAML because
 # the emulator action runs its `script:` one line at a time with `sh -c`.
 #
-# The whole run - install, network cut, component list, one intent per component,
-# stop on crash, ranking, evidence files - is engine/mobile_intent_survey.py. This
-# script only sets the paths and turns a refusal into the right exit code: a
-# refusal means the test did not run (red job), while "nothing is exported" is a
-# result and leaves the job green.
+# Three passes, in this order, because each answers a question the others cannot:
+#
+#   1. surface-all        every exported kind, in the order providers, services,
+#                         activities, receivers. It stops at the first crash, which
+#                         is the rule: a survey that continues past one has produced
+#                         a closed finding and a bad-faith test in the same move.
+#   2. surface-activities the kinds the first pass did not reach because it stopped.
+#                         A second pass is not "continuing past a crash": it is a new
+#                         survey that never touches the component that crashed.
+#   3. observer probe     whether the shell can see a marker that lived only in an
+#                         extra. It runs last because it needs the target installed,
+#                         and installing is pass 1's job.
+#
+# A refusal in pass 1 is a red job, because the test did not run. "Nothing is
+# exported" is a result and leaves the job green.
 set -uo pipefail
 
 : "${GRAB_PACKAGE:?GRAB_PACKAGE is not set}"
@@ -16,49 +26,55 @@ set -uo pipefail
 OUT=${GRAB_SURVEY_OUT:-${RUNNER_TEMP:-/tmp}/grab-intent-survey}
 mkdir -p "$OUT"
 
-# First the question of who can see what: one intent whose marker lives only in an
-# extra, sent while the shell's own log tags are raised, then read back through
-# every view the shell can see and the harness cannot. Its answer decides how the
-# survey's trace is read, and it is reverted before the survey starts.
-python3 engine/mobile_intent_survey.py \
-  --target "$GRAB_PACKAGE" \
-  --out "$OUT" \
-  --observer-probe || echo "::warning title=observer probe::the probe did not conclude"
-
 python3 engine/mobile_intent_survey.py \
   --target "$GRAB_PACKAGE" \
   --apk "$GRAB_APK" \
   --harness-apk "$HARNESS_APK" \
-  --out "$OUT" \
+  --out "$OUT/surface-all" \
   --mode offline \
   --max-components "${MAX_COMPONENTS:-120}"
 rc=$?
 
-if [ -f "$OUT/survey.json" ]; then
-  cls=$(python3 - "$OUT/survey.json" <<'PY'
+echo "::group::second pass: the kinds the first pass did not reach"
+python3 engine/mobile_intent_survey.py \
+  --target "$GRAB_PACKAGE" \
+  --out "$OUT/surface-activities" \
+  --mode offline \
+  --kinds activity,receiver \
+  --max-components "${MAX_COMPONENTS:-120}" \
+  || echo "::warning title=second pass::the activity pass did not conclude"
+echo "::endgroup::"
+
+echo "::group::observer probe"
+python3 engine/mobile_intent_survey.py \
+  --target "$GRAB_PACKAGE" \
+  --out "$OUT" \
+  --observer-probe || echo "::warning title=observer probe::the probe did not conclude"
+echo "::endgroup::"
+
+cls=""
+if [ -f "$OUT/surface-all/survey.json" ]; then
+  cls=$(python3 - "$OUT/surface-all/survey.json" <<'PY'
 import json, sys
 try:
     report = json.load(open(sys.argv[1]))
 except Exception:
     print("")
     raise SystemExit(0)
-refusal = report.get("refusal") or {}
-print(refusal.get("class", ""))
+print((report.get("refusal") or {}).get("class", ""))
 PY
 )
-  echo "survey.json written under $OUT (refusal class: '${cls:-none}')"
-  if [ "$cls" = "no_exported_components" ]; then
-    # A package with nothing exported is an answer, not a broken run: it says the
-    # exported surface is not the door, which is worth reporting as such.
-    echo "::notice title=survey::no exported components: the exported surface is not the door"
-    exit 0
-  fi
-  if [ -n "$cls" ]; then
-    echo "::error title=survey::the survey was refused ($cls) and produced no results"
-    exit 1
-  fi
+  echo "surface-all written under $OUT (refusal class: '${cls:-none}')"
 fi
 
+if [ "$cls" = "no_exported_components" ]; then
+  echo "::notice title=survey::no exported components: the exported surface is not the door"
+  exit 0
+fi
+if [ -n "$cls" ]; then
+  echo "::error title=survey::the survey was refused ($cls) and produced no results"
+  exit 1
+fi
 if [ "$rc" -ne 0 ]; then
   echo "::error title=survey::the driver exited $rc"
 fi

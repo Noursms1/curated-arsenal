@@ -202,6 +202,14 @@ def marker_for(index, salt):
     return "PCTMARK-%02d-%s" % (index, salt)
 
 
+# Lines that mention the marker because the harness wrote the intent down, not
+# because anything carried it. Without this filter every component "leaks" its own
+# marker back through the harness's log line, which is the most convincing kind of
+# wrong answer: it looks like a flow and it is a copy of the question.
+SELF_REFERENTIAL = ("PctIntentHarness", "HARNESS_RESULT", "HARNESS_LIST",
+                    "HARNESS_WROTE", "HARNESS_DONE")
+
+
 def find_marker(marker, response, logtext="", dump_text="", file_paths=None):
     """Everywhere the marker was found after the intent, with the evidence.
 
@@ -229,8 +237,11 @@ def find_marker(marker, response, logtext="", dump_text="", file_paths=None):
         if back and marker in json.dumps(back, default=str):
             add("result", json.dumps(back, default=str)[:400])
     for line in (logtext or "").splitlines():
-        if marker in line:
-            add("logcat", line)
+        if marker not in line:
+            continue
+        if any(mark in line for mark in SELF_REFERENTIAL):
+            continue
+        add("logcat", line)
     for line in (dump_text or "").splitlines():
         if marker in line:
             add("system_dump", line)
@@ -620,7 +631,12 @@ class Device(object):
             elif section == "crash" and line.strip() and not line.startswith("---"):
                 crash.append(line.strip())
             elif section == "focus" and line.strip():
-                focus = line.strip()
+                # Only a real resumed-activity line is a foreground reading. A
+                # dumpsys that failed part way through says so on its own line,
+                # and recording that as "the activity in the foreground" would put
+                # a broken pipe where a component name belongs.
+                if "mResumedActivity" in line or "ActivityRecord{" in line:
+                    focus = line.strip()
         return {"alive": bool(alive), "crash_lines": crash, "foreground": focus}
 
     def cut_network(self, mode):
@@ -691,6 +707,12 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     """
     path = harness_path(harness_package, result_file)
     device.shell("rm -f %s" % path)
+    # A nonce per call, because the harness writes the same two file names every
+    # time: without it a read that lands before this op has written sees the last
+    # component's answer and reports it as this one's.
+    nonce = os.urandom(6).hex()
+    extras = dict(extras)
+    extras["nonce"] = nonce
     # No `-W`: it waits for the launch to be reported, and it sat for 60 seconds on
     # an activity that had already written its answer and finished. The file is
     # what says the work is done, and it is polled for below, so waiting on the
@@ -719,9 +741,11 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
             body = body.strip()
             if body.startswith("{"):
                 try:
-                    return json.loads(body)
+                    parsed = json.loads(body)
                 except ValueError:
-                    pass
+                    parsed = None
+                if parsed is not None and parsed.get("nonce") == nonce:
+                    return parsed
         time.sleep(0.25)
     tail = device.shell_text("logcat -d -v brief | grep -iE 'intentharness|AndroidRuntime' | tail -20")
     raise HarnessError(
@@ -861,10 +885,10 @@ def survey_device(device, args, out_dir):
     report["device"] = {
         "api": device.shell_text("getprop ro.build.version.sdk"),
         "release": device.shell_text("getprop ro.build.version.release"),
-        "abi": device.shell_text("ro.product.cpu.abi"),
+        "abi": device.shell_text("getprop ro.product.cpu.abi"),
         "model": device.shell_text("ro.product.model"),
-        "qemu": device.shell_text("ro.kernel.qemu"),
-        "build_type": device.shell_text("ro.build.type"),
+        "qemu": device.shell_text("getprop ro.kernel.qemu"),
+        "build_type": device.shell_text("getprop ro.build.type"),
     }
 
     if args.apk:
@@ -915,8 +939,10 @@ def survey_device(device, args, out_dir):
 
     dump = list_components(device, args.harness_package, args.target)
     _write_json(os.path.join(out_dir, "components.json"), dump)
-    components = exported_only(normalise_components(dump))
+    kinds = tuple(k.strip() for k in str(args.kinds).split(",") if k.strip())
+    components = [c for c in exported_only(normalise_components(dump)) if c["kind"] in kinds]
     report["package"] = dump.get("package") or {}
+    report["kinds"] = list(kinds)
     report["declared_components"] = len(dump.get("components") or [])
     report["exported_components"] = len(components)
     if not components:
@@ -1043,7 +1069,8 @@ def observer_probe(device, args, out_dir):
         return record, 2
 
     dump = list_components(device, args.harness_package, args.target)
-    components = exported_only(normalise_components(dump))
+    kinds = tuple(k.strip() for k in str(args.kinds).split(",") if k.strip())
+    components = [c for c in exported_only(normalise_components(dump)) if c["kind"] in kinds]
     activities = [c for c in components if c["kind"] == "activity"]
     chosen = activities[0] if activities else (components[0] if components else None)
     if chosen is None:
@@ -1264,6 +1291,8 @@ def main(argv=None):
     parser.add_argument("--out", required=True)
     parser.add_argument("--mode", default="offline", choices=("offline", "loopback"))
     parser.add_argument("--max-components", type=int, default=120)
+    parser.add_argument("--kinds", default=",".join(KIND_ORDER),
+                        help="component kinds to survey, comma separated (default: all)")
     parser.add_argument("--no-marker", dest="marker", action="store_false",
                         help="send no marker value (default: every intent carries one)")
     parser.set_defaults(marker=True)
