@@ -227,6 +227,31 @@ that ended `completed` with no receipt (the process died between the move and th
 `receipt_edited` for a receipt edited after it was written. Whoever promotes a number runs
 it; it is the only thing that notices a report published without its record.
 
+**U8.** `publication_unreceipted`: the report is treated as **unpublished** from the moment
+the finding is recorded, even though the file exists, because the record cannot show that a
+move happened. The person promoting the number does one of two things and records which: a
+new run of the same plan, which writes a new record and a receipt (the plan is unchanged, so
+a new approval is what a new run needs), or removing the published file and publishing
+nothing. No receipt is written after the fact from the report itself: that would assert a
+move the record cannot show. Until one of those happens the record stays `pending` and the
+finding stands.
+
+**U9.** `published_changed`: the report is not evidence of its run until it is republished.
+The receipt still names the hash of what was published, so the file's current bytes are an
+unattributed edit, and nothing in this contract attributes them to the run. The repair is a
+new run that republishes and writes a new record and receipt; the finding is cleared by that
+publication, never by editing the file back, and the old receipt stays as the record of what
+was published before.
+
+**U10.** `receipt_edited`: the receipt is worth nothing, because an edited receipt cannot be
+told from one that never described the file. The publication it covers is treated as
+`publication_unreceipted` and U8 applies.
+
+**U11.** There is no automatic repair for any of the three. A person decides, and the record
+of the decision is the new execution record or the removal, not an edit of a record that was
+written once. That is stated as the obligation rather than left for a reader to invent: the
+check names the state, and the repair is a run.
+
 ## 7. States and transitions
 
 **S1.** A run that has not published is in exactly one of `blocked_missing_input`,
