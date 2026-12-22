@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A 403 is restricted access, and a program URL is never composed
+`b9f81f9` - `app.py`, `engine/intigriti_api.py`, `tests/test_intigriti_api.py`, `tests/test_intigriti_native.py`.
+
+On app.intigriti.com the first path segment of a program URL is the company handle, not the program's: `aswatson/theperfumeshop` opens while `theperfumeshop/theperfumeshop` answers "Forbidden - You actually don't have access to this page". A URL composed from the program handle is therefore wrong in a way the platform reports as an access error, and reading that error as "the program is not available" is a confident wrong answer about the account's access.
+
+`program_url` returns the link the API itself returned and never composes one from the program handle; a record with no link gets no URL and a sentence saying why. `company_handle` reads the company segment out of that link, so anything that needs it has it without guessing.
+
+A 403 from the API is now its own answer. `IntigritiForbidden` carries `reason: restricted` and the four reasons the platform gives for one - the token lacks the permission, the program's terms have not been re-accepted, the account is not identity-checked, or the rate limit was hit - and the route answers 403 `unauthorized` with `restricted: true` instead of 502 `upstream_unavailable`. A caller cannot read a 403 as a verdict about whether the program exists.
+
+Tests: a program whose company handle differs from its program handle keeps the API's URL and yields the company handle; a record with no link yields no URL and says why; a 403 carries the reasons and is never worded as absence; and the route answers 403 `unauthorized` with `restricted: true`, not an outage.
+
 ### A tier label carries its id and its severity bands, or says it has none
 `1ba2615` - `engine/intigriti_api.py`, `engine/intigriti_report.py`, `static/js/arsenal-client.js`, `tests/test_intigriti_native.py`.
 
