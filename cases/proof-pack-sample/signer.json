@@ -1,7 +1,7 @@
 {
  "purpose": "The one test-only key the synthetic sample build is signed with. Not a per-run key: a per-run key changes the signer and the hash every time, which prevents installing over the previous build and breaks the comparison the pack is built on.",
- "sha256": "a6:08:ef:d9:42:b3:64:02:53:b4:7f:a6:5b:1a:b9:76:fb:f0:09:f6:29:70:f5:ea:44:fc:5e:04:cb:49:15:4e",
- "subject": "CN=Northwind Tickets (synthetic), O=Curated Arsenal",
+ "sha256": "EA:EE:79:B6:5E:A2:1E:62:DB:A7:5E:29:63:F4:87:E1:8F:47:BB:E3:75:E5:38:50:DB:F6:DE:9C:A7:47:58:B9",
+ "subject": "CN=Northwind Tickets (synthetic) TEST-ONLY, O=Curated Arsenal",
  "key_type": "RSA 2048",
  "where_the_key_lives": {
   "encrypted_copy_1": "/workspace/.proof-pack-sample/northwind-tickets-testonly.p12.enc on the operator's persistent box",
@@ -16,7 +16,7 @@
   "Nothing in the pipeline re-signs a customer's build. The original signer is part of the evidence.",
   "Losing this key means a new signer and a new sample version. It never means a claim that the old signature still holds."
  ],
- "state": "Pinned to the key that signed the current sample.apk. That key was made inside the run that produced the build and its private half is not kept, so a new fixed key replaces it and the sample is rebuilt under that key; until the rebuild lands, a device run refuses at the signature check rather than installing a build nobody can reproduce.",
+ "state": "Pinned to the fixed test-only key, generated 2026-12-22 and stored encrypted in two places (see where_the_key_lives). Nothing installs a build signed by any other key; a rotation replaces sha256 here in its own reviewed commit.",
  "how_to_replace": {
   "1_make_the_key": "keytool -genkeypair -keystore sample.p12 -storetype PKCS12 -alias sample -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Northwind Tickets (synthetic), O=Curated Arsenal'",
   "2_read_the_fingerprint": "keytool -list -v -keystore sample.p12 -alias sample | sed -n 's/.*SHA256: //p'",
