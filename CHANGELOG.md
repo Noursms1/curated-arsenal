@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-23
 
 ### Capital.com is a recorded program, and its store build gets the same launch probe
-`0000000` - `config/mobile_stages.json`, `data/policies/capitalcom.md`,
+`5010876` - `config/mobile_stages.json`, `data/policies/capitalcom.md`,
 `cases/capital-com-program.json`, `cases/capital-com-program-page.txt`,
 `cases/capital-com-apk-provenance.json`, `cases/capital-com-route.json`,
 `.github/workflows/android-emulator.yml`, `scripts/launch_probe.sh`.
