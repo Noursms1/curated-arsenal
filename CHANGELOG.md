@@ -9,6 +9,42 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A count written as a word is caught, and the door shows what enforces it
+`0000000` - `README.md`, `tests/test_docs_numbers.py`.
+
+The README said "seventy-odd tools cannot drift into seventy shapes" while the rows
+held 88, and its shared-modules section named `_contract.py` and `_jsref.py` under a
+bullet that said the catalogue holds five. Both are the same defect seen twice: a
+number is only checked when it is written in digits, and a section that names some of a
+set can contradict the count printed above it. A hedged number is worse than a stale
+one, because "seventy-odd" cannot be wrong in a way a reader can point at.
+
+Two rules now apply to a number written as a word, on a noun `engine/tally.py` defines a
+count for. An approximation is refused outright - "-odd", "about", "roughly" and the
+rest - whatever number it carries, because a number that was computed does not need a
+hedge. And a number written as a word is read the way a digit is, so a sentence the
+baseline declares is compared with the rows in either spelling. A third check holds the
+shared-modules section to `data/scripts`: every module there must be named in it, so
+adding a module cannot leave the section counting two of five.
+
+The limit is written into the test rather than left to be discovered: a definite number
+written as a word in a sentence the baseline does not declare is not forced to declare
+itself. Reading every written number on a count noun as a total fires on twelve true
+sentences in the documents - "three scripts back two ids each", "the two groups the app
+runs", "two tools keep both halves" - because a number before a plural noun is as often
+a subset as a total, and the baseline may only shrink. So a new "eighty-five tools"
+would still escape where a new "85 tools" would not, and that sentence is in the file.
+
+The README now names all five shared modules, drops the approximation, and shows the
+enforcement layer at the door: `engine/verdict.py`, `engine/class_library.py`,
+`engine/class_filter.py` and `data/invariants.json` are in the bullet list and the
+layout, with `docs/VERDICTS.md`, `docs/CLASS-LIBRARY.md` and `docs/INVARIANTS.md`
+beside them.
+
+Proved before and after on the README as it stood: the two new checks failed on it,
+naming "seventy-odd tools" and the three modules the section did not name, and the
+file's tests pass once the README says what the rows say.
+
 ### The catalogue's tally and its declaration set agree with the registry again
 `7da046c` - `docs/VERDICTS.md`, `tests/test_class_filter.py`.
 

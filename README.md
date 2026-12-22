@@ -91,6 +91,16 @@ Released under the MIT licence. See [LICENSE](LICENSE).
   recon found, which registered tools can say anything about this target and
   why the rest cannot: a port scan of a Cloudflare address reports on Cloudflare
 - A smoke test per tool plus the contract, scope and security tests, run in CI
+- The enforcement layer is visible at the door, not only in the code. `engine/verdict.py`
+  decides what a run was worth - a finding, a broken check, or a `cannot_determine`
+  with a named reason - and `docs/VERDICTS.md` says why the last one is never folded
+  into a clean result. `engine/class_library.py` holds the classes a finding may
+  claim and `engine/class_filter.py` checks a tool's declaration against them, with
+  the argument in `docs/CLASS-LIBRARY.md`. `data/invariants.json` records the
+  behaviours this repository has proven, `engine/invariant_checks.py` holds the
+  checks behind each lock and can be fed a tampered record to show that it refuses
+  one, and `docs/INVARIANTS.md` is generated from that file so the document and the
+  gate cannot drift apart
 - A public request-access form and an admin view for the owner: a request is
   recorded and issues nothing, an approval creates a caller and shows its key
   once, and a caller can be moved between plans or suspended with effect on its
@@ -267,6 +277,9 @@ app.py                 routes, envelope, gates
 engine/contract.py     the response envelope and canonical enums
 engine/registry.py     data/tools.json, versions, deprecation aliases
 engine/tally.py       every count the project states, computed from its rows
+engine/verdict.py      what a run was worth, and what a silent check may not claim
+engine/class_library.py the classes a finding may claim, mapped to a published taxonomy
+engine/class_filter.py which classes a tool's declaration lets it claim, and why
 engine/engagements.py  one stored scope per HackerOne program
 engine/hackerone_api.py program scope from the HackerOne API, with a short cache
 engine/scope.py        target parsing and scope matching
@@ -285,8 +298,11 @@ data/engagements/      one committed scope file per program (empty by default)
 skills/re/             the reverse-engineering layer: one capability per directory
 engine/skills.py       loads those skills and checks them against the registry and the tests
 tests/                 contract, scope, security, registry, smoke tests
+data/invariants.json   the behaviours that are locked, and the gate that keeps them
 docs/                  API.md, INTIGRITI.md, SECURITY.md, DEPENDENCIES.md, TOOL_CONSOLIDATION.md,
-                       NUMBERS.md (generated: every count, its predicate, its value)
+                       VERDICTS.md, CLASS-LIBRARY.md, INVARIANTS.md (generated from
+                       data/invariants.json), NUMBERS.md (generated: every count, its
+                       predicate, its value)
 ```
 
 ### The skill layer in `skills/re`
@@ -302,13 +318,21 @@ tool, command, proving test or documented refusal classes have drifted. Read
 
 A file in `data/scripts` whose name starts with an underscore is a module the
 tools import, not a tool: it has no entry point, the registry does not expect an
-entry for it, and the catalogue, registry and smoke tests skip it. `_contract.py`
-and `_jsref.py` (the bundle reader the reverse-engineering tools share) are the two
-today. It holds the report shape every tool builds - a title, a
-severity, what was checked, the evidence, capped excerpts, `diagnostics` for the
-checks that did not run, and `not_checked` for a run that could not happen - so
-seventy-odd tools cannot drift into seventy shapes. Add a helper there rather
-than a new module, and keep the underscore convention if you ever need another.
+entry for it, and the catalogue, registry and smoke tests skip it. Each of the
+five is named here, so a reader never has to count them:
+
+- `_contract.py` holds the report shape every tool builds - a title, a severity,
+  what was checked, the evidence, capped excerpts, `diagnostics` for the checks
+  that did not run, and `not_checked` for a run that could not happen - so a tool
+  inherits one shape instead of inventing its own
+- `_jsref.py` reads a JavaScript bundle without running it: literals, functions,
+  references, which the reverse-engineering tools share
+- `_apk_package.py` is the one reading of an APK the Android surface tools share
+- `_api_spec.py` turns an API definition into coverage
+- `_tls.py` verifies certificates for the tools that speak TLS
+
+Add a helper to the module it belongs to rather than a new module, and keep the
+underscore convention if you ever need another.
 
 ## License
 
