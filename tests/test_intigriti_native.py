@@ -368,13 +368,83 @@ def test_a_declaration_cannot_both_name_classes_and_emit_none(tmp_path):
     assert "both names output classes" in decision["reason"]
 
 
+# ------------------------------------------------------------- a tier that can back itself
+def _program_with_bands(bands, tier_label="Tier 1", tier_id=4):
+    """A record that carries its own tier table, the way a program could publish one."""
+    payload = _program_with_an_excluded_asset()
+    payload["tiers"] = [{"id": tier_id, "value": tier_label, "severities": bands}]
+    for row in payload["domains"]["content"]:
+        if row["endpoint"] == "*.acme.example":
+            row["tier"] = {"id": tier_id, "value": tier_label}
+    return payload
+
+
+def test_a_tier_label_never_renders_without_its_bands_or_a_statement():
+    """A label alone implies a judgement, so the row has to back it or say it cannot.
+
+    The live API carries a tier's id and its label and nothing about what a finding
+    on it is worth, and the label is a per-program display index. So every row that
+    names a tier carries either that tier's severity bands or a sentence saying the
+    program publishes none - never a bare label.
+    """
+    from engine import intigriti_report
+
+    for payload in (_program_with_an_excluded_asset(),
+                    _program_with_bands([{"name": "Critical", "min": 9.0, "max": 10.0},
+                                         {"name": "High", "min": 7.0, "max": 8.9}])):
+        manifest = intigriti_report.manifest(payload)
+        for row in manifest["assets"]["rows"]:
+            if not row["tier"]:
+                continue
+            assert row["tier_bands"] or row["tier_note"], row
+            assert row["tier_id"] is not None, ("a label with no id cannot be traced back "
+                                               "to the row the program published: %s" % row)
+        for tier in manifest["assets"]["tiers"]:
+            assert tier["bands"] or tier["note"], tier
+
+    # The row says what is missing, and the tier summary says why in a sentence.
+    plain = intigriti_report.manifest(_program_with_an_excluded_asset())
+    assert plain["assets"]["rows"][0]["tier_note"] == "no published bands"
+    assert "No severity bands are published for this tier" in plain["assets"]["tiers"][0]["note"]
+
+
+def test_two_programs_with_the_same_tier_label_and_different_bands_render_differently():
+    """The same words on two programs are not the same thing, so they cannot read the same.
+
+    One program's "Tier 1" carries one set of severity bands and another's carries
+    another; a card that showed only the label would tell a reader that both assets
+    are worth the same.
+    """
+    from engine import intigriti_report
+
+    one = intigriti_report.manifest(_program_with_bands(
+        [{"name": "Critical", "min": 9.0, "max": 10.0}, {"name": "High", "min": 7.0, "max": 8.9}]))
+    two = intigriti_report.manifest(_program_with_bands(
+        [{"name": "Critical", "min": 9.5, "max": 10.0}, {"name": "High", "min": 8.0, "max": 9.4}]))
+
+    row_one = next(row for row in one["assets"]["rows"] if row["tier"] == "Tier 1")
+    row_two = next(row for row in two["assets"]["rows"] if row["tier"] == "Tier 1")
+    assert row_one["tier"] == row_two["tier"]
+    assert row_one["tier_bands"] != row_two["tier_bands"]
+    assert row_one["tier_bands"][0] == {"name": "Critical", "min": 9.0, "max": 10.0}
+
+    # And a program with the same label but no table says so instead of borrowing one.
+    bare = intigriti_report.manifest(_program_with_an_excluded_asset())
+    row_bare = next(row for row in bare["assets"]["rows"] if row["tier"] == "Tier 1")
+    assert row_bare["tier_bands"] is None
+    assert row_bare["tier_note"]
+
+
 # ------------------------------------------------------------ the card agrees with itself
 def _program_with_an_excluded_asset():
     """A program whose record carries one in-scope asset and one Out Of Scope one."""
     return {
+        # The shape the researcher API answers with, which is what manifest() reads:
+        # an enum is an object with a value, not a bare string.
         "id": "p-visual", "handle": "acme", "name": "Acme Corporation",
-        "status": "Open", "type": "Bug bounty", "confidentiality": "Public",
-        "webLink": "https://app.intigriti.com/researcher/programs/acme/acme/detail",
+        "status": {"id": 2, "value": "Open"}, "type": {"id": 1, "value": "Bug bounty"},
+        "confidentialityLevel": {"id": 1, "value": "Public"},
+        "webLinks": {"detail": "https://app.intigriti.com/researcher/programs/acme/acme/detail"},
         "domains": {"id": "d-visual", "content": [
             {"id": "1", "endpoint": "*.acme.example", "type": {"id": 7, "value": "Wildcard"},
              "tier": {"id": 4, "value": "Tier 1"}, "description": "", "requiredSkills": []},

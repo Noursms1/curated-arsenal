@@ -1933,6 +1933,59 @@
                             : "") +
                         "</p>"
                 );
+                /* A tier label is a display index, not a rank: the live API returns
+                 * tierId 4 for "Tier 1" on one program and 4, 3, 6 and 7 for four
+                 * different tiers on another. So the row carries the id, and the
+                 * tier's severity bands when the program publishes them - or says
+                 * in words that it publishes none, rather than leaving a label
+                 * that implies a judgement it cannot back. */
+                const tierLine = function (row) {
+                    const label = String(row.tier || "no tier");
+                    const id = row.tier_id === null || row.tier_id === undefined ? "" : " (id " + String(row.tier_id) + ")";
+                    const excluded = row.in_scope ? "" : " (excluded)";
+                    /* A band reads as the table publishes it: 9.0-10.0, not 9-10,
+                     * because a severity range is a score and dropping the decimal
+                     * makes 9 look like a different boundary than it is. */
+                    const score = function (value) {
+                        if (value === null || value === undefined) { return ""; }
+                        return typeof value === "number" && Number.isInteger(value)
+                            ? value.toFixed(1) : String(value);
+                    };
+                    const bands = (row.tier_bands || []).map(function (band) {
+                        const low = score(band.min);
+                        const high = score(band.max);
+                        const range = (!low && !high) ? "" : " " + low + "-" + high;
+                        return String(band.name || "") + range;
+                    }).filter(function (text) { return text; });
+                    const band = bands.length ? bands.join(", ") : String(row.tier_note || "");
+                    return label + id + excluded + (band ? " - " + band : "");
+                };
+                /* The tiers once, with their ids, and what the program publishes
+                 * about each: a label is a display index, so the id is the only
+                 * portable thing on the card, and the bands are what make the
+                 * label mean something. Where there are none, the card says why. */
+                const tiers = ((manifest.assets || {}).tiers) || [];
+                if (tiers.length) {
+                    const named = tiers.map(function (tier) {
+                        return String(tier.label || "") +
+                            (tier.ids && tier.ids.length ? " (id " + tier.ids.join(", ") + ")" : "");
+                    }).join(", ");
+                    const withBands = tiers.filter(function (tier) { return tier.bands && tier.bands.length; });
+                    const withoutBands = tiers.filter(function (tier) { return !(tier.bands && tier.bands.length); });
+                    /* The sentence has to match the tiers it is about: saying "no bands
+                     * are published" on a card where two tiers carry theirs would be
+                     * the same defect as the bare label. */
+                    const about = withoutBands.length === 0
+                        ? "each tier carries the severity bands the program publishes."
+                        : (withBands.length
+                            ? withoutBands.map(function (tier) { return String(tier.label || ""); }).join(", ") +
+                              ": " + String(withoutBands[0].note || "")
+                            : String(withoutBands[0].note || ""));
+                    parts.push(
+                        '<p class="h1-hint"><strong>Tiers on this program:</strong> ' + esc(named) +
+                            ". " + esc(about) + "</p>"
+                    );
+                }
                 if (rows.length) {
                     parts.push('<table class="h1-scope"><thead><tr><th>Asset</th><th>Type</th><th>Tier</th></tr></thead><tbody>');
                     rows.forEach(function (row) {
@@ -1940,8 +1993,7 @@
                             "<tr><td>" + esc(String(row.endpoint || "")) + "</td><td>" +
                                 esc(String(row.type || "")) +
                                 (row.matchable ? "" : " - no host to scan") +
-                                "</td><td>" + esc(String(row.tier || "no tier")) +
-                                (row.in_scope ? "" : " (excluded)") + "</td></tr>"
+                                "</td><td>" + esc(tierLine(row)) + "</td></tr>"
                         );
                     });
                     parts.push("</tbody></table>");

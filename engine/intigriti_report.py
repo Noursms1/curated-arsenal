@@ -139,9 +139,66 @@ def tier(row: Optional[Dict[str, Any]], config: Optional[Dict[str, Any]] = None)
     }
 
 
+TIER_BANDS_ABSENT = ("No severity bands are published for this tier: the researcher API carries "
+                     "the tier's id and its label and nothing about what a finding on it is worth")
+# The row-level form of the same fact: the table has a line per asset, so the row
+# says what is missing in three words and the tier summary says why in a sentence.
+TIER_BANDS_ABSENT_SHORT = "no published bands"
+
+
+def tier_bands(program: Optional[Dict[str, Any]],
+               config: Optional[Dict[str, Any]] = None) -> Dict[str, Dict[str, Any]]:
+    """What a program publishes about its own tiers, keyed by the tier's label.
+
+    A tier label is a display index, not a portable rank: one program's "Tier 1"
+    is another program's third row, and the live API has been seen returning ids
+    4, 3, 6 and 7 for the four tiers of a single program. So a row that shows a
+    label and nothing else implies a judgement it cannot back. This reads the
+    program's own tier table where the record carries one - a list of tiers with
+    their severity bands - and reports nothing where it does not, which the row
+    then says in words.
+    """
+    config = config or load()
+    record = program or {}
+    candidates = []
+    for holder in (record, (record.get("domains") or {})):
+        if not isinstance(holder, dict):
+            continue
+        for key in ("tiers", "tierDefinitions", "severityTables", "tierBands"):
+            value = holder.get(key)
+            if isinstance(value, list):
+                candidates.extend(value)
+    out: Dict[str, Dict[str, Any]] = {}
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("value") or item.get("name") or item.get("label") or "").strip()
+        if not label:
+            continue
+        bands = item.get("bands") or item.get("severities") or item.get("severity")
+        rows = []
+        if isinstance(bands, list):
+            for band in bands:
+                if not isinstance(band, dict):
+                    continue
+                rows.append({
+                    "name": str(band.get("name") or band.get("value") or "").strip() or None,
+                    "min": band.get("min", band.get("from")),
+                    "max": band.get("max", band.get("to")),
+                })
+        out[_normalise_word(label)] = {
+            "label": label,
+            "id": item.get("id") if isinstance(item.get("id"), int) else None,
+            "bands": [row for row in rows if row["name"]] or None,
+            "note": None if rows else TIER_BANDS_ABSENT,
+        }
+    return out
+
+
 def assets_of(program: Optional[Dict[str, Any]], config: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Every domain row in a program record, normalised, in the order published."""
     config = config or load()
+    bands = tier_bands(program, config)
     domains = (program or {}).get("domains") or {}
     rows = domains.get("content") if isinstance(domains, dict) else domains
     out: List[Dict[str, Any]] = []
@@ -150,12 +207,21 @@ def assets_of(program: Optional[Dict[str, Any]], config: Optional[Dict[str, Any]
             continue
         kind = asset_type(row.get("type") or {}, config)
         band = tier(row.get("tier") or {}, config)
+        published = bands.get(_normalise_word(band["value"])) or {}
         out.append({
             "endpoint": str(row.get("endpoint") or "").strip(),
             "type": kind["kind"],
             "type_value": kind["value"],
             "matchable": kind["matchable"],
             "tier": band["value"],
+            # The tier's own id, because the label is a display index: the live
+            # API returns tierId 4 for "Tier 1" on one program and 4, 3, 6 and 7
+            # for four different tiers on another. A label with no id beside it
+            # cannot be traced back to the row the program published.
+            "tier_id": band["id"],
+            "tier_bands": published.get("bands") or None,
+            "tier_note": (TIER_BANDS_ABSENT_SHORT if published.get("bands") is None
+                          else None) or published.get("note") or TIER_BANDS_ABSENT_SHORT,
             "in_scope": band["in_scope"],
             "no_bounty": band["no_bounty"],
             "description": str(row.get("description") or "").strip(),
@@ -273,6 +339,7 @@ def manifest(program: Optional[Dict[str, Any]], *,
             "out_of_scope": len(excluded),
             "by_type": _count(rows, "type"),
             "by_tier": _count(rows, "tier"),
+            "tiers": _tier_summary(rows),
             "rows": rows,
         },
         "rules": {
@@ -329,6 +396,7 @@ def record_as_payload(record: Any) -> Dict[str, Any]:
             "createdAt": getattr(record, "domains_created_at", None),
             "content": domains,
         },
+        "tiers": list(getattr(record, "tiers", ()) or ()),
         "rulesOfEngagement": {
             "id": getattr(rules, "version_id", None) if rules else None,
             "createdAt": getattr(rules, "created_at", None) if rules else None,
@@ -350,6 +418,28 @@ def manifest_from_record(record: Any, *, username: Optional[str] = None,
                          config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The inventory for a record the engine already parsed."""
     return manifest(record_as_payload(record), username=username, config=config)
+
+
+def _tier_summary(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Each tier on the card once, with its id, its bands, and what it cannot say."""
+    seen: Dict[str, Dict[str, Any]] = {}
+    for row in rows or []:
+        label = row.get("tier")
+        if not label:
+            continue
+        key = _normalise_word(label)
+        entry = seen.setdefault(key, {
+            "label": label,
+            "ids": [],
+            "bands": row.get("tier_bands") or None,
+            "note": (TIER_BANDS_ABSENT if row.get("tier_bands") is None
+                     else None) or row.get("tier_note") or TIER_BANDS_ABSENT,
+            "assets": 0,
+        })
+        entry["assets"] += 1
+        if row.get("tier_id") is not None and row["tier_id"] not in entry["ids"]:
+            entry["ids"].append(row["tier_id"])
+    return sorted(seen.values(), key=lambda item: (-item["assets"], str(item["label"])))
 
 
 def _count(rows: Iterable[Dict[str, Any]], key: str) -> Dict[str, int]:

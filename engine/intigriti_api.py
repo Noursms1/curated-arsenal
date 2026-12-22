@@ -247,6 +247,12 @@ class Program:
     domains_version_id: str = ""
     domains_created_at: Optional[int] = None
     rules: Optional[RulesOfEngagement] = None
+    # A program's own tier table, when its record carries one: the tier id, its
+    # label and the severity bands it covers. The API carries the id and the label
+    # on every domain row and nothing about what a finding there is worth, so this
+    # is empty on every program seen so far - and read rather than assumed, so a
+    # program that does publish one is not shown a bare label.
+    tiers: List[Dict[str, Any]] = field(default_factory=list)
     fetched_at: str = ""
 
     def domain_named(self, name: str) -> Optional[Domain]:
@@ -391,8 +397,42 @@ def parse_program(payload: Any, *, fetched_at: Optional[str] = None) -> Program:
         domains_version_id=domains_version,
         domains_created_at=domains_created,
         rules=parse_rules(payload.get("rulesOfEngagement")),
+        tiers=parse_tiers(payload),
         fetched_at=fetched_at or _now_iso(),
     )
+
+
+def parse_tiers(payload: Any) -> List[Dict[str, Any]]:
+    """The tier table a program record publishes, if it publishes one.
+
+    Nothing is invented here: a record with no table gives an empty list, which the
+    manifest turns into a sentence on the card rather than a bare tier label.
+    """
+    if not isinstance(payload, dict):
+        return []
+    rows: List[Dict[str, Any]] = []
+    for holder in (payload, payload.get("domains") if isinstance(payload.get("domains"), dict) else {}):
+        if not isinstance(holder, dict):
+            continue
+        for key in ("tiers", "tierDefinitions", "severityTables"):
+            table = holder.get(key)
+            if not isinstance(table, list):
+                continue
+            for item in table:
+                if not isinstance(item, dict):
+                    continue
+                label = _text(item.get("value") or item.get("name") or item.get("label"))
+                if not label:
+                    continue
+                bands = item.get("severities") or item.get("bands") or item.get("severity")
+                kept = []
+                if isinstance(bands, list):
+                    for band in bands:
+                        if isinstance(band, dict):
+                            kept.append(band)
+                rows.append({"id": item.get("id") if isinstance(item.get("id"), int) else None,
+                             "value": label, "severities": kept})
+    return rows
 
 
 def parse_programs(payload: Any) -> List[Dict[str, Any]]:
