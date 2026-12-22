@@ -45,6 +45,12 @@ A published page maps the tool registry against a client's roadmap, and every nu
 
 
 
+### A control's fixture belongs to the sandbox it was copied into
+`PENDING` - `engine/controls.py`, `tests/test_benchmark_denominators.py`.
+
+`fixture_for()` cached the copied control fixture by tool id alone. A fixture copied into one work directory is outside the next one, and the runner refuses a path outside the sandbox - so a check that ran after another test had touched the controls failed with `Path arguments must stay inside the tool sandbox directory`, depending only on the order the suite happened to run in. The cache is now keyed by the tool and the sandbox, so each work directory gets its own copy, and a test holds it.
+
+
 ### The detection rate counts the samples it could not answer
 `PENDING` - `scripts/benchmark.py`, `tests/test_benchmark_denominators.py`.
 
