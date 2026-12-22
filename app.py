@@ -2195,6 +2195,11 @@ def api_skills():
     A skill is a capability with a tool, a command and a proving test attached.
     The problems list is returned rather than swallowed: a layer that has drifted
     from its tools is visible here, not only in the suite.
+
+    Two lists, because the deployment is not the repository. This app ships without
+    `tests/`, so a skill's proving test cannot be read here - that is
+    `unverifiable`, with the reason, and it is not a problem. A proving test that is
+    missing from a tree that does carry the suite is a problem and stays one.
     """
     from engine import skills as skill_layer
 
@@ -2204,6 +2209,7 @@ def api_skills():
         "skills": skill_layer.summary(loaded),
         "total": len(loaded),
         "problems": skill_layer.validate(loaded),
+        "unverifiable": skill_layer.unverifiable(loaded),
     })
 
 

@@ -121,6 +121,9 @@ def load_skill(path: str) -> Dict[str, Any]:
         order = 0
     return {
         "path": os.path.relpath(path, BASE_DIR).replace(os.sep, "/"),
+        # The file itself, so a caller auditing a tree that is not this checkout
+        # reads the skill it loaded rather than one at the same relative path here.
+        "file": os.path.abspath(path),
         "name": fields.get("name") or os.path.basename(os.path.dirname(path)),
         "capability": fields.get("capability", ""),
         "tool": fields.get("tool", ""),
@@ -146,16 +149,16 @@ def load_skills(directory: Optional[str] = None) -> List[Dict[str, Any]]:
     return sorted(skills, key=lambda skill: (skill["order"], skill["name"]))
 
 
-def tool_refusal_classes(tool_id: str) -> Optional[List[str]]:
+def tool_refusal_classes(tool_id: str, base_dir: Optional[str] = None) -> Optional[List[str]]:
     """The classes a tool declares in its own source, so the skill cannot invent its own list."""
     try:
-        tools = {tool["id"]: tool for tool in _tools()}
+        tools = {tool["id"]: tool for tool in _tools(base_dir)}
     except (OSError, ValueError):
         return None
     record = tools.get(tool_id)
     if not record:
         return None
-    path = os.path.join(BASE_DIR, record.get("file_path", ""))
+    path = os.path.join(base_dir or BASE_DIR, record.get("file_path", ""))
     if not os.path.isfile(path):
         return None
     source = open(path, encoding="utf-8").read()
@@ -165,24 +168,59 @@ def tool_refusal_classes(tool_id: str) -> Optional[List[str]]:
     return re.findall(r"[\"']([a-z][a-z0-9_]+)[\"']", match.group(1))
 
 
-def _tools() -> List[Dict[str, Any]]:
+def _tools(base_dir: Optional[str] = None) -> List[Dict[str, Any]]:
     import json
-    with open(os.path.join(BASE_DIR, "data", "tools.json"), encoding="utf-8") as handle:
+    with open(os.path.join(base_dir or BASE_DIR, "data", "tools.json"), encoding="utf-8") as handle:
         return json.load(handle).get("tools", [])
 
 
-def validate(skills: Optional[List[Dict[str, Any]]] = None) -> List[str]:
-    """Everything wrong with the layer, as sentences a reader can act on."""
+def tests_tree_present(base_dir: Optional[str] = None) -> bool:
+    """Whether this tree carries the suite the skills name as their proving step.
+
+    The app is deployed without `tests/`: the layer ships, the suite does not. That
+    is a fact about the deployment, not a fault in the layer, and the two have to be
+    told apart before anything is reported as a problem.
+    """
+    return os.path.isdir(os.path.join(base_dir or BASE_DIR, "tests"))
+
+
+def validate(skills: Optional[List[Dict[str, Any]]] = None,
+             base_dir: Optional[str] = None) -> List[str]:
+    """Everything wrong with the layer, as sentences a reader can act on.
+
+    A proving test that is absent because the suite is not part of this deployment
+    is not one of them: it goes in `unverifiable()` with the reason, and the skill is
+    reported as not verifiable here rather than as broken. Saying a test does not
+    exist when the truth is that it was not shipped is a label stronger than its
+    evidence.
+    """
+    return audit(skills, base_dir)["problems"]
+
+
+def unverifiable(skills: Optional[List[Dict[str, Any]]] = None,
+                 base_dir: Optional[str] = None) -> List[Dict[str, str]]:
+    """The checks this deployment cannot make, each with the reason and the skill."""
+    return audit(skills, base_dir)["unverifiable"]
+
+
+def audit(skills: Optional[List[Dict[str, Any]]] = None,
+          base_dir: Optional[str] = None) -> Dict[str, List]:
+    """The layer, judged: what is wrong with it, and what cannot be checked here."""
+    root = base_dir or BASE_DIR
     skills = load_skills() if skills is None else skills
     problems: List[str] = []
+    unverifiable: List[Dict[str, str]] = []
+    suite_present = tests_tree_present(root)
     if not skills:
-        return ["the layer is empty: no skills/re/*/SKILL.md was found"]
+        return {"problems": ["the layer is empty: no skills/re/*/SKILL.md was found"],
+                "unverifiable": []}
 
-    tools = {tool["id"]: tool for tool in _tools()}
+    tools = {tool["id"]: tool for tool in _tools(root)}
     orders = {}
     for skill in skills:
         label = skill["name"]
-        text = open(os.path.join(BASE_DIR, skill["path"]), encoding="utf-8").read()
+        text = open(skill.get("file") or os.path.join(root, skill["path"]),
+                    encoding="utf-8").read()
         fields = _frontmatter(text)
         for key in FRONTMATTER_KEYS:
             if not fields.get(key):
@@ -213,12 +251,23 @@ def validate(skills: Optional[List[Dict[str, Any]]] = None) -> List[str]:
         check = example.get("check", "")
         if check:
             path, _, function = check.partition("::")
-            if not os.path.isfile(os.path.join(BASE_DIR, path)):
-                problems.append("%s: the proving test %r does not exist" % (label, path))
-            elif function and function not in open(os.path.join(BASE_DIR, path), encoding="utf-8").read():
+            target = os.path.join(root, path)
+            if not os.path.isfile(target):
+                if suite_present:
+                    problems.append("%s: the proving test %r does not exist" % (label, path))
+                else:
+                    unverifiable.append({
+                        "skill": label,
+                        "tool": skill["tool"],
+                        "check": path,
+                        "why": "the tests tree is not part of this deployment, so the "
+                               "proving test cannot be read here. The check is made where "
+                               "the suite runs, not here",
+                    })
+            elif function and function not in open(target, encoding="utf-8").read():
                 problems.append("%s: %r does not contain %r" % (label, path, function))
 
-        declared = tool_refusal_classes(skill["tool"]) or []
+        declared = tool_refusal_classes(skill["tool"], root) or []
         documented = skill["refusal_classes"]
         if not documented:
             problems.append("%s: the Refusal classes section lists none" % label)
@@ -238,7 +287,7 @@ def validate(skills: Optional[List[Dict[str, Any]]] = None) -> List[str]:
             problems.append("order %d is claimed by more than one skill: %s" % (order, ", ".join(names)))
     if sorted(orders) != list(range(1, len(skills) + 1)):
         problems.append("the order numbers are not 1..%d: %s" % (len(skills), sorted(orders)))
-    return problems
+    return {"problems": problems, "unverifiable": unverifiable}
 
 
 def summary(skills: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
