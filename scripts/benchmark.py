@@ -24,8 +24,10 @@ stated beside the number rather than left for a reader to assume zero.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
+import platform
 import subprocess
 import sys
 
@@ -160,8 +162,11 @@ def upper_bound(errors, samples):
     return min(1.0, (errors + 1.8) / samples)
 
 
-def write_report(results, path=REPORT):
+def write_report(results, path=REPORT, superseded_reason=None, timeout=45):
     counts = summarise(results)
+    previous_text = ""
+    if os.path.isfile(path):
+        previous_text = open(path, encoding="utf-8").read().strip()
     commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip() or "unknown"
     date = datetime.date.today().isoformat()
@@ -189,6 +194,24 @@ def write_report(results, path=REPORT):
             "the report does not account for every fixture that ran: %d states for %d samples "
             "(%d positives, %d negatives). A sample is missing from the table, so no report is "
             "written." % (accounted, samples_run, positives_run, negatives_run))
+    # The dataset is bigger than the run. A control with a fixture that never ran is not a
+    # false negative and not a false positive: it is absence of coverage, and it is counted
+    # separately so no one number can stand for another.
+    total_positives = sum(1 for tool in controls.CONTROLS if controls.url_for(tool))
+    total_negatives = sum(len(controls.negatives_for(tool)) for tool in controls.CONTROLS)
+    dataset_total = total_positives + total_negatives
+    completed = tp + fn + tn + fp + counts[CANNOT]
+    run_errors = counts[FAILED]
+    never_ran = dataset_total - completed - run_errors
+    never_ran_controls = [tool for tool in sorted(controls.CONTROLS)
+                          if not results.get(tool, {}).get("positive_state")]
+    if completed + run_errors + never_ran != dataset_total:
+        raise ValueError(
+            "the run does not account for the dataset: %d completed + %d run errors + %d never "
+            "ran != %d samples" % (completed, run_errors, never_ran, dataset_total))
+    coverage = (positives_run / total_positives) if total_positives else None
+    floor = (tp / total_positives) if total_positives else None
+
     precision = (tp / (tp + fp)) if (tp + fp) else None
     recall = (tp / (tp + fn)) if (tp + fn) else None
     detection = (tp / positives_run) if positives_run else None
@@ -206,6 +229,17 @@ def write_report(results, path=REPORT):
     L.append("| two-sided tools | %d |\n" % len(two_sided))
     L.append("| one-sided tools | %d |\n" % len(one_sided))
     L.append("| tools with no fixture | %d |\n\n" % len(none))
+    if previous_text:
+        L.append("## The measurement this replaces\n\n")
+        L.append("The table below was published before this run and is **superseded**, not "
+                 "deleted. %s It is kept verbatim so the movement between the two measurements "
+                 "can be read, which is the whole point of taking a baseline before a fix rather "
+                 "than after it.\n\n"
+                 % (superseded_reason or
+                    "Its denominators were computed over the samples the tools answered, so every "
+                    "`cannot_determine` and every crash left the number that was quoted as the "
+                    "detection rate."))
+        L.append("```markdown\n%s\n```\n\n" % previous_text)
     L.append("## Aggregate\n\n")
     L.append("Every fixture that ran is in this table, including the ones the tool could not "
              "answer. The denominator of each row is stated with it, so the arithmetic closes on "
@@ -232,6 +266,30 @@ def write_report(results, path=REPORT):
     L.append("| false positive rate, of classified negatives | %s | %d of %d, %d excluded |\n\n"
              % ("%.1f%%" % (100.0 * fpr) if fpr is not None else "not computable",
                 classified_negatives, negatives_run, negatives_run - classified_negatives))
+    L.append("## Coverage, conditional recall, and the floor\n\n")
+    L.append("One number cannot carry all three of these. A fixture that never ran is absence of "
+             "coverage, not a miss, and a rate computed over the positives that ran is not a rate "
+             "over the dataset.\n\n")
+    L.append("| number | value | what it is |\n| --- | --- | --- |\n")
+    L.append("| coverage | %s | %d of the %d positive fixtures ran |\n"
+             % ("%.1f%%" % (100.0 * coverage) if coverage is not None else "not computable",
+                positives_run, total_positives))
+    L.append("| conditional recall | %s | %d true positives of the %d positives that ran |\n"
+             % ("%.1f%%" % (100.0 * (tp / positives_run)) if positives_run else "not computable",
+                tp, positives_run))
+    L.append("| floor over the dataset | %s | %d true positives of all %d positives, including "
+             "the ones that never ran. A floor, not a recall |\n\n"
+             % ("%.1f%%" % (100.0 * floor) if floor is not None else "not computable",
+                tp, total_positives))
+    L.append("## The identity this report has to close\n\n")
+    L.append("| term | count |\n| --- | --- |\n")
+    L.append("| completed: fired, stayed silent, or could not determine | %d |\n" % completed)
+    L.append("| run errors | %d |\n" % run_errors)
+    L.append("| never ran | %d |\n" % never_ran)
+    L.append("| **dataset** | **%d** |\n\n" % dataset_total)
+    L.append("%d + %d + %d = %d, the %d positives and %d negatives the dataset holds. If that "
+             "identity did not close, this report would not have been written.\n\n"
+             % (completed, run_errors, never_ran, dataset_total, total_positives, total_negatives))
     if bound is not None:
         L.append("**Zero errors in %d classified negatives is not a zero error rate.** The 95%% upper bound on "
                  "the error rate, by the rule of three, is **%.1f%%**. One negative per capability "
@@ -280,7 +338,42 @@ def write_report(results, path=REPORT):
                  "and is not comparable row by row; the aggregate is what moves.\n\n" % previous)
     else:
         L.append("No previous run: this is the first measurement.\n\n")
-    L.append("## Reproduce\n\n```\npython3 scripts/benchmark.py --write\n```\n\n")
+    L.append("## What did not run, and why\n\n")
+    if never_ran_controls:
+        rows = matrix_rows()
+        for tool in never_ran_controls:
+            if tool not in rows:
+                why = ("no row in `docs/TOOL-MATRIX.md`, so the run never schedules it; the "
+                       "fixture exists and is never used")
+            elif not controls.url_for(tool):
+                why = "no positive fixture is declared for it"
+            else:
+                why = "the tool was scheduled but produced no result"
+            L.append("- `%s`: %s.\n" % (tool, why))
+        L.append("\nThese are absence of coverage. They are not false negatives, and the "
+                 "conditional recall above does not count them.\n\n")
+    else:
+        L.append("Every control in the dataset ran.\n\n")
+    L.append("## What this run was\n\n")
+    L.append("| field | value |\n| --- | --- |\n")
+    L.append("| commit | `%s` |\n" % commit)
+    L.append("| commit full | `%s` |\n"
+             % (subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"],
+                               capture_output=True, text=True).stdout.strip() or "unknown"))
+    L.append("| python | %s |\n" % platform.python_version())
+    L.append("| platform | %s |\n" % platform.platform())
+    L.append("| per-tool timeout | %d s |\n" % timeout)
+    L.append("| dataset version | `%s` |\n\n" % DATASET)
+    L.append("Fixture hashes, so a later run can be shown to have used the same inputs:\n\n")
+    L.append("| control | fixture | sha256 |\n| --- | --- | --- |\n")
+    for tool in sorted(controls.CONTROLS):
+        target = controls.url_for(tool) or ""
+        if os.path.isfile(target):
+            digest = hashlib.sha256(open(target, "rb").read()).hexdigest()
+            L.append("| `%s` | `%s` | `%s` |\n" % (tool, os.path.basename(target), digest))
+        else:
+            L.append("| `%s` | served: `%s` | not a file, no hash |\n" % (tool, target[:80]))
+    L.append("\n## Reproduce\n\n```\npython3 scripts/benchmark.py --write\n```\n\n")
     L.append("Each fixture is served from this process (`engine/controls.py`); nothing leaves the "
              "machine. A tool that needs a credential or a live service reports `cannot_determine` "
              "here for the same reason it does in `docs/TOOL-MATRIX.md`.\n")

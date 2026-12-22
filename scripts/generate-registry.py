@@ -86,15 +86,33 @@ def benchmark_numbers(repo, fixtures):
     path = os.path.join(repo, "docs", "BENCHMARK.md")
     if not os.path.isfile(path):
         return None
-    text = open(path, encoding="utf-8").read()
+    raw = open(path, encoding="utf-8").read()
+    # A superseded measurement is quoted verbatim inside a fenced block, and its rows are not
+    # this run's rows. Read the live text only, or the two measurements are added together.
+    text, fenced = [], False
+    for line in raw.split("\n"):
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        if not fenced:
+            text.append(line)
+    text = "\n".join(text)
     meta = {}
     for line in text.split("\n"):
         m = re.match(r"\| ([a-z ]+) \| (.+?) \|$", line)
         if m and m.group(1).strip() in ("commit", "measured", "dataset", "positives", "negatives"):
             meta[m.group(1).strip()] = m.group(2).strip().strip("`")
+    # Only the per-tool table is the measurement. The report also has a fixture-hash table
+    # whose rows look identical, so the section decides what counts as a measured tool.
+    section, table = text, []
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            section = line
+        if section.startswith("## Per tool") and line.startswith("| `"):
+            table.append(line)
     cells = {"true positive": 0, "false negative": 0, "true negative": 0, "false positive": 0,
              "cannot_determine": 0, "test run failure": 0}
-    for line in text.split("\n"):
+    for line in table:
         if not line.startswith("| `"):
             continue
         parts = [p.strip() for p in line.strip().strip("|").split("|")]
@@ -113,7 +131,7 @@ def benchmark_numbers(repo, fixtures):
                 cells["false positive"] += int(total.split()[0]) - int(silent)
     measured = cells["true positive"] + cells["false negative"] + cells["true negative"] + \
         cells["false positive"] + cells["cannot_determine"] + cells["test run failure"]
-    unmeasured = [c for c in fixtures["controls"] if c not in {line.split("`")[1] for line in text.split("\n") if line.startswith("| `")}]
+    unmeasured = [c for c in fixtures["controls"] if c not in {line.split("`")[1] for line in table}]
     return {
         "commit": meta.get("commit", ""),
         "measured": meta.get("measured", ""),
