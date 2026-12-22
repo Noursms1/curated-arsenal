@@ -74,6 +74,9 @@ jobs:
       # changes aapt2 and d8 under a commit that did not change, the entry digests
       # move, and the signed build reads as stale when nothing about the source did.
       ANDROID_BUILD_TOOLS_VERSION: "34.0.0"
+      # The platform is pinned too: aapt2 links the manifest against it, so an
+      # unpinned platform changes the bytes of the same source.
+      ANDROID_PLATFORM_VERSION: "android-34"
       EMULATOR_API_LEVEL: 30
       EMULATOR_ABI: x86_64
       SAMPLE_PACKAGE: com.northwind.tickets

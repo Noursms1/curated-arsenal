@@ -34,9 +34,22 @@ if [ -z "$sdk" ]; then
   exit 1
 fi
 
-platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null \
-  | grep -Ev '(beta|preview|canary|-rc)' | sort -V | tail -1)
-[ -n "$platform_dir" ] || platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V | tail -1)
+# The platform is pinned the same way the build-tools are, and for the same reason:
+# the manifest aapt2 links against carries the platform it was built with, so an
+# unpinned platform makes the same source produce different bytes on a different
+# runner image, and a signed build then reads as content the source does not make.
+if [ -n "${ANDROID_PLATFORM_VERSION:-}" ]; then
+  platform_dir="$sdk/platforms/$ANDROID_PLATFORM_VERSION"
+  if [ ! -d "$platform_dir" ]; then
+    echo "ANDROID_PLATFORM_VERSION=$ANDROID_PLATFORM_VERSION is not installed under $sdk/platforms" >&2
+    ls -1 "$sdk/platforms" >&2 || true
+    exit 1
+  fi
+else
+  platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null \
+    | grep -Ev '(beta|preview|canary|-rc)' | sort -V | tail -1)
+  [ -n "$platform_dir" ] || platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V | tail -1)
+fi
 
 # The build-tools version is pinned when the caller names one. Left unpinned, the
 # newest installed wins, and a runner image update then changes the toolchain under
