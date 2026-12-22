@@ -1,0 +1,692 @@
+# -*- coding: utf-8 -*-
+"""The plan a run is held to: typed, hashed, and fixed before anything runs.
+
+"We agreed in the chat" is not evidence. On 2026-12-22 a benchmark table was published
+that counted a sample nothing scheduled: the dataset declared one set of denominators,
+the run executed another, and no approved document named either, so a table with the
+wrong denominators read as the current measurement until it was corrected in public.
+
+A plan is the document that would have stopped it. Before a run that publishes
+anything, the run states in typed steps what it will do, hashes every input it will
+read and every code path it will execute, names the commit that code came from, says
+what it will write and where, names the secrets it needs and never their values, and
+lists the conditions it stops on. A person approves that document, and the approval
+(see `engine.run_evidence`) records the hash of the document it approved.
+
+Three properties hold this together:
+
+* **Typed steps, no free commands.** A step is one of `STEP_FIELDS` with the fields
+  that kind takes and no others. There is no step whose payload is a shell string, so
+  a plan cannot carry a command by accident, and a plan carrying a field its kind does
+  not take is refused by name instead of ignored.
+* **The plan is immutable.** `save()` refuses to replace a plan with different
+  content, and `load()` recomputes the hash and refuses a document that was edited
+  after it was written.
+* **The hash covers the content, never the approval.** The approval lives in its own
+  record, outside the plan, so approving a plan cannot change the thing approved.
+
+**The trap this closes early.** A plan that names the commit it is stored in is
+invalid the moment it is committed: the commit changes. So the plan names
+`code_commit` (the commit the code came from, which may be older than the commit that
+carries the plan) and carries `code` (a hash per code path) and `fixture_set_hash`.
+The guard at execution compares the code paths and the fixtures it is about to use
+with those hashes, and checks that `code_commit` is an ancestor of the current HEAD.
+A newer commit that only adds the plan is fine; a newer commit that changes a tool is
+a different run and needs a new plan.
+
+Where the records live: `ARSENAL_RUN_PLANS` (default `.arsenal/runs/`), which is not
+committed. A plan is a record of a run, not source: the commit it names is in git, and
+the approval names a person and the words they used, which is a fact about a
+conversation and not about the tree.
+"""
+from __future__ import annotations
+
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+from typing import Any, Dict, Iterable, List, Optional, Sequence
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+PLAN_VERSION = 2
+SCHEMA = "run-plan/2"
+PLAN_DIR_ENV = "ARSENAL_RUN_PLANS"
+DEFAULT_PLAN_DIR = os.path.join(ROOT, ".arsenal", "runs")
+
+# The dataset version the benchmark's fixtures belong to. It is named here so the plan
+# and the script that measures share one value: two copies drift, and a drift is the
+# failure this whole module exists to make visible.
+BENCHMARK_DATASET = "controls-v2"
+
+NETWORK_MODES = ("disabled", "local_only", "scoped")
+SIDES = ("positive", "negative")
+EXPECT = {"positive": "found", "negative": "silent"}
+STOP_ACTIONS = ("stop", "refuse_write")
+
+# The code a plan is allowed to be about. A path outside this set cannot appear in a
+# plan, so a plan cannot quietly widen the thing it governs.
+CODE_PATHS = (
+    "scripts/benchmark.py",
+    "engine/run_plan.py",
+    "engine/run_evidence.py",
+    "engine/controls.py",
+    "engine/runner.py",
+    "engine/tool_matrix.py",
+    "engine/net_guard.py",
+    "docs/TOOL-MATRIX.md",
+)
+
+# One step kind, because this slice has one job: re-measure the benchmark. A second
+# kind is added by declaring its fields here, giving it an executor, and writing the
+# two faces of its test - not by accepting whatever a caller sends.
+STEP_FIELDS = {
+    "measure_control": {
+        "required": ("tool", "side", "expect", "input", "timeout_s"),
+        "optional": (),
+    },
+}
+
+STOP_CONDITIONS = (
+    {"code": "plan_hash_changed", "action": "stop",
+     "detail": "the plan's own hash no longer matches the approval's"},
+    {"code": "code_changed", "action": "stop",
+     "detail": "a code path the plan names no longer hashes to what was approved"},
+    {"code": "fixture_changed", "action": "stop",
+     "detail": "a fixture no longer hashes to what was approved"},
+    {"code": "code_commit_not_in_history", "action": "stop",
+     "detail": "the commit the code came from is not an ancestor of HEAD"},
+    {"code": "network_attempted", "action": "stop",
+     "detail": "a connection was attempted while the plan's network mode forbids it"},
+    {"code": "write_outside_permitted", "action": "stop",
+     "detail": "something was written to a path the plan does not permit"},
+    {"code": "secret_value_found", "action": "refuse_write",
+     "detail": "a value shaped like a credential appears in the plan or in what the run "
+               "produced; the run is refused, not redacted"},
+    {"code": "sample_missing", "action": "refuse_write",
+     "detail": "a sample the plan names did not run, or a sample ran that the plan does "
+               "not name, without an explicit state for it"},
+    {"code": "request_count_drift", "action": "refuse_write",
+     "detail": "the number of requests the run made is not the number the plan expected"},
+)
+
+# A value shaped like a credential, never a name. The plan has no field for a value, so
+# this is a second fence: it catches a value pasted into a field that takes words.
+SECRET_PREFIXES = ("ghp_", "github_pat_", "sk-", "AKIA", "xoxb-", "xoxp-",
+                   "-----BEGIN", "eyJhbGciOi")
+SECRET_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
+
+
+class PlanError(ValueError):
+    """A plan that does not describe a run that may happen."""
+
+    def __init__(self, code: str, detail: str):
+        super().__init__("%s: %s" % (code, detail))
+        self.code = code
+        self.detail = detail
+
+
+# --------------------------------------------------------------------------
+# Hashing: one canonical form, so two runs of this code agree byte for byte
+# --------------------------------------------------------------------------
+def canonical(document: Any) -> str:
+    """The document as one string, by rules a reader can reimplement.
+
+    The hash is a contract, so the encoding is fixed rather than left to whatever
+    `json.dumps` happens to do:
+
+    * keys are sorted by Unicode code point, at every depth;
+    * no whitespace between tokens (`separators=(",", ":")`);
+    * strings are written as UTF-8 characters, not backslash-u escapes (`ensure_ascii=False`),
+      so the same text has one encoding rather than two;
+    * only integers are numbers. A float is refused, because `0.1` and `1e-1` are the
+      same value with two spellings and a hash cannot survive two spellings;
+    * `true`, `false` and `null` are the only literals;
+    * duplicate keys are refused when a plan is read, because a document with two
+      answers for one key has no canonical form at all.
+    """
+    _check_canonical(document)
+    return json.dumps(document, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False)
+
+
+def _check_canonical(node: Any, where: str = "the plan") -> None:
+    if isinstance(node, float):
+        raise PlanError("canonical_number",
+                        "%s holds the float %r. A plan carries integers: two spellings of one "
+                        "value cannot share a hash" % (where, node))
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if not isinstance(key, str):
+                raise PlanError("canonical_key", "%s has a %s key; keys are strings"
+                                % (where, type(key).__name__))
+            _check_canonical(value, "%s.%s" % (where, key))
+    elif isinstance(node, (list, tuple)):
+        for index, item in enumerate(node):
+            _check_canonical(item, "%s[%d]" % (where, index))
+    elif isinstance(node, (str, int, bool)) or node is None:
+        return
+    else:
+        raise PlanError("canonical_type", "%s holds a %s, which has no canonical form here"
+                        % (where, type(node).__name__))
+
+
+def _no_duplicate_keys(pairs):
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise PlanError("duplicate_key",
+                            "the document carries %r twice, so it has two answers for one key "
+                            "and no canonical form" % (key,))
+        seen[key] = value
+    return seen
+
+
+def plan_hash(document: Dict[str, Any]) -> str:
+    """The hash of the plan's content, with the hash field itself removed.
+
+    Removing it is what makes the hash checkable at all: a hash computed over itself
+    is a hash nobody can recompute.
+    """
+    body = {key: value for key, value in document.items() if key != "plan_sha256"}
+    return hashlib.sha256(canonical(body).encode("utf-8")).hexdigest()
+
+
+def seal(document: Dict[str, Any]) -> Dict[str, Any]:
+    """The document with its hash filled in. A copy: the caller's dict is untouched."""
+    sealed = dict(document)
+    sealed["plan_sha256"] = plan_hash(document)
+    return sealed
+
+
+def fixture_set_hash(steps: Sequence[Dict[str, Any]]) -> str:
+    """One hash over every fixture the run will be pointed at, in step order.
+
+    The plan names this beside the code commit because it is the other half of what
+    was approved: a commit pins the code, and this pins the data the code is run
+    against, including fixtures that are copied into a sandbox before a tool reads
+    them.
+    """
+    identities = [{"tool": step.get("tool"), "side": step.get("side"),
+                   "input": step.get("input")} for step in steps]
+    return hashlib.sha256(canonical(identities).encode("utf-8")).hexdigest()
+
+
+# The packages whose version can move a measurement while the code stands still.
+MEASURED_PACKAGES = ("flask", "requests", "urllib3", "certifi", "dnspython",
+                     "beautifulsoup4", "pefile", "pyjwt", "yara-python", "oletools",
+                     "python-dotenv", "zxcvbn", "cryptography", "eth-utils", "boto3",
+                     "botocore", "azure-storage-blob", "azure-core", "markdown")
+
+
+def environment() -> Dict[str, Any]:
+    """What the measurement runs in, as facts the guard can compare later.
+
+    A fixed commit and fixed fixtures still produce a different number on a different
+    interpreter, a different platform or a different build of a library. This is the part
+    of the run that is not in git, so the plan carries it and the guard refuses a run
+    whose environment is not the approved one.
+    """
+    import importlib.metadata
+    import platform as platform_module
+
+    packages = {}
+    for name in MEASURED_PACKAGES:
+        try:
+            packages[name] = importlib.metadata.version(name)
+        except Exception:  # noqa: BLE001 - an absent package is a fact, not an error
+            packages[name] = "absent"
+    return {
+        "python": platform_module.python_version(),
+        "implementation": platform_module.python_implementation(),
+        "platform": platform_module.platform(),
+        "packages": packages,
+    }
+
+
+def tree_snapshot(root: Optional[str] = None) -> Dict[str, str]:
+    """The tracked files of this tree, by hash. What a run may change is a diff.
+
+    A comparison after the work cannot know what was written unless something recorded the
+    tree before it: this is that record, and it is why a write outside the permitted paths
+    can be named rather than assumed absent.
+    """
+    base = os.path.abspath(root or ROOT)
+    listing = _git(base, "ls-files", "-z")
+    snapshot = {}
+    for rel in listing.split("\0"):
+        if not rel:
+            continue
+        path = os.path.join(base, rel)
+        if os.path.isfile(path):
+            snapshot[rel] = file_hash(path)
+    return snapshot
+
+
+def snapshot_diff(before: Dict[str, str], after: Dict[str, str],
+                  permitted: Sequence[str] = ()) -> List[Dict[str, str]]:
+    """Every tracked file that changed, appeared or disappeared outside the permitted paths."""
+    allowed = set(permitted)
+    changed = []
+    for rel in sorted(set(before) | set(after)):
+        if rel in allowed:
+            continue
+        if before.get(rel) != after.get(rel):
+            changed.append({"path": rel, "before": before.get(rel), "after": after.get(rel)})
+    return changed
+
+
+PLAN_PLACEHOLDER = "<plan>"
+
+
+def permitted_paths(plan: Dict[str, Any]) -> List[str]:
+    """The paths a plan permits, with the plan's own hash substituted for `<plan>`.
+
+    A plan that names `docs/runs/<plan>/plan.json` names a path that contains the hash of
+    the document naming it, which cannot be written down before the hash exists. The
+    placeholder is the one substitution, and it is resolved from the plan's own hash, so
+    the permission and the directory cannot disagree.
+    """
+    digest = str(plan.get("plan_sha256") or plan_hash(plan))
+    return [str(entry.get("path")).replace(PLAN_PLACEHOLDER, digest)
+            for entry in plan.get("writes") or []]
+
+
+def file_hash(path: str) -> str:
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# Building the one plan this slice knows: the benchmark re-measurement
+# --------------------------------------------------------------------------
+def _git(root: str, *args: str) -> str:
+    result = subprocess.run(["git", "-C", root] + list(args), capture_output=True,
+                            text=True)
+    return (result.stdout or "").strip()
+
+
+def code_commit(root: str = ROOT) -> str:
+    sha = _git(root, "rev-parse", "HEAD")
+    if not sha:
+        raise PlanError("no_commit", "there is no commit to name: a plan is about a "
+                                     "commit, and this tree has none")
+    return sha
+
+
+def tree_dirty(root: str = ROOT) -> bool:
+    return bool(_git(root, "status", "--porcelain"))
+
+
+def is_ancestor(root: str, sha: str) -> bool:
+    """Whether the commit is in this branch's history. Exit 0 is yes, 1 is no."""
+    result = subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", sha, "HEAD"],
+                            capture_output=True, text=True)
+    return result.returncode == 0
+
+
+def _input_for(root: str, tool: str, spec: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The identity of what a tool is pointed at: a served path, or a file and its hash.
+
+    A served fixture has no bytes to hash and a port chosen per run, so its identity is
+    the path the control server answers, which is the reviewed part.
+    """
+    if "fixture_path" in spec:
+        path = os.path.join(root, spec["fixture_path"])
+        if not os.path.isfile(path):
+            raise PlanError("fixture_missing",
+                            "%s declares the fixture %s and the file is not there, so the "
+                            "plan cannot hash what the run would read"
+                            % (tool, spec["fixture_path"]))
+        return {"path": spec["fixture_path"], "sha256": file_hash(path)}
+    if "path" in spec:
+        return {"served": spec["path"]}
+    return None
+
+
+def _code_hashes(root: str) -> List[Dict[str, str]]:
+    hashes = []
+    for rel in CODE_PATHS:
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
+            raise PlanError("code_path_missing",
+                            "the plan names %s as a code path and it is not in this tree"
+                            % rel)
+        hashes.append({"path": rel, "sha256": file_hash(path)})
+    return hashes
+
+
+def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
+                         now: Optional[str] = None,
+                         matrix_path: Optional[str] = None) -> Dict[str, Any]:
+    """The plan for one benchmark re-measurement, built from the repository itself.
+
+    Nothing here is typed by hand. The steps come from `engine/controls.py`, the
+    schedule comes from `docs/TOOL-MATRIX.md`, the code hashes come from the files, and
+    the denominators are counted from the steps. A fixture that no row schedules cannot
+    reach this plan: it raises instead, which is the defect that produced the wrong
+    table in the first place.
+    """
+    from engine import controls, tool_matrix
+
+    base = os.path.abspath(root or ROOT)
+    if tree_dirty(base):
+        raise PlanError("tree_dirty",
+                        "the tree has uncommitted changes, so no commit describes the code "
+                        "that would run: commit or stash first, then plan")
+    scheduled = tool_matrix.rows(matrix_path or os.path.join(base, "docs", "TOOL-MATRIX.md"))
+    unscheduled = sorted(tool for tool in controls.CONTROLS if tool not in scheduled)
+    if unscheduled:
+        raise PlanError(
+            "fixture_unscheduled",
+            "these controls have a fixture and no row in docs/TOOL-MATRIX.md, so a run that "
+            "iterates the matrix would never execute them: %s. Add the row, or remove the "
+            "fixture and bump the dataset - but do not measure around it."
+            % ", ".join(unscheduled))
+
+    steps: List[Dict[str, Any]] = []
+    for tool in sorted(scheduled):
+        spec = controls.CONTROLS.get(tool)
+        if not spec:
+            continue
+        positive = _input_for(base, tool, spec)
+        if positive is None:
+            continue  # a tool with no fixture is not a sample, and the plan says so below
+        steps.append({"kind": "measure_control", "tool": tool, "side": "positive",
+                      "expect": EXPECT["positive"], "input": positive, "timeout_s": timeout})
+        twins = controls.NEGATIVE_TWINS.get(tool) or ()
+        if isinstance(twins, str):
+            twins = (twins,)
+        for path in twins:
+            steps.append({"kind": "measure_control", "tool": tool, "side": "negative",
+                          "expect": EXPECT["negative"], "input": {"served": path},
+                          "timeout_s": timeout})
+
+    positives = sum(1 for step in steps if step["side"] == "positive")
+    negatives = sum(1 for step in steps if step["side"] == "negative")
+    stamp = now or datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    document = {
+        "plan_version": PLAN_VERSION,
+        "schema": SCHEMA,
+        "kind": "benchmark",
+        "created_at": stamp,
+        "code_commit": code_commit(base),
+        "dataset": BENCHMARK_DATASET,
+        "code": _code_hashes(base),
+        "environment": environment(),
+        "fixture_set_hash": fixture_set_hash(steps),
+        "steps": steps,
+        "denominators": {"positives": positives, "negatives": negatives,
+                         "samples": positives + negatives},
+        "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_requests": positives + negatives,
+                    "request_unit": "tool_invocation"},
+        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
+        "secrets": [],
+        "stop_conditions": [dict(condition) for condition in STOP_CONDITIONS],
+    }
+    validate(document, root=base)
+    return seal(document)
+
+
+# --------------------------------------------------------------------------
+# Validation: every refusal names the field and says what to do instead
+# --------------------------------------------------------------------------
+def _value_shaped(text: str) -> bool:
+    return any(prefix in text for prefix in SECRET_PREFIXES)
+
+
+def _strings(node: Any) -> Iterable[str]:
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield str(key)
+            for found in _strings(value):
+                yield found
+    elif isinstance(node, (list, tuple)):
+        for item in node:
+            for found in _strings(item):
+                yield found
+
+
+def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[str, str]]:
+    """Everything wrong with this plan, each with a code and a way to fix it."""
+    base = os.path.abspath(root or ROOT)
+    found: List[Dict[str, str]] = []
+
+    def bad(code: str, detail: str) -> None:
+        found.append({"code": code, "detail": detail})
+
+    if not isinstance(document, dict):
+        bad("plan_not_a_document", "a plan is a JSON object, not %s" % type(document).__name__)
+        return found
+    if document.get("plan_version") != PLAN_VERSION:
+        bad("plan_version", "the plan says version %r and this code reads version %d"
+            % (document.get("plan_version"), PLAN_VERSION))
+    if document.get("schema") != SCHEMA:
+        bad("schema", "the plan's schema is %r and this code reads %r; the hash rules are part "
+                      "of the schema, so a plan is only recomputable against the one it was "
+                      "written for" % (document.get("schema"), SCHEMA))
+    env = document.get("environment")
+    if not isinstance(env, dict) or not env:
+        bad("environment", "the plan does not name the environment it measures in, and an "
+                           "interpreter, a platform or a library build can move a measurement "
+                           "while the code stands still")
+    else:
+        for key in ("python", "implementation", "platform", "packages"):
+            if key not in env:
+                bad("environment", "environment.%s is missing" % key)
+    if document.get("kind") != "benchmark":
+        bad("unknown_kind", "this build knows one kind, `benchmark`, and the plan says %r. A "
+                            "kind is added by declaring its step fields and its executor, not "
+                            "by naming it here" % (document.get("kind"),))
+        return found
+    commit = str(document.get("code_commit") or "")
+    if not re.match(r"^[0-9a-f]{40}$", commit):
+        bad("code_commit", "code_commit must be a full commit id; it is %r" % (commit,))
+    if document.get("dataset") != BENCHMARK_DATASET:
+        bad("dataset", "the plan measures dataset %r and this code measures %r"
+            % (document.get("dataset"), BENCHMARK_DATASET))
+
+    code = document.get("code")
+    if not isinstance(code, list) or not code:
+        bad("code_paths", "the plan names no code paths, so the guard has nothing to compare "
+                          "at execution")
+    else:
+        for entry in code:
+            path = str((entry or {}).get("path") or "")
+            if path not in CODE_PATHS:
+                bad("code_path", "%r is not a path this plan may be about; the set is in "
+                                 "engine/run_plan.py CODE_PATHS" % (path,))
+            elif not re.match(r"^[0-9a-f]{64}$", str((entry or {}).get("sha256") or "")):
+                bad("code_hash", "%s carries no sha256" % (path,))
+
+    steps = document.get("steps")
+    if not isinstance(steps, list) or not steps:
+        bad("steps", "a plan with no steps describes no run")
+        steps = []
+    seen = set()
+    positives = negatives = 0
+    for index, step in enumerate(steps):
+        where = "step %d" % index
+        if not isinstance(step, dict):
+            bad("step_not_an_object", "%s is %s" % (where, type(step).__name__))
+            continue
+        kind = step.get("kind")
+        if kind not in STEP_FIELDS:
+            bad("unknown_step_kind",
+                "%s has kind %r. There is no step whose payload is a free command: a kind is "
+                "added by declaring its fields and its executor" % (where, kind))
+            continue
+        allowed = set(STEP_FIELDS[kind]["required"]) | set(STEP_FIELDS[kind]["optional"]) | {"kind"}
+        extra = sorted(set(step) - allowed)
+        if extra:
+            bad("unknown_field", "%s of kind %s carries %s, which that kind does not take"
+                % (where, kind, ", ".join(extra)))
+        missing = [name for name in STEP_FIELDS[kind]["required"] if name not in step]
+        if missing:
+            bad("missing_field", "%s of kind %s is missing %s"
+                % (where, kind, ", ".join(missing)))
+            continue
+        side = step.get("side")
+        if side not in SIDES:
+            bad("side", "%s says side %r; it is %s" % (where, side, " or ".join(SIDES)))
+            continue
+        if step.get("expect") != EXPECT[side]:
+            bad("expect", "%s is a %s step and expects %r; a %s fixture is built to be %s"
+                % (where, side, step.get("expect"), side, EXPECT[side]))
+        timeout = step.get("timeout_s")
+        if not isinstance(timeout, int) or timeout <= 0:
+            bad("timeout", "%s carries timeout_s %r" % (where, timeout))
+        identity = step.get("input") or {}
+        if not isinstance(identity, dict) or not ({"served"} & set(identity) or
+                                                  {"path", "sha256"} <= set(identity)):
+            bad("input", "%s names an input that is neither a served path nor a file with a "
+                         "sha256" % where)
+        else:
+            if "sha256" in identity and not re.match(r"^[0-9a-f]{64}$", str(identity["sha256"])):
+                bad("input_hash", "%s carries a malformed sha256" % where)
+            if "path" in identity and (os.path.isabs(str(identity["path"])) or
+                                       ".." in str(identity["path"]).split("/")):
+                bad("input_path", "%s names %r, which is outside the tree"
+                    % (where, identity["path"]))
+        key = (step.get("tool"), side, canonical(identity))
+        if key in seen:
+            bad("duplicate_step", "%s repeats an earlier sample of %s" % (where, step.get("tool")))
+        seen.add(key)
+        if side == "positive":
+            positives += 1
+        else:
+            negatives += 1
+
+    denominators = document.get("denominators") or {}
+    expected = {"positives": positives, "negatives": negatives, "samples": positives + negatives}
+    for name, value in expected.items():
+        if denominators.get(name) != value:
+            bad("denominator", "the plan states %s=%r and its own steps hold %d. One of the two "
+                               "is wrong, and a report written over the wrong one is the defect "
+                               "this plan exists to prevent" % (name, denominators.get(name), value))
+
+    if steps:
+        if document.get("fixture_set_hash") != fixture_set_hash(steps):
+            bad("fixture_set_hash", "the plan's fixture_set_hash does not describe its own steps")
+
+    network = document.get("network") or {}
+    if network.get("mode") not in NETWORK_MODES:
+        bad("network_mode", "network.mode is %r; it is one of %s"
+            % (network.get("mode"), ", ".join(NETWORK_MODES)))
+    if not isinstance(network.get("expected_requests"), int):
+        bad("expected_requests", "the plan does not state how many requests it expects, so a "
+                                 "deviation cannot be noticed")
+    if network.get("mode") == "scoped" and not network.get("scope"):
+        bad("scope", "a scoped run with no scope is a run with no limit")
+
+    writes = document.get("writes")
+    if not isinstance(writes, list) or not writes:
+        bad("writes", "the plan permits no write, so there is nothing for it to authorise")
+    else:
+        for entry in writes:
+            path = str((entry or {}).get("path") or "")
+            if not path or os.path.isabs(path) or ".." in path.split("/"):
+                bad("write_path", "%r is not a path inside this repository" % (path,))
+            if path.count(PLAN_PLACEHOLDER) > 1:
+                bad("write_path", "%r names the plan placeholder more than once" % (path,))
+
+    secrets = document.get("secrets")
+    if not isinstance(secrets, list):
+        bad("secrets", "secrets is a list of names, empty when there are none")
+    else:
+        for entry in secrets:
+            name = str((entry or {}).get("name") or "")
+            if not SECRET_NAME_RE.match(name):
+                bad("secret_name",
+                    "secrets carry names and never values: %r is not an environment variable "
+                    "name" % (name,))
+            extra = sorted(set(entry or {}) - {"name", "required", "why"})
+            if extra:
+                bad("secret_field", "a secret entry carries only name, required and why; it "
+                                    "carries %s" % ", ".join(extra))
+
+    conditions = document.get("stop_conditions")
+    if not isinstance(conditions, list) or not conditions:
+        bad("stop_conditions", "a plan with no stop condition runs until it finishes or fails")
+    else:
+        for entry in conditions:
+            if (entry or {}).get("action") not in STOP_ACTIONS:
+                bad("stop_action", "stop condition %r has action %r; it is one of %s"
+                    % ((entry or {}).get("code"), (entry or {}).get("action"),
+                       ", ".join(STOP_ACTIONS)))
+
+    for text in _strings(document):
+        if _value_shaped(text):
+            bad("secret_value_found",
+                "a string in this plan is shaped like a credential, and a plan carries the "
+                "names of secrets and never their values. Nothing is redacted: the plan is "
+                "refused")
+            break
+
+    if "plan_sha256" in document and document["plan_sha256"] != plan_hash(document):
+        bad("plan_hash_stale",
+            "the plan's hash does not describe the plan: it was edited after it was hashed. "
+            "A plan is immutable; make a new one")
+    return found
+
+
+def validate(document: Dict[str, Any], root: Optional[str] = None) -> None:
+    """Raise on the first thing wrong, with every problem in the message."""
+    found = problems(document, root=root)
+    if found:
+        raise PlanError(found[0]["code"], "; ".join(item["detail"] for item in found))
+
+
+# --------------------------------------------------------------------------
+# Storing a plan: written once, never replaced
+# --------------------------------------------------------------------------
+def plan_directory(directory: Optional[str] = None) -> str:
+    return os.path.abspath(directory or os.environ.get(PLAN_DIR_ENV) or DEFAULT_PLAN_DIR)
+
+
+def directory_for(plan_sha256: str, directory: Optional[str] = None) -> str:
+    return os.path.join(plan_directory(directory), plan_sha256)
+
+
+def save(document: Dict[str, Any], directory: Optional[str] = None,
+         root: Optional[str] = None) -> str:
+    """Write the plan where its approval will look for it. Refuses to overwrite a different one."""
+    validate(document, root=root)
+    digest = document.get("plan_sha256") or plan_hash(document)
+    target = os.path.join(directory_for(digest, directory), "plan.json")
+    if os.path.isfile(target):
+        existing = load(target, root=root)
+        if existing.get("plan_sha256") != digest:
+            raise PlanError("plan_not_immutable",
+                            "%s already holds a plan with a different hash" % target)
+        return target
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return target
+
+
+def load(path: str, root: Optional[str] = None) -> Dict[str, Any]:
+    """Read a plan and refuse one that was edited after it was written."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            document = json.load(handle, object_pairs_hook=_no_duplicate_keys)
+    except PlanError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise PlanError("plan_unreadable", "%s could not be read as JSON: %s" % (path, exc))
+    validate(document, root=root)
+    if document.get("plan_sha256") != plan_hash(document):
+        raise PlanError("plan_hash_stale",
+                        "%s was edited after it was hashed: the hash it carries does not "
+                        "describe the document" % path)
+    return document
