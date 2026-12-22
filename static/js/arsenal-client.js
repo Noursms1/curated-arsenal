@@ -610,6 +610,12 @@
             '<input type="text" id="h1-program-search" list="h1-program-options" ' +
             'placeholder="Search your programs" autocomplete="off" disabled />' +
             '<datalist id="h1-program-options"></datalist>' +
+            '<label class="program-filter"><input type="checkbox" id="h1-only-permitted" /> ' +
+            "Only programs where automation is permitted</label>" +
+            '<p class="program-hint" id="h1-program-hint">A row says what the program\'s ' +
+            "policy states about automated testing only once that policy has been read. " +
+            "Opening a program reads it.</p>" +
+            '<div class="program-list" id="h1-program-list"></div>' +
             '<span id="h1-programs-status" class="h1-status"></span>' +
             '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
             "Allow a scan HackerOne did not verify, recorded as attested</label>" +
@@ -953,6 +959,8 @@
                 })
                 .join("");
             programSearch.disabled = false;
+            allPrograms = programs;
+            renderProgramList();
             const shown = programs
                 .slice(0, 6)
                 .map(function (program) {
@@ -976,9 +984,85 @@
             );
         };
 
-        /* One summary line, the table behind a tap, and bounty-eligible assets
-         * only by default: on a phone the full table was unreadable. */
+        /* The list carries the automation answer so a program does not have to be
+         * opened to learn it. A row is badged only from a policy this deployment
+         * read and cached; the rest say "not stated", and the hint above the list
+         * says that opening a program is what reads its policy. */
         let knownHandles = [];
+        let allPrograms = [];
+
+        const badgeClass = function (state) {
+            if (state === "permitted") {
+                return "program-badge program-badge-permitted";
+            }
+            if (state === "forbidden") {
+                return "program-badge program-badge-forbidden";
+            }
+            return "program-badge program-badge-not-stated";
+        };
+
+        const renderProgramList = function () {
+            const list = document.getElementById("h1-program-list");
+            if (!list) {
+                return;
+            }
+            const onlyPermitted = document.getElementById("h1-only-permitted");
+            const query = (programSearch.value || "").trim().toLowerCase();
+            const rows = allPrograms.filter(function (program) {
+                const name = String(program.name || "").toLowerCase();
+                const handle = String(program.handle || "").toLowerCase();
+                if (query && name.indexOf(query) === -1 && handle.indexOf(query) === -1) {
+                    return false;
+                }
+                if (onlyPermitted && onlyPermitted.checked) {
+                    return program.automation === "permitted";
+                }
+                return true;
+            });
+            if (!rows.length) {
+                list.innerHTML =
+                    '<p class="program-empty">No program matches. ' +
+                    (onlyPermitted && onlyPermitted.checked
+                        ? "Only programs whose policy was read and permits automation are shown; " +
+                          "the rest are not stated yet."
+                        : "") +
+                    "</p>";
+                return;
+            }
+            list.innerHTML = rows
+                .map(function (program) {
+                    const handle = String(program.handle || "");
+                    const label = program.name || handle;
+                    const state = program.automation || "not_stated";
+                    const text =
+                        program.automation_label ||
+                        "automation: " + String(state).replace(/_/g, " ");
+                    return (
+                        '<button type="button" class="program-row" data-handle="' +
+                        esc(handle) +
+                        '">' +
+                        '<span class="program-name">' +
+                        esc(label) +
+                        "</span>" +
+                        '<span class="program-handle">' +
+                        esc(handle) +
+                        "</span>" +
+                        '<span class="' +
+                        badgeClass(state) +
+                        '">' +
+                        esc(text) +
+                        "</span>" +
+                        "</button>"
+                    );
+                })
+                .join("");
+            Array.prototype.forEach.call(list.querySelectorAll(".program-row"), function (row) {
+                row.addEventListener("click", function () {
+                    programSearch.value = row.getAttribute("data-handle") || "";
+                    programSearch.dispatchEvent(new Event("change"));
+                });
+            });
+        };
 
         const countAssets = function (detail) {
             const assets = detail.assets || [];
@@ -1537,6 +1621,15 @@
             }
         };
 
+        programSearch.addEventListener("input", function () {
+            renderProgramList();
+        });
+        const onlyPermittedToggle = document.getElementById("h1-only-permitted");
+        if (onlyPermittedToggle) {
+            onlyPermittedToggle.addEventListener("change", function () {
+                renderProgramList();
+            });
+        }
         programSearch.addEventListener("change", async function () {
             const handle = (programSearch.value || "").trim();
             if (!handle) {
