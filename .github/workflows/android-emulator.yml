@@ -1,0 +1,229 @@
+name: Android emulator
+
+# Capability proof, not a hunt.
+#
+# This job answers one question with evidence: can this repository boot a stock
+# Android emulator on a free runner and install an APK on it? It boots headless
+# (no window, no snapshot), asserts sys.boot_completed == 1, installs a fixture
+# APK that it builds from source inside the job, confirms `pm list packages` shows
+# it, and puts the ABI, API level and ro.product.cpu.abilist in the job summary.
+#
+# What this is not: a stock emulator is not a physical device. It cannot satisfy a
+# program that requires physical devices, a real SIM or radio, vendor hardware, or
+# a device attestation. An emulator reports ro.kernel.qemu=1, has no baseband of
+# its own and fails Play Integrity / SafetyNet-class checks by construction. Any
+# target a program restricts to physical devices has to be worked on hardware.
+#
+# It is its own workflow file so a red emulator never blocks the suite in ci.yml,
+# and it runs only on dispatch or on a change to itself or to its fixture builder:
+# the disk and runner-minute cost of an emulator job is real.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/android-emulator.yml"
+      - "scripts/build_emulator_fixture_apk.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/android-emulator.yml"
+      - "scripts/build_emulator_fixture_apk.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boot-emulator:
+    name: boot headless emulator and install a fixture APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # One API level, pinned here and asserted again after boot below.
+      #
+      # 30 (Android 11): the lowest level whose x86_64 system image the current
+      # emulator still ships and boots with KVM, smaller and faster to boot than
+      # the 33/34 images, and still above the minSdk of the apps this repository is
+      # asked to look at in practice (minSdk 21-26). Raising it costs roughly a
+      # gigabyte of disk per step and is a deliberate change, not a drift.
+      EMULATOR_API_LEVEL: 30
+      EMULATOR_ABI: x86_64
+      FIXTURE_PACKAGE: com.pct.emulatorfixture
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disk baseline
+        run: |
+          set -euo pipefail
+          echo "DISK_FREE_START_KB=$(df -Pk / | awk 'NR==2 {print $4}')" >> "$GITHUB_ENV"
+          {
+            echo "### Disk before"
+            echo '```'
+            df -h /
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space
+        # The free runner has ~14 GB. A system image, an AVD and the preinstalled
+        # SDK do not fit in what is left of that, and an emulator that dies on
+        # ENOSPC surfaces as a boot timeout, which is the wrong diagnosis. So the
+        # space is made deliberately and the numbers are recorded, to be read as a
+        # disk fact instead of guessed at later.
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          # Toolchains this job never touches. dotnet alone is several GB.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
+          # Keep exactly one platform (the android.jar javac and aapt2 compile
+          # against) and one build-tools version; drop the rest of the image's.
+          mapfile -t platforms < <(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V)
+          if [ "${#platforms[@]}" -gt 0 ]; then
+            keep_platform="${platforms[-1]}"
+            for p in "${platforms[@]}"; do
+              [ "$p" = "$keep_platform" ] || rm -rf "$p"
+            done
+            echo "kept platform: $keep_platform"
+          fi
+          mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
+          if [ "${#build_tools[@]}" -gt 0 ]; then
+            keep_bt="${build_tools[-1]}"
+            for b in "${build_tools[@]}"; do
+              [ "$b" = "$keep_bt" ] || rm -rf "$b"
+            done
+            echo "kept build-tools: $keep_bt"
+          fi
+          {
+            echo
+            echo "### Disk after freeing"
+            echo '```'
+            df -h /
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        # GitHub's documented step for unprivileged KVM access on the runner. The
+        # udev rule gives /dev/kvm mode 0666 so the emulator can use hardware
+        # acceleration instead of software rendering, which would not boot in time.
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the fixture APK
+        # Built, never fetched and never committed: no target program's APK belongs
+        # in this repository, and a network fetch would make the job depend on a
+        # third party staying up. See scripts/build_emulator_fixture_apk.sh.
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/emulator-fixture.apk"
+          bash scripts/build_emulator_fixture_apk.sh "$apk"
+          echo "FIXTURE_APK=$apk" >> "$GITHUB_ENV"
+          ls -l "$apk"
+
+      - name: Mark emulator step start
+        run: echo "EMULATOR_STEP_T0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Boot headless emulator and install the fixture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: google_apis
+          arch: ${{ env.EMULATOR_ABI }}
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          # No window, no snapshot, no audio: this is a headless capability proof.
+          # A snapshot would hide a real boot and carry state between runs.
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: |
+            set -euo pipefail
+
+            # The action waits for boot before it runs this script; the assertion is
+            # repeated here so the job's own output carries the fact rather than
+            # only the action's exit code.
+            deadline=$(( $(date +%s) + 300 ))
+            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "::error::sys.boot_completed never reached 1 within 300s"
+                exit 1
+              fi
+              sleep 2
+            done
+            boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')
+            echo "sys.boot_completed=$boot_completed"
+
+            # Seconds since the emulator's kernel started, read at the moment the
+            # assertion passes: the closest honest boot-time number a script can
+            # take, since the action's own wait has already returned by now.
+            device_uptime=$(adb shell cat /proc/uptime | awk '{print $1}')
+            step_elapsed=$(( $(date +%s) - EMULATOR_STEP_T0 ))
+
+            api_level=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+            release=$(adb shell getprop ro.build.version.release | tr -d '\r')
+            abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+            abilist=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+            model=$(adb shell getprop ro.product.model | tr -d '\r')
+            qemu_flag=$(adb shell getprop ro.kernel.qemu | tr -d '\r')
+
+            # The pinned level is an assertion, not a hope: a runner image that
+            # quietly hands back another level should fail here, not pass silently.
+            [ "$api_level" = "$EMULATOR_API_LEVEL" ] \
+              || { echo "::error::expected API $EMULATOR_API_LEVEL, device reports $api_level"; exit 1; }
+
+            adb install -r "$FIXTURE_APK"
+            pm_listing=$(adb shell pm list packages "$FIXTURE_PACKAGE" | tr -d '\r')
+            echo "pm list packages $FIXTURE_PACKAGE -> '$pm_listing'"
+            echo "$pm_listing" | grep -qx "package:$FIXTURE_PACKAGE" \
+              || { echo "::error::$FIXTURE_PACKAGE is not listed by pm after install"; exit 1; }
+            apk_path=$(adb shell pm path "$FIXTURE_PACKAGE" | tr -d '\r')
+            version=$(adb shell dumpsys package "$FIXTURE_PACKAGE" \
+              | grep -m1 versionName | tr -d '\r' | awk -F= '{print $2}')
+
+            {
+              echo "### Emulator boot"
+              echo
+              echo "| fact | value |"
+              echo "| --- | --- |"
+              echo "| sys.boot_completed | $boot_completed |"
+              echo "| API level (ro.build.version.sdk) | $api_level |"
+              echo "| Android release | $release |"
+              echo "| ABI (ro.product.cpu.abi) | $abi |"
+              echo "| ABI list (ro.product.cpu.abilist) | $abilist |"
+              echo "| device model | $model |"
+              echo "| ro.kernel.qemu | $qemu_flag |"
+              echo "| device uptime at assert (s) | $device_uptime |"
+              echo "| emulator step wall time (s) | $step_elapsed |"
+              echo "| fixture package | $FIXTURE_PACKAGE $version at $apk_path |"
+              echo
+              echo "A stock emulator is not a physical device: see the comment at the"
+              echo "top of this workflow for what that rules out."
+            } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Disk after
+        if: always()
+        run: |
+          set -euo pipefail
+          free_now_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          {
+            echo
+            echo "### Disk after"
+            echo '```'
+            df -h /
+            echo '```'
+            echo
+            echo "free space: ${DISK_FREE_START_KB} KB at start, ${free_now_kb} KB at end"
+          } >> "$GITHUB_STEP_SUMMARY"
