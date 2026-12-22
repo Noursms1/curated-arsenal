@@ -464,17 +464,15 @@ def test_the_workflow_does_not_write_to_the_branch():
     matches; it never pushes. A write token in this job would also let a
     compromised step land a record nobody read.
     """
-    import yaml
-    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
-                                                "proof-pack-sample.yml"), encoding="utf-8"))
-    # The workflow's own default is read. The single write is on the job that runs
-    # the device, and it may only propose the files it generated in a pull request:
-    # no direct push to the branch under test, no merge, no force.
-    assert document["permissions"] == {"contents": "read"}
-    assert document["jobs"]["local-run"]["permissions"] == {
-        "contents": "write", "pull-requests": "write"}
     body = open(os.path.join(ROOT, ".github", "workflows",
                              "proof-pack-sample.yml"), encoding="utf-8").read()
+    # The workflow's own default is read. The single write is on the job that runs
+    # the device, and it may only propose the files it generated in a pull request:
+    # no direct push to the branch under test, no merge, no force. Read as text so
+    # the suite does not need a YAML dependency for two assertions.
+    head, _, job = body.partition("jobs:")
+    assert "permissions:\n  contents: read" in head
+    assert "    permissions:\n      contents: write\n      pull-requests: write" in job
     assert "proof-pack-sample-run" in body
     assert "git push origin main" not in body
     assert "gh pr merge" not in body

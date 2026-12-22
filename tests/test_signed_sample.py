@@ -242,16 +242,15 @@ def test_a_change_outside_the_generated_set_is_refused_and_named(tmp_path):
 
 def test_the_proposal_step_is_scoped_and_guarded():
     """The one write in the workflow proposes generated files and stops."""
-    import yaml
-    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
-                                                "proof-pack-sample.yml"), encoding="utf-8"))
-    assert document["permissions"] == {"contents": "read"}
-    job = document["jobs"]["local-run"]
-    assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
-    step = next(item for item in job["steps"]
-                if item.get("name", "").startswith("Propose the generated files"))
-    assert "refs/heads/proof-pack-sample-generated" in step["if"]
-    script = step["run"]
+    text = open(os.path.join(ROOT, ".github", "workflows",
+                             "proof-pack-sample.yml"), encoding="utf-8").read()
+    head, _, job = text.partition("jobs:")
+    assert "permissions:\n  contents: read" in head
+    assert "    permissions:\n      contents: write\n      pull-requests: write" in job
+    start = text.index("- name: Propose the generated files in a pull request")
+    step = text[start:]
+    assert "refs/heads/proof-pack-sample-generated" in step
+    script = step
     assert "--force" not in script
     assert "gh pr create" in script
     assert "gh pr merge" not in script
@@ -270,13 +269,11 @@ def test_the_proposal_step_is_scoped_and_guarded():
 
 def test_the_record_check_compares_against_the_committed_copies():
     """A check that reads the files the same job regenerated always passes."""
-    import yaml
-    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
-                                                "proof-pack-sample.yml"), encoding="utf-8"))
-    step = next(item for item in document["jobs"]["local-run"]["steps"]
-                if item.get("name", "").startswith("Say whether the committed record"))
-    assert "git show HEAD:cases/proof-pack-sample/out/proof-pack.md" in step["run"]
-    assert "--against" in step["run"]
+    text = open(os.path.join(ROOT, ".github", "workflows",
+                             "proof-pack-sample.yml"), encoding="utf-8").read()
+    step = text[text.index("- name: Say whether the committed record"):]
+    assert "git show HEAD:cases/proof-pack-sample/out/proof-pack.md" in step
+    assert "--against" in step
 
 
 def test_the_workflow_checks_the_signature_before_it_installs():
