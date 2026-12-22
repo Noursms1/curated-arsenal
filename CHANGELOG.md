@@ -7,6 +7,49 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-23
+
+### Capital.com is a recorded program, and its store build gets the same launch probe
+`0000000` - `config/mobile_stages.json`, `data/policies/capitalcom.md`,
+`cases/capital-com-program.json`, `cases/capital-com-program-page.txt`,
+`cases/capital-com-apk-provenance.json`, `cases/capital-com-route.json`,
+`.github/workflows/android-emulator.yml`, `scripts/launch_probe.sh`.
+
+The wave moved to an Intigriti program, and the chain's first question is the same one
+it asks of any program: what does the live policy say about each stage. Capital.com's
+page was read at 00:13 on 2026-12-23, signed out, and kept as it came in
+`cases/capital-com-program-page.txt`; the scope and the tooling ceiling came from the
+researcher API in the same pass. The record quotes the sentences the states rest on:
+`discover` is not governed, `unpack` and `analyse` are offline, and `produce` is
+bounded - the in-scope sentence allows a demonstrated impact, and the exclusions close
+the means and the results around it (no runtime manipulation in a modified environment,
+nothing that only works on a rooted device, no crash-only result on a malformed scheme,
+and no report that is only an automated scanner's output). Seven mobile classes are
+closed by name, so a lead has to cross a trust boundary rather than sit inside one of
+the seven.
+
+`engine/mobile_route.py` then answered for a produce lead before any work was done: the
+path is blocked at gate 4, the environment, and the gate names what settles it - install
+the store build on the emulator, launch it, read logcat for a Play Integrity or
+root-detection refusal, and record the run, the commit and the probe beside the result.
+That answer is in `cases/capital-com-route.json`.
+
+The store build was fetched from Aptoide's pool and proven before anything was written:
+`apk_provenance` reports `proven`, with v1 and v2 both verifying over the bytes, both
+signers the same certificate (CN=Siarhei Hupalovich, sha256 7b:da:cf:08:52:15:03:3d),
+all 4,699 manifest entries covered, package `com.capital.trading`, sha256
+635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51. The certificate names
+a person rather than the company; the record says so instead of reading ownership into
+it.
+
+The second half is the gate's own test. `grab-launch` proved the pattern for one
+package; the probe it calls is now parameterised (`TARGET_PACKAGE`, `TARGET_APK`,
+`TARGET_APK_SHA256`, `TARGET_LAUNCH_OUT`, with the Grab-named variables still honoured)
+and renamed `scripts/launch_probe.sh`, and a `capital-launch` job runs the same body for
+`com.capital.trading` with its URL and hash pinned and its signer expected. Grab's job
+keeps its inputs and its check name unchanged, so nothing that reads that check name
+sees a different job.
+
 ## 2026-12-22
 
 ### The code inside an APK, walked instruction by instruction

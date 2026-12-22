@@ -1,0 +1,291 @@
+{
+ "program": "capitalcom",
+ "lead": {
+  "stage": "produce",
+  "evidence_class": "sensitive_data_leak",
+  "method": "harness",
+  "repack": false,
+  "reporter_signal": null,
+  "package": "com.capital.trading"
+ },
+ "gates": [
+  {
+   "id": "accepting_submissions",
+   "question": "is the program taking reports at all",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.accepting_submissions",
+   "source_kind": "record",
+   "evidence": {
+    "accepting_submissions": true,
+    "checked": "2026-12-23"
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 1,
+   "reached": true
+  },
+  {
+   "id": "stage",
+   "question": "does the program's policy let the stage this lead needs run",
+   "state": "bounded",
+   "source": "config/mobile_stages.json programs.capitalcom.stages.produce",
+   "source_kind": "record",
+   "evidence": {
+    "stage": "produce",
+    "state": "bounded"
+   },
+   "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program.",
+   "opens": null,
+   "settles": null,
+   "constraints": {
+    "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed Tier 2 asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+    "policy_quotes": [
+     {
+      "kind": "runtime",
+      "quote": "Runtime manipulation in modified environments;",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device, which is the posture the wave already fixed"
+     },
+     {
+      "kind": "distribution",
+      "quote": "Attacks that only work on jailbroken or rooted devices;",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
+     },
+     {
+      "kind": "result",
+      "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact;",
+      "section": "Out of scope",
+      "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+     },
+     {
+      "kind": "result",
+      "quote": "Crashes due to malformed URL schemes;",
+      "section": "Mobile-Specific Exclusions",
+      "covers": "the crash-only class on the app's own schemes"
+     }
+    ],
+    "absent_clauses": [
+     "No clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface. That absence is what makes the basis 'bounded' rather than 'permitted': the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact."
+    ],
+    "record_constraints": [
+     {
+      "constraint": "a separate harness app rather than a patched copy of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "the store build of the package under test",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no repack",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no runtime hooking of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "at most 10 requests per second, the program's tooling ceiling",
+      "source": "policy",
+      "not_a_policy_quote": false
+     }
+    ]
+   },
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 2,
+   "reached": true
+  },
+  {
+   "id": "basis",
+   "question": "how directly does the policy state the basis for its produce decision",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.basis_strength",
+   "source_kind": "record",
+   "evidence": {
+    "basis_strength": "explicit"
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 3,
+   "reached": true
+  },
+  {
+   "id": "environment",
+   "question": "does the app stay alive in the environment we have",
+   "state": "unknown",
+   "source": "config/mobile_environments.json environments.capitalcom",
+   "source_kind": "none",
+   "evidence": null,
+   "quote": null,
+   "opens": "a recorded launch that stays alive, with the source that observed it",
+   "settles": "install the store build on the emulator, launch it, and read logcat for a Play Integrity or root-detection refusal; record the run, the commit and the probe beside the result",
+   "constraints": null,
+   "note": "an untested app is not an app that runs",
+   "refusal": null,
+   "outcome": null,
+   "gate": 4,
+   "reached": true
+  },
+  {
+   "gate": 5,
+   "id": "evidence_class",
+   "question": "does the class of evidence this lead produces pay here",
+   "state": null,
+   "reached": false,
+   "source": null,
+   "source_kind": null,
+   "evidence": null,
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null
+  },
+  {
+   "gate": 6,
+   "id": "instrumentation",
+   "question": "does the proof need runtime instrumentation, and is that permitted",
+   "state": null,
+   "reached": false,
+   "source": null,
+   "source_kind": null,
+   "evidence": null,
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null
+  },
+  {
+   "gate": 7,
+   "id": "repackaging",
+   "question": "does the proof need a modified build, and is that permitted",
+   "state": null,
+   "reached": false,
+   "source": null,
+   "source_kind": null,
+   "evidence": null,
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null
+  },
+  {
+   "gate": 8,
+   "id": "signal",
+   "question": "does the account meet the program's Signal requirement",
+   "state": null,
+   "reached": false,
+   "source": null,
+   "source_kind": null,
+   "evidence": null,
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null
+  }
+ ],
+ "verdict": "blocked",
+ "stop": {
+  "gate": 4,
+  "id": "environment",
+  "refusal": null,
+  "why": "an untested app is not an app that runs",
+  "settles": "install the store build on the emulator, launch it, and read logcat for a Play Integrity or root-detection refusal; record the run, the commit and the probe beside the result",
+  "opens": "a recorded launch that stays alive, with the source that observed it"
+ },
+ "constraints": [
+  {
+   "gate": 2,
+   "id": "stage",
+   "constraints": {
+    "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed Tier 2 asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+    "policy_quotes": [
+     {
+      "kind": "runtime",
+      "quote": "Runtime manipulation in modified environments;",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device, which is the posture the wave already fixed"
+     },
+     {
+      "kind": "distribution",
+      "quote": "Attacks that only work on jailbroken or rooted devices;",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
+     },
+     {
+      "kind": "result",
+      "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact;",
+      "section": "Out of scope",
+      "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+     },
+     {
+      "kind": "result",
+      "quote": "Crashes due to malformed URL schemes;",
+      "section": "Mobile-Specific Exclusions",
+      "covers": "the crash-only class on the app's own schemes"
+     }
+    ],
+    "absent_clauses": [
+     "No clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface. That absence is what makes the basis 'bounded' rather than 'permitted': the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact."
+    ],
+    "record_constraints": [
+     {
+      "constraint": "a separate harness app rather than a patched copy of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "the store build of the package under test",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no repack",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no runtime hooking of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "at most 10 requests per second, the program's tooling ceiling",
+      "source": "policy",
+      "not_a_policy_quote": false
+     }
+    ]
+   }
+  }
+ ],
+ "outcome": null,
+ "why": "capitalcom: the path is blocked at gate 4 (environment) pending a test - install the store build on the emulator, launch it, and read logcat for a Play Integrity or root-detection refusal; record the run, the commit and the probe beside the result"
+}

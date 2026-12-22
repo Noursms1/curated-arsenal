@@ -1,0 +1,73 @@
+{
+ "read_at": "2026-12-23T00:14+02:00",
+ "tool": "data/scripts/apk_provenance.py --program capitalcom --stage discover --package com.capital.trading",
+ "summary": "com.capital.trading: signed by CN=Siarhei Hupalovich (7b:da:cf:08:52:15:03:3d...); verdict proven.",
+ "record": {
+  "program": "capitalcom",
+  "package": "com.capital.trading",
+  "sha256": "635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51",
+  "size": 35694890,
+  "signer_sha256": "7b:da:cf:08:52:15:03:3d:ba:5b:82:cb:13:1b:89:af:00:15:08:e2:13:54:80:7d:9f:d6:13:89:19:4e:60:f0",
+  "signer_cn": "Siarhei Hupalovich",
+  "source_url": "https://pool.apk.aptoide.com/appupdater/com-capital-trading-5636249-65807989-f923a5e980c400e34ef93fc64075466f.apk",
+  "verdict": "proven",
+  "stage": "discover",
+  "policy_state": "not_governed",
+  "policy_quote": null,
+  "policy_source": "https://app.intigriti.com/programs/capitalcom/capitalcom/detail",
+  "policy_basis_strength": "explicit",
+  "policy_constraints": null
+ },
+ "checks": {
+  "signature_verified": true,
+  "digests_match": true,
+  "signers_agree": true,
+  "all_entries_signed": true,
+  "hash_matches_published": null,
+  "package_matches_expected": true
+ },
+ "signer": {
+  "sha256": "7b:da:cf:08:52:15:03:3d:ba:5b:82:cb:13:1b:89:af:00:15:08:e2:13:54:80:7d:9f:d6:13:89:19:4e:60:f0",
+  "sha1": "08:f0:76:ac:b6:cb:89:d1:bb:2e:33:08:7b:9f:e7:9a:8c:a7:49:dc",
+  "subject": {
+   "C": "Unknown",
+   "2.5.4.8": "Unknown",
+   "2.5.4.7": "Unknown",
+   "O": "Unknown",
+   "OU": "Unknown",
+   "CN": "Siarhei Hupalovich"
+  },
+  "issuer": {
+   "C": "Unknown",
+   "2.5.4.8": "Unknown",
+   "2.5.4.7": "Unknown",
+   "O": "Unknown",
+   "OU": "Unknown",
+   "CN": "Siarhei Hupalovich"
+  },
+  "not_before": "2017-04-27T08:05:53Z",
+  "not_after": "2044-09-12T08:05:53Z",
+  "key": {
+   "type": "RSA",
+   "bits": 2048
+  },
+  "schemes": [
+   "v1",
+   "v2"
+  ]
+ },
+ "schemes": {
+  "v1": true,
+  "v2": true,
+  "v3": false,
+  "v3.1": false
+ },
+ "full_document": {
+  "name": "apk_provenance-full-635fc03b8f10.json",
+  "path": "/downloads/curated-arsenal/apk_provenance-full-635fc03b8f10.json",
+  "sha256": "8c03d8034a1072d37bff8db5ec963899933ca89a5ace6479ec5a05ce40a2c7f7",
+  "size": 736868,
+  "holds": "every archive member with its hash, and the full signature detail"
+ },
+ "requests_sent": 0
+}

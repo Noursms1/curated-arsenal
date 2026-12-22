@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Feasibility probe: does Grab's Android build run on this emulator, or refuse?
+# Feasibility probe: does the store build of one package run on this emulator, or refuse?
 #
-# Runs on the runner after the emulator has booted, from the grab-launch job in
-# .github/workflows/android-emulator.yml. It is a file rather than inline YAML
+# Runs on the runner after the emulator has booted, from a launch job in
+# .github/workflows/android-emulator.yml - grab-launch and capital-launch today, and
+# any later package the same way, because the package, its URL and its hash are
+# inputs rather than this file's assumptions. It is a file rather than inline YAML
 # for the same reason emulator_capability_check.sh is: the emulator action runs
 # its `script:` one line at a time with `sh -c`, so a multi-line block written
 # inline arrives as fragments.
@@ -20,10 +22,17 @@
 # result, not a broken build.
 set -uo pipefail
 
-: "${GRAB_PACKAGE:?GRAB_PACKAGE is not set}"
-: "${GRAB_APK:?GRAB_APK is not set}"
-: "${GRAB_APK_SHA256:?GRAB_APK_SHA256 is not set}"
-OUT=${GRAB_LAUNCH_OUT:-${RUNNER_TEMP:-/tmp}/grab-launch}
+# The probe is one reading for every package it is asked about, so its inputs are
+# named for the package under test rather than for the first app it was written
+# for. The Grab-named variables are still honoured so the job that introduced them
+# keeps working unchanged.
+: "${TARGET_PACKAGE:=${GRAB_PACKAGE:-}}"
+: "${TARGET_APK:=${GRAB_APK:-}}"
+: "${TARGET_APK_SHA256:=${GRAB_APK_SHA256:-}}"
+: "${TARGET_PACKAGE:?TARGET_PACKAGE is not set}"
+: "${TARGET_APK:?TARGET_APK is not set}"
+: "${TARGET_APK_SHA256:?TARGET_APK_SHA256 is not set}"
+OUT=${TARGET_LAUNCH_OUT:-${RUNNER_TEMP:-/tmp}/grab-launch}
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 mkdir -p "$OUT"
 LOG="$OUT/probe.log"
@@ -32,7 +41,7 @@ say() { echo "$*" | tee -a "$LOG"; }
 section() { { echo; echo "### $*"; } | tee -a "$LOG"; }
 
 : > "$LOG"
-say "package=$GRAB_PACKAGE apk=$GRAB_APK"
+say "package=$TARGET_PACKAGE apk=$TARGET_APK"
 
 # --- device facts -------------------------------------------------------------
 deadline=$(( $(date +%s) + 300 ))
@@ -54,7 +63,7 @@ say "device: api=$api_level release=$release abi=$abi abilist=$abilist model=$mo
 # The APK carries arm64-v8a native libraries only. On this x86_64 image they run
 # through the platform's ARM translation, or they do not run at all; either way
 # the abilist above and the load errors below are the evidence.
-say "apk arm64 libraries: $(unzip -l "$GRAB_APK" 'lib/*' 2>/dev/null | awk '/lib\/arm64-v8a/ {n++} END {print n+0}') arm64-v8a entries"
+say "apk arm64 libraries: $(unzip -l "$TARGET_APK" 'lib/*' 2>/dev/null | awk '/lib\/arm64-v8a/ {n++} END {print n+0}') arm64-v8a entries"
 
 # The ABIs compared before anything is installed: the package's own lib/<abi>/
 # entries against the abilist above, through the repository's own preflight, so
@@ -62,30 +71,30 @@ say "apk arm64 libraries: $(unzip -l "$GRAB_APK" 'lib/*' 2>/dev/null | awk '/lib
 # keeps asking its question either way - this is the prediction, and the install,
 # the launch and the logcat below are the observation. A refusal here is a fact to
 # read, not a reason to exit.
-abi_json=$(python3 scripts/preflight.py apk-abi --apk "$GRAB_APK" --abilist "$abilist" --json 2>/dev/null)
+abi_json=$(python3 scripts/preflight.py apk-abi --apk "$TARGET_APK" --abilist "$abilist" --json 2>/dev/null)
 abi_state=$(printf '%s' "$abi_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0].get("state","unknown"))' 2>/dev/null || echo unknown)
 abi_detail=$(printf '%s' "$abi_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0].get("detail",""))' 2>/dev/null || echo "")
 say "abi preflight: ${abi_state:-unknown} - ${abi_detail}"
 
 # --- install ------------------------------------------------------------------
 section "Install"
-install_out=$(timeout 900 adb install -r "$GRAB_APK" 2>&1)
+install_out=$(timeout 900 adb install -r "$TARGET_APK" 2>&1)
 install_rc=$?
 say "$install_out"
 say "adb install exit=$install_rc"
-pm_listing=$(adb shell pm list packages "$GRAB_PACKAGE" 2>/dev/null | tr -d '\r')
-say "pm list packages $GRAB_PACKAGE -> '$pm_listing'"
+pm_listing=$(adb shell pm list packages "$TARGET_PACKAGE" 2>/dev/null | tr -d '\r')
+say "pm list packages $TARGET_PACKAGE -> '$pm_listing'"
 install_ok=no
-if [ "$install_rc" -eq 0 ] && echo "$pm_listing" | grep -qx "package:$GRAB_PACKAGE"; then
+if [ "$install_rc" -eq 0 ] && echo "$pm_listing" | grep -qx "package:$TARGET_PACKAGE"; then
   install_ok=yes
 fi
-version=$(adb shell dumpsys package "$GRAB_PACKAGE" 2>/dev/null | grep -m1 versionName | tr -d '\r' | awk -F= '{print $2}')
+version=$(adb shell dumpsys package "$TARGET_PACKAGE" 2>/dev/null | grep -m1 versionName | tr -d '\r' | awk -F= '{print $2}')
 say "installed version=$version install_ok=$install_ok"
 
 # --- launch -------------------------------------------------------------------
 section "Launch"
 launcher=$(adb shell cmd package resolve-activity --brief \
-  -c android.intent.category.LAUNCHER "$GRAB_PACKAGE" 2>/dev/null | tr -d '\r' | tail -n1)
+  -c android.intent.category.LAUNCHER "$TARGET_PACKAGE" 2>/dev/null | tr -d '\r' | tail -n1)
 case "$launcher" in
   */*) ;;
   *) say "no launcher activity resolved: '$launcher'"; launcher="" ;;
@@ -107,7 +116,7 @@ fi
 say "$start_out"
 say "am start exit=$start_rc"
 
-pid_now() { adb shell pidof "$GRAB_PACKAGE" 2>/dev/null | tr -d '\r'; }
+pid_now() { adb shell pidof "$TARGET_PACKAGE" 2>/dev/null | tr -d '\r'; }
 pid0=$(pid_now); say "t+$(($(date +%s)-t0))s pidof -> '${pid0}'"
 sleep 2
 adb exec-out screencap -p > "$OUT/screen-t0.png" 2>/dev/null
@@ -159,13 +168,13 @@ say "VERDICT: $verdict"
 
 {
   echo
-  echo "### Grab launch probe: $GRAB_PACKAGE"
+  echo "### Grab launch probe: $TARGET_PACKAGE"
   echo
   echo "**Verdict: $verdict**"
   echo
   echo "| fact | value |"
   echo "| --- | --- |"
-  echo "| apk sha256 | \`$GRAB_APK_SHA256\` |"
+  echo "| apk sha256 | \`$TARGET_APK_SHA256\` |"
   echo "| adb install | exit $install_rc, install_ok=$install_ok |"
   echo "| installed version | $version |"
   echo "| launcher activity | \`$launcher\` |"

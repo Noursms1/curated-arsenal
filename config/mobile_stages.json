@@ -322,6 +322,109 @@
         "note": "Seven mobile classes are closed outright. Four of them are what an exported component produces when it answers and nothing else - a clipboard read, a URI another app can see, a snapshot, a path inside the binary - which is why reachability alone is refused rather than ranked as a finding. The hardening list closes pinning, obfuscation, root detection and anti-debugging too, so a mobile lead has to be a boundary crossed rather than a control missing."
       },
       "note": "The program runs on Intigriti rather than HackerOne, so the page is app.intigriti.com and there is no HackerOne scope read behind this record. The Android asset is com.capital.trading at Tier 2. The page states no request header ('Request header: Not applicable'), which is why identification_header is null."
+    },
+    "capitalcom": {
+    "checked": "2026-12-23",
+    "basis_strength": "explicit",
+    "accepting_submissions": true,
+    "source": "https://app.intigriti.com/programs/capitalcom/capitalcom/detail",
+    "policy_copy": "data/policies/capitalcom.md",
+    "package_ids": [
+      {
+        "id": "com.capital.trading",
+        "asset_type": "GOOGLE_PLAY_APP_ID",
+        "evidence": "live scope read 2026-12-23 through the Intigriti researcher API: 'other:com.capital.trading', type Android, tier 'Tier 2', description https://play.google.com/store/apps/details?id=com.capital.trading&hl=en. The program page lists the same identifier twice at Tier 2, once as iOS and once as Android, which is the app, not a duplicate"
+      }
+    ],
+    "identification_header": "@intigriti.me",
+    "note": "Intigriti program, not HackerOne. The rules-of-engagement endpoint answers 403 for this account (the program's terms have changed since they were last accepted), so the policy copy was read from the program page itself and the tooling ceiling from the API's program payload, where requirements.automated_tooling is 10 requests/second - the same number the page prints as 'Automated tooling max. 10 requests /sec'. Nothing in the page names a proof stage, an exported component, an intent or a deep link; unlike Grab and Gojek there is no named permission for the harness, so a report has to stand on demonstrated impact under the in-scope sentence and the Code of Conduct.",
+    "stages": {
+      "discover": {
+        "state": "not_governed",
+        "quote": null,
+        "section": null
+      },
+      "unpack": {
+        "state": "offline",
+        "quote": null,
+        "section": null
+      },
+      "analyse": {
+        "state": "offline",
+        "quote": null,
+        "section": null
+      },
+      "produce": {
+        "state": "bounded",
+        "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program.",
+        "section": "In scope",
+        "constraints": {
+          "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed Tier 2 asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+          "policy_quotes": [
+            {
+              "kind": "runtime",
+              "quote": "Runtime manipulation in modified environments;",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device, which is the posture the wave already fixed"
+            },
+            {
+              "kind": "distribution",
+              "quote": "Attacks that only work on jailbroken or rooted devices;",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
+            },
+            {
+              "kind": "result",
+              "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact;",
+              "section": "Out of scope",
+              "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+            },
+            {
+              "kind": "result",
+              "quote": "Crashes due to malformed URL schemes;",
+              "section": "Mobile-Specific Exclusions",
+              "covers": "the crash-only class on the app's own schemes"
+            }
+          ],
+          "absent_clauses": [
+            "No clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface. That absence is what makes the basis 'bounded' rather than 'permitted': the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact."
+          ],
+          "record_constraints": [
+            {
+              "constraint": "a separate harness app rather than a patched copy of the target",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "the store build of the package under test",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "no repack",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "no runtime hooking of the target",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "at most 10 requests per second, the program's tooling ceiling",
+              "source": "policy",
+              "not_a_policy_quote": false
+            }
+          ]
+        }
+      }
+    },
+    "mobile_classes": {
+      "state": "restricted",
+      "quote": "Clipboard or pasteboard leakage; Shared links copied to clipboard; URIs viewable by other applications; Snapshot/background leakage; Sensitive data transmitted over TLS; Crashes due to malformed URL schemes; Path disclosure within the application binary.",
+      "section": "Mobile-Specific Exclusions",
+      "note": "Seven mobile classes are closed by name, and the closing is the same shape as Grab's: what a mobile lead usually rests on is excluded, so the lead has to be a demonstrated impact that crosses a trust boundary - sensitive data, a privileged action, an authentication bypass or a meaningful state change - reached through the app. A finding inside one of the seven is zero however cleanly the stage runs."
     }
+  }
   }
 }
