@@ -46,6 +46,18 @@ jobs:
       - name: Every third-party import is declared
         run: python scripts/audit_imports.py --check
 
+      - name: Record the environment the suite ran in
+        # requirements.txt pins ranges, not versions, so 3.10 and 3.12 resolve to
+        # different builds of the same libraries: a security product whose test
+        # environment drifts by interpreter is testing two different products. This
+        # prints what was actually installed, on every run, so the divergence is
+        # visible instead of argued about. Nothing is pinned yet; that decision needs
+        # this output first.
+        run: |
+          python -V
+          python -m pip freeze | tee "$RUNNER_TEMP/pip-freeze.txt"
+          echo "### python $(python -V 2>&1)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run the suite
         run: |
           set -o pipefail

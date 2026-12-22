@@ -429,10 +429,18 @@ def marker_server():
 
 
 class _Slow(BaseHTTPRequestHandler):
-    """Answers, but not before the tool's wall clock has run out."""
+    """Answers only when the test releases it, which is always after the timeout.
+
+    A fixed sleep is a bet on how loaded the machine is: five seconds behind a
+    two-second assertion passes on a quiet box and fails on a busy one, and it also
+    makes every run wait five seconds in teardown. The test controls the release
+    instead, so "slower than the tool's wall clock" is a fact rather than a hope.
+    """
+
+    release = threading.Event()
 
     def do_GET(self):  # noqa: N802 - the base class spells it this way
-        time.sleep(5)
+        _Slow.release.wait(timeout=30)
         body = b"<html><body>late</body></html>\n"
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
@@ -445,6 +453,7 @@ class _Slow(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def slow_server():
+    _Slow.release = threading.Event()
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Slow)
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -452,15 +461,24 @@ def slow_server():
     try:
         yield "http://127.0.0.1:%d" % server.server_address[1]
     finally:
+        _Slow.release.set()
         server.shutdown()
         server.server_close()
         thread.join(timeout=10)
 
 
-def _closed_port():
+@pytest.fixture
+def closed_port():
+    """A port that refuses connections for the whole test.
+
+    Bound and never listened on: the kernel answers a connection with a reset, which
+    is the "refused" this test is about, and holding the socket means nothing else
+    can take the port in between. The old helper bound a port, released it, and then
+    asserted against whatever happened to own it next.
+    """
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+        yield probe.getsockname()[1]
 
 
 def _run(argv, binary=None, timeout=90, program_headers=None):
@@ -579,14 +597,13 @@ def test_a_template_that_does_not_match_is_a_run_that_happened(marker_server):
     assert payload["results"]["templates_loaded"] == 1
 
 
-def test_a_target_that_answers_nothing_is_not_checked_never_clean():
+def test_a_target_that_answers_nothing_is_not_checked_never_clean(closed_port):
     """A host that refuses every connection produces no match and no error.
 
     Reporting that as "no findings" is the one lie this tool must not tell, and it
     is what the original wrapper did.
     """
-    port = _closed_port()
-    result = _run(["http://127.0.0.1:%d" % port, "--timeout", "20"],
+    result = _run(["http://127.0.0.1:%d" % closed_port, "--timeout", "20"],
                   binary=nuclei_binary())
     payload = json.loads(result["stdout"])
     assert payload["status"] == "not_checked"
