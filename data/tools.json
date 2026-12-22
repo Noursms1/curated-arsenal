@@ -899,11 +899,11 @@
     {
       "author": "NSMSO",
       "category": "Build",
-      "code_sha256": "44138898beb2dfcbd122cd2b3fb666635f185679b080007d6ad0090c6f7fe476",
+      "code_sha256": "e6898d4bf445573cbab2121700da785d77bc6b38b811a65aa61eb67bb3a29a22",
       "confidence_score": 95,
       "created_at": "2026-12-17T20:16:00.000000",
       "deprecated": false,
-      "description": "Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, and components counted by declared export status. Verified against a synthetic APK.",
+      "description": "Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, and every component the platform would expose, with the declared and the effective android:exported value side by side. A component with an intent filter and no attribute is resolved against the app's targetSdk instead of being dropped. Verified against a synthetic APK.",
       "file_path": "data/scripts/android_manifest_audit.py",
       "function_group": "build_audit",
       "id": "android_manifest_audit",
@@ -934,7 +934,7 @@
         "method": "scripts/verify_tools.py against a local target",
         "status": "works"
       },
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "author": "NSMSO",

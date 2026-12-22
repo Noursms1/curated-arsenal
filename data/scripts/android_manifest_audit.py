@@ -3,9 +3,17 @@
 
 Reads AndroidManifest.xml from a local APK (plain XML or compiled AXML) or a
 decoded manifest XML file, and reports the declared package, SDK levels, the
-debuggable / allowBackup / cleartext flags, and component counts grouped by
-declared export status and intent-filter presence. Give it the same build's
-network security XML with --network-config to summarise the cleartext policy.
+debuggable / allowBackup / cleartext flags, and every component the platform
+would expose, with the declared and the effective export value for each. Give it
+the same build's network security XML with --network-config to summarise the
+cleartext policy.
+
+android:exported is not the whole answer. A component that declares an intent
+filter and no android:exported is exported when the app targets API 30 or lower,
+and not exported when it targets API 31 or higher, where the platform also
+requires the attribute to be declared at all. A report that lists only the
+declared true values therefore under-states what another app can reach, and on a
+targetSdk 28 build it hides most of it.
 
 Nothing is extracted to disk, no code in the input is run, and no network,
 Android SDK or device is needed. null means not declared or not resolved.
@@ -233,14 +241,74 @@ def declared_flag(element, key, prefix=ANDROID_NS):
 
 EXPORTED_LIMIT = 200
 
+# The API level where the default changed. A component with an intent filter and
+# no android:exported is exported for an app targeting API 30 or lower; from API
+# 31 the default is not exported and the build requires the attribute to be
+# declared, so an app in that state does not install.
+EXPORT_DEFAULT_CHANGED_AT = 31
 
-def component_entry(kind, node):
-    """One exported component, named, with what decides whether it is reachable.
+EXPORT_RULE = (
+    'A component that declares an intent filter and no android:exported is '
+    'exported when the app targets API %d or lower, and not exported when it '
+    'targets API %d or higher, where the platform also requires the attribute '
+    'to be declared. A component with no intent filter and no attribute is not '
+    'exported.' % (EXPORT_DEFAULT_CHANGED_AT - 1, EXPORT_DEFAULT_CHANGED_AT)
+)
+
+
+def sdk_level(value):
+    """The API level a uses-sdk attribute names, or None when it is not a number.
+
+    A codename ("S", "Tiramisu") is a preview build with no level a manifest can
+    be judged against, so it reads as unresolved rather than as a guess.
+    """
+    if value is None:
+        return None
+    try:
+        return int(str(value).strip(), 10)
+    except (TypeError, ValueError):
+        return None
+
+
+def resolved_target_sdk(declared_target, declared_min):
+    """The targetSdk the platform will use, and where that number came from.
+
+    The platform falls back to minSdkVersion when targetSdkVersion is absent, and
+    to API 1 when neither is declared. Naming the source keeps a report from
+    presenting a fallback as a declaration.
+    """
+    target = sdk_level(declared_target)
+    if target is not None:
+        return target, 'declared_target_sdk'
+    minimum = sdk_level(declared_min)
+    if minimum is not None:
+        return minimum, 'target_sdk_absent_falls_back_to_min_sdk'
+    return 1, 'target_sdk_absent_and_min_sdk_unresolved'
+
+
+def effective_export(declared, filter_count, target):
+    """The export value the platform acts on, and the rule that produced it."""
+    if declared is not None:
+        return declared, 'declared'
+    if not filter_count:
+        return False, 'no_intent_filter'
+    if target < EXPORT_DEFAULT_CHANGED_AT:
+        return True, 'intent_filter_default_exported'
+    return False, 'intent_filter_default_not_exported'
+
+
+def component_entry(kind, node, declared, effective, basis):
+    """One component the platform would expose, with both export values.
 
     `permission` is the guard the manifest declares on the component itself; an
     empty value is the interesting one, because it means any app on the device
     can start it. `intent_filters` and `actions` say what it answers, and a
     provider's `authorities` is the name another app addresses it by.
+
+    `declared_exported` is the attribute as written - None when it is absent -
+    and `effective_exported` is what the platform does with it. The two are
+    reported side by side because the difference is the finding: a component
+    exported by default is one nobody decided to export.
     """
     filters = node.findall('intent-filter')
     actions = sorted({
@@ -255,6 +323,9 @@ def component_entry(kind, node):
         'permission': node.get(ANDROID_NS + 'permission'),
         'intent_filters': len(filters),
         'actions': actions,
+        'declared_exported': declared,
+        'effective_exported': effective,
+        'exported_basis': basis,
     }
     authorities = node.get(ANDROID_NS + 'authorities')
     if authorities:
@@ -290,28 +361,48 @@ def audit_manifest(path, network_config=None):
     if app is None:
         raise ValueError('manifest has no application element')
     sdk = root.find('uses-sdk')
+    min_declared = sdk.get(ANDROID_NS + 'minSdkVersion') if sdk is not None else None
+    target_declared = sdk.get(ANDROID_NS + 'targetSdkVersion') if sdk is not None else None
+    target, target_source = resolved_target_sdk(target_declared, min_declared)
     groups = {}
     for kind in ('activity', 'activity-alias', 'service', 'receiver', 'provider'):
         nodes = app.findall(kind)
         flags = [declared_flag(node, 'exported') for node in nodes]
+        resolved = [effective_export(flag, len(node.findall('intent-filter')), target)
+                    for node, flag in zip(nodes, flags)]
         groups[kind] = {
             'explicitly_exported': sum(x is True for x in flags),
             'explicitly_unexported': sum(x is False for x in flags),
             'unset_or_unresolved': sum(x is None for x in flags),
             'with_intent_filters': sum(node.find('intent-filter') is not None for node in nodes),
+            # The count that decides how much of the app another app can reach.
+            'effectively_exported': sum(flag for flag, _ in resolved),
+            'exported_by_default': sum(basis == 'intent_filter_default_exported'
+                                       for _, basis in resolved),
             # A count is not something a reader can chase: "7 activities exported"
             # names nothing, and the two that matter are the two that are guarded
-            # by no permission and answer any intent. Every exported component is
-            # named here with what decides whether it is reachable - the
-            # permission that guards it, the filters it answers, and its actions.
-            'exported': [component_entry(kind, node) for kind, node, flag
-                         in ((kind, node, flag) for node, flag in zip(nodes, flags))
-                         if flag is True][:EXPORTED_LIMIT],
+            # by no permission and answer any intent. Every component the platform
+            # would expose is named here with what decides whether it is reachable
+            # - the permission that guards it, the filters it answers, its actions,
+            # and whether the export was declared or is the platform default. A
+            # component is never dropped for lacking the attribute.
+            'exported': [component_entry(kind, node, flag, effective, basis)
+                         for node, flag, (effective, basis)
+                         in zip(nodes, flags, resolved)
+                         if effective][:EXPORTED_LIMIT],
         }
     return {
         'package': root.get('package'),
-        'min_sdk_declared': sdk.get(ANDROID_NS + 'minSdkVersion') if sdk is not None else None,
-        'target_sdk_declared': sdk.get(ANDROID_NS + 'targetSdkVersion') if sdk is not None else None,
+        'min_sdk_declared': min_declared,
+        'target_sdk_declared': target_declared,
+        # The rule the effective values rest on, in the report rather than only in
+        # this file, so a reader can see which targetSdk branch was applied.
+        'exported_resolution': {
+            'target_sdk': target,
+            'target_sdk_source': target_source,
+            'filter_without_attribute_is_exported': target < EXPORT_DEFAULT_CHANGED_AT,
+            'rule': EXPORT_RULE,
+        },
         'debuggable_declared': declared_flag(app, 'debuggable'),
         'allow_backup_declared': declared_flag(app, 'allowBackup'),
         'uses_cleartext_traffic_declared': declared_flag(app, 'usesCleartextTraffic'),
@@ -373,7 +464,7 @@ def as_findings(report, target):
     """
     out = []
 
-    def add(kind, title, detail, label, excerpt):
+    def add(kind, title, detail, label, excerpt, remediation='Turn it off for a release build.'):
         severity, why = SEVERITY[kind]
         out.append(_contract.finding(
             title=title,
@@ -383,7 +474,7 @@ def as_findings(report, target):
             checked='read the manifest of %s' % target,
             evidence_items=[_contract.evidence('manifest', label, excerpt)],
             why_it_matters=why,
-            remediation='Turn it off for a release build.',
+            remediation=remediation,
         ))
 
     if report.get('debuggable_declared') is True:
@@ -398,6 +489,8 @@ def as_findings(report, target):
             'usesCleartextTraffic', 'true')
 
     components = report.get('components') or {}
+    resolution = report.get('exported_resolution') or {}
+    target_sdk = resolution.get('target_sdk')
     for kind in sorted(components):
         data = components.get(kind)
         if not isinstance(data, dict):
@@ -408,7 +501,21 @@ def as_findings(report, target):
             guard = component.get('permission')
             filters = component.get('intent_filters') or 0
             actions = component.get('actions') or []
-            detail = '%s %s is declared exported' % (kind, component.get('name'))
+            declared = component.get('declared_exported')
+            if declared is True:
+                how = 'declares android:exported="true"'
+                fix = 'Turn it off for a release build.'
+            else:
+                # The export nobody decided on. Naming the targetSdk branch is the
+                # point: on API 30 and lower the platform exports it, and a reader
+                # who only looked for exported="true" would never see it.
+                how = ('declares an intent filter and no android:exported, and the app '
+                       'targets API %s, where the platform default is exported'
+                       % (target_sdk if target_sdk is not None else 'unknown'))
+                fix = ('Declare android:exported on every component that carries an intent '
+                       'filter, and set it to false unless another app must start it.')
+            detail = '%s %s is reachable by another app: it %s' % (
+                kind, component.get('name'), how)
             detail += ('; guarded by %s' % guard if guard
                        else '; no permission guards it, so any app on the device can start it')
             detail += ('; answers %d intent filter(s)%s' % (
@@ -417,7 +524,8 @@ def as_findings(report, target):
             if component.get('authorities'):
                 detail += '; serves authorities %s' % component['authorities']
             add('exported', 'Exported %s: %s' % (kind, component.get('name')),
-                detail, 'components', '%s %s' % (kind, component.get('name')))
+                detail, 'components', '%s %s' % (kind, component.get('name')),
+                remediation=fix)
 
     for permission in report.get('permissions') or []:
         why = SUSPICIOUS_PERMISSIONS.get(permission)
@@ -469,7 +577,7 @@ def main():
         findings=findings,
         results=report,
         diagnostics=[],
-        extra=dict(report, version='1.0.0'),
+        extra=dict(report, version='1.1.0'),
     )
     print(json.dumps(payload, ensure_ascii=True, indent=2, sort_keys=True))
     return 0
