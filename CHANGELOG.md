@@ -9,6 +9,47 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### An intent harness that surveys the exported surface offline, with a marker in every extra
+`bc88101` - `harness/intent/`, `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`, `scripts/build_intent_harness_apk.sh`, `scripts/grab_intent_survey.sh`, `scripts/termux_intent_survey.sh`, `.github/workflows/android-emulator.yml`, `docs/ANDROID-TOOLCHAIN.md`.
+
+Grab's Android policy puts the test in one sentence: crashes from malformed intents to
+exported Activity/Service/BroadcastReceiver are closed, and exploiting those for
+sensitive data leakage is in scope. The crash alone is therefore zero and the leak is
+what a proof has to show - so the first question is which exported components an
+unprivileged app can reach at all, and the second is whether a value it sends comes
+back out somewhere else.
+
+`harness/intent` is that unprivileged app: a separate APK built from source in the job,
+signed with a throwaway key, requesting no dangerous permission and no INTERNET
+permission at all (the builder refuses the build if one appears). It reads the target's
+components from the package manager and sends one ordinary intent to each - no loops,
+no mutated extras, no fuzzing - and records what came back.
+
+`engine/mobile_intent_survey.py` drives it: install, cut the network and prove the cut,
+list the components, send one intent per component in the order providers, services,
+activities, receivers, stop at the first crash, then rank what came back by whether it
+looks like data an unprivileged app should not have. Every record is stamped with the
+network mode it ran under and with `session: no_session`, because the app sits on its
+login wall and anything only reachable after sign-in is out of scope for this pass.
+
+Every intent carries one inert marker - `PCTMARK-<n>-<salt>`, per component per run - in
+its one extra and in the data URI where there is one, and the driver looks for it in the
+result, the full logcat, the system's dump of activities and services, and any file the
+target wrote under its external directories. A marker that reappears is a demonstrated
+flow with the line or path that carries it; a marker that does not is a clean negative
+and recorded as one. The blind spot is named: an intent the target starts with the
+marker only inside an extra is invisible to an unprivileged observer on API 30.
+
+`scripts/termux_intent_survey.sh` is the same test on a physical phone with no adb and
+no CI: the harness sends the intents itself and the script reads the result back through
+a read-only provider on the harness's own authority, because on Android 11+ another app
+cannot read the harness's files.
+
+The rule is tested without a device. `tests/test_mobile_intent_survey.py` drives the
+ranking, the marker plumbing and the stop-on-crash rule against canned responses, with
+the same fixture minus the crash as the control, so a survey that stopped early because
+the loop was wrong cannot pass as a survey that stopped for the crash.
+
 ### The route through the Android chain: every gate, and the first one that closes
 `4713678` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `docs/ANDROID-TOOLCHAIN.md`.
 
