@@ -368,6 +368,103 @@ def test_a_declaration_cannot_both_name_classes_and_emit_none(tmp_path):
     assert "both names output classes" in decision["reason"]
 
 
+# ------------------------------------------------------------ the card agrees with itself
+def _program_with_an_excluded_asset():
+    """A program whose record carries one in-scope asset and one Out Of Scope one."""
+    return {
+        "id": "p-visual", "handle": "acme", "name": "Acme Corporation",
+        "status": "Open", "type": "Bug bounty", "confidentiality": "Public",
+        "webLink": "https://app.intigriti.com/researcher/programs/acme/acme/detail",
+        "domains": {"id": "d-visual", "content": [
+            {"id": "1", "endpoint": "*.acme.example", "type": {"id": 7, "value": "Wildcard"},
+             "tier": {"id": 4, "value": "Tier 1"}, "description": "", "requiredSkills": []},
+            {"id": "2", "endpoint": "https://api.acme.example/v1", "type": {"id": 1, "value": "Url"},
+             "tier": {"id": 3, "value": "Tier 2"}, "description": "", "requiredSkills": []},
+            {"id": "3", "endpoint": "https://legacy.acme.example", "type": {"id": 1, "value": "Url"},
+             "tier": {"id": 5, "value": "Out Of Scope"}, "description": "", "requiredSkills": []},
+            {"id": "4", "endpoint": "com.acme.app", "type": {"id": 2, "value": "Android"},
+             "tier": {"id": 3, "value": "Tier 2"}, "description": "", "requiredSkills": []},
+        ]},
+        "rulesOfEngagement": {"id": "r-visual", "content": {
+            "description": "Only test accounts you own.",
+            "testingRequirements": {"automatedTooling": 2,
+                                    "requestHeader": "X-Intigriti-Username: {Username}",
+                                    "userAgent": "Mozilla/5.0 Intigriti-Researcher/<username>"},
+            "safeHarbour": True}},
+    }
+
+
+def test_the_counts_line_and_the_manifest_agree_on_the_same_payload(client, auth, monkeypatch):
+    """The two scope summaries on one card are one claim, so they are read together.
+
+    The card prints the counts line ("22 entries a host scan can match, 8 it
+    cannot, 2 excluded, 32 in all") and, under it, the manifest's asset table
+    ("32 asset(s): 30 in scope, 2 carrying the Out Of Scope tier"). They disagreed
+    in the same screen because each was built from a different split of the same
+    record, and the permissive one won: an asset the program excluded still passed
+    the scope check. This asserts the two lines against each other on one payload,
+    which is the invariant that would have caught it - not each line against its
+    own fixture, where both were internally consistent.
+    """
+    import app as app_module
+    from engine import intigriti_api
+
+    record = intigriti_api.parse_program(_program_with_an_excluded_asset(),
+                                         fetched_at="2026-12-22T09:00:00Z")
+    monkeypatch.setattr(intigriti_api, "fetch_program",
+                        lambda program_id, pat, timeout=15: record)
+
+    response = client.get("/api/intigriti/programs/acme", headers=dict(auth, **CREDENTIALS))
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+
+    counts = result["scope"]["counts"]
+    assets = result["manifest"]["assets"]
+    assert counts["total"] == assets["count"]
+    assert counts["excluded"] == assets["out_of_scope"]
+    assert counts["matchable"] + sum(counts["unmatchable"].values()) == assets["in_scope"]
+    assert counts["excluded"] == 1
+    assert "legacy.acme.example" not in result["scope"]["matchable"]
+
+
+def test_ten_refusals_are_ordered_hardest_first():
+    """A wall of red is a generic failure; the reader needs the one that stops them.
+
+    The order is the platform's own severity of consequence: the attestation
+    first, because nothing else can be judged until the run may exist; then an
+    asset it excludes, which it closes rather than argues; then the score; then
+    the evidence; warnings last.
+    """
+    from engine import intigriti_report
+
+    problems = [
+        {"field": "attachments", "blocking": True},
+        {"field": "impact", "blocking": False},
+        {"field": "details", "blocking": True},
+        {"field": "cvss", "blocking": True},
+        {"field": "asset", "blocking": True},
+        {"field": "ai_disclosure", "blocking": True},
+    ]
+    ordered = [item["field"] for item in intigriti_report.order_problems(problems)]
+    assert ordered == ["ai_disclosure", "asset", "cvss", "details", "attachments", "impact"]
+
+    # The same order comes out of a real compose, where several checks trip at once.
+    from engine import intigriti_api
+
+    record = intigriti_api.parse_program(_program_with_an_excluded_asset(),
+                                         fetched_at="2026-12-22T09:00:00Z")
+    payload = intigriti_report.compose(
+        {"title": "", "details": "", "impact": "", "asset": "https://legacy.acme.example",
+         "cvss_score": 9.8},
+        intigriti_report.manifest_from_record(record, username="nour"),
+        conduct={"status": "blocked", "message": "nothing was attested"},
+    )
+    fields = [item["field"] for item in payload["problems"]]
+    assert fields[0] == "ai_disclosure"
+    assert fields.index("asset") < len(fields) - 1
+    assert payload["state"] == "refused"
+
+
 # ------------------------------------------------------------------- route
 def test_an_intigriti_scan_without_the_answers_is_refused_before_recon_runs(
         client, auth, monkeypatch):

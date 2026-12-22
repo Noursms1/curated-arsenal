@@ -54,6 +54,18 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+# How long a timed-out read keeps trying to stop a container the client walked
+# away from. A container the daemon is still creating cannot be killed by name,
+# so one attempt is a race; this is long enough for creation to finish and short
+# enough that a refusal is not delayed by it.
+KILL_DEADLINE_SECONDS = 15.0
+
+# How long a kill waits for a container that has not appeared at all. The daemon
+# creates a container a moment after the client asks, and a client killed at its
+# wall clock can die before that moment, so "not there" has to be watched for a
+# little while before it means "nothing to stop".
+KILL_SETTLE_SECONDS = 3.0
+
 # The image is named by the deployment and defaults to the tag the build in
 # `docker/security-lab/` produces. The default is not a claim that an image
 # exists: `run_reader` refuses with `image_absent` when it does not.
@@ -290,20 +302,54 @@ def image_identity(image_name: Optional[str] = None) -> Optional[str]:
     return value or None
 
 
-def _kill(container: str) -> None:
+def _container_exists(container: str) -> bool:
+    """Whether the daemon still has a container by this name."""
+    try:
+        completed = subprocess.run(
+            [DOCKER, "container", "inspect", "--format", "{{.Id}}", container],
+            capture_output=True, text=True, timeout=30, env=_child_env(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return completed.returncode == 0
+
+
+def _kill(container: str, *, deadline_seconds: float = KILL_DEADLINE_SECONDS) -> None:
     """Stop a container the client walked away from.
 
     `docker run --rm` removes the container when the client is still there to
     see it exit. A client killed at its own wall clock leaves the container
-    running, so the timeout has to be finished by name: kill, then remove, and
-    ignore the failures because the container may already be gone.
+    running, so the timeout has to be finished by name: kill, then remove.
+
+    The client can be killed before the daemon has created the container - a cold
+    runner needs a moment to create and start one - and a single kill against a
+    name that does not exist yet reports "no such container" and returns, while
+    the container appears a moment later and outlives its wall clock. So the kill
+    is retried until the daemon no longer knows the name, and the failures in
+    between are expected rather than ignored: a container that is still being
+    created is not a container that has been stopped.
     """
-    for command in (["kill", container], ["rm", "-f", container]):
-        try:
-            subprocess.run([DOCKER] + command, capture_output=True, text=True,
-                           timeout=30, env=_child_env())
-        except (OSError, subprocess.SubprocessError):
-            continue
+    started = time.time()
+    seen = False
+    while True:
+        for command in (["kill", container], ["rm", "-f", container]):
+            try:
+                subprocess.run([DOCKER] + command, capture_output=True, text=True,
+                               timeout=30, env=_child_env())
+            except (OSError, subprocess.SubprocessError):
+                continue
+        if _container_exists(container):
+            seen = True
+        elif seen:
+            # It was there and it is gone: the container has been stopped.
+            return
+        # A name that has never existed is not proof of anything yet - the
+        # daemon may still be creating it - so a short settle window is spent
+        # watching for it before the name is given up on.
+        allowed = deadline_seconds if seen else KILL_SETTLE_SECONDS
+        if time.time() - started >= allowed:
+            return
+        time.sleep(0.2)
 
 
 def _cap(text: str) -> Tuple[str, bool]:

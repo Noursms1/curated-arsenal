@@ -132,6 +132,19 @@ with app.test_client() as client:
     assert refused.status_code == 200, refused.get_data(as_text=True)
     payloads["refused"] = refused.get_json()["result"]
 
+    # Ten things wrong at once, to see what the page does when a finding trips
+    # more checks than a reader will scroll: the server orders them, the page
+    # shows three and counts the rest.
+    many = dict(FINDING, title="", asset="https://legacy.acme.example",
+                endpoint="https://legacy.acme.example/admin", evidence=[],
+                details="", impact="", remediation="", cvss_score=9.8, severity="critical",
+                poc="https://pastebin.com/raw/abc123")
+    crowded = client.post("/api/intigriti/submission",
+                          json={"program_id": "acme", "finding": many, "ai_use": None},
+                          headers=dict(AUTH, **CREDENTIALS))
+    assert crowded.status_code == 200, crowded.get_data(as_text=True)
+    payloads["refused_many"] = crowded.get_json()["result"]
+
 programs = {"result": {"programs": [{"handle": "acme", "name": "Acme Corporation", "id": record.program_id}],
                        "count": 1, "source": "intigriti_researcher_api"}}
 payloads["programs"] = programs
@@ -143,4 +156,5 @@ with open(out, "w", encoding="utf-8") as handle:
     json.dump(payloads, handle, indent=1)
 print("wrote", out, "assets:", payloads["card"]["manifest"]["assets"]["count"],
       "gaps:", len(payloads["card"]["manifest"]["gaps"]),
-      "refused problems:", len(payloads["refused"]["problems"]))
+      "refused problems:", len(payloads["refused"]["problems"]),
+      "refused_many problems:", len(payloads["refused_many"]["problems"]))

@@ -537,6 +537,42 @@ def _evidence_problem(finding: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+# How hard a problem blocks a submission, when there is more than one. The
+# attestation comes first because nothing else can be judged until the run is
+# allowed to exist; an asset the program excludes next, because the platform
+# closes the report rather than arguing about it; then the score, then the
+# evidence, which a triager asks for instead of closing. Anything unlisted comes
+# after those, and a warning always comes after a refusal.
+_PROBLEM_ORDER = {
+    "ai_disclosure": 0,
+    "asset": 1,
+    "endpoint": 2,
+    "title": 2,
+    "cvss": 3,
+    "severity": 3,
+    "details": 4,
+    "impact": 5,
+    "attachments": 6,
+}
+
+
+def order_problems(problems: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The problems in the order a reader should meet them.
+
+    A refusal screen that shows ten problems in the order the checks happen to
+    run reads as a wall of red, which is the same as a generic failure. The
+    hardest-blocking comes first, warnings last, and the order the checks ran is
+    kept within a rank so two runs of the same finding read the same way.
+    """
+    indexed = list(enumerate(problems or []))
+    indexed.sort(key=lambda pair: (
+        bool(pair[1].get("blocking") is False),
+        _PROBLEM_ORDER.get(str(pair[1].get("field") or ""), len(_PROBLEM_ORDER)),
+        pair[0],
+    ))
+    return [item for _, item in indexed]
+
+
 def compose(finding: Optional[Dict[str, Any]], inventory: Optional[Dict[str, Any]], *,
             conduct: Optional[Dict[str, Any]] = None,
             config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -640,7 +676,7 @@ def compose(finding: Optional[Dict[str, Any]], inventory: Optional[Dict[str, Any
     }
     return {
         "state": REFUSED if any(item["blocking"] for item in problems) else READY,
-        "problems": problems,
+        "problems": order_problems(problems),
         "draft": draft if not any(item["blocking"] for item in problems) else None,
         "asset_match": match,
     }

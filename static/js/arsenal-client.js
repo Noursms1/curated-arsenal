@@ -2085,6 +2085,10 @@
                 });
                 return lines.join("\n\n");
             };
+            /* Four is what fits before the reader stops reading: the common
+             * refusal is one to four problems, and those are shown whole. Past
+             * that the rest are folded and counted. */
+            const PROBLEMS_SHOWN = 4;
             const renderDraft = function (payload) {
                 const out = document.getElementById("int-draft-out");
                 const state = document.getElementById("int-draft-state");
@@ -2097,7 +2101,7 @@
                 state.textContent = payload.state === "ready"
                     ? "ready: " + String((payload.draft && payload.draft.fields || []).length) + " field(s)"
                     : "not submittable: " + String(blocking.length) + " problem(s)";
-                problems.forEach(function (item) {
+                const renderProblem = function (item, host) {
                     const line = document.createElement("p");
                     line.className = "h1-hint";
                     const reason = String(item.reason || "");
@@ -2108,8 +2112,24 @@
                         // already carry it: a refusal that says the same sentence
                         // twice reads as a stutter, not as evidence.
                         (quote && reason.indexOf(quote) === -1 ? ' ("' + quote + '")' : "");
-                    out.appendChild(line);
+                    host.appendChild(line);
+                };
+                /* The server orders the problems hardest first. Three are shown,
+                 * because a wall of red is read as a generic failure; the rest
+                 * are one click away and counted, so nothing is hidden. */
+                problems.slice(0, PROBLEMS_SHOWN).forEach(function (item) {
+                    renderProblem(item, out);
                 });
+                const folded = problems.slice(PROBLEMS_SHOWN);
+                if (folded.length) {
+                    const box = document.createElement("details");
+                    box.className = "h1-more-problems";
+                    const summary = document.createElement("summary");
+                    summary.textContent = "and " + String(folded.length) + " more problem(s)";
+                    box.appendChild(summary);
+                    folded.forEach(function (item) { renderProblem(item, box); });
+                    out.appendChild(box);
+                }
                 if (payload.state !== "ready" || !payload.draft) {
                     return;
                 }

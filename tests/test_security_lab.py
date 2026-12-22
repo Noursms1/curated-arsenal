@@ -41,14 +41,28 @@ def sample(tmp_path):
 class FakeDocker:
     """A docker client that records what it was asked and answers what it is told."""
 
-    def __init__(self, run_result=None, image_id="sha256:" + "a" * 64, timeout=False):
+    def __init__(self, run_result=None, image_id="sha256:" + "a" * 64, timeout=False,
+                 container_exists=False):
         self.calls = []
         self.run_result = run_result
         self.image_id = image_id
         self.timeout = timeout
+        # Whether the daemon still has the named container. A list answers one
+        # question per call and then repeats its last answer, which is how a
+        # container that appears after the first kill is modelled.
+        self.container_exists = container_exists
+
+    def _exists(self):
+        if isinstance(self.container_exists, list):
+            if len(self.container_exists) > 1:
+                return self.container_exists.pop(0)
+            return self.container_exists[0] if self.container_exists else False
+        return bool(self.container_exists)
 
     def __call__(self, argv, **kwargs):
         self.calls.append(list(argv))
+        if argv[1:3] == ["container", "inspect"]:
+            return subprocess.CompletedProcess(argv, 0 if self._exists() else 1, "", "")
         if argv[1:3] == ["image", "inspect"]:
             if self.image_id is None:
                 return subprocess.CompletedProcess(argv, 1, "", "No such image")
@@ -264,6 +278,28 @@ def test_a_run_past_its_wall_clock_is_stopped_by_name(sample, monkeypatch):
     assert name.startswith("arsenal-lab-")
     assert ["docker", "kill", name] in docker.calls
     assert ["docker", "rm", "-f", name] in docker.calls
+
+
+def test_a_container_that_appears_after_the_first_kill_is_still_stopped(sample, monkeypatch):
+    """The client can be killed before the daemon has created the container.
+
+    The first kill then answers "no such container" and a single attempt returns,
+    while the container appears a moment later and outlives its wall clock. That
+    is the shape of the failure seen on a cold CI runner: the containment test
+    passed twice, then failed on a docs-only commit, and the leftover it checked
+    for is exactly what one attempt leaves behind. The kill is retried until the
+    daemon no longer knows the name, and this test is what holds it there.
+    """
+    monkeypatch.setattr(security_lab, "available", lambda: True)
+    docker = FakeDocker(timeout=True, container_exists=[False, True, False])
+    monkeypatch.setattr(security_lab.subprocess, "run", docker)
+    monkeypatch.setattr(security_lab.time, "sleep", lambda seconds: None)
+    document = security_lab.run_reader("disassemble", sample, timeout=3)
+    assert document["refusal"]["class"] == "timed_out"
+    name = docker.run_argv()[docker.run_argv().index("--name") + 1]
+    kills = [call for call in docker.calls if call[1] == "kill"]
+    assert len(kills) >= 2, "one kill against a name that does not exist yet stops nothing"
+    assert all(call[2] == name for call in kills)
 
 
 def test_output_is_capped_and_the_cut_is_stated(sample, monkeypatch):
