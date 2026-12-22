@@ -706,6 +706,17 @@ def stated_rate_per_second(profile: Optional[Dict[str, Any]]) -> Optional[int]:
 # placeholder.
 USERNAME_PLACEHOLDER_RE = re.compile(r"<\s*username\s*>", re.I)
 
+# A program may word the same requirement with braces: "X-Bug-Bounty: {username}".
+# The profile keeps whichever the page uses and the renderer fills both, because a
+# literal placeholder in a header identifies nobody.
+BRACE_USERNAME_PLACEHOLDER_RE = re.compile(r"\{\s*username\s*\}", re.I)
+
+# Anything still shaped like a placeholder once rendering is done is a problem: it
+# is either a name this renderer does not fill or one it filled and missed. Silence
+# here is what let three profiles ship a literal "{username}" to a gate that said
+# allowed.
+PLACEHOLDER_SHAPE_RE = re.compile(r"<\s*[A-Za-z_][\w.-]*\s*>|\{\s*[A-Za-z_][\w.-]*\s*\}")
+
 # A handle is user input and a header value is a place user input can inject, so
 # it is validated here rather than trusted because a caller validated it
 # somewhere else. Letters, digits and the separators a platform actually allows.
@@ -722,7 +733,14 @@ def render_required_value(value: Any, handle: Optional[str] = None,
     is worse than not sending it at all.
     """
     text = str(value if value is not None else "")
-    if not USERNAME_PLACEHOLDER_RE.search(text):
+    placeholders = (USERNAME_PLACEHOLDER_RE, BRACE_USERNAME_PLACEHOLDER_RE)
+    if not any(rx.search(text) for rx in placeholders):
+        leftover = PLACEHOLDER_SHAPE_RE.search(text)
+        if leftover:
+            return text, (
+                "the header %r carries the placeholder %r, which this run cannot fill: sending it "
+                "would identify nobody" % (name or text, leftover.group(0))
+            )
         return text, None
     wanted = str(handle or "").strip()
     if not wanted:
@@ -737,7 +755,16 @@ def render_required_value(value: Any, handle: Optional[str] = None,
             "the handle %r cannot go into the header %r: it carries a character a "
             "header value does not allow" % (wanted, name or text)
         )
-    return USERNAME_PLACEHOLDER_RE.sub(wanted, text), None
+    rendered = text
+    for rx in placeholders:
+        rendered = rx.sub(wanted, rendered)
+    leftover = PLACEHOLDER_SHAPE_RE.search(rendered)
+    if leftover:
+        return rendered, (
+            "the header %r still carries the placeholder %r after rendering: it would identify "
+            "nobody" % (name or rendered, leftover.group(0))
+        )
+    return rendered, None
 
 
 def required_headers(profile: Optional[Dict[str, Any]],

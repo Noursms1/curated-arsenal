@@ -682,3 +682,65 @@ def test_a_last_known_validation_requirement_needs_no_consent():
     assert decided["needs_validation"] is True
     assert decided["attestation_note"] is None
     assert decided["posture_current"] is False
+
+
+def test_every_profile_with_headers_renders_to_a_value_carrying_no_placeholder():
+    """The guard that would have caught three profiles writing "{username}".
+
+    The renderer substituted only "<username>", so a brace placeholder came back
+    unchanged and the gate said allowed. Rendering every real profile with a handle
+    and refusing a leftover placeholder is the check that makes that impossible to
+    ship again.
+    """
+    handle = "nsmso"
+    checked = 0
+    for name, profile in sorted(PROFILES["programs"].items()):
+        block = (profile or {}).get("required_headers")
+        if not isinstance(block, dict):
+            continue
+        for header, value in (block.get("headers") or {}).items():
+            rendered, problem = program_profiles.render_required_value(value, handle, header)
+            assert problem is None, "%s %s: %s" % (name, header, problem)
+            assert not program_profiles.PLACEHOLDER_SHAPE_RE.search(rendered), (
+                "%s %s still carries a placeholder after rendering: %r" % (name, header, rendered))
+            checked += 1
+    assert checked >= 4, "the check found fewer profiles than the registry holds: %d" % checked
+
+
+def test_the_three_profiles_that_wrote_a_brace_placeholder_now_render():
+    expected = {
+        ("grab", "X-Bug-Bounty"): "HackerOne-nsmso",
+        ("robinhood", "X-Bug-Bounty"): "nsmso",
+        ("twilio", "X-Bug-Bounty"): "nsmso-twilio",
+        ("wolt", "X-HackerOne-Research"): "nsmso",
+    }
+    for (name, header), want in expected.items():
+        value = PROFILES["programs"][name]["required_headers"]["headers"][header]
+        rendered, problem = program_profiles.render_required_value(value, "nsmso", header)
+        assert problem is None, problem
+        assert rendered == want, "%s %s rendered %r" % (name, header, rendered)
+
+
+def test_a_brace_placeholder_renders_like_the_angle_bracket_one():
+    for value in ("{username}", "<username>", "{ username }", "< USERNAME >"):
+        rendered, problem = program_profiles.render_required_value(value, "nsmso", "X-Bug-Bounty")
+        assert problem is None, (value, problem)
+        assert rendered == "nsmso", (value, rendered)
+
+
+def test_an_unrendered_placeholder_is_a_problem_rather_than_a_silent_pass():
+    """The silence itself: a placeholder this renderer cannot fill used to come back
+    unchanged with no problem, and a run carrying it identified nobody."""
+    rendered, problem = program_profiles.render_required_value("{apikey}", "nsmso", "X-Bug-Bounty")
+    assert rendered == "{apikey}"
+    assert problem, "a placeholder that cannot be filled came back with no problem"
+    assert "identify nobody" in problem
+
+    rendered, problem = program_profiles.render_required_value("<token>", "nsmso", "X-Bug-Bounty")
+    assert problem, "an angle-bracket placeholder that cannot be filled came back with no problem"
+
+
+def test_a_handle_is_still_required_for_either_placeholder_shape():
+    for value in ("{username}", "<username>"):
+        rendered, problem = program_profiles.render_required_value(value, None, "X-Bug-Bounty")
+        assert problem and "carries none" in problem, (value, problem)
