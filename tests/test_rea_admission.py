@@ -73,7 +73,10 @@ def test_the_wrapper_is_the_only_path_to_rea():
     for path in _tree():
         if path.name in WRAPPER_FILES:
             continue
-        if path.name in ("REA-ADMISSION.md", "REVERSE-ENGINEERING.md"):
+        # Prose that describes the gate is not a second gate: the admission
+        # document, the layer's index and the changelog entry that says what the
+        # wrapper does and does not prove all name the package in sentences.
+        if path.name in ("REA-ADMISSION.md", "REVERSE-ENGINEERING.md", "CHANGELOG.md"):
             continue
         if path.suffix == ".json" and path.name in ("tools.json", "tool_tests.json",
                                                     "tool_verification.json"):
