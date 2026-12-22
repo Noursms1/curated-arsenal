@@ -263,9 +263,13 @@ def _now_stamp(now: Optional[str]) -> str:
     return _stamp(now)
 
 
-def compare(plan: Dict[str, Any], actual: Dict[str, Any],
-            root: Optional[str] = None, now: Optional[str] = None) -> List[Dict[str, str]]:
-    """Every place the run departed from the plan, each with the action it forces."""
+def preflight(plan: Dict[str, Any], root: Optional[str] = None) -> List[Dict[str, str]]:
+    """The plan against the tree as it is now, before a single sample runs.
+
+    This is what a blocked run is blocked by. A fixture that is not there is not a
+    sample that came back empty: it is work that cannot start, and a run that measures
+    the other samples anyway has spent them on a table it cannot publish.
+    """
     base = os.path.abspath(root or run_plan.ROOT)
     deviations: List[Dict[str, str]] = []
 
@@ -292,6 +296,17 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
         deviate("code_commit_not_in_history", "stop",
                 "the plan's code commit %s is not an ancestor of HEAD, so this tree is not "
                 "that code plus commits on top of it" % str(plan.get("code_commit"))[:12])
+    return deviations
+
+
+def compare(plan: Dict[str, Any], actual: Dict[str, Any],
+            root: Optional[str] = None, now: Optional[str] = None) -> List[Dict[str, str]]:
+    """Every place the run departed from the plan, each with the action it forces."""
+    base = os.path.abspath(root or run_plan.ROOT)
+    deviations = preflight(plan, base)
+
+    def deviate(code: str, action: str, detail: str) -> None:
+        deviations.append({"code": code, "action": action, "detail": detail})
 
     counts = actual.get("counts") or {}
     denominators = plan.get("denominators") or {}
@@ -355,6 +370,51 @@ def state_for(deviations: Sequence[Dict[str, str]]) -> str:
     return COMPLETED
 
 
+def find_actual(plan_sha256: str, run_id: str,
+                directory: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """One execution record, by its run id. Records are written once and read by name."""
+    for record_ in actuals(plan_sha256, directory):
+        if record_.get("run_id") == run_id:
+            return record_
+    return None
+
+
+def resume(plan: Dict[str, Any], previous: Dict[str, Any], *, samples: Sequence[Dict[str, Any]],
+           requests: int, decision: Optional[str] = None, network_attempts: int = 0,
+           writes: Optional[Sequence[Dict[str, str]]] = None,
+           secrets_findings: Optional[Sequence[str]] = None, root: Optional[str] = None,
+           directory: Optional[str] = None, run_id: Optional[str] = None) -> Dict[str, Any]:
+    """Continue a paused run, as a new record, on the transition its state allows.
+
+    A resume never edits the run it continues: it writes another execution record that
+    names the one it came from. `failed_guard` is refused here, because the fix for a
+    guard that failed is a new run, not a continuation that makes the failure disappear.
+    A `blocked_missing_input` run resumes only when the input that was missing is now
+    there and unchanged; an input that arrived with a different hash is a new plan.
+    """
+    base = os.path.abspath(root or run_plan.ROOT)
+    if previous.get("plan_sha256") != plan.get("plan_sha256"):
+        raise EvidenceError("cannot_resume",
+                            "run %s belongs to plan %s, and this is plan %s"
+                            % (previous.get("run_id"), str(previous.get("plan_sha256"))[:12],
+                               str(plan.get("plan_sha256"))[:12]))
+    verdict = can_resume(previous, inputs_changed=bool(preflight(plan, base)))
+    if not verdict["allowed"]:
+        raise EvidenceError("cannot_resume", verdict["why"])
+    if previous.get("state") == PAUSED_NEEDS_DECISION and not str(decision or "").strip():
+        raise EvidenceError(
+            "decision_required",
+            "run %s is paused for a decision, and a resume records the decision that was "
+            "taken. The decision is recorded against this run; it is not an approval of a "
+            "different plan" % previous.get("run_id"))
+    approval = {"approval_sha256": previous.get("approval_sha256"),
+                "approved_by": previous.get("approved_by")}
+    return record(plan, approval, samples=samples, requests=requests,
+                  network_attempts=network_attempts, writes=writes,
+                  secrets_findings=secrets_findings, root=base, directory=directory,
+                  run_id=run_id, resumed_from=previous.get("run_id"), decision=decision)
+
+
 def can_resume(actual: Dict[str, Any], inputs_changed: bool = False) -> Dict[str, Any]:
     """Whether this run can carry on, and what a resume would need.
 
@@ -386,7 +446,8 @@ def record(plan: Dict[str, Any], approval: Dict[str, Any], *, samples: Sequence[
            secrets_findings: Optional[Sequence[str]] = None,
            started_at: Optional[str] = None, finished_at: Optional[str] = None,
            root: Optional[str] = None, directory: Optional[str] = None,
-           run_id: Optional[str] = None) -> Dict[str, Any]:
+           run_id: Optional[str] = None, resumed_from: Optional[str] = None,
+           decision: Optional[str] = None) -> Dict[str, Any]:
     """Write the execution record. Once, before anything is published."""
     base = os.path.abspath(root or run_plan.ROOT)
     counts = {
@@ -413,6 +474,8 @@ def record(plan: Dict[str, Any], approval: Dict[str, Any], *, samples: Sequence[
                     "attempts": network_attempts},
         "writes": list(writes or []),
         "secrets": {"clean": not secrets_findings, "findings": list(secrets_findings or [])},
+        "resumed_from": resumed_from,
+        "decision": decision,
     }
     deviations = compare(plan, actual, root=base)
     actual["deviations"] = deviations

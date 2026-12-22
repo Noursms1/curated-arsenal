@@ -87,7 +87,7 @@ state the run ends in:
 | --- | --- | --- |
 | a code path no longer hashes to what was approved | `code_changed` | stops the run |
 | a fixture no longer hashes to what was approved | `fixture_changed` | stops the run |
-| a fixture the plan names is not there | `input_missing` | blocks the run until the input arrives |
+| a fixture the plan names is not there | `input_missing` | blocks the run before the first sample, and records the block |
 | `code_commit` is not in this history | `code_commit_not_in_history` | stops the run |
 | the run attempted a connection in `disabled` mode | `network_attempted` | stops the run, and records the attempt |
 | something was written outside the permitted paths | `write_outside_permitted` | stops the run |
@@ -110,6 +110,31 @@ byte as it was.
 
 A run in `blocked_missing_input` or `paused_needs_decision` has not published anything
 either. The state says what to do next; it does not say the run was fine.
+
+## Resuming a paused run
+
+A run that ended `blocked_missing_input` or `paused_needs_decision` has published
+nothing. It is continued with `--resume`, and the continuation is a second execution
+record that names the one it came from, never an edit of it:
+
+```
+python3 scripts/benchmark.py --write --plan /tmp/plan.json --resume run-1a2b3c4d5e6f \
+    --decision "the extra requests were the fixture server's; count them once"
+```
+
+What each state allows:
+
+| the run ended | `--resume` does |
+| --- | --- |
+| `blocked_missing_input`, input now present and unchanged | continues, and the new record names the blocked one |
+| `blocked_missing_input`, input present with another hash | refuses: the approved plan no longer describes what would run, so this is a new plan and a new approval |
+| `paused_needs_decision` without `--decision` | refuses: a paused run resumes on a decision that was taken, and the decision is recorded against that run |
+| `paused_needs_decision` with `--decision` | continues, and the decision travels in the new record |
+| `failed_guard` | refuses: terminal for that run, and the fix is a new run |
+
+The approval is not consulted again on a resume, because it was spent by the run being
+continued. That is why the transitions are the guard: a resume is the only way past a
+spent approval, and it is only open to a state that says what a person has to do.
 
 ## What this is not
 

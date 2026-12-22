@@ -98,8 +98,24 @@ def plan_scope(plan):
     return [str(host) for host in network.get("scope") or []]
 
 
+def blocked_before_work(plan, deviations, path=REPORT, root=None, directory=None):
+    """Record a run that could not start, and publish nothing.
+
+    The record is written first, because a blocked run is a fact about the plan and the
+    tree rather than an absence: the next reader has to see which input was missing and
+    what would resume it, not an empty run directory.
+    """
+    from engine import run_evidence
+
+    base = os.path.abspath(root or ROOT)
+    recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
+    approval = run_evidence.load_approval(plan["plan_sha256"], directory) or {}
+    return run_evidence.record(plan, approval, samples=[], requests=0,
+                               writes=[{"path": recorded}], root=base, directory=directory)
+
+
 def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, root=None,
-                directory=None):
+                directory=None, resume_from=None, decision=None):
     """Publish a measured run, but only from a plan the run matched.
 
     The order is the point: the plan is loaded and the approval checked before the
@@ -114,7 +130,17 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     destination = destination or path
     recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
     plan = run_plan.load(plan_path, root=base)
-    approval = run_evidence.authorise(plan, directory=directory)
+    previous = None
+    if resume_from:
+        previous = run_evidence.find_actual(plan["plan_sha256"], resume_from, directory)
+        if previous is None:
+            raise run_evidence.EvidenceError(
+                "no_such_run", "there is no execution record %s for plan %s"
+                % (resume_from, plan["plan_sha256"][:12]))
+        approval = {"approval_sha256": previous.get("approval_sha256"),
+                    "approved_by": previous.get("approved_by")}
+    else:
+        approval = run_evidence.authorise(plan, directory=directory)
     samples = samples_from(results)
     run_id = run_evidence.new_run_id()
     staging = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
@@ -123,11 +149,14 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     write_report(results, path=staging, timeout=timeout, previous_from=path)
     with open(staging, encoding="utf-8") as handle:
         findings = run_evidence.scan_for_secrets(handle.read())
-    actual = run_evidence.record(
-        plan, approval, samples=samples, requests=len(samples),
-        network_attempts=run_evidence.network_attempts(samples),
-        writes=[{"path": recorded}],
-        secrets_findings=findings, root=base, directory=directory, run_id=run_id)
+    common = dict(samples=samples, requests=len(samples),
+                  network_attempts=run_evidence.network_attempts(samples),
+                  writes=[{"path": recorded}], secrets_findings=findings, root=base,
+                  directory=directory, run_id=run_id)
+    if previous is not None:
+        actual = run_evidence.resume(plan, previous, decision=decision, **common)
+    else:
+        actual = run_evidence.record(plan, approval, **common)
     written = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
                                   root=base, directory=directory)
     return {"plan": plan, "approval": approval, "actual": actual, "written": written}
@@ -480,6 +509,10 @@ def main(argv=None):
                                        "with --write")
     parser.add_argument("--plan-dir", help="where plans and their records live "
                                            "(default: $ARSENAL_RUN_PLANS or .arsenal/runs)")
+    parser.add_argument("--resume", metavar="RUN_ID",
+                        help="continue the paused run with this id, as a new record")
+    parser.add_argument("--decision", default="",
+                        help="the decision a paused run resumes on, in the words it was taken in")
     parser.add_argument("--timeout", type=int, default=45)
     args = parser.parse_args(argv)
 
@@ -497,10 +530,30 @@ def main(argv=None):
 
         plan = run_plan.load(args.plan)
         try:
-            # Before a single request: the plan is the approved one, and the approval holds.
-            run_evidence.authorise(plan, directory=args.plan_dir)
+            if args.resume:
+                previous = run_evidence.find_actual(plan["plan_sha256"], args.resume,
+                                                    args.plan_dir)
+                if previous is None:
+                    raise run_evidence.EvidenceError(
+                        "no_such_run", "there is no execution record %s for this plan"
+                        % args.resume)
+                verdict = run_evidence.can_resume(
+                    previous, inputs_changed=bool(run_evidence.preflight(plan)))
+                if not verdict["allowed"]:
+                    raise run_evidence.EvidenceError("cannot_resume", verdict["why"])
+            else:
+                # Before a single request: the plan is the approved one, and the approval holds.
+                run_evidence.authorise(plan, directory=args.plan_dir)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
+            return 1
+        # And before a single sample: an input the plan names has to be there.
+        blocked = run_evidence.preflight(plan)
+        if blocked and not args.resume:
+            actual = blocked_before_work(plan, blocked, directory=args.plan_dir)
+            print("refused: %s, so the run did not start. %s"
+                  % (actual["reason"]["code"], actual["resume"]), file=sys.stderr)
+            print("recorded as %s (%s)" % (actual["run_id"], actual["state"]), file=sys.stderr)
             return 1
         # The plan pins the timeout; a run at a different one is a different run.
         timeout = int((plan.get("steps") or [{}])[0].get("timeout_s") or args.timeout)
@@ -514,7 +567,8 @@ def main(argv=None):
 
         try:
             outcome = publish_run(results, args.plan, timeout=timeout,
-                                  directory=args.plan_dir)
+                                  directory=args.plan_dir, resume_from=args.resume,
+                                  decision=args.decision)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
