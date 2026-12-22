@@ -83,6 +83,13 @@ caps; `engine/mobile_proof.py` holds the mobile proof bounds a program's policy 
 The public way in is `/pilot`: a request that takes no file, with its reasons in
 `docs/PILOT.md`, and the receipt for the transfer that follows in `docs/RECEIPT.md`.
 
+`/sample` renders `cases/proof-pack-sample/out/proof-pack.md` on every request, and says which
+case it is showing and when that pack was produced. No rendered pack is committed as HTML: a
+snapshot keeps the old words after the pack changes, and the page would then be a claim about
+the pack that is not the pack. A pack file that is missing, unreadable, or that does not state
+its case and its production time renders a visible "the sample is unavailable" state with the
+reason, rather than an empty page or a 500.
+
 ## Deploy (Vercel)
 
 `vercel.json` builds `app.py` as one function. Set these in Project Settings -> Environment

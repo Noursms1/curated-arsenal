@@ -98,6 +98,7 @@
                 <label for="needed_by">When do you need the answer?</label>
                 <input type="date" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %} required value="{{ values.get('needed_by', '') }}">
                 {% if bad == 'needed_by' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">Written as YYYY-MM-DD. The field shows your browser's own date format.</p>
 
                 <label for="note">Anything else (optional)</label>
                 <textarea id="note" name="note" rows="4" maxlength="2000"

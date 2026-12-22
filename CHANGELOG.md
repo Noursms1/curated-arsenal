@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The sample page renders the pack it is showing, and the door's details are fixed
+`pending` - `engine/sample_pack.py`, `templates/sample.html`, `templates/index.html`, `templates/pilot.html`, `app.py`, `static/css/style.css`, `requirements.txt`, `scripts/audit_imports.py`, `docs/DEPENDENCIES.md`, `docs/INVENTORY.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_sample.py`.
+
+`/sample` was a committed HTML snapshot of the sample pack. That is the same class of defect as a tool that reports a clean target without checking: the page would keep the old words after the pack changed, and nothing would fail. The page now renders `cases/proof-pack-sample/out/proof-pack.md` on every request, with `markdown` as a declared dependency, and states which case it is showing and when that pack was produced so a reader can tell a stale file from a current one. The pack's verdict table is moved above its definitions, because a prospect wants the three answers first. A pack file that is missing, unreadable, or that does not state its case and its production time renders a visible "the sample is unavailable" state with the reason rather than an empty page or a 500, and `tests/test_sample.py` holds both refusals plus a test that a rewritten pack file appears on the next request.
+
+Three details on the door: the title now sits on the same left edge as the door block under it rather than centred over it; the evidence checkboxes carry the accent colour at a readable size; and the date field states the format it takes, since a browser shows its own locale and the price is in EUR.
+
 ### The door sells the proof pack, and the pilot takes a request rather than a file
 `15b9271` - `README.md`, `templates/index.html`, `templates/sample.html`, `templates/pilot.html`, `templates/pilot_received.html`, `templates/admin.html`, `static/js/admin.js`, `static/css/style.css`, `app.py`, `engine/pilot.py`, `engine/receipt.py`, `engine/security.py`, `scripts/pack_receipt.py`, `docs/INVENTORY.md`, `docs/PILOT.md`, `docs/RECEIPT.md`, `docs/API.md`, `tests/test_pilot.py`, `tests/test_receipt.py`.
 

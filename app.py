@@ -38,6 +38,7 @@ from flask import Flask, abort, current_app, render_template, request, send_file
 
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
+                    sample_pack as sample_module,
                     pipeline, program_profiles, program_rules, recon, refusals as refusals_module,
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model)
@@ -2022,13 +2023,14 @@ def refusals():
 
 @app.route("/sample")
 def sample_pack():
-    """The sample pack, rendered: one synthetic build, three claims, three answers.
+    """The sample pack, rendered from the pack file on this branch, on every request.
 
-    It is a snapshot of `cases/proof-pack-sample/out/proof-pack.md`, the pack the sample run
-    produces. It is a page rather than a link to a file because it is the one thing a
-    prospect reads before asking for a review.
+    Nothing is committed as HTML: a snapshot keeps the old words after the pack changes, and
+    the page would then be a claim about the pack that is not the pack. A pack that cannot be
+    read or does not name itself renders the "sample is unavailable" state, not an empty page.
     """
-    return render_template("sample.html")
+    page = sample_module.page(BASE_DIR)
+    return render_template("sample.html", pack=page), (200 if page["available"] else 503)
 
 
 @app.route("/tool/<tool_id>")

@@ -496,3 +496,7 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 /* A refusal points at the field it is about, not only at the top of the form. */
 .access-box .field-error { border-color: #ff7b72 !important; }
 .field-error-text { margin: 6px 0 0; font-size: 12.5px; color: #ff7b72; line-height: 1.45; }
+
+/* The title sits on the same left edge as the door block under it. */
+header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
+.access-box .pilot-check input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 16px; }
