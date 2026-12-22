@@ -111,7 +111,7 @@ what would have run.
 It is a record, not a monitor: nothing alerts, polls, or reads a caller's result
 on the owner's behalf. `GET /api/admin/usage` (admin secret) returns the entries,
 counts per label and per outcome, and what the record is using. The entries live
-in the same state store as the rest of the access layer, capped at 2000 entries
-and 2 MB, oldest dropped first and counted in `dropped`. A store that cannot be
+in the same state store as the rest of the access layer, under a fixed entry
+ceiling and byte budget, oldest dropped first and counted in `dropped`. A store that cannot be
 written never fails the caller's request: losing a line is worse than a wrong
 answer, but refusing work over it is worse still.
