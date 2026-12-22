@@ -691,7 +691,11 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     """
     path = harness_path(harness_package, result_file)
     device.shell("rm -f %s" % path)
-    command = "am start -W -n %s/.HarnessActivity" % harness_package
+    # No `-W`: it waits for the launch to be reported, and it sat for 60 seconds on
+    # an activity that had already written its answer and finished. The file is
+    # what says the work is done, and it is polled for below, so waiting on the
+    # launcher as well only adds a way to hang.
+    command = "am start -n %s/.HarnessActivity" % harness_package
     for key, value in extras.items():
         if value is None:
             continue

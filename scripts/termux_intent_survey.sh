@@ -122,7 +122,7 @@ case "$mode" in
   survey)
     say ""
     say "launching survey of $TARGET (limit $LIMIT components)..."
-    am start -W -n "$HARNESS_ACTIVITY" --es op survey --es target "$TARGET" --es limit "$LIMIT" >/tmp/harness-am.txt 2>&1
+    am start -n "$HARNESS_ACTIVITY" --es op survey --es target "$TARGET" --es limit "$LIMIT" >/tmp/harness-am.txt 2>&1
     result=survey.json
     wait_for=240
     ;;
@@ -134,7 +134,7 @@ case "$mode" in
     esac
     say ""
     say "launching one intent at $arg"
-    am start -W -n "$HARNESS_ACTIVITY" --es op send --es target "$TARGET" \
+    am start -n "$HARNESS_ACTIVITY" --es op send --es target "$TARGET" \
       --es kind activity --es component "$arg" \
       ${ACTION:+--es action "$ACTION"} ${DATA:+--es data "$DATA"} ${EXTRAS:+--es extras "$EXTRAS"} \
       >/tmp/harness-am.txt 2>&1
