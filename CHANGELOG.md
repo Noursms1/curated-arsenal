@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### CI builds the sample unsigned, and the signed build has to prove it is the same content
-`PENDING` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
+`e90080b` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
 
 The device run used to build the app and sign it in the same job, which meant the runner held the key. It no longer does, in either direction: CI cannot sign, so it cannot be talked into signing something else, and a signed file arriving from outside is not trusted until it proves what it is.
 
