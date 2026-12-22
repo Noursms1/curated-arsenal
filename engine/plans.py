@@ -12,6 +12,13 @@ ship today change nothing until a tier sets a ceiling of its own. A plan ceiling
 never relaxes a program's own limit: that comes from the engagement file or
 from HackerOne, and it is applied after this one.
 
+Each plan also says whether it is a subscription. That flag is what
+`engine.entitlement` reads to answer whether a capability in the paid layer is
+granted, and it is a fact about the plan rather than proof that anyone paid:
+this build has no payment processor, so a plan marked as a subscription is a
+tier the owner has decided to sell, not a caller who has been charged. It
+defaults to false, so a plan added without the flag is not silently sold.
+
 A broken or missing plans file does not lock anyone out. The catalogue falls
 back to a single free plan with no ceiling of its own, and admin changes that
 name a plan are refused, because the set of valid plans cannot be read.
@@ -28,7 +35,8 @@ PLANS_FILE = os.path.join("config", "plans.json")
 PLAN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 # What the app uses when the file cannot be read: one plan, no ceiling.
-FALLBACK_PLAN = {"id": "free", "label": "Free", "rate_limit_per_minute": None}
+FALLBACK_PLAN = {"id": "free", "label": "Free", "rate_limit_per_minute": None,
+                 "subscription": False}
 
 
 class PlanCatalogue:
@@ -90,11 +98,15 @@ class PlanCatalogue:
                     raise ValueError("plan %s has a non-numeric rate limit" % plan_id)
                 if ceiling < 1:
                     raise ValueError("plan %s has a rate limit below 1" % plan_id)
+            subscription = entry.get("subscription", False)
+            if not isinstance(subscription, bool):
+                raise ValueError("plan %s has a non-boolean subscription flag" % plan_id)
             plans.append(
                 {
                     "id": plan_id,
                     "label": str(entry.get("label") or plan_id.title()),
                     "rate_limit_per_minute": ceiling,
+                    "subscription": subscription,
                     "description": entry.get("description"),
                 }
             )
@@ -135,6 +147,24 @@ class PlanCatalogue:
         candidate = plan_id.strip().lower()
         return candidate if candidate in self.ids() else None
 
+    def record_for(self, plan_id: Any) -> Optional[Dict[str, Any]]:
+        """The whole plan record, or None when this build does not know the id.
+
+        The record rather than the id is what `engine.entitlement` reads: a plan
+        id on its own does not say whether the plan is a subscription, and the
+        money model refuses to guess.
+        """
+        normalised = self.normalise(plan_id)
+        for plan in self.plans:
+            if plan["id"] == normalised:
+                return dict(plan)
+        return None
+
+    def is_subscription(self, plan_id: Any) -> bool:
+        """Whether this plan is one the paid layer is sold on. Unknown is not one."""
+        record = self.record_for(plan_id)
+        return bool(record and record.get("subscription"))
+
     def limit_for(self, plan_id: Any) -> Optional[int]:
         """The per-caller ceiling this plan sets, or None to use the deployment's."""
         normalised = self.normalise(plan_id)
@@ -151,6 +181,7 @@ class PlanCatalogue:
                     "id": plan["id"],
                     "label": plan["label"],
                     "rate_limit_per_minute": plan["rate_limit_per_minute"],
+                    "subscription": plan["subscription"],
                 }
                 for plan in self.plans
             ],

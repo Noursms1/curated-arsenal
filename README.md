@@ -277,6 +277,8 @@ engine/sources/        the recon sources: ct, dns_intel, endpoints, fingerprint,
 engine/keys.py         per-caller key hashes (config/api_keys.json)
 engine/access.py       callers, plans, suspensions and access requests
 engine/plans.py        the plans a caller may be on (config/plans.json)
+engine/entitlement.py  what the subscription sells, and what stays free
+engine/settlement.py   what a confirmed finding settles for, and what refuses it
 data/scripts/          the tools (_contract.py is a shared module, not a tool)
 data/reviews/          their reviews
 data/engagements/      one committed scope file per program (empty by default)
