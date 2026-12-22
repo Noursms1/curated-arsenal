@@ -1,0 +1,25 @@
+{
+ "format": "local-run/1",
+ "case": "pp-northwind-tickets-4-2-1",
+ "produced_at": "2026-12-22T10:36:57Z",
+ "source": {
+  "workflow": ".github/workflows/proof-pack-sample.yml",
+  "script": "scripts/proof_pack_sample_run.sh",
+  "run": "https://github.com/Noursms1/curated-arsenal/actions/runs/51035426697",
+  "commit": "b25d78155e0c222bda649fc219f0e0563171d406"
+ },
+ "device": {
+  "serial": "EMULATOR37X3X10X0",
+  "api": "30",
+  "abi": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+  "fingerprint": "google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys"
+ },
+ "apk": {
+  "name": "northwind-tickets-4.2.1.apk",
+  "sha256": "81c8dbdac0b143491d01f8c2b9d9ba9d3ef04b70eb49d5600cb27ac5b9e52612",
+  "package": "com.northwind.tickets",
+  "bytes": 8591
+ },
+ "probe": {},
+ "exit_code": 2
+}
