@@ -482,6 +482,20 @@
   },
   {
    "argv": [
+    "--apk",
+    "{re_code_apk}"
+   ],
+   "duration_ms": 0,
+   "evidence": "ran against the constructed code-carrying APK in tests/re_fixtures.py - planted, clean, one unit shorter, an undefined opcode and an instruction too wide for its method - through tests/test_dex_code.py",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "dex_code"
+  },
+  {
+   "argv": [
     "127.0.0.1",
     "example.com"
    ],

@@ -251,6 +251,13 @@
    ],
    "stdin": ""
   },
+  "dex_code": {
+   "argv": [
+    "--apk",
+    "{re_code_apk}"
+   ],
+   "stdin": ""
+  },
   "dns_axfr_tester": {
    "argv": [
     "127.0.0.1",

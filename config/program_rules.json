@@ -66,6 +66,7 @@
       "security_lab",
       "scope_read",
       "apk_surface",
+      "dex_code",
       "android_manifest_audit",
       "apk_provenance",
       "apk_deeplink_map",
