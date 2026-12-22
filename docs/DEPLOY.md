@@ -6,6 +6,24 @@ route that does **not** depend on the GitHub app, for when it is not delivering.
 
 Nothing here has been run. The token it needs does not exist in the vault.
 
+## Before a deploy: the commit, not the badge
+
+A deploy whose commit is not green in the CI graph is a guess with a URL. The graph is
+`engine/ci_graph.py` and the check is one command, against the exact commit being
+deployed:
+
+```
+python3 scripts/ci_evidence.py gate --repo Noursms1/curated-arsenal --sha <sha>
+```
+
+`0` every required job concluded success on that commit; `1` one of them is not green and
+the reason names the job and the failing step; `2` the question could not be answered
+here, which is not a pass. A required job that is skipped or cancelled is not green, and a
+re-run on the same commit is another attempt in the record rather than a replacement for
+the failed one. `docs/CI-EVIDENCE.md` is the record and the states.
+
+The words "CI is green" in a message are not this check.
+
 ## How to tell whether a deploy happened
 
 Read the live site, not the dashboard:
