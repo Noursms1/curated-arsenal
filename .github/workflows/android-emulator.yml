@@ -24,10 +24,12 @@ on:
     paths:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
+      - "scripts/emulator_capability_check.sh"
   pull_request:
     paths:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
+      - "scripts/emulator_capability_check.sh"
 
 permissions:
   contents: read
@@ -64,7 +66,7 @@ jobs:
             echo '```'
             df -h /
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Free disk space
         # The free runner has ~14 GB. A system image, an AVD and the preinstalled
@@ -80,9 +82,18 @@ jobs:
             /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
           # Keep exactly one platform (the android.jar javac and aapt2 compile
           # against) and one build-tools version; drop the rest of the image's.
+          # Stable platforms only, matching the fixture builder's own choice: the
+          # image ships a beta platform and nothing here wants to compile against it.
           mapfile -t platforms < <(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V)
           if [ "${#platforms[@]}" -gt 0 ]; then
-            keep_platform="${platforms[-1]}"
+            keep_platform=""
+            for candidate in "${platforms[@]}"; do
+              case "$candidate" in
+                *beta*|*preview*|*canary*|-rc*) ;;
+                *) keep_platform="$candidate" ;;
+              esac
+            done
+            [ -n "$keep_platform" ] || keep_platform="${platforms[-1]}"
             for p in "${platforms[@]}"; do
               [ "$p" = "$keep_platform" ] || rm -rf "$p"
             done
@@ -102,7 +113,7 @@ jobs:
             echo '```'
             df -h /
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Enable KVM
         # GitHub's documented step for unprivileged KVM access on the runner. The
@@ -149,69 +160,9 @@ jobs:
           emulator-options: >-
             -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
             -gpu swiftshader_indirect -camera-back none -camera-front none
-          script: |
-            set -euo pipefail
-
-            # The action waits for boot before it runs this script; the assertion is
-            # repeated here so the job's own output carries the fact rather than
-            # only the action's exit code.
-            deadline=$(( $(date +%s) + 300 ))
-            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
-              if [ "$(date +%s)" -ge "$deadline" ]; then
-                echo "::error::sys.boot_completed never reached 1 within 300s"
-                exit 1
-              fi
-              sleep 2
-            done
-            boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')
-            echo "sys.boot_completed=$boot_completed"
-
-            # Seconds since the emulator's kernel started, read at the moment the
-            # assertion passes: the closest honest boot-time number a script can
-            # take, since the action's own wait has already returned by now.
-            device_uptime=$(adb shell cat /proc/uptime | awk '{print $1}')
-            step_elapsed=$(( $(date +%s) - EMULATOR_STEP_T0 ))
-
-            api_level=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
-            release=$(adb shell getprop ro.build.version.release | tr -d '\r')
-            abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
-            abilist=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
-            model=$(adb shell getprop ro.product.model | tr -d '\r')
-            qemu_flag=$(adb shell getprop ro.kernel.qemu | tr -d '\r')
-
-            # The pinned level is an assertion, not a hope: a runner image that
-            # quietly hands back another level should fail here, not pass silently.
-            [ "$api_level" = "$EMULATOR_API_LEVEL" ] \
-              || { echo "::error::expected API $EMULATOR_API_LEVEL, device reports $api_level"; exit 1; }
-
-            adb install -r "$FIXTURE_APK"
-            pm_listing=$(adb shell pm list packages "$FIXTURE_PACKAGE" | tr -d '\r')
-            echo "pm list packages $FIXTURE_PACKAGE -> '$pm_listing'"
-            echo "$pm_listing" | grep -qx "package:$FIXTURE_PACKAGE" \
-              || { echo "::error::$FIXTURE_PACKAGE is not listed by pm after install"; exit 1; }
-            apk_path=$(adb shell pm path "$FIXTURE_PACKAGE" | tr -d '\r')
-            version=$(adb shell dumpsys package "$FIXTURE_PACKAGE" \
-              | grep -m1 versionName | tr -d '\r' | awk -F= '{print $2}')
-
-            {
-              echo "### Emulator boot"
-              echo
-              echo "| fact | value |"
-              echo "| --- | --- |"
-              echo "| sys.boot_completed | $boot_completed |"
-              echo "| API level (ro.build.version.sdk) | $api_level |"
-              echo "| Android release | $release |"
-              echo "| ABI (ro.product.cpu.abi) | $abi |"
-              echo "| ABI list (ro.product.cpu.abilist) | $abilist |"
-              echo "| device model | $model |"
-              echo "| ro.kernel.qemu | $qemu_flag |"
-              echo "| device uptime at assert (s) | $device_uptime |"
-              echo "| emulator step wall time (s) | $step_elapsed |"
-              echo "| fixture package | $FIXTURE_PACKAGE $version at $apk_path |"
-              echo
-              echo "A stock emulator is not a physical device: see the comment at the"
-              echo "top of this workflow for what that rules out."
-            } >> "$GITHUB_STEP_SUMMARY"
+          # The action runs its script one line at a time with `sh -c`, so anything
+          # with a loop or a block has to live in a file. One call, one line.
+          script: bash scripts/emulator_capability_check.sh
 
       - name: Disk after
         if: always()
@@ -226,4 +177,4 @@ jobs:
             echo '```'
             echo
             echo "free space: ${DISK_FREE_START_KB} KB at start, ${free_now_kb} KB at end"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

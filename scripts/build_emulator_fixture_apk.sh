@@ -21,7 +21,12 @@ fi
 # Newest installed platform and build-tools. The runner image ships several of
 # each, and pinning a build-tools version here would rot the moment the image
 # moves; the workflow prunes the rest and prints what it kept.
-platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V | tail -1)
+# Stable platforms only: the runner image ships a beta (android-38.0-beta1 at the
+# time of writing), and compiling the fixture against a beta android.jar buys
+# nothing and can change under us.
+platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null \
+  | grep -Ev '(beta|preview|canary|-rc)' | sort -V | tail -1)
+[ -n "$platform_dir" ] || platform_dir=$(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V | tail -1)
 build_tools_dir=$(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1)
 if [ -z "$platform_dir" ] || [ -z "$build_tools_dir" ]; then
   echo "no platforms/android-* or build-tools/* installed under $sdk" >&2
