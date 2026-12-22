@@ -25,11 +25,13 @@ on:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
       - "scripts/emulator_capability_check.sh"
+      - "scripts/grab_launch_probe.sh"
   pull_request:
     paths:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
       - "scripts/emulator_capability_check.sh"
+      - "scripts/grab_launch_probe.sh"
 
 permissions:
   contents: read
@@ -177,4 +179,171 @@ jobs:
             echo '```'
             echo
             echo "free space: ${DISK_FREE_START_KB} KB at start, ${free_now_kb} KB at end"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The second job in this file answers a different question from the first: not
+  # "can this repository boot an emulator", which is settled, but "does a
+  # particular in-scope app run on one". It exists because a program whose policy
+  # permits a proof-of-concept needs the app to execute somewhere the operator
+  # controls, and a stock emulator is the only such place available here.
+  #
+  # It is deliberately not a hunt. One package, one launcher start, sixty seconds
+  # of observation, and a verdict. Nothing is sent beyond the launcher activity,
+  # nothing is instrumented, the APK is not patched, and if the app stops at a
+  # login screen that is reported as the answer rather than worked around.
+  #
+  # The package is fetched, never committed: it is pinned by sha256, and its
+  # signature is verified with the repository's own apk_provenance tool before it
+  # is installed, so a substituted or repacked file fails here instead of being
+  # measured as if it were the vendor's build.
+  grab-launch:
+    name: launch com.grabtaxi.passenger on a headless emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMULATOR_API_LEVEL: 30
+      EMULATOR_ABI: x86_64
+      GRAB_PACKAGE: com.grabtaxi.passenger
+      # Grab - Transport, Food Delivery, Payments 5.81.0 (versionCode 50810004),
+      # served by Aptoide's pool at the URL below. The bytes were proven before
+      # this job was written: v1 and v2 signatures both verify over the file, both
+      # signers are the same certificate, CN=MyTeksi Sdn Bhd, sha256
+      # 1f:4d:d5:4c:31:c5:6e:32:be:03:4b:f1:21:1f:aa:51:c4:9f:70:61:a8:ea:ce:04:42:99:75:bf:c0:a5:37:8b,
+      # the source's published md5 matches, and every one of the 12,588 entries is
+      # covered by the signed manifest. The hash below is what makes this job test
+      # the same build every time.
+      GRAB_APK_URL: https://pool.apk.aptoide.com/appupdater/com-grabtaxi-passenger-50810004-76230203-a21dcdc7e66db7dd986706201499e7e8.apk
+      GRAB_APK_SHA256: 84cabefb96671f2a87a9c5bde06f86957f6b9ac113d27663789790f21df630dc
+      GRAB_LAUNCH_OUT: ${{ runner.temp }}/grab-launch
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disk baseline
+        run: |
+          set -euo pipefail
+          {
+            echo "### Disk before (grab-launch)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space
+        # Same pruning as the capability job, for the same reason: a system image,
+        # an AVD and a 119 MB package do not fit in the runner's ~14 GB otherwise,
+        # and ENOSPC surfaces later as a boot timeout, which is the wrong diagnosis.
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
+          mapfile -t platforms < <(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V)
+          if [ "${#platforms[@]}" -gt 0 ]; then
+            keep_platform=""
+            for candidate in "${platforms[@]}"; do
+              case "$candidate" in
+                *beta*|*preview*|*canary*|-rc*) ;;
+                *) keep_platform="$candidate" ;;
+              esac
+            done
+            [ -n "$keep_platform" ] || keep_platform="${platforms[-1]}"
+            for p in "${platforms[@]}"; do
+              [ "$p" = "$keep_platform" ] || rm -rf "$p"
+            done
+            echo "kept platform: $keep_platform"
+          fi
+          mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
+          if [ "${#build_tools[@]}" -gt 0 ]; then
+            keep_bt="${build_tools[-1]}"
+            for b in "${build_tools[@]}"; do
+              [ "$b" = "$keep_bt" ] || rm -rf "$b"
+            done
+            echo "kept build-tools: $keep_bt"
+          fi
+          {
+            echo
+            echo "### Disk after freeing (grab-launch)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Fetch the package and prove it is Grab's build
+        # Fetched into the runner's temp directory and never committed. Two gates
+        # before it is installed: the pinned sha256, and the repository's own
+        # apk_provenance tool, which verifies the v1 and v2 signatures over these
+        # exact bytes. A file that fails either gate stops the job rather than
+        # being measured as if it were the vendor's app.
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/grab.apk"
+          curl -fsSL --retry 3 --max-time 900 -A 'curated-arsenal-ci' -o "$apk" "$GRAB_APK_URL"
+          ls -l "$apk"
+          echo "$GRAB_APK_SHA256  $apk" | sha256sum -c -
+          echo "GRAB_APK=$apk" >> "$GITHUB_ENV"
+          python3 data/scripts/apk_provenance.py --apk "$apk" \
+            --program grab --stage analyse --package "$GRAB_PACKAGE" \
+            --expected-sha256 "$GRAB_APK_SHA256" \
+            --expected-cn "MyTeksi Sdn Bhd" \
+            --expected-signer-sha256 1f:4d:d5:4c:31:c5:6e:32:be:03:4b:f1:21:1f:aa:51:c4:9f:70:61:a8:ea:ce:04:42:99:75:bf:c0:a5:37:8b \
+            --source-url "$GRAB_APK_URL" --json > "$RUNNER_TEMP/grab-provenance.json"
+          python3 - "$RUNNER_TEMP/grab-provenance.json" <<'PYEOF'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          p = d["results"]["provenance"]
+          print("verdict:", p["verdict"], "signer:", p["signers"][0]["subject"]["CN"],
+                p["signers"][0]["sha256"], "schemes:", p["signers"][0]["schemes"])
+          if p["verdict"] != "proven":
+              raise SystemExit("package did not prove: " + json.dumps(p["checks"]))
+          PYEOF
+
+      - name: Mark emulator step start
+        run: echo "EMULATOR_STEP_T0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Boot headless emulator, install and launch the package
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: google_apis
+          arch: ${{ env.EMULATOR_ABI }}
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: bash scripts/grab_launch_probe.sh
+
+      - name: Upload the probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grab-launch-evidence
+          path: ${{ env.GRAB_LAUNCH_OUT }}
+          if-no-files-found: warn
+
+      - name: Disk after
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo
+            echo "### Disk after (grab-launch)"
+            echo '```'
+            df -h /
+            echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
