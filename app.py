@@ -870,6 +870,19 @@ def _intigriti_conduct_or_deny(body: Dict[str, Any],
     return intigriti_conduct.record_for_run(result)
 
 
+def _bugcrowd_priority(value: Optional[str]) -> Optional[int]:
+    """The priority number inside a platform severity value (`p3_moderate` -> 3)."""
+    from engine import bugcrowd_vrt
+
+    text = str(value or "").strip().lower()
+    for number, level in bugcrowd_vrt.PRIORITIES.items():
+        if text in (level["id"], level["api_value"]):
+            return number
+    if text == "p2_severe":
+        return 2
+    return None
+
+
 def _bugcrowd_credentials():
     """The token and hacking platform this request carries, or None.
 
@@ -3790,17 +3803,30 @@ def api_bugcrowd_submissions():
     severity = (request.args.get("severity") or "").strip() or None
     engagement_id = (request.args.get("engagement_id") or "").strip() or None
     try:
+        limit = int(request.args.get("limit") or 20)
+        offset = int(request.args.get("offset") or 0)
+    except ValueError:
+        raise ApiDenied("invalid_request", "limit and offset must be integers.", 400,
+                        {"reason": "invalid_limit"})
+    try:
         result = bugcrowd_api.fetch_submissions(
             token, platform=platform, state=state, severity=severity,
-            engagement_id=engagement_id,
-            limit=int(request.args.get("limit") or 20),
-            offset=int(request.args.get("offset") or 0),
+            engagement_id=engagement_id, limit=limit, offset=offset,
         )
-    except ValueError:
-        raise ApiDenied("invalid_request", "limit and offset must be integers.", 400)
     except bugcrowd_api.BugcrowdError as exc:
         raise _bugcrowd_failure(exc)
-    return call.respond(result=result)
+    # The platform's severity is a VRT priority (`p3_moderate`), not this app's
+    # vocabulary, and the response layer rewrites any field called `severity` into
+    # critical/high/medium/low/info - which would turn every Bugcrowd severity into
+    # "unknown". So the platform's own value travels under a name that says whose
+    # it is, and the priority number is read out of it beside it.
+    rows = []
+    for row in result.get("submissions") or []:
+        item = {key: value for key, value in row.items() if key != "severity"}
+        item["platform_severity"] = row.get("severity")
+        item["priority"] = _bugcrowd_priority(row.get("severity"))
+        rows.append(item)
+    return call.respond(result=dict(result, submissions=rows))
 
 
 @app.route("/api/bugcrowd/submissions/<submission_id>", methods=["GET"])
@@ -3815,6 +3841,13 @@ def api_bugcrowd_submission(submission_id: str):
         result = bugcrowd_api.fetch_submission(submission_id, token, platform=platform)
     except bugcrowd_api.BugcrowdError as exc:
         raise _bugcrowd_failure(exc)
+    # Same reason as the list: `severity` is the app's word, and this platform's
+    # value is a VRT priority. It is carried under its own name, with the number
+    # read out of it, so a panel shows what Bugcrowd actually holds.
+    platform_severity = result.get("severity")
+    result = {key: value for key, value in result.items() if key != "severity"}
+    result["platform_severity"] = platform_severity
+    result["priority"] = _bugcrowd_priority(platform_severity)
     return call.respond(result=result)
 
 
