@@ -371,7 +371,8 @@ def test_a_failed_announcement_leaves_the_request_stored_and_marked(tmp_path):
     def broken(payload):
         raise RuntimeError("smtp down")
 
-    record = pilot.submit(payload(), book, notifier=broken)
+    record = pilot.submit(payload(), book, notifier=broken,
+                          env={"ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin"})
     assert record["case_id"]
     stored = pilot.list_requests(book)
     assert len(stored) == 1
@@ -592,6 +593,7 @@ def test_a_403_from_telegram_says_what_to_do_about_it(tmp_path):
         record = pilot.submit(payload(), book, env={
             "TELEGRAM_BOT_TOKEN": "123:stub-token",
             "TELEGRAM_CHAT_ID": "-1001234567890",
+            "ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin",
             "TELEGRAM_API_BASE": "http://127.0.0.1:%d" % server.server_address[1]})
     finally:
         server.shutdown()
@@ -602,3 +604,14 @@ def test_a_403_from_telegram_says_what_to_do_about_it(tmp_path):
     assert notice["state"] == pilot.NOTIFY_FAILED
     assert "send it one message" in notice["last_error"]
     assert notice["last_error"].strip() != "403"
+
+
+def test_without_the_admin_link_the_announcement_fails_rather_than_sending_a_bare_id(tmp_path):
+    book = pilot.FileBook(str(tmp_path / "pilot-book"))
+    sent = []
+    record = pilot.submit(payload(), book, notifier=sent.append, env={
+        "TELEGRAM_BOT_TOKEN": "123:stub", "TELEGRAM_CHAT_ID": "-100123"})
+    assert record["case_id"], "the request is stored"
+    assert sent == [], "nothing goes out without the link"
+    assert book.list()[0]["notification"]["state"] == pilot.NOTIFY_FAILED
+    assert "ARSENAL_PILOT_ADMIN_URL" in book.list()[0]["notification"]["last_error"]

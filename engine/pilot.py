@@ -635,6 +635,17 @@ def notify(book, record: Dict[str, Any], notifier=None,
     state = dict(record.get("notification") or {})
     state.setdefault("attempts", 0)
     state["destination"] = notification_destination(env)
+    if send is not None and not admin_url(env):
+        # A message with a relative or empty link is a message a human has to decode. Without
+        # the link configured, the announcement is a failure that says which key is missing.
+        state.update({"state": NOTIFY_FAILED,
+                      "last_error": "the /admin link is not configured: set " + ADMIN_URL_ENV})
+        record["notification"] = state
+        try:
+            book.update(record)
+        except Exception:
+            pass
+        return record
     if send is None:
         # Nothing is configured to receive it. That is a failed announcement, not a pending one:
         # nobody will be told, and /admin says so until somebody retries it.
