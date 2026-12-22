@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### A probe that asks whether a composed link reaches the token login
+`f9bb3b0` - `scripts/capital_ott_probe.sh`, `.github/workflows/capital-ott-probe.yml`.
+
+The one-time-token page ends with a question it could not answer from the code: whether a
+device's dynamic-link handling returns a composed URL's `link` value as the deep link the
+router matches on. This is the run that asks it. One link, sent once, from the
+zero-permission harness to `MainActivity`, with the network cut and the cut proved before
+the intent goes out; the token in it is synthetic, so the stage can show the routing and
+cannot show a login.
+
+The answer is read from the app's own log lines rather than from a summary: the dynamic
+link being handed to the router, the startup dispatch, and the command that carries the
+token. A run that cannot see those lines reports `cannot_determine` with the reason and the
+markers it looked for, which is a different thing from a run that saw the link and nothing
+happened.
+
+It is its own workflow file. `android-emulator.yml` starts the Grab jobs on any push that
+touches it, and there is a standing instruction that nothing goes to a Grab host, so a
+probe that needs its own run cannot share that file.
+
 ### A link whose path is /ott logs the app in with the token it carries
 `da76360` - `cases/capital-com-one-time-token.md`.
 
