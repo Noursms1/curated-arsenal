@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### A package's provenance is proved rather than assumed, and the program's policy decides which stage may run
-`106aa6b` - `data/scripts/apk_provenance.py`, `tests/apk_signing_fixtures.py`,
+`19141ee` - `data/scripts/apk_provenance.py`, `tests/apk_signing_fixtures.py`,
 `tests/test_apk_provenance.py`, `data/reviews/apk_provenance.md`,
 `config/mobile_stages.json`, `config/program_rules.json`, `data/tools.json`,
 `data/tool_tests.json`, `data/tool_verification.json`, `docs/ANDROID-TOOLCHAIN.md`,
