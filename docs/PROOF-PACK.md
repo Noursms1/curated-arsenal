@@ -154,20 +154,43 @@ excluding the clock and the measured timings.
 
 ## The build and its key
 
-The sample's build is signed with one fixed test key, the same key every run.
-`cases/proof-pack-sample/signer.json` records its fingerprint and nothing else
-about it, and the build script refuses a keystore whose fingerprint is not that
-pin, so a rebuild with a different key fails loudly instead of producing a
-different build under the same name. The keystore and its passwords live in the
-repository's secrets (`PROOF_PACK_SAMPLE_KEYSTORE_B64`, `PROOF_PACK_SAMPLE_KEYSTORE_PASS`,
-`PROOF_PACK_SAMPLE_KEY_PASS`, `PROOF_PACK_SAMPLE_KEY_ALIAS`); the build refuses to
-start when they are absent, and no key material is in the tree.
+The sample's build is signed with one fixed test key, the same key every time, and
+the key is not in the repository and not on a runner. `cases/proof-pack-sample/signer.json`
+records its fingerprint and nothing else about it.
+
+The shape is three steps, and each one exists because the previous one can be
+wrong:
+
+1. CI builds the app unsigned from the commit under test, and writes
+   `unsigned.json`: the source commit, the file's hash, the digest of every entry
+   outside `META-INF/`, and the pinned build-tools version.
+2. The signing happens off the runner, with the fixed key, and leaves
+   `signed.json`: the same source commit, the unsigned hash it was made from, the
+   signed file's hash, and the certificate fingerprint. The keystore is encrypted
+   at rest in two places, neither of them the repository and neither of them a
+   runner, and the passphrase is held by the vault. Losing the key means a new
+   signer and a new sample version; it never means a claim of continuity.
+3. CI checks the signed file before a device sees it, and refuses on any of:
+   the file or its manifest is missing; the manifest names another commit; the
+   certificate is not the pin; the manifest's hash is not the file's hash; or the
+   content of any entry differs from the build CI just made.
+
+The last one is why the comparison is per entry. A signature changes the bytes on
+purpose, and the zip writer stamps a time into each entry, so two builds of one
+source have different whole-file hashes. What is stable is the content of every
+entry outside `META-INF/`, so that is what is compared, and the signature scheme
+can change without the check breaking.
+
+Missing and stale are separate refusals. Missing means nobody has signed this
+source yet. Stale means the source moved and the signed build did not, and that is
+the one worth being loud about: a sample that keeps passing while its source
+changes is a pack about a build that no longer exists.
 
 One key rather than one per run, for two reasons a reader of the pack depends on.
-A per-run key changes the signer and the hash every time, so the next build
-cannot be installed over the previous one and the pack cannot say it is about
-the build a reader has. And a fingerprint a reader can compare is a fact about
-the build; a fresh one each time is a fact about the job.
+A per-run key changes the signer and the hash every time, so the next build cannot
+be installed over the previous one and the pack cannot say it is about the build a
+reader has. And a fingerprint a reader can compare is a fact about the build; a
+fresh one each time is a fact about the job.
 
 The customer's build is a different matter. The signature on it is part of the
 evidence: it says who built it, and re-signing it would destroy exactly the fact

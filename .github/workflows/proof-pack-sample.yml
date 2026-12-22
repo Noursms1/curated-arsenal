@@ -8,10 +8,17 @@ name: Proof pack sample
 # that touches the sample itself, the harness, the survey or this file.
 #
 # What it does, in order: build the zero-permission harness from harness/intent,
-# build the synthetic app from cases/proof-pack-sample/app, boot a headless
-# emulator, send one ordinary SEND intent from the harness to the exported
-# activity, and write down what came back with the hash of the build it came back
-# from. Then it builds the pack from that record. The observation is evidence, and
+# build the synthetic app from cases/proof-pack-sample/app unsigned, check the
+# committed signed build against that one, boot a headless emulator, send one
+# ordinary SEND intent from the harness to the exported activity, and write down
+# what came back with the hash of the build it came back from. Then it builds the
+# pack from that record.
+#
+# CI does not hold the signing key. The build is signed off the runner and arrives
+# as a file with a manifest, and the check before the emulator decides whether that
+# file is this source's build under the pinned test key. A signed build that is
+# missing or stale stops the job there: an old sample that keeps working while the
+# source moves is the quiet kind of wrong this product is against. The observation is evidence, and
 # evidence that only exists in a job's temp directory is not evidence a reader can
 # check, so the build, the record and the pack are uploaded as the run artefact
 # proof-pack-sample-run, and a last step says whether the committed copies are
@@ -56,6 +63,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      # Pinned, and recorded in unsigned.json. Left to float, a runner image update
+      # changes aapt2 and d8 under a commit that did not change, the entry digests
+      # move, and the signed build reads as stale when nothing about the source did.
+      ANDROID_BUILD_TOOLS_VERSION: "34.0.0"
       EMULATOR_API_LEVEL: 30
       EMULATOR_ABI: x86_64
       SAMPLE_PACKAGE: com.northwind.tickets
@@ -78,7 +89,8 @@ jobs:
             /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
           mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
           if [ "${#build_tools[@]}" -gt 0 ]; then
-            keep_bt="${build_tools[-1]}"
+            keep_bt="$sdk/build-tools/${ANDROID_BUILD_TOOLS_VERSION}"
+            [ -d "$keep_bt" ] || keep_bt="${build_tools[-1]}"
             for b in "${build_tools[@]}"; do
               [ "$b" = "$keep_bt" ] || rm -rf "$b"
             done
@@ -99,23 +111,44 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Build the harness APK and the sample APK
-        env:
-          # One fixed test key for the synthetic build, from the repository's
-          # secrets. The build refuses without it rather than generating a key per
-          # run: a per-run key changes the signer and the hash every time, which
-          # prevents installing over the previous build and breaks the comparison
-          # the pack is built on. See cases/proof-pack-sample/signer.json.
-          SAMPLE_KEYSTORE_B64: ${{ secrets.PROOF_PACK_SAMPLE_KEYSTORE_B64 }}
-          SAMPLE_KEYSTORE_PASS: ${{ secrets.PROOF_PACK_SAMPLE_KEYSTORE_PASS }}
-          SAMPLE_KEY_PASS: ${{ secrets.PROOF_PACK_SAMPLE_KEY_PASS }}
-          SAMPLE_KEY_ALIAS: ${{ secrets.PROOF_PACK_SAMPLE_KEY_ALIAS }}
+      - name: Build the harness APK
         run: |
           set -euo pipefail
           bash scripts/build_intent_harness_apk.sh "$RUNNER_TEMP/intent-harness.apk"
-          bash scripts/build_proof_pack_sample_apk.sh "$RUNNER_TEMP/northwind-tickets-4.2.1.apk"
           echo "HARNESS_APK=$RUNNER_TEMP/intent-harness.apk" >> "$GITHUB_ENV"
-          echo "SAMPLE_APK=$RUNNER_TEMP/northwind-tickets-4.2.1.apk" >> "$GITHUB_ENV"
+
+      - name: Build the sample unsigned, and record what this source produces
+        # No key here, and no secret: CI cannot sign, so it cannot be talked into
+        # signing something else. What it does is build the app from the commit
+        # under test and write down the hash of the file and the digest of every
+        # entry outside the signature, which is what the signed APK is checked
+        # against in the next step.
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/unsigned"
+          bash scripts/build_proof_pack_sample_apk.sh --unsigned \
+            "$RUNNER_TEMP/unsigned/northwind-tickets-4.2.1.apk" \
+            "$RUNNER_TEMP/unsigned/unsigned.json"
+          echo "UNSIGNED_APK=$RUNNER_TEMP/unsigned/northwind-tickets-4.2.1.apk" >> "$GITHUB_ENV"
+          echo "UNSIGNED_RECORD=$RUNNER_TEMP/unsigned/unsigned.json" >> "$GITHUB_ENV"
+
+      - name: Refuse a signed build that is not this source's
+        # The signing happened off the runner, so nothing about the file is
+        # trusted until it passes this: the pinned key, a manifest that matches the
+        # file, the same source commit, and content equal to the build above once
+        # the signature's own files are excluded. Missing and stale are different
+        # refusals on purpose: missing means nobody has signed this source yet,
+        # stale means the source moved and the signed build did not.
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_signed_sample.py check \
+            --signed cases/proof-pack-sample/sample.apk \
+            --manifest cases/proof-pack-sample/signed.json \
+            --unsigned "$UNSIGNED_APK" \
+            --source-commit "$GITHUB_SHA" \
+            --signer cases/proof-pack-sample/signer.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "SAMPLE_APK=$GITHUB_WORKSPACE/cases/proof-pack-sample/sample.apk" >> "$GITHUB_ENV"
 
       - name: Boot headless emulator and run the probe
         uses: reactivecircus/android-emulator-runner@v2
@@ -144,9 +177,6 @@ jobs:
             cp "$RUNNER_TEMP/proof-pack-sample-run/observation.json" \
                cases/proof-pack-sample/local-run/observation.json
           fi
-          if [ -f "${SAMPLE_APK:-}" ]; then
-            cp "$SAMPLE_APK" cases/proof-pack-sample/sample.apk
-          fi
 
       - name: Build the pack from the record the run wrote
         # The pack is built here rather than on a desk because the observation it
@@ -168,6 +198,7 @@ jobs:
           name: proof-pack-sample-run
           path: |
             ${{ runner.temp }}/proof-pack-sample-run
+            ${{ runner.temp }}/unsigned
             cases/proof-pack-sample/out
             cases/proof-pack-sample/sample.apk
             cases/proof-pack-sample/local-run

@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### CI builds the sample unsigned, and the signed build has to prove it is the same content
+`PENDING` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
+
+The device run used to build the app and sign it in the same job, which meant the runner held the key. It no longer does, in either direction: CI cannot sign, so it cannot be talked into signing something else, and a signed file arriving from outside is not trusted until it proves what it is.
+
+The shape is three steps. CI builds the app unsigned from the commit under test and writes `unsigned.json`: the source commit, the file's hash, the digest of every entry outside `META-INF/`, and the pinned build-tools version. The signing happens off the runner with the case's one test-only key and leaves `signed.json`: the same source commit, the unsigned hash it was made from, the signed file's hash and the certificate fingerprint. CI then refuses, before an emulator boots, a signed build that is missing, whose manifest names another commit (stale), whose certificate is not the pin, whose manifest hash is not the file's hash, or whose content differs from the build it just made. Each refusal has its own exit code and its own sentence, because each one tells an operator something different to do.
+
+The content comparison is per entry, not whole-file, and that is not a detail. A signature changes the bytes on purpose, and the zip writer stamps a time into each entry, so two builds of one source have different whole-file hashes: comparing those would fail every run. What is stable is the content of every entry outside `META-INF/`, so that is what is compared, and the signature scheme can change without the check breaking.
+
+The build-tools version is now pinned and recorded in `unsigned.json`. Left to float, a runner image update changes aapt2 and d8 under a commit that did not change, the entry digests move, and the signed build reads as stale when nothing about the source did. A toolchain change that reads as a source change is the kind of false signal that teaches people to override the check.
+
 ### One fixed test key for the sample, and a pipeline that cannot re-sign anything
 `5ed6c96` - `cases/proof-pack-sample/signer.json`, `scripts/build_proof_pack_sample_apk.sh`, `scripts/build_proof_pack_sample.py`, `engine/proof_pack.py`, `.github/workflows/proof-pack-sample.yml`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
 

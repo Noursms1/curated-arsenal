@@ -469,8 +469,11 @@ def test_the_workflow_does_not_write_to_the_branch():
                      if not line.strip().startswith("#"))
     assert "contents: write" not in body
     assert "git push" not in body
-    assert "PROOF_PACK_SAMPLE_KEYSTORE_B64" in body
     assert "proof-pack-sample-run" in body
+    # And the key is not here either: the job builds unsigned, and a signed build
+    # arriving from outside is checked before a device sees it.
+    assert "verify_signed_sample.py check" in body
+    assert "--unsigned" in body
 
 
 def test_the_build_is_signed_by_the_one_pinned_test_key():

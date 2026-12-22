@@ -1,26 +1,35 @@
 {
- "purpose": "The one test key the synthetic sample build is signed with. Not a per-run key: a per-run key changes the signer and the hash every time, which prevents installing over the previous build and breaks the comparison the pack is built on.",
+ "purpose": "The one test-only key the synthetic sample build is signed with. Not a per-run key: a per-run key changes the signer and the hash every time, which prevents installing over the previous build and breaks the comparison the pack is built on.",
  "sha256": "a6:08:ef:d9:42:b3:64:02:53:b4:7f:a6:5b:1a:b9:76:fb:f0:09:f6:29:70:f5:ea:44:fc:5e:04:cb:49:15:4e",
  "subject": "CN=Northwind Tickets (synthetic), O=Curated Arsenal",
  "key_type": "RSA 2048",
  "where_the_key_lives": {
-  "keystore": "GitHub secret PROOF_PACK_SAMPLE_KEYSTORE_B64 (the PKCS#12 file, base64)",
-  "store_password": "GitHub secret PROOF_PACK_SAMPLE_KEYSTORE_PASS",
-  "key_password": "GitHub secret PROOF_PACK_SAMPLE_KEY_PASS",
-  "alias": "GitHub secret PROOF_PACK_SAMPLE_KEY_ALIAS (defaults to sample)"
+  "encrypted_copy_1": "/workspace/.proof-pack-sample/northwind-tickets-testonly.p12.enc on the operator's persistent box",
+  "encrypted_copy_2": "Google Drive, account nsmsos123@gmail.com, same filename",
+  "passphrase": "the vault login 'proof-pack sample keystore passphrase (test-only)', released to the sandbox one command at a time by tools vault write-file",
+  "never": "the repository, a runner, a chat message, or a phone clipboard",
+  "encryption": "AES-256-CBC, PBKDF2, 600000 iterations, salted (openssl enc)"
  },
  "rules": [
-  "The keystore and its passwords are never in this repository. A key that appears in the tree is not a test key, it is a leaked key.",
-  "The build refuses rather than generating a key when the secret is absent, so a missing secret cannot silently become a per-run key.",
-  "The build fails when the signer's fingerprint is not the one recorded here, and names both values.",
-  "Nothing in the pipeline re-signs a customer's build. The original signer is part of the evidence."
+  "The keystore is never in this repository and never on a runner. A key that appears in the tree is not a test key, it is a leaked key.",
+  "CI cannot sign. It builds the app unsigned, records what that produced, and refuses a signed build that is missing, stale, under another key, or made of other content.",
+  "Nothing in the pipeline re-signs a customer's build. The original signer is part of the evidence.",
+  "Losing this key means a new signer and a new sample version. It never means a claim that the old signature still holds."
  ],
- "state": "pinned to the key that signed the committed build. That key was made inside the run that produced the build and its private half is not kept, so the fixed key in the repository secrets must be a deliberately created key whose fingerprint replaces this one in one reviewed change; until then the build refuses with both fingerprints named.",
+ "state": "Pinned to the key that signed the current sample.apk. That key was made inside the run that produced the build and its private half is not kept, so a new fixed key replaces it and the sample is rebuilt under that key; until the rebuild lands, a device run refuses at the signature check rather than installing a build nobody can reproduce.",
  "how_to_replace": {
   "1_make_the_key": "keytool -genkeypair -keystore sample.p12 -storetype PKCS12 -alias sample -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Northwind Tickets (synthetic), O=Curated Arsenal'",
   "2_read_the_fingerprint": "keytool -list -v -keystore sample.p12 -alias sample | sed -n 's/.*SHA256: //p'",
   "3_set_the_secrets": "base64 -w0 sample.p12  ->  PROOF_PACK_SAMPLE_KEYSTORE_B64, plus PROOF_PACK_SAMPLE_KEYSTORE_PASS, PROOF_PACK_SAMPLE_KEY_PASS, PROOF_PACK_SAMPLE_KEY_ALIAS",
   "4_pin_it": "replace sha256 above with that fingerprint, in its own commit, and delete the keystore file from the machine that made it",
   "5_regenerate": "the next run builds a new APK under the new key; commit the build, the record and the pack together from that run's artefact"
+ },
+ "how_to_rotate": {
+  "1_make_the_key": "keytool -genkeypair -keystore northwind-tickets-testonly.p12 -storetype PKCS12 -alias proofpacksample -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Northwind Tickets (synthetic) TEST-ONLY, O=Curated Arsenal' -storepass:env KP",
+  "2_encrypt_it": "openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in northwind-tickets-testonly.p12 -out northwind-tickets-testonly.p12.enc -pass env:KP",
+  "3_store_it": "copy the .enc to the box path above and to Drive on nsmsos123@gmail.com, then shred the plaintext keystore",
+  "4_read_the_fingerprint": "keytool -list -v -keystore northwind-tickets-testonly.p12 -storepass:env KP | sed -n 's/.*SHA256: //p'",
+  "5_pin_it": "replace sha256 and subject above with the new values, in their own reviewed commit",
+  "6_rebuild": "build unsigned, sign with scripts/sign_proof_pack_sample.sh, and commit sample.apk with signed.json together"
  }
 }

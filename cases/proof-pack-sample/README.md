@@ -24,7 +24,8 @@ anybody's system.
 | `inputs/intake.json` | the hashes of those files, recorded when they arrived |
 | `local-run/observation.json` | what the emulator run observed, with the run URL, the commit and the hash of the build it ran against |
 | `sample.apk` | the build that run installed, which is the build the pack is about |
-| `signer.json` | the fingerprint of the one test key the build is signed with; the build refuses any other |
+| `signer.json` | the fingerprint of the one test key the build is signed with; nothing installs a build signed by any other |
+| `signed.json` | which commit and which unsigned build the signed `sample.apk` came from, and the certificate that signed it |
 | `out/proof-pack.md` | the pack, as a reader reads it |
 | `out/proof-pack.json` | the same pack, as the next tool reads it |
 | `out/evidence/` | the redacted copies of the customer's files that the pack keeps |
@@ -62,7 +63,8 @@ claims.
 
 Rebuilding the app needs the Android SDK build-tools:
 
-    bash scripts/build_proof_pack_sample_apk.sh /tmp/sample.apk
+    bash scripts/build_proof_pack_sample_apk.sh --unsigned /tmp/sample.apk /tmp/unsigned.json
+    scripts/sign_proof_pack_sample.sh /tmp/sample.apk /tmp/unsigned.json <passphrase-file>
 
 A rebuild is a different build with a different hash, so the committed
 `sample.apk` and the observation that names it stay together: the pack refuses an
