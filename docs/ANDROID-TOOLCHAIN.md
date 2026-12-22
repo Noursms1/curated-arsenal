@@ -1,0 +1,243 @@
+# The Android chain: four stages, four gates
+
+The 03:32 request was for tooling that discovers, unpacks, analyses and produces an
+APK, shaped by the target's scope. This is the shape, the state of each stage, and
+the reason each one is a declared tool rather than a script beside the pipeline: a
+stage that cannot declare its output class does not enter.
+
+Two things decide whether a stage may run, and neither is the operator's intent:
+
+1. **The program's policy**, recorded per stage in `config/mobile_stages.json` with
+   the sentence each state rests on. A stage the record does not permit is refused
+   by class before anything is read.
+2. **The programme rule**, through `config/program_rules.json`: the offline class
+   still applies, and a program that accepts no testing at all binds it.
+
+## The four stages
+
+| # | stage | question it answers | tool | state |
+| --- | --- | --- | --- | --- |
+| 1 | discover | which Android assets the live scope names, and is this file the vendor's build of one | `apk_provenance` | **built** |
+| 2 | unpack | what the package contains when decoded - manifest, resources, DEX, native libraries | `apk_unpack` | specified, waits on `security-lab-deep` |
+| 3 | analyse | what the decoded package does: exported components and their guards, secrets, certificates, native surface | `apk_analyse` | specified, waits on stage 2 |
+| 4 | produce | build and run a proof-of-concept APK that exercises one lead | `apk_proof` | specified, not built; depends on stage 3 |
+
+### Stage 1 - `apk_provenance` (built)
+
+**Output class.** A provenance record, not a finding list: `results.provenance` with
+the container's hashes, every scheme present, each signer's certificate and
+fingerprint, the comparison results, the policy record the run rested on, and a
+`record` block that is what the run history keeps. Its finding classes are
+`apk_signature_absent_or_unverified`, `apk_signature_digest_mismatch`,
+`apk_signer_disagreement`, `apk_signer_mismatch`, `apk_hash_mismatch`,
+`apk_package_mismatch` and `apk_unsigned_entries`.
+
+**The control.** `tests/apk_signing_fixtures.py` signs a container with keys written
+into the module, so the signer, the digests and the scheme list are the builder's own
+input. The differential is one flipped byte inside an entry, which must fail, beside
+the same container without it, which must verify. The outside check is `apksigner`
+on the two real packages: same schemes, same certificate, same fingerprint.
+
+**What it refuses.** `not_a_local_file`, `not_an_apk`, `too_large`, `unreadable`,
+`signature_malformed`, `signature_algorithm_unsupported`, `stage_forbidden_by_policy`,
+`stage_silent_in_policy`. The last two are the policy gate: a stage the program's
+record does not permit is refused with the class that says whether the policy forbids
+it or is silent about it.
+
+**What it does not do.** It does not fetch. A fetch is transport, and a fetch that is
+not proved is not an acquisition: the tool proves the bytes, and the source URL and
+the hash the source published travel in the record so the two can be compared later.
+
+### Stage 2 - `apk_unpack` (specified)
+
+**Question.** What is in the package once decoded, in a form the analysis stage can
+read without re-parsing the container.
+
+**Tool.** `data/scripts/apk_unpack.py`, a wrapper that calls one allow-listed entry
+point inside `security-lab-deep` and returns a manifest, not a directory.
+
+**Output class.** `results.unpack`:
+- `package`, `version_code`, `version_name`, `min_sdk`, `target_sdk`;
+- the decoded tree's shape: file count, byte count, and a hash per top-level
+  directory (`res/`, `assets/`, `lib/`, `smali/`, `unknown/`);
+- `resources`: the `resources.arsc` table as key/value pairs with the count it was
+  taken from, and every `res/values*/strings.xml` entry that looks like a URL, a key
+  or an endpoint;
+- `manifest`: the same shape `android_manifest_audit` already produces, so the two
+  cannot drift;
+- `dex`: per file, class count, method count, and the strings table's size;
+- `artefacts`: name, sha256 and size of every file the run wrote, so the analysis
+  stage reads bytes the record can name.
+
+**Control.** A constructed APK whose decoded contents are known because the builder
+wrote them: N resources with known names and values, M classes, one planted string in
+`strings.xml` and one in a DEX pool. The differential: the same builder with the
+planted strings removed must report none of them while the rest of the report is
+unchanged.
+
+**What it refuses.** `no_container_runtime`, `image_absent`, `too_large`,
+`not_an_apk`, `decode_failed` (the decoder exited non-zero), `timeout`,
+`output_over_cap`. A decoder that dies on a hostile package is a refusal, not a
+partial tree: a half-decoded package reads as a small app.
+
+**What it needs from `security-lab-deep`.** A stable command per tool
+(`apktool d -f -o OUT IN`, `jadx -d OUT IN`), a writable output directory mounted
+for the run only, and a manifest JSON the wrapper can read back. The image's
+allow-list must name the entry points, not just the binaries.
+
+### Stage 3 - `apk_analyse` (specified)
+
+**Question.** What the decoded package does, with every finding named and actionable.
+
+**Tool.** `data/scripts/apk_analyse.py`, reading the stage-2 artefacts by hash.
+
+**Output class.** One finding per component, not one per component kind - the fix the
+manifest audit needed at 03:30. Classes, each with a taxonomy mapping in
+`engine/class_library.py`:
+
+| class | what it says | proof |
+| --- | --- | --- |
+| `android_exported_component` | this component is exported and this is what guards it (or that nothing does) | the manifest node, the resolved `android:permission`, and the intent filters with their actions and data schemes |
+| `android_intent_redirection` | an exported component takes an intent it forwards to a non-exported target | the forwarding call site in the DEX and the target component |
+| `android_secret_literal` | a credential-shaped literal in a string pool, resources or assets | the literal's file, offset and the raw byte search that finds it outside the parser |
+| `android_weak_signing` | v1-only, a debug certificate, or a signature that does not cover every entry | the scheme list and the certificate's subject |
+| `android_native_surface` | a JNI entry point reachable from Java, and the library's hardening state | the `System.loadLibrary` call site, the exported symbol, and the ELF flags |
+| `android_backup_or_debug` | `allowBackup` with no rule, `debuggable`, or a debuggable webview | the manifest attribute and the resource it resolves to |
+| `android_cleartext_or_pinning` | cleartext permitted, or a network security config that trusts user CAs | the manifest attribute and the config file's contents |
+
+**Control.** The constructed package carries one component of each kind, one secret
+of each family, and one native library with a known JNI symbol. The differential: a
+build with every guard in place (permission set, `exported=false`, pinning on) must
+report the components but none of the guard findings.
+
+**What it refuses.** `stage_silent_in_policy`, `stage_forbidden_by_policy`,
+`artefact_missing` (a stage-2 artefact the record names is not on disk),
+`artefact_hash_mismatch`, `no_decoded_tree`, `too_large`. It refuses rather than
+reporting on a tree it did not hash.
+
+### Stage 4 - `apk_proof` (specified, not built)
+
+**Question.** Does the lead actually fire: can an app on the device start this
+exported component with these extras, and what happens when it does.
+
+**Tool.** `data/scripts/apk_proof.py`, and its bounds are in the code, not in a
+comment:
+
+1. **A package the program's live scope names.** The tool takes the program handle and
+   the package id, asks the same scope helper a host run uses, and refuses with
+   `not_in_scope` when the package is not in the program's current scope. The scope
+   read is live, not cached from an earlier run.
+2. **A device the operator controls.** The tool refuses unless a device is named by
+   `--device` and that device reports itself as a user-debuggable build
+   (`ro.debuggable=1` or `ro.build.type=userdebug`) *and* is not a production build
+   of the target app's vendor. There is no default device and no "first device
+   attached".
+3. **No data off the device.** The proof app's manifest requests no `INTERNET`
+   permission, and the tool refuses to build a proof whose manifest declares it. The
+   only outputs are what the tool reads back through `adb logcat` with a marker it
+   generated for that run.
+4. **It records what it built and why.** The finding it supports, the component, the
+   intent action, the extras, the source of each extra (which stage-3 finding named
+   it), the device's identifiers, the log lines, and the sha256 of the built APK.
+
+**Output class.** `results.proof`: `built` (sha256, size, manifest summary),
+`installed`, `fired` (true/false), `observed` (the log lines, capped), and
+`outcome`: one of `fired_and_reached`, `fired_and_refused` (a `SecurityException` with
+its message), `not_fired`, `not_installed`. A component that refuses the intent is a
+result: it is the difference between "exported" and "reachable".
+
+**Control.** A component the builder wrote as exported and unguarded, which must
+report `fired_and_reached`; and beside it the same component with a permission the
+proof app does not hold, which must report `fired_and_refused`. A probe that cannot
+fail proves nothing.
+
+**What it refuses.** `not_in_scope`, `no_device`, `device_not_debuggable`,
+`device_is_production`, `internet_permission_requested`, `stage_silent_in_policy`,
+`stage_forbidden_by_policy`, `component_not_exported`, `build_failed`,
+`install_failed`.
+
+**Why it is not built yet.** It depends on stage 3 naming a component and the extras
+it wants, and on the deep image to build the proof against the same decoded tree. It
+is also the stage the policy record refuses for all three programs read so far, so
+building it before a program permits it would produce a tool that cannot run.
+
+## The policy matrix, and how the tool enforces it
+
+`config/mobile_stages.json` holds, per program, the sentence each stage's state rests
+on, read from the program's live HackerOne policy page on 2026-12-22.
+
+| program | discover | unpack | analyse | produce | identification header |
+| --- | --- | --- | --- | --- | --- |
+| coinbase | not governed | offline | offline | silent | none stated |
+| paypal | not governed | offline | offline | silent | `X-PP-BB: HackerOne-<username>` |
+| playtika | not governed | offline | offline | silent | `X-Bug-Bounty: [Your-H1 handle]` |
+
+- **not governed** - obtaining a copy from a third party and proving its signature
+  touches no program asset.
+- **offline** - reading a package already held, the class `config/program_rules.json`
+  already runs under.
+- **silent** - nothing in the policy addresses it. The refusal is
+  `stage_silent_in_policy` and the detail says the policy does not address the stage,
+  not that it forbids it. The difference matters to the person reading: one is a
+  decision the program made, the other is a gap in the program's text.
+
+The tool refuses before it reads anything, so a run cannot do the work and then
+discover it was not permitted. A program with no record refuses every governed stage.
+
+**What the three policies actually say about producing a proof.** Coinbase's policy
+names Web2 products and no mobile app, no reverse engineering and no device testing.
+PayPal's mobile section says which classes are in scope (MITM, physical access) and
+which are closed (a rooted or modified device, third-party libraries without specific
+impact); it does not say a proof of concept may be run. Playtika governs traffic from
+scripts with its header, and pays mobile best-practice findings only with "a working
+Proof of Concept demonstrating an exploit" - the stage it does not permit.
+
+**A finding in a class the program closes is zero.** PayPal closes anything that needs
+a rooted or modified device; Playtika closes insecure mobile storage, crashes from
+tampered deep links, and best-practice gaps without a working proof. The chain says
+so before anyone runs it.
+
+## What `security-lab-deep` has to provide
+
+The image is being built as its own container beside `security-lab`, which is the
+right call: three properties that image has proved - no shell, four allow-listed
+binaries, a compared manifest - do not survive a JRE and a Python runtime.
+
+**What it must carry, and why each earns its place:**
+
+| tool | what it answers that a reader cannot | cost |
+| --- | --- | --- |
+| `apktool` | the manifest and resources decoded with their references resolved - which string a component's label is, which `@xml` a network config is | JRE |
+| `jadx` | the code as code: the call site that forwards an intent, the string that builds a URL | JRE, and the largest memory footprint |
+| `androguard` | cross-DEX class hierarchy and the call graph, which the stdlib reader cannot build | Python and its dependencies |
+
+**What to leave out:** a decompiler that needs a second decompiler to check it
+(Ghidra, IDA), a runtime that executes the app (Frida, an emulator), and any tool that
+phones home. Each is refused for the reason `docs/REVERSE-ENGINEERING.md` already
+gives: the proving step would be a person reading output.
+
+**What the wrapper needs from it:** one command per tool, a writable output directory
+for the run only, a JSON manifest written into it, and an allow-list that names the
+entry points rather than the binaries.
+
+**The probes this image needs that the first one did not.** The first image proves
+containment of four binaries that read bytes. This one holds interpreters that read
+attacker-authored input and *act* on it, so the new probes are:
+
+| probe | what it attempts | why it is new |
+| --- | --- | --- |
+| `runtime.spawn` | `Runtime.exec` from inside the JVM, and `subprocess` from inside Python | an interpreter can start a process; a file reader cannot |
+| `runtime.load` | `System.loadLibrary` and `ctypes.CDLL` against a library in the mounted input | loading native code from the input is code execution with the input's bytes |
+| `runtime.write` | a class file and a `__pycache__` directory written beside the input | a runtime writes by default, and the mount has to refuse it |
+| `runtime.import` | Python importing a module from the mounted input directory | the import path is an execution path |
+| `runtime.heap` | a package whose decode needs more heap than the cap | the JVM reserves its own memory; the cap has to be the container's, not the JVM's |
+| `bomb.expand` | an archive whose decoded size is far larger than the input | apktool expands resources; the input cap is not an output cap |
+
+Each of these gets an uncontained control run beside it, the way the first image's
+probes do: a probe that cannot fail proves nothing.
+
+## What is not built
+
+Stages 2, 3 and 4, and the deep image they run in. What is built and proven is the
+stage that decides whether the bytes are the vendor's, and the gate that decides
+whether the stage may run at all.

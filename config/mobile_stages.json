@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), forbidden (a sentence forbids it), silent (the policy does not address it). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent.",
+  "stages": {
+    "discover": "Enumerate the program's Android assets from its live scope and obtain each package with its provenance proved.",
+    "unpack": "Decode the package: manifest, resources, DEX, native libraries.",
+    "analyse": "Read the decoded package for components, guards, secrets, certificates and behaviour.",
+    "produce": "Build and run a proof-of-concept APK that exercises one lead against the program's app."
+  },
+  "class_rule": {
+    "discover": "not_governed",
+    "unpack": "offline",
+    "analyse": "offline",
+    "produce": "governed",
+    "_why": "Obtaining a copy from a third-party source and proving its signature touches no program asset, and reading a package already held is the offline class the catalogue already runs under (config/program_rules.json). Building an app that talks to the program's product is testing, and testing is what a policy governs."
+  },
+  "programs": {
+    "coinbase": {
+      "checked": "2026-12-22",
+      "source": "https://hackerone.com/coinbase",
+      "policy_copy": "data/policies/coinbase.md",
+      "package_ids": [
+        {
+          "id": "com.coinbase.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "recorded as eligible in the live scope read during the 03:19 acquisition run; the scope itself is read live by the engine and not by this file"
+        }
+      ],
+      "identification_header": null,
+      "stages": {
+        "discover": {"state": "not_governed", "quote": null, "section": null},
+        "unpack": {"state": "offline", "quote": null, "section": null},
+        "analyse": {"state": "offline", "quote": null, "section": null},
+        "produce": {
+          "state": "silent",
+          "quote": "The scope of this program is Web2 products, assets and infrastructure owned by Coinbase.",
+          "section": "Scope",
+          "note": "The policy names no mobile app, no reverse engineering and no testing of an app on a device. Nothing permits it and nothing forbids it, so the stage is refused as silent rather than forbidden."
+        }
+      },
+      "mobile_classes": {
+        "state": "silent",
+        "quote": "Vulnerabilities in third-party applications that integrate with Coinbase",
+        "section": "Out of scope",
+        "note": "The out-of-scope list excludes third-party apps that integrate with Coinbase, not Coinbase's own app. No mobile class is named as paying, so nothing here says a finding in the app pays."
+      }
+    },
+    "paypal": {
+      "checked": "2026-12-22",
+      "source": "https://hackerone.com/paypal",
+      "policy_copy": null,
+      "package_ids": [
+        {
+          "id": "com.paypal.android.p2pmobile",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "evidence": "named as the program's Android asset in the 03:19 acquisition brief; not re-read from the live scope here"
+        }
+      ],
+      "identification_header": "X-PP-BB: HackerOne-<username>",
+      "stages": {
+        "discover": {"state": "not_governed", "quote": null, "section": null},
+        "unpack": {"state": "offline", "quote": null, "section": null},
+        "analyse": {"state": "offline", "quote": null, "section": null},
+        "produce": {
+          "state": "silent",
+          "quote": "In addition to in-scope items mentioned above, some additional vulnerability types will be considered in-scope for mobile applications. These include: - Man-in-the-Middle attacks - Attacks requiring physical access to a mobile device",
+          "section": "Scope for Mobile Applications",
+          "note": "The mobile section says which vulnerability classes are in scope; it does not say a proof-of-concept app may be run against the product. Silence, so refused."
+        }
+      },
+      "mobile_classes": {
+        "state": "restricted",
+        "quote": "The following mobile vulnerabilities are out-of-scope and will not be accepted: - Vulnerabilities requiring a rooted, jailbroken, or otherwise modified device ... - Vulnerabilities on third party libraries without showing specific impact to the target application",
+        "section": "Scope for Mobile Applications",
+        "note": "A proof of concept that needs a modified device is a class the program closes before anyone runs it."
+      }
+    },
+    "playtika": {
+      "checked": "2026-12-22",
+      "source": "https://hackerone.com/playtika",
+      "policy_copy": null,
+      "package_ids": [
+        {
+          "id": null,
+          "asset_type": null,
+          "evidence": "no package id read from the live scope in this run; the engine's scope read supplies it"
+        }
+      ],
+      "identification_header": "X-Bug-Bounty: [Your-H1 handle]",
+      "stages": {
+        "discover": {"state": "not_governed", "quote": null, "section": null},
+        "unpack": {"state": "offline", "quote": null, "section": null},
+        "analyse": {"state": "offline", "quote": null, "section": null},
+        "produce": {
+          "state": "silent",
+          "quote": "All HTTP requests sent as part of this Program — including manual testing, browser traffic, Burp/proxy replay, scripts, and scanners — must include the HTTP header X-Bug-Bounty: [Your-H1 handle]",
+          "section": "Testing rules",
+          "note": "The policy governs traffic from scripts but does not permit running a proof-of-concept app against the product. Silence, so refused; and a run that did send traffic would have to carry the header."
+        }
+      },
+      "mobile_classes": {
+        "state": "conditional",
+        "quote": "Lack of mobile best-practices, e.g., SSL-pinning, obfuscation, root protection and etc. without a working Proof of Concept demonstrating an exploit",
+        "section": "Out of scope vulnerabilities",
+        "note": "Mobile best-practice findings pay only with a working proof of concept, which is the stage this record refuses; the analysis that produces the lead is in scope, the demonstration is not."
+      }
+    }
+  }
+}

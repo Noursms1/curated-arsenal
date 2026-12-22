@@ -496,6 +496,7 @@ import sys as _sys
 
 _sys.path.insert(0, _os.path.join(BASE_DIR, "tests"))
 import re_fixtures  # noqa: E402
+import apk_signing_fixtures  # noqa: E402
 
 
 SAMPLE_FILES = {
@@ -539,6 +540,7 @@ SAMPLE_FILES = {
     "re.elf": re_fixtures.build_elf(),
     "re.macho": re_fixtures.build_macho(),
     "re.apk": re_fixtures.build_apk()[0],
+    "re-signed.apk": open(apk_signing_fixtures.build_signed_apk()[0], "rb").read(),
     "token.jwt": (
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
         "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
@@ -717,6 +719,7 @@ def placeholders(target, sandbox, samples):
         "{re_elf}": samples["re.elf"],
         "{re_macho}": samples["re.macho"],
         "{re_apk}": samples["re.apk"],
+        "{re_signed_apk}": samples["re-signed.apk"],
         "{jwt_token}": SAMPLE_FILES["token.jwt"],
         "{sandbox}": sandbox,
     }

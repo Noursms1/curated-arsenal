@@ -9,6 +9,61 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A package's provenance is proved rather than assumed, and the program's policy decides which stage may run
+`106aa6b` - `data/scripts/apk_provenance.py`, `tests/apk_signing_fixtures.py`,
+`tests/test_apk_provenance.py`, `data/reviews/apk_provenance.md`,
+`config/mobile_stages.json`, `config/program_rules.json`, `data/tools.json`,
+`data/tool_tests.json`, `data/tool_verification.json`, `docs/ANDROID-TOOLCHAIN.md`,
+`scripts/verify_tools.py`.
+
+A package obtained from a mirror is a claim by the mirror. The 03:19 acquisition run
+got `com.coinbase.android` from Aptoide and rejected the same app from Uptodown
+because Uptodown served a repack with its own certificate - and both checks that made
+that decision lived in a shell history. `apk_provenance` is those checks as a tool.
+
+Every scheme in the container is verified against the file's own bytes: the JAR
+manifest digest of each entry, the `CERT.SF` digest of the manifest, the PKCS#7
+signature over `CERT.SF`, and the chunked content digest and signature of the APK
+Signing Block for v2, v3 and v3.1. Each signer's certificate is parsed and
+fingerprinted, and the verdict is `proven` only when a signature verifies over these
+bytes and every comparison the caller asked for holds - the expected fingerprint or
+common name, the hash the source published, the package id. The ways a repack shows
+itself are named: a digest that does not match, two schemes signed by different
+certificates, an entry the signed manifest does not cover, a signer that is not the
+vendor.
+
+The control is an APK this repository signs itself, in `tests/apk_signing_fixtures.py`:
+two key pairs written into the module, a certificate built field by field by the
+fixture's own DER writer, manifest digests computed from the entries the builder
+wrote, and a v2 block signed over sections the builder laid out. The differential is
+one flipped byte inside an entry, which must fail, beside the same container without
+it, which must verify. And because a formula written here and checked only by tests
+written here is a thing compared with itself, both real packages were read with
+`apksigner` from build-tools 34: same schemes, same certificate, same fingerprint. The
+first draft of the digest used the wrong prefix and no per-chunk length and reported
+both packages as tampered while `apksigner` verified them; that is the failure the
+outside check caught.
+
+The Coinbase package also corrects a claim made earlier the same night: it does carry
+a v2 block. The earlier report of "no APK Signing Block" came from reading the absence
+of `apksigner` on the host as the absence of a signature.
+
+A stage of the Android chain now needs the program's permission before it runs.
+`config/mobile_stages.json` records, per program, what the live policy says about
+discovery, unpacking, analysis and producing a proof-of-concept APK, with the sentence
+each state rests on. Obtaining a copy from a third party and proving its signature is
+`not_governed` - it touches no program asset. Reading a package already held is the
+`offline` class the catalogue already runs under. Producing a proof of concept is
+governed, and for Coinbase, PayPal and Playtika the answer is `silent`: nothing in
+their policies permits running a proof against the product. The refusal is
+`stage_silent_in_policy` and its detail says the policy does not address the stage,
+which is a different sentence from one that forbids it.
+
+`docs/ANDROID-TOOLCHAIN.md` states the four stages, the output class of each, the
+control each needs, what each refuses, and what `security-lab-deep` has to provide -
+including the probes the first image did not need, because this one holds interpreters
+that act on attacker-authored input rather than binaries that read bytes. Stages two,
+three and four are specified and not built.
 ### A subscription that says what it sells, and a settlement that says who submits
 `ee4fba2` - `engine/entitlement.py`, `engine/settlement.py`, `engine/plans.py`,
 `config/plans.json`, `docs/MONEY.md`, `README.md`, `tests/test_entitlement.py`,

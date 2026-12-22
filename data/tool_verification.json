@@ -2114,6 +2114,22 @@
    "tool_id": "apk_surface"
   },
   {
+   "argv": [
+    "--apk",
+    "/tmp/arsenal-work/re-signed.apk",
+    "--json",
+    "--no-full-document"
+   ],
+   "duration_ms": 93,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": ":4e:aa:55:61:0e:ae:10:80:f9:28:52:c2:90:df:c9:f6:d0:07:5e:41:42:8f:64:b3:dd:5b:aa:01:38:9c:5b\",\n    \"signer_cn\": \"Fixture Vendor Ltd\",\n    \"source_url\": null,\n    \"verdict\": \"proven\"\n   },\n   \"report\": {\n    \"complete\": true,\n    \"sampled\": {\n     \"unsigned_entries\": 50,\n     \"mismatched_entries\": 50\n    },\n    \"full_document\": null,\n    \"note\": \"no full document was written for this run (--no-full-document)\"\n   }\n  }\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 50270,\n \"apk_sha256\": \"8aaa5c416ec37aa769c1487612b770d48bea094fb826f490722987aafcb3855f\",\n \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "apk_provenance"
+  },
+  {
    "argv": [],
    "duration_ms": 0,
    "evidence": "fires on its control at tests/fixtures/taint_flow/flow.py through the real runner and stays silent on tests/fixtures/taint_flow/safe.py; 18 flows on the 352-file parent source, 8 on this repository's 487 files",

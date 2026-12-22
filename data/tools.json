@@ -599,6 +599,50 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "505c71209c5a50d42c6c594c85ba03505427beaccbad202c3c160876f9fd32b7",
+      "confidence_score": 84,
+      "created_at": "2026-12-22T03:45:00.000000",
+      "deprecated": false,
+      "description": "Proves where an APK came from, from the file alone: whose certificate signed it, whether the v1 manifest and the v2/v3 signing block cover these exact bytes, and whether the signer is the vendor the run expects. Every scheme in the container is verified - the JAR manifest digest of each entry, the CERT.SF digest of the manifest, the PKCS#7 signature over CERT.SF, and the chunked content digest and signature of the APK Signing Block - and each signer's certificate is parsed and fingerprinted. The verdict is proven only when a signature verifies over these bytes and every comparison the caller asked for holds: the expected fingerprint or common name, the hash the source published, and the package id. Limits, declared: zero network requests and one local file; RSA PKCS#1 v1.5 signatures are verified and other algorithms are refused by name; v3 proof-of-rotation and source-stamp lineage are not validated; a certificate is read as bytes, so expiry and chain are reported and not judged; and a verified signature proves the bytes, not that the build is safe.",
+      "file_path": "data/scripts/apk_provenance.py",
+      "function_group": "apk_analysis",
+      "id": "apk_provenance",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 9,
+        "Coverage": 7,
+        "Ease of Use": 8,
+        "Speed": 8,
+        "Stealth": 10
+      },
+      "name": "APK Provenance",
+      "replaced_by": null,
+      "review_path": "data/reviews/apk_provenance.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "android",
+        "apk",
+        "provenance",
+        "signature",
+        "zero-network"
+      ],
+      "usage": "python apk_provenance.py --apk sample.apk [--expected-cn VENDOR] [--expected-signer-sha256 FINGERPRINT] [--source-published md5:HASH] [--json]",
+      "verification": {
+        "checked": "2026-12-22",
+        "evidence": "ran against the APK this repository signs in tests/apk_signing_fixtures.py, signed, tampered, repacked, one-scheme and unsigned, through tests/test_apk_provenance.py; and against two real packages, where its verdicts agree with apksigner's on the same files",
+        "method": "the constructed signed sample named in the review, not scripts/verify_tools.py: the certificate, the manifest digests and the signing block were written to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
       "code_sha256": "e0515e494df5988b45b5432ea260888328b371a2d5cc6e5627ff09421b89b714",
       "confidence_score": 82,
       "created_at": "2026-12-21T20:00:00.000000",

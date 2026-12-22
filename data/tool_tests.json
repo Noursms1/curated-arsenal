@@ -47,6 +47,15 @@
    "reason": "runs on a local sample file instead of the internal self-test",
    "stdin": ""
   },
+  "apk_provenance": {
+   "argv": [
+    "--apk",
+    "{re_signed_apk}",
+    "--json",
+    "--no-full-document"
+   ],
+   "stdin": ""
+  },
   "apk_surface": {
    "argv": [
     "--apk",
@@ -928,6 +937,12 @@
    "reason": "needs --host and a file of paths; with neither it prints usage and exits rather than scanning anything",
    "stdin": ""
   },
+  "taint_flow": {
+   "argv": [],
+   "expect": "error",
+   "reason": "needs a path; with none it prints usage and exits non-zero. It reads files it is given and makes no network request at any point",
+   "stdin": ""
+  },
   "target_secret_exposure": {
    "argv": [
     "--self-test"
@@ -1084,12 +1099,6 @@
     "--samples",
     "{bin}"
    ],
-   "stdin": ""
-  },
-  "taint_flow": {
-   "argv": [],
-   "expect": "error",
-   "reason": "needs a path; with none it prints usage and exits non-zero. It reads files it is given and makes no network request at any point",
    "stdin": ""
   }
  }

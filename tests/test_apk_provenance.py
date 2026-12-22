@@ -1,0 +1,325 @@
+# -*- coding: utf-8 -*-
+"""Provenance, checked against a container this repository signed itself.
+
+The sample is built in `tests/apk_signing_fixtures.py`: two key pairs written
+there, a certificate built from one of them field by field, JAR manifest digests
+computed from the entries the builder wrote, and a v2 block assembled and signed
+over a file whose sections the builder laid out. So the right answer for every
+assertion below is the builder's own input rather than a claim about a download.
+
+What is asserted, and why each one is not decoration:
+
+  * the signer's fingerprint is the certificate the builder signed with, and the
+    expected identity is what decides the verdict - a check that reports "signed"
+    without saying by whom answers nothing about a repack;
+  * the same container with one byte flipped inside an entry is not proven, and
+    the finding says which digest failed - the differential a check that only
+    reports success cannot pass;
+  * a container signed by the mirror key is refused by identity even though its
+    signature is perfectly valid, which is the Uptodown case;
+  * a v1 signer and a v2 signer that disagree are reported as a disagreement;
+  * an entry added after signing is named, because that is how a mirror injects
+    a file into someone else's build.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+sys.path.insert(0, os.path.join(BASE_DIR, "tests"))
+sys.path.insert(0, os.path.join(BASE_DIR, "data", "scripts"))
+
+import apk_signing_fixtures as signing  # noqa: E402
+import re_fixtures  # noqa: E402
+from engine import runner  # noqa: E402
+
+SCRIPT = os.path.join(BASE_DIR, "data", "scripts", "apk_provenance.py")
+
+
+def sandbox() -> Path:
+    path = Path(runner.work_dir())
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def signed(name="signed.apk", **kwargs):
+    path, facts = signing.build_signed_apk(directory=str(sandbox()), **kwargs)
+    if name != "fixture-signed.apk":
+        renamed = sandbox() / name
+        os.replace(path, renamed)
+        facts["path"] = str(renamed)
+        path = str(renamed)
+    return path, facts
+
+
+def run(*args):
+    return runner.run_tool(SCRIPT, [str(a) for a in args], timeout=180)
+
+
+def document(result):
+    assert result["exit_code"] == 0, result["stderr"]
+    body = json.loads(result["stdout"])
+    assert body["status"] == "completed", body
+    return body
+
+
+def provenance(result):
+    return document(result)["results"]["provenance"]
+
+
+def refusals(result):
+    assert result["exit_code"] == 2, result["stdout"] + result["stderr"]
+    return json.loads(result["stdout"])
+
+
+# ---------------------------------------------------------------------------
+# Ground truth: the signer is the key the builder used
+# ---------------------------------------------------------------------------
+def test_a_signed_container_is_proven_and_the_signer_is_the_key_that_signed_it():
+    path, facts = signed()
+    expected = facts["signers"]["v2"]
+    body = document(run("--apk", path, "--json", "--no-full-document",
+                        "--expected-cn", expected["cn"],
+                        "--expected-signer-sha256", expected["sha256"]))
+    prov = body["results"]["provenance"]
+
+    assert prov["verdict"] == "proven", prov["reasons"]
+    assert prov["checks"]["signature_verified"] is True
+    assert prov["checks"]["signer_matches_expected"] is True
+    assert prov["schemes"]["v1"]["signed"] is True
+    assert prov["schemes"]["v2"]["signed"] is True
+    assert [signer["sha256"].replace(":", "") for signer in prov["signers"]] == [expected["sha256"]]
+    assert prov["signers"][0]["subject"]["CN"] == expected["cn"]
+    assert sorted(prov["signers"][0]["schemes"]) == ["v1", "v2"]
+    assert body["findings"] == []
+
+
+def test_the_fingerprint_is_derived_from_the_certificate_rather_than_pasted():
+    certificate = signing.certificate(signing.VENDOR)
+    expected = hashlib.sha256(certificate).hexdigest()
+    assert signing.fingerprint(certificate) == expected
+    path, _facts = signed("fingerprint.apk")
+    prov = provenance(run("--apk", path, "--json", "--no-full-document"))
+    assert prov["signers"][0]["sha256"].replace(":", "") == expected
+
+
+# ---------------------------------------------------------------------------
+# The differential: one flipped byte inside an entry
+# ---------------------------------------------------------------------------
+def test_one_flipped_byte_inside_an_entry_is_not_proven_and_the_digest_is_named():
+    path, facts = signed("tampered.apk", tamper=True)
+    body = document(run("--apk", path, "--json", "--no-full-document"))
+    prov = body["results"]["provenance"]
+
+    assert prov["verdict"] == "not_proven"
+    assert "digests_match" in prov["reasons"]
+    assert prov["checks"]["digests_match"] is False
+    kinds = [finding["kind"] for finding in body["findings"]]
+    assert "apk_signature_digest_mismatch" in kinds
+    mismatch = next(finding for finding in body["findings"]
+                    if finding["kind"] == "apk_signature_digest_mismatch")
+    assert mismatch["severity"] == "critical"
+
+
+def test_the_untampered_build_of_the_same_container_still_verifies():
+    # The pair that makes the previous test mean something: the same builder,
+    # without the flipped byte, must report a verified signature.
+    path, _facts = signed("clean.apk")
+    prov = provenance(run("--apk", path, "--json", "--no-full-document"))
+    assert prov["verdict"] == "proven"
+    assert prov["checks"]["digests_match"] is True
+
+
+# ---------------------------------------------------------------------------
+# Identity: a valid signature by the wrong key is a repack
+# ---------------------------------------------------------------------------
+def test_a_container_signed_by_a_mirror_is_refused_by_identity():
+    path, facts = signed("repack.apk", v1_key="mirror", v2_key="mirror")
+    vendor = facts["truth"]["package"]
+    body = document(run("--apk", path, "--json", "--no-full-document",
+                        "--package", vendor,
+                        "--expected-cn", signing.VENDOR["cn"],
+                        "--expected-signer-sha256", signing.fingerprint(signing.certificate(signing.VENDOR))))
+    prov = body["results"]["provenance"]
+
+    assert prov["verdict"] == "not_proven"
+    assert prov["checks"]["signature_verified"] is True, "the mirror's signature is valid; that is the point"
+    assert prov["checks"]["signer_matches_expected"] is False
+    assert prov["signers"][0]["subject"]["CN"] == signing.MIRROR["cn"]
+    assert "apk_signer_mismatch" in [finding["kind"] for finding in body["findings"]]
+
+
+def test_two_schemes_signed_by_different_keys_are_a_disagreement():
+    path, _facts = signed("disagree.apk", v1_key="vendor", v2_key="mirror")
+    body = document(run("--apk", path, "--json", "--no-full-document"))
+    prov = body["results"]["provenance"]
+
+    assert prov["checks"]["signers_agree"] is False
+    assert prov["verdict"] == "not_proven"
+    assert "apk_signer_disagreement" in [finding["kind"] for finding in body["findings"]]
+    assert len(prov["signers"]) == 2
+
+
+# ---------------------------------------------------------------------------
+# What the schemes are, one at a time
+# ---------------------------------------------------------------------------
+def test_a_v1_only_container_is_proven_by_its_jar_signature():
+    path, _facts = signed("v1only.apk", sign_v2=False)
+    prov = provenance(run("--apk", path, "--json", "--no-full-document"))
+    assert prov["schemes"]["v1"]["signed"] is True
+    assert prov["schemes"]["v2"]["present"] is False
+    assert prov["verdict"] == "proven"
+
+
+def test_a_v2_only_container_is_proven_by_its_signing_block():
+    path, _facts = signed("v2only.apk", sign_v1=False)
+    prov = provenance(run("--apk", path, "--json", "--no-full-document"))
+    assert prov["schemes"]["v1"]["present"] is False
+    assert prov["schemes"]["v2"]["signed"] is True
+    assert prov["verdict"] == "proven"
+
+
+def test_an_unsigned_container_is_not_proven():
+    blob, truth = re_fixtures.build_apk()
+    path = sandbox() / "unsigned.apk"
+    path.write_bytes(blob)
+    body = document(run("--apk", path, "--json", "--no-full-document"))
+    prov = body["results"]["provenance"]
+    assert prov["verdict"] == "not_proven"
+    assert prov["checks"]["signature_verified"] is False
+    assert prov["signers"] == []
+    assert "apk_signature_absent_or_unverified" in [finding["kind"] for finding in body["findings"]]
+
+
+# ---------------------------------------------------------------------------
+# The comparisons the caller asks for
+# ---------------------------------------------------------------------------
+def test_a_published_hash_that_does_not_match_is_reported():
+    path, facts = signed("hash.apk")
+    body = document(run("--apk", path, "--json", "--no-full-document",
+                        "--source-url", "https://mirror.example/app.apk",
+                        "--source-published", "md5:" + "0" * 32,
+                        "--source-published", "sha256:" + facts["sha256"]))
+    prov = body["results"]["provenance"]
+    assert prov["checks"]["hash_matches_published"] is False
+    assert prov["verdict"] == "not_proven"
+    comparison = {item["algorithm"]: item["matches"] for item in prov["source"]["comparisons"]}
+    assert comparison == {"md5": False, "sha256": True}
+    assert "apk_hash_mismatch" in [finding["kind"] for finding in body["findings"]]
+
+
+def test_the_package_name_is_compared_when_the_run_names_one():
+    path, facts = signed("package.apk")
+    prov = provenance(run("--apk", path, "--json", "--no-full-document",
+                          "--package", "com.example.not.the.one"))
+    assert prov["checks"]["package_matches_expected"] is False
+    assert prov["verdict"] == "not_proven"
+
+
+def test_an_entry_added_after_signing_is_named():
+    path, facts = signed("injected.apk", sign_v2=False, uncovered_entry=("assets/mirror/installer.apk", b"PK\x03\x04payload"))
+    body = document(run("--apk", path, "--json", "--no-full-document"))
+    prov = body["results"]["provenance"]
+    assert prov["schemes"]["v1"]["unsigned_count"] == 1
+    assert prov["schemes"]["v1"]["unsigned_entries"] == ["assets/mirror/installer.apk"]
+    assert prov["checks"]["all_entries_signed"] is False
+    assert "apk_unsigned_entries" in [finding["kind"] for finding in body["findings"]]
+
+
+# ---------------------------------------------------------------------------
+# Refusals: the answer cannot be given, and the class says why
+# ---------------------------------------------------------------------------
+def test_a_remote_target_is_refused_by_class():
+    body = refusals(run("--apk", "https://mirror.example/app.apk", "--json"))
+    assert body["refusal"] == "not_a_local_file"
+
+
+def test_a_file_that_is_not_there_is_refused_by_class():
+    body = refusals(run("--apk", str(sandbox() / "absent.apk"), "--json"))
+    assert body["refusal"] == "not_a_local_file"
+
+
+def test_a_file_that_is_not_an_apk_is_refused_by_class():
+    path = sandbox() / "notes.txt"
+    path.write_text("this is not a container", encoding="utf-8")
+    body = refusals(run("--apk", path, "--json"))
+    assert body["refusal"] == "not_an_apk"
+
+
+def test_a_file_over_the_cap_is_refused_by_class():
+    import io
+    import contextlib
+    import apk_provenance
+
+    path, _facts = signed("big.apk")
+    # The cap is a module constant, so the refusal is driven here rather than by
+    # writing a 512 MB file: the class a large package meets is the same one.
+    original = apk_provenance.APK_LIMIT
+    apk_provenance.APK_LIMIT = 8
+    buffer = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buffer):
+            code = apk_provenance.main(["--apk", path, "--json"])
+    finally:
+        apk_provenance.APK_LIMIT = original
+    assert code == 2
+    assert json.loads(buffer.getvalue())["refusal"] == "too_large"
+
+
+# ---------------------------------------------------------------------------
+# What a reader receives
+# ---------------------------------------------------------------------------
+def test_the_full_document_is_written_and_its_hash_is_the_file():
+    path, facts = signed("document.apk")
+    prov = provenance(run("--apk", path, "--json"))
+    block = prov["report"]["full_document"]
+    assert block, prov["report"]
+    document_path = Path(block["path"])
+    assert document_path.is_file()
+    assert hashlib.sha256(document_path.read_bytes()).hexdigest() == block["sha256"]
+    body = json.loads(document_path.read_text(encoding="utf-8"))
+    assert len(body["entries"]) == len(facts["entries"])
+    assert body["provenance"]["verdict"] == "proven"
+
+
+def test_a_run_without_the_full_document_says_so():
+    path, _facts = signed("nodocument.apk")
+    prov = provenance(run("--apk", path, "--json", "--no-full-document"))
+    assert prov["report"]["full_document"] is None
+    assert "--no-full-document" in prov["report"]["note"]
+
+
+# ---------------------------------------------------------------------------
+# The program's policy decides the stage
+# ---------------------------------------------------------------------------
+def test_a_stage_the_policy_does_not_address_is_refused_by_class():
+    path, _facts = signed("policy.apk")
+    body = refusals(run("--apk", path, "--program", "coinbase", "--stage", "produce", "--json"))
+    assert body["refusal"] == "stage_silent_in_policy"
+    assert "not addressed" in body["detail"]
+
+
+def test_a_program_with_no_policy_record_refuses_every_governed_stage():
+    path, _facts = signed("policy-unknown.apk")
+    body = refusals(run("--apk", path, "--program", "no-such-program", "--stage", "analyse", "--json"))
+    assert body["refusal"] == "stage_silent_in_policy"
+    assert "no policy record" in body["detail"]
+
+
+def test_a_permitted_stage_runs_and_the_record_carries_the_policy_it_rested_on():
+    path, _facts = signed("policy-ok.apk")
+    prov = provenance(run("--apk", path, "--program", "coinbase", "--stage", "analyse",
+                          "--json", "--no-full-document"))
+    assert prov["verdict"] == "proven"
+    assert prov["policy"]["state"] == "offline"
+    assert prov["policy"]["source"] == "https://hackerone.com/coinbase"
+    assert prov["record"]["stage"] == "analyse"
+    assert prov["record"]["policy_state"] == "offline"
