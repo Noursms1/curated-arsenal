@@ -20,6 +20,8 @@ The console that lived on the home page also carried the only page-level finding
 
 A request is now one field in a hash keyed by its case id, with a separate time-ordered index, an atomic single-field delete and a tombstone holding the id and the deletion time and nothing else. The old single-document key is migrated on demand with before and after counts, and left readable. Every storage failure - no store, timeout, refused credential, quota, a document that is not JSON - answers 503 and says nothing was stored, with no internal reason in the page and no case id. The form carries an idempotency key made at render time, so a resend resolves to the request that already exists. The cap refuses a new request with a clear message rather than dropping the oldest. A delete button sits in `/admin` behind the admin secret, a CSRF header and a confirmation.
 
+A key can be re-issued from `/admin`: one action mints a new key for an existing caller, shows it once in the same copy-and-warn box approval uses, and stops the old one resolving on that caller's next request. The old digest joins a revoked set the access layer consults **before** the committed key file, so a caller whose key came from `config/api_keys.json` is covered too - replacing the hash alone would have left the file's copy of the old key working. The key stays on screen until it is dismissed, and leaving the page with one showing asks first, because a key shown once and lost to a reload is a caller nobody can use.
+
 `/admin` says what its statuses mean: a refused secret, a route that is not in this deployment, a deployment that is gone, too many attempts, a server failure - one sentence each, never a bare number. The caller button reads **Revoke** rather than Suspend, because a person who reads Suspend believes it is temporary while it refuses the key on its next request, and a revoked caller reads as revoked in the table. The old single-document pilot key is copied into the new shape on the first read of the admin list, so one deploy turns the door on with no separate migration step.
 
 The announcement is Telegram, and only Telegram: on a durable write the server posts to the Bot API, and the message carries the request id, the arrival time and the `/admin` link and nothing else. `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in Vercel by the owner; there is no fallback transport and no default chat. With either absent, or with the send failing, the request is still stored and the announcement is marked `failed` with its reason, which `/admin` shows and offers to retry; the visitor's answer never depends on it. `GET /api/admin/pilot/telegram-chat-id` reads the bot's latest chat id with `getUpdates` and shows it to the owner alone, so `TELEGRAM_CHAT_ID` is read rather than guessed; it sends nothing and never calls `setWebhook`.
@@ -939,6 +941,22 @@ for an injection flow, and inventing one to get past the class filter is the
 thing that filter exists to stop. The filter refuses the run and the panel shows
 the decision as outstanding.
 
+### The generated record reaches the repository by a pull request, from a job that may write nothing else
+`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+
+The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+
+The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+
+### The check now reads the document, not only the data behind it
+`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+
+`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
+
+`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
+
+The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
+
 ### A failing suite keeps its report, and a test stops assuming where the repository lives
 `cca0cd3` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
 
@@ -1004,21 +1022,6 @@ Every supplied file is hashed at intake and checked against that record on every
 The sample is one synthetic app with three claims about one exported activity, landing on the three verdicts: `supported` where the export state is Arsenal's own reading and the answer was observed in Arsenal's own run; `unsupported` where the same activity answered a caller with no account and the value it returned is a string literal compiled into the build, so reachability is real and the account takeover the customer claims is not; `cannot_determine` where a screenshot shows a token and nothing ties it to the build. The app is compiled with the Android SDK in `.github/workflows/proof-pack-sample.yml`, installed on an emulator beside a harness that declares no permissions, and asked one ordinary question; the record of that run is committed with the run URL, the commit and the hash of the build it ran against, and the pack refuses an observation whose hash is not the hash of the file it is about.
 
 The redaction log names what was removed and why, per line, and records the decisions that kept a value as well: the token the claims are about stays, with the reason, because a pack that redacts the subject of the claim cannot be read. The pack also carries a measured time record per phase - intake, the local run, the pipeline, assembly, formatting - and records human review and communication as not measured with the reason rather than as zero, so a price can be set from cost without the pack setting one.
-### The generated record reaches the repository by a pull request, from a job that may write nothing else
-`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
-
-The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
-
-The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
-
-### The check now reads the document, not only the data behind it
-`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
-
-`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
-
-`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
-
-The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
 
 ## 2026-12-21
 

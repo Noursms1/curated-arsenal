@@ -4935,6 +4935,29 @@ def api_admin_set_plan(caller_id: str):
     return call.respond(result={"caller": caller}, headers=NO_STORE)
 
 
+@app.route("/api/admin/callers/<caller_id>/reissue", methods=["POST"])
+@admin_route()
+def api_admin_reissue(caller_id: str):
+    """Mint a new key for an existing caller. The old one stops resolving on the next request."""
+    call = current_call()
+    try:
+        caller, plaintext = access().reissue(caller_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={
+            "caller": caller,
+            "key": plaintext,
+            "key_shown_once": True,
+            "note": (
+                "Only the hash is stored. Copy this key now: it cannot be shown again. "
+                "The previous key for this caller stopped working."
+            ),
+        },
+        headers=NO_STORE,
+    )
+
+
 @app.route("/api/admin/callers/<caller_id>/suspend", methods=["POST"])
 @admin_route()
 def api_admin_suspend(caller_id: str):

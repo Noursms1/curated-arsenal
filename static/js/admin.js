@@ -99,7 +99,18 @@
         return select;
     }
 
+    var keyOnScreen = false;
+
+    window.addEventListener('beforeunload', function (event) {
+        if (!keyOnScreen) { return undefined; }
+        // A key shown once and then lost to a reload is a caller nobody can use.
+        event.preventDefault();
+        event.returnValue = 'The key on this page cannot be shown again. Copy it before leaving.';
+        return event.returnValue;
+    });
+
     function showKey(caller, key, note) {
+        keyOnScreen = true;
         keyBox.innerHTML = '';
         keyBox.style.display = 'block';
         var heading = document.createElement('strong');
@@ -121,6 +132,7 @@
             }
         }));
         keyBox.appendChild(button('Hide', '', function () {
+            keyOnScreen = false;
             keyBox.style.display = 'none';
             keyBox.innerHTML = '';
         }));
@@ -226,6 +238,20 @@
                 }).catch(function (error) { say(banner, error.message, 'bad'); });
             }));
             if (caller.status === 'active') {
+                actions.appendChild(button('Re-issue key', '', function () {
+                    if (!window.confirm('Issue a new key for ' + caller.label + '? The old key ' +
+                            'stops working on its next request, and the new one is shown once.')) {
+                        return;
+                    }
+                    api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/reissue', {
+                        method: 'POST'
+                    }).then(function (result) {
+                        showKey(result.caller, result.key, result.note);
+                        say(banner, result.caller.label + ' has a new key. The old one is refused.',
+                            'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
                 actions.appendChild(button('Revoke', 'access-danger', function () {
                     if (!window.confirm('Revoke ' + caller.label + '? Its next request is refused, ' +
                             'and a revoked key is not reactivated here.')) {
