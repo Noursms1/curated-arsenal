@@ -687,7 +687,7 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0027607029999998645
+    "seconds": 0.0024032710000057023
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
@@ -696,11 +696,11 @@
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.3360483719999934
+    "seconds": 0.3169194310000023
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.3519105600000003
+    "seconds": 0.3310274199999981
    },
    {
     "phase": "human review",
@@ -713,7 +713,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 15.587719634999994
+  "total_seconds": 15.547350122000006
  },
  "gaps": [
   {

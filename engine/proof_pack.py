@@ -309,6 +309,13 @@ def verdict_for_tag(tag: str) -> str:
     return CANNOT_DETERMINE
 
 
+# The reasons `engine/verdict.py` gives a run that examined something and could not
+# settle the question. They are the inconclusive case, and the pack says so in
+# those words: a reader who meets `missing` must not read it as "nobody looked".
+INCONCLUSIVE_REASONS = ("run_partial", "diagnostics", "truncated", "tentative_only",
+                        "error_reported")
+
+
 def _run_problem(item: Dict[str, Any]) -> Optional[str]:
     """Why the run behind this item cannot carry a claim, or None.
 
@@ -322,8 +329,12 @@ def _run_problem(item: Dict[str, Any]) -> Optional[str]:
     block = item.get("run") or {}
     word = block.get("verdict")
     if word == run_verdict.NOT_CHECKED:
+        reason = block.get("reason") or "no reason recorded"
+        if reason in INCONCLUSIVE_REASONS:
+            return ("the run examined the question and could not settle it (%s), so this "
+                    "link is inconclusive rather than absent" % reason)
         return ("the run that produced it is not-checked (%s), so it examined nothing"
-                % (block.get("reason") or "no reason recorded"))
+                % reason)
     if word == run_verdict.NO_FINDING_IN_CHECKED_SCOPE:
         limits = block.get("limits") or {}
         return ("the run that produced it reported no finding in the scope it checked "
@@ -1160,8 +1171,13 @@ def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, 
         add("| link | tag | what it shows |")
         add("| --- | --- | --- |")
         for item in finding.get("chain") or []:
-            add("| `%s` | `%s` | %s |"
-                % (item["id"], item["tag"], _cell(item.get("shows"))))
+            shown = _cell(item.get("shows"))
+            if item.get("problem"):
+                # The tag says `missing`; the reason says whether anything was
+                # looked at. A reader meets both here, in the same cell, so an
+                # inconclusive link cannot read as one nobody examined.
+                shown = "%s %s" % (_sentence(item.get("shows")), _sentence(item["problem"]))
+            add("| `%s` | `%s` | %s |" % (item["id"], item["tag"], shown))
         add("")
         add("What evidence would change this verdict: %s" % _sentence(finding.get("would_change")))
         add("")

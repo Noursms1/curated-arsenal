@@ -192,6 +192,37 @@ def test_evidence_that_was_checked_and_is_inconclusive_is_not_unsupported():
     assert "inconclusive" in proof_pack.MEANING[proof_pack.CANNOT_DETERMINE]
 
 
+def _inconclusive_pack():
+    links = [_link(id="L1", tag=proof_pack.OBSERVED, source="a local run",
+                   shows="the activity answered, but the result carried no account",
+                   run={"verdict": "not-checked", "reason": "run_partial"})]
+    return proof_pack.pack(
+        case={"id": "inconclusive", "title": "inconclusive evidence"},
+        artefact={"name": "app.apk", "sha256": "0" * 64, "bytes": 1,
+                  "package": "com.example.app"},
+        policy={}, claims=[_claim(["L1"])], links=links,
+        runs=[{"tool": "mobile_intent_survey", "verdict": "not-checked",
+               "reason": "run_partial", "requests_sent": 0, "files_examined": 1}],
+        coverage=proof_pack.vrt_coverage(ROOT), ai={"used": False},
+        time={"phases": [], "total_seconds": 0.0},
+        generated_at="2026-12-22T11:00:00Z")
+
+
+def test_a_link_that_was_checked_and_could_not_settle_it_says_so_where_a_reader_meets_it():
+    """The tag is `missing`; the pack must not let that read as "nobody looked".
+
+    The chain's tag is the vocabulary's, and it stays `missing` because the seven
+    tags are frozen. What the pack controls is the sentence beside it: an
+    inconclusive link says, in the table cell a reader reads, that the run
+    examined the question and could not settle it.
+    """
+    rendered = proof_pack.render(_inconclusive_pack())
+    finding = rendered.split("## Finding 1", 1)[1].split("## Gaps", 1)[0]
+    assert "inconclusive rather than absent" in finding
+    assert "could not settle it" in finding
+    assert "examined nothing" not in finding
+
+
 # --------------------------------------------------------------------------
 # The renderer's refusal
 # --------------------------------------------------------------------------
