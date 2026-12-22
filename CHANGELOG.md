@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The store build of the Capital.com app runs on the emulator, so gate 4 is open
+`0000000` - `config/mobile_environments.json`, `cases/capital-com-route.json`.
+
+The route said the path was blocked at the environment gate and named the test that
+settles it. The test ran: the pinned store build of `com.capital.trading` (sha256
+635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51, version 1.66.0) was
+fetched, proven by `apk_provenance`, installed with `adb install` returning 0, and
+launched cold into `com.capital.trading/.MainActivity`.
+
+The process was still alive and holding window focus at 61 seconds. Logcat carried 5,769
+lines and an empty crash buffer, with no Play Integrity, SafetyNet, tamper or root check
+firing; DroidGuard started and the app kept running. Nothing was sent beyond what the app
+itself did on launch, nothing was instrumented and the APK was not modified, so the
+observation is of the vendor's build as it ships.
+
+That observation is recorded in `config/mobile_environments.json` with the run, the
+commit, the probe and the artifact that produced it, which is the only way the gate reads
+an entry at all. With it the route moves: gates 1 to 7 now read open or bounded, and the
+first stop is gate 8, the Signal requirement, which asks a HackerOne question of an
+Intigriti program and is recorded as unknown rather than assumed.
+
 ### Capital.com is a recorded program, and its store build gets the same launch probe
 `5010876` - `config/mobile_stages.json`, `data/policies/capitalcom.md`,
 `cases/capital-com-program.json`, `cases/capital-com-program-page.txt`,
