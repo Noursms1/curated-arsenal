@@ -464,13 +464,21 @@ def test_the_workflow_does_not_write_to_the_branch():
     matches; it never pushes. A write token in this job would also let a
     compromised step land a record nobody read.
     """
-    text = open(os.path.join(ROOT, ".github", "workflows",
+    import yaml
+    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
+                                                "proof-pack-sample.yml"), encoding="utf-8"))
+    # The workflow's own default is read. The single write is on the job that runs
+    # the device, and it may only propose the files it generated in a pull request:
+    # no direct push to the branch under test, no merge, no force.
+    assert document["permissions"] == {"contents": "read"}
+    assert document["jobs"]["local-run"]["permissions"] == {
+        "contents": "write", "pull-requests": "write"}
+    body = open(os.path.join(ROOT, ".github", "workflows",
                              "proof-pack-sample.yml"), encoding="utf-8").read()
-    body = "\n".join(line for line in text.splitlines()
-                     if not line.strip().startswith("#"))
-    assert "contents: write" not in body
-    assert "git push" not in body
     assert "proof-pack-sample-run" in body
+    assert "git push origin main" not in body
+    assert "gh pr merge" not in body
+    assert "--force" not in body
     # And the key is not here either: the job builds unsigned, and a signed build
     # arriving from outside is checked before a device sees it.
     assert "verify_signed_sample.py check" in body

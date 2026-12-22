@@ -609,8 +609,8 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
 
     gaps = [
         {"needs": "the vendor's build identity",
-         "why_missing": ("the APK is signed with a key generated in the run that built it, so "
-                         "nothing ties it to the vendor's published build"),
+         "why_missing": ("the APK is signed with the case's own test-only key, not the "
+                         "vendor's, so nothing ties it to the vendor's published build"),
          "owner": "customer",
          "settles": "a vendor-signed build, or the hash the vendor published for this version"},
         {"needs": "a policy sentence covering static analysis of a supplied build",
