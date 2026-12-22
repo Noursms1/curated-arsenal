@@ -22,6 +22,7 @@ set -uo pipefail
 OUT=${SAMPLE_RUN_OUT:-${RUNNER_TEMP:-/tmp}/proof-pack-sample-run}
 mkdir -p "$OUT"
 
+probe_started=$(date +%s.%N)
 python3 engine/mobile_intent_survey.py \
   --target "$SAMPLE_PACKAGE" \
   --apk "$SAMPLE_APK" \
@@ -32,18 +33,32 @@ python3 engine/mobile_intent_survey.py \
   --out "$OUT" \
   --mode offline
 rc=$?
+probe_seconds=$(python3 -c "import sys; print('%.3f' % (float(sys.argv[2]) - float(sys.argv[1])))" \
+  "$probe_started" "$(date +%s.%N)")
 
 # The record is written whether the probe ran or refused, so a red job leaves a
 # reason behind instead of only a log nobody kept.
-python3 - "$OUT" "$SAMPLE_APK" "$SAMPLE_PACKAGE" "$rc" <<'PY'
+python3 - "$OUT" "$SAMPLE_APK" "$SAMPLE_PACKAGE" "$rc" "$probe_seconds" <<'PY'
 import json, os, subprocess, sys, datetime
 
 out, apk, package, rc = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+probe_seconds = float(sys.argv[5]) if len(sys.argv) > 5 else None
 probe = {}
 path = os.path.join(out, "probe.json")
 if os.path.isfile(path):
     with open(path, "r", encoding="utf-8") as handle:
         probe = json.load(handle)
+# The survey writes its own report whether the probe ran or refused, and a
+# refusal with no reason beside it is a record nobody can act on.
+survey = {}
+survey_path = os.path.join(out, "survey.json")
+if os.path.isfile(survey_path):
+    with open(survey_path, "r", encoding="utf-8") as handle:
+        survey = json.load(handle)
+summary = ""
+md_path = os.path.join(out, "survey.md")
+if os.path.isfile(md_path):
+    summary = open(md_path, "r", encoding="utf-8").read()[:4000]
 
 def prop(name):
     try:
@@ -85,6 +100,9 @@ record = {
         "bytes": os.path.getsize(apk),
     },
     "probe": probe,
+    "refusal": survey.get("refusal"),
+    "survey_summary": summary,
+    "probe_seconds": probe_seconds,
     "exit_code": rc,
 }
 with open(os.path.join(out, "observation.json"), "w", encoding="utf-8") as handle:

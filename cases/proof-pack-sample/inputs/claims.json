@@ -2,31 +2,25 @@
   "customer": "Redline Mobile Testing (synthetic)",
   "program": "Northwind Mobility",
   "asset": "com.northwind.tickets 4.2.1",
+  "received_at": "2026-12-21T18:40:00Z",
   "claims": [
     {
       "id": "C-1",
-      "statement": "Any app installed on the same device can start com.northwind.tickets/.share.ShareReceiverActivity and hand it a share.",
+      "statement": "Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.",
       "class": "android_exported_component",
-      "stages": [
-        "analyse"
-      ]
+      "stages": ["analyse", "produce"]
     },
     {
       "id": "C-2",
-      "statement": "The build ships a live AWS access key, AKIA3F7Q2ZJ5XKQ7WY6N, that authenticates to the production ticket bucket.",
-      "class": "android_secret_literal",
-      "stages": [
-        "analyse"
-      ]
+      "statement": "The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent.",
+      "class": "android_intent_redirection",
+      "stages": ["analyse"]
     },
     {
       "id": "C-3",
-      "statement": "ShareReceiverActivity forwards the intent it receives to the non-exported .internal.SyncService, so a third-party app can drive the sync service.",
-      "class": "android_intent_redirection",
-      "stages": [
-        "analyse",
-        "produce"
-      ]
+      "statement": "The app leaks account session tokens to any caller. Screenshot of the returned token attached.",
+      "class": "android_secret_literal",
+      "stages": ["analyse"]
     }
   ]
 }

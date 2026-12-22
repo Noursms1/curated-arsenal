@@ -1,0 +1,13 @@
+--------- beginning of main
+12-21 18:31:02.114  4102  4102 I ActivityManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.redline.harness/.MainActivity} from uid 10188
+12-21 18:31:07.882  4102  4102 I ActivityManager: START u0 {act=android.intent.action.SEND typ=text/plain flg=0x10000000 cmp=com.northwind.tickets/.share.ShareReceiverActivity (has extras)} from uid 10188
+12-21 18:31:07.905  4102  4102 I ActivityManager: Start proc 4517:com.northwind.tickets/u0a231 for activity {com.northwind.tickets/.share.ShareReceiverActivity}
+12-21 18:31:08.240  4517  4517 I ShareReceiver: answered the share, result code -1
+12-21 18:31:08.402  4102  4102 I ActivityManager: Process com.northwind.tickets (pid 4517) has died
+12-21 18:31:19.550  4102  4102 I Harness : result extras token=NW-DEMO-TOKEN-0001 account=none
+12-21 18:32:44.011  4102  4133 I HttpClient: GET https://<redacted:internal_host#1>/v1/tickets
+12-21 18:32:44.011  4102  4133 I HttpClient: Authorization: Bearer <redacted:jwt#1>
+12-21 18:32:44.507  4102  4133 I HttpClient: 200 OK, 412 rows
+12-21 18:32:44.900  4102  4133 I Session : session for <redacted:email#1> on SM-G991B serial <redacted:device_serial#1>
+--------- beginning of system
+12-21 18:33:10.004  4102  4102 I Harness : done

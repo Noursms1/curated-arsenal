@@ -1,0 +1,133 @@
+# The proof pack: what the evidence is worth
+
+The product this document describes is sold to mobile-testing companies and
+freelancers, not to hunters, and it is not a scanner. A customer sends three
+things:
+
+- an APK they are authorised to test;
+- the scope or policy file that authorises it;
+- the evidence they collected.
+
+Arsenal never touches the customer's target and never runs an exploit against a
+third party. It reads the build it was sent, runs the same build in its own
+environment when a claim needs an observation, and produces one pack: the hashes,
+the manifest and intent surface, the policy quoted or its silence recorded,
+reproduction steps, the gaps, a redaction log, an AI disclosure and a record of
+the time the work took.
+
+## Three verdicts, about the evidence
+
+    supported          every critical link in the claim's chain is Arsenal's own
+                       reading, its own run, or a quote from the policy
+    unsupported        the evidence contradicts the claim
+    cannot_determine   a critical link is the customer's unverified evidence, or is
+                       missing, and the pack names which
+
+None of the three is a statement about the app. The pack does not say the app is
+free of vulnerabilities, that a vulnerability is confirmed, or that a report will
+be accepted or paid, and `engine/proof_pack.py::validate` refuses pack text that
+drifts into any of them.
+
+## Seven tags, one per item
+
+Every item in the pack carries one tag:
+
+| tag | what it is |
+| --- | --- |
+| `recomputed_from_supplied_apk` | Arsenal computed it from the APK it holds |
+| `observed_in_local_run` | Arsenal observed it by running the app itself |
+| `quoted_from_policy_snapshot` | quoted from the policy document it was given |
+| `client_supplied_unverified` | the customer gave it; Arsenal did not verify it |
+| `derived` | computed from other items, and no stronger than the weakest of them |
+| `missing` | the check did not run, or nothing was supplied |
+| `contradicted` | the evidence says the opposite |
+
+`derived` is not a tag in its own right. A derived item is resolved to the
+weakest tag among its inputs, so a value computed from the customer's log and the
+APK is worth exactly what the log is worth.
+
+Three distinctions the code holds on purpose, because they are where the product
+is either honest or worthless:
+
+- A hash proves the file did not change after Arsenal received it. It does not
+  prove a screenshot is genuine, or that a log line happened.
+- An APK check proves a property of the delivered copy with that hash. It does not
+  prove the copy is the vendor's published build.
+- An item derived from the artefact and an item the customer supplied are never
+  the same kind of thing, whatever they both assert. A supplied item is not
+  upgraded by being hashed, quoted or repeated.
+
+## The mapping
+
+    contradicted anywhere in a critical chain   -> unsupported, whatever else is there
+    missing or client_supplied_unverified       -> cannot_determine, never supported
+    every critical link strong                  -> supported
+
+The verdict is computed, never declared: `claim()` refuses a claim that arrives
+with a verdict, and `judge()` derives the word from the tags in the chain. The
+refusal to print `supported` while a critical link is the customer's unverified
+evidence lives in `render()`, not in a reviewer's habit, so a pack assembled by
+hand cannot reach a reader as supported when its own links say otherwise.
+
+`validate()` recomputes each finding's verdict from its tags and refuses one that
+was written stronger than its evidence.
+
+## Intake
+
+Every supplied file is hashed once, when it arrives, and the record is kept beside
+the case. Every later read is checked against it. A file whose bytes are not the
+bytes that were hashed at intake is tagged `contradicted`, with the two hashes
+named, rather than quoted as if it were the file the customer sent.
+
+That is what makes the acceptance tests automatic: swap the screenshot, edit a
+timestamp in the log, delete the build hash from the run record, and the verdict
+falls on its own.
+
+## The sample case
+
+`cases/proof-pack-sample/` is one synthetic app, one policy and three claims that
+land on the three verdicts:
+
+| claim | what it says | verdict | why |
+| --- | --- | --- | --- |
+| C-1 | any app can start the exported share activity and it answers with a token | `supported` | the export state is Arsenal's own reading of the delivered copy, and the answer was observed in Arsenal's own run on an emulator |
+| C-2 | the token is the signed-in user's session token, so any app can take over an account | `unsupported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build, so it is not issued per user |
+| C-3 | the app leaks session tokens, screenshot attached | `cannot_determine` | the screenshot is the customer's and unverified, and nothing ties it to this build: no raw intent, no hash, no version |
+
+The app is real: `cases/proof-pack-sample/app` is compiled with the Android SDK
+build-tools in `.github/workflows/proof-pack-sample.yml`, installed on an emulator
+beside a harness that declares no permissions, and asked one ordinary question.
+The record of that run is committed at
+`cases/proof-pack-sample/local-run/observation.json` with the run URL, the commit
+and the hash of the build it ran against, and the pack refuses it if the hash it
+names is not the hash of the file the pack is about.
+
+Rebuild the pack from the committed build and run record:
+
+    python3 scripts/build_proof_pack_sample.py
+    python3 scripts/build_proof_pack_sample.py --check
+
+`--check` compares the committed pack with what the pipeline produces now,
+excluding the clock and the measured timings.
+
+## What the pack does not do
+
+- It does not decide whether a finding is worth submitting. `docs/PROOF.md` and
+  `engine/acceptance.py` own that.
+- It does not read an APK itself. `apk_surface`, `android_manifest_audit` and
+  `apk_deeplink_map` do, and their run verdicts travel into the pack.
+- It does not decide what a program permits. `engine/program_rules.py` quotes the
+  policy, and the pack records the quote or the silence. Silence is recorded as
+  silence and never as permission.
+- It does not price anything. It records the measured time of each phase, and a
+  phase it cannot measure is recorded as not measured with the reason, never as
+  zero.
+
+## The AI disclosure
+
+The pack carries a record of AI use in the shape `engine/ai_assistance.py`
+defines, and the record says what the model did and what validated the result. In
+this build the model wrote the code and the prose; every verdict, hash, policy
+quote and redaction entry is computed by that code from the recorded links. The
+researcher attestation that a platform asks for is the customer's to make, so it
+is recorded as absent and listed in the gaps rather than signed on their behalf.

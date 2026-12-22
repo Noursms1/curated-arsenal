@@ -252,7 +252,9 @@ _TOKEN_RE = re.compile(r"<redacted:[a-z_]+#\d+>")
 
 
 def redact_document(text: Any, *, rules: Optional[Sequence[Dict[str, Any]]] = None,
-                    keep_rules: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
+                    keep_rules: Optional[Sequence[Dict[str, Any]]] = None,
+                    keep_values: Optional[Sequence[str]] = None,
+                    keep_why: Optional[str] = None) -> Dict[str, Any]:
     """Redact one evidence file and log every removal with its reason.
 
     Returns `{"text": str, "removals": [...], "kept": [...], "counts": {...}}`.
@@ -265,6 +267,7 @@ def redact_document(text: Any, *, rules: Optional[Sequence[Dict[str, Any]]] = No
     before and after instead of the difference.
     """
     body = "" if text is None else str(text)
+    keep_values = [value for value in (keep_values or []) if value]
     rules = list(rules if rules is not None else DOCUMENT_RULES)
     keep_rules = list(keep_rules if keep_rules is not None else DOCUMENT_KEPT)
 
@@ -281,6 +284,17 @@ def redact_document(text: Any, *, rules: Optional[Sequence[Dict[str, Any]]] = No
             def _replace(match, rule=rule, group=group, number=number):
                 value = match.group(group) if group else match.group(0)
                 if _TOKEN_RE.fullmatch(value or ""):
+                    return match.group(0)
+                if value in keep_values:
+                    # The caller named this value as the subject of what it is
+                    # studying. Removing it would remove the thing the pack is
+                    # about, so the decision is recorded and the value stays.
+                    kept.append({
+                        "line": number,
+                        "rule": "named_subject",
+                        "class": "subject_value",
+                        "why": keep_why or "a value the caller named as the subject",
+                    })
                     return match.group(0)
                 key = (rule["id"], value)
                 if key not in tokens:

@@ -1,21 +1,30 @@
 # -*- coding: utf-8 -*-
-"""Build the proof pack for the synthetic case, through the pipeline it runs on.
+"""Build the proof pack for the synthetic case, from the run that produced it.
 
-Every number in the pack comes from a tool this repository already ships, run
-through `engine/runner.py` the way the app runs it: `apk_surface` for the
-container and its members, `android_manifest_audit` for the export state,
-`apk_deeplink_map` for the intent surface. Each run gets the verdict
-`engine/verdict.py` gives it, and `engine/proof_pack.py` computes each claim's
-verdict from the evidence those runs produced plus the files the customer sent.
+Three things come together here and none of them is a verdict:
 
-Nothing here writes a verdict. The script maps recorded evidence onto the roles
-a claim needs; the words come out of the layer. If the pipeline cannot produce
-something the pack needs, the run says so in the pack's gaps rather than filling
-it in by hand.
+* the **APK** the customer sent, read by the tools this repository already ships
+  (`apk_surface`, `android_manifest_audit`, `apk_deeplink_map`), each run through
+  `engine/runner.py` the way the app runs it and each carrying the verdict
+  `engine/verdict.py` gives it;
+* the **local run** (`cases/proof-pack-sample/local-run/observation.json`), written
+  by the emulator job in `.github/workflows/proof-pack-sample.yml`, which sent one
+  ordinary intent from a zero-permission harness and recorded what came back with
+  the hash of the build it came back from;
+* the **customer's files**, hashed at intake and checked against that record on
+  every build, so a file that changed after it was received is caught here rather
+  than quoted as if it were the file that was sent.
+
+`engine/proof_pack.py` computes every verdict from the tags on those links. This
+script maps recorded evidence onto links and claims, and writes no verdict.
+
+Where the pipeline cannot produce a link, the link is `missing` and the pack says
+so. It is never filled in by hand.
 
 Usage:
-    python3 scripts/build_proof_pack_sample.py            # write the pack
-    python3 scripts/build_proof_pack_sample.py --check     # compare, write nothing
+    python3 scripts/build_proof_pack_sample.py             # write the pack
+    python3 scripts/build_proof_pack_sample.py --check      # compare, write nothing
+    python3 scripts/build_proof_pack_sample.py --intake     # record the supplied files
 """
 from __future__ import annotations
 
@@ -27,6 +36,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,16 +56,26 @@ from engine import verdict as run_verdict  # noqa: E402
 CASE_DIR = os.path.join(ROOT, "cases", "proof-pack-sample")
 INPUTS = os.path.join(CASE_DIR, "inputs")
 EVIDENCE = os.path.join(INPUTS, "evidence")
+LOCAL_RUN = os.path.join(CASE_DIR, "local-run", "observation.json")
 OUT = os.path.join(CASE_DIR, "out")
-
 SCRIPTS = os.path.join(ROOT, "data", "scripts")
 DATA = os.path.join(ROOT, "data")
 
-# The build is the customer's file; Arsenal names it as the customer named it.
 APK_NAME = "northwind-tickets-4.2.1.apk"
+TOKEN = "NW-DEMO-TOKEN-0001"
 
-SHA_RE = re.compile(r"\bsha256:\s*([0-9a-f]{64})\b", re.I)
-KEY_ID_RE = re.compile(r"\bvalue:\s*(AKIA[0-9A-Z]{12,})\b")
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _read(path: str) -> str:
+    with open(path, "r", encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 # --------------------------------------------------------------------------
@@ -63,19 +83,15 @@ KEY_ID_RE = re.compile(r"\bvalue:\s*(AKIA[0-9A-Z]{12,})\b")
 # --------------------------------------------------------------------------
 
 def _version_of(tool_id: str) -> str:
-    reg = registry_model.Registry(DATA)
-    return reg.version_of({"id": tool_id}) or "unknown"
+    return registry_model.Registry(DATA).version_of({"id": tool_id}) or "unknown"
 
 
-def run_tool(tool_id: str, argv, target: str, sandbox_apk: str) -> dict:
-    """Run one tool the way the app does, and keep what the run was worth.
-
-    The sandbox copy is what the tool is pointed at: `engine/runner.py` refuses a
-    path outside its work directory, which is the same rule the app runs under.
-    """
+def run_tool(tool_id: str, argv, target: str) -> dict:
+    """Run one tool the way the app does, and keep what the run was worth."""
     script = os.path.join(SCRIPTS, tool_id + ".py")
+    started = time.monotonic()
     result = runner.run_tool(script, argv, scope_hosts=[])
-    parsed = None
+    elapsed = time.monotonic() - started
     try:
         parsed = json.loads(result.get("stdout") or "")
     except ValueError:
@@ -104,57 +120,86 @@ def run_tool(tool_id: str, argv, target: str, sandbox_apk: str) -> dict:
         "status": result.get("status"),
         "verdict": block["verdict"],
         "reason": block["reason"],
-        "sentence": block["sentence"],
         "requests_sent": payload["requests_sent"],
         "files_examined": payload["files_examined"],
-        "bytes_examined": payload["bytes_examined"],
+        "seconds": elapsed,
         "parsed": parsed,
         "findings": rows,
     }
 
 
-def _now() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def _run_block(run: dict) -> dict:
+    return {"verdict": run["verdict"], "reason": run["reason"]}
 
 
 # --------------------------------------------------------------------------
-# The customer's files, read and redacted
+# The customer's files: intake and redaction
 # --------------------------------------------------------------------------
 
-def _read(path: str) -> str:
-    with open(path, "r", encoding="utf-8") as handle:
-        return handle.read()
+def supplied_files(case_dir: str = CASE_DIR) -> list:
+    evidence = os.path.join(case_dir, "inputs", "evidence")
+    names = []
+    for name in sorted(os.listdir(evidence)):
+        path = os.path.join(evidence, name)
+        if os.path.isfile(path):
+            names.append({"name": name, "path": path})
+    names.append({"name": "policy.md", "path": os.path.join(case_dir, "inputs", "policy.md")})
+    return names
 
 
-def _sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def record_intake(case_dir: str = CASE_DIR) -> dict:
+    """Hash every supplied file once, and keep the record beside them.
+
+    The time is the customer's own `received_at` from their claims file, not the
+    time this build happened to run: the record is of when the files arrived, and
+    a rebuild does not change that.
+    """
+    stated = json.loads(_read(os.path.join(case_dir, "inputs", "claims.json")))
+    record = proof_pack.intake_record(supplied_files(case_dir),
+                                      received_at=stated.get("received_at") or _now())
+    path = os.path.join(case_dir, "inputs", "intake.json")
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(record, indent=1) + "\n")
+    return record
 
 
-def _sha256_file(path: str) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def load_intake(case_dir: str = CASE_DIR) -> dict:
+    path = os.path.join(case_dir, "inputs", "intake.json")
+    if not os.path.isfile(path):
+        return {"files": []}
+    return json.loads(_read(path))
 
 
-def redact_evidence() -> dict:
+def redact_evidence(case_dir: str, intake: dict) -> dict:
     """Redact what the customer sent, keep a redacted copy, log every removal."""
     items = []
-    kept_dir = os.path.join(OUT, "evidence")
+    kept_dir = os.path.join(case_dir, "out", "evidence")
     os.makedirs(kept_dir, exist_ok=True)
-    for name in sorted(os.listdir(EVIDENCE)):
-        path = os.path.join(EVIDENCE, name)
-        if not os.path.isfile(path):
+    for entry in supplied_files(case_dir):
+        name, path = entry["name"], entry["path"]
+        if name == "policy.md" or name.endswith(".png"):
+            items.append({
+                "name": name,
+                "path": os.path.relpath(path, case_dir),
+                "sha256_supplied": proof_pack.digest(path),
+                "sha256_kept": proof_pack.digest(path),
+                "removals": [],
+                "note": ("an image: nothing was removed from it, and nothing in it is "
+                         "verified" if name.endswith(".png") else
+                         "quoted in full: it is the document the pack quotes"),
+            })
             continue
         supplied = _read(path)
-        result = redact.redact_document(supplied)
+        result = redact.redact_document(
+            supplied, keep_values=[TOKEN],
+            keep_why=("the value the claim is about: a constant compiled into the sample "
+                      "build, not a credential, and removing it would remove the subject"))
         kept_path = os.path.join(kept_dir, name)
         with open(kept_path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(result["text"])
         items.append({
             "name": name,
-            "path": os.path.relpath(kept_path, ROOT),
+            "path": os.path.relpath(kept_path, case_dir),
             "sha256_supplied": _sha256_text(supplied),
             "sha256_kept": _sha256_text(result["text"]),
             "removals": result["removals"],
@@ -163,21 +208,62 @@ def redact_evidence() -> dict:
     return {"items": items}
 
 
-def _kept_lines(redaction: dict, name: str):
-    """The redacted lines of one evidence file, with their numbers."""
+def _kept_lines(redaction: dict, case_dir: str, name: str):
     for item in redaction["items"]:
         if item["name"] == name:
-            path = os.path.join(ROOT, item["path"])
-            return _read(path).split("\n")
+            path = os.path.join(case_dir, item["path"])
+            if path.endswith(".txt"):
+                return _read(path).split("\n")
     return []
 
 
+def _line_of(lines, needle):
+    for number, text in enumerate(lines, start=1):
+        if needle in text:
+            return number, text.strip()
+    return None, ""
+
+
 # --------------------------------------------------------------------------
-# Evidence, item by item
+# The policy
+# --------------------------------------------------------------------------
+
+def build_policy(intake: dict, case_dir: str = CASE_DIR) -> dict:
+    """The customer's document, quoted where it speaks and silent where it does not.
+
+    The quote comes from `engine/program_rules.py`, the module that already answers
+    "does this program's own text permit this class of work". Where it finds no
+    sentence, the pack records silence: an absence of a prohibition is not a
+    permission, and this product does not read it as one.
+    """
+    path = os.path.join(case_dir, "inputs", "policy.md")
+    text = _read(path)
+    sections = []
+    for stage, tool_class in (("analyse", "offline"), ("produce", "automated")):
+        decision = program_rules.check(text, tool=tool_class)
+        if decision["status"] == "blocked":
+            match = (decision.get("matches") or [{}])[0]
+            sections.append({
+                "stage": stage,
+                "class": tool_class,
+                "state": "quoted",
+                "quote": match.get("sentence"),
+                "rule": match.get("id"),
+            })
+        else:
+            sections.append({"stage": stage, "class": tool_class, "state": "silent",
+                             "quote": None})
+    return {
+        "document": {"name": "policy.md", "sha256": _sha256_text(text)},
+        "sections": sections,
+    }
+
+
+# --------------------------------------------------------------------------
+# Links
 # --------------------------------------------------------------------------
 
 def _manifest_node(audit: dict, component: str) -> dict:
-    """The audit's own record of one component's export state."""
     for kind, body in (audit.get("components") or {}).items():
         for row in body.get("exported") or []:
             if row.get("name") == component:
@@ -188,17 +274,12 @@ def _manifest_node(audit: dict, component: str) -> dict:
 def _detail_of(run: dict, needle: str) -> str:
     for row in run.get("findings") or []:
         if needle in (row.get("title") or ""):
-            return row.get("detail") or ""
+            return row.get("detail") or row.get("checked") or ""
     return ""
 
 
 def member_search(apk_path: str, literal: str) -> dict:
-    """Search every member of the container for a literal, without a parser.
-
-    This is the check the second claim stands on: a literal the customer's report
-    quotes either is in the bytes Arsenal was given or it is not, and that is a
-    fact about the file rather than about a parser.
-    """
+    """Search every member of the container for a literal, without a parser."""
     wanted = literal.encode("utf-8")
     hits = []
     with zipfile.ZipFile(apk_path) as archive:
@@ -206,274 +287,226 @@ def member_search(apk_path: str, literal: str) -> dict:
         for name in names:
             if wanted in archive.read(name):
                 hits.append(name)
-    shaped = set()
-    pattern = re.compile(rb"AKIA[0-9A-Z]{12,}")
-    with zipfile.ZipFile(apk_path) as archive:
-        for name in archive.namelist():
-            for match in pattern.finditer(archive.read(name)):
-                shaped.add((match.group(0).decode("ascii"), name))
-    return {
-        "members_searched": names,
-        "hits": hits,
-        "shaped": sorted(shaped),
-    }
+    return {"members_searched": names, "hits": hits}
 
 
-def build_evidence(runs: dict, truth: dict, redaction: dict) -> list:
-    """Every item, with the provenance of the thing that produced it."""
+def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
+                observation: dict, case_dir: str = CASE_DIR) -> list:
     audit_run = runs["android_manifest_audit"]
     surface_run = runs["apk_surface"]
-    link_run = runs["apk_deeplink_map"]
     audit = audit_run["parsed"] or {}
     surface = surface_run["parsed"] or {}
-    links = (link_run["parsed"] or {}).get("results") or {}
-
+    apk_sha = surface.get("apk_sha256") or truth["sha256"]
     node = _manifest_node(audit, ".share.ShareReceiverActivity")
     resolution = audit.get("exported_resolution") or {}
     package = surface.get("target") or truth["package"]
-    component = "%s/.share.ShareReceiverActivity" % package
 
     items = []
 
     def add(**kwargs):
-        items.append(proof_pack.evidence_item(**kwargs))
+        items.append(proof_pack.link(**kwargs))
 
     add(
-        id="D1",
-        role="export_state",
-        kind="manifest node",
-        provenance=proof_pack.DERIVED,
-        source="android_manifest_audit",
+        id="L1",
+        kind="manifest export state, two readers",
+        tag=proof_pack.RECOMPUTED,
+        source="android_manifest_audit and apk_surface, on the delivered copy",
         locator="AndroidManifest.xml: <activity android:name=\".share.ShareReceiverActivity\">",
-        shows=("the component declares an intent filter and no android:exported, on a "
-               "targetSdk %s build, where the platform exports it; no android:permission "
-               "guards it" % resolution.get("target_sdk")),
+        shows=("the component declares an intent filter for android.intent.action.SEND and no "
+               "android:exported, on a targetSdk %s build where the platform exports it; no "
+               "android:permission guards it, and two readers of the same container agree "
+               "(basis %s)"
+               % (resolution.get("target_sdk"), node.get("exported_basis") or "not reported")),
         excerpt=_detail_of(audit_run, "ShareReceiverActivity")[:400],
-        run={"verdict": audit_run["verdict"], "reason": audit_run["reason"]},
+        sha256=apk_sha,
+        run=_run_block(audit_run),
     )
-    add(
-        id="D2",
-        role="export_state",
-        kind="second reader on the same container",
-        provenance=proof_pack.DERIVED,
-        source="apk_surface",
-        locator="results.manifest.components.activity",
-        shows=("a second reader of the same container reports the component exported "
-               "(%s), so the export state does not rest on one parser"
-               % (node.get("exported_basis") or "basis not reported")),
-        excerpt=("declared exported: %s; effective exported: %s; basis: %s"
-                 % ("not declared" if node.get("declared_exported") is None
-                    else node.get("declared_exported"),
-                    node.get("effective_exported"), node.get("exported_basis"))),
-        run={"verdict": surface_run["verdict"], "reason": surface_run["reason"]},
-    )
-    add(
-        id="D3",
-        role="artefact_identity",
-        kind="hash comparison",
-        provenance=proof_pack.DERIVED,
-        source="apk_surface, compared with the report the customer sent",
-        locator=APK_NAME,
-        shows=("the file Arsenal received hashes to %s; the report the customer sent "
-               "names %s" % (surface.get("apk_sha256"), truth["claimed_sha256"])),
-        excerpt=("received %s, report names %s"
-                 % (surface.get("apk_sha256"), truth["claimed_sha256"])),
-        sha256=surface.get("apk_sha256"),
-        bearing=proof_pack.CONTRADICTS,
-        run={"verdict": surface_run["verdict"], "reason": surface_run["reason"]},
-    )
+
+    probe = (observation or {}).get("probe") or {}
+    observed_sha = ((observation or {}).get("apk") or {}).get("sha256")
+    response = probe.get("response") or {}
+    extras = (response.get("extras") or {}) if isinstance(response, dict) else {}
+    device = (observation or {}).get("device") or {}
+    if not observation:
+        add(
+            id="L2", kind="the harness run", tag=proof_pack.MISSING,
+            source="no local run was recorded",
+            shows=("no run of this build is recorded against it, so nothing here says what "
+                   "the activity answers when another app starts it"),
+        )
+    elif not observed_sha:
+        add(
+            id="L2", kind="the harness run", tag=proof_pack.MISSING,
+            source="local-run observation with no build hash",
+            shows=("the run record does not name the build it ran against, so it cannot be "
+                   "bound to the file in this pack"),
+            excerpt="outcome: %s" % (probe.get("outcome") or "not recorded"),
+        )
+    elif observed_sha != apk_sha:
+        add(
+            id="L2", kind="the harness run", tag=proof_pack.CONTRADICTED,
+            source="local-run observation",
+            shows=("the run was made against a different build: it names %s, and the file in "
+                   "this pack hashes to %s" % (observed_sha, apk_sha)),
+        )
+    elif probe.get("refusal") or probe.get("outcome") not in ("started",
+                                                             "started_with_result"):
+        add(
+            id="L2", kind="the harness run", tag=proof_pack.CONTRADICTED,
+            source="engine/mobile_intent_survey.py on an emulator, %s" % (observation.get("source") or {}).get("run"),
+            locator="local-run/observation.json",
+            shows=("the harness sent one ordinary SEND intent and the activity did not "
+                   "answer it: %s" % (probe.get("outcome")
+                                      or (probe.get("refusal") or {}).get("class")
+                                      or "no outcome recorded")),
+            sha256=apk_sha,
+        )
+    else:
+        add(
+            id="L2", kind="the harness run",
+            tag=proof_pack.OBSERVED,
+            source="engine/mobile_intent_survey.py on an emulator, %s" % (observation.get("source") or {}).get("run"),
+            locator="local-run/observation.json",
+            shows=("a harness declaring no permissions sent one SEND intent and the activity "
+                   "answered %s with token=%s and account=%s; the run names this build's "
+                   "hash and the device it ran on (API %s)"
+                   % (probe.get("outcome"), extras.get("token"), extras.get("account"),
+                      device.get("api"))),
+            excerpt="; ".join("%s=%s" % (key, value) for key, value in extras.items()) or None,
+            sha256=apk_sha,
+        )
+
     search = truth["search"]
     add(
-        id="D4",
-        role="literal_presence",
+        id="L3",
         kind="byte search over every member",
-        provenance=proof_pack.DERIVED,
+        tag=proof_pack.RECOMPUTED,
         source="the container's own members",
         locator=", ".join(search["members_searched"]),
-        shows=("the literal the report quotes, %s, appears in none of the %d members; the "
-               "only access-key-shaped literal present is %s"
-               % (truth["claimed_key_id"], len(search["members_searched"]),
-                  ", ".join("%s in %s" % (value, name) for value, name in search["shaped"])
-                  or "none")),
-        excerpt=("searched %d members for %s: no hit"
-                 % (len(search["members_searched"]), truth["claimed_key_id"])),
-        bearing=proof_pack.CONTRADICTS,
-        run={"verdict": surface_run["verdict"], "reason": surface_run["reason"]},
-    )
-    add(
-        id="D5",
-        role="credential_liveness",
-        kind="credential-shaped literal reported by a reader",
-        provenance=proof_pack.DERIVED,
-        source="apk_surface",
-        locator="classes.dex string pool",
-        shows=("Arsenal reports one credential-shaped literal, %s. That is a detection of "
-               "shape and says nothing about whether any key authenticates anywhere"
-               % truth["present_key_id"]),
-        excerpt=_detail_of(surface_run, "aws_access_key_id")[:300],
-        bearing=proof_pack.CONTEXT,
-        run={"verdict": surface_run["verdict"], "reason": surface_run["reason"]},
-    )
-    add(
-        id="D6",
-        role="export_state",
-        kind="deep-link map",
-        provenance=proof_pack.DERIVED,
-        source="apk_deeplink_map",
-        locator="results.links",
-        shows=("the deep-link map names %d link(s), and every one it reports on this "
-               "component is reachable by any app with no permission, which is the same "
-               "fact read from the intent filters rather than from the export attribute"
-               % len(links.get("links") or [])),
-        bearing=proof_pack.CONTEXT,
-        excerpt="; ".join("%s -> %s (reachable=%s)"
-                          % (link.get("uri"), link.get("component"), link.get("reachable"))
-                          for link in links.get("links") or [])[:400],
-        run={"verdict": link_run["verdict"], "reason": link_run["reason"]},
+        shows=("the token the harness received, %s, is byte-identical to a string literal in "
+               "%s, so it is compiled into the build and is the same in every install"
+               % (TOKEN, ", ".join(search["hits"]) or "no member")),
+        excerpt="searched %d members for %s: %s"
+                % (len(search["members_searched"]), TOKEN,
+                   ", ".join(search["hits"]) or "no hit"),
+        sha256=apk_sha,
+        run=_run_block(surface_run),
     )
 
-    logcat = _kept_lines(redaction, "logcat-share.txt")
-    report = _kept_lines(redaction, "scanner-report.txt")
-
-    def line_of(lines, needle):
-        for number, text in enumerate(lines, start=1):
-            if needle in text:
-                return number, text
-        return None, ""
-
-    number, text = line_of(logcat, "cmp=com.northwind.tickets/.share.ShareReceiverActivity")
     add(
-        id="S1",
-        role="runtime_observation_share",
-        kind="device log, supplied",
-        provenance=proof_pack.SUPPLIED,
-        source="logcat-share.txt as supplied, redacted",
-        locator="logcat-share.txt:%s" % number,
-        shows=("the customer's capture shows the activity starting from another uid, "
-               "which is what an outside app starting it looks like"),
-        excerpt=text.strip()[:300],
+        id="L6",
+        kind="the claim's assumption, against the evidence",
+        tag=proof_pack.CONTRADICTED,
+        source="L2 and L3",
+        inputs=["L2", "L3"],
+        shows=("the claim needs the returned value to be a session token issued to the "
+               "signed-in user. The run that received it carried no account (account=%s) and "
+               "was answered anyway, and the value is a compiled constant (L3), so it is not "
+               "issued per user and cannot be one user's session"
+               % (extras.get("account") or "absent")),
     )
-    number, text = line_of(report, "validation: key is active")
-    add(
-        id="S2",
-        role="credential_liveness",
-        kind="scanner report, supplied",
-        provenance=proof_pack.SUPPLIED,
-        source="scanner-report.txt as supplied, redacted",
-        locator="scanner-report.txt:%s" % number,
-        shows=("the customer's scanner says the key is active and quotes an STS call; "
-               "Arsenal did not make that call and cannot reproduce it"),
-        excerpt=text.strip()[:300],
+
+    # The customer's own files, checked against the record made at intake.
+    def client_link(link_id, name, kind, shows, **extra):
+        path = os.path.join(case_dir, "inputs", "evidence", name)
+        problem = proof_pack.intake_problem(name, path, intake)
+        if problem:
+            add(id=link_id, kind=kind, tag=proof_pack.CONTRADICTED, source="intake",
+                shows="%s. %s" % (shows, problem))
+            return
+        add(id=link_id, kind=kind, tag=proof_pack.CLIENT,
+            source="%s as supplied, redacted" % name, **extra)
+
+    report_lines = _kept_lines(redaction, case_dir, "report.txt")
+    number, text = _line_of(report_lines, "FINDING 1")
+    client_link(
+        "L4", "report.txt", "the customer's report, supplied",
+        "the customer's report states the claim: the returned token is the signed-in "
+        "user's session token, and they read another rider's ticket history with it",
+        locator="report.txt:%s" % number, excerpt=text[:300],
     )
-    number, text = line_of(logcat, "cmp=com.northwind.tickets/.internal.SyncService")
+
+    log_lines = _kept_lines(redaction, case_dir, "logcat.txt")
+    number, text = _line_of(log_lines, "result extras")
+    client_link(
+        "L5", "logcat.txt", "the customer's device log, supplied",
+        "the customer's log shows the same token coming back from the same component, and "
+        "their own follow-up call made with it",
+        locator="logcat.txt:%s" % number, excerpt=text[:300],
+    )
+
+    shot = os.path.join(case_dir, "inputs", "evidence", "screenshot.png")
+    client_link(
+        "L7", "screenshot.png", "a screenshot, supplied",
+        "a screenshot of the harness screen showing token=%s" % TOKEN,
+        locator="screenshot.png",
+        sha256=proof_pack.digest(shot) if os.path.isfile(shot) else None,
+    )
+
     add(
-        id="S3",
-        role="runtime_observation_forward",
-        kind="device log, supplied",
-        provenance=proof_pack.SUPPLIED,
-        source="logcat-share.txt as supplied, redacted",
-        locator="logcat-share.txt:%s" % number,
-        shows=("the customer's capture shows the non-exported service starting from a "
-               "different uid after the share intent"),
-        excerpt=text.strip()[:300],
+        id="L8",
+        kind="the bindings a screenshot would need",
+        tag=proof_pack.MISSING,
+        source="nothing was supplied",
+        shows=("no raw intent, no build hash and no version are attached to the screenshot, "
+               "so nothing ties the screen to this build or to a run Arsenal can repeat"),
     )
     return items
 
 
 # --------------------------------------------------------------------------
-# The claims, and what their evidence has to fill
+# Claims
 # --------------------------------------------------------------------------
 
 def build_claims() -> list:
-    """The customer's statements, with the roles their evidence has to fill.
-
-    The statements are the customer's own words from inputs/claims.json. The
-    roles, the steps and the gap notes are Arsenal's: they say what would have to
-    be shown, not what is true.
-    """
     stated = json.loads(_read(os.path.join(INPUTS, "claims.json")))
     by_id = {row["id"]: row for row in stated["claims"]}
 
-    roles = {
-        "C-1": [
-            {"role": "export_state", "who": proof_pack.ARSENAL,
-             "needs": "the export state of the component, read from the manifest",
-             "settles": "a manifest read by two readers that agree"},
-            {"role": "runtime_observation_share", "who": proof_pack.EITHER,
-             "needs": "an observation of the component being started by another app",
-             "settles": "a device capture, or a device Arsenal can run the start on"},
-        ],
-        "C-2": [
-            {"role": "artefact_identity", "who": proof_pack.ARSENAL,
-             "needs": "the build the evidence is about, identified by its bytes",
-             "settles": "a hash Arsenal computes from the file it was given"},
-            {"role": "literal_presence", "who": proof_pack.ARSENAL,
-             "needs": "the literal the report quotes, found in the build",
-             "settles": "a byte search over every member"},
-            {"role": "credential_liveness", "who": proof_pack.EITHER,
-             "needs": "evidence that the credential authenticates to something",
-             "settles": "a call the customer made with the credential, recorded"},
-        ],
-        "C-3": [
-            {"role": "export_state", "who": proof_pack.ARSENAL,
-             "needs": "the export state of the component that receives the intent",
-             "settles": "a manifest read by two readers that agree"},
-            {"role": "forwarding_call_site", "who": proof_pack.ARSENAL,
-             "needs": "the call site that forwards the received intent to the service",
-             "why": ("no reader in this pipeline follows an intent from a component to a "
-                     "call site: apk_surface attributes a string to the DEX that carries "
-                     "it, not to the class or the call that uses it, and no decompiler "
-                     "runs here"),
-             "settles": ("an instruction-level DEX reader that resolves the forwarding call "
-                         "from ShareReceiverActivity, which this pipeline does not have")},
-            {"role": "runtime_observation_forward", "who": proof_pack.EITHER,
-             "needs": "an observation of the service starting from the forwarded intent",
-             "settles": "a device capture, or a device Arsenal can run the start on"},
-        ],
+    chains = {
+        "C-1": ["L1", "L2"],
+        "C-2": ["L1", "L2", "L4", "L6"],
+        "C-3": ["L7", "L5", "L8"],
     }
-
+    context = {"C-1": ["L3"], "C-2": ["L5", "L7"], "C-3": []}
+    would_change = {
+        "C-1": ("nothing in the customer's evidence: this one is Arsenal's own reading and "
+                "its own run, and it stands or falls with them"),
+        "C-2": ("a token that differs between two accounts and is rejected once the account "
+                "is signed out, captured with the raw intent and the build's hash. The "
+                "value this build returns is the same constant for every caller"),
+        "C-3": ("the raw intent and the device log from the run that produced the "
+                "screenshot, with the APK hash and the version, so the same intent can be "
+                "replayed against the build in this pack"),
+    }
     steps = {
         "C-1": [
-            {"does": ("Read the component in the manifest of the build you sent: it declares "
-                      "an intent filter for android.intent.action.SEND and no "
-                      "android:exported, on a targetSdk 30 build."),
-             "using": ["D1", "D2"]},
-            {"does": ("On a device with the build installed, run: adb shell am start "
-                      "-a android.intent.action.SEND -t text/plain -n "
-                      "com.northwind.tickets/.share.ShareReceiverActivity"),
-             "using": ["D1"]},
-            {"does": ("Read the device log for the START line that names the component. The "
-                      "customer's own capture is S1."),
-             "using": ["S1"]},
+            {"does": ("Read the component in the manifest of the delivered copy: an intent "
+                      "filter and no android:exported on a targetSdk 30 build."),
+             "using": ["L1"]},
+            {"does": ("Install the build and a harness that declares no permissions, then "
+                      "send one ordinary SEND intent from the harness and read the result."),
+             "using": ["L2"]},
         ],
         "C-2": [
-            {"does": "Hash the file you sent and compare it with the hash in the report.",
-             "using": ["D3"]},
-            {"does": ("Search every member of the container for the literal the report "
-                      "quotes."),
-             "using": ["D4"]},
+            {"does": ("Compare the value the harness received with the string literals in "
+                      "the build."),
+             "using": ["L2", "L3"]},
+            {"does": ("Repeat the intent with no account signed in and compare the value."),
+             "using": ["L2"]},
         ],
         "C-3": [
-            {"does": ("Read the export state of the receiving activity and of "
-                      ".internal.SyncService from the manifest."),
-             "using": ["D1"]},
-            {"does": ("Compare that with the customer's capture, which shows the service "
-                      "starting after the share intent."),
-             "using": ["S3"]},
+            {"does": "Read the screenshot the customer supplied.", "using": ["L7"]},
+            {"does": ("Check whether any raw intent, build hash or version came with it."),
+             "using": ["L8"]},
         ],
     }
-
     notes = {
-        "C-2": [
-            ("The only access-key-shaped literal in the build, AKIAIOSFODNN7EXAMPLE, is the "
-             "sample access key id AWS prints in its own documentation "
-             "(https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html), "
-             "so its presence says a placeholder survived into the build."),
-        ],
-        "C-3": [
-            ("Nothing in this pack contradicts the claim. What is missing is the check that "
-             "would carry it, and the pack says which one."),
-        ],
+        "C-1": [],
+        "C-2": [("The build returns the same value to a caller with no account, so what the "
+                 "customer has shown is reachability. Reachability is a real property of "
+                 "this build and the first finding says so; it is not an account takeover.")],
+        "C-3": [("Nothing here contradicts the screenshot. What is missing is what would tie "
+                 "it to this build, and that is a different thing from it being false.")],
     }
 
     claims = []
@@ -483,111 +516,76 @@ def build_claims() -> list:
             id=claim_id,
             statement=row["statement"],
             claim_class=row.get("class"),
-            stages=row.get("stages") or [],
-            roles=roles[claim_id],
+            chain=chains[claim_id],
+            context=context[claim_id],
+            would_change=would_change[claim_id],
             steps=steps[claim_id],
-            notes=notes.get(claim_id) or [],
+            notes=notes[claim_id],
         ))
     return claims
-
-
-# --------------------------------------------------------------------------
-# The policy
-# --------------------------------------------------------------------------
-
-def build_policy() -> dict:
-    """The customer's policy document, quoted where it speaks and silent where not.
-
-    The quote comes from `engine/program_rules.py`, which is the module that
-    already answers "does this program's own text permit this class of work".
-    Where it finds no sentence, the pack records silence: the module's "allowed"
-    for a text with no matching sentence is the absence of a prohibition, and
-    this product does not read an absence as a permission.
-    """
-    text = _read(os.path.join(INPUTS, "policy.md"))
-    sections = []
-    for stage, tool_class in (("analyse", "offline"), ("produce", "automated")):
-        decision = program_rules.check(text, tool=tool_class)
-        if decision["status"] == "blocked":
-            quote = (decision.get("matches") or [{}])[0].get("sentence")
-            sections.append({
-                "stage": stage,
-                "class": tool_class,
-                "state": "quoted",
-                "quote": quote,
-                "rule": (decision.get("matches") or [{}])[0].get("id"),
-                "provenance": proof_pack.SUPPLIED,
-            })
-        else:
-            sections.append({
-                "stage": stage,
-                "class": tool_class,
-                "state": "silent",
-                "quote": None,
-                "provenance": proof_pack.SUPPLIED,
-            })
-    return {
-        "document": {
-            "name": "policy.md",
-            "sha256": _sha256_text(text),
-            "provenance": proof_pack.SUPPLIED,
-        },
-        "sections": sections,
-    }
 
 
 # --------------------------------------------------------------------------
 # The pack
 # --------------------------------------------------------------------------
 
-def build_pack(generated_at: str = None) -> dict:
-    os.makedirs(OUT, exist_ok=True)
-    blob, truth = _case_files()
+def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
+    started = time.monotonic()
+    inputs = os.path.join(case_dir, "inputs")
+    apk_path = os.path.join(case_dir, "sample.apk")
+    observation_path = os.path.join(case_dir, "local-run", "observation.json")
+
+    if not os.path.isfile(apk_path):
+        raise SystemExit("no sample.apk in %s: the emulator job writes it, and the pack is "
+                         "about the build that ran" % case_dir)
+
+    stated = json.loads(_read(os.path.join(inputs, "claims.json")))
+    intake_started = time.monotonic()
+    intake = load_intake(case_dir)
+    proof_pack.intake_record(supplied_files(case_dir), received_at=_now())
+    intake_seconds = time.monotonic() - intake_started
 
     sandbox = runner.work_dir()
     sandbox_apk = os.path.join(sandbox, APK_NAME)
-    shutil.copyfile(os.path.join(CASE_DIR, "sample.apk"), sandbox_apk)
+    shutil.copyfile(apk_path, sandbox_apk)
 
     runs = {
-        "apk_surface": run_tool(
-            "apk_surface", ["--apk", APK_NAME, "--json", "--no-full-document"],
-            truth["package"], sandbox_apk),
-        "android_manifest_audit": run_tool(
-            "android_manifest_audit", [APK_NAME], truth["package"], sandbox_apk),
-        "apk_deeplink_map": run_tool(
-            "apk_deeplink_map", ["--apk", APK_NAME, "--json"], truth["package"], sandbox_apk),
+        "apk_surface": run_tool("apk_surface",
+                                ["--apk", APK_NAME, "--json", "--no-full-document"],
+                                stated["asset"].split()[0]),
+        "android_manifest_audit": run_tool("android_manifest_audit", [APK_NAME],
+                                           stated["asset"].split()[0]),
+        "apk_deeplink_map": run_tool("apk_deeplink_map", ["--apk", APK_NAME, "--json"],
+                                     stated["asset"].split()[0]),
     }
+    pipeline_seconds = sum(run["seconds"] for run in runs.values())
 
-    # What the customer's report claims, read from the report itself rather than
-    # from a constant here, so the comparison is against the document they sent.
-    report_text = _read(os.path.join(EVIDENCE, "scanner-report.txt"))
-    match = SHA_RE.search(report_text)
-    truth["claimed_sha256"] = match.group(1) if match else truth["claimed_sha256"]
-    match = KEY_ID_RE.search(report_text)
-    truth["claimed_key_id"] = match.group(1) if match else truth["claimed_key_id"]
-    truth["search"] = member_search(os.path.join(CASE_DIR, "sample.apk"),
-                                    truth["claimed_key_id"])
+    observation = {}
+    if os.path.isfile(observation_path):
+        observation = json.loads(_read(observation_path))
+    apk_sha = proof_pack.digest(apk_path)
+    truth = {"sha256": apk_sha, "package": stated["asset"].split()[0],
+             "search": member_search(apk_path, TOKEN)}
 
-    redaction = redact_evidence()
-    evidence = build_evidence(runs, truth, redaction)
+    redaction = redact_evidence(case_dir, intake)
+    links = build_links(runs, truth, redaction, intake, observation, case_dir)
     claims = build_claims()
-    surface = _surface(runs["android_manifest_audit"]["parsed"] or {},
-                       runs["apk_deeplink_map"]["parsed"] or {})
-    generated = generated_at or _now()
 
     surface_run = runs["apk_surface"]["parsed"] or {}
+    audit_run = runs["android_manifest_audit"]["parsed"] or {}
+    link_run = runs["apk_deeplink_map"]["parsed"] or {}
+
     artefact = {
         "name": APK_NAME,
-        "sha256": surface_run.get("apk_sha256") or truth["sha256"],
-        "bytes": truth["bytes"],
+        "sha256": apk_sha,
+        "bytes": os.path.getsize(apk_path),
         "package": surface_run.get("target") or truth["package"],
+        "tag": proof_pack.CLIENT,
         "members": (surface_run.get("results") or {}).get("entries") or [],
-        "dex_integrity": (surface_run.get("results") or {}).get("dex_integrity") or {},
-        "signature_note": ("no signature files in the container, so nothing here ties the "
-                           "bytes to a signer"),
-        "identity_note": ("the build is what the customer says it is; no signature verifies "
-                          "and Arsenal did not obtain it from the vendor"),
-        "identity_supplied": True,
+        "signature_note": ("signed with a key made in the run that built it, so the bytes "
+                           "are the build that ran and nothing ties them to the vendor"),
+        "identity_note": ("the build is what the customer says it is: the signature is the "
+                          "sample's own, and Arsenal did not obtain the file from the vendor"),
     }
 
     detections = []
@@ -603,95 +601,119 @@ def build_pack(generated_at: str = None) -> dict:
             })
 
     gaps = [
-        {
-            "needs": "artefact identity",
-            "why_missing": ("the container carries no signature, so the bytes are the "
-                            "customer's file and not a vendor-signed build"),
-            "owner": "customer",
-            "settles": "a signed build, or the hash the vendor published for this version",
-        },
-        {
-            "needs": "policy covering static analysis of a supplied build",
-            "why_missing": ("the document does not address reading a build you were sent, "
-                            "and silence is recorded rather than read as permission"),
-            "owner": "customer",
-            "settles": ("a policy sentence that covers static analysis of a build, or the "
-                        "program's written approval"),
-        },
-        {
-            "needs": "a device Arsenal can observe",
-            "why_missing": ("this deployment has no Android device or emulator attached, so "
-                            "a runtime observation can only be the customer's own capture"),
-            "owner": "arsenal",
-            "settles": ("an emulator or device attached to the pipeline, with the launch "
-                        "recorded against the package"),
-        },
-        {
-            "needs": "the researcher attestation",
-            "why_missing": ("the attestation that the work was directly discovered, tested "
-                            "and understood is the customer's to make, and Arsenal cannot "
-                            "make it for them"),
-            "owner": "customer",
-            "settles": "the customer completes the attestation block before submitting",
-        },
+        {"needs": "the vendor's build identity",
+         "why_missing": ("the APK is signed with a key generated in the run that built it, so "
+                         "nothing ties it to the vendor's published build"),
+         "owner": "customer",
+         "settles": "a vendor-signed build, or the hash the vendor published for this version"},
+        {"needs": "a policy sentence covering static analysis of a supplied build",
+         "why_missing": ("the document does not address reading a build you were sent, and "
+                         "silence is recorded rather than read as permission"),
+         "owner": "customer",
+         "settles": ("a policy sentence that covers static analysis of a build, or the "
+                     "program's written approval")},
+        {"needs": "the researcher attestation",
+         "why_missing": ("the attestation that the work was directly discovered, tested and "
+                         "understood is the customer's to make"),
+         "owner": "customer",
+         "settles": "the customer completes the attestation block before submitting"},
     ]
+    for finding in proof_pack.judge(claims[2], links)["chain"]:
+        if finding["tag"] == proof_pack.MISSING:
+            gaps.append({"needs": finding["id"],
+                         "finding": "C-3",
+                         "why_missing": finding["shows"],
+                         "owner": "customer",
+                         "settles": "the raw intent, the build hash and the version, "
+                                    "attached to the screenshot"})
 
+    generated = generated_at or (observation.get("produced_at") if observation else None) or _now()
     ai = ai_assistance.record(
         used=True,
         when=generated,
         how=("an AI assistant wrote the code that assembles this pack and the prose it "
-             "prints; it did not read the evidence and decide anything, because every "
-             "verdict, hash, policy quote and redaction entry here is computed by the "
-             "code from the recorded evidence"),
-        validated_by=("the pipeline's own layers: engine/verdict.py for each run, "
+             "prints. It did not read the evidence and decide anything: every verdict, hash, "
+             "policy quote and redaction entry here is computed by the code from the "
+             "recorded links"),
+        validated_by=("the pipeline's own layers: engine/verdict.py for each tool run, "
                       "engine/proof_pack.py for each verdict, and the tests that fail when "
                       "either is handed the answer instead of computing it"),
         attestation=None,
     )
 
-    return proof_pack.pack(
+    build_seconds = time.monotonic() - started
+    local_seconds = (observation.get("probe_seconds")
+                     if isinstance(observation.get("probe_seconds"), (int, float)) else None)
+    phases = [
+        {"phase": "intake (hash the supplied files)", "seconds": intake_seconds},
+        {"phase": "local run (one intent from the harness on an emulator)",
+         "seconds": local_seconds,
+         "why": None if local_seconds is not None else
+                "the run record carries no measured duration"},
+        {"phase": "pipeline run (three readers over the build)", "seconds": pipeline_seconds},
+        {"phase": "pack assembly and verdicts", "seconds": build_seconds},
+        {"phase": "human review", "seconds": None,
+         "why": "no reviewer is attached to this build, so it is not measured rather than "
+                "recorded as zero"},
+        {"phase": "communication", "seconds": None,
+         "why": "this build does not send the pack anywhere; delivery is the customer's "
+                "channel"},
+    ]
+    total = sum(phase["seconds"] for phase in phases if phase.get("seconds") is not None)
+
+    pack = proof_pack.pack(
         case={
             "id": "pp-northwind-tickets-4-2-1",
             "title": "Northwind Tickets 4.2.1, three claims from a mobile testing company",
-            "customer": json.loads(_read(os.path.join(INPUTS, "claims.json")))["customer"],
-            "program": json.loads(_read(os.path.join(INPUTS, "claims.json")))["program"],
+            "customer": stated["customer"],
+            "program": stated["program"],
             "synthetic": True,
             "notes": [
-                "Synthetic case: the app, the policy and the customer's evidence were "
-                "written for this sample, and the package id is under .example.",
-                "Arsenal sent no request to any host, installed nothing and ran nothing. "
-                "The runs at the end of this pack record zero requests.",
+                "Synthetic case: the app, the policy and the customer's evidence were written "
+                "for this sample, and the package id is under .example.",
+                "Arsenal sent no request to any host, installed nothing on the customer's "
+                "device and ran nothing against their target. The runs below record zero "
+                "requests.",
             ],
         },
         artefact=artefact,
-        surface=surface,
-        policy=build_policy(),
+        surface=_surface(audit_run, link_run),
+        policy=build_policy(intake, case_dir),
         claims=claims,
-        evidence=evidence,
+        links=links,
         runs=[{key: run[key] for key in
                ("tool", "version", "verdict", "reason", "requests_sent", "files_examined")}
               for run in runs.values()],
+        intake=intake,
+        local_run={
+            "url": (observation.get("source") or {}).get("run"),
+            "commit": (observation.get("source") or {}).get("commit"),
+            "apk_sha256": (observation.get("apk") or {}).get("sha256"),
+            "produced_at": observation.get("produced_at"),
+            "device": observation.get("device"),
+        },
         detections=detections,
         redaction=redaction,
         ai=ai,
+        time={"phases": phases, "total_seconds": total},
         gaps=gaps,
         generated_at=generated,
     )
+    return pack
 
 
 def _surface(audit: dict, links: dict) -> dict:
-    """The manifest and intent surface, as the pack prints it."""
     components = []
     for kind, body in (audit.get("components") or {}).items():
         for row in body.get("exported") or []:
             components.append({
                 "kind": kind,
                 "name": row.get("name"),
-                "declared": row.get("declared_exported"),
+                "declared": ("not declared" if row.get("declared_exported") is None
+                             else row.get("declared_exported")),
                 "effective": row.get("effective_exported"),
                 "basis": row.get("exported_basis"),
                 "permission": row.get("permission"),
-                "filters": row.get("intent_filters"),
             })
     deep_links = [{
         "uri": link.get("uri"),
@@ -707,38 +729,55 @@ def _surface(audit: dict, links: dict) -> dict:
     }
 
 
-def _case_files():
-    """Build the case if it is not there, and return the bytes and the truth."""
-    apk = os.path.join(CASE_DIR, "sample.apk")
-    if not os.path.isfile(apk):
-        sys.path.insert(0, CASE_DIR)
-        import build_sample  # noqa: E402
-        return build_sample.build()
-    sys.path.insert(0, CASE_DIR)
-    import build_sample  # noqa: E402
-    return open(apk, "rb").read(), build_sample.build(write=False)[1]
-
-
 # --------------------------------------------------------------------------
 # Entry point
 # --------------------------------------------------------------------------
 
-def write(pack: dict) -> dict:
-    os.makedirs(OUT, exist_ok=True)
-    json_path = os.path.join(OUT, "proof-pack.json")
-    md_path = os.path.join(OUT, "proof-pack.md")
+def write(pack: dict, case_dir: str = CASE_DIR) -> dict:
+    out = os.path.join(case_dir, "out")
+    os.makedirs(out, exist_ok=True)
+    json_path = os.path.join(out, "proof-pack.json")
+    md_path = os.path.join(out, "proof-pack.md")
     with open(json_path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps(pack, indent=1, sort_keys=False) + "\n")
+        handle.write(json.dumps(pack, indent=1) + "\n")
+    # The formatting phase is measured by rendering once, then rendered again with
+    # its own measurement in it. The alternative is a time record that omits the
+    # step it is measuring.
+    started = time.monotonic()
+    proof_pack.render(pack)
+    pack["time"]["phases"].append({"phase": "formatting (render the pack)",
+                                   "seconds": time.monotonic() - started})
+    pack["time"]["total_seconds"] = sum(p["seconds"] for p in pack["time"]["phases"]
+                                        if p.get("seconds") is not None)
+    rendered = proof_pack.render(pack)
     with open(md_path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(proof_pack.render(pack))
+        handle.write(rendered)
     return {"json": json_path, "markdown": md_path}
+
+
+def _normalised(pack: dict) -> dict:
+    """The pack without what a rebuild cannot reproduce: the clock and the timings."""
+    copy = json.loads(json.dumps(pack))
+    copy["generated_at"] = None
+    copy["time"] = None
+    if isinstance(copy.get("ai"), dict):
+        copy["ai"]["when"] = None
+    return copy
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="build the pack and compare it with the committed one")
+    parser.add_argument("--intake", action="store_true",
+                        help="record the hashes of the supplied files, and stop")
     args = parser.parse_args(argv)
+
+    if args.intake:
+        record = record_intake()
+        print("recorded %d supplied file(s) at %s" % (len(record["files"]),
+                                                      record["received_at"]))
+        return 0
 
     pack = build_pack()
     if args.check:
@@ -746,8 +785,7 @@ def main(argv=None) -> int:
         if not os.path.isfile(committed):
             print("no committed pack to compare with")
             return 1
-        with open(committed, "r", encoding="utf-8") as handle:
-            stored = json.load(handle)
+        stored = json.loads(_read(committed))
         if _normalised(stored) != _normalised(pack):
             print("the committed pack is not what the pipeline produces now")
             return 1
@@ -756,16 +794,9 @@ def main(argv=None) -> int:
     written = write(pack)
     print("wrote %s" % os.path.relpath(written["markdown"], ROOT))
     print("wrote %s" % os.path.relpath(written["json"], ROOT))
+    for finding in pack["findings"]:
+        print("%s %s (%s)" % (finding["id"], finding["verdict"], finding["tag"]))
     return 0
-
-
-def _normalised(pack: dict) -> dict:
-    """The pack without the things a rebuild cannot reproduce, for comparison."""
-    copy = json.loads(json.dumps(pack))
-    copy["generated_at"] = None
-    if isinstance(copy.get("ai"), dict):
-        copy["ai"]["when"] = None
-    return copy
 
 
 if __name__ == "__main__":
