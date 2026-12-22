@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-23
 
 ### No deep link reaches a native WebView load; one exported shim opens a URL it is given
-`0000000` - `cases/capital-com-route-to-webview.md`.
+`7454be6` - `cases/capital-com-route-to-webview.md`.
 
 The question that decides whether the Capital.com surface is worth anything was answered
 from the method table rather than from an assumption. `MainActivity`, which every one of
