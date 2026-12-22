@@ -324,6 +324,14 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
         deviate("network_attempted", "stop",
                 "the plan's network mode is disabled and the run attempted %s connection(s); "
                 "each attempt is recorded, not ignored" % attempts)
+    elif attempts:
+        # A connection the scope guard refused is a request the run was not authorised to
+        # make. That is a deviation in scope, and it pauses rather than stopping, because
+        # the decision (was the target in scope, or is the scope wrong) is a person's.
+        deviate("scope_drift", "pause",
+                "the run attempted %s connection(s) outside the scope the plan named (%s); "
+                "the guard refused them, and the record keeps the attempts"
+                % (attempts, ", ".join(network.get("scope") or []) or "none"))
     elif network.get("expected_requests") != (actual.get("requests") or 0):
         deviate("request_count_drift", "pause",
                 "the plan expected %s %s and the run made %s"

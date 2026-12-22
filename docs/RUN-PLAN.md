@@ -95,6 +95,7 @@ state the run ends in:
 | a sample ended in no state at all | `sample_unstated` | refuses the write |
 | a credential-shaped value appears in the output | `secret_value_found` | refuses the write, and does not redact |
 | the request count is not the count the plan expected | `request_count_drift` | pauses for a decision |
+| a connection was attempted outside the scope the plan named | `scope_drift` | pauses for a decision, and the refused attempts stay in the record |
 
 A report is rendered into the run's own directory, hashed, and moved into place only
 from a run that ended `completed`. Any other state leaves `docs/BENCHMARK.md` byte for

@@ -138,6 +138,20 @@ def test_a_blocked_run_is_a_new_plan_when_the_input_arrives_with_a_different_has
     assert "new plan" in run_evidence.can_resume(blocked, inputs_changed=True)["needs"]
 
 
+def test_a_connection_outside_the_scope_pauses_rather_than_passing(tmp_path):
+    """A refused connection is a scope deviation, and the decision about it is a person's."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
+                "detail": "'example.test' is not in this run scope, so the request was not sent"}]
+    actual = run_evidence.record(plan, approval, samples=samples, requests=1,
+                                 network_attempts=1, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
+    assert actual["reason"]["code"] == "scope_drift"
+    assert "example.test" not in json.dumps(actual["reason"]), (
+        "the reason carries the count, not the connection: the record is not a log of hosts")
+
+
 # --------------------------------------------------------------------------
 # paused_needs_decision: a decision against this run, and nothing more
 # --------------------------------------------------------------------------
