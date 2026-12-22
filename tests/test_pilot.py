@@ -376,7 +376,7 @@ def test_a_failed_announcement_leaves_the_request_stored_and_marked(tmp_path):
     stored = pilot.list_requests(book)
     assert len(stored) == 1
     assert stored[0]["notification"]["state"] == pilot.NOTIFY_FAILED
-    assert stored[0]["notification"]["last_error"] == "RuntimeError"
+    assert stored[0]["notification"]["last_error"] == "smtp down"
     assert stored[0]["notification"]["attempts"] == 1
 
 
@@ -567,3 +567,38 @@ def test_the_chat_id_route_refuses_without_saying_whether_the_token_exists(clien
     assert absent.status_code == 503 and wrong.status_code == 503
     assert absent.get_json()["error"]["message"] == wrong.get_json()["error"]["message"]
     assert "TELEGRAM_BOT_TOKEN" not in json.dumps(absent.get_json())
+
+
+def test_a_403_from_telegram_says_what_to_do_about_it(tmp_path):
+    """The case he will actually hit: both variables set, the bot never messaged."""
+    import http.server
+    import threading
+
+    class Refusing(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = b'{"ok":false,"error_code":403,"description":"Forbidden: bot was blocked by the user"}'
+            self.send_response(403)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Refusing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        book = pilot.FileBook(str(tmp_path / "pilot-book"))
+        record = pilot.submit(payload(), book, env={
+            "TELEGRAM_BOT_TOKEN": "123:stub-token",
+            "TELEGRAM_CHAT_ID": "-1001234567890",
+            "TELEGRAM_API_BASE": "http://127.0.0.1:%d" % server.server_address[1]})
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert record["case_id"], "the request is stored whatever the announcement does"
+    assert book.count() == 1
+    notice = book.list()[0]["notification"]
+    assert notice["state"] == pilot.NOTIFY_FAILED
+    assert "send it one message" in notice["last_error"]
+    assert notice["last_error"].strip() != "403"

@@ -528,15 +528,37 @@ def _api_base(env: Optional[Dict[str, str]] = None) -> str:
     return ((_env(env).get(TELEGRAM_API_ENV) or TELEGRAM_API_DEFAULT).strip().rstrip("/"))
 
 
+# What Telegram's own refusals mean, in words a person can act on. The status code alone
+# ("403") tells the owner nothing at the moment he needs to know something.
+TELEGRAM_REFUSALS = {
+    400: "Telegram rejected the message (400). Check TELEGRAM_CHAT_ID: it must be the chat id "
+         "the bot was given, not a username.",
+    401: "Telegram rejected the bot token (401). TELEGRAM_BOT_TOKEN is wrong or was revoked at "
+         "BotFather; issue a new one and set it in Vercel.",
+    403: "Telegram refused (403): the bot cannot message that chat yet. Open a chat with the "
+         "bot and send it one message, then retry.",
+    404: "Telegram answered 404 for that token (404). TELEGRAM_BOT_TOKEN is wrong or the bot "
+         "does not exist.",
+    429: "Telegram is rate limiting this bot (429). Nothing is lost: retry in a minute.",
+}
+
+
 def _post_json(url: str, payload: Dict[str, Any]) -> None:
-    """One POST, five seconds, and a non-2xx is a failure."""
+    """One POST, five seconds, and a non-2xx is a failure with a sentence attached."""
+    import urllib.error
     import urllib.request
 
     request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="POST")
     request.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(request, timeout=5) as response:
-        if response.status >= 400:
-            raise RuntimeError("the destination answered %d" % response.status)
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            if response.status >= 400:
+                raise RuntimeError("the destination answered %d" % response.status)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(TELEGRAM_REFUSALS.get(
+            error.code, "Telegram answered %d and the message was not delivered." % error.code))
+    except Exception as error:
+        raise RuntimeError("the message could not be sent (%s)." % error.__class__.__name__)
 
 
 def _get_json(url: str) -> Dict[str, Any]:
@@ -623,7 +645,8 @@ def notify(book, record: Dict[str, Any], notifier=None,
         try:
             send(payload)
         except Exception as exc:
-            state.update({"state": NOTIFY_FAILED, "last_error": exc.__class__.__name__})
+            # A sentence, not a class name: this line is what the owner reads in /admin.
+            state.update({"state": NOTIFY_FAILED, "last_error": str(exc) or exc.__class__.__name__})
             state["attempts"] = int(state.get("attempts") or 0) + 1
         else:
             state.update({"state": NOTIFY_SENT, "last_error": None, "sent_at": _iso(time.time())})
