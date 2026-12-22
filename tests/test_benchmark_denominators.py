@@ -72,3 +72,19 @@ def test_a_report_that_lost_a_sample_is_not_written(tmp_path):
         benchmark.write_report(results, str(path))
     assert "does not account for every fixture" in str(refused.value)
     assert not path.exists(), "a partial report must not reach the disk"
+
+
+def test_a_fixture_is_copied_per_sandbox_not_cached_across_them(monkeypatch, tmp_path):
+    """The runner refuses a path outside the sandbox, so a fixture path cached under one work
+    directory is a failure under the next. That made `test_taint_flow`'s control depend on
+    which test happened to touch the controls first."""
+    from engine import controls, runner
+
+    first = tmp_path / "one"
+    second = tmp_path / "two"
+    monkeypatch.setenv(runner.WORK_DIR_ENV, str(first))
+    one = controls.fixture_for("taint_flow")
+    monkeypatch.setenv(runner.WORK_DIR_ENV, str(second))
+    two = controls.fixture_for("taint_flow")
+    assert one != two
+    assert two.startswith(str(second)), "the second sandbox must get its own copy"
