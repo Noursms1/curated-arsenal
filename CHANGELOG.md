@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### A failing suite keeps its report, and a test stops assuming where the repository lives
-`PENDING` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
+`cca0cd3` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
 
 A red suite that reports a count and not a test name is a red nobody can act on. On 2026-12-22 a single failure on Python 3.10 could not be named by anyone: the job log needs an authenticated session, and the annotation carries only totals. The suite already writes a junit report, so CI now uploads it as `junit-python-<version>` when the suite fails, on failure only and without touching any existing step.
 
