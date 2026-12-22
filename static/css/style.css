@@ -492,3 +492,7 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .access-box .pilot-check input { width: auto; margin: 3px 0 0; }
 .access-box select { width: 100%; box-sizing: border-box; background: #000; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 4px; font-family: inherit; font-size: 14px; }
 .access-box select:focus { border-color: var(--accent); outline: none; }
+
+/* A refusal points at the field it is about, not only at the top of the form. */
+.access-box .field-error { border-color: #ff7b72 !important; }
+.field-error-text { margin: 6px 0 0; font-size: 12.5px; color: #ff7b72; line-height: 1.45; }

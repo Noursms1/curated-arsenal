@@ -4685,7 +4685,9 @@ def _prefers_html() -> bool:
     return request.accept_mimetypes["text/html"] >= request.accept_mimetypes["application/json"]
 
 
-def _render_pilot(values=None, error: Optional[str] = None, status: int = 200):
+def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
+                  error_field: str = ""):
+    """The form, with a refusal rendered beside the field it is about."""
     return render_template(
         "pilot.html",
         claim_types=pilot_module.CLAIM_TYPES,
@@ -4693,6 +4695,7 @@ def _render_pilot(values=None, error: Optional[str] = None, status: int = 200):
         bases=pilot_module.AUTHORISATION_BASES,
         values=values or {},
         error=error,
+        error_field=error_field,
     ), status
 
 
@@ -4735,7 +4738,8 @@ def pilot_submit():
         record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash())
     except pilot_module.PilotError as exc:
         if _prefers_html():
-            return _render_pilot(values=values, error=exc.message, status=exc.http_status)
+            return _render_pilot(values=values, error=exc.message, status=exc.http_status,
+                                 error_field=exc.field)
         raise ApiDenied("invalid_request", exc.message, exc.http_status,
                         {"field": exc.field} if exc.field else None)
     if _prefers_html():

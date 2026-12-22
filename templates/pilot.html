@@ -36,31 +36,37 @@
             <p class="access-message bad" role="alert">{{ error }}</p>
             {% endif %}
 
+            {% set bad = error_field or '' %}
             <form method="post" action="/pilot">
                 <label for="name">Your name</label>
-                <input type="text" id="name" name="name" maxlength="120" required autocomplete="name"
+                <input type="text" id="name" name="name"{% if bad == "name" %} class="field-error"{% endif %} maxlength="120" required autocomplete="name"
                        value="{{ values.get('name', '') }}">
+                {% if bad == 'name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label for="company">Company or practice</label>
-                <input type="text" id="company" name="company" maxlength="160" required
+                <input type="text" id="company" name="company"{% if bad == "company" %} class="field-error"{% endif %} maxlength="160" required
                        autocomplete="organization" value="{{ values.get('company', '') }}">
+                {% if bad == 'company' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label for="email">Professional email</label>
-                <input type="email" id="email" name="email" maxlength="254" required
+                <input type="email" id="email" name="email"{% if bad == "email" %} class="field-error"{% endif %} maxlength="254" required
                        autocomplete="email" value="{{ values.get('email', '') }}">
+                {% if bad == 'email' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label for="package_name">The app's package name</label>
-                <input type="text" id="package_name" name="package_name" maxlength="255" required
+                <input type="text" id="package_name" name="package_name"{% if bad == "package_name" %} class="field-error"{% endif %} maxlength="255" required
                        placeholder="com.example.app" value="{{ values.get('package_name', '') }}">
+                {% if bad == 'package_name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
                 <p class="access-hint">The identifier the build declares, not the app's store name.</p>
 
                 <label for="claim_type">What the claim is about</label>
-                <select id="claim_type" name="claim_type" required>
+                <select id="claim_type" name="claim_type" required{% if bad == "claim_type" %} class="field-error"{% endif %}>
                     <option value="">Choose one</option>
                     {% for value, label in claim_types %}
                     <option value="{{ value }}"{% if values.get('claim_type') == value %} selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
+                {% if bad == 'claim_type' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label>Which evidence do you already have?</label>
                 {% for value, label in evidence_kinds %}
@@ -70,25 +76,28 @@
                     {{ label }}
                 </label>
                 {% endfor %}
+                {% if bad == 'evidence_kinds' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label for="authorisation_basis">What does your right to test this build rest on?</label>
-                <select id="authorisation_basis" name="authorisation_basis" required>
+                <select id="authorisation_basis" name="authorisation_basis" required{% if bad == "authorisation_basis" %} class="field-error"{% endif %}>
                     <option value="">Choose one</option>
                     {% for value, label in bases %}
                     <option value="{{ value }}"{% if values.get('authorisation_basis') == value %} selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
+                {% if bad == 'authorisation_basis' %}<p class="field-error-text">{{ error }}</p>{% endif %}
                 <p class="access-hint">
                     This is recorded as your statement, tagged <code>client_attested</code>. Nothing
                     on this page checks it, and the pack will not say it was checked.
                 </p>
 
                 <label for="authorisation_detail">If it rests on something else, say what</label>
-                <input type="text" id="authorisation_detail" name="authorisation_detail" maxlength="500"
+                <input type="text" id="authorisation_detail" name="authorisation_detail"{% if bad == "authorisation_detail" %} class="field-error"{% endif %} maxlength="500"
                        value="{{ values.get('authorisation_detail', '') }}">
 
                 <label for="needed_by">When do you need the answer?</label>
-                <input type="date" id="needed_by" name="needed_by" required value="{{ values.get('needed_by', '') }}">
+                <input type="date" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %} required value="{{ values.get('needed_by', '') }}">
+                {% if bad == 'needed_by' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
                 <label for="note">Anything else (optional)</label>
                 <textarea id="note" name="note" rows="4" maxlength="2000"
