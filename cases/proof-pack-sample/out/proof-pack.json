@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-22T13:28:30Z",
+ "generated_at": "2026-12-22T13:30:13Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -380,7 +380,7 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51069084920",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51069406559",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
@@ -521,10 +521,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51069084920",
-  "commit": "cb21e7ef04c19788fcd788507935e6f853a2f4f5",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51069406559",
+  "commit": "c6d5f1b0c036fb5a3faea0e6f82bee1c84d24929",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-22T13:28:30Z",
+  "produced_at": "2026-12-22T13:30:13Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -679,7 +679,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-22T13:28:30Z",
+  "when": "2026-12-22T13:30:13Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -688,20 +688,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.00019168899999044697
+    "seconds": 0.00021049500000458465
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 11.192,
+    "seconds": 12.139,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.2482839050000223
+    "seconds": 0.298566620000031
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.251467171999991
+    "seconds": 0.3021166690000143
    },
    {
     "phase": "human review",
@@ -714,7 +714,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 11.691942766000004
+  "total_seconds": 12.73989378400005
  },
  "gaps": [
   {
