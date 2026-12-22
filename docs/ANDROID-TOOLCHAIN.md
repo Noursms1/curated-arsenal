@@ -214,6 +214,30 @@ in the first place. Three pieces:
   another app cannot read the harness's files and asking for storage permission to
   move one JSON file would be a dangerous permission the harness does not need.
 
+**Marker tracing: observation turned into a demonstrated flow.** Every intent the
+survey sends carries one inert value that cannot occur naturally - `PCTMARK-<n>-<salt>`,
+generated per component per run - as the value of its one extra, and in the data URI
+where there is one. Afterwards the marker is looked for in four places: the result the
+component handed back, the full logcat, the system's own dump of activities and
+services (where a forwarded data URI shows up), and any file the target wrote under its
+external directories, which are readable without root. Each hit is recorded with the
+line or the path that carries it, and a component whose marker never reappears is
+recorded as a clean negative, which is a result and not a gap.
+
+The point is the difference between "the component reads the extra" and "the value this
+app sent came back out somewhere else". The second is a demonstrated data flow, and it
+is what a report cites.
+
+One blind spot, stated: an intent the target starts with the marker only inside an
+extra is invisible to an unprivileged observer on API 30, because the system dump
+prints intent extras as `(has extras)` without their values. The marker therefore goes
+into the data URI as well, where the dump does show it. Closing the extras case needs
+instrumentation, which is the thing Grab and Gojek close outright.
+
+A provider carries no marker at all: it takes no intent and no extras, so its evidence
+is the shape of the cursor it answers with, and the record says so instead of pretending
+it was traced.
+
 **Three things the survey refuses, because the program closes them.** One intent per
 component and none of them malformed: Grab closes crashes from malformed intents, so a
 survey that crashes the app has produced a closed finding and a bad-faith test in the

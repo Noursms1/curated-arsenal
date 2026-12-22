@@ -241,3 +241,89 @@ def test_the_summary_counts_reachability_separately_from_refusal():
     assert summary["reachable"] == 1
     assert summary["refused"] == 1
     assert summary["by_outcome"]["not_found"] == 3
+
+
+# --- marker tracing --------------------------------------------------------
+#
+# "The component reads the extra" is an observation. "The value I sent came back
+# out somewhere else" is a demonstrated flow, and it is what a report cites. These
+# tests hold the tracing to that: a marker is found where it is, nothing is
+# reported where it is not, and a component whose marker travelled outranks the
+# same component when it did not.
+
+
+def test_a_marker_is_unique_per_component_and_run():
+    first = survey.marker_for(0, "aaaaaa")
+    second = survey.marker_for(1, "aaaaaa")
+    other_run = survey.marker_for(0, "bbbbbb")
+    assert first != second, "two components must not share a marker"
+    assert first != other_run, "two runs must not share a marker"
+    assert first.startswith("PCTMARK-")
+
+
+def test_every_non_provider_intent_carries_the_marker_and_a_provider_does_not():
+    marker = survey.marker_for(3, "abcdef")
+    for component in components():
+        intent = survey.build_intent(component, marker=marker)
+        if component["kind"] == "provider":
+            assert intent["extras"] == {}, "a provider takes no extras to mark"
+            assert intent["marker"] is None
+        else:
+            assert intent["extras"] == {"pct_marker": marker}
+            assert intent["marker"] == marker
+
+
+def test_the_marker_is_found_in_each_place_it_appears_with_its_evidence():
+    marker = "PCTMARK-07-deadbe"
+    hits = survey.find_marker(
+        marker,
+        response={"data_back": {"code": -1, "extras": {"pct_marker": marker}}},
+        logtext="12-22 02:31:10.100  5415  5457 I GrabX: got %s\n" % marker,
+        dump_text='intent={dat=content://x/1?pct_marker=%s cmp=x/.B}\n' % marker,
+        file_paths=["/sdcard/Android/data/com.example.target/files/x.json"],
+    )
+    where = sorted(h["where"] for h in hits)
+    assert where == ["file", "logcat", "result", "system_dump"]
+    for hit in hits:
+        assert hit["evidence"], "a hit without its evidence is not evidence"
+
+
+def test_a_marker_that_never_came_back_is_a_clean_negative():
+    marker = "PCTMARK-08-clean0"
+    assert survey.find_marker(marker, response={"outcome": "started"},
+                              logtext="nothing here", dump_text="", file_paths=[]) == []
+
+
+def test_a_marker_hit_lifts_the_component_above_the_same_one_without_it():
+    base = {"component": "x", "kind": "activity", "outcome": "started",
+            "response": response("started"), "foreground_after": "x/.Main"}
+    with_hit = dict(base, marker="PCTMARK-01-aaaaaa",
+                    marker_hits=[{"where": "system_dump", "evidence": "intent={...}"}])
+    ranked = survey.rank([base, with_hit])
+    assert ranked[0]["component"] == "x"
+    assert "marker came back out" in ranked[0]["reason"]
+    assert "marker came back out" not in ranked[1]["reason"]
+
+
+def test_the_survey_records_the_marker_it_sent_and_the_trace_it_got():
+    seen = {}
+
+    def send(component, intent):
+        seen[component["name"]] = dict(intent)
+        return response("sent")
+
+    def trace(marker, resp):
+        return [{"where": "logcat", "evidence": "saw " + marker}] if marker else []
+
+    result = survey.run_survey(components(), send, lambda: {"alive": True, "crash_lines": []},
+                               marker=True, marker_salt="abc123", trace=trace)
+    assert result["marker_salt"] == "abc123"
+    for record in result["records"]:
+        if record["kind"] == "provider":
+            assert record["marker"] is None, "a provider has nothing to carry a marker"
+            assert record["marker_hits"] == []
+            assert record["clean_negative"] is False
+            continue
+        assert record["marker"], "every intent that can carry a marker names it"
+        assert record["marker_hits"], "the trace is recorded per component"
+        assert record["clean_negative"] is False

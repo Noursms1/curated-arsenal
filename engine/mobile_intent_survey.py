@@ -62,6 +62,7 @@ KIND_ORDER = ("provider", "service", "activity", "receiver")
 # into two spellings for one result.
 OUTCOMES = (
     "started",           # activity accepted the intent
+    "started_with_result",  # activity accepted it and returned a result inside the wait
     "bound",             # service accepted the binding and returned a binder
     "bound_no_callback", # bound, but no callback inside the wait
     "null_binding",      # service accepted the binding and returned no binder
@@ -75,7 +76,8 @@ OUTCOMES = (
     "harness_error",     # the harness itself could not run the request
 )
 
-REACHABLE = ("started", "bound", "null_binding", "sent", "queried", "query_null")
+REACHABLE = ("started", "started_with_result", "bound", "null_binding", "sent",
+             "queried", "query_null")
 
 REFUSALS = (
     "adb_absent",
@@ -144,7 +146,7 @@ def order_components(components):
     return sorted(components, key=key)
 
 
-def build_intent(component):
+def build_intent(component, marker=None):
     """The most ordinary intent a third-party app could send to this component.
 
     No action, no data, no extras for activities, services and receivers: a bare
@@ -160,12 +162,20 @@ def build_intent(component):
         "action": None,
         "data": None,
         "extras": {},
+        "marker": None,
     }
     if kind == "provider":
         authority = component.get("authority")
         if not authority:
             return None
         intent["data"] = "content://%s" % authority
+    if marker:
+        # A provider takes no intent and no extras, so there is nothing to mark:
+        # its evidence is the shape of the cursor it answers with. Every other
+        # kind carries the marker in the one extra the intent has.
+        if kind != "provider":
+            intent["extras"] = {"pct_marker": marker}
+            intent["marker"] = marker
     return intent
 
 
@@ -185,6 +195,48 @@ def probe_intent(component, action=None, data=None, extras=None):
     if extras:
         intent["extras"] = dict(extras)
     return intent
+
+
+def marker_for(index, salt):
+    """A value that cannot occur naturally, unique per component per run."""
+    return "PCTMARK-%02d-%s" % (index, salt)
+
+
+def find_marker(marker, response, logtext="", dump_text="", file_paths=None):
+    """Everywhere the marker was found after the intent, with the evidence.
+
+    Four places, and each answers a different question: the result is what the
+    component handed straight back; logcat is what the app logged about it; the
+    system dump is an intent or a component record that carried it (which is how a
+    forwarded data URI shows up); a file is where it was written down.
+
+    One blind spot, stated rather than papered over: an intent the target starts
+    with the marker only inside an extra is not visible to an unprivileged
+    observer on API 30, because the system dump prints intent extras as
+    "(has extras)" without their values. Closing that needs instrumentation, which
+    the programs that admit this test close outright.
+    """
+    if not marker:
+        return []
+    hits = []
+
+    def add(where, evidence):
+        if len(hits) < 10:
+            hits.append({"where": where, "evidence": str(evidence).strip()[:400]})
+
+    if isinstance(response, dict):
+        back = response.get("data_back")
+        if back and marker in json.dumps(back, default=str):
+            add("result", json.dumps(back, default=str)[:400])
+    for line in (logtext or "").splitlines():
+        if marker in line:
+            add("logcat", line)
+    for line in (dump_text or "").splitlines():
+        if marker in line:
+            add("system_dump", line)
+    for path in file_paths or []:
+        add("file", path)
+    return hits
 
 
 def sensitive_names(names):
@@ -234,19 +286,7 @@ def _provider_reason(response):
     return "cursor at the bare authority: " + "; ".join(parts)
 
 
-def score(record):
-    """How much this record looks like data an unprivileged app should not have.
-
-    The bands are ordered by what came back, not by whether anything answered:
-    every Android app has components that answer. A provider that returns rows
-    with credential-shaped column names is the top of the list; a service that
-    hands back a binder is a channel rather than a leak; an activity that starts
-    is the ordinary case and scores low; a refusal is recorded but is not a
-    candidate, because an unprivileged app that is refused has not reached
-    anything.
-    """
-    outcome = record.get("outcome")
-    response = record.get("response") or {}
+def _base_score(record, outcome, response):
     if outcome == "queried":
         back = response.get("data_back") or {}
         columns = back.get("columns") or []
@@ -269,6 +309,9 @@ def score(record):
         return 30, "the service accepted the binding and did not call back inside the wait"
     if outcome == "null_binding":
         return 28, "the service accepted the binding and returned no binder"
+    if outcome == "started_with_result":
+        return 35, "the activity started and returned a result: %s" % (
+            json.dumps(response.get("data_back") or {}, default=str)[:200])
     if outcome == "started":
         fg = record.get("foreground_after") or ""
         if fg and record.get("component") and record["component"] in fg:
@@ -285,6 +328,32 @@ def score(record):
     if outcome == "threw":
         return 3, "the send threw: %s" % (response.get("detail") or "no detail")
     return 0, "no result"
+
+
+def score(record):
+    """How much this record looks like data an unprivileged app should not have.
+
+    The bands are ordered by what came back, not by whether anything answered:
+    every Android app has components that answer. A provider that returns rows
+    with credential-shaped column names is the top of the list; a service that
+    hands back a binder is a channel rather than a leak; an activity that starts
+    is the ordinary case and scores low; a refusal is recorded but is not a
+    candidate, because an unprivileged app that is refused has not reached
+    anything.
+
+    A marker that came back out anywhere lifts a record by one band, because that
+    is the difference between "the component answered" and "the value this app
+    sent travelled somewhere else" - and the second is the thing a report cites.
+    """
+    outcome = record.get("outcome")
+    response = record.get("response") or {}
+    base, reason = _base_score(record, outcome, response)
+    hits = record.get("marker_hits") or []
+    if hits:
+        base += 30
+        places = ", ".join(sorted({str(h.get("where")) for h in hits}))
+        reason = reason + "; the marker came back out in " + places
+    return base, reason
 
 
 def rank(records):
@@ -309,12 +378,15 @@ def rank(records):
     return scored
 
 
-def run_survey(components, send, observe, max_components=120, on_record=None):
+def run_survey(components, send, observe, max_components=120, on_record=None,
+               marker=False, marker_salt=None, trace=None):
     """Send one intent to each component, stopping at the first crash.
 
-    `send(component) -> response` and `observe() -> {"alive": bool, "crash_lines":
-    [...]}` are injected, which is what lets the whole rule be tested against
-    canned responses with no device and no adb.
+    `send(component, intent) -> response` and `observe() -> {"alive": bool,
+    "crash_lines": [...], "foreground": str}` are injected, which is what lets the
+    whole rule be tested against canned responses with no device and no adb.
+    `trace(marker, response) -> hits` is injected the same way, so the marker
+    plumbing is testable without a device too.
 
     A crash is the target process dying, or a line arriving in the crash buffer,
     during that component's intent. Both signals are used because either one alone
@@ -324,11 +396,15 @@ def run_survey(components, send, observe, max_components=120, on_record=None):
     ordered = order_components(components)
     planned = ordered[:max_components]
     skipped = [c["name"] for c in ordered[max_components:]]
+    salt = marker_salt if marker_salt is not None else os.urandom(3).hex()
     records = []
     stopped = None
 
     for index, component in enumerate(planned):
-        intent = build_intent(component)
+        # A provider takes no intent and no extras, so there is nothing to mark:
+        # its evidence is the shape of the cursor it answers with.
+        current_marker = marker_for(index, salt) if (marker and component["kind"] != "provider") else None
+        intent = build_intent(component, marker=current_marker)
         if intent is None:
             records.append({
                 "index": index,
@@ -350,6 +426,7 @@ def run_survey(components, send, observe, max_components=120, on_record=None):
         crashed = bool(after.get("crash_lines")) or (
             bool(before.get("alive")) and not bool(after.get("alive"))
         )
+        hits = trace(current_marker, response) if (trace and current_marker) else []
         record = {
             "index": index,
             "kind": component["kind"],
@@ -360,6 +437,9 @@ def run_survey(components, send, observe, max_components=120, on_record=None):
             "outcome": "crash" if crashed else outcome,
             "detail": detail,
             "response": response,
+            "marker": current_marker,
+            "marker_hits": hits,
+            "clean_negative": bool(current_marker and not hits and not crashed),
             "foreground_after": after.get("foreground"),
             "target_alive_before": bool(before.get("alive")),
             "target_alive_after": bool(after.get("alive")),
@@ -379,6 +459,8 @@ def run_survey(components, send, observe, max_components=120, on_record=None):
         "planned": len(planned),
         "skipped_for_cap": skipped,
         "max_components": max_components,
+        "marker": marker,
+        "marker_salt": salt if marker else None,
         "stopped_on_crash": stopped,
         "class_closed": "crash_only" if stopped else None,
     }
@@ -400,16 +482,23 @@ def summarise(records):
 
 def render_table(records):
     lines = [
-        "| # | kind | component | outcome | what came back |",
-        "| --- | --- | --- | --- | --- |",
+        "| # | kind | component | outcome | marker | what came back |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for record in records:
         detail = (record.get("detail") or "").replace("|", "\\|").replace("\n", " ")
-        if len(detail) > 160:
-            detail = detail[:157] + "..."
-        lines.append("| %s | %s | `%s` | %s | %s |" % (
+        if len(detail) > 140:
+            detail = detail[:137] + "..."
+        hits = record.get("marker_hits") or []
+        if record.get("marker") and hits:
+            marker = "out: " + ", ".join(sorted({str(h.get("where")) for h in hits}))
+        elif record.get("marker"):
+            marker = "clean"
+        else:
+            marker = "-"
+        lines.append("| %s | %s | `%s` | %s | %s | %s |" % (
             record.get("index"), record.get("kind"), record.get("component"),
-            record.get("outcome"), detail))
+            record.get("outcome"), marker, detail))
     return "\n".join(lines)
 
 
@@ -769,15 +858,32 @@ def survey_device(device, args, out_dir):
     pids = set()
     state = {"first_response_taken": False, "counter": 2}
 
+    logs_by_marker = {}
+
     def send(component, intent):
         device.clear_logs()
         response = send_intent(device, args.harness_package, intent, args.target)
-        response["_logcat"] = device.logcat()
+        logtext = device.logcat()
+        marker = intent.get("marker")
+        if marker:
+            logs_by_marker[marker] = logtext
+        response["_logcat"] = logtext
         pid = device.pidof(args.target)
         if pid:
             for one in pid.split():
                 pids.add(one)
         return response
+
+    def trace(marker, response):
+        """Where the marker turned up after the intent, and the exact evidence."""
+        logtext = logs_by_marker.pop(marker, "")
+        dump = device.shell_text(
+            "dumpsys activity | grep -F %s" % shlex.quote(marker), timeout=90)
+        files = device.shell_text(
+            "grep -rl -F %s /sdcard/Android/data/%s /sdcard/Android/media/%s 2>/dev/null | head -20"
+            % (shlex.quote(marker), args.target, args.target), timeout=90)
+        return find_marker(marker, response, logtext, dump,
+                           [line for line in files.splitlines() if line.strip()])
 
     def observe():
         return device.observe(args.target)
@@ -822,7 +928,8 @@ def survey_device(device, args, out_dir):
         })
 
     result = run_survey(components, send, observe,
-                        max_components=args.max_components, on_record=on_record)
+                        max_components=args.max_components, on_record=on_record,
+                        marker=args.marker, trace=trace)
     report.update(result)
     report["ranked"] = rank(result["records"])
     report["summary"] = summarise(result["records"])
@@ -867,7 +974,11 @@ def probe_device(device, args, out_dir):
             if "=" in pair:
                 key, value = pair.split("=", 1)
                 extras[key.strip()] = value
+    marker = marker_for(0, os.urandom(3).hex()) if args.marker else None
     intent = probe_intent(chosen, action=args.probe_action, data=args.probe_data, extras=extras)
+    if marker and chosen["kind"] != "provider":
+        intent["extras"] = dict(intent["extras"], pct_marker=marker)
+        intent["marker"] = marker
 
     mode = args.mode
     cut_evidence = device.cut_network(mode)
@@ -884,6 +995,12 @@ def probe_device(device, args, out_dir):
     before = device.observe(args.target)
     response = send_intent(device, args.harness_package, intent, args.target)
     logtext = device.logcat()
+    dump = device.shell_text("dumpsys activity | grep -F %s" % shlex.quote(marker), timeout=90) if marker else ""
+    files = device.shell_text(
+        "grep -rl -F %s /sdcard/Android/data/%s /sdcard/Android/media/%s 2>/dev/null | head -20"
+        % (shlex.quote(marker), args.target, args.target), timeout=90) if marker else ""
+    hits = find_marker(marker, response, logtext, dump,
+                       [line for line in files.splitlines() if line.strip()]) if marker else []
     after = device.observe(args.target)
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
@@ -899,6 +1016,9 @@ def probe_device(device, args, out_dir):
         "target_alive_before": before["alive"],
         "target_alive_after": after["alive"],
         "crash_lines": after.get("crash_lines")[:5],
+        "marker": marker,
+        "marker_hits": hits,
+        "clean_negative": bool(marker and not hits),
         "network_mode": mode,
         "network": {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes},
         "session": "no_session",
@@ -943,6 +1063,22 @@ def render_markdown(report):
     lines.append("")
     ranked = report.get("ranked") or []
     lines.append(render_ranked(ranked) if ranked else "(nothing to rank)")
+    records = report.get("records") or []
+    marked = [r for r in records if r.get("marker")]
+    flowed = [r for r in marked if r.get("marker_hits")]
+    lines.append("")
+    lines.append("### Marker evidence")
+    lines.append("")
+    lines.append("markers sent: %s, came back out: %s, clean negatives: %s"
+                 % (len(marked), len(flowed), len(marked) - len(flowed)))
+    lines.append("")
+    for record in flowed:
+        lines.append("- `%s` (%s) marker `%s`" % (
+            record.get("component"), record.get("kind"), record.get("marker")))
+        for hit in record.get("marker_hits")[:4]:
+            lines.append("  - %s: `%s`" % (hit.get("where"), str(hit.get("evidence"))[:200]))
+    if not flowed:
+        lines.append("(no marker was found outside the component that received it)")
     attempts = report.get("outbound_attempts") or []
     lines.append("")
     lines.append("### Outbound attempts by the target while offline (%d)" % len(attempts))
@@ -964,6 +1100,9 @@ def main(argv=None):
     parser.add_argument("--out", required=True)
     parser.add_argument("--mode", default="offline", choices=("offline", "loopback"))
     parser.add_argument("--max-components", type=int, default=120)
+    parser.add_argument("--no-marker", dest="marker", action="store_false",
+                        help="send no marker value (default: every intent carries one)")
+    parser.set_defaults(marker=True)
     parser.add_argument("--probe", default=None,
                         help="component name (or its unique suffix) to send one intent to")
     parser.add_argument("--probe-action", default=None)

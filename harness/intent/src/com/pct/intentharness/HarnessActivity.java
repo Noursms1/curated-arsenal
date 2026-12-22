@@ -65,8 +65,24 @@ public final class HarnessActivity extends Activity {
     /** Set by sendJson so the on-device survey can read the outcome it just got. */
     private String lastOutcome = null;
     private String lastDetail = "";
+
+    /** The activity result, when the target returns one inside the wait. */
+    private CountDownLatch resultLatch = null;
+    private int lastResultCode = Integer.MIN_VALUE;
+    private Intent lastResultData = null;
+    private static final int RESULT_WAIT_MS = 1500;
     private static final int BIND_WAIT_MS = 1500;
     private static final int ROWS_READ_CAP = 3;
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        lastResultCode = resultCode;
+        lastResultData = data;
+        if (resultLatch != null) {
+            resultLatch.countDown();
+        }
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -90,7 +106,8 @@ public final class HarnessActivity extends Activity {
                         json = listJson(target);
                         name = "components.json";
                     } else if ("send".equals(op)) {
-                        json = sendJson(target, kind, component, action, data, extras);
+                        json = sendJson(target, kind, component, action, data, extras,
+                                str(in, "marker", null));
                         name = "result.json";
                     } else if ("survey".equals(op)) {
                         json = surveyJson(target, str(in, "limit", "60"));
@@ -119,6 +136,22 @@ public final class HarnessActivity extends Activity {
     private static String str(Intent in, String key, String fallback) {
         String v = in.getStringExtra(key);
         return v == null || v.length() == 0 ? fallback : v;
+    }
+
+    /** android:permission lives on the concrete component type, not on ComponentInfo. */
+    private static String permissionOf(ComponentInfo ci) {
+        if (ci instanceof ActivityInfo) {
+            return ((ActivityInfo) ci).permission;
+        }
+        if (ci instanceof ServiceInfo) {
+            return ((ServiceInfo) ci).permission;
+        }
+        if (ci instanceof ProviderInfo) {
+            // A provider has no single android:permission: the read guard is what
+            // a query meets, and the write guard is recorded separately.
+            return ((ProviderInfo) ci).readPermission;
+        }
+        return null;
     }
 
     /** The target's declared surface, as the package manager resolves it. */
@@ -187,7 +220,7 @@ public final class HarnessActivity extends Activity {
         // explicit android:exported on a targetSdk below 31, so this is the value
         // the platform acts on rather than the attribute as written.
         c.append(",\"exported\":").append(ci.exported);
-        c.append(",\"permission\":").append(q(ci.permission));
+        c.append(",\"permission\":").append(q(permissionOf(ci)));
         c.append(",\"enabled\":").append(ci.enabled);
         c.append(",\"process\":").append(q(ci.processName));
         if (launchMode != null) {
@@ -209,7 +242,7 @@ public final class HarnessActivity extends Activity {
 
     /** Exactly one intent, sent to exactly one named component. */
     private String sendJson(String target, String kind, String component,
-                            String action, String data, String extras) throws Exception {
+                            String action, String data, String extras, String marker) throws Exception {
         if (target == null || component == null || kind == null) {
             return errorJson("bad_request", "op=send needs target, kind and component");
         }
@@ -226,6 +259,21 @@ public final class HarnessActivity extends Activity {
         for (Map.Entry<String, String> e : extraMap.entrySet()) {
             in.putExtra(e.getKey(), e.getValue());
         }
+        if (marker != null) {
+            // The marker is the whole point of a marker run: a value that cannot
+            // occur naturally, carried in the one extra this intent has, and in
+            // the data URI when there is one, so that wherever it comes back out
+            // it can be recognised without ambiguity. It is inert - a random
+            // string, not a payload - and it is never shaped like a URL, a package
+            // name or an action, so a component that chokes on it choked on a
+            // random string rather than on an attack.
+            in.putExtra("pct_marker", marker);
+            if (data != null) {
+                String separator = data.contains("?") ? "&" : "?";
+                data = data + separator + "pct_marker=" + marker;
+                in.setData(Uri.parse(data));
+            }
+        }
 
         long t0 = System.currentTimeMillis();
         String outcome;
@@ -233,19 +281,51 @@ public final class HarnessActivity extends Activity {
         String dataBack = "null";
 
         if ("activity".equals(kind)) {
-            in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // startActivityForResult rather than startActivity: the question is
+            // not only whether the component accepts the intent, but whether it
+            // hands anything back. A target that never finishes sends no result,
+            // and the wait is short so one unresponsive component cannot hold the
+            // survey. No NEW_TASK flag: a result cannot be delivered across tasks.
+            final CountDownLatch started = new CountDownLatch(1);
+            final String[] startError = new String[1];
+            resultLatch = new CountDownLatch(1);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivityForResult(in, 4201);
+                    } catch (Throwable t) {
+                        startError[0] = t.toString();
+                    } finally {
+                        started.countDown();
+                    }
+                }
+            });
             try {
-                startActivity(in);
+                started.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+            }
+            if (startError[0] != null) {
+                String message = startError[0];
+                if (message.contains("SecurityException")) {
+                    outcome = "refused";
+                } else if (message.contains("ActivityNotFoundException")) {
+                    outcome = "not_found";
+                } else {
+                    outcome = "threw";
+                }
+                detail = message;
+            } else {
                 outcome = "started";
-            } catch (SecurityException e) {
-                outcome = "refused";
-                detail = e.toString();
-            } catch (android.content.ActivityNotFoundException e) {
-                outcome = "not_found";
-                detail = e.toString();
-            } catch (Throwable t) {
-                outcome = "threw";
-                detail = t.toString();
+                try {
+                    if (resultLatch.await(RESULT_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                        outcome = "started_with_result";
+                        dataBack = resultJson(lastResultCode, lastResultData);
+                    } else {
+                        detail = "no result within " + RESULT_WAIT_MS + "ms";
+                    }
+                } catch (InterruptedException ignored) {
+                }
             }
         } else if ("service".equals(kind)) {
             // bindService rather than startService: a bind reports whether the
@@ -363,6 +443,7 @@ public final class HarnessActivity extends Activity {
         b.append(",\"outcome\":").append(q(outcome));
         b.append(",\"detail\":").append(q(detail));
         b.append(",\"data_back\":").append(dataBack);
+        b.append(",\"marker\":").append(q(marker));
         b.append(",\"elapsed_ms\":").append(System.currentTimeMillis() - t0);
         b.append("}");
         return b.toString();
@@ -447,6 +528,42 @@ public final class HarnessActivity extends Activity {
             first = false;
         }
         return b.append('}').toString();
+    }
+
+    /**
+     * What the target handed back through setResult, if anything.
+     *
+     * The data URI and the extras keys are kept, and the values of the extras are
+     * kept too: this is the response to one intent the harness itself sent, on a
+     * device the operator controls, and a marker that comes back here is the
+     * cleanest possible evidence that the value travelled. A result that carries
+     * nothing says so rather than reading as an empty success.
+     */
+    private static String resultJson(int code, Intent data) {
+        StringBuilder b = new StringBuilder(512);
+        b.append("{\"code\":").append(code);
+        if (data == null) {
+            b.append(",\"data\":null,\"extras\":{}");
+        } else {
+            b.append(",\"data\":").append(q(data.getDataString()));
+            b.append(",\"action\":").append(q(data.getAction()));
+            b.append(",\"extras\":{");
+            Bundle bundle = data.getExtras();
+            boolean first = true;
+            if (bundle != null) {
+                for (String key : bundle.keySet()) {
+                    Object value = bundle.get(key);
+                    if (!first) {
+                        b.append(',');
+                    }
+                    b.append(q(key)).append(':').append(q(String.valueOf(value)));
+                    first = false;
+                }
+            }
+            b.append("}");
+        }
+        b.append("}");
+        return b.toString();
     }
 
     private static String errorJson(String code, String detail) {
@@ -607,7 +724,7 @@ public final class HarnessActivity extends Activity {
                     }
                 }
                 long t0 = System.currentTimeMillis();
-                String record = sendJson(target, kind, ci.name, null, data, "");
+                String record = sendJson(target, kind, ci.name, null, data, "", null);
                 boolean crashed = sawCrash(target, t0);
                 records.add("{\"index\":" + index + ",\"kind\":" + q(kind)
                         + ",\"component\":" + q(ci.name)
