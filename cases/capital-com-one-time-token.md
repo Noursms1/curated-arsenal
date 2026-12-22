@@ -103,3 +103,12 @@ does. A synthetic token cannot log anyone in, so what that run can show is the m
 the app taking the token out of a link and sending it to the login endpoint, with no screen
 in between. The end-to-end version needs a token minted for the operator's own account, and
 therefore an account.
+
+The probe is `scripts/capital_ott_probe.sh`, run by `.github/workflows/capital-ott-probe.yml`,
+which is its own workflow file so running it cannot start the Grab jobs. It sends the
+carrier link once, from the harness, with the network cut and the cut proved first, and it
+reads the answer out of the app's own log lines: `FirebaseDynamicLinks` for the link being
+handed to the router, `processLoginDeepLink` for the startup dispatch, and
+`OneTimeTokenLoginACmd` for the command that carries the token to the login endpoint. Its
+verdict is `reached`, or `cannot_determine` with the reason it could not see the app's
+internals, and it says which markers it looked for either way.
