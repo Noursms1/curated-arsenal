@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The route through the Android chain: every gate, and the first one that closes
+`ROUTECOMMIT` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `docs/ANDROID-TOOLCHAIN.md`.
+
+The chain's branch points were found one at a time, by building the thing and then
+hitting the gate it died at: a program closed to submissions, a stage its policy never
+addresses, an app that may refuse the emulator, a result class the program closes, a
+means of proof it forbids, a build shape it forbids, an account below the Signal the
+program requires. `engine/mobile_route.py` asks them in order and names the first one
+that stops the path, before any work is done.
+
+The gates read the records that already hold the answers - `config/mobile_stages.json`
+for the stage, its basis, `accepting_submissions`, the result and runtime clauses and
+the record's own repack constraint, and `engine/program_intel.py` for the Signal
+requirement - and a gate with no record says so instead of inventing a value. The
+environment gate has no record at all: whether the app survives the emulator is settled
+by an install and a launch, so an untested app is unknown rather than assumed to run.
+
+The rule that makes the route worth having is that an unknown gate blocks rather than
+passes, and no state is upgraded on inference. Gojek stops at the first gate with its
+produce stage permitted and unread; PayPal's bounded stage runs and carries its ceiling
+forward; Grab blocks at the environment gate with the test that settles it named. The
+stage gate refuses in the classes `apk_provenance` already uses, and a test compares
+them so the two cannot drift.
+
 ### The stage record gains a bounded state, and a closed program gates its own stages
 `0079f0e` - `config/mobile_stages.json`, `data/scripts/apk_provenance.py`,
 `tests/test_apk_provenance.py`, `docs/ANDROID-TOOLCHAIN.md`, `data/tools.json`.
