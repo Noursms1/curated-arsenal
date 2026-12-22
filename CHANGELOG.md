@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A failing suite keeps its report, and a test stops assuming where the repository lives
+`PENDING` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
+
+A red suite that reports a count and not a test name is a red nobody can act on. On 2026-12-22 a single failure on Python 3.10 could not be named by anyone: the job log needs an authenticated session, and the annotation carries only totals. The suite already writes a junit report, so CI now uploads it as `junit-python-<version>` when the suite fails, on failure only and without touching any existing step.
+
+`tests/test_case_files.py` asserted that the default case file's path does not contain `/tmp/`, which fails for anyone whose checkout lives under the system temp directory. The property it was reaching for is containment in the repository, and that is what it now checks, with the scratch-directory check kept for the case it was meant for: a default that lands in scratch while the repository is somewhere else.
+
 ### CI builds the sample unsigned, and the signed build has to prove it is the same content
 `e90080b` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
 

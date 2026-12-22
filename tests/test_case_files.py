@@ -9,6 +9,7 @@ different target is not.
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,16 @@ def test_the_default_case_file_is_committed_not_in_scratch(monkeypatch):
     path = hunt._default_case_path("https://example.com/")
     resolved = Path(path).resolve()
     assert ROOT in resolved.parents, "a case file in scratch does not survive a restart"
-    assert "/tmp/" not in str(resolved)
+    # What matters is containment in the repository, not the path avoiding one
+    # directory: a checkout that lives under the system temp directory is a
+    # legitimate working location, and failing there says nothing about whether the
+    # case file outlives the process. The check below keeps the original intent - a
+    # default that lands in scratch while the repository is somewhere else - without
+    # failing when the repository itself is the thing in scratch.
+    scratch = Path(tempfile.gettempdir()).resolve()
+    if scratch != ROOT and scratch not in ROOT.parents:
+        assert scratch not in resolved.parents, (
+            "the default case file is in scratch, which does not survive a restart")
     assert resolved.name == "example.com.json"
 
 
