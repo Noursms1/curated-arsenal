@@ -62,6 +62,13 @@ CAPABILITIES = (
         "sentence": "the record of what a confirmed finding settles for, and on what terms",
     },
     {
+        "id": "ai_assistance_record",
+        "side": SOLD,
+        "sentence": ("recording when and how AI was used on a run, with the researcher's "
+                     "attestation that the finding was directly discovered, tested and "
+                     "understood"),
+    },
+    {
         "id": "team_profiles",
         "side": SOLD,
         "sentence": "profiles for a team working the same program",

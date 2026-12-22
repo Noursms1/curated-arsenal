@@ -75,6 +75,11 @@ def a_run(verdict="found", **over):
             "reason": "found_with_pair" if verdict == "found" else "checked_and_clean",
             "sentence": "Found: 1 finding, each carrying what produced it.",
         },
+        # A run states whether AI was used. A platform whose terms make the AI
+        # record a condition cannot settle a run that says nothing at all, so the
+        # record says the fact in one word rather than leaving it open.
+        "ai": {"used": False, "when": None, "how": None, "validated_by": None,
+               "attestation": None},
         "finding": a_finding(),
     }
     run.update(over)
@@ -83,6 +88,7 @@ def a_run(verdict="found", **over):
 
 def a_settlement(**over):
     args = {
+        "platform": "hackerone",
         "ran_by": "nsmso",
         "submits": "nsmso",
         "tool_disclosed": True,
@@ -90,6 +96,8 @@ def a_settlement(**over):
         "mode": settlement.BOUNTY_SPLIT,
         "ratio": 25,
         "report": "hackerone.com/reports/1234567",
+        "collaborators": ["arsenal-account"],
+        "collaborators_have_program_access": True,
         "at": "2026-12-22T03:00:00Z",
     }
     args.update(over)
@@ -196,7 +204,7 @@ def test_routes_are_two_and_name_the_fields_each_needs():
 
 
 def test_the_split_route_is_unavailable_while_collaboration_is_unknown():
-    answer = settlement.available(settlement.COLLABORATION_UNKNOWN)
+    answer = settlement.available(settlement.COLLABORATION_UNKNOWN, "hackerone")
     open_modes = answer["available"]
     assert settlement.BOUNTY_SPLIT not in open_modes
     assert settlement.SERVICE_INVOICE in open_modes
@@ -205,7 +213,7 @@ def test_the_split_route_is_unavailable_while_collaboration_is_unknown():
 
 
 def test_both_routes_are_open_on_a_collaboration_enabled_program():
-    answer = settlement.available(settlement.COLLABORATION_ENABLED)
+    answer = settlement.available(settlement.COLLABORATION_ENABLED, "hackerone")
     assert set(answer["available"]) == set(settlement.MODES)
 
 
@@ -373,3 +381,139 @@ def test_the_module_files_nothing():
         assert "submit" not in name.lower(), name
     assert not [name for name in dir(settlement) if "submit" in name.lower()
                 or "send" in name.lower()]
+
+
+# ------------------------------------------------------ the platform's own rule
+def test_a_split_on_intigriti_takes_a_fractional_weight():
+    """Intigriti splits by weight, and a weight may be fractional."""
+    answer = a_settlement(platform="intigriti", ratio=12.5,
+                          report="app.intigriti.com/submission/abc")
+    assert answer["ok"] is True, answer
+    record = answer["record"]
+    assert record["platform"] == "intigriti"
+    assert record["ratio_percent"] == 12.5
+    assert record["ratio_rule"]["unit"] == "weight"
+    assert record["ratio_rule"]["fractional_allowed"] is True
+    assert record["ratio_rule"]["maximum_collaborators"] == 9
+
+
+def test_a_fraction_is_refused_where_the_platform_splits_by_whole_percent():
+    answer = a_settlement(ratio=12.5)
+    assert answer["ok"] is False
+    assert answer["reason"] == "ratio_invalid"
+    assert "whole numbers only" in answer["sentence"]
+
+
+def test_a_share_below_the_platform_floor_is_refused_on_either_platform():
+    assert a_settlement(platform="intigriti", ratio=0.5)["reason"] == "ratio_invalid"
+    assert a_settlement(platform="hackerone", ratio=0)["reason"] == "ratio_invalid"
+
+
+def test_more_collaborators_than_the_platform_allows_is_refused():
+    answer = a_settlement(platform="intigriti", ratio=10,
+                          collaborators=["c%d" % index for index in range(10)])
+    assert answer["ok"] is False
+    assert answer["reason"] == "too_many_collaborators"
+    assert answer["field"] == "collaborators"
+
+
+def test_a_collaborator_whose_program_access_is_not_stated_is_refused():
+    answer = a_settlement(platform="intigriti", ratio=10,
+                          collaborators_have_program_access=None)
+    assert answer["ok"] is False
+    assert answer["reason"] == "collaborator_access_unverified"
+
+
+def test_a_settlement_on_an_unknown_platform_is_refused():
+    for platform in (None, "", "bugcrowd"):
+        answer = a_settlement(platform=platform)
+        assert answer["ok"] is False, platform
+        assert answer["reason"] == "platform_unknown"
+
+
+def test_a_platform_with_no_usable_split_closes_the_route():
+    answer = settlement.available(settlement.COLLABORATION_ENABLED, "bugcrowd")
+    assert settlement.BOUNTY_SPLIT not in answer["available"]
+    assert settlement.SERVICE_INVOICE in answer["available"]
+
+
+# --------------------------------------------------- the AI record, as a condition
+def a_full_ai_record(**over):
+    block = {
+        "used": True,
+        "when": "2026-12-22T09:10:00Z",
+        "how": "the model proposed payload variants; each was sent and read by hand",
+        "validated_by": "nour",
+        "attestation": {"by": "nour", "directly_discovered": True,
+                        "tested": True, "understood": True},
+    }
+    block.update(over)
+    return block
+
+
+def test_a_run_that_says_nothing_about_ai_cannot_settle_on_intigriti():
+    run = a_run()
+    run.pop("ai")
+    answer = settlement.settle(run, platform="intigriti", ran_by="nsmso", submits="nsmso",
+                               tool_disclosed=True, mode=settlement.SERVICE_INVOICE)
+    assert answer["ok"] is False
+    assert answer["reason"] == "ai_record_missing"
+    assert answer["field"] == "ai"
+
+
+def test_the_disclosure_and_the_attestation_are_both_required_on_intigriti():
+    run = a_run(ai={"used": True, "when": None, "how": None, "validated_by": None,
+                    "attestation": None})
+    answer = settlement.settle(run, platform="intigriti", ran_by="nsmso", submits="nsmso",
+                               tool_disclosed=True, mode=settlement.SERVICE_INVOICE)
+    assert answer["ok"] is False
+    assert answer["reason"] == "ai_record_incomplete"
+    assert set(answer["missing"]) == {"ai_use_recorded", "researcher_attestation"}
+    assert "directly discovered, tested, and understood" in answer["sentence"]
+
+
+def test_a_record_that_answers_the_conditions_settles_on_intigriti():
+    run = a_run(ai=a_full_ai_record())
+    answer = settlement.settle(run, platform="intigriti", ran_by="nsmso", submits="nsmso",
+                               tool_disclosed=True, mode=settlement.SERVICE_INVOICE)
+    assert answer["ok"] is True, answer
+    assert answer["record"]["ai"]["attestation"]["tested"] is True
+    assert answer["record"]["platform"] == "intigriti"
+
+
+def test_a_run_that_states_no_ai_was_used_answers_the_condition():
+    answer = settlement.settle(a_run(), platform="intigriti", ran_by="nsmso", submits="nsmso",
+                               tool_disclosed=True, mode=settlement.SERVICE_INVOICE)
+    assert answer["ok"] is True, answer
+
+
+def test_hackerone_requires_the_human_validation_and_not_the_disclosure():
+    run = a_run(ai={"used": True, "when": None, "how": None, "validated_by": None,
+                    "attestation": None})
+    answer = settlement.settle(run, platform="hackerone", ran_by="nsmso", submits="nsmso",
+                               tool_disclosed=True, mode=settlement.SERVICE_INVOICE)
+    assert answer["ok"] is False
+    assert answer["reason"] == "ai_record_incomplete"
+    assert answer["missing"] == ["human_validation"]
+    validated = a_run(ai={"used": True, "when": None, "how": None, "validated_by": "nour",
+                          "attestation": None})
+    assert settlement.settle(validated, platform="hackerone", ran_by="nsmso", submits="nsmso",
+                             tool_disclosed=True,
+                             mode=settlement.SERVICE_INVOICE)["ok"] is True
+
+
+def test_an_invoice_says_what_the_platform_says_about_paying_a_third_party():
+    answer = a_settlement(platform="intigriti", mode=settlement.SERVICE_INVOICE,
+                          ratio=None, report=None)
+    assert answer["ok"] is True, answer
+    terms = answer["record"]["third_party_payment"]
+    assert terms["state"] == "not_addressed"
+    assert "neither permit nor forbid" in answer["sentence"]
+    # The report stays with the member: an invoice record carries none of it.
+    assert answer["record"]["report"] is None
+
+
+def test_an_invoice_is_refused_a_percentage_on_intigriti_too():
+    answer = a_settlement(platform="intigriti", mode=settlement.SERVICE_INVOICE, ratio=10)
+    assert answer["ok"] is False
+    assert answer["reason"] == "share_on_service_invoice"

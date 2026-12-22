@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "read_at": "2026-12-22",
+  "platforms": [
+    {
+      "id": "hackerone",
+      "label": "HackerOne",
+      "notes": "One catalogue, one subscription. This file records only where HackerOne's own terms have a say, and every entry carries the sentence it rests on.",
+      "capabilities": [
+        {
+          "capability": "ai_assistance_record",
+          "state": "conditional",
+          "conditions": [
+            "human_validation"
+          ],
+          "basis": {
+            "kind": "platform_terms",
+            "document": "HackerOne Code of Conduct",
+            "section": "AI-assisted Research & Submission Standards / Use of AI in Testing",
+            "url": "https://www.hackerone.com/policies/code-of-conduct",
+            "effective": "2026-12-10",
+            "read_at": "2026-12-22",
+            "quote": "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow, including for learning, reconnaissance, vulnerability discovery, proof-of-concept development, and report quality improvement.",
+            "also_quotes": [
+              "When using AI tools, including autonomous or semi-autonomous agents, Community Members remain fully accountable for their use of such AI tools, including reviewing and validating all AI-generated outputs for accuracy, completeness, and appropriateness.",
+              "Hackbots must not operate in a fully autonomous manner. We employ a \"hacker-in-the-loop\" model, requiring human experts to investigate, validate, and confirm all potential vulnerabilities before submitting to a Vulnerability Disclosure (VDP) or Bug Bounty Program (BBP).",
+              "Submitting unverified or fabricated vulnerability claims, including those without a proof of concept"
+            ],
+            "note": "Permitted, not refused: the Code of Conduct says the opposite of a refusal. What it requires is a named human who investigated, validated and confirmed the finding, so the condition here is that validation and not a disclosure. HackerOne's standards do not require AI use to be disclosed, so this profile does not invent that obligation."
+          },
+          "obligation": "Hackbots must not operate in a fully autonomous manner. We employ a \"hacker-in-the-loop\" model, requiring human experts to investigate, validate, and confirm all potential vulnerabilities before submitting to a Vulnerability Disclosure (VDP) or Bug Bounty Program (BBP)."
+        },
+        {
+          "capability": "team_profiles",
+          "state": "conditional",
+          "conditions": [
+            "program_collaboration_enabled"
+          ],
+          "basis": {
+            "kind": "platform_terms",
+            "document": "HackerOne Code of Conduct",
+            "section": "Private programs",
+            "url": "https://www.hackerone.com/policies/code-of-conduct",
+            "effective": "2026-12-10",
+            "read_at": "2026-12-22",
+            "quote": "Do not collaborate with other Community Members without the express permission of the private program.",
+            "also_quotes": [
+              "You can collaborate with other hackers to find vulnerabilities for the programs you're part of."
+            ]
+          },
+          "obligation": "Do not collaborate with other Community Members without the express permission of the private program."
+        }
+      ],
+      "settlement": {
+        "collaboration": {
+          "state": "described",
+          "basis": {
+            "kind": "platform_terms",
+            "document": "HackerOne Help Center, Collaboration",
+            "section": "Collaborate with other hackers",
+            "url": "https://docs.hackerone.com/en/articles/8457618-collaboration",
+            "read_at": "2026-12-22",
+            "quote": "If you're collaborating with other hackers, you can split the bounty amount so that each hacker is rewarded appropriately.",
+            "note": "The reporter adds the collaborator to their own report; the platform pays the split. A collaborator needs to accept the invitation before the report is awarded."
+          }
+        },
+        "split": {
+          "state": "available",
+          "unit": "whole_percent",
+          "minimum_percent": 1,
+          "maximum_percent": 100,
+          "fractional_allowed": false,
+          "maximum_collaborators": null,
+          "requires_program_access": true,
+          "basis": {
+            "kind": "platform_terms",
+            "document": "HackerOne Help Center, Collaboration",
+            "section": "Collaborate with other hackers",
+            "url": "https://docs.hackerone.com/en/articles/8457618-collaboration",
+            "read_at": "2026-12-22",
+            "quote": "If you're collaborating with other hackers, you can split the bounty amount so that each hacker is rewarded appropriately.",
+            "note": "The share is a whole percentage of the reward, set by the reporter on their own report. The programme must enable collaboration and the collaborator must be a member of the programme."
+          }
+        },
+        "third_party_payment": {
+          "state": "described",
+          "basis": {
+            "kind": "platform_terms",
+            "document": "HackerOne Commercial Community Member Terms",
+            "section": "1.1(c), 2.4",
+            "read_at": "2026-12-22",
+            "note": "A member who receives compensation from a third party, or who is obliged to share a reward under a contractual arrangement, acts in a commercial capacity and carries the disclosure duties that follow. Described rather than forbidden, which is why the route is recorded and disclosed instead of avoided. The reading is the one already recorded in docs/MONEY.md."
+          }
+        }
+      }
+    },
+    {
+      "id": "intigriti",
+      "label": "Intigriti",
+      "notes": "The same catalogue and the same capabilities. What differs is the obligations Intigriti's own terms attach, and the shape of its reward-sharing mechanism.",
+      "capabilities": [
+        {
+          "capability": "ai_assistance_record",
+          "state": "conditional",
+          "conditions": [
+            "ai_use_recorded",
+            "researcher_attestation"
+          ],
+          "basis": {
+            "kind": "platform_terms",
+            "document": "Intigriti Community Code of Conduct",
+            "section": "The use of AI",
+            "url": "https://kb.intigriti.com/en/articles/5247238-community-code-of-conduct",
+            "read_at": "2026-12-22",
+            "quote": "The use of AI tools is permitted and encouraged when used responsibly as part of a hacker's workflow.",
+            "also_quotes": [
+              "Personally identify and verify the vulnerability before submitting it. All findings must be based on issues you have directly discovered, tested, and understood.",
+              "Be open and transparent about the use of AI. Disclose when and how AI was used in your submission.",
+              "Reports that appear to be unverified AI output, contain fabricated elements, or demonstrate a lack of technical understanding may be closed without response, subject to longer validation times and could lead to removal from the platform."
+            ],
+            "note": "Permitted conditionally, and the conditions are the point: the disclosure of when and how, and the researcher's own attestation of direct discovery, testing and understanding. The penalty for unverified output is discretionary, so the record is the defence and it has to hold the answers."
+          },
+          "obligation": "If you use AI tools for a submission you must: Personally identify and verify the vulnerability before submitting it. All findings must be based on issues you have directly discovered, tested, and understood. Be open and transparent about the use of AI. Disclose when and how AI was used in your submission."
+        },
+        {
+          "capability": "team_profiles",
+          "state": "conditional",
+          "conditions": [
+            "program_collaboration_enabled"
+          ],
+          "basis": {
+            "kind": "platform_terms",
+            "document": "Intigriti Community Code of Conduct",
+            "section": "Collaboration",
+            "url": "https://kb.intigriti.com/en/articles/5247238-community-code-of-conduct",
+            "read_at": "2026-12-22",
+            "quote": "You may only collaborate with individuals that already have access to the same (private) program as you do and have accepted the Researcher Guidelines and program scope and conditions. If you would like to collaborate with someone external to the program, please let us know, so we can ask the company if it is willing to invite the concerned person, prior to your collaboration."
+          },
+          "obligation": "You may only collaborate with individuals that already have access to the same (private) program as you do and have accepted the Researcher Guidelines and program scope and conditions."
+        }
+      ],
+      "settlement": {
+        "collaboration": {
+          "state": "described",
+          "basis": {
+            "kind": "platform_terms",
+            "document": "Intigriti Changelog #33, Collaboration makes you better",
+            "section": "Researcher collaboration",
+            "url": "https://www.intigriti.com/blog/product-updates/changelog-33-collaboration-makes-you-better",
+            "read_at": "2026-12-22",
+            "quote": "Every program can choose to allow researcher collaboration. If a program doesn't allow researcher collaboration this is indicated on the program details page.",
+            "also_quotes": [
+              "N.B: You can only add researchers as collaborators if they have already access to the bug bounty program.",
+              "You can retroactively add researchers. As long as the submission is not accepted you can add collaborators."
+            ]
+          }
+        },
+        "split": {
+          "state": "available",
+          "unit": "weight",
+          "minimum_percent": 1,
+          "maximum_percent": 100,
+          "fractional_allowed": true,
+          "maximum_collaborators": 9,
+          "requires_program_access": true,
+          "basis": {
+            "kind": "platform_terms",
+            "document": "Intigriti Changelog #33, Collaboration makes you better",
+            "section": "Add your collaborators",
+            "url": "https://www.intigriti.com/blog/product-updates/changelog-33-collaboration-makes-you-better",
+            "read_at": "2026-12-22",
+            "quote": "You can choose to use natural or fractional numbers. To add a collaborator, you must share at least 1% of your bounty.",
+            "also_quotes": [
+              "Invite up to 9 collaborators",
+              "Split payouts via the platform",
+              "Add your weights to the split",
+              "These weights will automatically divide and trigger payouts to all collaborators on submission acceptance."
+            ],
+            "note": "Weighted rather than a single whole percentage, so the rule differs from HackerOne's in the unit, in the fraction and in the ceiling on collaborators. The platform splits the payout on acceptance."
+          }
+        },
+        "third_party_payment": {
+          "state": "not_addressed",
+          "basis": {
+            "kind": "platform_terms",
+            "document": "Intigriti Researcher Terms & Conditions",
+            "section": "8. Bounties; 12.4",
+            "url": "https://kb.intigriti.com/en/articles/5466165-researcher-terms-conditions",
+            "read_at": "2026-12-22",
+            "quote": "You perform and provide your activities, assistance, and information in the context of the Platform on a voluntary, ad hoc and independent basis to Companies and not as an agent, representative, partner or employee of the Company or Intigriti.",
+            "also_quotes": [
+              "A Bounty is awarded only for the successful Submission of a Vulnerability and is not a remuneration for the time or efforts you would spend on the Program.",
+              "Intigriti's payment of a Bounty to a Researcher is always conditional upon the Company confirming that the Bounty may be paid."
+            ],
+            "note": "The terms define the bounty as awarded to the submitting researcher and make the researcher an independent party, and they say nothing about a researcher paying a third party out of a reward. Silent, so neither permitted nor forbidden: the route stays recorded and unclaimed, and the report's contents never travel with it, because section 9 and section 10 restrict sharing Company Data with third parties."
+          }
+        }
+      }
+    }
+  ]
+}

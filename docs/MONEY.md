@@ -1,9 +1,11 @@
 # The money model
 
 What the product sells, what a finding has to be before it can be billed, and
-what a settlement record has to say. The code is `engine/entitlement.py` and
-`engine/settlement.py`; the tests are `tests/test_entitlement.py` and
-`tests/test_settlement.py`.
+what a settlement record has to say. The code is `engine/entitlement.py`,
+`engine/settlement.py`, `engine/platform_profile.py` and
+`engine/ai_assistance.py`; the tests are `tests/test_entitlement.py`,
+`tests/test_settlement.py`, `tests/test_platform_profile.py` and
+`tests/test_ai_assistance.py`.
 
 Two rules run through all of it, and they are the same rule the gate applies to
 a program's policy:
@@ -158,3 +160,136 @@ Read on 2026-12-22, and the model follows them rather than testing their edges.
 - **It does not enforce entitlement.** `granted` answers; no route calls it yet.
   Wiring it into the run routes would change who can run, which is a product
   decision rather than a money-model change, and it is not taken here.
+
+## Two platforms, one subscription
+
+The catalogue is the same on HackerOne and on Intigriti, the capabilities are
+the same, and the price is the same because there is one price and the owner has
+not set a second. What differs is what each platform's own terms permit. That
+difference is data in `config/platform_profiles.json`, not a branch scattered
+through the routes, and `engine/platform_profile.py` reads it.
+
+The profile is a refusal dimension. Two things follow from that and both are
+enforced rather than promised:
+
+- **A profile can only ever subtract.** `platform_profile.answer` asks
+  `engine.entitlement` first and returns the plan's refusal unchanged. A profile
+  cannot grant a capability the plan does not have, and it cannot express a price
+  at all: a key that would make it one (`price`, `charge`, `amount`, `currency`,
+  `fee`, `rate_limit_per_minute` and the rest) is an error wherever it appears in
+  the document, at any depth. `tests/test_platform_profile.py` asserts the
+  arithmetic over every plan, every capability, every platform and every record.
+- **Silence is not permission.** A capability the profile does not mention is
+  `not_profiled`, which says the platform's terms are not recorded as touching
+  it and the plan decides alone. A capability marked `conditional` is not granted
+  until the record carries the answers its conditions name.
+
+Every state carries the sentence it rests on, with the document, the section,
+the URL and the day it was read.
+
+### What each platform says about AI-assisted work
+
+Both permit it. They differ in what they require, and that is the whole of the
+platform dimension here.
+
+**HackerOne** permits and encourages it, and requires a human in the loop:
+"AI-assisted Research & Submission Standards", Code of Conduct, effective
+10 December 2026 (https://www.hackerone.com/policies/code-of-conduct):
+
+> HackerOne permits and encourages the responsible use of AI tools throughout the
+> research workflow, including for learning, reconnaissance, vulnerability
+> discovery, proof-of-concept development, and report quality improvement.
+
+> Hackbots must not operate in a fully autonomous manner. We employ a
+> "hacker-in-the-loop" model, requiring human experts to investigate, validate,
+> and confirm all potential vulnerabilities before submitting to a Vulnerability
+> Disclosure (VDP) or Bug Bounty Program (BBP).
+
+So HackerOne's condition is `human_validation`. It does not require AI use to be
+disclosed, and the profile does not invent that obligation.
+
+**Intigriti** permits it conditionally, and the conditions are about the
+submission: "The use of AI", Community Code of Conduct
+(https://kb.intigriti.com/en/articles/5247238-community-code-of-conduct):
+
+> If you use AI tools for a submission you must: Personally identify and verify the
+> vulnerability before submitting it. All findings must be based on issues you have
+> directly discovered, tested, and understood. Be open and transparent about the use
+> of AI. Disclose when and how AI was used in your submission.
+
+> Reports that appear to be unverified AI output, contain fabricated elements, or
+> demonstrate a lack of technical understanding may be closed without response,
+> subject to longer validation times and could lead to removal from the platform.
+
+So Intigriti's conditions are `ai_use_recorded` and `researcher_attestation`. The
+penalty is discretionary, which is why the record is the defence: `settle` refuses
+a settlement on Intigriti when the run record does not answer either condition.
+
+### The AI record lives in the run record
+
+`engine/ai_assistance.py` builds one block and `engine/history.make_run` keeps it
+in the run:
+
+```json
+{"used": true,
+ "when": "2026-12-22T09:10:00Z",
+ "how": "the model proposed payload variants; each was sent and read by hand",
+ "validated_by": "nour",
+ "attestation": {"by": "nour", "directly_discovered": true,
+                 "tested": true, "understood": true}}
+```
+
+`used: false` is a statement and answers the disclosure conditions; a run with no
+block at all does not, and a settlement on a platform that makes the block a
+condition is refused with `ai_record_missing` rather than assumed to have used no
+AI.
+
+### Settlement on each platform
+
+Intigriti has a reward-sharing mechanism, and it is not shaped like HackerOne's.
+Changelog #33, "Collaboration makes you better"
+(https://www.intigriti.com/blog/product-updates/changelog-33-collaboration-makes-you-better):
+
+> You can choose to use natural or fractional numbers. To add a collaborator, you
+> must share at least 1% of your bounty.
+
+> N.B: You can only add researchers as collaborators if they have already access to
+> the bug bounty program.
+
+So the split route opens on both platforms, with a different rule on each, and the
+rule comes from the profile rather than from the module:
+
+| | HackerOne | Intigriti |
+| --- | --- | --- |
+| share is measured in | a whole percentage of the reward | a weight in the split |
+| fractions | refused | allowed |
+| floor | 1% | 1% |
+| collaborators | no stated ceiling | nine |
+| program access | required | required |
+
+The invoice route never carries a percentage on either platform
+(`share_on_service_invoice`), because an invoice is a fee for work and not a share
+of a reward. A settlement on a platform this build holds no profile for is refused
+with `platform_unknown` rather than handed whichever rule was documented first.
+
+**Paying a third party out of a reward.** HackerOne's Commercial Community Member
+Terms describe a member who receives compensation from a third party, or who is
+obliged to share a reward under a contractual arrangement, as acting in a
+commercial capacity, with the disclosure duties that follow (1.1(c), 2.4). That is
+why the arrangement is recorded and disclosed instead of avoided. Intigriti's
+Researcher Terms & Conditions define the bounty as awarded to the submitting
+researcher and make the researcher an independent party ("not as an agent,
+representative, partner or employee of the Company or Intigriti", 12.4), and they
+say nothing about a researcher paying a third party out of a reward. Silent is
+neither permitted nor forbidden, so the route stays recorded and unclaimed: the
+record says the platform neither permits nor forbids it, and the report's contents
+never travel with the invoice.
+
+## What the profile cannot do
+
+- **It cannot price.** No amount, no currency, no per-platform rate, and the
+  document refuses to load if one appears.
+- **It cannot grant.** The plan is asked first and its answer stands.
+- **It cannot make a platform term out of an opinion.** A `platform_terms` basis
+  with no quote and no note is a load error, and a `conditional` state with no
+  sentence imposing the condition is one too.

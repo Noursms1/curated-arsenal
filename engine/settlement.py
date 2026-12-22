@@ -24,9 +24,19 @@ rules rather than around them:
                     agreed percentage. The platform pays the split; the reporter
                     adds the collaborator; nothing is split retroactively.
 
+**Which platform's rule applies?** The split route is the platform's own, so the
+rule for it comes from that platform's profile (`engine.platform_profile`) and
+not from this module. HackerOne splits a reward by a whole percentage of it;
+Intigriti splits by weights, which may be fractional, with a floor of one
+percent, a ceiling of nine collaborators and a requirement that every
+collaborator already holds access to the program. A settlement on a platform
+this build holds no profile for is refused rather than handed whichever rule
+was documented first.
+
 **What does the record say?** Who ran the scan, who submits, whether the tool is
-disclosed, whether the program enables collaboration, which route, and the
-percentage where one applies. A settlement missing a field its route requires is
+disclosed, whether the program enables collaboration, which route, which
+platform, what the AI record says where the platform makes it a condition, and
+the share where one applies. A settlement missing a field its route requires is
 refused, never defaulted, because every one of those fields is a fact somebody
 would otherwise assume in the direction that suits them.
 
@@ -44,6 +54,7 @@ from typing import Any, Dict, List, Optional
 
 from engine import container
 from engine import evidence_contract
+from engine import platform_profile
 from engine import verdict as verdict_model
 
 SERVICE_INVOICE = "service_invoice"
@@ -89,6 +100,7 @@ REASONS = (
     "settled",
     "finding_not_confirmed",
     "unknown_mode",
+    "platform_unknown",
     "missing_field",
     "submitter_is_not_runner",
     "tool_not_disclosed",
@@ -98,6 +110,11 @@ REASONS = (
     "ratio_invalid",
     "report_missing",
     "share_on_service_invoice",
+    "split_unavailable_on_platform",
+    "too_many_collaborators",
+    "collaborator_access_unverified",
+    "ai_record_missing",
+    "ai_record_incomplete",
 )
 
 
@@ -231,26 +248,56 @@ def confirm(run: Any, finding: Optional[Dict[str, Any]] = None) -> Dict[str, Any
 # --------------------------------------------------------------------------
 # What is being settled?
 # --------------------------------------------------------------------------
-def _ratio_percent(value: Any) -> Optional[int]:
-    """The agreed share as a whole percentage, or None when it is not one.
+def _share(value: Any, rule: Dict[str, Any]) -> tuple:
+    """The agreed share, read under this platform's own rule.
 
     A fraction and a percentage are not the same number, and guessing which one
-    a caller meant would change what the customer pays. So the record takes a
-    whole percentage of the reward and refuses anything else.
+    a caller meant would change what the customer pays. So the rule decides:
+    HackerOne's share is a whole percentage of the reward and a fraction is
+    refused; Intigriti's is a weight, which may be fractional. Neither platform
+    takes a share outside its own floor and ceiling, and a value that is not a
+    number at all is refused on both.
     """
     if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, int):
-        return value if 1 <= value <= 100 else None
-    if isinstance(value, float):
-        if value != int(value):
-            return None
-        whole = int(value)
-        return whole if 1 <= whole <= 100 else None
-    if isinstance(value, str) and value.strip().isdigit():
-        whole = int(value.strip())
-        return whole if 1 <= whole <= 100 else None
-    return None
+        return None, "ratio_invalid"
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None, "ratio_invalid"
+        try:
+            value = float(text) if "." in text else int(text)
+        except ValueError:
+            return None, "ratio_invalid"
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None, "ratio_invalid"
+    if isinstance(value, float) and value == int(value):
+        value = int(value)
+    if isinstance(value, float) and not rule.get("fractional_allowed"):
+        return None, "ratio_invalid"
+    low = rule.get("minimum_percent")
+    high = rule.get("maximum_percent")
+    low = 1 if low is None else low
+    high = 100 if high is None else high
+    if not (low <= value <= high):
+        return None, "ratio_invalid"
+    return value, None
+
+
+def _collaborators(value: Any) -> List[str]:
+    """The collaborators named on the report, in order, without blanks."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def _platform_id(platform: Any) -> Optional[str]:
+    """The platform's own id, or None when this build holds no profile for it."""
+    record = platform_profile.default_catalogue().record_for(platform)
+    return record["id"] if record else None
 
 
 def _collaboration(value: Any) -> str:
@@ -303,28 +350,41 @@ def routes() -> List[Dict[str, Any]]:
     ]
 
 
-def available(program_collaboration: Any) -> Dict[str, Any]:
+def available(program_collaboration: Any, platform: Any = None) -> Dict[str, Any]:
     """Which routes this program's own setting leaves open, and why.
 
     A program whose collaboration setting is unknown is not treated as though it
     enabled one: the split route is unavailable, and the invoice route stays
-    available because it never depended on the setting.
+    available because it never depended on the setting. The platform's own rule
+    is applied on top: a platform with no split mechanism this product can use
+    leaves the split route closed however the program is set.
     """
     state = _collaboration(program_collaboration)
+    rule = platform_profile.split(platform)
     out: List[Dict[str, Any]] = []
     for route in routes():
-        if route["mode"] == BOUNTY_SPLIT and state != COLLABORATION_ENABLED:
-            out.append({
-                "mode": route["mode"],
-                "label": route["label"],
-                "available": False,
-                "reason": ("collaboration_unknown" if state == COLLABORATION_UNKNOWN
-                           else "collaboration_disabled"),
-                "sentence": ("Unavailable: this program's collaboration setting is %s, "
-                             "and the split route is only open on a program that "
-                             "enables it." % state),
-            })
-            continue
+        if route["mode"] == BOUNTY_SPLIT:
+            if not rule["available"]:
+                out.append({
+                    "mode": route["mode"],
+                    "label": route["label"],
+                    "available": False,
+                    "reason": rule["reason"] or "split_unavailable_on_platform",
+                    "sentence": rule["sentence"],
+                })
+                continue
+            if state != COLLABORATION_ENABLED:
+                out.append({
+                    "mode": route["mode"],
+                    "label": route["label"],
+                    "available": False,
+                    "reason": ("collaboration_unknown" if state == COLLABORATION_UNKNOWN
+                               else "collaboration_disabled"),
+                    "sentence": ("Unavailable: this program's collaboration setting is %s, "
+                                 "and the split route is only open on a program that "
+                                 "enables it." % state),
+                })
+                continue
         out.append({
             "mode": route["mode"],
             "label": route["label"],
@@ -334,7 +394,9 @@ def available(program_collaboration: Any) -> Dict[str, Any]:
         })
     open_modes = [item["mode"] for item in out if item["available"]]
     return {
+        "platform": rule["platform"],
         "program_collaboration": state,
+        "ratio_rule": rule if rule["available"] else None,
         "routes": out,
         "available": open_modes,
         "sentence": ("%d of %d routes are open on this program: %s."
@@ -346,14 +408,23 @@ def available(program_collaboration: Any) -> Dict[str, Any]:
 # The record
 # --------------------------------------------------------------------------
 def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
+           platform: Any = None,
            ran_by: Any = None, submits: Any = None, tool_disclosed: Any = None,
            program_collaboration: Any = None, mode: Any = None,
-           ratio: Any = None, report: Any = None, at: Any = "") -> Dict[str, Any]:
+           ratio: Any = None, report: Any = None,
+           collaborators: Any = None,
+           collaborators_have_program_access: Any = None,
+           at: Any = "") -> Dict[str, Any]:
     """Record what a confirmed finding settles for, or refuse and say why.
 
     Never both. The confirmation is asked here rather than accepted from the
     caller: a settlement that took someone's word for a finding being billable
     would be the same defect as a run that took a tool's word for a number.
+
+    The platform is asked before the route is, because the platform decides what
+    the route may be: which mechanism exists, what a share is measured in, and
+    what the record has to say about AI assistance before a settlement on that
+    platform can be written at all.
     """
     confirmed = confirm(run, finding)
     if not confirmed["confirmed"]:
@@ -369,6 +440,15 @@ def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
             "Refused: %r is not a settlement route this build knows; the two are %s."
             % (mode, " and ".join(MODES)),
             confirmed)
+
+    platform_id = _platform_id(platform)
+    if platform_id is None:
+        return _refused(
+            "platform_unknown",
+            "Refused: %r is not a platform this build holds a profile for, and the "
+            "platform decides which mechanism exists and what a share is measured in, "
+            "so a settlement that does not name one is a guess." % (platform,),
+            confirmed, field="platform")
 
     runner = _text(ran_by)
     submitter = _text(submits)
@@ -408,6 +488,36 @@ def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
             "tool that is not named is a report about a person.",
             confirmed)
 
+    # What the platform makes a condition of the AI record, answered by the run
+    # itself. A run that says nothing about AI has not answered it: on a platform
+    # whose terms attach a condition, silence is not the same statement as "no AI
+    # was used", and the record is the only defence the member has.
+    ai_rule = platform_profile.allowance("ai_assistance_record", platform_id)
+    if ai_rule["state"] == "conditional":
+        if not isinstance((run or {}).get("ai"), dict):
+            return _refused(
+                "ai_record_missing",
+                "Refused: %s makes this capability conditional on %s, and the run record "
+                "says nothing about AI at all. A record that states no AI was used answers "
+                "it; a record that is silent does not. %s"
+                % (ai_rule["platform"], ", ".join(ai_rule["conditions"]),
+                   (ai_rule["basis"] or {}).get("document") or ""),
+                confirmed, field="ai")
+        missing = platform_profile.missing_conditions(ai_rule["conditions"], run)
+        if missing:
+            return _refused(
+                "ai_record_incomplete",
+                "Refused: %s requires %s before a finding from this run can be settled, "
+                "and the record does not carry %s. %s"
+                % (ai_rule["platform"], ", ".join(ai_rule["conditions"]),
+                   ", ".join(missing),
+                   ai_rule.get("obligation") or (ai_rule["basis"] or {}).get("quote") or ""),
+                confirmed, field="ai", missing=missing)
+
+    rule = platform_profile.split(platform_id)
+    terms = platform_profile.third_party_payment(platform_id)
+    named = _collaborators(collaborators)
+
     if wanted == SERVICE_INVOICE:
         if ratio is not None:
             return _refused(
@@ -415,8 +525,13 @@ def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
                 "Refused: an invoice is a fee for work, not a share of a reward, so this "
                 "record will not carry a percentage on it.",
                 confirmed)
-        percent: Optional[int] = None
+        percent: Optional[float] = None
     else:
+        if not rule["available"]:
+            return _refused(
+                rule["reason"] or "split_unavailable_on_platform",
+                "Refused: %s" % rule["sentence"],
+                confirmed)
         if state != COLLABORATION_ENABLED:
             if state == COLLABORATION_UNKNOWN:
                 return _refused(
@@ -432,16 +547,22 @@ def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
         if ratio is None:
             return _refused(
                 "ratio_missing",
-                "Refused: the split route needs the agreed percentage, and an unstated "
-                "share is not an agreed one.",
+                "Refused: the split route needs the agreed share, and an unstated share "
+                "is not an agreed one.",
                 confirmed, field="ratio")
-        percent = _ratio_percent(ratio)
+        percent, why = _share(ratio, rule)
         if percent is None:
             return _refused(
-                "ratio_invalid",
-                "Refused: %r is not a whole percentage of the reward between 1 and 100. "
-                "A fraction and a percentage are different numbers, so this record will "
-                "not guess which one was meant." % (ratio,),
+                why,
+                "Refused: %r is not a share this platform's rule allows. On %s the share "
+                "is a %s from %s to %s, %s. A fraction and a percentage are different "
+                "numbers, so this record will not guess which one was meant."
+                % (ratio, platform_id,
+                   "percentage of the reward" if rule["unit"] == "whole_percent"
+                   else "weight in the split",
+                   rule["minimum_percent"], rule["maximum_percent"],
+                   "fractions allowed" if rule["fractional_allowed"]
+                   else "whole numbers only"),
                 confirmed, field="ratio")
         if not _text(report):
             return _refused(
@@ -449,16 +570,41 @@ def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
                 "Refused: the split route needs the customer's own report, because the "
                 "reporter is the one who adds the collaborator.",
                 confirmed, field="report")
+        ceiling = rule.get("maximum_collaborators")
+        if ceiling is not None and len(named) > ceiling:
+            return _refused(
+                "too_many_collaborators",
+                "Refused: %d collaborators are named and %s allows at most %d."
+                % (len(named), platform_id, ceiling),
+                confirmed, field="collaborators")
+        if rule.get("requires_program_access") and collaborators_have_program_access is not True:
+            return _refused(
+                "collaborator_access_unverified",
+                "Refused: %s only allows a collaborator who already holds access to the "
+                "program, and the record does not say that every collaborator does."
+                % platform_id,
+                confirmed, field="collaborators_have_program_access")
 
     row = confirmed.get("finding")
     record = {
         "mode": wanted,
+        "platform": platform_id,
         "ran_by": runner,
         "submits": submitter,
         "tool_disclosed": True,
         "program_collaboration": state,
         "ratio_percent": percent,
+        "ratio_rule": (
+            {"unit": rule["unit"],
+             "minimum_percent": rule["minimum_percent"],
+             "maximum_percent": rule["maximum_percent"],
+             "fractional_allowed": rule["fractional_allowed"],
+             "maximum_collaborators": rule["maximum_collaborators"]}
+            if wanted == BOUNTY_SPLIT else None),
+        "collaborators": named or None,
         "report": _text(report) or None,
+        "third_party_payment": {"state": terms["state"], "sentence": terms["sentence"]},
+        "ai": dict(run["ai"]) if isinstance((run or {}).get("ai"), dict) else None,
         "program": _text((run or {}).get("program")) or None,
         "scan_id": _text((run or {}).get("scan_id")) or None,
         "tool_id": _text((run or {}).get("tool_id")) or None,
@@ -471,14 +617,19 @@ def settle(run: Any, finding: Optional[Dict[str, Any]] = None, *,
     }
 
     if wanted == SERVICE_INVOICE:
-        sentence = ("Settled as an invoice: %s ran the scan on %s and submits it, the "
-                    "tool is disclosed, and the fee is for the work rather than a share "
-                    "of the reward." % (runner, record["target"] or "the target"))
+        sentence = ("Settled as an invoice on %s: %s ran the scan on %s and submits it, the "
+                    "tool is disclosed, and the fee is for the work rather than a share of "
+                    "the reward. Nothing about the report travels with the invoice. %s"
+                    % (platform_id, runner, record["target"] or "the target",
+                       terms["sentence"]))
     else:
-        sentence = ("Settled through the platform's own split: %s ran the scan and "
-                    "submits the report, the tool is disclosed, and %s's report names "
-                    "the collaborator at %d%% of the reward."
-                    % (runner, submitter, percent))
+        sentence = ("Settled through %s's own split: %s ran the scan and submits the "
+                    "report, the tool is disclosed, and %s's report names %s at %s %s."
+                    % (platform_id, runner, submitter,
+                       ", ".join(named) if named else "the collaborator",
+                       percent,
+                       "percent of the reward" if rule["unit"] == "whole_percent"
+                       else "in weight"))
 
     return {
         "ok": True,

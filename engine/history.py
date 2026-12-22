@@ -151,7 +151,8 @@ def make_run(*, program: Optional[str], target: str, route: str,
              artefact: Optional[Dict[str, Any]] = None,
              state: str = "finished",
              verdict: Optional[str] = None,
-             verdict_reason: Optional[str] = None) -> Dict[str, Any]:
+             verdict_reason: Optional[str] = None,
+             ai: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
     A field this record cannot fill is written as null with the reason, never
@@ -236,6 +237,11 @@ def make_run(*, program: Optional[str], target: str, route: str,
     summary = route_summary(route_checks)
     if summary is not None:
         entry["route_checks"] = summary
+    # What the run says about AI assistance, kept in the record rather than in a
+    # log line: on a platform that makes disclosure and attestation a condition,
+    # this block is the defence and it has to outlive the process.
+    if ai is not None:
+        entry["ai"] = dict(ai)
     # A session is recorded by label and by the fact that the account is the
     # user's own. Its material never reaches this document.
     if session:
