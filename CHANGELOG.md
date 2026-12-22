@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A refusal screen with ten problems reads as one with the four that stop you
+`487c6f3` - `engine/intigriti_report.py`, `static/js/arsenal-client.js`, `static/css/style.css`, `engine/security_lab.py`, `tests/test_intigriti_native.py`, `tests/test_security_lab.py`, `scripts/dump_card_payloads.py`.
+
+Every problem the server found was printed, in the order the checks happened to run. With four that is a complete answer; with ten it is a wall of red, which reads the same as a generic failure. The problems are now ordered by how hard they block - the attestation first, because nothing else can be judged until the run may exist; then an asset the program excludes, which it closes rather than argues; then a field the form requires; then the score; then the evidence - and the page shows the first four and counts the rest behind a fold, so nothing is hidden and nothing has to be scrolled past.
+
+One test now asserts the card's two scope summaries against each other on the same payload: the counts line and the manifest's asset table. That is the invariant that would have caught the out-of-scope bug; neither line could catch it alone, because each was internally consistent.
+
+`security_lab`'s kill after a wall-clock timeout ran once. A client killed before the daemon has created the container is answered "no such container", and the container then appears and outlives its clock, which is exactly the leftover the containment test looks for. The kill now retries until the daemon no longer knows the name, with a short settle window for a name that has never appeared, and a test models a container that arrives after the first kill. This is a race closed in the module; it is not a claim about the CI failure, whose log needs repository admin rights and could not be read.
+
 ### An asset the program put out of scope no longer authorises a scan
 `ad87c59` - `engine/intigriti_api.py`, `static/css/style.css`, `static/js/arsenal-client.js`, `tests/test_intigriti_api.py`, `scripts/dump_card_payloads.py`.
 
