@@ -209,22 +209,41 @@ def _resolved(value):
     return value
 
 
+def _attribute(node, name):
+    """A data attribute as written, and whether it is a resource reference.
+
+    A reference is not dropped. Grab declares its own scheme as `@0x7f120501`,
+    so dropping the reference dropped the `grab://` links entirely - the exact
+    case the map exists for. The raw reference travels, the link stays, and the
+    attribute is named in `unresolved` so a reader knows which part is a name
+    this tool could not resolve without reading resources.arsc.
+    """
+    raw = node.get(ANDROID_NS + name)
+    if raw is None:
+        return None, False
+    if RESOURCE_REFERENCE.match(str(raw).strip()):
+        return raw, True
+    return raw, False
+
+
 def intent_filters(node):
     """Every filter a component declares, with the data each one carries."""
     filters = []
     for filter_node in node.findall("intent-filter"):
         data = []
         for item in filter_node.findall("data"):
-            record = {
-                "scheme": _resolved(_value(item, "scheme")),
-                "host": _resolved(_value(item, "host")),
-                "port": _resolved(_value(item, "port")),
-                "path": _resolved(_value(item, "path")),
-                "path_prefix": _resolved(_value(item, "pathPrefix")),
-                "path_pattern": _resolved(_value(item, "pathPattern")),
-                "path_advanced_pattern": _resolved(_value(item, "pathAdvancedPattern")),
-                "mime_type": _resolved(_value(item, "mimeType")),
-            }
+            record = {}
+            unresolved = []
+            for key, name in (("scheme", "scheme"), ("host", "host"), ("port", "port"),
+                              ("path", "path"), ("path_prefix", "pathPrefix"),
+                              ("path_pattern", "pathPattern"),
+                              ("path_advanced_pattern", "pathAdvancedPattern"),
+                              ("mime_type", "mimeType")):
+                value, is_reference = _attribute(item, name)
+                record[key] = value
+                if is_reference:
+                    unresolved.append(key)
+            record["unresolved"] = unresolved
             if any(record[key] is not None for key in ("scheme", "host", "path", "path_prefix",
                                                        "path_pattern", "path_advanced_pattern",
                                                        "mime_type")):
@@ -240,6 +259,17 @@ def intent_filters(node):
             "data": data,
         })
     return filters
+
+
+def render_path(data):
+    """The path part of one data element, with the wildcard the attribute means."""
+    if data.get("path"):
+        return data["path"]
+    if data.get("path_prefix"):
+        return data["path_prefix"] + "*"
+    if data.get("path_pattern"):
+        return data["path_pattern"]
+    return data.get("path_advanced_pattern")
 
 
 def render_uri(data):
@@ -266,12 +296,23 @@ def deeplinks_of(component):
     """Every link a component declares, one per data element that names a scheme."""
     links = []
     for index, intent_filter in enumerate(component["filters"]):
+        # Android merges the sibling <data> elements of one filter: a scheme in
+        # one element and a host in the next address the same link. The elements
+        # are still reported one link each, but the hosts and paths the filter
+        # carries are listed beside the link so a split declaration is not read
+        # as a link with no host.
+        filter_hosts = [item["host"] for item in intent_filter["data"] if item.get("host")]
+        filter_paths = [render_path(item) for item in intent_filter["data"] if render_path(item)]
         for data in intent_filter["data"]:
             if not data.get("scheme"):
                 continue
             browsable = "android.intent.category.BROWSABLE" in intent_filter["categories"]
             links.append({
                 "uri": render_uri(data),
+                "hosts": list(dict.fromkeys(filter_hosts)) if not data.get("host") else [data["host"]],
+                "paths": list(dict.fromkeys(filter_paths)),
+                "unresolved": list(data.get("unresolved") or []),
+                "scheme_unresolved": "scheme" in (data.get("unresolved") or []),
                 "scheme": data["scheme"],
                 "host": data.get("host"),
                 "port": data.get("port"),

@@ -88,6 +88,7 @@ class Pool:
 
     def __init__(self, dexes):
         self.schemes = {}
+        self.by_host = {}
         self.keys = {}
         self.upper_by_dex = {}
         self.classes = []
@@ -104,6 +105,11 @@ class Pool:
                     if len(entry["templates"]) < 400:
                         entry["templates"].append(text)
                     entry["dexes"].add(name)
+                    host = re.split(r"[/?#]", text[len(key) + 3:], 1)[0]
+                    if host:
+                        bucket = self.by_host.setdefault(host, [])
+                        if len(bucket) < 200:
+                            bucket.append(text)
                 if "=" in text:
                     for match in ASSIGNED.finditer(text):
                         values = self.keys.setdefault(match.group(1), set())
@@ -126,6 +132,9 @@ class Pool:
     def dexes_for(self, scheme):
         return set((self.schemes.get(scheme.lower()) or {}).get("dexes") or set())
 
+    def templates_for_host(self, host):
+        return list(self.by_host.get(host) or [])
+
 
 def _host_of(template, scheme):
     rest = template[len(scheme) + 3:]
@@ -136,9 +145,21 @@ def routing_for(link, pool):
     """What the DEX says about one declared link: templates, keys, values, classes."""
     scheme = link["scheme"]
     host = link["host"]
-    templates = pool.templates(scheme)
-    matching = [item for item in templates if host and _host_of(item, scheme) == host]
-    other = [item for item in templates if item not in matching]
+    schemes_seen = []
+    if link.get("scheme_unresolved") and host:
+        # The manifest names its own scheme as a resource reference, so the
+        # declared text is `@0x7f120501` rather than a scheme. The host is what
+        # the app does declare, and the DEX carries the links it builds for that
+        # host, so the routing is recovered from the host and the schemes the
+        # templates actually use are named beside it.
+        templates = pool.templates_for_host(host)
+        matching = list(templates)
+        other = []
+        schemes_seen = sorted({item.split("://", 1)[0] for item in matching})
+    else:
+        templates = pool.templates(scheme)
+        matching = [item for item in templates if host and _host_of(item, scheme) == host]
+        other = [item for item in templates if item not in matching]
 
     keys = {}
     for template in (matching or templates):
@@ -184,6 +205,7 @@ def routing_for(link, pool):
             break
 
     return {
+        "schemes_seen": schemes_seen,
         "templates": matching[:MAX_TEMPLATES],
         "templates_on_other_hosts": other[:MAX_TEMPLATES],
         "keys": {key: {"assigned_values": sorted(record["assigned"])[:MAX_VALUES],
@@ -239,9 +261,12 @@ def build_report(path):
             severity="high" if custom else "medium",
             kind="android_deeplink_entry_point",
             detail=("%s declares %s on %s, which is exported (%s), not disabled, and guarded by no "
-                    "permission; the DEX names %d key(s) and %d candidate screen name(s) for it"
+                    "permission; the DEX names %d key(s) and %d candidate screen name(s) for it%s"
                     % (link["component"], link["uri"], link["kind"], link["exported_basis"],
-                       len(link["routing"]["keys"]), len(link["routing"]["candidates"]))),
+                       len(link["routing"]["keys"]), len(link["routing"]["candidates"]),
+                       "" if not link["unresolved"]
+                       else "; %s is a resource reference the manifest does not resolve"
+                            % ", ".join(link["unresolved"]))),
             checked="read the declared filters, resolved the effective export state and the guard, and indexed the DEX string pools",
             evidence_items=[_contract.evidence(
                 "manifest", "%s %s" % (link["kind"], link["component"]),

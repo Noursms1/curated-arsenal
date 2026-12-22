@@ -68,9 +68,9 @@ def link_for(body, uri):
 def test_every_declared_link_is_mapped():
     body = document(run("--apk", sample(pair.pair_v2(), "pair-v2.apk"), "--json"))
     uris = sorted(link["uri"] for link in body["results"]["links"])
-    assert uris == ["https://example.test/pay*", "pair://open", "pair://open/promo*"]
-    assert body["results"]["counts"]["links"] == 3
-    assert body["results"]["counts"]["schemes"] == 2
+    assert uris == ["@0x7f010001://open", "https://example.test/pay*", "pair://open", "pair://open/promo*"]
+    assert body["results"]["counts"]["links"] == 4
+    assert body["results"]["counts"]["schemes"] == 3
     assert body["results"]["package"] == pair.PACKAGE
 
 
@@ -92,6 +92,19 @@ def test_the_handler_and_its_guard_are_reported():
     assert https["host"] == "example.test"
     assert https["path_prefix"] == "/pay"
     assert https["auto_verify"] is True
+
+
+def test_a_scheme_written_as_a_resource_reference_keeps_the_link():
+    """Grab declares its own scheme as `@0x7f120501`; dropping it dropped `grab://`."""
+    body = document(run("--apk", sample(pair.pair_v2(), "pair-v2.apk"), "--json"))
+    link = link_for(body, "@0x7f010001://open")
+    assert link["unresolved"] == ["scheme"]
+    assert link["scheme_unresolved"] is True
+    assert link["host"] == "open"
+    assert link["component"] == "com.example.pair.RefLinkActivity"
+    # The host is declared, so the routing the DEX builds for that host is still found.
+    assert link["routing"]["schemes_seen"] == ["pair"]
+    assert "pair://open?screenType=PAYMENTHISTORY" in link["routing"]["templates"]
 
 
 def test_a_link_behind_a_permission_is_not_reachable():

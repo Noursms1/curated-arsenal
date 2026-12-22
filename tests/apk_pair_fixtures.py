@@ -87,6 +87,14 @@ V2_MANIFEST = """<manifest %s package="com.example.pair" android:versionCode="2"
         <data android:scheme="https" android:host="example.test" android:pathPrefix="/pay"/>
       </intent-filter>
     </activity>
+    <activity android:name="com.example.pair.RefLinkActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="@0x7f010001" android:host="open"/>
+      </intent-filter>
+    </activity>
     <service android:name="com.example.pair.SyncService" android:exported="false"/>
     <receiver android:name="com.example.pair.PushReceiver" android:exported="true"
               android:permission="com.example.pair.permission.PUSH"/>
@@ -130,6 +138,7 @@ CLASSES = [
     "Lcom/example/pair/PaymentHistoryActivity;",
     "Lcom/example/pair/HelpCenterActivity;",
     "Lcom/example/pair/WebViewActivity;",
+    "Lcom/example/pair/RefLinkActivity;",
 ]
 
 PLAIN_STRINGS = ["com.example.plain.MainActivity"]
@@ -191,7 +200,7 @@ TRUTH = {
         "version_name": "2.0",
         "target_sdk": 34,
         "newly_reachable": "com.example.pair.DeepLinkActivity",
-        "new_deeplinks": ["pair://open/promo*", "https://example.test/pay*"],
+        "new_deeplinks": ["pair://open/promo*", "https://example.test/pay*", "@0x7f010001://open"],
         "new_permissions": ["android.permission.READ_SMS"],
         "native_libraries": ["lib/arm64-v8a/libpair.so"],
     },
