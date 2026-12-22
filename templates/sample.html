@@ -57,6 +57,22 @@
             </p>
         </div>
 
+        {% if pack.verdicts %}
+        <div class="verdict-cards">
+            {% for row in pack.verdicts %}
+            <div class="verdict-card">
+                <p class="verdict-claim">{{ row.claim }}</p>
+                <p class="verdict-answer"><code>{{ row.verdict }}</code></p>
+                {% if row.weakest_link %}
+                <p class="verdict-link">weakest link: <code>{{ row.weakest_link }}</code></p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <p class="sample-scroll-hint">Tables wider than the screen scroll sideways.</p>
+
         <div class="sample-pack">
 {{ pack.html | safe }}
         </div>

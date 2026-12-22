@@ -9,6 +9,13 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A phone gets the three answers as cards, built from the table's own rows
+`pending` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
+
+The verdict table is the page's most important element and on a 390px screen its verdict column was cut off behind a sideways scroll, so the first impression on the device a prospect is most likely to open the link on was a table that looked broken. Below 700px the page now shows the three claims as cards - the claim, the verdict as the largest thing in the card, the weakest link under it - and the table is hidden; above it the table is the only rendering and the cards are hidden.
+
+The cards are built from the table's own rows at render time, not from a second copy of the claims, so the two renderings cannot disagree: if the pack changes a claim or a verdict, both change. `tests/test_sample.py` reads both out of one page and compares them pair by pair in order, and fails if a card block drops a column or a row or reorders them. The narrow layout also draws a real scrollbar on the pack's other tables and says in one line that they scroll, because a sideways-scrollable table with no affordance reads as a broken layout rather than a scrollable one.
+
 ### A tag never breaks inside a word, and "nothing yet" is an answer of its own
 `ee57bb2` - `static/css/style.css`, `templates/pilot.html`, `tests/test_pilot.py`.
 

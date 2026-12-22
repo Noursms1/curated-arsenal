@@ -121,6 +121,45 @@ def verdicts_first(html: str) -> str:
     return head + "".join(sections)
 
 
+def extract_verdicts(html: str):
+    """The verdict table's own rows, and the table wrapped so a narrow screen can hide it.
+
+    The cards a phone shows are built from this table rather than from a second copy of the
+    claims, so the two renderings cannot disagree: if the table says something else
+    tomorrow, the cards say it too. A page whose narrow layout told a different story from
+    its wide one would be a second document pretending to be the first.
+    """
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    heading = next((tag for tag in soup.find_all("h2")
+                    if tag.get_text(strip=True).lower() == VERDICTS_HEADING), None)
+    if heading is None:
+        return [], html
+    table = heading.find_next("table")
+    if table is None:
+        return [], html
+    headers = [cell.get_text(" ", strip=True).lower() for cell in table.find_all("th")]
+    if "claim" not in headers or "verdict" not in headers:
+        return [], html
+    rows = []
+    for row in table.find_all("tr"):
+        cells = row.find_all("td")
+        if not cells:
+            continue
+        record = dict(zip(headers, [cell.get_text(" ", strip=True) for cell in cells]))
+        if record.get("claim") and record.get("verdict"):
+            rows.append({"number": record.get("#", ""), "claim": record["claim"],
+                         "verdict": record["verdict"],
+                         "weakest_link": record.get("weakest link", "")})
+    if not rows:
+        return [], html
+    wrapper = soup.new_tag("div")
+    wrapper["class"] = "verdict-table"
+    table.wrap(wrapper)
+    return rows, str(soup)
+
+
 def render(markdown_text: str) -> str:
     import markdown  # imported here so a deployment without it still boots the rest
 
@@ -146,11 +185,11 @@ def page(base_dir: Optional[str] = None, env: Optional[Dict[str, str]] = None) -
     try:
         text = read(path)
         facts = metadata(text)
-        html = render(text)
+        verdicts, html = extract_verdicts(render(text))
     except SamplePackError as refused:
         return {"available": False, "path": path, "display_path": shown,
                 "error": refused.message, "code": refused.code, "html": "", "title": "",
-                "case_id": "", "produced_at": ""}
+                "case_id": "", "produced_at": "", "verdicts": []}
     facts.update({"available": True, "path": path, "display_path": shown, "html": html,
-                  "error": "", "code": ""})
+                  "error": "", "code": "", "verdicts": verdicts})
     return facts

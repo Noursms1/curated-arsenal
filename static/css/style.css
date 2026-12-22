@@ -529,3 +529,24 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
   .sample-pack code { font-size: 10.5px; padding: 1px 3px; }
   .sample-pack td code, .sample-pack th code { white-space: nowrap; }
 }
+
+/* A phone gets the three answers as cards, built from the table's own rows, so the two
+   renderings cannot disagree. Above the breakpoint the table is the only rendering. */
+.verdict-cards { display: none; }
+.sample-scroll-hint { display: none; }
+@media (max-width: 700px) {
+  .verdict-cards { display: grid; gap: 12px; max-width: 900px; margin: 0 auto 8px; padding: 0 12px; }
+  .verdict-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .verdict-card .verdict-claim { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: #c9d1d9; }
+  .verdict-card .verdict-answer { margin: 0; }
+  .verdict-card .verdict-answer code { font-size: 17px; font-weight: bold; color: var(--accent); background: none; padding: 0; }
+  .verdict-card .verdict-link { margin: 8px 0 0; font-size: 11.5px; color: #8b949e; }
+  .verdict-card .verdict-link code { font-size: 11.5px; }
+  .sample-pack .verdict-table { display: none; }
+  .sample-scroll-hint { display: block; max-width: 900px; margin: 18px auto 0; padding: 0 12px; font-size: 11.5px; color: #8b949e; }
+  /* A table that scrolls says so, with a scrollbar that is actually drawn. */
+  .sample-pack table { scrollbar-width: thin; scrollbar-color: var(--accent) #161b22; }
+  .sample-pack table::-webkit-scrollbar { height: 8px; }
+  .sample-pack table::-webkit-scrollbar-track { background: #161b22; border-radius: 4px; }
+  .sample-pack table::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+}
