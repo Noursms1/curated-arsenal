@@ -107,9 +107,9 @@ deploy and the tests.
   carry before it is one.
 - [docs/API.md](docs/API.md), [docs/SECURITY.md](docs/SECURITY.md),
   [docs/VERDICTS.md](docs/VERDICTS.md), [docs/NUMBERS.md](docs/NUMBERS.md).
-- **173 ids in the registry** (`data/tools.json`), each with a review in
+- **175 ids in the registry** (`data/tools.json`), each with a review in
   `data/reviews` that states what it does, what it needs, and how it was
-  verified. **92 ids are live tools** and **81 ids are retired aliases**: a
+  verified. **94 ids are live tools** and **81 ids are retired aliases**: a
   retired id is not deleted, it keeps its file and its review, and it resolves
   to the tool that replaced it. That is why the registry carries more ids than
   the page shows, and `docs/NUMBERS.md` defines both numbers and computes each
