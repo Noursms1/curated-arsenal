@@ -157,25 +157,33 @@ fail proves nothing.
 `install_failed`.
 
 **Why it is not built yet.** It depends on stage 3 naming a component and the extras
-it wants, and on the deep image to build the proof against the same decoded tree. It
-is also the stage the policy record refuses for all three programs read so far, so
-building it before a program permits it would produce a tool that cannot run.
+it wants, and on the deep image to build the proof against the same decoded tree. The
+policy record no longer holds it back: the stage is admitted for PayPal, Grab and
+Gojek and refused for Coinbase and Playtika, so the tool is buildable for the admitted
+programs, and the bounds it has to carry are the ones those sentences name - an
+unmodified device, no modification of the program's files or data, and a leak rather
+than a crash.
 
 ## The policy matrix, and how the tool enforces it
 
 `config/mobile_stages.json` holds, per program, the sentence each stage's state rests
 on, read from the program's live HackerOne policy page on 2026-12-22.
 
-| program | discover | unpack | analyse | produce | identification header |
-| --- | --- | --- | --- | --- | --- |
-| coinbase | not governed | offline | offline | silent | none stated |
-| paypal | not governed | offline | offline | silent | `X-PP-BB: HackerOne-<username>` |
-| playtika | not governed | offline | offline | silent | `X-Bug-Bounty: [Your-H1 handle]` |
+| program | packages in the live scope | discover | unpack | analyse | produce | identification header |
+| --- | --- | --- | --- | --- | --- | --- |
+| coinbase | `com.coinbase.android` | not governed | offline | offline | silent | none stated |
+| paypal | `com.paypal.android.p2pmobile` | not governed | offline | offline | permitted | `X-PP-BB: HackerOne-<username>` |
+| playtika | none recorded | not governed | offline | offline | silent | `X-Bug-Bounty: [Your-H1 handle]` |
+| grab | `com.grabtaxi.passenger`, `com.grabtaxi.driver2`, `com.grab.merchant`, `com.grabpay.merchant` | not governed | offline | offline | permitted | `X-Bug-Bounty: HackerOne-<username>` |
+| gojek | `com.gojek.app`, `com.gojek.partner` | not governed | offline | offline | permitted | `X-HackerOne-Research: [Your H1 Username]` |
 
 - **not governed** - obtaining a copy from a third party and proving its signature
   touches no program asset.
 - **offline** - reading a package already held, the class `config/program_rules.json`
   already runs under.
+- **permitted** - a sentence in the policy admits the stage, and the note in the record
+  carries that sentence and the bounds it sets. A permitted stage runs; the refusal
+  classes below are the ones the gate raises for the states that are not permitted.
 - **silent** - nothing in the policy addresses it. The refusal is
   `stage_silent_in_policy` and the detail says the policy does not address the stage,
   not that it forbids it. The difference matters to the person reading: one is a
@@ -184,18 +192,39 @@ on, read from the program's live HackerOne policy page on 2026-12-22.
 The tool refuses before it reads anything, so a run cannot do the work and then
 discover it was not permitted. A program with no record refuses every governed stage.
 
-**What the three policies actually say about producing a proof.** Coinbase's policy
-names Web2 products and no mobile app, no reverse engineering and no device testing.
-PayPal's mobile section says which classes are in scope (MITM, physical access) and
-which are closed (a rooted or modified device, third-party libraries without specific
-impact); it does not say a proof of concept may be run. Playtika governs traffic from
-scripts with its header, and pays mobile best-practice findings only with "a working
-Proof of Concept demonstrating an exploit" - the stage it does not permit.
+**What the five policies actually say about producing a proof.** Coinbase's policy
+names Web2 products and no mobile app, no reverse engineering and no device testing,
+so the stage is refused there as silent. Playtika governs traffic from scripts with
+its header and pays mobile best-practice findings only with "a working Proof of
+Concept demonstrating an exploit" - the stage its record refuses. PayPal's record now
+rests on its Program Terms sentence: research may reach "what is needed to prove the
+vulnerability", and nothing may modify files or data. Its mobile section lists the
+classes it accepts and closes a rooted or modified device; the reproduction-steps
+sentence that reads like a permission is in the merchant-scenario section and is
+scoped to merchant integrations and attacker-controlled sites, so it is quoted in the
+note and not relied on. Grab and Gojek each put the stage's test in one sentence, in
+their Android out-of-scope list: crashes from malformed Intents sent to exported
+Activity/Service/BroadcastReceiver are closed, and exploiting those for sensitive data
+leakage is in scope. The crash alone is therefore the closed class, and the leak is
+what a proof has to show. Gojek's page also says it is not accepting submissions at
+this time, and its policy is dated 2022, so a stage its record permits has nowhere to
+be sent.
+
+**How the proof is built where the stage is admitted.** Grab closes runtime work -
+"Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits
+only possible in a jailbroken environment)" - and its Android list names no clause
+about a repackaged or modified APK, so what keeps a proof on the published build there
+is that line together with the good-faith rule against modification. Gojek carries
+both that closure and "Vulnerabilities reported on modified APK/IPA through an
+unofficial system". In both programs the harness is a separate app and the package
+under test is the store build, never a repack.
 
 **A finding in a class the program closes is zero.** PayPal closes anything that needs
 a rooted or modified device; Playtika closes insecure mobile storage, crashes from
-tampered deep links, and best-practice gaps without a working proof. The chain says
-so before anyone runs it.
+tampered deep links, and best-practice gaps without a working proof; Grab closes the
+crash-only intent result and Frida-class runtime work; Gojek closes the same runtime
+work and a modified APK or IPA through an unofficial system. The chain says so before
+anyone runs it.
 
 ## What `security-lab-deep` has to provide
 

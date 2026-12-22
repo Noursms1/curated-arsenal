@@ -9,6 +9,42 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Stage four is admitted for two more programs, and PayPal's rests on the sentence that decides it
+`cb102c6` - `config/mobile_stages.json`, `docs/ANDROID-TOOLCHAIN.md`.
+
+The stage record now carries Grab and Gojek beside Coinbase, PayPal and Playtika, and
+PayPal's stage four is no longer recorded as silent. Each entry holds the sentence the
+state rests on, read from the program's live HackerOne page on 2026-12-22, so the gate
+refuses from text rather than from an operator's reading of it.
+
+PayPal's earlier entry rested on the mobile section's list of accepted classes, which
+says nothing about running a proof. The sentence that decides the stage is in Program
+Terms: "As part of your research, do not modify any files or data, including
+permissions, and do not intentionally view or access any data beyond what is needed to
+prove the vulnerability." It bounds research at proving the vulnerability and forbids
+modifying files or data, so the stage is recorded as permitted with that bound, while
+the mobile out-of-scope list still closes anything that needs a rooted or modified
+device. The reproduction-steps sentence that reads like a permission - reports
+"include reproduction steps with a working PoC" - sits in the merchant-scenario section
+and is scoped to merchant integrations, so the note quotes it and does not rely on it.
+
+Grab's live scope names four Play packages - `com.grabtaxi.passenger`,
+`com.grabtaxi.driver2`, `com.grab.merchant` and `com.grabpay.merchant` - and Gojek's
+names `com.gojek.app` and `com.gojek.partner`, both Tier 1. Each policy puts the
+stage's test in one sentence, in its Android out-of-scope list: crashes from malformed
+Intents sent to exported Activity/Service/BroadcastReceiver are closed, and exploiting
+them for sensitive data leakage is in scope. The record reads that as the admission
+and writes the crash-only version as the closed class. Grab's list closes Frida/Appmon
+runtime work and names no clause about a repackaged APK; Gojek closes the same runtime
+work and a modified APK or IPA through an unofficial system. Either way the proof is a
+separate harness against the published build, never a repack.
+
+Gojek's page also says it is not accepting submissions at this time, and its Overview
+and scope are dated 2022, which the entry records so permission is not read as an open
+door. `docs/ANDROID-TOOLCHAIN.md` follows in the commit that adds this entry: its
+matrix now gives the packages and the produce state per program, and its prose says
+what the five policies say instead of what three of them did.
+
 ### A package's provenance is proved rather than assumed, and the program's policy decides which stage may run
 `19141ee` - `data/scripts/apk_provenance.py`, `tests/apk_signing_fixtures.py`,
 `tests/test_apk_provenance.py`, `data/reviews/apk_provenance.md`,
