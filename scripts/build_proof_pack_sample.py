@@ -470,8 +470,8 @@ def build_claims() -> list:
     }
     context = {"C-1": ["L3"], "C-2": ["L5", "L7"], "C-3": []}
     would_change = {
-        "C-1": ("nothing in the customer's evidence: this one is Arsenal's own reading and "
-                "its own run, and it stands or falls with them"),
+        "C-1": ("nothing the customer could send would change it, because it rests on "
+                "Arsenal's own reading of the delivered build and on Arsenal's own run"),
         "C-2": ("a token that differs between two accounts and is rejected once the account "
                 "is signed out, captured with the raw intent and the build's hash. The "
                 "value this build returns is the same constant for every caller"),

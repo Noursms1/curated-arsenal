@@ -529,6 +529,15 @@ _TAG_SHORT = {
 }
 
 
+def _sentence(text: Any) -> str:
+    """A sentence with its capital and its full stop, for prose the pack prints."""
+    body = str(text or "").strip()
+    if not body:
+        return ""
+    body = body[:1].upper() + body[1:]
+    return body if body.endswith((".", "!", "?")) else body + "."
+
+
 def _cell(text: Any) -> str:
     return str("" if text is None else text).replace("|", "\\|").replace("\n", " ")
 
@@ -568,6 +577,11 @@ def render(a_pack: Dict[str, Any]) -> str:
         add("> %s" % note)
     if case.get("notes"):
         add("")
+    add("Three claims about one build, and three different answers. One is carried by "
+        "evidence Arsenal produced itself; one is not carried by the evidence that was "
+        "sent; one cannot be determined from it. A pack that answered all three the same "
+        "way would be worth nothing to the person who sent the build.")
+    add("")
 
     add("## What the words mean")
     add("")
@@ -584,7 +598,9 @@ def render(a_pack: Dict[str, Any]) -> str:
     add("| tag | what it is |")
     add("| --- | --- |")
     for tag in TAGS:
-        add("| `%s` | %s |" % (tag, TAG_MEANING[tag]))
+        add("| `%s` | %s%s |"
+            % (tag, TAG_MEANING[tag],
+               " (never a final tag: it resolves to its weakest input)" if tag == DERIVED else ""))
     add("")
     add("This pack does not say %s." % "; ".join(NOT_SAID))
     add("")
@@ -720,6 +736,9 @@ def render(a_pack: Dict[str, Any]) -> str:
         else:
             add("Nothing was removed from this file.")
             add("")
+        if item.get("note"):
+            add(item["note"])
+            add("")
         if item.get("kept"):
             add("Considered and kept:")
             add("")
@@ -771,7 +790,12 @@ def render(a_pack: Dict[str, Any]) -> str:
                "not measured" if seconds is None else "%.3f" % seconds,
                _cell(phase.get("why") or "yes")))
     add("")
-    add("Total measured: %s seconds." % ("%.3f" % time.get("total_seconds", 0.0)))
+    unmeasured = [phase.get("phase") for phase in time.get("phases") or []
+                  if phase.get("seconds") is None]
+    add("Total of the phases that were measured: %.3f seconds.%s"
+        % (time.get("total_seconds", 0.0),
+           (" Not in that number: %s (recorded as unmeasured above)."
+            % " and ".join(unmeasured)) if unmeasured else ""))
     add("")
 
     add("## The runs behind this pack")
@@ -827,12 +851,14 @@ def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, 
         add("")
         add("### The missing link that would change the verdict")
         add("")
-        add(finding.get("would_change"))
+        add(_sentence(finding.get("would_change")))
         add("")
     else:
         add(finding.get("statement"))
         add("")
-        add("**%s.** %s" % (verdict, finding.get("reason")))
+        add("**%s.** %s" % (verdict.capitalize() + verdict[len("supported"):]
+                            if verdict == SUPPORTED else verdict,
+                            _sentence(finding.get("reason"))))
         add("")
         add("| link | tag | what it shows |")
         add("| --- | --- | --- |")
@@ -840,7 +866,7 @@ def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, 
             add("| `%s` | `%s` | %s |"
                 % (item["id"], item["tag"], _cell(item.get("shows"))))
         add("")
-        add("What evidence would change this verdict: %s" % finding.get("would_change"))
+        add("What evidence would change this verdict: %s" % _sentence(finding.get("would_change")))
         add("")
 
     for item in finding.get("chain") or []:

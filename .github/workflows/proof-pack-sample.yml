@@ -23,15 +23,15 @@ on:
   push:
     paths:
       - ".github/workflows/proof-pack-sample.yml"
+      # The run is about the app, the harness and the driver. A change to the pack
+      # layer does not need a device: the pack is rebuilt from the committed build
+      # and record, and the suite's drift test is what holds that.
       - "cases/proof-pack-sample/app/**"
-      - "cases/proof-pack-sample/inputs/**"
       - "harness/intent/**"
-      - "engine/proof_pack.py"
       - "engine/mobile_intent_survey.py"
       - "scripts/build_proof_pack_sample_apk.sh"
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/proof_pack_sample_run.sh"
-      - "scripts/build_proof_pack_sample.py"
 
 permissions:
   contents: write

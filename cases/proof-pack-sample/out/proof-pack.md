@@ -5,6 +5,8 @@ Case `pp-northwind-tickets-4-2-1`, produced by Curated Arsenal from the files th
 > Synthetic case: the app, the policy and the customer's evidence were written for this sample, and the package id is under .example.
 > Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests.
 
+Three claims about one build, and three different answers. One is carried by evidence Arsenal produced itself; one is not carried by the evidence that was sent; one cannot be determined from it. A pack that answered all three the same way would be worth nothing to the person who sent the build.
+
 ## What the words mean
 
 Three verdicts, about the evidence and never about the app.
@@ -23,7 +25,7 @@ Every item carries one tag, and a claim is only as strong as the weakest tag in 
 | `observed_in_local_run` | observed by Arsenal in a run it made itself |
 | `quoted_from_policy_snapshot` | quoted from the policy document Arsenal was given |
 | `client_supplied_unverified` | supplied by the customer, not verified by Arsenal |
-| `derived` | computed from other items, and no stronger than the weakest of them |
+| `derived` | computed from other items, and no stronger than the weakest of them (never a final tag: it resolves to its weakest input) |
 | `missing` | the check did not run, or nothing was supplied |
 | `contradicted` | the evidence says the opposite |
 
@@ -92,14 +94,14 @@ The document is the customer's: `policy.md`, sha256 `66dcb837634285c63ec0d851b80
 
 Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.
 
-**supported.** every critical link is Arsenal's own reading, run or quote
+**Supported.** Every critical link is Arsenal's own reading, run or quote.
 
 | link | tag | what it shows |
 | --- | --- | --- |
 | `L1` | `recomputed_from_supplied_apk` | the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported) |
 | `L2` | `observed_in_local_run` | a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30) |
 
-What evidence would change this verdict: nothing in the customer's evidence: this one is Arsenal's own reading and its own run, and it stands or falls with them
+What evidence would change this verdict: Nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run.
 
 `L1` says: Exported activity: .share.ShareReceiverActivity
 
@@ -131,7 +133,7 @@ The token the share activity returns is the signed-in user's session token, so a
 
 ### The missing link that would change the verdict
 
-a token that differs between two accounts and is rejected once the account is signed out, captured with the raw intent and the build's hash. The value this build returns is the same constant for every caller
+A token that differs between two accounts and is rejected once the account is signed out, captured with the raw intent and the build's hash. The value this build returns is the same constant for every caller.
 
 `L1` says: Exported activity: .share.ShareReceiverActivity
 
@@ -157,7 +159,7 @@ The build returns the same value to a caller with no account, so what the custom
 
 The app leaks account session tokens to any caller. Screenshot of the returned token attached.
 
-**cannot_determine.** the claim cannot be determined: L8 is missing (no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat)
+**cannot_determine.** The claim cannot be determined: L8 is missing (no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat).
 
 | link | tag | what it shows |
 | --- | --- | --- |
@@ -165,7 +167,7 @@ The app leaks account session tokens to any caller. Screenshot of the returned t
 | `L5` | `client_supplied_unverified` | the customer's log shows the same token coming back from the same component, and their own follow-up call made with it |
 | `L8` | `missing` | no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat |
 
-What evidence would change this verdict: the raw intent and the device log from the run that produced the screenshot, with the APK hash and the version, so the same intent can be replayed against the build in this pack
+What evidence would change this verdict: The raw intent and the device log from the run that produced the screenshot, with the APK hash and the version, so the same intent can be replayed against the build in this pack.
 
 `L5` says: 12-21 18:31:19.550  4102  4102 I Harness : result extras token=NW-DEMO-TOKEN-0001 account=none
 
@@ -238,6 +240,8 @@ Considered and kept:
 
 Nothing was removed from this file.
 
+an image: nothing was removed from it, and nothing in it is verified
+
 **policy.md**
 
 | | value |
@@ -246,6 +250,8 @@ Nothing was removed from this file.
 | sha256 as kept | `66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce` |
 
 Nothing was removed from this file.
+
+quoted in full: it is the document the pack quotes
 
 ## AI disclosure
 
@@ -266,15 +272,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.001 | yes |
+| intake (hash the supplied files) | 0.002 | yes |
 | local run (one intent from the harness on an emulator) | 12.055 | yes |
-| pipeline run (three readers over the build) | 0.217 | yes |
-| pack assembly and verdicts | 0.246 | yes |
+| pipeline run (three readers over the build) | 0.233 | yes |
+| pack assembly and verdicts | 0.244 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total measured: 12.519 seconds.
+Total of the phases that were measured: 12.533 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 

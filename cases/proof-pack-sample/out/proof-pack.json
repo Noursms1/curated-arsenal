@@ -174,7 +174,7 @@
    "context": [
     "L3"
    ],
-   "would_change": "nothing in the customer's evidence: this one is Arsenal's own reading and its own run, and it stands or falls with them",
+   "would_change": "nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run",
    "steps": [
     {
      "does": "Read the component in the manifest of the delivered copy: an intent filter and no android:exported on a targetSdk 30 build.",
@@ -641,7 +641,7 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0012387420000550264
+    "seconds": 0.0015481819998512947
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
@@ -650,11 +650,11 @@
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.2169174349999139
+    "seconds": 0.23252206799975284
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.24557115799996154
+    "seconds": 0.2436312639999869
    },
    {
     "phase": "human review",
@@ -667,7 +667,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 12.51872733499993
+  "total_seconds": 12.53270151399959
  },
  "gaps": [
   {
