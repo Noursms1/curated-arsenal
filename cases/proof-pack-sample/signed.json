@@ -1,0 +1,25 @@
+{
+ "schema": "proof-pack-signed/1",
+ "source_commit": "b25d78155e0c222bda649fc219f0e0563171d406",
+ "unsigned": {
+  "name": "northwind-tickets-4.2.1.apk",
+  "sha256": "1d700b27c2280dca804569fa4fa4381487ae8f0ac338e26c20ec2ca5f49fa05f"
+ },
+ "signed": {
+  "name": "sample.apk",
+  "bytes": 8595,
+  "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef"
+ },
+ "certificate_sha256": "eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9",
+ "excluded": [
+  "META-INF/"
+ ],
+ "toolchain": {
+  "build_tools": "34.0.0",
+  "platform": "android-34",
+  "apksigner": "0.9"
+ },
+ "signed_at": "2026-12-22T12:57:41Z",
+ "signed_outside_ci": true,
+ "note": "Signed on the operator's box with the case's one test-only key. The certificate is named test-only and this key never signs a customer build."
+}
