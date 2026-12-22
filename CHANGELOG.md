@@ -20,6 +20,15 @@ The gate asks what Bugcrowd's binding terms ask and not what Intigriti's do: a h
 
 The severity is a Vulnerability Rating Taxonomy entry with the priority it carries, not a CVSS conversion. The taxonomy is vendored with its version, release date and hash; an id is matched by its dotted path because it is unique only among siblings; a priority on an entry that has children is found; a null priority is "Varies" and never P5. Ten of the twelve classes this repository reports map to an entry, two do not, and those two are refused rather than pushed into the nearest heading.
 
+### The Intigriti draft and the program's scope are in the page
+`9826d18` - `app.py`, `static/js/arsenal-client.js`, `static/css/style.css`, `engine/intigriti_report.py`, `docs/INTIGRITI-NATIVE.md`.
+
+The submission draft was CLI only, so the one artefact a hunter actually hands over was the one thing the page did not show. It has a surface now: a finding goes in as JSON, the server composes the draft against the program's own assets and the code-of-conduct attestation, and the page shows the fields in Intigriti's order with the severity their scale assigns and a copy for the whole draft.
+
+A refusal is shown as a refusal: the field, the reason and the rule it came from. An asset the program excluded, an endpoint outside its asset, a severity that contradicts its own score, an informational finding, a finding with no evidence, a proof of concept hosted off the platform, and an unanswered attestation each come back with their own sentence, because a refusal a hunter cannot read is the same as a crash.
+
+The program card now carries what the scope manifest knows: every asset with its type, its tier and whether a host scan can reach it, the rules of engagement as fields, the automation limit, the required header, the gaps a run has to respect, and the list of what the researcher API does not expose. A card that looked complete when the API returned little would be the same defect as a tool that reports a clean target without checking, so the card says where the API stops.
+
 ### Intigriti gets its own client, its own gate and its own report shape
 `55a66b9` - `config/intigriti.json`, `engine/intigriti_conduct.py`, `engine/intigriti_report.py`, `engine/pipeline.py`, `app.py`, `static/js/arsenal-client.js`, `data/scripts/intigriti_scope_manifest.py`, `data/scripts/intigriti_submission.py`, `docs/INTIGRITI-NATIVE.md`.
 
