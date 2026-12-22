@@ -9,6 +9,16 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The proof stage refuses four things, and a finding carries the policy it rests on
+`31a0141` - `engine/mobile_proof.py`, `engine/mobile_intent_survey.py`, `engine/verdict.py`, `config/mobile_stages.json`, `tests/test_mobile_proof.py`, `docs/MOBILE-PROOF.md`, `docs/PROOF.md`.
+
+The program this stage is built against excludes reports generated solely by automated scanners or tools without manual validation, clear reproduction steps and demonstrated impact. The word that decides the design is *solely*: a harness that executed is not a report, and a separate harness does not become manual validation by being separate. It becomes manual validation when the record shows a human chose the path, reviewed the hypothesis, ran the proof, reproduced it and explained the impact. That record is now a field of the finding rather than a paragraph in a document nobody reads at the moment of the run.
+
+Four refusals, each with its own code, its own sentence and the program's own words where the policy is the source: `environment_modified` when the proof needed root, a repackaged build, Frida-class instrumentation inside the app or any runtime modification of the target, and the sentence names which one; `requires_victim_install` when the impact exists only because the victim installed something; `access_without_boundary` when the component answers but crosses no trust boundary, because the mobile exclusions name exactly the classes reachability alone produces; and `human_decision_missing` when the chain is not recorded. Every closed bound is returned, not only the first, because a hunter who fixes one should not meet the next one later.
+
+Two rules keep the refusals honest. A step that is our reading rather than the program's sentence says so: the zero-permission harness is recorded as an interpretation marked `not_a_policy_quote`, so it can never be quoted back as the program's permission. And silence is not permission and not a refusal either: an emulator is recorded as an unmodified runtime environment for the app, never as something the page allowed, and a program with no stage record is `cannot_determine` rather than admitted.
+
+The verdict is the verdict layer's, not a second one. A finding whose bounds are open and which carries its pair and its impact is `found`; a refused or undeclared finding is `not-checked` with the refusal code, `proof_bounds_undeclared`, `proof_incomplete` or `policy_unrecorded` as its reason; a run that broke before it could look is `not-checked` as `check_broken`. None of them is billable and none reads as clean. Capital.com's record joins `config/mobile_stages.json` with the quotes the bounds rest on, and the survey carries the program's policy into its report and judges a probe's finding when it is given one. `tests/test_mobile_proof.py` drives each refusal with the run that has to be refused, and keeps a clean finding as the control, so a module that refused everything would fail.
 ### A 403 is restricted access, and a program URL is never composed
 `b9f81f9` - `app.py`, `engine/intigriti_api.py`, `tests/test_intigriti_api.py`, `tests/test_intigriti_native.py`.
 
