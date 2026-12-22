@@ -9,6 +9,40 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### Every number on a tool page now carries a state and a source, and the ones that do not are the inventory
+`794fba7` - `data/interface_claims.json`, `docs/INTERFACE-CLAIMS.md`,
+`hunt-scripts/interface_claims_register.py`, `hunt-scripts/manifest.json`,
+`tests/test_interface_claims.py`.
+
+The tool pages draw an Accuracy / Coverage / Ease of Use / Speed / Stealth radar and
+order the listing by a confidence score, and neither number was measured. 143 of the
+175 records carry the same vector; the score is the review file's existence, 90 when
+`data/reviews/<id>.md` is there and 50 when it is not.
+
+The register names those numbers and gives each one the state it is actually in:
+computed from rows with the computation named and resolvable in the tree, a recorded
+decision with where it was decided and who, a quote with its source and the date it
+was read, or none of the three. `none` is an answer and not a label: it is allowed
+only in the inventory, it carries the date the debt was frozen and a sentence saying
+what would make the number legitimate, and a number that arrives tomorrow cannot come
+in that way. Nothing is labelled to make a build pass - a hand-set score in a group
+that says computed fails, a computed state that names nothing in the tree fails, a
+record carrying a number no group covers fails, and a group whose count the registry
+does not have fails.
+
+The inventory is what there is to decide on: `docs/INTERFACE-CLAIMS.md`, generated
+from the register, lists every value in use with the records that carry it, its state
+and what would make it legitimate. It reads: 170 records carrying a vector in 20
+values, 143 of them identical; 175 scores, of which 69 are the review-file formula
+and 106 state a value it does not produce, in 8 values. Counted from the registry,
+not typed.
+
+The script is the first entry in `hunt-scripts/`, recorded the way the rule of
+2026-12-23 asks - the problem it solved, the input, the output, the date and the
+evidence, in its own header and in the manifest - and the check refuses a script in
+that directory that is not recorded, a record whose fields disagree with the script,
+or an entry whose script is gone.
+
 ### A probe that asks whether a composed link reaches the token login
 `f9bb3b0` - `scripts/capital_ott_probe.sh`, `.github/workflows/capital-ott-probe.yml`.
 
