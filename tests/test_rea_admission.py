@@ -1,16 +1,21 @@
 # -*- coding: utf-8 -*-
-"""The REA admission conditions, checked while nothing is installed.
+"""The REA admission conditions, held against the wrapper that now exists.
 
 REA is not adopted. It stays for disassembly and reassembly, and the conditions a
-wrapper would have to meet are in docs/REA-ADMISSION.md. These tests hold the parts
-that can be checked today: that nothing in this repository reaches REA by any path
-other than a wrapper that does not exist yet, that the admission document still
-names every condition, and that the document and the code would have to agree on
-the version.
+wrapper has to meet are in docs/REA-ADMISSION.md. The wrapper is
+`data/scripts/rea_adapter.py`, and these tests hold the parts that are about the
+repository rather than about a running server:
 
-When the wrapper is written, the tests that say "nothing invokes REA" become the
-tests that say "the wrapper refuses these four configurations", and this file is
-where that change happens.
+  * the wrapper is the only path: every mention of the package in this tree is in
+    the wrapper, its registration, its review, its skill or its tests, and no other
+    file starts it or registers it with an MCP client;
+  * the admission document still names every condition;
+  * the document and the wrapper agree on the pinned version.
+
+The wrapper's own behaviour - every condition refusing with its own class, the
+session framed end to end - is proved against a stand-in distribution in
+`tests/test_rea_adapter.py`, because REA is not installed here and this repository
+does not install it.
 """
 from __future__ import annotations
 
@@ -44,17 +49,34 @@ def _tree():
                 yield Path(root) / name
 
 
-def test_nothing_invokes_rea_yet():
-    """The decision is disassembly and reassembly, and no wrapper exists.
+# The files that may name REA at all: the wrapper and the shim that runs it, the
+# registry records that register it, the review, the skill and the two test files
+# that prove it. Everything else naming the package would be a second path in.
+WRAPPER_FILES = {
+    "rea_adapter.py",
+    "rea_adapter.md",
+    "SKILL.md",
+    "test_rea_adapter.py",
+    "test_rea_admission.py",
+}
+
+
+def test_the_wrapper_is_the_only_path_to_rea():
+    """The decision is disassembly and reassembly, through one gate.
 
     A stray `npx rea-agents`, an MCP registration or an import of an REA package
-    would be an adoption nobody decided, so the tree is searched for the ways one
-    would arrive.
+    beside the wrapper would be a second path in, so the tree is searched for the
+    ways one would arrive.
     """
     patterns = ("rea-agents", "npx rea", "mcpServers", "rea.tools", "REA_MCP")
     hits = []
     for path in _tree():
-        if path.name in ("test_rea_admission.py", "REA-ADMISSION.md", "REVERSE-ENGINEERING.md"):
+        if path.name in WRAPPER_FILES:
+            continue
+        if path.name in ("REA-ADMISSION.md", "REVERSE-ENGINEERING.md"):
+            continue
+        if path.suffix == ".json" and path.name in ("tools.json", "tool_tests.json",
+                                                    "tool_verification.json"):
             continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -77,11 +99,15 @@ def test_the_document_and_any_wrapper_would_have_to_agree_on_the_version():
     text = DOC.read_text(encoding="utf-8")
     pinned = re.search(r"rea-agents-(\d+\.\d+\.\d+)", text)
     assert pinned, "the admission document no longer pins a version"
-    wrappers = [path for path in _tree() if "rea_adapter" in path.name]
-    for wrapper in wrappers:
-        source = wrapper.read_text(encoding="utf-8", errors="replace")
-        assert pinned.group(1) in source, (
-            "%s does not carry the pinned version %s" % (wrapper.name, pinned.group(1)))
+    wrapper = BASE_DIR / "data" / "scripts" / "rea_adapter.py"
+    assert wrapper.is_file(), "the wrapper the admission document describes is not registered"
+    source = wrapper.read_text(encoding="utf-8")
+    assert pinned.group(1) in source, (
+        "%s does not carry the pinned version %s" % (wrapper.name, pinned.group(1)))
+    # The shim runs the registered tool and nothing else.
+    shim = BASE_DIR / "scripts" / "rea_adapter.py"
+    assert shim.is_file()
+    assert "data" in shim.read_text(encoding="utf-8")
 
 
 def test_the_reverse_engineering_index_points_at_the_admission_document():

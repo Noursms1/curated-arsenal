@@ -65,6 +65,16 @@ EXCEPTIONS = {
             "and the process can be killed when the run is over."
         ),
     },
+    "rea_adapter": {
+        "subprocess.Popen": (
+            "the one process it starts is the pinned REA server, resolved from the "
+            "installed distribution's own console-script metadata rather than from a "
+            "path a caller supplies, started over stdio with a scrubbed environment, "
+            "spoken to in newline-delimited JSON-RPC, and killed at the wrapper's own "
+            "timeout. Every admission condition around it is enforced in the tool and "
+            "proved in tests/test_rea_adapter.py."
+        ),
+    },
     "hardcoded_keys": {
         "shutil.rmtree": (
             "removes the temporary directory this tool created itself, holding the "
