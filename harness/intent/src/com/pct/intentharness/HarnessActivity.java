@@ -110,6 +110,38 @@ public final class HarnessActivity extends Activity {
         final String data = str(in, "data", null);
         final String extras = str(in, "extras", "");
 
+        final String fileName = "list".equals(op) ? "components.json" : "result.json";
+        final boolean[] done = new boolean[1];
+
+        // A watchdog, because one component can wedge the whole op: bindService
+        // blocks until the target's onBind returns, and a service that waits on a
+        // network this device does not have can hold the caller for a minute. An
+        // op that cannot finish still has to answer, or the caller learns nothing
+        // and the next component is never reached.
+        Thread watchdog = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(20000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (!done[0]) {
+                    write("{\"op\":\"error\",\"error\":\"harness_timeout\","
+                            + "\"detail\":\"the op did not finish within 20s\"}", fileName);
+                    Log.w(TAG, "HARNESS_TIMEOUT op=" + op);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            finish();
+                        }
+                    });
+                }
+            }
+        }, "harness-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+
         Thread worker = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -138,6 +170,7 @@ public final class HarnessActivity extends Activity {
                     Log.e(TAG, "HARNESS_ERROR " + t, t);
                 }
                 write(json, name);
+                done[0] = true;
                 Log.i(TAG, "HARNESS_DONE op=" + op + " file=" + name);
                 runOnUiThread(new Runnable() {
                     @Override

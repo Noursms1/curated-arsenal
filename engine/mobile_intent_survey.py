@@ -399,6 +399,7 @@ def run_survey(components, send, observe, max_components=120, on_record=None,
     salt = marker_salt if marker_salt is not None else os.urandom(3).hex()
     records = []
     stopped = None
+    consecutive_errors = 0
 
     for index, component in enumerate(planned):
         # A provider takes no intent and no extras, so there is nothing to mark:
@@ -452,6 +453,13 @@ def run_survey(components, send, observe, max_components=120, on_record=None,
         if crashed:
             stopped = component["name"]
             break
+        if record["outcome"] == "harness_error":
+            consecutive_errors += 1
+            if consecutive_errors >= 3:
+                stopped = "harness_error:%s" % component["name"]
+                break
+        else:
+            consecutive_errors = 0
 
     return {
         "records": records,
@@ -461,8 +469,9 @@ def run_survey(components, send, observe, max_components=120, on_record=None,
         "max_components": max_components,
         "marker": marker,
         "marker_salt": salt if marker else None,
-        "stopped_on_crash": stopped,
-        "class_closed": "crash_only" if stopped else None,
+        "stopped_on": stopped,
+        "stopped_on_crash": stopped if (stopped and not str(stopped).startswith("harness_error")) else None,
+        "class_closed": "crash_only" if (stopped and not str(stopped).startswith("harness_error")) else None,
     }
 
 
@@ -687,7 +696,10 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
         if value is None:
             continue
         command += " --es %s %s" % (key, shlex.quote(str(value)))
-    rc, out = device.shell(command, timeout=120)
+    try:
+        rc, out = device.shell(command, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise HarnessError("am start did not return within 60s for %s" % (extras.get("component") or extras.get("op")))
     if "Error:" in out or "does not exist" in out:
         raise HarnessError("harness did not start: %s" % out.strip()[:400])
     # Two read paths, and the provider is the first because it does not depend on
@@ -729,7 +741,16 @@ def send_intent(device, harness_package, intent, target):
         extras["data"] = intent["data"]
     if intent.get("extras"):
         extras["extras"] = ",".join("%s=%s" % (k, v) for k, v in intent["extras"].items())
-    return run_harness(device, harness_package, extras, "result.json")
+    try:
+        return run_harness(device, harness_package, extras, "result.json")
+    except HarnessError as exc:
+        # One wedged component is that component's result, not the end of the
+        # survey. The record says the harness did not answer, which is different
+        # from the component refusing, and the next component is still tried.
+        return {"op": "send", "outcome": "harness_error",
+                "detail": "the harness did not answer: %s" % exc,
+                "component": intent["component"], "kind": intent["kind"],
+                "intent": intent}
 
 
 # The views the shell can read and the harness cannot. adb runs as the shell user,

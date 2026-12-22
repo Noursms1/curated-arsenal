@@ -339,3 +339,17 @@ def test_each_shell_view_keeps_its_own_name_when_flattened():
     hits = survey.find_marker("PCTMARK-01-aa", {"outcome": "started"}, "", text, [])
     assert [h["where"] for h in hits] == ["system_dump"]
     assert hits[0]["evidence"].startswith("[activities]")
+
+
+def test_three_wedged_components_stop_the_survey_without_closing_the_crash_class():
+    """A harness that cannot answer is not a target that crashed, and must not read as one."""
+    def send(component, intent):
+        return {"op": "send", "outcome": "harness_error",
+                "detail": "the harness did not answer: am start did not return within 60s",
+                "component": component["name"], "kind": component["kind"], "intent": intent}
+
+    result = survey.run_survey(components(), send, lambda: {"alive": True, "crash_lines": []})
+    assert result["stopped_on_crash"] is None
+    assert result["class_closed"] is None, "a wedged harness must not report the crash class closed"
+    assert str(result["stopped_on"]).startswith("harness_error:")
+    assert len(result["records"]) == 3, "three in a row is enough to stop"
