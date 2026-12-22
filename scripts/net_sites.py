@@ -39,6 +39,7 @@ LISTED = {
     "engine/access.py": "the platform API client",
     "engine/hackerone_api.py": "the platform API client, not a program host",
     "engine/intigriti_api.py": "the platform API client, not a program host",
+    "engine/bugcrowd_api.py": "the platform API client, not a program host",
     "engine/controls.py": "the local control server the tests run against",
     "scripts/sync_scope.py": "operator script, run by hand with its credentials",
     "scripts/bundle_pull.py": "operator script, run by hand with its credentials",

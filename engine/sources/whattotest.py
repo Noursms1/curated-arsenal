@@ -405,6 +405,13 @@ NOT_FOR_A_TARGET: Sequence[Dict[str, Any]] = (
         "ids": ("intigriti_scope_manifest", "intigriti_submission"),
     },
     {
+        "capability": "bugcrowd_engagement_record",
+        "why_not": ("it works off the saved Bugcrowd engagement - the scope, the brief and the "
+                    "VRT exclusions the Hacker API returned - rather than off a live asset, so it "
+                    "needs those records supplied and contacts nothing"),
+        "ids": ("bugcrowd_scope_manifest", "bugcrowd_submission"),
+    },
+    {
         "capability": "file_analysis",
         "why_not": "it reads a file you supply (a PE, a macro document, a YARA rule), not a host",
         "ids": (
@@ -507,6 +514,8 @@ ARTEFACT_NEEDS: Dict[str, str] = {
     "ios_app_plist_audit": "an IPA",
     "intigriti_scope_manifest": "a saved Intigriti program record",
     "intigriti_submission": "a finding, a saved program record and a code-of-conduct attestation",
+    "bugcrowd_scope_manifest": "a saved Bugcrowd engagement, its scope and its brief",
+    "bugcrowd_submission": "a finding, a saved engagement record and a review attestation",
     "smart_contract_scanner_reentrancy_intege": "a contract source file",
     "integer_overflow_v62": "a contract source file",
     "is_contract_checker": "a contract address and a chain endpoint",
