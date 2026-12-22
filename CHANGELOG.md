@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A tier label carries its id and its severity bands, or says it has none
+`1ba2615` - `engine/intigriti_api.py`, `engine/intigriti_report.py`, `static/js/arsenal-client.js`, `tests/test_intigriti_native.py`.
+
+The asset table showed "Tier 1" and "Tier 2" as though those words meant the same thing on every program. They do not. A tier label is a per-program display index: the live API returns tierId 4 for what one program calls Tier 1, and ids 4, 3, 6 and 7 for the four tiers of another. A label with nothing beside it implies a judgement about what a finding on that asset is worth, which is the same defect as a scope count that disagrees with the table under it.
+
+Every row now carries the tier's id, and the tier's severity bands when the program publishes them. The researcher API carries the id and the label and no band table at all, so on every program seen so far the row reads "no published bands" and the card says once, in a sentence, that the API publishes none and why. A record that does carry a tier table has it read rather than ignored: `parse_tiers` reads the table, `Program` carries it, and the manifest and the card show the bands, so the same label on two programs with different bands renders differently.
+
+Two tests hold it: a tier label never renders without its bands or an explicit statement that the program publishes none, and two programs with the same label and different bands render differently.
+
 ### A refusal screen with ten problems reads as one with the four that stop you
 `487c6f3` - `engine/intigriti_report.py`, `static/js/arsenal-client.js`, `static/css/style.css`, `engine/security_lab.py`, `tests/test_intigriti_native.py`, `tests/test_security_lab.py`, `scripts/dump_card_payloads.py`.
 
