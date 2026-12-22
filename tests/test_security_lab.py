@@ -291,15 +291,35 @@ def test_a_container_that_appears_after_the_first_kill_is_still_stopped(sample, 
     daemon no longer knows the name, and this test is what holds it there.
     """
     monkeypatch.setattr(security_lab, "available", lambda: True)
+    # The daemon's answers are scripted, so the test cannot depend on timing: the
+    # first look says the name does not exist, the second knows the container, the
+    # third says it is gone. The loop's own sleep is replaced, so nothing waits,
+    # and the clock is advanced by hand so a deadline cannot decide the outcome.
     docker = FakeDocker(timeout=True, container_exists=[False, True, False])
     monkeypatch.setattr(security_lab.subprocess, "run", docker)
-    monkeypatch.setattr(security_lab.time, "sleep", lambda seconds: None)
+    slept = []
+    monkeypatch.setattr(security_lab.time, "sleep", lambda seconds: slept.append(seconds))
+    ticks = {"now": 1000.0}
+
+    def tick():
+        ticks["now"] += 0.05
+        return ticks["now"]
+
+    monkeypatch.setattr(security_lab.time, "time", tick)
     document = security_lab.run_reader("disassemble", sample, timeout=3)
     assert document["refusal"]["class"] == "timed_out"
     name = docker.run_argv()[docker.run_argv().index("--name") + 1]
     kills = [call for call in docker.calls if call[1] == "kill"]
-    assert len(kills) >= 2, "one kill against a name that does not exist yet stops nothing"
+    looks = [call for call in docker.calls if call[1:3] == ["container", "inspect"]]
+    # One pass per scripted answer: kill, look, kill, look, kill, look. Three
+    # kills is the retry working; one kill is the race coming back.
+    assert len(kills) == 3, "one kill against a name that does not exist yet stops nothing"
+    assert len(looks) == 3
     assert all(call[2] == name for call in kills)
+    # It ended because the container went, not because a clock ran out: the fake
+    # clock advanced by a fraction of the settle window and the sleep never waited.
+    assert ticks["now"] < 1000.0 + security_lab.KILL_SETTLE_SECONDS
+    assert slept == [0.2, 0.2]
 
 
 def test_output_is_capped_and_the_cut_is_stated(sample, monkeypatch):
