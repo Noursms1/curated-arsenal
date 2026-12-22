@@ -9,6 +9,45 @@ next reader can land on the same place without the offsets.
 
 This is a code path, not a finding. What it does and does not establish is at the bottom.
 
+## Correction, 2026-12-23 01:50 EET: the delivery I named does not work
+
+The first version of this page said a composed Firebase dynamic link would carry the inner
+link to the router, because the handler passes the plugin's `deepLink` string on without
+checking it. That is true of the handler and false of the router: `MessagesDeepLinksProcessor`
+has its own extractor list - thirty entries, `idVerificationFailed`, `fundAccount`,
+`depositSuccessful`, `truelayer*`, and so on - and `ott` is not in it, so
+`getDeepLinkExtractorDefinition` never returns the one-time-token extractor for a link that
+arrives that way.
+
+The native configuration rules out the other obvious carrier as well. The app's Cordova
+config (`res/Wn.xml`) declares host `capital.com` with 193 paths, each with the event the
+plugin fires for it, and **no path is `/ott`**. Host `capitalcom.onelink.me` is declared
+with path `*` mapped to `appsflyerDeepLink`, and `DOMAIN_URI_PREFIX` is
+`https://capitaltrading.page.link/`.
+
+So of the three carriers the manifest allows, two are now closed by the app's own
+configuration, and the `/ott` extractor is registered only in the provider that matches on
+pathname for URLs it is handed directly (`TradingCustomDeepLinksMobileProvider`) and, with
+the named selector `ott`, in the universal-links provider - which fires only for the paths
+the native config lists.
+
+| carrier the manifest allows | what it would have to carry | status | what closed it, or what is left |
+| --- | --- | --- | --- |
+| `https://capitaltrading.page.link/...` (pathPrefix `/`) | the plugin's `deepLink` string, routed by `MessagesDeepLinksProcessor` | **closed** | that processor's own extractor list has thirty entries and no `ott`; the pathname match never returns the one-time-token extractor |
+| `https://capital.com/<path>` (195 explicit entries) | a native universal-links event | **closed** | `res/Wn.xml` declares 193 paths for `capital.com` with the event each fires, and none of them is `/ott`, so the plugin never fires for it |
+| `https://capitalcom.onelink.me/...` (path `*`, event `appsflyerDeepLink`) | the AppsFlyer conversion data's `af_dp`, which `initSdk` passes to `processDeferredLink` -> `processUrl` -> the pathname match that does include `/ott` | **open** | whether a caller can set `af_dp` through a OneLink click URL is an AppsFlyer configuration question; it needs their documentation, and a run with the network up if the documentation says it is reachable |
+
+What is left is the AppsFlyer deferred-link path: `initSdk` reads `af_dp` from the
+conversion data and calls `processDeferredLink`, which calls `processUrl`, which is the
+pathname match that does include `/ott`. Whether a caller can set `af_dp` through a
+OneLink click URL is an AppsFlyer configuration question, and testing it needs the app to
+talk to AppsFlyer - which the offline probe forbids and which is one request to a third
+party that has not been made.
+
+Until that is answered, this is a login path with no established way to reach it. It is
+not a finding, and the honest status is the same three unknowns as before with the first
+one now carrying evidence against two of its three candidate carriers.
+
 ## The path, in the order the app takes it
 
 1. **The manifest claims a whole host.** `com.capital.trading.MainActivity` declares 196

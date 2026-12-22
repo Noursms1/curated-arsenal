@@ -36,13 +36,28 @@ printf '%s\n' "$CARRIER" > "$OUT/carrier-link.txt"
 echo "inner:   $INNER"
 echo "carrier: $CARRIER"
 
+# Both packages are installed here rather than by the survey tool: `--probe` mode
+# refuses with `target_not_installed` and does not install anything, which is the
+# right default for a probe and the wrong assumption for a fresh emulator. The
+# install is recorded, because a probe that ran against the wrong build is worse
+# than one that did not run.
+ADB=${ADB:-adb}
+{
+  echo "== target"
+  "$ADB" install -r "$TARGET_APK" 2>&1 | tail -3
+  echo "== harness"
+  "$ADB" install -r "$HARNESS_APK" 2>&1 | tail -3
+  echo "== installed"
+  "$ADB" shell pm list packages | grep -E "$(printf '%s' "$TARGET_PACKAGE" | sed 's/\./\\./g')|intentharness" || true
+  echo "== target version"
+  "$ADB" shell dumpsys package "$TARGET_PACKAGE" | grep -m1 -E "versionName|versionCode" || true
+} | tee "$OUT/install.txt"
+
 python3 engine/mobile_intent_survey.py \
   --target "$TARGET_PACKAGE" \
-  --apk "$TARGET_APK" \
-  --harness-apk "$HARNESS_APK" \
   --out "$OUT/link" \
   --mode offline \
-  --probe "${TARGET_PACKAGE}/.MainActivity" \
+  --probe com.capital.trading.MainActivity \
   --probe-action android.intent.action.VIEW \
   --probe-data "$CARRIER" \
   --no-marker
