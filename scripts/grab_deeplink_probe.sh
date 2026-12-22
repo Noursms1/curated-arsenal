@@ -71,7 +71,7 @@ echo "::endgroup::"
 
 echo "::group::the two series compared"
 python3 - "$OUT" <<'PY'
-import json, os, sys
+import json, os, re, sys
 
 out = sys.argv[1]
 screens = ["ALLSUBSCRIPTIONS", "BOOKING", "EXPRESS", "GRABFOOD", "GRABPAYWIDGET",
@@ -86,11 +86,25 @@ def load(path):
         return None
 
 
+def component_of(record):
+    """The component the app was on, not the dumpsys line that names it.
+
+    The line carries a per-run ActivityRecord id, so comparing two of them
+    compares two random numbers and every pair "differs". That happened, and it
+    made the first comparison table useless: eight screens reported as changed
+    when not one of them had moved.
+    """
+    text = (record or {}).get("foreground_after") or ""
+    match = re.search(r"(com\.[\w.]+/[\w.$]+)", text)
+    return match.group(1) if match else (text.split()[-1] if text else None)
+
+
 def summarise(record):
     if not record:
         return None
     return {
         "outcome": record.get("outcome"),
+        "component": component_of(record),
         "foreground": record.get("foreground_after"),
         "detail": record.get("detail"),
         "marker_hits": [hit.get("where") for hit in (record.get("marker_hits") or [])],
@@ -105,7 +119,7 @@ for screen in screens:
     internal = summarise(load(os.path.join(out, "probe-internal-%s" % screen, "probe.json")))
     if plain is None and internal is None:
         continue
-    changed = (plain or {}).get("foreground") != (internal or {}).get("foreground") \
+    changed = (plain or {}).get("component") != (internal or {}).get("component") \
         or (plain or {}).get("outcome") != (internal or {}).get("outcome")
     rows.append({"screen": screen, "plain": plain, "internal": internal, "differs": changed})
 
@@ -121,9 +135,7 @@ for row in rows:
     def cell(side):
         if side is None:
             return "(no probe)"
-        fg = side.get("foreground") or "?"
-        fg = fg.split()[-1][:60]
-        return "%s, at `%s`" % (side.get("outcome"), fg)
+        return "%s, at `%s`" % (side.get("outcome"), side.get("component") or "?")
     lines.append("| %s | %s | %s | %s |" % (
         row["screen"], cell(row["plain"]), cell(row["internal"]),
         "**yes**" if row["differs"] else "no"))
