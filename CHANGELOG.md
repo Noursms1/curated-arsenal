@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### A real package's report is a report, and every exported component has a name
-`PENDING` - `data/scripts/apk_surface.py`, `data/scripts/android_manifest_audit.py`,
+`b321115` - `data/scripts/apk_surface.py`, `data/scripts/android_manifest_audit.py`,
 `data/reviews/apk_surface.md`, `skills/re/apk-surface/SKILL.md`, `data/tools.json`,
 `tests/test_apk_surface.py`, `tests/test_apk_run_path.py`.
 
