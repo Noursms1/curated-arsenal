@@ -16,6 +16,11 @@ Configuration (environment):
     ARSENAL_ADMIN_SECRET            the only credential the admin view accepts
     ARSENAL_STATE_URL/_TOKEN        Redis REST store for callers and requests
     ARSENAL_STATE_PATH              JSON state file when no store is configured
+    ARSENAL_PACKAGE_MAX_BYTES       largest package the run route accepts (default 128 MiB)
+    ARSENAL_PACKAGE_BODY_BYTES      largest request body the host delivers; the cap is
+                                    kept under it (default 4,400,000 on Vercel, else the
+                                    cap plus 64 KiB)
+    ARSENAL_UPLOAD_DEADLINE_SECONDS how long one upload may take (default 300)
 """
 from __future__ import annotations
 
@@ -25,6 +30,7 @@ import io
 import json
 import os
 import sys
+import time
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -77,23 +83,82 @@ NO_STORE = {"Cache-Control": "no-store"}
 # outside the sandbox.
 PACKAGE_FIELD = "@package"
 PACKAGE_MAX_ENV = "ARSENAL_PACKAGE_MAX_BYTES"
+PACKAGE_BODY_ENV = "ARSENAL_PACKAGE_BODY_BYTES"
+UPLOAD_DEADLINE_ENV = "ARSENAL_UPLOAD_DEADLINE_SECONDS"
 PACKAGE_CHUNK_BYTES = 1024 * 1024
 
+# What a real package needs. PayPal's and Coinbase's Android builds run 60-100 MB,
+# and the two tools that read a package refuse only above 512 MB, so the site's
+# cap was the binding limit: a package from either program could not be given to
+# it at all. It is a per-deployment value now, and this is the default a
+# deployment that can take the body starts from.
+PACKAGE_MAX_DEFAULT_BYTES = 128 * 1024 * 1024
 
-def package_max_bytes() -> int:
-    """The largest package this deployment accepts, and the cap it refuses over.
+# Vercel Functions accept request bodies up to 4.5 MB by default, with 20 MiB in
+# public beta on the Node, Python and Bun runtimes (Vercel docs, functions
+# limitations, read 2026-12-22). On that host the ceiling stays under the host's
+# own, so a package over the cap is refused by this route with a code and a
+# record rather than by the platform with an empty 413.
+SERVERLESS_BODY_CEILING_BYTES = 4_400_000
 
-    The default is the artefact intake's own cap, which sits under the body
-    ceiling most serverless hosts apply, so a refusal is ours and carries a code.
-    A deployment that can take a bigger body - a container host rather than a
-    function - raises it here, and the body ceiling follows it at import time.
-    """
-    raw = os.environ.get(PACKAGE_MAX_ENV, "")
+# The ceiling sits a little above the cap, so a body just over the cap is refused
+# by the check that names the cap rather than by a ceiling that names nothing.
+BODY_SLACK_BYTES = 64 * 1024
+
+# How long one upload may take. A 100 MB package over a 5 Mbit/s uplink is about
+# 170 s, so this leaves room for a slow connection and still ends before the
+# shortest request timeout the deployment is expected to run under.
+UPLOAD_DEADLINE_DEFAULT_SECONDS = 300
+
+
+def _positive_int(name: str, default: int) -> int:
+    """An integer from the environment, or the default when it is not one."""
+    raw = os.environ.get(name, "")
     try:
         value = int(raw)
     except (TypeError, ValueError):
-        return artefacts.MAX_ARTEFACT_BYTES
-    return value if value > 0 else artefacts.MAX_ARTEFACT_BYTES
+        return default
+    return value if value > 0 else default
+
+
+def package_limits() -> Dict[str, int]:
+    """This deployment's package cap, and the body ceiling it sits under.
+
+    Two numbers, because they answer two questions. `cap_bytes` is what the route
+    refuses over, and it is the number the refusal names. `body_ceiling_bytes` is
+    the largest request body the host will deliver at all; the cap is kept under
+    it, because a limit the platform enforces is a 413 with no record, and a
+    limit this route enforces is a record that says what was refused.
+
+    A deployment states both: `ARSENAL_PACKAGE_MAX_BYTES` sets the cap, and
+    `ARSENAL_PACKAGE_BODY_BYTES` states the ceiling where the host has no safe
+    default here. On Vercel the ceiling defaults to 4,400,000 bytes, under the
+    platform's 4.5 MB limit, because a bigger cap there would be a promise the
+    deployment cannot keep. A cap configured above the ceiling is clamped down to
+    it, and the refusal carries both numbers so the clamp is visible rather than
+    silent.
+    """
+    configured = _positive_int(PACKAGE_MAX_ENV, PACKAGE_MAX_DEFAULT_BYTES)
+    ceiling = _positive_int(PACKAGE_BODY_ENV, 0)
+    if not ceiling:
+        ceiling = (SERVERLESS_BODY_CEILING_BYTES if os.environ.get("VERCEL")
+                   else configured + BODY_SLACK_BYTES)
+    ceiling = max(ceiling, BODY_SLACK_BYTES * 2)
+    return {
+        "configured_cap_bytes": configured,
+        "body_ceiling_bytes": ceiling,
+        "cap_bytes": min(configured, ceiling - BODY_SLACK_BYTES),
+    }
+
+
+def package_max_bytes() -> int:
+    """The largest package this deployment accepts, and the cap it refuses over."""
+    return package_limits()["cap_bytes"]
+
+
+def upload_deadline_seconds() -> int:
+    """How long one upload may take before it is refused as unfinished."""
+    return _positive_int(UPLOAD_DEADLINE_ENV, UPLOAD_DEADLINE_DEFAULT_SECONDS)
 
 
 def engagements() -> EngagementStore:
@@ -120,10 +185,7 @@ app.config.setdefault("JSON_SORT_KEYS", False)
 # The platform's own body ceiling stays a little above the cap intake enforces,
 # so an upload just over the cap is refused by our check, with a record and a
 # code, instead of by the host with an empty 413.
-app.config.setdefault(
-    "MAX_CONTENT_LENGTH",
-    max(artefacts.MAX_ARTEFACT_BYTES, package_max_bytes()) + 64 * 1024,
-)
+app.config.setdefault("MAX_CONTENT_LENGTH", package_limits()["body_ceiling_bytes"])
 
 
 @functools.lru_cache(maxsize=1)
@@ -222,6 +284,154 @@ def _discard(path: str) -> None:
         pass
 
 
+def _arm_read_timeout(seconds: int) -> bool:
+    """Give a stalled read a deadline, where the server exposes its connection.
+
+    The deadline checked between chunks bounds an upload that keeps sending. This
+    bounds one that stops sending in the middle of a chunk, which would otherwise
+    hold a worker open until the server's own timeout. Werkzeug's development
+    server hands its socket to the application; a WSGI server that does not (the
+    gunicorn worker here does not) leaves the between-chunk deadline as the bound
+    inside the request, and its own worker timeout as the outer one. Declared,
+    because an upload deadline that only works on one server is a number, not a
+    guarantee.
+    """
+    sock = request.environ.get("werkzeug.socket")
+    if sock is None:
+        return False
+    try:
+        sock.settimeout(seconds)
+        return True
+    except (AttributeError, OSError):
+        return False
+
+
+def _too_large(limits: Dict[str, int], size: int) -> ApiDenied:
+    """The refusal for a package over this deployment's cap.
+
+    It carries the cap, the ceiling the cap is kept under, the variable that
+    raises the cap, and the command line that reads the same package with the same
+    evidence. A hunter with a 90 MB build and a refusal reading "413" has nothing
+    to do next; one with this refusal has a number to raise and a route to run.
+    """
+    cap = limits["cap_bytes"]
+    message = ("The package is larger than the %d bytes (%.1f MiB) this deployment "
+               "accepts." % (cap, cap / (1024.0 * 1024.0)))
+    if limits["configured_cap_bytes"] > cap:
+        message += (" The cap is configured at %d bytes, and the host delivers at most %d "
+                    "bytes in one request body, so the smaller number is the cap."
+                    % (limits["configured_cap_bytes"], limits["body_ceiling_bytes"]))
+    message += (" %s raises the cap on a deployment that can take the body. The same "
+                "package is read with the same tool and the same evidence on the "
+                "command line: python data/scripts/apk_surface.py --apk <file> --json."
+                % PACKAGE_MAX_ENV)
+    return ApiDenied(
+        "package_too_large",
+        message,
+        413,
+        {"reason": "package_too_large",
+         "cap_bytes": cap,
+         "cap_mib": round(cap / (1024.0 * 1024.0), 2),
+         "configured_cap_bytes": limits["configured_cap_bytes"],
+         "body_ceiling_bytes": limits["body_ceiling_bytes"],
+         "cap_env": PACKAGE_MAX_ENV},
+    )
+
+
+def _deadline_refusal(deadline: int, size: int) -> ApiDenied:
+    """The refusal for an upload that did not finish inside its deadline."""
+    return ApiDenied(
+        "upload_deadline_exceeded",
+        "The upload did not finish within the %d seconds this deployment allows for one "
+        "request body, so it was refused with %d bytes received. A package too large for "
+        "this connection is read with the same tool and the same evidence on the "
+        "command line: python data/scripts/apk_surface.py --apk <file> --json."
+        % (deadline, size),
+        408,
+        {"reason": "upload_deadline_exceeded", "deadline_seconds": deadline,
+         "bytes_received": size},
+    )
+
+
+class _DeadlineReader:
+    """The request body, readable only inside the deployment's deadline.
+
+    Werkzeug parses a multipart body in full before a view sees `request.files`,
+    so a deadline checked in the view is checked after the slow part is already
+    over: a client dripping 100 kB/s holds a worker for the whole transfer and the
+    check never fires. This wraps the input stream instead, so the deadline
+    applies to the reads that wait for the network, wherever in the stack they
+    happen. It counts what it has handed over, so the refusal can say how far the
+    upload got.
+    """
+
+    def __init__(self, stream: Any, seconds: int):
+        self._stream = stream
+        self._seconds = seconds
+        self._started = time.monotonic()
+        self._served = 0
+
+    def _check(self) -> None:
+        if time.monotonic() - self._started > self._seconds:
+            raise _deadline_refusal(self._seconds, self._served)
+
+    def read(self, size: int = -1) -> bytes:
+        self._check()
+        chunk = self._stream.read(size)
+        self._served += len(chunk or b"")
+        self._check()
+        return chunk
+
+    def readline(self, size: int = -1) -> bytes:
+        self._check()
+        line = self._stream.readline(size)
+        self._served += len(line or b"")
+        self._check()
+        return line
+
+    def readinto(self, buffer: Any) -> int:
+        self._check()
+        count = self._stream.readinto(buffer)
+        self._served += int(count or 0)
+        self._check()
+        return count
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
+
+
+@app.before_request
+def _bound_the_request_body() -> None:
+    """Give a request body the deployment's deadline before anything reads it.
+
+    Registered as a hook rather than checked in the routes that take a package,
+    because the reads that wait for the network happen inside the framework's
+    form parsing, before any view body runs. A route that takes no body is not
+    affected: nothing reads the stream, so the wrapper never raises.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    stream = request.environ.get("wsgi.input")
+    if stream is None:
+        return None
+    seconds = upload_deadline_seconds()
+    request.environ["wsgi.input"] = _DeadlineReader(stream, seconds)
+    _arm_read_timeout(seconds)
+    return None
+
+
+@app.errorhandler(ApiDenied)
+def _handle_api_denied(denied: ApiDenied):
+    """A refusal raised outside a decorated route still answers in the envelope.
+
+    The deadline is raised from inside the body read, which can happen before or
+    outside the route decorators that format a refusal. Without this it would
+    reach the caller as a 500, which would say the server broke rather than that
+    the upload did not finish.
+    """
+    return _bare_call().deny(denied)
+
+
 def _receive_package() -> Dict[str, Any]:
     """Take an uploaded package into the run's sandbox, and hash it on the way in.
 
@@ -240,32 +450,33 @@ def _receive_package() -> Dict[str, Any]:
             400,
             {"reason": "file_required"},
         )
-    limit = package_max_bytes()
+    limits = package_limits()
+    limit = limits["cap_bytes"]
+    deadline = upload_deadline_seconds()
     directory = os.path.join(runner.work_dir(), "packages")
     os.makedirs(directory, exist_ok=True)
     partial = os.path.join(directory, ".incoming-%s" % uuid.uuid4().hex)
     digest = hashlib.sha256()
     size = 0
     head = b""
+    started = time.monotonic()
+    _arm_read_timeout(deadline)
     try:
         with open(partial, "wb") as handle:
             while True:
-                chunk = upload.stream.read(PACKAGE_CHUNK_BYTES)
+                try:
+                    chunk = upload.stream.read(PACKAGE_CHUNK_BYTES)
+                except TimeoutError:
+                    raise _deadline_refusal(deadline, size)
                 if not chunk:
                     break
                 if not head:
                     head = chunk[:artefacts.SNIFF_BYTES]
                 size += len(chunk)
                 if size > limit:
-                    raise ApiDenied(
-                        "package_too_large",
-                        "The package is larger than the %d bytes this deployment accepts. "
-                        "A larger package is read with the same tool and the same evidence "
-                        "on the command line: python data/scripts/apk_surface.py --apk "
-                        "<file> --json." % limit,
-                        413,
-                        {"reason": "package_too_large", "cap_bytes": limit},
-                    )
+                    raise _too_large(limits, size)
+                if time.monotonic() - started > deadline:
+                    raise _deadline_refusal(deadline, size)
                 digest.update(chunk)
                 handle.write(chunk)
     except ApiDenied:

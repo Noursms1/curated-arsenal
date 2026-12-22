@@ -39,7 +39,8 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 import re_fixtures  # noqa: E402
 from conftest import PROGRAM  # noqa: E402
-from engine import class_filter, controls, history, program_rules, runner, verdict  # noqa: E402
+from engine import (artefacts, class_filter, controls, history, program_rules,  # noqa: E402
+                    runner, verdict)
 
 import app as app_module  # noqa: E402
 
@@ -256,6 +257,44 @@ def test_a_package_over_the_cap_is_refused_before_it_is_read(client, auth, polic
     assert error["detail"]["cap_bytes"] == 1024
     left = os.listdir(os.path.join(runner.work_dir(), "packages"))
     assert left == [], "a refused upload left %r behind" % (left,)
+
+
+def test_a_package_bigger_than_the_artefact_intake_cap_is_accepted(client, auth,
+                                                                   policy_allows):
+    """The intake cap for a file to examine is 4 MiB; a package is not that.
+
+    PayPal's and Coinbase's builds run 60-100 MB, so a cap at the intake's own
+    number refused the packages this path exists for. This package is 6 MiB: over
+    the intake cap, under the deployment's own.
+    """
+    dex = re_fixtures.build_dex(["com.example.clean.Main"], ["Lcom/example/clean/Main;"])
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("AndroidManifest.xml", CLEAN_MANIFEST.encode("utf-8"))
+        archive.writestr("classes.dex", dex)
+        archive.writestr(zipfile.ZipInfo("assets/pad.bin"),
+                         b"\x00" * (6 * 1024 * 1024),
+                         compress_type=zipfile.ZIP_STORED)
+    blob = buffer.getvalue()
+    assert len(blob) > artefacts.MAX_ARTEFACT_BYTES
+
+    response = _post(client, auth, blob)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    package = response.get_json()["result"]["package"]
+    assert package["size"] == len(blob)
+    assert package["sha256"] == hashlib.sha256(blob).hexdigest()
+
+
+def test_a_refused_package_is_told_which_number_to_raise(client, auth, policy_allows,
+                                                         monkeypatch):
+    monkeypatch.setenv(app_module.PACKAGE_MAX_ENV, "1024")
+    response = _post(client, auth, planted())
+    assert response.status_code == 413, response.get_data(as_text=True)
+    error = response.get_json()["error"]
+    assert error["detail"]["cap_env"] == app_module.PACKAGE_MAX_ENV
+    assert error["detail"]["cap_mib"] == round(1024 / (1024.0 * 1024.0), 2)
+    assert app_module.PACKAGE_MAX_ENV in error["message"]
+    assert "apk_surface.py --apk" in error["message"]
 
 
 def test_a_upload_that_is_not_a_zip_is_refused_by_its_bytes(client, auth, policy_allows):

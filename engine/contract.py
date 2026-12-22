@@ -93,6 +93,10 @@ ERROR_CODES = (
     "package_argument_required",
     "package_unreadable",
     "empty_package",
+    # An upload that did not finish inside the deployment's deadline is not a
+    # package that is too large: the same package over a faster link arrives, so
+    # the caller is told to retry on one rather than to find a smaller file.
+    "upload_deadline_exceeded",
 )
 
 # Fields that carry a severity enum. Anything in here is rewritten to one of

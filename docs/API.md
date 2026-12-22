@@ -83,6 +83,8 @@ runs: a misconfigured deploy is closed, not open.
 | `tool_file_missing` | 404 | the registry points at a missing script |
 | `rate_limited` | 429 | caller or program limit reached; `Retry-After` is set |
 | `dependency_missing` | 500 | a Python package is absent; the name is in `detail.package` |
+| `package_too_large` | 413 | the package is over this deployment's cap; `detail.cap_bytes`, `detail.body_ceiling_bytes` and `detail.cap_env` say which number to raise |
+| `upload_deadline_exceeded` | 408 | the upload did not finish inside `ARSENAL_UPLOAD_DEADLINE_SECONDS`; `detail.bytes_received` says how far it got |
 | `tool_failed` | 502 | the tool exited non-zero |
 | `tool_timeout` | 504 | the tool exceeded `ARSENAL_TOOL_TIMEOUT` |
 | `not_configured` | 503 | no active key in `config/api_keys.json` |
@@ -134,6 +136,47 @@ route.
 `program` is required as soon as the arguments name a target. `scope_entry` is
 the in-scope entry you are scanning under. It is required only on the attested
 path. See Engagements below.
+
+### A package as the input
+
+A tool that reads a file takes the file in the request body instead of a target
+argument. The request is multipart, the package is the field `file`, and the
+argument that names the file is the placeholder `@package`:
+
+```bash
+curl -sS -X POST https://pct-nsm.vercel.app/api/run_tool/apk_surface \
+  -H "X-Arsenal-Key: $ARSENAL_KEY" \
+  -F 'program=example-program' \
+  -F 'args=["--apk","@package","--json"]' \
+  -F 'file=@app-release.apk'
+```
+
+The route writes the package into the run's own sandbox a chunk at a time and
+replaces `@package` with that path, so the tool is given a path inside the
+sandbox and never one the caller chose. The type is read from the first bytes,
+not from the filename. The result carries `package.sha256`, `package.size` and
+`package.filename`, and the kept run record carries the same hash, because a
+static report is only about the bytes it read.
+
+Three deployment values bound it, and each refusal names the number that decided:
+
+| variable | default | what it is |
+| --- | --- | --- |
+| `ARSENAL_PACKAGE_MAX_BYTES` | 134217728 (128 MiB) | the largest package this deployment accepts |
+| `ARSENAL_PACKAGE_BODY_BYTES` | 4,400,000 on Vercel, else the cap plus 64 KiB | the largest request body the host delivers; the cap is kept under it |
+| `ARSENAL_UPLOAD_DEADLINE_SECONDS` | 300 | how long one upload may take before it is refused as unfinished |
+
+A package over the cap is refused with `package_too_large` while it is being
+read, and nothing is left in the sandbox. A cap configured above the host's body
+ceiling is clamped down to it, and the refusal carries both numbers so the clamp
+is visible rather than silent. An upload that does not finish inside the deadline
+is refused with `upload_deadline_exceeded`, which is not the same refusal: the
+same package over a faster link arrives.
+
+The report a tool prints is capped too, at `ARSENAL_TOOL_OUTPUT_BYTES` (default
+33554432, 32 MiB). The default fits the report a real package produces - a 118 MB
+Android build prints about 13 MB of JSON - because a report cut at the cap is
+refused by the verdict rather than read as a partial result.
 
 ### HackerOne API credentials
 

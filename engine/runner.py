@@ -37,7 +37,14 @@ DEFAULT_TIMEOUT = 60
 MAX_TIMEOUT = 300
 MAX_ARGS = 32
 MAX_ARG_LENGTH = 512
-MAX_OUTPUT_BYTES = 128 * 1024
+# How much of a tool's stdout and stderr is kept. The default fits the report a
+# real package produces: a 118 MB Android build prints about 13 MB of JSON,
+# because every member is hashed and every class and string is counted. At 128 KiB
+# that report was cut, and a cut report is refused by the verdict rather than
+# read as a partial result - so the cap made the package path refuse the packages
+# it exists for. A deployment sets its own with ARSENAL_TOOL_OUTPUT_BYTES.
+MAX_OUTPUT_BYTES = 32 * 1024 * 1024
+OUTPUT_ENV = "ARSENAL_TOOL_OUTPUT_BYTES"
 TIMEOUT_ENV = "ARSENAL_TOOL_TIMEOUT"
 WORK_DIR_ENV = "ARSENAL_WORK_DIR"
 
@@ -325,6 +332,24 @@ def prepare_header_bootstrap(
     }
 
 
+def max_output_bytes() -> int:
+    """How much of one tool's output this deployment keeps.
+
+    Read per call rather than at import, so a deployment states the number once
+    and every run in that process uses it. A report cut at this cap is not a
+    result: `_truncate` replaces a JSON payload with an object that says it was
+    cut, and the verdict refuses it. That is why the default has to fit the
+    report a real package produces, and why the number is a deployment value
+    rather than a constant.
+    """
+    raw = os.environ.get(OUTPUT_ENV, "")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return MAX_OUTPUT_BYTES
+    return value if value > 0 else MAX_OUTPUT_BYTES
+
+
 def _truncate(text: str) -> tuple:
     """Cap a tool's output without turning it into a payload that reads as clean.
 
@@ -335,17 +360,18 @@ def _truncate(text: str) -> tuple:
     says it was cut, how much there was and how much was kept. Prose keeps its
     cut and gains a marker that states both numbers.
     """
+    limit = max_output_bytes()
     encoded = text.encode("utf-8", errors="replace")
-    if len(encoded) <= MAX_OUTPUT_BYTES:
+    if len(encoded) <= limit:
         return text, False
-    clipped = encoded[:MAX_OUTPUT_BYTES].decode("utf-8", errors="ignore")
+    clipped = encoded[:limit].decode("utf-8", errors="ignore")
     if text.lstrip()[:1] in ("{", "["):
         payload = {
             "status": "not_checked",
             "truncated": True,
             "error": ("The tool printed %d bytes and the runner keeps %d, so the output was "
                       "cut. Nothing it printed is a complete result."
-                      % (len(encoded), MAX_OUTPUT_BYTES)),
+                      % (len(encoded), limit)),
             "bytes_printed": len(encoded),
             "bytes_kept": len(clipped.encode("utf-8")),
             "lines_printed": text.count("\n") + 1,
@@ -353,7 +379,7 @@ def _truncate(text: str) -> tuple:
         }
         return json.dumps(payload, ensure_ascii=False), True
     return (clipped + "\n[output truncated: %d of %d bytes kept]"
-            % (MAX_OUTPUT_BYTES, len(encoded))), True
+            % (limit, len(encoded))), True
 
 
 def _redact(text: str, script_path: str) -> str:
