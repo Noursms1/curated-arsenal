@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent.",
+  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page, or from its Intigriti page where that is where the program runs; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent. A produce record's constraints may also carry the quotes the proof bounds read, by kind: result (the class that decides whether a tool's output is a report at all), environment (root, modified builds, runtime manipulation), interaction (what the victim has to do), mobile_class (the mobile exclusions), rate and accounts. engine/mobile_proof.py reads those kinds and refuses in four named classes; a kind the record does not carry leaves that refusal without a quote rather than with an invented one.",
   "stages": {
     "discover": "Enumerate the program's Android assets from its live scope and obtain each package with its provenance proved.",
     "unpack": "Decode the package: manifest, resources, DEX, native libraries.",
@@ -266,6 +266,62 @@
         "note": "The list closes hardening gaps, runtime work and repacks, and names the exported-component leak in scope in the intents bullet. The two clauses that decide how a proof is built are the Frida/Appmon line and the modified-APK/IPA line: the harness is a separate app and the package under test is the store build."
       },
       "note": "The program page says 'Gojek is not accepting submissions at this time.' when read on 2026-12-22. accepting_submissions is false, and that gate precedes every stage judgement here: a program that is not accepting reports cannot be hunted whatever its produce state says. The record is kept because the tool reads the policy text, and the closed status is written here so a permitted stage is not mistaken for an open door. The policy is dated 2022 (Overview 2022-05-31, scope 2022-05-19), so the tier correction below has no operational effect while the program is closed."
+    },
+    "capitalcom": {
+      "checked": "2026-12-22",
+      "basis_strength": "implied",
+      "accepting_submissions": true,
+      "source": "https://app.intigriti.com/programs/capitalcom/capitalcom/detail",
+      "policy_copy": null,
+      "package_ids": [
+        {
+          "id": "com.capital.trading",
+          "asset_type": "ANDROID_APP_ID",
+          "evidence": "live program page read 2026-12-22: 'com.capital.trading', Android, Tier 2, in scope; the same id is listed again under iOS, which is a separate build of the same product and not this stage's asset"
+        }
+      ],
+      "identification_header": null,
+      "stages": {
+        "discover": {"state": "not_governed", "quote": null, "section": null},
+        "unpack": {"state": "offline", "quote": null, "section": null},
+        "analyse": {"state": "offline", "quote": null, "section": null},
+        "produce": {
+          "state": "bounded",
+          "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+          "section": "Issues Without Demonstrable Security Impact",
+          "constraints": {
+            "purpose": "a proof a human chose, ran, reproduced and can explain; a scanner's output on its own is the closed class",
+            "policy_quotes": [
+              {"kind": "result", "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact", "section": "Issues Without Demonstrable Security Impact", "covers": "the sentence that decides the proof stage: the report has to be more than a tool's output, which is what the human chain in engine/mobile_proof.py records"},
+              {"kind": "environment", "quote": "Attacks that only work on jailbroken or rooted devices", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "root on the device the proof runs on"},
+              {"kind": "environment", "quote": "Runtime manipulation in modified environments", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "runtime hooks and any modification of the environment the app runs in"},
+              {"kind": "interaction", "quote": "Vulnerabilities requiring unrealistic user interaction, including but not limited to:", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "the lead-in the installing-an-application item sits under"},
+              {"kind": "interaction", "quote": "Installing malicious applications or extensions", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "an impact that exists only because the victim installed something"},
+              {"kind": "mobile_class", "quote": "Clipboard or pasteboard leakage; Shared links copied to clipboard; URIs viewable by other applications; Snapshot/background leakage; Sensitive data transmitted over TLS; Crashes due to malformed URL schemes; Path disclosure within the application binary", "section": "Mobile-Specific Exclusions", "covers": "the seven mobile classes the program closes; the first four are what reachability alone produces"},
+              {"kind": "rate", "quote": "max. 10 requests /sec", "section": "Automated tooling", "covers": "the only number the page puts on automated testing; a proof run that sends anything to a Capital.com asset carries it"},
+              {"kind": "accounts", "quote": "You can self-register on the application. However, Capital.com cannot provide extra demo credits on these accounts.", "section": "Where can I get credentials for the app?", "covers": "the researcher's own account is permitted, and no test credit is supplied with it"}
+            ],
+            "record_constraints": [
+              {"constraint": "the store build of com.capital.trading, unmodified", "source": "record", "not_a_policy_quote": true, "why": "the page closes proofs that only work on a rooted or jailbroken device and runtime manipulation in modified environments; the unmodified store build is the shape that stays outside both"},
+              {"constraint": "a separate harness app rather than a patched copy of the target", "source": "record", "not_a_policy_quote": true, "why": "a repack is a modified build, and the page closes modified environments"},
+              {"constraint": "no repack", "source": "record", "not_a_policy_quote": true},
+              {"constraint": "an emulator is recorded as an unmodified runtime environment for the app", "source": "record", "not_a_policy_quote": true, "why": "the page never mentions emulators. That silence is not a permission: the emulator is the unmodified runtime the proof runs in, and engine/mobile_proof.py records it as that and as nothing more"}
+            ],
+            "absent_clauses": [
+              "The page never says dynamic testing of the Android app is permitted. It states what a report has to contain and what it excludes, which is a ceiling rather than a grant.",
+              "The page names no clause about emulators, instrumentation or repackaging beyond the two environment exclusions, so nothing here permits them and nothing here is read as doing so."
+            ]
+          },
+          "note": "Bounded rather than permitted: the policy never grants a means of proof, and it never closes the stage either. The sentence that decides the shape is the scanner exclusion, and the word in it that decides the design is 'solely' - a report has to be more than a tool's output, with manual validation, clear reproduction steps and demonstrated impact. The exclusions around it close the means: a proof that only works on a rooted or jailbroken device, runtime manipulation in modified environments, and an impact that needs the victim to install an application. The mobile list closes the classes reachability alone produces. The rate is the page's only number for automated testing."
+        }
+      },
+      "mobile_classes": {
+        "state": "restricted",
+        "quote": "Clipboard or pasteboard leakage; Shared links copied to clipboard; URIs viewable by other applications; Snapshot/background leakage; Sensitive data transmitted over TLS; Crashes due to malformed URL schemes; Path disclosure within the application binary",
+        "section": "Mobile-Specific Exclusions",
+        "note": "Seven mobile classes are closed outright. Four of them are what an exported component produces when it answers and nothing else - a clipboard read, a URI another app can see, a snapshot, a path inside the binary - which is why reachability alone is refused rather than ranked as a finding. The hardening list closes pinning, obfuscation, root detection and anti-debugging too, so a mobile lead has to be a boundary crossed rather than a control missing."
+      },
+      "note": "The program runs on Intigriti rather than HackerOne, so the page is app.intigriti.com and there is no HackerOne scope read behind this record. The Android asset is com.capital.trading at Tier 2. The page states no request header ('Request header: Not applicable'), which is why identification_header is null."
     }
   }
 }

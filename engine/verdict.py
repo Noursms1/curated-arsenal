@@ -93,6 +93,19 @@ REASONS = (
     "reads_incomplete",
     "evidence_zero",
     "producer_missing",
+    # The proof stage's own reasons, added by engine/mobile_proof.py: the four
+    # classes a finding is refused in, and the two ways a finding reaches the
+    # verdict without an answer. They are here rather than in that module because
+    # a reason a reader cannot look up is a sentence nobody can act on, and this
+    # is the list they look it up in.
+    "environment_modified",
+    "requires_victim_install",
+    "access_without_boundary",
+    "human_decision_missing",
+    "proof_bounds_undeclared",
+    "proof_incomplete",
+    "policy_unrecorded",
+    "check_broken",
     "undecided",
 )
 

@@ -87,7 +87,16 @@ REFUSALS = (
     "network_not_cut",
     "no_exported_components",
     "package_not_found",
+    # A probe asked to judge a finding it was not given a readable one for. It is
+    # refused before the device is touched, because a judgement of nothing is not
+    # a judgement.
+    "finding_unreadable",
 )
+
+# The proof stage's own refusals live in engine/mobile_proof.py: environment_modified,
+# requires_victim_install, access_without_boundary and human_decision_missing. They
+# are asked of a finding, not of a run, which is why they are not in the list above:
+# a run can finish cleanly and still produce nothing that may be reported.
 
 # Column and field names that say a row carries something an unprivileged app
 # should not have. Deliberately a list of nouns, not a scoring model: the reason
@@ -195,6 +204,41 @@ def probe_intent(component, action=None, data=None, extras=None):
     if extras:
         intent["extras"] = dict(extras)
     return intent
+
+
+def proof_module():
+    """engine/mobile_proof.py, with the repository root on the path.
+
+    This module is run as a script (`python3 engine/mobile_intent_survey.py`), so
+    the repository root is not on sys.path the way it is for an import from the
+    app. Adding it here rather than at import time keeps the script's own imports
+    as they were and makes the one dependency explicit where it is used.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from engine import mobile_proof
+
+    return mobile_proof
+
+
+class FindingUnreadable(Exception):
+    pass
+
+
+def load_finding(path):
+    """The finding record a probe was asked to judge, or a refusal saying why not."""
+    if not path:
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise FindingUnreadable("%s: %s" % (path, exc))
+    if not isinstance(record, dict):
+        raise FindingUnreadable("%s: a finding record is a JSON object, not %s"
+                                % (path, type(record).__name__))
+    return record
 
 
 def marker_for(index, salt):
@@ -1065,6 +1109,9 @@ def survey_device(device, args, out_dir):
     report["screenshots"] = [os.path.relpath(p, out_dir) for p in shots]
     report["artifacts"]["logcat"] = os.path.relpath(combined_log, out_dir)
     report["artifacts"]["components_dir"] = os.path.relpath(components_dir, out_dir)
+    if getattr(args, "program", None):
+        proof = proof_module()
+        report["policy_context"] = proof.policy_context(args.program, proof.load_stages())
     return report, 0
 
 
@@ -1147,6 +1194,10 @@ def observer_probe(device, args, out_dir):
 def probe_device(device, args, out_dir):
     """One named component and one caller-specified intent, captured in full."""
     os.makedirs(out_dir, exist_ok=True)
+    try:
+        finding = load_finding(args.finding) if getattr(args, "program", None) else {}
+    except FindingUnreadable as exc:
+        return {"refusal": {"class": "finding_unreadable", "detail": str(exc)}}, 2
     if not device.wait_for_boot():
         return {"refusal": {"class": "device_not_ready", "detail": "no boot"}}, 2
     if not device.installed(args.target):
@@ -1236,6 +1287,8 @@ def probe_device(device, args, out_dir):
         "session": "no_session",
         "logcat": logtext.splitlines()[:400],
     }
+    if getattr(args, "program", None):
+        record["proof"] = proof_module().judge(args.program, finding)
     _write_json(os.path.join(out_dir, "probe.json"), record)
     return record, 0
 
@@ -1292,6 +1345,11 @@ def render_markdown(report):
     lines.append("")
     lines.append("### Ranked candidates")
     lines.append("")
+    lines.append("A candidate is reachability, not a finding: until a boundary is recorded "
+                 "and a human chain is written down beside it, the proof stage refuses it "
+                 "as `access_without_boundary` or `human_decision_missing` "
+                 "(engine/mobile_proof.py).")
+    lines.append("")
     ranked = report.get("ranked") or []
     lines.append(render_ranked(ranked) if ranked else "(nothing to rank)")
     records = report.get("records") or []
@@ -1317,6 +1375,9 @@ def render_markdown(report):
     lines.append("```")
     lines.extend(attempts[:15] if attempts else ["(none captured)"])
     lines.append("```")
+    if report.get("proof"):
+        lines.append("")
+        lines.append(proof_module().render(report["proof"]))
     return "\n".join(lines)
 
 
@@ -1345,6 +1406,11 @@ def main(argv=None):
     parser.add_argument("--probe-extras", default=None, help='k=v,k2=v2')
     parser.add_argument("--marker-in-extras", default=None,
                         help="comma separated extra keys whose value becomes the marker")
+    parser.add_argument("--program", default=None,
+                        help="program handle: attach its policy, quoted, and judge a "
+                             "probe's finding against the proof stage's four bounds")
+    parser.add_argument("--finding", default=None,
+                        help="path to the finding record to judge (probe mode with --program)")
     args = parser.parse_args(argv)
 
     device = Device(adb=args.adb, serial=args.serial)

@@ -48,3 +48,11 @@ fired" is a visual fact that a curl response cannot show - so the proof stage ru
 browser for the render, and that cost is per candidate, not per run. Until it is wired, a visual
 kind stops at `cannot_prove: the effect is visual and no rendered proof was taken`, which is the
 honest state.
+
+## The Android proof stage
+
+The proof stage has a second surface, and its bounds are its own: a mobile proof
+runs inside a program's policy about devices, builds, instrumentation and user
+interaction, and it is a report only when a human chain stands behind it. Those
+bounds are four named refusals in `engine/mobile_proof.py`, with the program's
+words quoted where the policy is the source. See `docs/MOBILE-PROOF.md`.
