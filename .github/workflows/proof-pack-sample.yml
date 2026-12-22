@@ -230,7 +230,17 @@ jobs:
             echo "::error title=no observation::this run wrote no observation, so there is no record to compare"
             exit 1
           fi
-          if python3 scripts/build_proof_pack_sample.py --check; then
+          # Compared against the committed copies, not against the ones this job
+          # just wrote: a check that reads the files the same job regenerated
+          # compares them with themselves and always passes. That is a false
+          # assurance, and it is the exact shape this product exists to catch.
+          mkdir -p "$RUNNER_TEMP/committed-out"
+          git show HEAD:cases/proof-pack-sample/out/proof-pack.json \
+            > "$RUNNER_TEMP/committed-out/proof-pack.json"
+          git show HEAD:cases/proof-pack-sample/out/proof-pack.md \
+            > "$RUNNER_TEMP/committed-out/proof-pack.md"
+          if python3 scripts/build_proof_pack_sample.py --check \
+               --against "$RUNNER_TEMP/committed-out"; then
             echo "the committed build, record and pack are what this run produced" \
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
