@@ -145,6 +145,40 @@
    }
   ]
  },
+ "coverage": {
+  "library_classes": 12,
+  "mapped": 10,
+  "needs_variant": 7,
+  "unmapped": [
+   {
+    "class": "android_insecure_build",
+    "refusal_code": "vrt_class_unmapped",
+    "why": "the taxonomy has no entry for a package built debuggable or allowing cleartext: the nearest entries are about backup being enabled and about cleartext traffic between a client and a server, and neither describes a build flag in a manifest. Forcing it would file the finding under a heading a triager has to correct.",
+    "candidates": [
+     "mobile_security_misconfiguration.auto_backup_allowed_by_default",
+     "insecure_data_transport.cleartext_transmission_of_sensitive_data"
+    ]
+   },
+   {
+    "class": "android_dangerous_permission",
+    "refusal_code": "vrt_class_unmapped",
+    "why": "no entry describes a package's requested permissions. The one entry that reads like it, Over-Permissioned Credentials on Storage (P2), is about credentials sitting on storage with more access than they need, which is a different subject with a different impact.",
+    "candidates": [
+     "insecure_os_firmware.over_permissioned_credentials_on_storage"
+    ]
+   }
+  ],
+  "taxonomy": {
+   "name": "Bugcrowd Vulnerability Rating Taxonomy",
+   "version": "1.19.1",
+   "release_date": "2026-07-08T00:00:00+00:00",
+   "source": "config/bugcrowd_vrt_map.json, checked against the vendored taxonomy",
+   "sha256": "de0ef852121210635be0f1571160d78253e51136fedd0cc92d5635804682a821"
+  },
+  "read_at": "2026-12-22",
+  "refusal_code": "vrt_class_unmapped",
+  "sentence": "10 of the library's 12 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 7 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22."
+ },
  "findings": [
   {
    "id": "C-1",
@@ -160,7 +194,8 @@
      "tag": "recomputed_from_supplied_apk",
      "declared": "recomputed_from_supplied_apk",
      "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
-     "problem": null
+     "problem": null,
+     "run_verdict": "found"
     },
     {
      "id": "L2",
@@ -168,7 +203,8 @@
      "tag": "observed_in_local_run",
      "declared": "observed_in_local_run",
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     }
    ],
    "context": [
@@ -205,7 +241,8 @@
      "tag": "recomputed_from_supplied_apk",
      "declared": "recomputed_from_supplied_apk",
      "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
-     "problem": null
+     "problem": null,
+     "run_verdict": "found"
     },
     {
      "id": "L2",
@@ -213,7 +250,8 @@
      "tag": "observed_in_local_run",
      "declared": "observed_in_local_run",
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     },
     {
      "id": "L4",
@@ -221,7 +259,8 @@
      "tag": "client_supplied_unverified",
      "declared": "client_supplied_unverified",
      "shows": "the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     },
     {
      "id": "L6",
@@ -229,7 +268,8 @@
      "tag": "contradicted",
      "declared": "contradicted",
      "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     }
    ],
    "context": [
@@ -270,7 +310,8 @@
      "tag": "client_supplied_unverified",
      "declared": "client_supplied_unverified",
      "shows": "a screenshot of the harness screen showing token=NW-DEMO-TOKEN-0001",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     },
     {
      "id": "L5",
@@ -278,7 +319,8 @@
      "tag": "client_supplied_unverified",
      "declared": "client_supplied_unverified",
      "shows": "the customer's log shows the same token coming back from the same component, and their own follow-up call made with it",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     },
     {
      "id": "L8",
@@ -286,7 +328,8 @@
      "tag": "missing",
      "declared": "missing",
      "shows": "no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat",
-     "problem": null
+     "problem": null,
+     "run_verdict": null
     }
    ],
    "context": [],
@@ -428,6 +471,7 @@
    "version": "1.0.0",
    "verdict": "found",
    "reason": "found_with_pair",
+   "limits": null,
    "requests_sent": 0,
    "files_examined": 1
   },
@@ -436,6 +480,7 @@
    "version": "1.0.0",
    "verdict": "found",
    "reason": "found_with_pair",
+   "limits": null,
    "requests_sent": 0,
    "files_examined": 1
   },
@@ -444,6 +489,7 @@
    "version": "1.0.0",
    "verdict": "found",
    "reason": "found_with_pair",
+   "limits": null,
    "requests_sent": 0,
    "files_examined": 1
   }
@@ -641,7 +687,7 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.00020483299999796145
+    "seconds": 0.0019620499999746244
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
@@ -650,11 +696,11 @@
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.3447905529999673
+    "seconds": 0.3154815419999295
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.34891856999999504
+    "seconds": 0.3294509069999094
    },
    {
     "phase": "human review",
@@ -667,7 +713,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 15.59091395599996
+  "total_seconds": 15.543894498999814
  },
  "gaps": [
   {

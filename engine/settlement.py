@@ -9,8 +9,8 @@ what produced it - and the finding carries the Evidence-First Finding Contract:
 the exact input stored with its hash, a control that fired, the scope the run
 stood inside, the build that produced it. Both are read from the run and from
 the finding, and `confirm` answers this question and nothing else. A run whose
-verdict is `clean-checked` is work the subscription already paid for; it is not
-a finding, so there is nothing here to settle.
+verdict is `no_finding_in_checked_scope` is work the subscription already paid
+for; it is not a finding, so there is nothing here to settle.
 
 **What is being settled?** Two routes, and both stay inside the platform's
 rules rather than around them:
@@ -128,7 +128,12 @@ class SettlementError(ValueError):
 def _verdict_block(run: Dict[str, Any]) -> Dict[str, Any]:
     """The verdict as the verdict engine left it, when the run carries the block."""
     block = run.get("verdict")
-    return block if isinstance(block, dict) else {}
+    if isinstance(block, dict):
+        return block
+    # A run recorded with the bare word still has to reach a sentence, and the
+    # bare word is all it has: `quote()` is what refuses to print the middle
+    # verdict without the scope it is about.
+    return {"verdict": block} if block else {}
 
 
 def _findings(run: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -191,8 +196,11 @@ def confirm(run: Any, finding: Optional[Dict[str, Any]] = None) -> Dict[str, Any
 
     if word != verdict_model.FOUND:
         carried = str(block.get("sentence") or "").strip()
+        # The middle verdict is about a scope, so the sentence carries the scope
+        # with the word rather than repeating a word that reads as a property of
+        # the target.
         sentence = ("Not confirmed: the run's verdict is %s, and only a run that found "
-                    "something has a finding to settle." % word)
+                    "something has a finding to settle." % verdict_model.quote(block))
         if carried:
             sentence = "%s %s" % (sentence, carried)
         return _confirmation(False, word, "not_found", sentence)

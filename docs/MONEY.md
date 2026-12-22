@@ -45,10 +45,11 @@ Not when somebody says so, and not because the run ended without an error.
 A finding is billable when two things are both true, and neither is a claim:
 
 1. **The run's verdict is `found`.** That is `engine/verdict.py`'s word for a
-   run that produced a finding carrying what produced it. `clean-checked` is
-   real work - the run counted what it examined and found nothing - and the
-   subscription has already paid for it. It is not a finding, so there is
-   nothing to settle. `not-checked` is not work at all.
+   run that produced a finding carrying what produced it.
+   `no_finding_in_checked_scope` is real work - the run counted what it examined,
+   found nothing, and named the scope, the class of check and the time - and the
+   subscription has already paid for it. It is not a finding, so there is nothing
+   to settle. `not-checked` is not work at all.
 2. **The finding carries the Evidence-First Finding Contract.** That is
    `engine/evidence_contract.py`: the exact input stored with its hash, a
    control that fired and names its test, the scope the run stood inside, the

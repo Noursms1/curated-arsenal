@@ -1,6 +1,7 @@
 {
   "_comment": "How each class this repository can report lands in Bugcrowd's Vulnerability Rating Taxonomy (v1.19.1, vendored at data/vrt/). One row per class in engine/class_library.py, and every row is checked against the taxonomy by tests/test_bugcrowd_native.py: a vrt_id here that the taxonomy does not carry fails the build. Three states. 'mapped' means one entry describes the finding and its priority is the baseline severity. 'needs_variant' means the class lands on an entry that has children, so the report cannot state a priority until a variant is picked - the entry is honest, the priority is not yet decided. 'unmapped' means the taxonomy does not describe this finding: it is refused rather than pushed into the nearest heading, and the candidates are shown so a person can decide.",
   "taxonomy_version": "1.19.1",
+  "read_at": "2026-12-22",
   "classes": {
     "subdomain_takeover": {
       "state": "mapped",

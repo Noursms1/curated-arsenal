@@ -113,13 +113,14 @@ def run_tool(tool_id: str, argv, target: str) -> dict:
         "stdout_truncated": result.get("stdout_truncated"),
         "stderr_truncated": result.get("stderr_truncated"),
     }
-    block = run_verdict.decide(payload, script_path=script)
+    block = run_verdict.decide(payload, script_path=script, surface=target)
     return {
         "tool": tool_id,
         "version": version,
         "status": result.get("status"),
         "verdict": block["verdict"],
         "reason": block["reason"],
+        "limits": block.get("limits"),
         "requests_sent": payload["requests_sent"],
         "files_examined": payload["files_examined"],
         "seconds": elapsed,
@@ -680,10 +681,12 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
         artefact=artefact,
         surface=_surface(audit_run, link_run),
         policy=build_policy(intake, case_dir),
+        coverage=proof_pack.vrt_coverage(ROOT),
         claims=claims,
         links=links,
         runs=[{key: run[key] for key in
-               ("tool", "version", "verdict", "reason", "requests_sent", "files_examined")}
+               ("tool", "version", "verdict", "reason", "limits", "requests_sent",
+                "files_examined")}
               for run in runs.values()],
         intake=intake,
         local_run={

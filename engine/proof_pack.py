@@ -48,14 +48,32 @@ The verdict is computed, never declared: `claim()` refuses a `verdict` key, and
 is as fixed as what it does: it does not say the app is free of vulnerabilities,
 that a vulnerability is confirmed, or that a report will be accepted or paid, and
 `validate()` refuses pack text that drifts into any of them.
+
+Two trees, and one path between them. A tool verdict (`found`,
+`no_finding_in_checked_scope`, `not-checked`) says what happened in a run; a pack
+verdict says whether the evidence supports a claim. A run's `found` reaches a
+claim only through a link tagged `recomputed_from_supplied_apk` or
+`observed_in_local_run`, which is the tag that says the run's finding is this
+item. A claim whose only carrier of a run verdict is a link tagged anything else
+is refused as `cannot_determine`, and the refusal names the link that is missing,
+so a `found` cannot become a `supported` without the chain being walked.
+
+The pack also carries the coverage of the class library against the taxonomy a
+report is filed under: the denominator, the classes that map, the ones the
+taxonomy does not describe, the taxonomy version, the date it was read and the
+refusal code a finding in an undescribed class gets. That section is inside the
+pack rather than in a README beside it, so the limit of the mapping is legible
+without leaving the document.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from engine import ai_assistance
+from engine import verdict as run_verdict
 
 SUPPORTED = "supported"
 UNSUPPORTED = "unsupported"
@@ -92,6 +110,16 @@ TAGS = (RECOMPUTED, OBSERVED, QUOTED, CLIENT, DERIVED, MISSING, CONTRADICTED)
 
 # The three that carry a claim on their own.
 STRONG = (RECOMPUTED, OBSERVED, QUOTED)
+
+# The two tags a run's verdict may reach a claim through. They are the tags that
+# say Arsenal itself read or ran the thing, so they are what makes a chain a chain
+# rather than a declaration: a run verdict carried by any other tag has not been
+# walked, and `judge()` refuses to call that claim supported.
+RUN_CARRYING = (RECOMPUTED, OBSERVED)
+
+# The code a finding gets when the taxonomy the report is filed under does not
+# describe its class. A refusal, not a push into the nearest heading.
+VRT_UNMAPPED = "vrt_class_unmapped"
 
 # Weakest first. `derived` is not in this order because it never survives
 # resolution: a derived link is replaced by the weakest tag among its inputs, so a
@@ -259,12 +287,53 @@ def weakest(tags: Iterable[str]) -> str:
 
 
 def _run_problem(item: Dict[str, Any]) -> Optional[str]:
-    """A derived-from-a-run item whose run examined nothing is not evidence."""
+    """Why the run behind this item cannot carry a claim, or None.
+
+    Two tool verdicts rule a link out. `not-checked` means the run examined
+    nothing, so it produced no evidence whatever it printed.
+    `no_finding_in_checked_scope` means the run examined its scope and found
+    nothing there, which is the opposite of the finding a claim needs. `found` is
+    the only tool verdict a claim can stand on, and even that one has to arrive
+    through a link tagged the way this module tags its own reading or its own run.
+    """
     block = item.get("run") or {}
-    if block.get("verdict") == "not-checked":
+    word = block.get("verdict")
+    if word == run_verdict.NOT_CHECKED:
         return ("the run that produced it is not-checked (%s), so it examined nothing"
                 % (block.get("reason") or "no reason recorded"))
+    if word == run_verdict.NO_FINDING_IN_CHECKED_SCOPE:
+        limits = block.get("limits") or {}
+        return ("the run that produced it reported no finding in the scope it checked "
+                "(%s, %s, at %s), so it cannot carry a claim about one"
+                % (limits.get("surface") or "no surface recorded",
+                   limits.get("check_class") or "no class of check recorded",
+                   limits.get("at") or "no time recorded"))
     return None
+
+
+def _unwalked_run(finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The first link that carries a run verdict without the tag that walks it.
+
+    A tool verdict says what happened in a run; a pack verdict says whether the
+    evidence supports a claim. The only path from the first to the second is a
+    link tagged `recomputed_from_supplied_apk` or `observed_in_local_run`, which is
+    the tag asserting that the run's finding is this item. A chain that carries a
+    run verdict on a link tagged anything else has taken the tool's `found` and
+    used it as the claim's `supported` without walking the chain, and this is
+    where that is caught rather than argued about in review.
+    """
+    for item in finding.get("chain") or []:
+        if item.get("run_verdict") and item.get("tag") not in RUN_CARRYING:
+            return item
+    return None
+
+
+def _unwalked_sentence(item: Dict[str, Any]) -> str:
+    return ("the claim cannot be determined: the run verdict on %s (%s) is not carried by "
+            "a link tagged %s or %s, so the tool's word is not evidence in this pack. The "
+            "missing link is %s tagged %s or %s, carrying what the run found"
+            % (item.get("id"), _TAG_SHORT.get(item.get("tag"), item.get("tag")),
+               RECOMPUTED, OBSERVED, item.get("id"), RECOMPUTED, OBSERVED))
 
 
 def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
@@ -290,6 +359,11 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
             "declared": item.get("tag"),
             "shows": item.get("shows"),
             "problem": problem,
+            # The tool verdict this link carries, when it carries one: the pack
+            # shows which links a run's word arrived on, so a reader can see the
+            # path from a run to a claim rather than take it on trust.
+            "run_verdict": (item.get("run") or {}).get("verdict")
+                           if isinstance(item.get("run"), dict) else None,
         })
     tag = weakest(item["tag"] for item in chain)
 
@@ -300,14 +374,28 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
     elif tag in (MISSING, CLIENT):
         word = CANNOT_DETERMINE
         first = next(item for item in chain if item["tag"] == tag)
-        reason = ("the claim cannot be determined: %s is %s (%s)"
-                  % (first["id"], _TAG_SHORT.get(tag, tag), first["shows"]))
+        if first.get("problem"):
+            reason = ("the claim cannot be determined: %s is missing because %s"
+                      % (first["id"], first["problem"]))
+        else:
+            reason = ("the claim cannot be determined: %s is %s (%s)"
+                      % (first["id"], _TAG_SHORT.get(tag, tag), first["shows"]))
     elif tag in STRONG:
         word = SUPPORTED
         reason = "every critical link is Arsenal's own reading, run or quote"
     else:  # pragma: no cover - weakest() cannot return DERIVED
         word = CANNOT_DETERMINE
         reason = "the chain does not resolve to a tag this build knows"
+
+    # The second tree: a tool verdict is not a pack verdict. A chain that reaches
+    # supported while a run verdict rides on a link tagged anything but Arsenal's
+    # own reading or run has converted `found` into `supported` without walking
+    # the chain, and that is refused here rather than printed.
+    if word == SUPPORTED:
+        stray = _unwalked_run({"chain": chain})
+        if stray:
+            word = CANNOT_DETERMINE
+            reason = _unwalked_sentence(stray)
 
     return {
         "id": a_claim.get("id"),
@@ -333,8 +421,92 @@ def expected_verdict(finding: Dict[str, Any]) -> str:
     if weakest_tag in (MISSING, CLIENT):
         return CANNOT_DETERMINE
     if weakest_tag in STRONG:
+        # The same rule `judge()` applies, read from the chain the finding carries:
+        # a run verdict on a link that is not Arsenal's own reading or run is not
+        # a walked chain, so it cannot be supported here either.
+        if _unwalked_run(finding):
+            return CANNOT_DETERMINE
         return SUPPORTED
     return CANNOT_DETERMINE
+
+
+# --------------------------------------------------------------------------
+# Coverage: how much of the class library the taxonomy can file
+# --------------------------------------------------------------------------
+
+def vrt_coverage(root: Optional[str] = None) -> Dict[str, Any]:
+    """How many of the library's classes the taxonomy can file, and which it cannot.
+
+    Computed from the rows rather than written down: the denominator is the class
+    library, the rows are `config/bugcrowd_vrt_map.json`, and every mapped id is
+    resolved against the vendored taxonomy, so an id that has drifted out of the
+    taxonomy counts as a refusal here instead of as a mapping. The refusal code is
+    the one a finding in an undescribed class gets, and the date is when the map
+    was last read against the taxonomy, recorded in the map itself.
+    """
+    from engine import bugcrowd_vrt, class_library
+
+    base = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(base, "config", "bugcrowd_vrt_map.json")
+    with open(path, "r", encoding="utf-8") as handle:
+        mapping = json.load(handle)
+    rows = mapping.get("classes") or {}
+    library = [entry["id"] for entry in class_library.CLASSES]
+
+    mapped: List[str] = []
+    needs_variant: List[str] = []
+    unmapped: List[Dict[str, Any]] = []
+    for class_id in library:
+        row = rows.get(class_id) or {}
+        state = row.get("state")
+        found = (bugcrowd_vrt.resolve(row.get("vrt_id"))
+                 if row.get("vrt_id") else {"found": False})
+        if state in ("mapped", "needs_variant") and found.get("found"):
+            mapped.append(class_id)
+            if state == "needs_variant" or (found.get("entry") or {}).get("children"):
+                needs_variant.append(class_id)
+            continue
+        if not row:
+            why = "the class map has no row for this class"
+        elif row.get("vrt_id") and not found.get("found"):
+            why = ("the class map names %r and the taxonomy this build carries does not "
+                   "have it" % row.get("vrt_id"))
+        else:
+            why = row.get("why")
+        unmapped.append({
+            "class": class_id,
+            "refusal_code": VRT_UNMAPPED,
+            "why": why,
+            "candidates": list(row.get("candidates") or []),
+        })
+
+    counts = bugcrowd_vrt.counts()
+    taxonomy = {
+        "name": "Bugcrowd Vulnerability Rating Taxonomy",
+        "version": str(mapping.get("taxonomy_version") or ""),
+        "release_date": counts.get("release_date"),
+        "source": "config/bugcrowd_vrt_map.json, checked against the vendored taxonomy",
+        "sha256": counts.get("sha256"),
+    }
+    coverage = {
+        "library_classes": len(library),
+        "mapped": len(mapped),
+        "needs_variant": len(needs_variant),
+        "unmapped": unmapped,
+        "taxonomy": taxonomy,
+        "read_at": mapping.get("read_at"),
+        "refusal_code": VRT_UNMAPPED,
+    }
+    coverage["sentence"] = (
+        "%d of the library's %d classes map to an entry in %s %s, and %d of those need a "
+        "variant chosen before a priority exists. %d %s refused: %s, each with `%s` rather "
+        "than the nearest heading. The mapping was read against the taxonomy on %s."
+        % (coverage["mapped"], coverage["library_classes"], taxonomy["name"],
+           taxonomy["version"], coverage["needs_variant"], len(unmapped),
+           "is" if len(unmapped) == 1 else "are",
+           ", ".join("`%s`" % row["class"] for row in unmapped) or "none",
+           VRT_UNMAPPED, coverage["read_at"] or "a date the map does not record"))
+    return coverage
 
 
 # --------------------------------------------------------------------------
@@ -401,6 +573,7 @@ def pack(
     ai: Optional[Dict[str, Any]] = None,
     time: Optional[Dict[str, Any]] = None,
     gaps: Optional[Sequence[Dict[str, Any]]] = None,
+    coverage: Optional[Dict[str, Any]] = None,
     generated_at: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Assemble the pack. Every verdict in it is computed from the tags."""
@@ -429,6 +602,7 @@ def pack(
         "artefact": dict(artefact),
         "surface": dict(surface or {}),
         "policy": dict(policy or {}),
+        "coverage": dict(coverage or {}),
         "findings": findings,
         "counts": counts,
         "links": [dict(item) for item in links],
@@ -487,6 +661,32 @@ def validate(a_pack: Dict[str, Any]) -> List[str]:
             hit = _assurance(str(step.get("does") or ""))
             if hit:
                 problems.append("assurance:%s:step:%s" % (finding.get("id"), hit))
+        if word == SUPPORTED:
+            stray = _unwalked_run(finding)
+            if stray:
+                problems.append("run_verdict_without_a_link:%s:%s"
+                                % (finding.get("id"), stray.get("id")))
+
+    coverage = a_pack.get("coverage")
+    if not isinstance(coverage, dict) or not coverage:
+        problems.append("coverage")
+    else:
+        total = coverage.get("library_classes")
+        mapped = coverage.get("mapped")
+        unmapped = coverage.get("unmapped")
+        if not isinstance(total, int) or not isinstance(mapped, int) \
+                or not isinstance(unmapped, list):
+            problems.append("coverage.counts")
+        elif mapped + len(unmapped) != total:
+            problems.append("coverage.arithmetic:%d:%d:%d"
+                            % (mapped, len(unmapped), total))
+        if not _text(coverage.get("read_at")):
+            problems.append("coverage.read_at")
+        if not _text((coverage.get("taxonomy") or {}).get("version")):
+            problems.append("coverage.taxonomy")
+        for row in unmapped if isinstance(unmapped, list) else []:
+            if not _text(row.get("refusal_code")):
+                problems.append("coverage.refusal_code:%s" % row.get("class"))
     for item in a_pack.get("redaction", {}).get("items") or []:
         for removal in item.get("removals") or []:
             if not _text(removal.get("why")):
@@ -559,6 +759,13 @@ def render(a_pack: Dict[str, Any]) -> str:
             raise PackError(
                 "refusing to render %s as supported: critical link %s is %s"
                 % (finding.get("id"), weak[0].get("id"), weak[0].get("tag")))
+        stray = _unwalked_run(finding)
+        if stray:
+            raise PackError(
+                "refusing to render %s as supported: the run verdict on %s is not carried "
+                "by a link tagged %s or %s, so the path from the tool's word to this claim "
+                "was never walked"
+                % (finding.get("id"), stray.get("id"), RECOMPUTED, OBSERVED))
         if expected_verdict(finding) != SUPPORTED:
             raise PackError("refusing to render %s as supported: its own tags do not "
                             "support that verdict" % finding.get("id"))
@@ -615,6 +822,10 @@ def render(a_pack: Dict[str, Any]) -> str:
             % (index, _cell(finding.get("statement")), finding.get("verdict"),
                finding.get("tag")))
     add("")
+
+    coverage = a_pack.get("coverage") or {}
+    if coverage:
+        _render_coverage(add, coverage)
 
     artefact = a_pack.get("artefact") or {}
     add("## The artefact")
@@ -810,11 +1021,14 @@ def render(a_pack: Dict[str, Any]) -> str:
 
     add("## The runs behind this pack")
     add("")
+    add("A tool verdict says what happened in one run. It is not a verdict about the app, "
+        "and it is not what decides a claim: the claim's chain does that, above.")
+    add("")
     add("| tool | verdict | reason | requests sent | files examined |")
     add("| --- | --- | --- | --- | --- |")
     for run in a_pack.get("runs") or []:
-        add("| `%s` | `%s` | %s | %s | %s |"
-            % (_cell(run.get("tool")), _cell(run.get("verdict")), _cell(run.get("reason")),
+        add("| `%s` | %s | %s | %s | %s |"
+            % (_cell(run.get("tool")), _run_verdict_cell(run), _cell(run.get("reason")),
                _cell(run.get("requests_sent")), _cell(run.get("files_examined"))))
     add("")
     run = (a_pack.get("local_run") or {})
@@ -825,6 +1039,64 @@ def render(a_pack: Dict[str, Any]) -> str:
     add("Produced %s." % (a_pack.get("generated_at") or "at a time this build did not record"))
     add("")
     return "\n".join(lines)
+
+
+def _run_verdict_cell(run: Dict[str, Any]) -> str:
+    """A run's verdict as the table may print it: the middle word never alone.
+
+    The verdict that says no finding was made is about the scope it was made in, so
+    the cell carries the surface, the class of check and the time with it. A
+    table that printed the word alone would be the place where a scoped answer
+    became a sentence about the target.
+    """
+    limits = run.get("limits") or {}
+    word = run.get("verdict")
+    if word == run_verdict.NO_FINDING_IN_CHECKED_SCOPE and limits:
+        return ("`%s` (surface %s; %s; at %s)"
+                % (word, _cell(limits.get("surface")), _cell(limits.get("check_class")),
+                   _cell(limits.get("at"))))
+    return "`%s`" % _cell(word)
+
+
+def _render_coverage(add, coverage: Dict[str, Any]) -> None:
+    """The mapping's limits, inside the document rather than beside it."""
+    taxonomy = coverage.get("taxonomy") or {}
+    unmapped = coverage.get("unmapped") or []
+    add("## Coverage: the classes this build can file, and the ones it refuses")
+    add("")
+    add("A finding is filed under an entry in the taxonomy the receiving platform uses. "
+        "The class library is what this build can describe, and this is the mapping "
+        "between them, computed from the class map and checked against the vendored "
+        "taxonomy rather than remembered.")
+    add("")
+    add(_sentence(coverage.get("sentence")))
+    add("")
+    add("| | |")
+    add("| --- | --- |")
+    add("| library classes | %s |" % _cell(coverage.get("library_classes")))
+    add("| mapped to an entry | %s |" % _cell(coverage.get("mapped")))
+    add("| of those, needing a variant chosen first | %s |"
+        % _cell(coverage.get("needs_variant")))
+    add("| refused, the taxonomy does not describe them | %s |" % _cell(len(unmapped)))
+    add("| taxonomy | %s %s, released %s |"
+        % (_cell(taxonomy.get("name")), _cell(taxonomy.get("version")),
+           _cell(str(taxonomy.get("release_date") or "")[:10])))
+    add("| taxonomy file sha256 | `%s` |" % _cell(taxonomy.get("sha256")))
+    add("| mapping read against the taxonomy | %s |" % _cell(coverage.get("read_at")))
+    add("")
+    if unmapped:
+        add("These classes are refused rather than pushed into the nearest heading, "
+            "because a forced category is a report a triager reclassifies. A finding in "
+            "one of them gets the refusal code beside it, and the pack still describes it.")
+        add("")
+        for row in unmapped:
+            add("- `%s`: `%s`. %s%s"
+                % (_cell(row.get("class")), _cell(row.get("refusal_code")),
+                   _sentence(row.get("why")),
+                   (" Candidates a person can choose from: %s."
+                    % ", ".join("`%s`" % _cell(item) for item in row.get("candidates") or []))
+                   if row.get("candidates") else ""))
+        add("")
 
 
 def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, Any]) -> None:

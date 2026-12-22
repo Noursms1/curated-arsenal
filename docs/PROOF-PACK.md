@@ -72,6 +72,47 @@ hand cannot reach a reader as supported when its own links say otherwise.
 `validate()` recomputes each finding's verdict from its tags and refuses one that
 was written stronger than its evidence.
 
+## Two trees, and one path between them
+
+A tool verdict and a pack verdict answer different questions. `engine/verdict.py`
+says what happened in one run: `found`, `no_finding_in_checked_scope`,
+`not-checked`. This module says whether the evidence supports a claim:
+`supported`, `unsupported`, `cannot_determine`. A pack that converted the first
+into the second automatically would be reporting a tool's word as a conclusion
+about a claim, which is the failure the pack exists to prevent.
+
+So a run's `found` reaches a claim only through a link tagged
+`recomputed_from_supplied_apk` or `observed_in_local_run`. That tag is the
+assertion that the run's finding is this item, and `judge()` resolves it against
+the run's own verdict. A claim whose chain carries a run verdict on a link tagged
+anything else is refused as `cannot_determine`, and the refusal names the link
+that is missing: the one tagged with Arsenal's own reading or run that would have
+carried the finding into the pack. `render()` refuses to print such a finding as
+supported, and `validate()` refuses it with `run_verdict_without_a_link`, so a
+hand-assembled pack cannot reach a reader with the conversion made.
+
+The same rule cuts the other way. A run recorded as `not-checked` produced no
+evidence, and a run recorded as `no_finding_in_checked_scope` examined its scope
+and found nothing there. Neither can carry a claim about a finding, and both
+become `missing` with the reason the run gave.
+
+## Coverage: what this build can file
+
+The pack carries the coverage of the class library against the taxonomy a report
+is filed under, computed by `proof_pack.vrt_coverage()` from
+`engine/class_library.py`, `config/bugcrowd_vrt_map.json` and the vendored
+taxonomy. It states the denominator, how many classes map, how many of those need
+a variant chosen before a priority exists, which classes the taxonomy does not
+describe, the taxonomy version and the date the mapping was read against it, and
+the refusal code a finding in an undescribed class gets.
+
+A class the taxonomy does not describe is refused rather than pushed into the
+nearest heading, because a forced category is a report a triager reclassifies.
+The refusal is legible inside the pack, with the candidates a person can choose
+from, so a reader sees the limit of the mapping without leaving the document.
+Every mapped id is resolved against the taxonomy on disk, so an id that has
+drifted out of it counts as a refusal here instead of as a mapping.
+
 ## Intake
 
 Every supplied file is hashed once, when it arrives, and the record is kept beside
@@ -116,6 +157,9 @@ excluding the clock and the measured timings.
   `engine/acceptance.py` own that.
 - It does not read an APK itself. `apk_surface`, `android_manifest_audit` and
   `apk_deeplink_map` do, and their run verdicts travel into the pack.
+- It does not turn a tool's `found` into a claim's `supported`. A run's verdict
+  reaches a claim only through a link tagged with Arsenal's own reading or run,
+  and a chain without one is refused with the missing link named.
 - It does not decide what a program permits. `engine/program_rules.py` quotes the
   policy, and the pack records the quote or the silence. Silence is recorded as
   silence and never as permission.

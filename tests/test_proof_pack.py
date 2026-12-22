@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -113,6 +114,53 @@ def test_a_run_that_examined_nothing_cannot_carry_a_claim():
     assert verdict["tag"] == proof_pack.MISSING
 
 
+def test_a_run_that_found_nothing_in_its_scope_cannot_carry_a_claim():
+    """The other side of the same tree: a run that examined its scope and found
+    nothing there is the opposite of the finding a claim needs."""
+    links = [_link(id="L1", tag=proof_pack.RECOMPUTED,
+                   run={"verdict": "no_finding_in_checked_scope",
+                        "reason": "no_finding_in_checked_scope",
+                        "limits": {"surface": "api.example.test",
+                                   "check_class": "network traffic",
+                                   "at": "2026-12-22T10:00:00Z"}})]
+    verdict = proof_pack.judge(_claim(["L1"]), links)
+    assert verdict["verdict"] == proof_pack.CANNOT_DETERMINE, verdict
+    assert verdict["tag"] == proof_pack.MISSING
+    assert "api.example.test" in verdict["reason"]
+
+
+def test_a_found_run_does_not_become_a_supported_claim_without_a_link_that_carries_it():
+    """A tool verdict says what happened in a run; a pack verdict says whether the
+    evidence supports a claim. They are different trees, and the only bridge is a
+    link tagged `recomputed_from_supplied_apk` or `observed_in_local_run`: the tag
+    that asserts the run's finding is this item. A chain that reaches `supported`
+    while the run's `found` rides on any other tag has converted one into the other
+    without walking the chain, so it is refused and the missing link is named."""
+    links = [_link(id="L1", tag=proof_pack.QUOTED, source="policy.md",
+                   shows="the policy permits static analysis of a supplied build",
+                   run={"verdict": "found", "reason": "found_with_pair"})]
+    verdict = proof_pack.judge(_claim(["L1"]), links)
+    assert verdict["verdict"] == proof_pack.CANNOT_DETERMINE, verdict
+    assert "L1" in verdict["reason"], verdict["reason"]
+    assert proof_pack.RECOMPUTED in verdict["reason"], verdict["reason"]
+    # The same link without a run verdict on it is an ordinary quote, and a chain
+    # of quotes is still allowed to carry a claim about the policy itself.
+    plain = [_link(id="L1", tag=proof_pack.QUOTED, source="policy.md",
+                   shows="the policy permits static analysis of a supplied build")]
+    assert proof_pack.judge(_claim(["L1"]), plain)["verdict"] == proof_pack.SUPPORTED
+
+
+def test_a_derived_link_from_an_observed_one_still_counts_as_walked():
+    """The guard is about the path, not about the tag's spelling: a derived link
+    that resolves to `observed_in_local_run` did carry the run into the chain."""
+    links = [_link(id="L1", tag=proof_pack.OBSERVED, source="a local run"),
+             _link(id="L2", tag=proof_pack.DERIVED, source="L1", inputs=["L1"],
+                   shows="computed from the run",
+                   run={"verdict": "found", "reason": "found_with_pair"})]
+    verdict = proof_pack.judge(_claim(["L1", "L2"]), links)
+    assert verdict["verdict"] == proof_pack.SUPPORTED, verdict
+
+
 # --------------------------------------------------------------------------
 # The renderer's refusal
 # --------------------------------------------------------------------------
@@ -166,6 +214,28 @@ def test_a_pack_whose_verdict_was_written_by_hand_is_refused():
     problems = proof_pack.validate(pack)
     assert any(problem.startswith("verdict_not_computed") for problem in problems), problems
     assert any(problem.startswith("supported_on_weak_link") for problem in problems), problems
+
+
+def test_the_renderer_refuses_supported_when_a_run_verdict_was_not_carried():
+    """The refusal names the link that is missing, so a caller can fix the chain."""
+    pack = _hand_built(proof_pack.SUPPORTED, [
+        {"id": "L1", "tag": proof_pack.QUOTED, "shows": "the policy permits it",
+         "run_verdict": "found"},
+    ])
+    with pytest.raises(proof_pack.PackError) as caught:
+        proof_pack.render(pack)
+    assert "L1" in str(caught.value)
+    assert proof_pack.RECOMPUTED in str(caught.value)
+    assert any(problem.startswith("run_verdict_without_a_link")
+               for problem in proof_pack.validate(pack))
+
+
+def test_a_pack_without_a_coverage_section_is_refused():
+    """The limit of the mapping is part of the pack, not a note beside it."""
+    pack = _hand_built(proof_pack.SUPPORTED, [
+        {"id": "L1", "tag": proof_pack.RECOMPUTED, "shows": "exported"},
+    ])
+    assert "coverage" in proof_pack.validate(pack)
 
 
 # --------------------------------------------------------------------------
@@ -321,6 +391,63 @@ def test_every_line_of_prose_in_the_pack_starts_with_a_capital():
     assert not offenders, offenders
 
 
+def test_the_coverage_section_counts_the_library_and_names_the_two_it_refuses():
+    """The denominator, the two refusals, the version and the date are computed.
+
+    The numbers come from the class library, the class map and the vendored
+    taxonomy, so a class added without a row, or a row whose id has drifted out of
+    the taxonomy, changes this section instead of passing silently.
+    """
+    from engine import class_library
+
+    coverage = proof_pack.vrt_coverage(ROOT)
+    assert coverage["library_classes"] == len(class_library.CLASSES)
+    assert coverage["mapped"] + len(coverage["unmapped"]) == coverage["library_classes"]
+    assert sorted(row["class"] for row in coverage["unmapped"]) == [
+        "android_dangerous_permission", "android_insecure_build"]
+    assert all(row["refusal_code"] == proof_pack.VRT_UNMAPPED
+               for row in coverage["unmapped"])
+    assert coverage["taxonomy"]["version"] == "1.19.1"
+    assert coverage["taxonomy"]["sha256"]
+    assert coverage["read_at"]
+
+
+def test_the_pack_shows_the_limit_of_the_mapping_inside_the_document():
+    """A reader meets the denominator and the two refusals without leaving the pack."""
+    _needs_sample()
+    rendered = proof_pack.render(_build(CASE_DIR))
+    coverage_at = rendered.find("## Coverage")
+    artefact_at = rendered.find("## The artefact")
+    assert coverage_at != -1 and artefact_at != -1
+    assert coverage_at < artefact_at
+    section = rendered[coverage_at:artefact_at]
+    assert "library classes | 12" in section
+    assert "android_insecure_build" in section
+    assert "android_dangerous_permission" in section
+    assert proof_pack.VRT_UNMAPPED in section
+    assert "1.19.1" in section
+
+
+def test_a_run_that_reported_no_finding_prints_its_scope_in_the_runs_table():
+    """The middle verdict is never printed without the scope it is about."""
+    _needs_sample()
+    pack = _build(CASE_DIR)
+    pack["runs"] = [{
+        "tool": "crtsh",
+        "version": "1.0.0",
+        "verdict": "no_finding_in_checked_scope",
+        "reason": "no_finding_in_checked_scope",
+        "limits": {"surface": "api.northwind.example",
+                   "check_class": "network traffic",
+                   "at": "2026-12-22T10:00:00Z"},
+        "requests_sent": 3,
+        "files_examined": 0,
+    }]
+    rendered = proof_pack.render(pack)
+    assert ("no_finding_in_checked_scope` (surface api.northwind.example; "
+            "network traffic; at 2026-12-22T10:00:00Z)") in rendered
+
+
 def test_the_rendered_pack_says_nothing_about_the_app_being_safe():
     _needs_sample()
     pack = _build(CASE_DIR)
@@ -332,9 +459,10 @@ def test_the_rendered_pack_says_nothing_about_the_app_being_safe():
     body = rendered.split("## The verdicts", 1)[1]
     lowered = body.lower()
     for word in proof_pack.ASSURANCE_WORDS:
-        start = lowered.find(word)
-        while start != -1:
-            window = lowered[max(0, start - 24):start]
+        # Whole words: the coverage section names taxonomy entries such as
+        # `insecure_data_transport...`, and "insecure" is not this pack saying
+        # something is secure.
+        for match in re.finditer(r"\b%s\b" % re.escape(word), lowered):
+            window = lowered[max(0, match.start() - 24):match.start()]
             assert any(negation in window for negation in proof_pack._NEGATIONS), \
                 "%r appears without a denial near it" % word
-            start = lowered.find(word, start + 1)

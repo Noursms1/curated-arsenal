@@ -1337,6 +1337,10 @@ def _record(
             # By value where the value is the identification, by name and a
             # digest where the value is a credential.
             "program_headers": program_headers_module.record_safe(program_headers),
+            # The scope, class and time the middle verdict is about travel with
+            # the word, so a record that says no finding in the checked scope can
+            # still say which scope.
+            "verdict_limits": block.get("limits"),
             "scope_mode": authorization.scope_mode if authorization else None,
             "asset": authorization.asset if authorization else None,
             # A run that stood on a last-known permission says so here, with the
@@ -1565,8 +1569,10 @@ def _tool_payload(tool: Dict[str, Any], result: Dict[str, Any],
     # The verdict every result leaves with: what this run was worth, decided from
     # the payload above and not from the tool's own word. A result that examined
     # nothing leaves as not-checked, and that is the word the record carries and
-    # the panel shows (engine/verdict.py).
-    verdict_model.attach(payload, tool=tool)
+    # the panel shows (engine/verdict.py). The target travels with it because the
+    # middle verdict is about the surface that was checked, and a run that cannot
+    # name it cannot claim that verdict.
+    verdict_model.attach(payload, tool=tool, surface=target)
     return payload
 
 
@@ -2204,7 +2210,7 @@ def api_run_tool(tool_id: str):
                       program_headers=required_headers,
                       scope_hosts=list(targets or []))
     payload = _tool_payload(
-        tool, result, target=targets[0] if targets else None,
+        tool, result, target=targets[0] if targets else (package or {}).get("filename"),
         asset=_scope_asset(call), scan_id=call.scan_id,
     )
     if package:
@@ -2215,7 +2221,8 @@ def api_run_tool(tool_id: str):
         payload["evidence_source"] = (
             "the file itself: %d bytes read from %s, and no request sent"
             % (package["size"], package["sha256"]))
-    _record(call, tool, targets[0] if targets else None, result.get("status", "ok"), 200,
+    _record(call, tool, targets[0] if targets else (package or {}).get("filename"),
+            result.get("status", "ok"), 200,
             payload["verdict"], handle, program_headers=required_headers)
     if class_decision:
         payload["class_filter"] = class_decision

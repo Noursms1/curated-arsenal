@@ -39,6 +39,27 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 | 2 | The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | **unsupported** | `contradicted` |
 | 3 | The app leaks account session tokens to any caller. Screenshot of the returned token attached. | **cannot_determine** | `missing` |
 
+## Coverage: the classes this build can file, and the ones it refuses
+
+A finding is filed under an entry in the taxonomy the receiving platform uses. The class library is what this build can describe, and this is the mapping between them, computed from the class map and checked against the vendored taxonomy rather than remembered.
+
+10 of the library's 12 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 7 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22.
+
+| | |
+| --- | --- |
+| library classes | 12 |
+| mapped to an entry | 10 |
+| of those, needing a variant chosen first | 7 |
+| refused, the taxonomy does not describe them | 2 |
+| taxonomy | Bugcrowd Vulnerability Rating Taxonomy 1.19.1, released 2026-07-08 |
+| taxonomy file sha256 | `de0ef852121210635be0f1571160d78253e51136fedd0cc92d5635804682a821` |
+| mapping read against the taxonomy | 2026-12-22 |
+
+These classes are refused rather than pushed into the nearest heading, because a forced category is a report a triager reclassifies. A finding in one of them gets the refusal code beside it, and the pack still describes it.
+
+- `android_insecure_build`: `vrt_class_unmapped`. The taxonomy has no entry for a package built debuggable or allowing cleartext: the nearest entries are about backup being enabled and about cleartext traffic between a client and a server, and neither describes a build flag in a manifest. Forcing it would file the finding under a heading a triager has to correct. Candidates a person can choose from: `mobile_security_misconfiguration.auto_backup_allowed_by_default`, `insecure_data_transport.cleartext_transmission_of_sensitive_data`.
+- `android_dangerous_permission`: `vrt_class_unmapped`. No entry describes a package's requested permissions. The one entry that reads like it, Over-Permissioned Credentials on Storage (P2), is about credentials sitting on storage with more access than they need, which is a different subject with a different impact. Candidates a person can choose from: `insecure_os_firmware.over_permissioned_credentials_on_storage`.
+
 ## The artefact
 
 | field | value | tag |
@@ -278,17 +299,19 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.000 | yes |
+| intake (hash the supplied files) | 0.002 | yes |
 | local run (one intent from the harness on an emulator) | 14.897 | yes |
-| pipeline run (three readers over the build) | 0.345 | yes |
-| pack assembly and verdicts | 0.349 | yes |
+| pipeline run (three readers over the build) | 0.315 | yes |
+| pack assembly and verdicts | 0.329 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 15.591 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 15.544 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
+
+A tool verdict says what happened in one run. It is not a verdict about the app, and it is not what decides a claim: the claim's chain does that, above.
 
 | tool | verdict | reason | requests sent | files examined |
 | --- | --- | --- | --- | --- |
