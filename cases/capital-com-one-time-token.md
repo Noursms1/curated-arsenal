@@ -1,0 +1,105 @@
+# A link can make the app log in with a token the link carries
+
+Read 2026-12-23 from the store build of `com.capital.trading` 1.66.0 (sha256
+`635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51`), in the app's own web
+layer: `assets/www/main.3d04e8b54f1ffcfc.js`, 1,311,491 bytes, sha256
+`76bc32ca9e010661f386aae3745bd3790bd5d14643332e2f4249b2a0c1817d4f`. Every line below is a
+quotation from that file or from the APK's manifest, with the string to search for, so the
+next reader can land on the same place without the offsets.
+
+This is a code path, not a finding. What it does and does not establish is at the bottom.
+
+## The path, in the order the app takes it
+
+1. **The manifest claims a whole host.** `com.capital.trading.MainActivity` declares 196
+   data entries. 195 are `https`, one is `http`. On `capital.com` every one of them names a
+   path or a path pattern explicitly (`/addAccount`, `/trading/resetPassword`,
+   `/.*-aktienkurs`, ...), and `/ott` is **not** among them. On `capitaltrading.page.link`
+   the filter is `pathPrefix="/"` for both schemes, so any path on that host opens the app.
+
+2. **A dynamic link is handed to the deep-link router.** In `main.js`, class
+   `FirebaseDynamicLinksProvider`, `init()`:
+
+   ```
+   cordova.plugins.firebase.dynamiclinks.getDynamicLink().then(t=>{this.dynamicLinkProcessor("getDynamicLink",t,R.ZF.OPENED)})
+   cordova.plugins.firebase.dynamiclinks.onDynamicLink(t=>{...this.dynamicLinkProcessor("onDynamicLink",t,R.ZF.NOT_OPENED)})
+   dynamicLinkProcessor(t,e,i){e&&e.deepLink&&(...this.messagesDeeplinksProcessor.onLink(e.deepLink,R.uU.DYNAMIC_LINKS,i))}
+   ```
+
+   The plugin's `deepLink` string is what the router receives. Nothing here checks the host
+   or the scheme of that string.
+
+3. **The router matches on the pathname alone.** `MessagesDeepLinksProcessor.onLink` calls
+   `extractDeepLink(url)`, which calls `getDeepLinkExtractorDefinition(url)`:
+   `let g; try{g=new URL(p).pathname}` then walks every registered definition comparing
+   `trimSlash(selector)` and `trimSlash(partiallyMatchSelectors[i])` against that pathname.
+
+4. **`/ott` is registered.** `TradingCustomDeepLinksMobileProvider.defineDeepLinkExtractors()`
+   registers 34 extractors, one of them
+   `this.defineDeepLinkExtractor(void 0,ue.aG,["/ott"])`.
+
+5. **The extractor turns the query string into an event.** Module `35802`, function `te`:
+
+   ```
+   function te(j){return{event:m.s.ONE_TIME_TOKEN,payload:{token:j.t}}}
+   ```
+
+   `j` is the parsed query string, so the token is the URL's `t` parameter.
+
+6. **Startup dispatches it, logged out, with no other condition.** In the startup handler's
+   switch: `case P.s.ONE_TIME_TOKEN:this.onOneTimeToken(t)`. And:
+
+   ```
+   onOneTimeToken(t){const e=t;this.userManagementService.isLoggedIn()||this.backendConnector.connect().then(()=>{this.userManagementService.loginWithOneTimeToken(e.payload.token)})}
+   ```
+
+   No screen, no confirmation, no user tap. The only guard is "not already logged in".
+
+7. **The token goes to the authentication endpoint.** `loginWithOneTimeToken(t){return
+   this.getCommandFactory().getOneTimeTokenLoginCommand(t).execute()}`, and the command
+   sends `LOGIN_WITH_ONE_TIME_TOKEN` (502) with `{token:this.token,wasLoggedIn:!1,isLoggingIn:!0}`.
+
+So a URL whose pathname is `/ott` and whose query carries `t=<token>` makes a logged-out app
+authenticate with that token, silently, as soon as the deep link is delivered.
+
+## The URL shape that would carry it
+
+```
+https://capitaltrading.page.link/?link=https%3A%2F%2Fcapital.com%2Fott%3Ft%3D<token>&apn=com.capital.trading
+```
+
+The host is the one the manifest claims in full; the `link` parameter is the deep link the
+app routes on. Whether the device's Firebase Dynamic Links SDK returns an
+attacker-composed long-form URL's `link` value as `deepLink` is the first thing the emulator
+has to answer, and it is not answered here.
+
+## What this establishes, and what it does not
+
+Established by the code above: when the app is logged out and a deep link with pathname
+`/ott` reaches its router, the app submits the link's `t` parameter to the login endpoint
+with no user interaction.
+
+Not established, and each one decides whether this is a reportable bug:
+
+- that an attacker can get such a deep link delivered (the FDL step above, on a device);
+- that a one-time token minted for the attacker's own account is accepted when it arrives
+  on someone else's device - device or IP binding, single use, and expiry are the backend's
+  business and are not visible in this bundle;
+- that the attacker can obtain a valid token at all. The flow exists in the product (a
+  web-to-app login link); producing one needs an account, which is the operator's own
+  account and nobody else's.
+
+If all three hold, the impact is a login that the victim did not ask for and cannot see:
+their session becomes the attacker's account, and everything they do next - a deposit, a
+bank link through TrueLayer, card details, personal details - happens inside an account the
+attacker controls. That is the shape a program pays for; it is also the shape that must be
+shown, not argued.
+
+## The next test, and what it needs
+
+On the emulator, with the store build installed and the zero-permission harness as the
+caller: send the intent for the URL above with a synthetic token, and record what the app
+does. A synthetic token cannot log anyone in, so what that run can show is the mechanism -
+the app taking the token out of a link and sending it to the login endpoint, with no screen
+in between. The end-to-end version needs a token minted for the operator's own account, and
+therefore an account.
