@@ -43,6 +43,7 @@ abilist=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 model=$(adb shell getprop ro.product.model | tr -d '\r')
 qemu_flag=$(adb shell getprop ro.kernel.qemu | tr -d '\r')
 
+echo "device_uptime_at_assert=${device_uptime}s step_wall=${step_elapsed}s"
 echo "api_level=$api_level release=$release abi=$abi abilist=$abilist model=$model qemu=$qemu_flag"
 
 # The pinned level is an assertion, not a hope: a runner image that quietly hands

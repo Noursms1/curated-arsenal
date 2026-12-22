@@ -43,7 +43,9 @@ mkdir -p "$work/src/${package//.//}" "$work/classes" "$work/dex"
 cat > "$work/AndroidManifest.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.pct.emulatorfixture">
+    package="com.pct.emulatorfixture"
+    android:versionCode="1"
+    android:versionName="1.0">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
     <application android:label="Emulator Fixture">
         <activity android:name=".FixtureActivity" android:exported="true" />
