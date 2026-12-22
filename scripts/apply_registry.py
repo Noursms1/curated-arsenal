@@ -65,6 +65,8 @@ GROUP_MAP = {
         # The native readers: two that parse in Python, and the execution
         # environment that runs the six allow-listed readers in a container.
         "elf_surface", "macho_surface", "security_lab",
+        # The one gated path to REA: a wrapper, not a second environment.
+        "rea_adapter",
     ],
     "subdomain_enumeration": [
         "crtsh", "crtsh_subdomain_enumerator", "subdomain_archive_fetcher",

@@ -1495,6 +1495,23 @@
   },
   {
    "argv": [
+    "--binary",
+    "{re_elf}",
+    "--program",
+    "control-program",
+    "--json"
+   ],
+   "duration_ms": 0,
+   "evidence": "refuses with rea_absent: rea-agents 7.2.0 is not installed in this environment and the wrapper does not install it. The gate, the protocol and every admission condition are proved against a stand-in distribution in tests/test_rea_adapter.py",
+   "exit_code": 2,
+   "status": "needs_credential",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "rea_adapter"
+  },
+  {
+   "argv": [
     "--self-test"
    ],
    "duration_ms": 920,

@@ -900,6 +900,49 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "55476b1fd8492599877b2e50059fd2c011e07f1f4bead28c2a9f3ceab749ee58",
+      "confidence_score": 80,
+      "created_at": "2026-12-22T14:40:00.000000",
+      "deprecated": false,
+      "description": "One gated path from this repository to REA: the pinned version 7.2.0, Ghidra only, an allow-list of two capabilities (disassemble, reassemble), stdio only, nothing installed or provisioned at run time, and every call carrying the program and the target it belongs to. The server's own tool list is read at the handshake and a capability it does not advertise is refused by name. The answer comes back attributed - package, version, protocol, provider, capability, program, binary sha256 - and recorded as a claim, not a finding: the wrapper parses the protocol envelope and does not validate the analysis. Limits, declared: zero network requests; one local binary inside the run's sandbox; the pinned distribution only; refuses with rea_absent rather than installing anything; the comparison against elf_surface that would make the answer evidence is not made here.",
+      "file_path": "data/scripts/rea_adapter.py",
+      "function_group": "binary_analysis",
+      "id": "rea_adapter",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 6,
+        "Coverage": 6,
+        "Ease of Use": 6,
+        "Speed": 6,
+        "Stealth": 10
+      },
+      "name": "Rea Adapter",
+      "replaced_by": null,
+      "review_path": "data/reviews/rea_adapter.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "rea",
+        "mcp",
+        "ghidra",
+        "zero-network"
+      ],
+      "usage": "python rea_adapter.py --binary sample.so --program PROGRAM [--json]",
+      "verification": {
+        "checked": "2026-12-22",
+        "evidence": "the gate and the transport are proved against a stand-in MCP server laid out as an installed distribution, in tests/test_rea_adapter.py; rea-agents is not installed here and the wrapper refuses with rea_absent rather than installing it",
+        "method": "a constructed distribution on PYTHONPATH, the same console-script entry point, the same JSON-RPC frames: the protocol, every admission condition and the clock, one test each",
+        "status": "needs_credential"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
       "code_sha256": "2ce73bcfb93ebdc23d1849980a4967efd1e32cc38f59ef152a747a632527dfe7",
       "confidence_score": 75,
       "created_at": "2026-12-21T18:45:00.000000",

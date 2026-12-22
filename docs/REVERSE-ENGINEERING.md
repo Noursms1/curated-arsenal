@@ -24,7 +24,8 @@ reproduce the map, or a refusal that names why the answer cannot be given.
 | 4 | [Native ELF](../skills/re/native-elf/SKILL.md) | `elf_surface` | APK intake already exists as four proven prerequisites, so the native half of an APK is the next thing the hunt can use - and it needs no execution environment. |
 | 5 | [APK surface](../skills/re/apk-surface/SKILL.md) | `apk_surface` | The container the manifest audit and the ELF reader both sit inside: which DEX files, what strings, which hashes, and whether the file is the build its manifest describes. Fifth because those two readers already exist and this is the thing that decides which inputs they get; it needs no execution environment. |
 | 6 | [Dex code](../skills/re/dex-code/SKILL.md) | `dex_code` | The step the container reader names in its own limits: it attributes a string to the DEX and not to the method that loads it. This walks the instruction stream, so a credential, a call and a type each land on a class and a method. Sixth because it needs the container before it and needs no execution environment. |
-| 7 | [Mach-O](../skills/re/macho-surface/SKILL.md) | `macho_surface` | Last because it has no live target: nothing in the estate today is an iOS asset. It is built so an iOS program does not start from nothing. |
+| 7 | [Mach-O](../skills/re/macho-surface/SKILL.md) | `macho_surface` | Seventh because it has no live target: nothing in the estate today is an iOS asset. It is built so an iOS program does not start from nothing. |
+| 8 | [Native decompile](../skills/re/native-decompile/SKILL.md) | `rea_adapter` | Last because it is the only capability that needs something this repository does not carry: an installed REA at a pinned version and a Ghidra licence. The wrapper is the one path in, every admission condition is enforced in code, and the answer arrives as a claim rather than a finding. |
 
 ## What each skill proves
 
@@ -37,6 +38,7 @@ reproduce the map, or a refusal that names why the answer cannot be given.
 | APK surface | every credential is re-derived from the member bytes by a path that never touches the DEX parser, the same container built without it reports none, and one flipped header byte moves that DEX's checksum and signature to mismatch | `tests/test_apk_surface.py` |
 | Dex code | every literal is re-derived by scanning the loading method's own bytes for the `const-string` that carries it and required to be absent from the methods that do not load it, one unit off one method moves exactly that method's digest, and a stream that cannot be walked is refused | `tests/test_dex_code.py` |
 | Mach-O | the class, selector, dylib, symbol and string sets are exactly the ones the builder wrote, and a fat or truncated file is refused with its own class | `tests/test_macho_surface.py` |
+| Native decompile | every admission condition refuses by name against a stand-in MCP server laid out as an installed distribution, the session is framed and attributed end to end, and a server that never answers is stopped at the wrapper's clock | `tests/test_rea_adapter.py` |
 
 ## The samples are constructed, and that is the point
 
@@ -76,6 +78,7 @@ cannot be given and why.
 | `macho_surface` | 5 | `not_a_local_file`, `not_a_macho`, `fat_binary`, `truncated`, `unreadable` |
 | `apk_surface` | 5 | `not_a_local_file`, `not_an_apk`, `too_large`, `dex_malformed`, `unreadable` |
 | `dex_code` | 5 | `not_a_local_file`, `not_an_apk`, `too_large`, `dex_malformed`, `unreadable` |
+| `rea_adapter` | 9 | `not_a_local_file`, `unreadable`, `rea_absent`, `version_mismatch`, `protocol_mismatch`, `provider_not_permitted`, `tool_not_permitted`, `transport_not_permitted`, `server_error` |
 
 Each one has a test that provokes it and asserts the class, not merely a non-zero
 exit: a refusal for the wrong reason is not the check.
@@ -152,11 +155,12 @@ function is recovered by REA and compared against `elf_surface`'s own symbol and
 string map, with any disagreement recorded rather than resolved in REA's favour.
 
 The owner's decision is that REA stays for disassembly and reassembly as suits the
-files, which is narrower than adopting it and wider than refusing it. The contract a
-wrapper has to meet, condition by condition, is in [REA-ADMISSION.md](REA-ADMISSION.md),
-and `tests/test_rea_admission.py` holds the parts that can be checked while nothing
-is installed - starting with the fact that nothing in this repository reaches REA at
-all today.
+files, which is narrower than adopting it and wider than refusing it. That decision
+is now built: `rea_adapter` is the one path in, `skills/re/native-decompile/` is the
+skill, and `docs/REA-ADMISSION.md` records the conditions with the line of code and
+the test that holds each. Nothing of REA is vendored and nothing installs it: the
+wrapper refuses with `rea_absent` when the pinned distribution is not present, which
+is what a run in this repository gets today.
 
 That is a decision with a cost, not a refusal of the tool. Nothing here is adopted
 and nothing is vendored; its integration point in `ptc-webapp/data/re_environment/`
