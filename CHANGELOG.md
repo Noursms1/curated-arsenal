@@ -16,6 +16,15 @@ A published page maps the tool registry against a client's roadmap, and every nu
 
 `tests/test_capability_map.py` holds the snapshot to the rows it was generated from - id counts, the live and retired id lists, the functional groups, the skills, the classes and the fixture counts - so a page that states counts cannot drift the way `docs/TARGET-TYPES.md` did. The snapshot was regenerated against `main` at `83bf98d`: every number in it was already true, and the only change was the commit it names.
 
+### The detection rate counts the samples it could not answer
+`PENDING` - `scripts/benchmark.py`, `tests/test_benchmark_denominators.py`.
+
+`write_report()` computed `positives, negatives = tp + fn, fp + tn`, which is a denominator made of the samples the tool happened to classify. Every `cannot_determine` and every crash fell out of it, so the detection rate the product quotes was computed over the subset that answered - at `1b29c30`, 5 of 35 samples, and the report still read 16 of 16 positives. That is the same shape as the false zero the proof pack exists to prevent, one level up: a number that looks better because the cases it could not settle were never counted.
+
+The denominators are now the fixtures that actually ran, by side. The report prints six rows with their own denominators - true positive and false negative over the positives run, true negative and false positive over the negatives run, `cannot_determine` and run failure over both - and the sample total on its own line so the arithmetic closes on the face of the report. Precision, recall and the false positive rate stay, labelled as being over classified samples with the excluded count beside them, and the rate over every positive run is stated separately. A guard in `write_report()` sums the six states and refuses to write the report at all when they do not equal the fixtures that ran, which is the check that would have caught this.
+
+At `1b29c30` the honest numbers are: 16 true positives of 18 positives run (88.9%), 0 false negatives, 14 true negatives of 17 negatives run, 0 false positives, 4 `cannot_determine`, 1 run failure, 35 samples.
+
 ### The door fits a phone, and the sample stops contradicting itself
 `PENDING` - `templates/index.html`, `templates/sample.html`, `engine/sample_pack.py`, `static/css/style.css`, `tests/test_sample.py`, `tests/test_door.py`.
 
