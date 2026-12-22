@@ -37,9 +37,10 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
-                    findings as findings_model, history, identity, pipeline, program_profiles,
-                    program_rules, recon, refusals as refusals_module, runner, scan_planner,
-                    sessions, validation, container, verdict as verdict_model)
+                    findings as findings_model, history, identity, pilot as pilot_module,
+                    pipeline, program_profiles, program_rules, recon, refusals as refusals_module,
+                    runner, scan_planner, sessions, validation, container,
+                    verdict as verdict_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -2017,6 +2018,17 @@ def refusals():
         coverage=refusals_module.coverage(),
         blob=refusals_module.blob_url,
     )
+
+
+@app.route("/sample")
+def sample_pack():
+    """The sample pack, rendered: one synthetic build, three claims, three answers.
+
+    It is a snapshot of `cases/proof-pack-sample/out/proof-pack.md`, the pack the sample run
+    produces. It is a page rather than a link to a file because it is the one thing a
+    prospect reads before asking for a review.
+    """
+    return render_template("sample.html")
 
 
 @app.route("/tool/<tool_id>")
@@ -4660,6 +4672,30 @@ def _access_denied(exc: AccessError) -> ApiDenied:
     )
 
 
+# ---------------------------------------------------------------- pilot helpers
+def pilot_book():
+    """Where the pilot requests are recorded, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_PILOT_BOOK") or pilot_module.book_from_env()
+
+
+def _prefers_html() -> bool:
+    """A browser form post gets a page; an API client gets the envelope."""
+    if _wants_json():
+        return False
+    return request.accept_mimetypes["text/html"] >= request.accept_mimetypes["application/json"]
+
+
+def _render_pilot(values=None, error: Optional[str] = None, status: int = 200):
+    return render_template(
+        "pilot.html",
+        claim_types=pilot_module.CLAIM_TYPES,
+        evidence_kinds=pilot_module.EVIDENCE_KINDS,
+        bases=pilot_module.AUTHORISATION_BASES,
+        values=values or {},
+        error=error,
+    ), status
+
+
 @app.route("/request-access")
 def request_access_page():
     """The public form. It issues nothing: it writes a request and stops."""
@@ -4679,6 +4715,44 @@ def api_access_request():
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result=result, headers=NO_STORE)
+
+
+@app.route("/pilot")
+def pilot_page():
+    """The public way in: a request, and it takes no file."""
+    return _render_pilot()
+
+
+@app.route("/pilot", methods=["POST"])
+@form_route(bucket="pilot-request")
+def pilot_submit():
+    """Record a pilot request. It issues nothing: no case work, no pack, no access."""
+    values = {name: request.form.get(name) or ""
+              for name in ("name", "company", "email", "package_name", "claim_type",
+                           "authorisation_basis", "authorisation_detail", "needed_by", "note")}
+    values["evidence_kinds"] = request.form.getlist("evidence_kinds")
+    try:
+        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash())
+    except pilot_module.PilotError as exc:
+        if _prefers_html():
+            return _render_pilot(values=values, error=exc.message, status=exc.http_status)
+        raise ApiDenied("invalid_request", exc.message, exc.http_status,
+                        {"field": exc.field} if exc.field else None)
+    if _prefers_html():
+        return render_template("pilot_received.html", record=record), 201
+    return current_call().respond(result={"request": record}, http_status=201, headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot", methods=["GET"])
+@admin_route()
+def api_admin_pilot():
+    """The pilot requests, newest first: the queue a person works through by hand."""
+    call = current_call()
+    try:
+        requests = pilot_module.list_requests(pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("internal_error", exc.message, exc.http_status, {"reason": "pilot_unreadable"})
+    return call.respond(result={"requests": requests, "total": len(requests)}, headers=NO_STORE)
 
 
 @app.route("/admin")

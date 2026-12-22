@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | The sample proof pack</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body>
+    <header>
+        <h1>⚔️ The sample pack</h1>
+        <p>One synthetic Android build, three claims, three different answers.</p>
+        <p style="font-size:13px;"><a href="/" style="color:var(--accent);">What a pack is</a> · <a href="/pilot" style="color:var(--accent);">Request a proof review</a></p>
+    </header>
+
+    <main>
+        <div class="access-box">
+            <h3>Read this first</h3>
+            <p class="access-hint">
+                This is a real pack produced from a synthetic case: an app written for the
+                sample, a policy document written for the sample, and the evidence a customer
+                would send. The package id is under <code>.example</code>, the build is signed
+                with a key generated in the job that built it, and Arsenal sent no request to
+                any host.
+            </p>
+            <p class="access-hint">
+                It is here because a pack that answered every claim the same way would be
+                worth nothing. Of the three claims about this one build, one is carried by
+                evidence Arsenal produced itself, one is contradicted by the evidence that was
+                sent, and one cannot be determined from it. That third answer is the product.
+            </p>
+            <p class="access-hint">
+                A pack like this is 499 EUR. <a href="/pilot" style="color:var(--accent);">Request
+                a proof review</a>: we answer with what the pack would cover for your build,
+                and how the files are handed over if the case is accepted.
+            </p>
+        </div>
+
+        <div class="sample-pack">
+<h1>Proof pack: Northwind Tickets 4.2.1, three claims from a mobile testing company</h1>
+<p>Case <code>pp-northwind-tickets-4-2-1</code>, produced by Curated Arsenal from the files the customer sent. Nothing in this pack was sent to, installed on, or run against the customer's target.</p>
+<blockquote>
+<p>Synthetic case: the app, the policy and the customer's evidence were written for this sample, and the package id is under .example.
+Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests.</p>
+</blockquote>
+<p>Three claims about one build, and three different answers. One is carried by evidence Arsenal produced itself; one is not carried by the evidence that was sent; one cannot be determined from it. A pack that answered all three the same way would be worth nothing to the person who sent the build.</p>
+<h2>What the words mean</h2>
+<p>Three verdicts, about the evidence and never about the app.</p>
+<table>
+<thead>
+<tr>
+<th>verdict</th>
+<th>what it rests on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>supported</code></td>
+<td>every critical link is Arsenal's own reading, run or quote</td>
+</tr>
+<tr>
+<td><code>unsupported</code></td>
+<td>the evidence contradicts the claim</td>
+</tr>
+<tr>
+<td><code>cannot_determine</code></td>
+<td>a critical link is the customer's unverified evidence, or is missing, and the pack names which</td>
+</tr>
+</tbody>
+</table>
+<p>Every item carries one tag, and a claim is only as strong as the weakest tag in its critical chain.</p>
+<table>
+<thead>
+<tr>
+<th>tag</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>recomputed_from_supplied_apk</code></td>
+<td>computed by Arsenal from the APK it holds</td>
+</tr>
+<tr>
+<td><code>observed_in_local_run</code></td>
+<td>observed by Arsenal in a run it made itself</td>
+</tr>
+<tr>
+<td><code>quoted_from_policy_snapshot</code></td>
+<td>quoted from the policy document Arsenal was given</td>
+</tr>
+<tr>
+<td><code>client_supplied_unverified</code></td>
+<td>supplied by the customer, not verified by Arsenal</td>
+</tr>
+<tr>
+<td><code>derived</code></td>
+<td>computed from other items, and no stronger than the weakest of them (never a final tag: it resolves to its weakest input)</td>
+</tr>
+<tr>
+<td><code>missing</code></td>
+<td>the check did not run, or nothing was supplied</td>
+</tr>
+<tr>
+<td><code>contradicted</code></td>
+<td>the evidence says the opposite</td>
+</tr>
+</tbody>
+</table>
+<p>This pack does not say that the app is free of vulnerabilities; that a vulnerability is confirmed; that a report will be accepted or paid; that the customer is authorised, beyond what their own policy file says.</p>
+<h2>The verdicts</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>claim</th>
+<th>verdict</th>
+<th>weakest link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.</td>
+<td><strong>supported</strong></td>
+<td><code>observed_in_local_run</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent.</td>
+<td><strong>unsupported</strong></td>
+<td><code>contradicted</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>The app leaks account session tokens to any caller. Screenshot of the returned token attached.</td>
+<td><strong>cannot_determine</strong></td>
+<td><code>missing</code></td>
+</tr>
+</tbody>
+</table>
+<h2>The artefact</h2>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>value</th>
+<th>tag</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>file</td>
+<td>northwind-tickets-4.2.1.apk</td>
+<td><code>client_supplied_unverified</code></td>
+</tr>
+<tr>
+<td>sha256</td>
+<td><code>037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2</code></td>
+<td><code>recomputed_from_supplied_apk</code></td>
+</tr>
+<tr>
+<td>bytes</td>
+<td>8591</td>
+<td><code>recomputed_from_supplied_apk</code></td>
+</tr>
+<tr>
+<td>package</td>
+<td>com.northwind.tickets</td>
+<td><code>recomputed_from_supplied_apk</code></td>
+</tr>
+<tr>
+<td>signature</td>
+<td>signed with a key made in the run that built it, so the bytes are the build that ran and nothing ties them to the vendor</td>
+<td><code>recomputed_from_supplied_apk</code></td>
+</tr>
+<tr>
+<td>build identity</td>
+<td>the build is what the customer says it is: the signature is the sample's own, and Arsenal did not obtain the file from the vendor</td>
+<td><code>client_supplied_unverified</code></td>
+</tr>
+</tbody>
+</table>
+<p>A hash proves the file did not change after Arsenal received it. It does not prove the file is the vendor's published build, and it does not make anything else in this pack true.</p>
+<table>
+<thead>
+<tr>
+<th>member</th>
+<th>bytes</th>
+<th>sha256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AndroidManifest.xml</code></td>
+<td>2276</td>
+<td><code>cc9f9365d5e3582da62fc9dd4f3cd4beb2beb24acce6551779943d38ea8e4b04</code></td>
+</tr>
+<tr>
+<td><code>resources.arsc</code></td>
+<td>40</td>
+<td><code>1fa3cb291285348ec1b33c85e7317d989467707f4791c4e5302f2d312d1e18c8</code></td>
+</tr>
+<tr>
+<td><code>classes.dex</code></td>
+<td>1460</td>
+<td><code>bdaf9fa4d39be11c90c4c0deed73bd42675ebb70c8b18c0667c0be3df0a77b2d</code></td>
+</tr>
+<tr>
+<td><code>META-INF/SAMPLE.SF</code></td>
+<td>412</td>
+<td><code>2874a646d6f0a13eee728ea96b5cdd8fe0bd388c7ddcc53975828d5d6e5946f3</code></td>
+</tr>
+<tr>
+<td><code>META-INF/SAMPLE.RSA</code></td>
+<td>1256</td>
+<td><code>07c221a08f699eb51dc30367bab7aaea4c664aa2b4e87b9cf466f3f0f5e699a4</code></td>
+</tr>
+<tr>
+<td><code>META-INF/MANIFEST.MF</code></td>
+<td>285</td>
+<td><code>878e2cd1604b010e935f2ac472c20f7f90633cfe8fd533c709867f05c0a0274a</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Manifest and intent surface</h2>
+<p>Read by Arsenal from the manifest of the delivered copy. <code>effective</code> is what the platform does, which is not always what the attribute says.</p>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>component</th>
+<th>declared exported</th>
+<th>effective exported</th>
+<th>basis</th>
+<th>permission</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>activity</td>
+<td><code>.share.ShareReceiverActivity</code></td>
+<td>not declared</td>
+<td>True</td>
+<td>intent_filter_default_exported</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>The deep links the manifest declares, and the component each one reaches:</p>
+<table>
+<thead>
+<tr>
+<th>link</th>
+<th>component</th>
+<th>reachable by another app</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>northwind://share</code></td>
+<td><code>.share.ShareReceiverActivity</code></td>
+<td>reachable by any app</td>
+</tr>
+</tbody>
+</table>
+<p>The manifest declares: activity: 1 exported, 0 declared not exported; service: 0 exported, 1 declared not exported.</p>
+<p>Export state is resolved for the platform, not for the attribute: a component with an intent filter and no android:exported is exported on a targetSdk below 31.</p>
+<h2>What Arsenal's own readers reported</h2>
+<p>A detection is a check that fired. It is not a verdict about the app and it carries no claim on its own.</p>
+<table>
+<thead>
+<tr>
+<th>reader</th>
+<th>detection</th>
+<th>severity</th>
+<th>what it saw</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>apk_surface</code></td>
+<td>Exported activity: .share.ShareReceiverActivity</td>
+<td>medium</td>
+<td>activity .share.ShareReceiverActivity is reachable by another app: it declares an intent filter and no android:exported, and the app targets API 30, where the platform default is exported; no permission guards it, so any app on the device can start it; answers 1 intent filter(s) for android.intent.action.SEND</td>
+</tr>
+<tr>
+<td><code>android_manifest_audit</code></td>
+<td>Exported activity: .share.ShareReceiverActivity</td>
+<td>medium</td>
+<td>activity .share.ShareReceiverActivity is reachable by another app: it declares an intent filter and no android:exported, and the app targets API 30, where the platform default is exported; no permission guards it, so any app on the device can start it; answers 1 intent filter(s) for android.intent.action.SEND</td>
+</tr>
+<tr>
+<td><code>apk_deeplink_map</code></td>
+<td>northwind://share reachable by any app: .share.ShareReceiverActivity</td>
+<td>high</td>
+<td>.share.ShareReceiverActivity declares northwind://share on activity, which is exported (filter_exported_before_target_31), not disabled, and guarded by no permission; the DEX names 0 key(s) and 0 candidate screen name(s) for it</td>
+</tr>
+</tbody>
+</table>
+<h2>The policy, quoted or its silence recorded</h2>
+<p>The document is the customer's: <code>policy.md</code>, sha256 <code>66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce</code>, <code>client_supplied_unverified</code>.</p>
+<ul>
+<li><strong>analyse</strong>: the document does not address this. Silence is recorded, and silence is not permission (<code>missing</code>).</li>
+<li><strong>produce</strong>: quoted, "- Automated scanners are not permitted against our production API. Test accounts" (<code>quoted_from_policy_snapshot</code>)</li>
+</ul>
+<h2>Finding 1: supported by the evidence</h2>
+<p>Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.</p>
+<p><strong>Supported.</strong> Every critical link is Arsenal's own reading, run or quote.</p>
+<table>
+<thead>
+<tr>
+<th>link</th>
+<th>tag</th>
+<th>what it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>L1</code></td>
+<td><code>recomputed_from_supplied_apk</code></td>
+<td>the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)</td>
+</tr>
+<tr>
+<td><code>L2</code></td>
+<td><code>observed_in_local_run</code></td>
+<td>a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)</td>
+</tr>
+</tbody>
+</table>
+<p>What evidence would change this verdict: Nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run.</p>
+<p><code>L1</code> says: Exported activity: .share.ShareReceiverActivity</p>
+<p><code>L2</code> says: account=none; token=NW-DEMO-TOKEN-0001</p>
+<p>Shown beside the claim, and not part of what decides it:</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>tag</th>
+<th>what it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>L3</code></td>
+<td><code>recomputed_from_supplied_apk</code></td>
+<td>the token the harness received, NW-DEMO-TOKEN-0001, is byte-identical to a string literal in classes.dex, so it is compiled into the build and is the same in every install</td>
+</tr>
+</tbody>
+</table>
+<p>Reproduction, from the links above:</p>
+<ol>
+<li>Read the component in the manifest of the delivered copy: an intent filter and no android:exported on a targetSdk 30 build. (link L1)</li>
+<li>Install the build and a harness that declares no permissions, then send one ordinary SEND intent from the harness and read the result. (link L2)</li>
+</ol>
+<h2>Finding 2: this finding is not supported by the evidence you sent</h2>
+<h3>The claim</h3>
+<p>The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent.</p>
+<h3>What the evidence actually establishes</h3>
+<ul>
+<li><code>L1</code> (recomputed from the APK): the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)</li>
+<li><code>L2</code> (observed in a local run): a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)</li>
+<li><code>L4</code> (the customer's own evidence, unverified): the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it</li>
+<li><code>L6</code> (contradicted): the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session</li>
+</ul>
+<h3>The missing link that would change the verdict</h3>
+<p>A token that differs between two accounts and is rejected once the account is signed out, captured with the raw intent and the build's hash. The value this build returns is the same constant for every caller.</p>
+<p><code>L1</code> says: Exported activity: .share.ShareReceiverActivity</p>
+<p><code>L2</code> says: account=none; token=NW-DEMO-TOKEN-0001</p>
+<p><code>L4</code> says: FINDING 1 (critical) - account takeover through the exported share activity</p>
+<p>Shown beside the claim, and not part of what decides it:</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>tag</th>
+<th>what it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>L5</code></td>
+<td><code>client_supplied_unverified</code></td>
+<td>the customer's log shows the same token coming back from the same component, and their own follow-up call made with it</td>
+</tr>
+<tr>
+<td><code>L7</code></td>
+<td><code>client_supplied_unverified</code></td>
+<td>a screenshot of the harness screen showing token=NW-DEMO-TOKEN-0001</td>
+</tr>
+</tbody>
+</table>
+<p>Reproduction, from the links above:</p>
+<ol>
+<li>Compare the value the harness received with the string literals in the build. (link L2, L3)</li>
+<li>Repeat the intent with no account signed in and compare the value. (link L2)</li>
+</ol>
+<p>The build returns the same value to a caller with no account, so what the customer has shown is reachability. Reachability is a real property of this build and the first finding says so; it is not an account takeover.</p>
+<h2>Finding 3: this finding cannot be determined from the evidence you sent</h2>
+<p>The app leaks account session tokens to any caller. Screenshot of the returned token attached.</p>
+<p><strong>cannot_determine.</strong> The claim cannot be determined: L8 is missing (no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat).</p>
+<table>
+<thead>
+<tr>
+<th>link</th>
+<th>tag</th>
+<th>what it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>L7</code></td>
+<td><code>client_supplied_unverified</code></td>
+<td>a screenshot of the harness screen showing token=NW-DEMO-TOKEN-0001</td>
+</tr>
+<tr>
+<td><code>L5</code></td>
+<td><code>client_supplied_unverified</code></td>
+<td>the customer's log shows the same token coming back from the same component, and their own follow-up call made with it</td>
+</tr>
+<tr>
+<td><code>L8</code></td>
+<td><code>missing</code></td>
+<td>no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat</td>
+</tr>
+</tbody>
+</table>
+<p>What evidence would change this verdict: The raw intent and the device log from the run that produced the screenshot, with the APK hash and the version, so the same intent can be replayed against the build in this pack.</p>
+<p><code>L5</code> says: 12-21 18:31:19.550  4102  4102 I Harness : result extras token=NW-DEMO-TOKEN-0001 account=none</p>
+<p>Reproduction, from the links above:</p>
+<ol>
+<li>Read the screenshot the customer supplied. (link L7)</li>
+<li>Check whether any raw intent, build hash or version came with it. (link L8)</li>
+</ol>
+<p>Nothing here contradicts the screenshot. What is missing is what would tie it to this build, and that is a different thing from it being false.</p>
+<h2>Gaps</h2>
+<table>
+<thead>
+<tr>
+<th>what is needed</th>
+<th>finding</th>
+<th>why it is missing</th>
+<th>who can settle it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the vendor's build identity</td>
+<td>the pack</td>
+<td>the APK is signed with a key generated in the run that built it, so nothing ties it to the vendor's published build</td>
+<td>customer</td>
+</tr>
+<tr>
+<td>a policy sentence covering static analysis of a supplied build</td>
+<td>the pack</td>
+<td>the document does not address reading a build you were sent, and silence is recorded rather than read as permission</td>
+<td>customer</td>
+</tr>
+<tr>
+<td>the researcher attestation</td>
+<td>the pack</td>
+<td>the attestation that the work was directly discovered, tested and understood is the customer's to make</td>
+<td>customer</td>
+</tr>
+<tr>
+<td>L8</td>
+<td>C-3</td>
+<td>no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat</td>
+<td>customer</td>
+</tr>
+</tbody>
+</table>
+<h2>Redaction log</h2>
+<p>Each supplied file was redacted before this pack kept it. The hash of what was received at intake and the hash of what this pack keeps are both recorded, so the redaction can be checked without the removed values.</p>
+<p><strong>logcat.txt</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sha256 at intake</td>
+<td><code>82e172e26271f2b7d77ee318774ca48608f10aa2ada7de9f9c1b8faaf91be4b9</code></td>
+</tr>
+<tr>
+<td>sha256 as kept</td>
+<td><code>ca55d94abdcb4fd6e9346dbdab241b452efe31f4c6606796656e65a400cf2839</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>line</th>
+<th>what was removed</th>
+<th>rule</th>
+<th>why</th>
+<th>replaced with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>infrastructure</td>
+<td><code>internal_host</code></td>
+<td>a host inside the customer's own network, which is not theirs to publish</td>
+<td><code>&lt;redacted:internal_host#1&gt;</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>credential</td>
+<td><code>jwt</code></td>
+<td>a signed token that authenticates as whoever it was issued to</td>
+<td><code>&lt;redacted:jwt#1&gt;</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>personal_data</td>
+<td><code>email</code></td>
+<td>an address that identifies a person, and the account it belongs to</td>
+<td><code>&lt;redacted:email#1&gt;</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>device_identifier</td>
+<td><code>device_serial</code></td>
+<td>a serial that identifies one physical handset</td>
+<td><code>&lt;redacted:device_serial#1&gt;</code></td>
+</tr>
+<tr>
+<td>Considered and kept:</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>line</th>
+<th>what was kept</th>
+<th>why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7</td>
+<td>subject_value</td>
+<td>the value the claim is about: a constant compiled into the sample build, not a credential, and removing it would remove the subject</td>
+</tr>
+</tbody>
+</table>
+<p><strong>report.txt</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sha256 at intake</td>
+<td><code>e99f676e466f279b298b8ab198201a2e498f007fea3bdfdfec8bdb712ce4ba41</code></td>
+</tr>
+<tr>
+<td>sha256 as kept</td>
+<td><code>8d16031ec2ac1b7f963797d34a45a4be23c1ad9ed49429c948a5ccff02250c67</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>line</th>
+<th>what was removed</th>
+<th>rule</th>
+<th>why</th>
+<th>replaced with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4</td>
+<td>personal_data</td>
+<td><code>email</code></td>
+<td>an address that identifies a person, and the account it belongs to</td>
+<td><code>&lt;redacted:email#1&gt;</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>device_identifier</td>
+<td><code>device_serial</code></td>
+<td>a serial that identifies one physical handset</td>
+<td><code>&lt;redacted:device_serial#1&gt;</code></td>
+</tr>
+<tr>
+<td>18</td>
+<td>infrastructure</td>
+<td><code>internal_host</code></td>
+<td>a host inside the customer's own network, which is not theirs to publish</td>
+<td><code>&lt;redacted:internal_host#1&gt;</code></td>
+</tr>
+<tr>
+<td>19</td>
+<td>credential</td>
+<td><code>jwt</code></td>
+<td>a signed token that authenticates as whoever it was issued to</td>
+<td><code>&lt;redacted:jwt#1&gt;</code></td>
+</tr>
+<tr>
+<td>30</td>
+<td>personal_data</td>
+<td><code>email</code></td>
+<td>an address that identifies a person, and the account it belongs to</td>
+<td><code>&lt;redacted:email#1&gt;</code></td>
+</tr>
+<tr>
+<td>31</td>
+<td>device_identifier</td>
+<td><code>device_serial</code></td>
+<td>a serial that identifies one physical handset</td>
+<td><code>&lt;redacted:device_serial#1&gt;</code></td>
+</tr>
+<tr>
+<td>Considered and kept:</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>line</th>
+<th>what was kept</th>
+<th>why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>17</td>
+<td>subject_value</td>
+<td>the value the claim is about: a constant compiled into the sample build, not a credential, and removing it would remove the subject</td>
+</tr>
+</tbody>
+</table>
+<p><strong>screenshot.png</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sha256 at intake</td>
+<td><code>5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7</code></td>
+</tr>
+<tr>
+<td>sha256 as kept</td>
+<td><code>5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7</code></td>
+</tr>
+</tbody>
+</table>
+<p>Nothing was removed from this file.</p>
+<p>This file is an image. Nothing was removed from it, and nothing in it is verified.</p>
+<p><strong>policy.md</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sha256 at intake</td>
+<td><code>66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce</code></td>
+</tr>
+<tr>
+<td>sha256 as kept</td>
+<td><code>66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce</code></td>
+</tr>
+</tbody>
+</table>
+<p>Nothing was removed from this file.</p>
+<p>This document is quoted in full. It is the document the pack quotes, and it is the customer's.</p>
+<h2>AI disclosure</h2>
+<p>Recorded: AI was used in producing this pack. The record below says when, how, and what validated it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>when</td>
+<td>2026-12-22T11:05:47Z</td>
+</tr>
+<tr>
+<td>how</td>
+<td>an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links</td>
+</tr>
+<tr>
+<td>validated by</td>
+<td>the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it</td>
+</tr>
+<tr>
+<td>researcher attestation</td>
+<td>not recorded</td>
+</tr>
+</tbody>
+</table>
+<p>The researcher attestation is the customer's to make and Arsenal cannot make it for them, so it is listed in the gaps rather than signed here.</p>
+<h2>Time this pack took</h2>
+<p>Measured, so a price can be set from cost rather than guessed. This pack sets no price.</p>
+<table>
+<thead>
+<tr>
+<th>phase</th>
+<th>seconds</th>
+<th>measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>intake (hash the supplied files)</td>
+<td>0.000</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>local run (one intent from the harness on an emulator)</td>
+<td>14.897</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>pipeline run (three readers over the build)</td>
+<td>0.345</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>pack assembly and verdicts</td>
+<td>0.349</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>human review</td>
+<td>not measured</td>
+<td>no reviewer is attached to this build, so it is not measured rather than recorded as zero</td>
+</tr>
+<tr>
+<td>communication</td>
+<td>not measured</td>
+<td>this build does not send the pack anywhere; delivery is the customer's channel</td>
+</tr>
+<tr>
+<td>formatting (render the pack)</td>
+<td>0.000</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>Total of the phases that were measured: 15.591 seconds. Not in that number: human review and communication (recorded as unmeasured above).</p>
+<h2>The runs behind this pack</h2>
+<table>
+<thead>
+<tr>
+<th>tool</th>
+<th>verdict</th>
+<th>reason</th>
+<th>requests sent</th>
+<th>files examined</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>apk_surface</code></td>
+<td><code>found</code></td>
+<td>found_with_pair</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>android_manifest_audit</code></td>
+<td><code>found</code></td>
+<td>found_with_pair</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>apk_deeplink_map</code></td>
+<td><code>found</code></td>
+<td>found_with_pair</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>The local run is <code>https://github.com/Noursms1/curated-arsenal/actions/runs/51040906720</code> at commit <code>d2338c6ff8df4e90c786eeac5fcf786de765097c</code>, against a build hashing to <code>037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2</code>.</p>
+<p>Produced 2026-12-22T11:05:47Z.</p>        </div>
+    </main>
+</body>
+</html>

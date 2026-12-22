@@ -449,3 +449,46 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .coverage { background: #0d1117; border: 1px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 20px 0; }
 .coverage p { margin: 4px 0; font-size: 14.5px; }
 @media (max-width: 720px) { .refusal-readings { grid-template-columns: 1fr; } }
+
+/* The door: what the product is, the sample, the price, and the one way in. */
+.door { max-width: 760px; margin: 0 auto 10px; text-align: left; }
+.door h2 { color: var(--text); font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+.door .door-lead { font-size: 16px; line-height: 1.6; color: #c9d1d9; margin: 0 0 10px; }
+.door .door-line { font-size: 14px; line-height: 1.6; color: #8b949e; margin: 0 0 10px; }
+.door-actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 20px 0 6px; }
+.door-cta { background: var(--accent); color: #000; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; }
+.door-cta:hover { background: #00e6b8; }
+.door-link { color: var(--accent); text-decoration: none; font-size: 14px; border-bottom: 1px solid rgba(0, 255, 204, .35); padding-bottom: 2px; }
+.door-verdicts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 8px; }
+.door-verdict { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: left; }
+.door-verdict code { display: block; color: var(--accent); font-size: 13px; margin-bottom: 6px; }
+.door-verdict p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #8b949e; }
+.door-price { font-size: 14px; color: #c9d1d9; border-left: 3px solid var(--accent); padding-left: 12px; margin: 20px 0; }
+.door-price strong { color: var(--text); }
+.door-not { font-size: 12.5px; line-height: 1.6; color: #8b949e; }
+.inventory-head { max-width: 760px; margin: 40px auto 0; text-align: left; border-top: 1px solid var(--border); padding-top: 24px; }
+.inventory-head h2 { font-size: 20px; color: var(--text); margin: 0 0 8px; }
+.inventory-head p { font-size: 13px; line-height: 1.6; color: #8b949e; margin: 0; }
+@media (max-width: 720px) { .door-verdicts { grid-template-columns: 1fr; } }
+
+/* The sample pack page: the pack itself, rendered, with its tables readable. */
+.sample-pack { max-width: 900px; margin: 0 auto; padding: 0 20px 60px; }
+.sample-pack h1 { font-size: 26px; color: var(--text); margin: 24px 0 10px; }
+.sample-pack h2 { font-size: 21px; color: var(--accent); margin: 34px 0 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.sample-pack h3 { font-size: 16px; color: var(--text); margin: 22px 0 8px; }
+.sample-pack p, .sample-pack li { font-size: 14px; line-height: 1.65; color: #c9d1d9; }
+.sample-pack blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid #d29922; background: #1b1608; color: #e6edf3; font-size: 13.5px; }
+.sample-pack blockquote p { margin: 4px 0; font-size: 13.5px; }
+.sample-pack table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; display: block; overflow-x: auto; }
+.sample-pack th, .sample-pack td { text-align: left; padding: 8px 10px; border: 1px solid var(--border); vertical-align: top; }
+.sample-pack th { background: #161b22; color: #8b949e; font-weight: normal; }
+.sample-pack code { background: #161b22; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #e6edf3; word-break: break-word; }
+.sample-pack strong { color: #fff; }
+.sample-pack hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+
+/* The pilot request form: a checkbox line reads as one sentence, not a block. */
+.access-box .pilot-check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 13px; color: #c9d1d9; line-height: 1.45; }
+.access-box .pilot-check input { width: auto; margin: 3px 0 0; }
+.access-box select { width: 100%; box-sizing: border-box; background: #000; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 4px; font-family: inherit; font-size: 14px; }
+.access-box select:focus { border-color: var(--accent); outline: none; }

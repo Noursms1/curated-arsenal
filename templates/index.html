@@ -2,15 +2,82 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Curated Arsenal | Security Tools</title>
+    <title>Curated Arsenal | Proof packs for one Android build</title>
     <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
 </head>
 <body>
     <header>
         <h1>⚔️ Curated Arsenal</h1>
-        <p>Production-ready security tools, reviewed and refined.</p>
-        <p style="font-size:13px;"><a href="/refusals" style="color:var(--accent);">Refusals</a> · <a href="/request-access" style="color:var(--accent);">Request access</a></p>
-        
+
+        <div class="door">
+            <h2>A proof pack for one Android build.</h2>
+            <p class="door-lead">
+                A pack is made from the build you are authorised to test, the scope or policy
+                document that authorises it, and the evidence you collected. You get back
+                one pack:
+                the hash of that build, its manifest and intent surface, the policy quoted or
+                its silence recorded, and one verdict for each claim you made.
+            </p>
+            <p class="door-line">
+                Arsenal never touches your target and never runs an exploit against a third
+                party. Every answer comes from the files you send and from Arsenal's own run
+                of the same build.
+            </p>
+
+            <div class="door-verdicts">
+                <div class="door-verdict">
+                    <code>supported</code>
+                    <p>Every critical link is Arsenal's own reading, its own run, or a quote
+                    from your policy.</p>
+                </div>
+                <div class="door-verdict">
+                    <code>unsupported</code>
+                    <p>The evidence you sent contradicts the claim.</p>
+                </div>
+                <div class="door-verdict">
+                    <code>cannot_determine</code>
+                    <p>A critical link is your unverified evidence or is missing, and the
+                    pack names which.</p>
+                </div>
+            </div>
+
+            <div class="door-actions">
+                <a class="door-cta" href="/pilot">Request a proof review</a>
+                <a class="door-link" href="/sample">Read the sample pack</a>
+            </div>
+
+            <p class="door-price">
+                <strong>A pilot pack is 499 EUR.</strong> Requesting a review costs nothing;
+                the quote follows a person reading the request.
+            </p>
+
+            <p class="door-not">
+                What the verdict does not say: it is about the sufficiency of the evidence.
+                It is not a statement that the app is secure, that a vulnerability is
+                confirmed, or that a report will be accepted or paid. Authorisation, testing,
+                submission and disclosure remain yours.
+            </p>
+            <p class="door-not">
+                The sample answers three claims about one synthetic build three different
+                ways: one supported, one not supported by the evidence sent, one that cannot
+                be determined from it.
+            </p>
+        </div>
+
+        <div class="inventory-head">
+            <h2>The tools, as inventory</h2>
+            <p>
+                The scanning tools below are an internal capability, not an interface: they
+                are what a pack draws on, they run against assets you are authorised to test,
+                and a pack is about one build and the evidence for a claim, not about a scan.
+                The catalogue, its counts and its coverage are documented in the repository.
+            </p>
+            <p>
+                <a href="/refusals" style="color:var(--accent);">Refusals</a> ·
+                <a href="/request-access" style="color:var(--accent);">Request access to the tool API</a>
+            </p>
+        </div>
+
         <!-- Workflow Section -->
         <div class="workflow-box">
             <h3>🚀 Auto Recon Workflow</h3>

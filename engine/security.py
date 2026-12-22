@@ -467,13 +467,13 @@ def current_call() -> ApiCall:
     return g.api_call
 
 
-def form_route():
-    """Decorator for the public access-request form.
+def form_route(bucket: str = "access-request"):
+    """Decorator for a public form that writes a record and nothing else.
 
-    No key is involved: the form is for people who do not have one yet. Two
-    limits apply, both per address: the shared per-minute one, and a slower
-    window on this route because it writes a record. The route never runs a
-    tool, so a request cannot become a scan.
+    No key is involved: these forms are for people who do not have one yet. Two limits
+    apply, both per address: the shared per-minute one, and a slower window on this route
+    because it writes a record. `bucket` keeps two forms from spending each other's window.
+    The route never runs a tool, so a request cannot become a scan.
     """
 
     def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
@@ -485,7 +485,7 @@ def form_route():
                 (FORM_LIMITER, FORM_LIMIT_PER_WINDOW),
             ):
                 allowed, _remaining, retry_after = limiter.hit(
-                    "%s|access-request" % call.caller_id, limit
+                    "%s|%s" % (call.caller_id, bucket), limit
                 )
                 if not allowed:
                     return call.deny(

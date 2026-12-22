@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | Request received</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body>
+    <header>
+        <h1>⚔️ Request received</h1>
+        <p>Case {{ record.case_id }} is recorded. No file was sent, and none is wanted yet.</p>
+        <p style="font-size:13px;"><a href="/sample" style="color:var(--accent);">Read the sample pack</a> · <a href="/" style="color:var(--accent);">What a pack is</a></p>
+    </header>
+
+    <main>
+        <div class="access-box">
+            <h3>What we have</h3>
+            <table class="access-table">
+                <tbody>
+                    <tr><th>Case</th><td>{{ record.case_id }}</td></tr>
+                    <tr><th>Received</th><td>{{ record.submitted_at }}</td></tr>
+                    <tr><th>From</th><td>{{ record.requester.name }} · {{ record.requester.company }} · {{ record.requester.email }}</td></tr>
+                    <tr><th>Build</th><td>{{ record.package_name }}</td></tr>
+                    <tr><th>Claim</th><td>{{ record.claim_label }}</td></tr>
+                    <tr><th>Evidence you have</th><td>{{ record.evidence_labels | join(', ') }}</td></tr>
+                    <tr><th>Your right to test</th><td>{{ record.authorisation.claimed_label }} — recorded as <code>{{ record.authorisation.basis }}</code>, not checked</td></tr>
+                    <tr><th>Needed by</th><td>{{ record.needed_by }}</td></tr>
+                </tbody>
+            </table>
+            <p class="access-hint">{{ record.next }}</p>
+            {% if record.note %}
+            <p class="access-hint">Your note: {{ record.note }}</p>
+            {% endif %}
+        </div>
+
+        <div class="access-box">
+            <h3>What happens next</h3>
+            <p class="access-hint">
+                A person reads this and answers with what a pack would cover for this build: the
+                claims it would take, the evidence it would need for each, and the price. If the
+                case is accepted, the terms are agreed and your right to hand the files over is
+                confirmed in writing before anything is transferred.
+            </p>
+            <p class="access-hint">
+                Do not send the build, keys or customer data until that transfer is agreed. If
+                you need to add something to this case, reply to the answer with the case id.
+            </p>
+        </div>
+    </main>
+</body>
+</html>

@@ -16,6 +16,7 @@
     var keyBox = document.getElementById('keyBox');
     var requestsBody = document.querySelector('#requestsTable tbody');
     var callersBody = document.querySelector('#callersTable tbody');
+    var pilotBody = document.querySelector('#pilotTable tbody');
 
     var state = { secret: '', plans: [], defaultPlan: 'free' };
 
@@ -230,18 +231,22 @@
         return Promise.all([
             api('/api/admin/requests'),
             api('/api/admin/callers'),
-            api('/api/admin/session')
+            api('/api/admin/session'),
+            api('/api/admin/pilot')
         ]).then(function (results) {
             var requests = results[0];
             var callers = results[1];
             var session = results[2];
+            var pilot = results[3];
             state.plans = (session.plans && session.plans.plans) || [];
             state.defaultPlan = (session.plans && session.plans.default) || 'free';
             summaryLine.textContent = requests.pending + ' pending · ' + callers.total +
-                ' callers · ' + callers.active + ' active · state store: ' +
+                ' callers · ' + callers.active + ' active · ' + pilot.total +
+                ' pilot requests · state store: ' +
                 (session.access && session.access.state_store || 'unknown');
             renderRequests(requests.requests);
             renderCallers(callers.callers);
+            renderPilot(pilot.requests);
         }).catch(function (error) {
             if (error.status === 401 || error.status === 503) {
                 lock();
@@ -249,6 +254,31 @@
                 return;
             }
             say(banner, error.message, 'bad');
+        });
+    }
+
+    function renderPilot(requests) {
+        pilotBody.innerHTML = '';
+        if (!requests || !requests.length) {
+            var empty = document.createElement('tr');
+            textCell(empty, 'No pilot requests yet.', 'access-muted');
+            empty.firstChild.colSpan = 7;
+            pilotBody.appendChild(empty);
+            return;
+        }
+        requests.forEach(function (item) {
+            var row = document.createElement('tr');
+            textCell(row, (item.submitted_at || '').replace('T', ' ').replace('Z', ''));
+            var who = item.requester || {};
+            textCell(row, [who.name, who.company, who.email].filter(Boolean).join(' · '));
+            textCell(row, item.package_name);
+            textCell(row, item.claim_label);
+            textCell(row, (item.evidence_labels || []).join('; '));
+            var authorisation = item.authorisation || {};
+            textCell(row, (authorisation.claimed_label || '') + ' (' +
+                (authorisation.basis || 'client_attested') + ', not checked)');
+            textCell(row, item.needed_by);
+            pilotBody.appendChild(row);
         });
     }
 
@@ -279,6 +309,7 @@
         keyBox.innerHTML = '';
         requestsBody.innerHTML = '';
         callersBody.innerHTML = '';
+        pilotBody.innerHTML = '';
     }
 
     unlockButton.addEventListener('click', unlock);
