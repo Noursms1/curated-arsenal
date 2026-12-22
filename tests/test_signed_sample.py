@@ -250,7 +250,7 @@ def test_the_proposal_step_is_scoped_and_guarded():
     assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
     step = next(item for item in job["steps"]
                 if item.get("name", "").startswith("Propose the generated files"))
-    assert "refs/heads/proof-pack-sample/generated" in step["if"]
+    assert "refs/heads/proof-pack-sample-generated" in step["if"]
     script = step["run"]
     assert "--force" not in script
     assert "gh pr create" in script

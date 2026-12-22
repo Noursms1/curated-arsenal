@@ -264,9 +264,14 @@ jobs:
         # and that run must not open another one. The guard is the branch name,
         # because the branch is what the run acts on; the actor check is the second
         # belt, for a person pushing that branch by hand.
+        #
+        # The proposal branch is a sibling of the branch under test, not a child:
+        # git will not create refs/heads/proof-pack-sample/generated while
+        # refs/heads/proof-pack-sample exists, because a ref cannot also be a
+        # directory of refs.
         if: |
           always() &&
-          !startsWith(github.ref, 'refs/heads/proof-pack-sample/generated') &&
+          !startsWith(github.ref, 'refs/heads/proof-pack-sample-generated') &&
           github.actor != 'github-actions[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -283,7 +288,7 @@ jobs:
             echo "::error title=generated file outside the allowed paths::this run changed files the job is not allowed to propose; the list is above"
             exit 1
           fi
-          branch="proof-pack-sample/generated"
+          branch="proof-pack-sample-generated"
           base="${GITHUB_REF_NAME}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
