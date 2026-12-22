@@ -88,6 +88,45 @@ def _comparison_target(target: Any) -> str:
         return str(target or "")
 
 
+def owner_of(run: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Who a kept run belongs to, or None for a run kept before owners existed.
+
+    The owner is the caller's key label and the caller id the access layer
+    resolves it to. A run with no owner is not public: it is a run made before
+    this record carried one, and it is readable by the admin view and by nobody
+    else until it is claimed.
+    """
+    owner = (run or {}).get("owner")
+    if not isinstance(owner, dict):
+        return None
+    label = str(owner.get("label") or "").strip()
+    caller_id = str(owner.get("id") or "").strip()
+    if not label and not caller_id:
+        return None
+    return {"id": caller_id or None, "label": label or None}
+
+
+def owner_id(owner: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The identity a read is filtered on: the caller id, else the label."""
+    owner = owner or {}
+    return str(owner.get("id") or owner.get("label") or "").strip() or None
+
+
+def belongs_to(run: Optional[Dict[str, Any]], owner: Optional[Dict[str, Any]]) -> bool:
+    """Whether this run is the given caller's to read.
+
+    No owner on the caller means the admin view, which reads everything. A run
+    with no owner belongs to no caller, so it is not readable by one.
+    """
+    wanted = owner_id(owner)
+    if wanted is None:
+        return True
+    kept = owner_of(run)
+    if kept is None:
+        return False
+    return owner_id(kept) == wanted or (kept.get("label") or None) == (owner or {}).get("label")
+
+
 def _run_id(program: str, target: str, at: str, findings: List[Dict[str, Any]]) -> str:
     """A run's identity: what was run, where, when, and what it found.
 
@@ -152,7 +191,8 @@ def make_run(*, program: Optional[str], target: str, route: str,
              state: str = "finished",
              verdict: Optional[str] = None,
              verdict_reason: Optional[str] = None,
-             ai: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+             ai: Optional[Dict[str, Any]] = None,
+             owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
     A field this record cannot fill is written as null with the reason, never
@@ -165,6 +205,9 @@ def make_run(*, program: Optional[str], target: str, route: str,
         "run_id": entry_run_id,
         "at": at,
         "route": route,
+        # Who asked. A run kept without this is readable by the admin view only,
+        # so a caller cannot read another caller's target, findings or report.
+        "owner": owner_of({"owner": owner}),
         "program": program or None,
         "target": _comparison_target(target),
         "target_raw": target,
@@ -635,9 +678,17 @@ class History:
         return self.append(entry)
 
     def runs(self, program: Optional[str] = None, target: Optional[str] = None,
-             limit: int = 20) -> List[Dict[str, Any]]:
-        """Newest first, optionally narrowed to one program and target."""
+             limit: int = 20,
+             owner: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        """Newest first, optionally narrowed to one program, target and owner.
+
+        `owner` is the caller asking. Omitted means the admin view, which reads
+        every run; given means only that caller's runs, and never the runs kept
+        before owners were recorded.
+        """
         rows = self._load()["runs"]
+        if owner is not None:
+            rows = [row for row in rows if belongs_to(row, owner)]
         if program is not None:
             rows = [row for row in rows if (row.get("program") or None) == (program or None)]
         if target is not None:
@@ -647,15 +698,46 @@ class History:
         rows = list(reversed(rows))
         return rows[:max(1, int(limit))]
 
-    def run(self, run_id: str) -> Optional[Dict[str, Any]]:
+    def run(self, run_id: str,
+            owner: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        """One run by id, and None when it is not this caller's to read.
+
+        None rather than a refusal, because the route answers 404: whether
+        another caller's run exists is itself that caller's information.
+        """
         for row in reversed(self._load()["runs"]):
             if row.get("run_id") == run_id:
+                if owner is not None and not belongs_to(row, owner):
+                    return None
                 return row
         return None
 
-    def latest_with_diff(self, program: Optional[str], target: str) -> Dict[str, Any]:
+    def claim_unowned(self, owner: Dict[str, Any]) -> Dict[str, Any]:
+        """Give every run kept before owners existed to one caller.
+
+        A run made before this record carried an owner belongs to no one, and
+        the alternative to claiming it is losing the owner's own history to a
+        change he did not ask for. The admin view does this once, by label, and
+        it says how many runs it moved.
+        """
+        cleaned = owner_of({"owner": owner})
+        if cleaned is None or not cleaned.get("label"):
+            raise HistoryError("a claim needs a caller label")
+        doc = self._load()
+        moved = 0
+        for index, row in enumerate(doc["runs"]):
+            if owner_of(row) is not None:
+                continue
+            doc["runs"][index] = dict(row, owner=cleaned)
+            moved += 1
+        if moved:
+            self._save(doc)
+        return {"owner": cleaned, "runs_claimed": moved}
+
+    def latest_with_diff(self, program: Optional[str], target: str,
+                         owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """The target's last two runs, and what changed between them."""
-        rows = self.runs(program=program, target=target, limit=2)
+        rows = self.runs(program=program, target=target, limit=2, owner=owner)
         if not rows:
             return {"target": target, "program": program, "run": None,
                     "previous": None, "diff": diff(None, {"findings": []})}
@@ -677,17 +759,24 @@ class History:
             "pruned_runs": int(doc.get("pruned_runs") or 0),
         }
 
-    def targets(self, program: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Every target with history, newest activity first."""
+    def targets(self, program: Optional[str] = None,
+                owner: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        """Every target with history, newest activity first.
+
+        A target is a list of runs, so it is filtered the same way they are: a
+        caller sees the targets it ran against and no others.
+        """
         seen: Dict[tuple, Dict[str, Any]] = {}
         for row in self._load()["runs"]:
+            if owner is not None and not belongs_to(row, owner):
+                continue
             if program is not None and (row.get("program") or None) != (program or None):
                 continue
             key = (row.get("program"), row.get("target"))
             entry = seen.setdefault(key, {
                 "program": row.get("program"), "target": row.get("target"),
                 "run_count": 0, "last_run_at": "", "last_run_id": "",
-                "last_counts": {},
+                "last_counts": {}, "owner": (owner_of(row) or {}).get("label"),
             })
             entry["run_count"] += 1
             if str(row.get("at") or "") >= str(entry["last_run_at"] or ""):

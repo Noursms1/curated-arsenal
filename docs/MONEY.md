@@ -294,3 +294,36 @@ never travel with the invoice.
 - **It cannot make a platform term out of an opinion.** A `platform_terms` basis
   with no quote and no note is a load error, and a `conditional` state with no
   sentence imposing the condition is one too.
+
+## What a price may attach to
+
+A price attaches to **a tool's verdict**, never to a request that happened and
+never to a result nobody verified. `engine/billing.py` builds the line, and an
+order is `billing.order(...)` over the lines one request produced:
+
+- `found` and `clean-checked` are billable. A clean result is work: the run
+  counted what it examined and found nothing.
+- `not-checked` is not billable, and a price offered for it is refused by name
+  (`price_refused: not_billable`, or `billing.NotBillable` from the loud form).
+  Nothing billable attaches to an unverified result.
+- An order counts billable and not-checked runs separately and never adds them,
+  and it has **no total** when a billable line carries no price. A total that
+  silently leaves out the part nobody priced is a wrong number, not an
+  incomplete one.
+- Prices are whole numbers of a currency's minor unit with the currency named.
+  A float price and a price with no currency are refused.
+
+What a tool costs is **not decided here**. The caller supplies the price or
+there is no price, and every response that carries a line says so. The
+free-versus-paid split is still the owner's decision; this module is the
+mechanism that decision will read, not the decision.
+
+## The first verified result
+
+`engine/first_result.py` keeps the state a rule like "payment becomes mandatory
+after the first successful hunt" needs, and which did not exist: for each
+caller, the day they first had a verified result, and the run that took them
+over. Only `found` and `clean-checked` count, a `not-checked` run is refused by
+name, and only the first is kept - it is a threshold, not a tally. Nothing
+enforces it yet: no payment switch is turned on, and `GET /api/admin/usage`
+reports it beside the usage record.
