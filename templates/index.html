@@ -6,70 +6,76 @@
     <title>Curated Arsenal | Proof packs for one Android build</title>
     <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
 </head>
-<body>
-    <header>
-        <h1 class="door-title">⚔️ Curated Arsenal</h1>
+<body class="door-page">
+    <header class="site-head">
+        <p class="eyebrow">Curated Arsenal</p>
+        <h1 class="site-title">A proof pack for one Android build.</h1>
+        <p class="lede">
+            A pack is made from the build you are authorised to test, the scope or policy
+            document that authorises it, and the evidence you collected. You get back one pack:
+            the hash of that build, its manifest and intent surface, the policy quoted or its
+            silence recorded, and one verdict for each claim you made.
+        </p>
+        <div class="cta-row">
+            <a class="btn btn-primary" href="/pilot">Request a proof review</a>
+            <a class="btn btn-quiet" href="/sample">Read the sample pack</a>
+        </div>
+        <p class="price">
+            <strong>499 EUR for one build, up to three claims.</strong> A fourth claim or a
+            second build is a quote. Requesting a review costs nothing.
+        </p>
+    </header>
 
-        <div class="door">
-            <h2>A proof pack for one Android build.</h2>
-            <p class="door-lead">
-                A pack is made from the build you are authorised to test, the scope or policy
-                document that authorises it, and the evidence you collected. You get back
-                one pack:
-                the hash of that build, its manifest and intent surface, the policy quoted or
-                its silence recorded, and one verdict for each claim you made.
-            </p>
-            <p class="door-line">
+    <main class="site-main">
+        <section class="section">
+            <h2 class="section-title">What the verdict says</h2>
+            <p>
                 Arsenal never touches your target and never runs an exploit against a third
                 party. Every answer comes from the files you send: the build is read, your
                 policy is quoted or its silence recorded, and nothing is run against anybody.
             </p>
-
-            <div class="door-verdicts">
-                <div class="door-verdict">
-                    <code>supported</code>
+            <ul class="verdicts">
+                <li class="verdict verdict-supported">
+                    <span class="verdict-word">supported</span>
                     <p>Every critical link is Arsenal's own reading, its own run, or a quote
                     from your policy.</p>
-                </div>
-                <div class="door-verdict">
-                    <code>unsupported</code>
+                </li>
+                <li class="verdict verdict-unsupported">
+                    <span class="verdict-word">unsupported</span>
                     <p>The evidence you sent contradicts the claim.</p>
-                </div>
-                <div class="door-verdict">
-                    <code>cannot_determine</code>
-                    <p>a critical link is the customer's unverified evidence, is missing, or
-                    was checked and is inconclusive, and the pack names which</p>
-                </div>
-            </div>
+                </li>
+                <li class="verdict verdict-undetermined">
+                    <span class="verdict-word">cannot_determine</span>
+                    <p>A critical link is the customer's unverified evidence, is missing, or
+                    was checked and is inconclusive, and the pack names which.</p>
+                </li>
+            </ul>
+        </section>
 
-            <div class="door-actions">
-                <a class="door-cta" href="/pilot">Request a proof review</a>
-                <a class="door-link" href="/sample">Read the sample pack</a>
-            </div>
-
-            <p class="door-price">
-                <strong>499 EUR for one build, up to three claims.</strong> A fourth claim or
-                a second build is a quote. Requesting a review costs nothing.
+        <section class="section">
+            <h2 class="section-title">What the verdict does not say</h2>
+            <p>
+                It is about the sufficiency of the evidence. It is not a statement that the app
+                is secure, that a vulnerability is confirmed, or that a report will be accepted
+                or paid. Authorisation, testing, submission and disclosure remain yours.
             </p>
-
-            <p class="door-not">
-                What the verdict does not say: it is about the sufficiency of the evidence.
-                It is not a statement that the app is secure, that a vulnerability is
-                confirmed, or that a report will be accepted or paid. Authorisation, testing,
-                submission and disclosure remain yours.
+            <p>
+                The sample answers three claims about one synthetic build three different ways:
+                one supported, one not supported by the evidence sent, one that cannot be
+                determined from it.
             </p>
-            <p class="door-not">
-                The sample answers three claims about one synthetic build three different
-                ways: one supported, one not supported by the evidence sent, one that cannot
-                be determined from it.
-            </p>
-        </div>
+        </section>
+    </main>
 
-        <p class="door-close">
+    <footer class="site-foot">
+        <p>
             The tools and their governance are documented in the
-            <a href="https://github.com/Noursms1/curated-arsenal" style="color:var(--accent);">repository</a>.
-            The pack runs no scan against a customer's target.
+            <a href="https://github.com/Noursms1/curated-arsenal">repository</a>. The pack runs no scan against a customer's target.
         </p>
-    </header>
+        <p class="foot-operator">
+            Operator settings: <a href="/settings">where the keys go</a>. They stay in the
+            browser tab and are sent with each request; nothing is stored on the server.
+        </p>
+    </footer>
 </body>
 </html>

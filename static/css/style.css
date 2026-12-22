@@ -567,3 +567,137 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
 
 /* The one line at the end of the door, where the tool panels used to be. */
 .door-close { max-width: 760px; margin: 26px auto 0; text-align: left; font-size: 12.5px; line-height: 1.6; color: #8b949e; }
+
+/* Operator settings: the key surface, and nothing else. A field is 48px and 16px so a
+   phone does not zoom on focus, the label sits above it, and a button takes its own line
+   instead of crowding the field beside it. */
+.door-operator { margin-top: 10px; }
+.settings-surface { max-width: 620px; margin: 0 auto; padding: 0 16px 48px; }
+.settings-surface .settings-note { font-size: 13px; line-height: 1.6; color: #8b949e; border-left: 2px solid var(--accent); padding-left: 12px; margin: 0 0 8px; }
+.settings-surface .h1-settings { border: none; background: transparent; padding: 0; }
+.settings-surface .h1-settings h3 { font-size: 15px; margin: 26px 0 4px; }
+.settings-surface .settings-label { display: block; font-size: 13px; color: #c9d1d9; margin: 16px 0 6px; }
+.settings-surface .h1-settings input { height: 48px; font-size: 16px; margin-bottom: 2px; }
+.settings-surface .settings-help { font-size: 12.5px; line-height: 1.5; color: #8b949e; margin: 0 0 10px; }
+.settings-surface .h1-settings button { display: block; width: 100%; height: 44px; margin: 10px 0 0; font-size: 14px; }
+.settings-surface .h1-settings .h1-hint { font-size: 12.5px; }
+
+/* ── The door: one type scale, one spacing rhythm, and verdicts that differ by state ──
+   The page argues that it says what it does and does not judge, so nothing here is
+   decoration: the scale and the steps are the whole visual system, and the only colour
+   that does work is the verdict word's. */
+.door-page {
+    --fs-meta: 12.5px;
+    --fs-small: 14px;
+    --fs-body: 16.5px;
+    --fs-lead: 19px;
+    --fs-h2: 22px;
+    --fs-h1: 38px;
+    --s-1: 8px;
+    --s-2: 16px;
+    --s-3: 24px;
+    --s-4: 40px;
+    --s-5: 64px;
+    --measure: 66ch;
+    --ink: #e6edf3;
+    --ink-soft: #9aa7b4;
+    --line: rgba(255, 255, 255, .10);
+    background: #0b0f14;
+    color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.door-page .site-head, .door-page .site-main, .door-page .site-foot {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 var(--s-3);
+    text-align: left;
+}
+.door-page header, .door-page main { background: none; border: none; }
+.door-page .site-head { padding-top: var(--s-5); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.door-page .eyebrow {
+    font-size: var(--fs-meta);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 var(--s-3);
+}
+.door-page .site-title {
+    font-size: var(--fs-h1);
+    line-height: 1.12;
+    letter-spacing: -.02em;
+    font-weight: 600;
+    margin: 0 0 var(--s-2);
+    max-width: 20ch;
+}
+.door-page .lede {
+    font-size: var(--fs-lead);
+    line-height: 1.55;
+    color: var(--ink-soft);
+    max-width: var(--measure);
+    margin: 0 0 var(--s-3);
+}
+.door-page .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.door-page .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 var(--s-3);
+    border-radius: 6px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+}
+.door-page .btn-primary { background: #00d9b0; color: #06231d; }
+.door-page .btn-primary:hover { background: #24e8c1; }
+.door-page .btn-quiet { border-color: var(--line); color: var(--ink); }
+.door-page .btn-quiet:hover { border-color: rgba(255, 255, 255, .3); }
+.door-page .price { font-size: var(--fs-small); color: var(--ink-soft); margin: 0; max-width: var(--measure); line-height: 1.6; }
+.door-page .price strong { color: var(--ink); font-weight: 600; }
+.door-page .site-main { padding-top: var(--s-4); padding-bottom: var(--s-4); }
+.door-page .section { margin: 0 0 var(--s-5); }
+.door-page .section:last-child { margin-bottom: 0; }
+.door-page .section-title {
+    font-size: var(--fs-h2);
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin: 0 0 var(--s-2);
+}
+.door-page .section p { font-size: var(--fs-body); line-height: 1.65; color: var(--ink-soft); max-width: var(--measure); margin: 0 0 var(--s-2); }
+.door-page .section p:last-child { margin-bottom: 0; }
+.door-page .verdicts { list-style: none; padding: 0; margin: var(--s-3) 0 0; display: grid; gap: var(--s-2); }
+.door-page .verdict {
+    border: 1px solid var(--line);
+    border-left-width: 3px;
+    border-radius: 4px;
+    padding: var(--s-2) var(--s-3);
+    background: rgba(255, 255, 255, .02);
+}
+.door-page .verdict-word {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin-bottom: 4px;
+}
+.door-page .verdict p { font-size: var(--fs-small); line-height: 1.55; margin: 0; color: var(--ink-soft); max-width: var(--measure); }
+.door-page .verdict-supported { border-left-color: #00d9b0; }
+.door-page .verdict-supported .verdict-word { color: #00d9b0; }
+.door-page .verdict-unsupported { border-left-color: #ff8f6b; }
+.door-page .verdict-unsupported .verdict-word { color: #ff8f6b; }
+.door-page .verdict-undetermined { border-left-color: #7f8ea3; }
+.door-page .verdict-undetermined .verdict-word { color: #b7c3d0; }
+.door-page .site-foot { border-top: 1px solid var(--line); padding-top: var(--s-3); padding-bottom: var(--s-5); }
+.door-page .site-foot p { font-size: var(--fs-small); line-height: 1.6; color: var(--ink-soft); margin: 0 0 var(--s-1); max-width: var(--measure); }
+.door-page .site-foot a, .door-page .section a { color: #7ee7d2; text-decoration: none; border-bottom: 1px solid rgba(126, 231, 210, .35); }
+.door-page .foot-operator { font-size: var(--fs-meta); }
+@media (max-width: 520px) {
+    .door-page { --fs-h1: 29px; --fs-lead: 17.5px; --fs-h2: 20px; --fs-body: 16px; }
+    .door-page .site-head { padding-top: var(--s-4); }
+    .door-page .site-main { padding-top: var(--s-3); }
+    .door-page .section { margin-bottom: var(--s-4); }
+    .door-page .btn { width: 100%; }
+}

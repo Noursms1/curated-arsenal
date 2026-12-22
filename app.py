@@ -2118,6 +2118,18 @@ def sample_pack():
     return render_template("sample.html", pack=page), (200 if page["available"] else 503)
 
 
+@app.route("/settings")
+def operator_settings():
+    """Where the operator's own keys go.
+
+    Credentials only: no tool list, no target, no run control. The panel is the same
+    renderSettings the tool page uses, so a key is handled in one place; this page only
+    gives it a surface of its own, because a key field hidden inside a tool page is a key
+    field nobody finds.
+    """
+    return render_template("settings.html")
+
+
 @app.route("/tool/<tool_id>")
 def tool_detail(tool_id: str):
     tool = registry().get(tool_id)
