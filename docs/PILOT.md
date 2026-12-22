@@ -84,12 +84,18 @@ so the copy can be checked against its source.
 
 | key | what it is |
 | --- | --- |
-| `ARSENAL_PILOT_TELEGRAM_TOKEN` | bot token from BotFather |
-| `ARSENAL_PILOT_TELEGRAM_CHAT_ID` | the chat or channel that receives the announcement |
-| `ARSENAL_PILOT_TELEGRAM_API` | optional; defaults to `https://api.telegram.org`, overridable for a stub |
+| `TELEGRAM_BOT_TOKEN` | bot token from BotFather. Set in Vercel. Never in this repository, never logged, never echoed |
+| `TELEGRAM_CHAT_ID` | the chat the bot posts to |
 | `ARSENAL_PILOT_ADMIN_URL` | the `/admin` link that goes in the message |
-| `ARSENAL_PILOT_NOTIFY_URL` | optional webhook, used only if no chat id is configured |
-| `ARSENAL_PILOT_NOTIFY_TOKEN` | optional bearer token for that webhook |
+| `TELEGRAM_API_BASE` | optional; defaults to `https://api.telegram.org`. A seam for a stub, not a destination |
+
+The bot is the owner's own: made at BotFather, send-only, in no group, with no commands and no
+webhook (`setWebhook` is never called). There is no fallback transport and no default chat.
+
+`GET /api/admin/pilot/telegram-chat-id` (admin secret) calls `getUpdates` with the token from the
+environment and shows the bot's latest chat id, so the value for `TELEGRAM_CHAT_ID` can be read
+rather than guessed. It reads and displays; it sends nothing. Its refusal is identical whether
+the token is absent, wrong, or the call failed.
 
 With none of them set, a request is still stored and its announcement is marked `failed` with
 `no destination configured`. The message carries the request id and the `/admin` link: no name,

@@ -486,14 +486,13 @@ def find_by_key(book, key: str) -> Optional[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------- notification
-# The transport is Telegram: the owner gets a message the moment a request is written. The
-# message carries the request id and the /admin link and nothing else - no name, no address, no
-# claim, no counts. Everything is configuration; nothing is hardcoded and nothing is invented.
-NOTIFY_URL_ENV = "ARSENAL_PILOT_NOTIFY_URL"          # a webhook, if one is ever configured instead
-NOTIFY_TOKEN_ENV = "ARSENAL_PILOT_NOTIFY_TOKEN"
-TELEGRAM_TOKEN_ENV = "ARSENAL_PILOT_TELEGRAM_TOKEN"
-TELEGRAM_CHAT_ENV = "ARSENAL_PILOT_TELEGRAM_CHAT_ID"
-TELEGRAM_API_ENV = "ARSENAL_PILOT_TELEGRAM_API"      # overridable so a test can point it at a stub
+# The transport is Telegram, and only Telegram: a send-only bot the owner made himself. The
+# message carries the request id, the arrival time and the /admin link, and nothing else - no
+# name, no address, no claim, no evidence. There is no fallback transport and no default chat:
+# if the two variables are absent the announcement is `failed`, which is the correct state.
+TELEGRAM_TOKEN_ENV = "TELEGRAM_BOT_TOKEN"
+TELEGRAM_CHAT_ENV = "TELEGRAM_CHAT_ID"
+TELEGRAM_API_ENV = "TELEGRAM_API_BASE"           # optional; a seam for a stub, not a destination
 TELEGRAM_API_DEFAULT = "https://api.telegram.org"
 ADMIN_URL_ENV = "ARSENAL_PILOT_ADMIN_URL"
 
@@ -506,46 +505,59 @@ def _env(env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     return os.environ if env is None else env
 
 
+def telegram_token(env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """Read where it is used, never stored, never logged, never echoed."""
+    return (_env(env).get(TELEGRAM_TOKEN_ENV) or "").strip() or None
+
+
+def telegram_chat(env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    return (_env(env).get(TELEGRAM_CHAT_ENV) or "").strip() or None
+
+
 def notification_destination(env: Optional[Dict[str, str]] = None) -> Optional[str]:
-    """A label for where the announcement goes. It is a chat id or a URL, never a secret."""
-    source = _env(env)
-    chat = (source.get(TELEGRAM_CHAT_ENV) or "").strip()
-    if chat:
-        return "telegram:" + chat
-    url = (source.get(NOTIFY_URL_ENV) or "").strip()
-    return url or None
+    """A label for where the announcement goes: the chat id, which is not a secret."""
+    chat = telegram_chat(env)
+    return ("telegram:" + chat) if chat else None
 
 
 def admin_url(env: Optional[Dict[str, str]] = None) -> Optional[str]:
     return (_env(env).get(ADMIN_URL_ENV) or "").strip() or None
 
 
-def _post_json(url: str, payload: Dict[str, Any], token: Optional[str] = None) -> None:
-    """One POST, five seconds, no redirects, and a non-2xx is a failure."""
-    import urllib.error
+def _api_base(env: Optional[Dict[str, str]] = None) -> str:
+    return ((_env(env).get(TELEGRAM_API_ENV) or TELEGRAM_API_DEFAULT).strip().rstrip("/"))
+
+
+def _post_json(url: str, payload: Dict[str, Any]) -> None:
+    """One POST, five seconds, and a non-2xx is a failure."""
     import urllib.request
 
-    body = json.dumps(payload).encode("utf-8")
-    request = urllib.request.Request(url, data=body, method="POST")
+    request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="POST")
     request.add_header("Content-Type", "application/json")
-    if token:
-        request.add_header("Authorization", "Bearer " + token)
     with urllib.request.urlopen(request, timeout=5) as response:
         if response.status >= 400:
             raise RuntimeError("the destination answered %d" % response.status)
 
 
+def _get_json(url: str) -> Dict[str, Any]:
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=5) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
 def telegram_notifier(env: Optional[Dict[str, str]] = None):
-    """The chosen transport: the Bot API, from a token and a chat id held in configuration."""
-    source = _env(env)
-    token = (source.get(TELEGRAM_TOKEN_ENV) or "").strip()
-    chat = (source.get(TELEGRAM_CHAT_ENV) or "").strip()
+    """The Bot API, from the two variables. Absent either one, there is no notifier."""
+    token = telegram_token(env)
+    chat = telegram_chat(env)
     if not token or not chat:
         return None
-    base = (source.get(TELEGRAM_API_ENV) or TELEGRAM_API_DEFAULT).strip().rstrip("/")
+    base = _api_base(env)
 
     def send(payload: Dict[str, Any]) -> None:
         lines = ["New proof-pack request: " + payload["request_id"]]
+        if payload.get("arrived_at"):
+            lines.append("Arrived: " + payload["arrived_at"])
         if payload.get("admin_url"):
             lines.append(payload["admin_url"])
         _post_json(base + "/bot" + token + "/sendMessage",
@@ -555,22 +567,39 @@ def telegram_notifier(env: Optional[Dict[str, str]] = None):
     return send
 
 
-def webhook_notifier(env: Optional[Dict[str, str]] = None):
-    """A plain webhook, if that is what is configured instead of Telegram."""
-    source = _env(env)
-    url = (source.get(NOTIFY_URL_ENV) or "").strip()
-    if not url:
-        return None
-    token = (source.get(NOTIFY_TOKEN_ENV) or "").strip()
-
-    def send(payload: Dict[str, Any]) -> None:
-        _post_json(url, payload, token or None)
-
-    return send
+READ_FAILED = "The bot could not be read, so nothing was shown. Nothing was changed."
 
 
-def notifier_from_env(env: Optional[Dict[str, str]] = None):
-    return telegram_notifier(env) or webhook_notifier(env)
+def latest_chat_id(env: Optional[Dict[str, str]] = None) -> str:
+    """The chat id of the bot's most recent message, read with getUpdates.
+
+    It reads and displays; it sends nothing and registers nothing. The refusal is the same
+    whether the token is absent, wrong, or the call failed, so the page says nothing about
+    which of those it is.
+    """
+    token = telegram_token(env)
+    if not token:
+        raise PilotError("", READ_FAILED, 503)
+    url = (_api_base(env) + "/bot" + token +
+           "/getUpdates?limit=1&offset=-1&allowed_updates=%5B%22message%22%5D")
+    try:
+        payload = _get_json(url)
+    except Exception:
+        raise PilotError("", READ_FAILED, 503)
+    if not isinstance(payload, dict) or not payload.get("ok"):
+        raise PilotError("", READ_FAILED, 503)
+    updates = payload.get("result") or []
+    if not updates:
+        raise PilotError("", "The bot has no messages yet. Send it one message, then reload.",
+                         409)
+    update = updates[-1] if isinstance(updates, list) else {}
+    message = (update.get("message") or update.get("channel_post") or {})
+    chat = message.get("chat") or {}
+    chat_id = chat.get("id")
+    if chat_id is None:
+        raise PilotError("", "The last update carries no chat id. Send the bot a message.",
+                         409)
+    return str(chat_id)
 
 
 def notify(book, record: Dict[str, Any], notifier=None,
@@ -580,7 +609,7 @@ def notify(book, record: Dict[str, Any], notifier=None,
     The visitor's answer never depends on this. A request that was stored and not announced
     is still a stored request, and its state says so until somebody retries it.
     """
-    send = notifier if notifier is not None else notifier_from_env(env)
+    send = notifier if notifier is not None else telegram_notifier(env)
     state = dict(record.get("notification") or {})
     state.setdefault("attempts", 0)
     state["destination"] = notification_destination(env)
@@ -590,7 +619,7 @@ def notify(book, record: Dict[str, Any], notifier=None,
         state.update({"state": NOTIFY_FAILED, "last_error": "no destination configured"})
     else:
         payload = {"event": "pilot_request", "request_id": record["case_id"],
-                   "admin_url": admin_url(env)}
+                   "arrived_at": record.get("submitted_at"), "admin_url": admin_url(env)}
         try:
             send(payload)
         except Exception as exc:

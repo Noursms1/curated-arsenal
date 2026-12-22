@@ -257,6 +257,20 @@
         });
     }
 
+    function readTelegramChat() {
+        var out = document.querySelector('#telegramChatOut');
+        api('/api/admin/pilot/telegram-chat-id').then(function (result) {
+            out.textContent = 'chat id: ' + result.chat_id + ' - put it in ' + result.variable;
+            out.className = 'access-muted';
+        }).catch(function (error) {
+            out.textContent = error.message;
+            out.className = 'access-danger';
+        });
+    }
+
+    var telegramChat = document.querySelector('#telegramChat');
+    if (telegramChat) { telegramChat.addEventListener('click', readTelegramChat); }
+
     function renderPilot(requests) {
         pilotBody.innerHTML = '';
         if (!requests || !requests.length) {

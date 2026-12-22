@@ -65,6 +65,12 @@
                 in writing. The authorisation basis is the customer's statement, recorded as
                 <code>client_attested</code>, and nothing here has checked it.
             </p>
+            <p class="access-hint">
+                The announcement goes to Telegram. If <code>TELEGRAM_BOT_TOKEN</code> and
+                <code>TELEGRAM_CHAT_ID</code> are set, a request is announced when it is written.
+                <button type="button" class="access-button" id="telegramChat">Read the bot's chat id</button>
+                <span id="telegramChatOut" class="access-muted"></span>
+            </p>
             <div class="access-table-wrap">
                 <table class="access-table" id="pilotTable">
                     <thead>

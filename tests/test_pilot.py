@@ -357,7 +357,7 @@ def test_the_announcement_carries_the_id_and_the_link_and_nothing_else(tmp_path)
     pilot.submit(payload(), book, notifier=sent.append,
                  env={"ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin"})
     assert len(sent) == 1
-    assert set(sent[0]) == {"event", "request_id", "admin_url"}
+    assert set(sent[0]) == {"event", "request_id", "arrived_at", "admin_url"}
     assert sent[0]["event"] == "pilot_request"
     assert sent[0]["request_id"].startswith("case_")
     assert sent[0]["admin_url"].endswith("/admin")
@@ -460,9 +460,9 @@ class StubTelegram:
         self.server.server_close()
 
     def env(self, **extra):
-        env = {"ARSENAL_PILOT_TELEGRAM_TOKEN": "123:stub-token",
-               "ARSENAL_PILOT_TELEGRAM_CHAT_ID": "-1001234567890",
-               "ARSENAL_PILOT_TELEGRAM_API": "http://127.0.0.1:%d" % self.port,
+        env = {"TELEGRAM_BOT_TOKEN": "123:stub-token",
+               "TELEGRAM_CHAT_ID": "-1001234567890",
+               "TELEGRAM_API_BASE": "http://127.0.0.1:%d" % self.port,
                "ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin"}
         env.update(extra)
         return env
@@ -482,6 +482,7 @@ def test_telegram_gets_the_id_and_the_link_and_no_customer_data(tmp_path):
     text = body["text"]
     assert record["case_id"] in text
     assert "https://pct-nsm.vercel.app/admin" in text
+    assert record["submitted_at"] in text, "the arrival time belongs in the message"
     for secret in ("Ada", "ada@example.test", "com.northwind", "Northwind", "logcat",
                    "exported_component"):
         assert secret not in text, "the announcement carried customer data: %s" % secret
@@ -490,7 +491,7 @@ def test_telegram_gets_the_id_and_the_link_and_no_customer_data(tmp_path):
 
 def test_telegram_absent_still_stores_and_marks_the_announcement_failed(tmp_path):
     book = pilot.FileBook(str(tmp_path / "pilot-book"))
-    record = pilot.submit(payload(), book, env={"ARSENAL_PILOT_TELEGRAM_TOKEN": "123:stub"})
+    record = pilot.submit(payload(), book, env={"TELEGRAM_BOT_TOKEN": "123:stub"})
     assert record["case_id"]
     assert record["notification"]["state"] == pilot.NOTIFY_FAILED
     assert book.count() == 1
@@ -507,3 +508,62 @@ def test_a_failed_telegram_send_is_retried_and_then_sent(tmp_path):
         assert again["notification"]["attempts"] == 2
         assert len(stub.calls) == 2
     assert pilot.list_requests(book)[0]["notification"]["state"] == pilot.NOTIFY_SENT
+
+
+def test_the_chat_id_route_reads_and_does_not_send(client, admin_secret, monkeypatch):
+    from conftest import ADMIN_SECRET
+
+    import http.server
+    import threading
+
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path)
+            body = json.dumps({"ok": True, "result": [{"message": {"chat": {"id": -1009876543210}}}]})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body.encode("utf-8"))
+
+        def do_POST(self):
+            seen.append("POST " + self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:stub-token")
+        monkeypatch.setenv("TELEGRAM_API_BASE", "http://127.0.0.1:%d" % server.server_address[1])
+        assert client.get("/api/admin/pilot/telegram-chat-id").status_code == 401
+        response = client.get("/api/admin/pilot/telegram-chat-id",
+                              headers={"X-Arsenal-Admin": ADMIN_SECRET})
+        assert response.status_code == 200
+        assert response.get_json()["result"]["chat_id"] == "-1009876543210"
+        assert response.get_json()["result"]["variable"] == "TELEGRAM_CHAT_ID"
+        assert seen and seen[0].startswith("/bot123:stub-token/getUpdates")
+        assert not any(item.startswith("POST") for item in seen), "the route sends nothing"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_chat_id_route_refuses_without_saying_whether_the_token_exists(client, admin_secret,
+                                                                         monkeypatch):
+    from conftest import ADMIN_SECRET
+
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    absent = client.get("/api/admin/pilot/telegram-chat-id",
+                        headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:wrong-token")
+    monkeypatch.setenv("TELEGRAM_API_BASE", "http://127.0.0.1:9")
+    wrong = client.get("/api/admin/pilot/telegram-chat-id",
+                       headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    assert absent.status_code == 503 and wrong.status_code == 503
+    assert absent.get_json()["error"]["message"] == wrong.get_json()["error"]["message"]
+    assert "TELEGRAM_BOT_TOKEN" not in json.dumps(absent.get_json())

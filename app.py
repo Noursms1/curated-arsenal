@@ -4768,6 +4768,21 @@ def api_admin_pilot():
     return call.respond(result={"requests": requests, "total": len(requests)}, headers=NO_STORE)
 
 
+@app.route("/api/admin/pilot/telegram-chat-id", methods=["GET"])
+@admin_route()
+def api_admin_pilot_telegram_chat_id():
+    """Read the bot's latest chat id and show it to the owner. It sends nothing."""
+    call = current_call()
+    try:
+        chat_id = pilot_module.latest_chat_id()
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("internal_error", exc.message, exc.http_status,
+                        {"reason": "pilot_telegram_read"})
+    return call.respond(result={"chat_id": chat_id,
+                                "variable": pilot_module.TELEGRAM_CHAT_ENV},
+                        headers=NO_STORE)
+
+
 @app.route("/api/admin/pilot/<case_id>/notify", methods=["POST"])
 @admin_route()
 def api_admin_pilot_notify(case_id: str):
