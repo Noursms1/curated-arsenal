@@ -72,7 +72,7 @@ number it never kept is refused, because the number has to come from the counter
 
 ## The honest state of the catalogue
 
-85 live ids sit in the registry. 63 of their scripts call the counter and 22 never
+86 live ids sit in the registry. 63 of their scripts call the counter and 23 never
 do. Of the 63, the ones that read a local file or reach the network over sockets
 rather than HTTP count zero or only part of their traffic, so a clean run from
 them reads `not-checked` today. That is the correct answer, and it is also a
