@@ -37,8 +37,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: proof-pack-sample-${{ github.ref }}
-  cancel-in-progress: true
+  # Grouped by the commit, and never cancelling. A run that has booted an
+  # emulator is going to produce a record, and cancelling it throws the record
+  # away: two pushes then leave one finished run and one that never happened,
+  # which is indistinguishable from a build nobody observed. Two pushes cost two
+  # runs and both records land, because the commit step rebases and retries.
+  group: proof-pack-sample-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   local-run:
@@ -151,14 +156,20 @@ jobs:
 
       - name: Commit the observation, the build and the pack
         # [skip ci]: this commit carries the record of a run, not a change that
-        # needs its own. It is committed rather than uploaded because an artefact
-        # expires and a reader of the pack has to be able to check the record the
-        # verdicts rest on.
+        # needs its own. It is committed rather than only uploaded because an
+        # artefact expires and a reader of the pack has to be able to check the
+        # record the verdicts rest on.
+        #
+        # The branch moves while an emulator boots, so this is a rebase and one
+        # retry rather than a straight push. A rejected push that changes nothing
+        # is exactly how a run's record disappears with no signal, so a push that
+        # still cannot land fails this job and names where the record is: the run
+        # artefact, uploaded above whether or not this step succeeds.
         if: always()
         run: |
           set -euo pipefail
           if [ ! -f cases/proof-pack-sample/local-run/observation.json ]; then
-            echo "no observation was written; nothing to commit" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=no observation::this run wrote no observation, so there is no record to keep"
             exit 0
           fi
           git config user.name "arsenal-ci"
@@ -169,4 +180,11 @@ jobs:
             exit 0
           fi
           git commit -m "proof-pack-sample: the local run and the pack it produced [skip ci]"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          if git pull --rebase origin "${GITHUB_REF_NAME}" \
+              && git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+            echo "the record landed on ${GITHUB_REF_NAME} at $(git rev-parse --short HEAD)" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error title=record did not land::this run produced an observation and it did not reach ${GITHUB_REF_NAME}. The observation is in the run artefact proof-pack-sample-run; the branch keeps the record it already had."
+          exit 1
