@@ -268,62 +268,6 @@
       "note": "The program page says 'Gojek is not accepting submissions at this time.' when read on 2026-12-22. accepting_submissions is false, and that gate precedes every stage judgement here: a program that is not accepting reports cannot be hunted whatever its produce state says. The record is kept because the tool reads the policy text, and the closed status is written here so a permitted stage is not mistaken for an open door. The policy is dated 2022 (Overview 2022-05-31, scope 2022-05-19), so the tier correction below has no operational effect while the program is closed."
     },
     "capitalcom": {
-      "checked": "2026-12-22",
-      "basis_strength": "implied",
-      "accepting_submissions": true,
-      "source": "https://app.intigriti.com/programs/capitalcom/capitalcom/detail",
-      "policy_copy": null,
-      "package_ids": [
-        {
-          "id": "com.capital.trading",
-          "asset_type": "ANDROID_APP_ID",
-          "evidence": "live program page read 2026-12-22: 'com.capital.trading', Android, Tier 2, in scope; the same id is listed again under iOS, which is a separate build of the same product and not this stage's asset"
-        }
-      ],
-      "identification_header": null,
-      "stages": {
-        "discover": {"state": "not_governed", "quote": null, "section": null},
-        "unpack": {"state": "offline", "quote": null, "section": null},
-        "analyse": {"state": "offline", "quote": null, "section": null},
-        "produce": {
-          "state": "bounded",
-          "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
-          "section": "Issues Without Demonstrable Security Impact",
-          "constraints": {
-            "purpose": "a proof a human chose, ran, reproduced and can explain; a scanner's output on its own is the closed class",
-            "policy_quotes": [
-              {"kind": "result", "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact", "section": "Issues Without Demonstrable Security Impact", "covers": "the sentence that decides the proof stage: the report has to be more than a tool's output, which is what the human chain in engine/mobile_proof.py records"},
-              {"kind": "environment", "quote": "Attacks that only work on jailbroken or rooted devices", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "root on the device the proof runs on"},
-              {"kind": "environment", "quote": "Runtime manipulation in modified environments", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "runtime hooks and any modification of the environment the app runs in"},
-              {"kind": "interaction", "quote": "Vulnerabilities requiring unrealistic user interaction, including but not limited to:", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "the lead-in the installing-an-application item sits under"},
-              {"kind": "interaction", "quote": "Installing malicious applications or extensions", "section": "Issues Requiring Unrealistic or Compromised Environments", "covers": "an impact that exists only because the victim installed something"},
-              {"kind": "mobile_class", "quote": "Clipboard or pasteboard leakage; Shared links copied to clipboard; URIs viewable by other applications; Snapshot/background leakage; Sensitive data transmitted over TLS; Crashes due to malformed URL schemes; Path disclosure within the application binary", "section": "Mobile-Specific Exclusions", "covers": "the seven mobile classes the program closes; the first four are what reachability alone produces"},
-              {"kind": "rate", "quote": "max. 10 requests /sec", "section": "Automated tooling", "covers": "the only number the page puts on automated testing; a proof run that sends anything to a Capital.com asset carries it"},
-              {"kind": "accounts", "quote": "You can self-register on the application. However, Capital.com cannot provide extra demo credits on these accounts.", "section": "Where can I get credentials for the app?", "covers": "the researcher's own account is permitted, and no test credit is supplied with it"}
-            ],
-            "record_constraints": [
-              {"constraint": "the store build of com.capital.trading, unmodified", "source": "record", "not_a_policy_quote": true, "why": "the page closes proofs that only work on a rooted or jailbroken device and runtime manipulation in modified environments; the unmodified store build is the shape that stays outside both"},
-              {"constraint": "a separate harness app rather than a patched copy of the target", "source": "record", "not_a_policy_quote": true, "why": "a repack is a modified build, and the page closes modified environments"},
-              {"constraint": "no repack", "source": "record", "not_a_policy_quote": true},
-              {"constraint": "an emulator is recorded as an unmodified runtime environment for the app", "source": "record", "not_a_policy_quote": true, "why": "the page never mentions emulators. That silence is not a permission: the emulator is the unmodified runtime the proof runs in, and engine/mobile_proof.py records it as that and as nothing more"}
-            ],
-            "absent_clauses": [
-              "The page never says dynamic testing of the Android app is permitted. It states what a report has to contain and what it excludes, which is a ceiling rather than a grant.",
-              "The page names no clause about emulators, instrumentation or repackaging beyond the two environment exclusions, so nothing here permits them and nothing here is read as doing so."
-            ]
-          },
-          "note": "Bounded rather than permitted: the policy never grants a means of proof, and it never closes the stage either. The sentence that decides the shape is the scanner exclusion, and the word in it that decides the design is 'solely' - a report has to be more than a tool's output, with manual validation, clear reproduction steps and demonstrated impact. The exclusions around it close the means: a proof that only works on a rooted or jailbroken device, runtime manipulation in modified environments, and an impact that needs the victim to install an application. The mobile list closes the classes reachability alone produces. The rate is the page's only number for automated testing."
-        }
-      },
-      "mobile_classes": {
-        "state": "restricted",
-        "quote": "Clipboard or pasteboard leakage; Shared links copied to clipboard; URIs viewable by other applications; Snapshot/background leakage; Sensitive data transmitted over TLS; Crashes due to malformed URL schemes; Path disclosure within the application binary",
-        "section": "Mobile-Specific Exclusions",
-        "note": "Seven mobile classes are closed outright. Four of them are what an exported component produces when it answers and nothing else - a clipboard read, a URI another app can see, a snapshot, a path inside the binary - which is why reachability alone is refused rather than ranked as a finding. The hardening list closes pinning, obfuscation, root detection and anti-debugging too, so a mobile lead has to be a boundary crossed rather than a control missing."
-      },
-      "note": "The program runs on Intigriti rather than HackerOne, so the page is app.intigriti.com and there is no HackerOne scope read behind this record. The Android asset is com.capital.trading at Tier 2. The page states no request header ('Request header: Not applicable'), which is why identification_header is null."
-    },
-    "capitalcom": {
     "checked": "2026-12-23",
     "basis_strength": "explicit",
     "accepting_submissions": true,
@@ -356,38 +300,46 @@
       },
       "produce": {
         "state": "bounded",
-        "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program.",
-        "section": "In scope",
+        "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+        "section": "Issues Without Demonstrable Security Impact",
+        "note": "The stage runs because the app is a listed Tier 2 asset and the in-scope sentence admits a report that demonstrates impact to it. What bounds it is this sentence: the run has to carry a human-chosen path, a reproduced step and an impact statement, so a scanner's output is not a report however clean it looks.",
         "constraints": {
-          "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed Tier 2 asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+          "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
           "policy_quotes": [
             {
-              "kind": "runtime",
-              "quote": "Runtime manipulation in modified environments;",
-              "section": "Issues Requiring Unrealistic or Compromised Environments",
-              "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device, which is the posture the wave already fixed"
+              "kind": "result",
+              "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+              "section": "Issues Without Demonstrable Security Impact",
+              "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
             },
             {
-              "kind": "distribution",
-              "quote": "Attacks that only work on jailbroken or rooted devices;",
+              "kind": "scope",
+              "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program",
+              "section": "In scope",
+              "covers": "the permission the stage rests on: impact to a listed asset, which the app is"
+            },
+            {
+              "kind": "environment",
+              "quote": "Attacks that only work on jailbroken or rooted devices",
               "section": "Issues Requiring Unrealistic or Compromised Environments",
               "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
             },
             {
-              "kind": "result",
-              "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact;",
-              "section": "Out of scope",
-              "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+              "kind": "environment",
+              "quote": "Runtime manipulation in modified environments",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device"
             },
             {
-              "kind": "result",
-              "quote": "Crashes due to malformed URL schemes;",
-              "section": "Mobile-Specific Exclusions",
-              "covers": "the crash-only class on the app's own schemes"
+              "kind": "interaction",
+              "quote": "Installing malicious applications or extensions",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "an impact that needs the victim to install something: the harness is the tester's app on the tester's device, never a package the victim is asked to take"
             }
           ],
           "absent_clauses": [
-            "No clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface. That absence is what makes the basis 'bounded' rather than 'permitted': the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact."
+            "The program never says dynamic testing of the android app is permitted: no clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface, unlike Grab and Gojek. That absence is why the basis is 'bounded' rather than 'permitted' - the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact.",
+            "The program never says a report may rest on an automated scanner's output; the opposite sentence is the one quoted, and it is the produce stage's own bound."
           ],
           "record_constraints": [
             {
