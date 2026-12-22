@@ -4762,10 +4762,15 @@ def api_admin_pilot():
     """The pilot requests, newest first: the queue a person works through by hand."""
     call = current_call()
     try:
-        requests = pilot_module.list_requests(pilot_book())
+        book = pilot_book()
+        # The old single-document key is copied across on the first read, so the deploy that
+        # turns the door on is the only step: no separate migration command to remember.
+        counts = pilot_module.ensure_migrated(book)
+        requests = pilot_module.list_requests(book)
     except pilot_module.PilotError as exc:
         raise ApiDenied("internal_error", exc.message, exc.http_status, {"reason": "pilot_unreadable"})
-    return call.respond(result={"requests": requests, "total": len(requests)}, headers=NO_STORE)
+    return call.respond(result={"requests": requests, "total": len(requests),
+                                "migration": counts}, headers=NO_STORE)
 
 
 @app.route("/api/admin/pilot/telegram-chat-id", methods=["GET"])

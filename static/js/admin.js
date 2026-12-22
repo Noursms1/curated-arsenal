@@ -25,6 +25,28 @@
         element.className = 'access-message ' + (kind || '');
     }
 
+    // A bare number tells a reader nothing and sends them looking in the wrong place: a 410
+    // from a removed preview deployment reads as a broken password. Each status gets a
+    // sentence that names what to do about it.
+    var STATUS_SENTENCES = {
+        401: 'The admin secret was refused. Paste it again, and check it is the one this deployment holds.',
+        403: 'The admin secret was accepted but this action is not allowed for it.',
+        404: 'That route is not in this deployment. It exists on a newer branch that has not been deployed yet.',
+        410: 'This deployment is gone. You are on an address that no longer exists - use https://pct-nsm.vercel.app/admin.',
+        429: 'Too many admin attempts. Wait a moment and try again.',
+        502: 'The server could not be reached. Try again.',
+        503: 'The server is not configured for this. Nothing was changed.'
+    };
+
+    function statusSentence(status) {
+        if (STATUS_SENTENCES[status]) { return STATUS_SENTENCES[status]; }
+        if (status >= 500) {
+            return 'The server failed (' + status + '). Nothing was changed; try again, and if it ' +
+                'keeps failing the deployment is the thing to look at.';
+        }
+        return 'The request was refused (' + status + '). Nothing was changed.';
+    }
+
     function api(path, options) {
         var settings = options || {};
         var headers = { 'Content-Type': 'application/json' };
@@ -40,7 +62,7 @@
                 }
                 var message = payload && payload.error && payload.error.message
                     ? payload.error.message
-                    : 'Request failed (' + response.status + ').';
+                    : statusSentence(response.status);
                 var error = new Error(message);
                 error.status = response.status;
                 throw error;
@@ -185,7 +207,10 @@
             var select = planSelect(caller.plan);
             planCell.appendChild(select);
             row.appendChild(planCell);
-            textCell(row, caller.status, caller.status === 'active' ? 'access-good' : 'access-bad');
+            // The word the owner acts on. "Suspended" reads as temporary; what it does is
+            // refuse the key on its next request, which is a revocation in everything but name.
+            textCell(row, caller.status === 'suspended' ? 'revoked' : caller.status,
+                caller.status === 'active' ? 'access-good' : 'access-bad');
             textCell(row, (caller.created_at || '').replace('T', ' ').replace('Z', ''));
             textCell(row, caller.last_used_at
                 ? caller.last_used_at.replace('T', ' ').replace('Z', '') : 'never');
@@ -201,14 +226,15 @@
                 }).catch(function (error) { say(banner, error.message, 'bad'); });
             }));
             if (caller.status === 'active') {
-                actions.appendChild(button('Suspend', 'access-danger', function () {
-                    if (!window.confirm('Suspend ' + caller.label + '? Its next request is refused.')) {
+                actions.appendChild(button('Revoke', 'access-danger', function () {
+                    if (!window.confirm('Revoke ' + caller.label + '? Its next request is refused, ' +
+                            'and a revoked key is not reactivated here.')) {
                         return;
                     }
                     api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/suspend', {
                         method: 'POST'
                     }).then(function (result) {
-                        say(banner, result.caller.label + ' is suspended.', 'good');
+                        say(banner, result.caller.label + ' is revoked. Its next request is refused.', 'good');
                         return load();
                     }).catch(function (error) { say(banner, error.message, 'bad'); });
                 }));

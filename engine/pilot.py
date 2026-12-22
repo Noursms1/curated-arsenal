@@ -758,6 +758,21 @@ def delete(case_id: str, book) -> Dict[str, Any]:
     return {"deleted": wanted, "remaining": book.count()}
 
 
+def ensure_migrated(book) -> Dict[str, int]:
+    """Move the old single-document requests across once, so one deploy turns the door on.
+
+    The first request to the admin list does it: if the new hash holds nothing and the old key
+    does, the old rows are copied and the counts are returned. Running it twice is a no-op, and
+    the old key is left where it is.
+    """
+    try:
+        if book.count():
+            return {"before": 0, "after": book.count()}
+        return book.migrate_legacy()
+    except BookError as exc:
+        raise PilotError("", "The requests could not be read: %s" % exc, 503)
+
+
 def migrate(book) -> Dict[str, int]:
     """Move any requests in the old single-document shape into this one, and count both."""
     try:
