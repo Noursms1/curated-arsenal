@@ -706,6 +706,12 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     intent was sent. The result is therefore polled for rather than assumed.
     """
     path = harness_path(harness_package, result_file)
+    # Force-stop first, every time. A target activity that takes the foreground
+    # leaves the harness stopped behind it, and the platform then answers `am start`
+    # with "intent has been delivered to currently running top-most instance" - the
+    # op never runs, and a stopped process can be killed mid-work. A fresh process
+    # per component costs a fraction of a second and removes both.
+    device.shell("am force-stop %s" % harness_package)
     device.shell("rm -f %s" % path)
     # A nonce per call, because the harness writes the same two file names every
     # time: without it a read that lands before this op has written sees the last
