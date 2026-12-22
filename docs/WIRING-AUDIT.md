@@ -9,9 +9,9 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | | canonical tools |
 | --- | --- |
 | reached by an angle | 7 |
-| no angle exists for the capability | 49 |
+| no angle exists for the capability | 51 |
 | needs an input the loop does not have | 34 |
-| total | 90 |
+| total | 92 |
 
 ## Every canonical tool
 
@@ -75,6 +75,8 @@ what a capability covers; the angle list says what the rotation calls. This is t
 | `social_media_osint_username_enumeration` | OSINT | osint | green | handle | no angle, and the loop cannot hand it a handle |
 | `advanced_domain_scanner_v2` | Recon | - | Recon | domain | no angle names it |
 | `asn_ip_range_mapper_given_domain_find_al` | Recon | - | Recon | domain | no angle names it |
+| `bugcrowd_scope_manifest` | Recon | - | Recon | url | no angle names it |
+| `bugcrowd_submission` | Recon | - | Recon | url | no angle names it |
 | `bundle_extract` | Recon | - | Recon | url | no angle names it |
 | `cidr_subnet_calculator` | Recon | dns_recon | green | offline | no angle, and the loop cannot hand it a offline |
 | `cloud_assets_v66` | Recon | - | Recon | domain | no angle names it |
@@ -112,7 +114,7 @@ prose-counts baseline: 26
 
 ## The gaps, by cause
 
-**No angle exists for the capability (49 tools).** The rotation asks 7 questions -
+**No angle exists for the capability (51 tools).** The rotation asks 7 questions -
 `stored_input`, `reflected_input`, `injection`, `secret_exposure`, `open_redirect`, `graphql_schema`, `server_side_fetch` - and nothing else. Everything else - SSRF, IDOR, GraphQL, OAuth redirect, CORS, CSRF,
 methods, headers, TLS, WordPress, 403 bypass, API discovery - is green, wired and never asked.
 

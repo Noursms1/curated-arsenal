@@ -36,6 +36,8 @@ from engine import controls as controls_model
 from engine import authorization as authorization_class
 from engine import marked_data as marked_data_class
 from engine import intigriti_conduct
+from engine import bugcrowd_conduct
+from engine import bugcrowd_runtime
 from engine import program_profiles
 from engine import surface, runner
 
@@ -260,6 +262,15 @@ def gate_for(profile: Optional[Dict[str, Any]],
     program's gate asks for them and refuses a run that has none - the same way
     it refuses a program whose policy could not be read, because silence is not
     an answer. The answers travel on the gate and into the run record.
+
+    Bugcrowd asks a third shape of question, and it is the one with a runtime
+    half. Its code of conduct requires a human to have reviewed and validated a
+    report that a GenAI tool helped write, and its terms require every automated
+    tool to stop the moment a target shows performance degradation. So this gate
+    carries two things for a Bugcrowd engagement: the review attestation, and the
+    stop conditions a runner enforces - a rate and a trigger, not a promise. The
+    brief outranks the platform, so a brief that forbids automated tools refuses
+    the run before the attestation is even read.
     """
     headers = program_profiles.required_headers(profile, handle=handle)
     verdict = program_profiles.automation_verdict(profile) if profile else None
@@ -300,6 +311,39 @@ def gate_for(profile: Optional[Dict[str, Any]],
         # The program's own prohibition outranks the attestation: a run the
         # program forbids is not made permitted by an answer about the finding.
         if conduct.get("status") == intigriti_conduct.BLOCKED and gate["status"] != "blocked":
+            gate.update(
+                status="blocked",
+                reason=conduct.get("reason"),
+                message=conduct.get("message"),
+            )
+    if bugcrowd_conduct.is_bugcrowd(profile):
+        # The brief first: Bugcrowd's terms say the program brief supersedes
+        # them, so a brief that forbids automated tools outranks both the
+        # platform's posture and anything the researcher attested.
+        brief = bugcrowd_conduct.brief_verdict(profile)
+        conduct = bugcrowd_conduct.verdict(attestation)
+        gate["conduct"] = {
+            "status": conduct.get("status"),
+            "reason": conduct.get("reason"),
+            "message": conduct.get("message"),
+            "answers": dict(conduct.get("answers") or {}),
+            "human_reviewed": conduct.get("human_reviewed"),
+            "ai_used": conduct.get("ai_used"),
+            "confidentiality_kept": conduct.get("confidentiality_kept"),
+            "source": conduct.get("source"),
+        }
+        # What the run will do about the automation sentence, as numbers and
+        # triggers the runner reads. Carried on the gate so a caller sees the
+        # stop condition before the first request rather than after it.
+        gate["bugcrowd"] = bugcrowd_conduct.stop_conditions(profile=profile)
+        if brief is not None:
+            gate["brief_rule"] = {
+                "reason": brief.get("reason"),
+                "message": brief.get("message"),
+                "quote": brief.get("quote"),
+            }
+            gate.update(status="blocked", reason=brief.get("reason"), message=brief.get("message"))
+        elif conduct.get("status") == bugcrowd_conduct.BLOCKED and gate["status"] != "blocked":
             gate.update(
                 status="blocked",
                 reason=conduct.get("reason"),
@@ -794,6 +838,27 @@ def _diagnostic(check: Dict[str, Any], result: Dict[str, Any], reason: str) -> D
     }
 
 
+def _watch_for(planned: Dict[str, Any]) -> Optional[Any]:
+    """The availability watch a run carries, or None when the program is not Bugcrowd.
+
+    Only a Bugcrowd engagement has the sentence that makes a stop condition part
+    of the rules. For every other program the watch is absent rather than idle,
+    so nothing in this run's record claims a check it did not make.
+    """
+    gate = planned.get("gate") or {}
+    block = gate.get("bugcrowd") if isinstance(gate.get("bugcrowd"), dict) else None
+    if not block:
+        return None
+    conditions = [item for item in block.get("stop_conditions") or []
+                  if isinstance(item, dict) and item.get("id") == "degradation"]
+    if not conditions:
+        return None
+    return bugcrowd_runtime.AvailabilityWatch(
+        threshold=bugcrowd_runtime.threshold_for({"runtime": {"stop_conditions": conditions}}),
+        config={"runtime": {"stop_conditions": conditions}},
+    )
+
+
 def run(
     planned: Dict[str, Any],
     *,
@@ -842,6 +907,11 @@ def run(
     resolve_script = script_for or _script_path
     wait = sleeper or time.sleep
     stamp = now or _now_iso
+    # A Bugcrowd run carries its stop condition with it: the sentence in the
+    # platform's terms is about the target's health during the run, so it is
+    # enforced during the run rather than attested before it.
+    watch = _watch_for(planned)
+    halted: Optional[Dict[str, Any]] = None
 
     checks = list(planned.get("checks") or [])
     started = time.monotonic()
@@ -897,6 +967,10 @@ def run(
         index = 0
         while index < len(ordered) or in_flight:
             while index < len(ordered) and len(in_flight) < workers:
+                if halted is not None:
+                    # The target showed strain: no further automated check is
+                    # started in this run, which is what the terms require.
+                    break
                 check = ordered[index]
                 if not affordable(check["tool_id"]):
                     break
@@ -910,8 +984,10 @@ def run(
                 in_flight[pool.submit(one, check)] = check
                 index += 1
             if not in_flight:
-                # Nothing in flight and nothing affordable: the cap is spent.
-                left_over = ordered[index:]
+                # Nothing in flight and nothing affordable: the cap is spent, or
+                # the run was suspended and what is left stays suspended.
+                if halted is None:
+                    left_over = ordered[index:]
                 break
             done, _ = futures_wait(list(in_flight), return_when=FIRST_COMPLETED)
             for future in done:
@@ -929,6 +1005,16 @@ def run(
                     counted_here["requests"],
                 )
                 outcome["requests"] = counted_here
+                if watch is not None:
+                    tripped = watch.note(
+                        str(outcome["check"].get("host") or ""), outcome,
+                        requests_so_far=requests_total)
+                    if tripped is not None and halted is None:
+                        halted = tripped
+            if halted is not None:
+                left_over = ordered[index:]
+                index = len(ordered)
+                continue
             if request_cap and requests_total >= request_cap:
                 left_over = ordered[index:]
                 index = len(ordered)
@@ -1052,7 +1138,11 @@ def run(
             )
             + (
                 "; %d check(s) were not started because the cap was reached" % len(left_over)
-                if left_over else ""
+                if left_over and halted is None else ""
+            )
+            + (
+                "; %d check(s) were suspended because the target showed strain (%s)"
+                % (len(left_over), halted.get("signal")) if halted is not None else ""
             )
             + " "
             + control_summary["sentence"]
@@ -1075,6 +1165,11 @@ def run(
         "results": results,
         "classes": class_outcome["classes"],
         "class_requests_sent": class_outcome["requests_sent"],
+        # What the run did about the automation sentence, whether or not it
+        # tripped: a run that says nothing about the stop condition it carried
+        # is a run that cannot show it honoured one.
+        "runtime": watch.state() if watch is not None else None,
+        "suspended_checks": len(left_over) if halted is not None else 0,
         "duration_ms": int((time.monotonic() - started) * 1000),
     }
 

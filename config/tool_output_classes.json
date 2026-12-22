@@ -71,6 +71,18 @@
       "output_classes": [],
       "emits_no_findings": true,
       "why": "it reads a finding, a saved program record and a code-of-conduct attestation, and prints the submission draft in Intigriti's fields, or the reasons it cannot be one. It names no class of its own: the finding it is given already holds its class, and this tool neither detects nor confirms anything. It sends nothing and submits nothing."
+    },
+    "bugcrowd_scope_manifest": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "output_classes": [],
+      "why": "it reads three saved records - an engagement, its scope and its brief - and writes the inventory a run is planned against. It sends nothing and contacts nothing, and an inventory of a program's targets is not a finding, so there is nothing for a program's ineligible list to reject."
+    },
+    "bugcrowd_submission": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "output_classes": [],
+      "why": "it reads a finding, an inventory and an attestation and writes a submission draft in Bugcrowd's own fields, with the VRT entry the finding maps to. A draft is not a finding and it is not sent anywhere, so there is nothing here for an ineligible list to reject; the refusal a draft carries is about the platform's form, not about a class the program bans."
     }
   },
   "version": 1

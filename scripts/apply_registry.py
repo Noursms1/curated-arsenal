@@ -40,6 +40,11 @@ GROUP_MAP = {
         # platform's own submission fields. Both read files and send nothing, so
         # they sit beside the scope reader rather than in a group of their own.
         "intigriti_scope_manifest", "intigriti_submission",
+        # The two Bugcrowd tools: the same pair for a third platform. The first
+        # turns a saved engagement, scope and brief into the inventory a run is
+        # planned against; the second writes a finding in Bugcrowd's own fields,
+        # with the VRT entry it maps to. Both read files and send nothing.
+        "bugcrowd_scope_manifest", "bugcrowd_submission",
     ],
     "code_analysis": [
         "binding_map", "taint_flow",

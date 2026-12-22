@@ -1,0 +1,618 @@
+{
+  "_comment": "The Bugcrowd facts this repository builds on, each with the source it was read from. Four kinds of entry: the Hacker API as documented (what a researcher's own token reaches, and what it does not), the binding researcher terms (the Code of Conduct and the Standard Disclosure Terms), the Vulnerability Rating Taxonomy this build maps a finding into, and one staff post kept as context rather than as a term. A claim here that a source does not carry is a defect, not a detail: engine/bugcrowd_conduct.py, engine/bugcrowd_profile.py, engine/bugcrowd_vrt.py, engine/bugcrowd_report.py and the two data/scripts/bugcrowd_* tools all read this file, and tests/test_bugcrowd_native.py checks the quotes against it.",
+  "sources": {
+    "code_of_conduct": {
+      "url": "https://www.bugcrowd.com/resources/hacker-resources/code-of-conduct/",
+      "title": "Code of Conduct - the section 'Responsible use of GenAI tools', page marked 'Updated Nov 25, 2025'",
+      "retrieved": "2026-12-22",
+      "binding": true
+    },
+    "standard_disclosure_terms": {
+      "url": "https://www.bugcrowd.com/resources/hacker-resources/standard-disclosure-terms/",
+      "title": "Standard Disclosure Terms - the submission process and the standard program rules",
+      "retrieved": "2026-12-22",
+      "binding": true
+    },
+    "platform_behavior_standards": {
+      "url": "https://www.bugcrowd.com/resources/hacker-resources/platform-behavior-standards/",
+      "title": "Platform Behavior Standards - behavior points and enforcement actions, referenced by the Code of Conduct",
+      "retrieved": "2026-12-22",
+      "binding": true
+    },
+    "policy_post_ai_slop": {
+      "url": "https://www.bugcrowd.com/blog/bugcrowd-policy-changes-to-address-ai-slop-submissions/",
+      "title": "Bugcrowd policy changes to address \"AI slop\" submissions, 10 March 2026, Trey Ford (staff post)",
+      "retrieved": "2026-12-22",
+      "binding": false
+    },
+    "hacker_api_intro": {
+      "url": "https://docs.bugcrowd.com/hacker-api/getting-started/",
+      "title": "Getting Started with the Hacker API",
+      "retrieved": "2026-12-22"
+    },
+    "hacker_api_auth": {
+      "url": "https://docs.bugcrowd.com/hacker-api/authentication/",
+      "title": "Authentication - token creation, scopes, error codes",
+      "retrieved": "2026-12-22"
+    },
+    "hacker_api_usage": {
+      "url": "https://docs.bugcrowd.com/hacker-api/usage/",
+      "title": "Usage - response shape, filters, pagination, rate limits",
+      "retrieved": "2026-12-22"
+    },
+    "hacker_api_reference": {
+      "url": "https://docs.bugcrowd.com/hacker-api/latest/",
+      "title": "Hacker API reference (1.0.0) - every endpoint and response schema",
+      "retrieved": "2026-12-22"
+    },
+    "reporting_a_bug": {
+      "url": "https://docs.bugcrowd.com/researchers/reporting-managing-submissions/reporting-a-bug/",
+      "title": "Reporting a Bug - the fields the submission form asks for",
+      "retrieved": "2026-12-22"
+    },
+    "vrt_repository": {
+      "url": "https://github.com/bugcrowd/vulnerability-rating-taxonomy",
+      "title": "Bugcrowd Vulnerability Rating Taxonomy, tag v1.19.1, Apache-2.0",
+      "retrieved": "2026-12-22"
+    },
+    "vrt_page": {
+      "url": "https://bugcrowd.com/vulnerability-rating-taxonomy",
+      "title": "Bugcrowd's Vulnerability Rating Taxonomy - version 1.19, last updated 8 Jul 2026",
+      "retrieved": "2026-12-22"
+    }
+  },
+  "api": {
+    "base_urls": {
+      "us": "https://hacker-api.bugcrowd.com",
+      "eu": "https://hacker-api.eu.bugcrowd.net"
+    },
+    "version_prefix": "/v1",
+    "platforms": {
+      "note": "Bugcrowd runs as independent deployments ('hacking platforms'). A token is valid only on the platform it was created on; using it on the other answers 401 invalid_token. Data does not cross platforms either.",
+      "sign_in": {
+        "us": "https://bugcrowd.com",
+        "eu": "https://eu.bugcrowd.net"
+      },
+      "token_page": {
+        "us": "https://bugcrowd.com/settings/api_credentials",
+        "eu": "https://eu.bugcrowd.net/settings/api_credentials"
+      }
+    },
+    "auth": {
+      "header": "Authorization",
+      "format": "Token <value>",
+      "quote": "Send that value exactly as copied as the Authorization header. You don't need your Bugcrowd username or password, and you don't need to add or remove anything",
+      "observed": "the token value shown at creation already begins with the word Token, and the whole string is the header value; this build sends the header value the caller supplied, unchanged, and refuses a value that does not begin with 'Token '",
+      "identity_required": "A verified identity is required to create or edit API tokens, and requests from an account without one are rejected with 403 identity_not_verified.",
+      "expiry": "90 days by default, or 60, 30, a custom date, or no expiration; a token unused for one year is revoked, and up to 10 active tokens per platform are allowed"
+    },
+    "scopes": [
+      {
+        "id": "read:engagement_list",
+        "grants": "GET /v1/engagements and every GET /v1/engagements/{id}/... endpoint: scope, brief, brief/versions and announcements"
+      },
+      {
+        "id": "read:submissions",
+        "grants": "GET /v1/submissions, GET /v1/submissions/{id}"
+      },
+      {
+        "id": "write:draft_submissions",
+        "grants": "POST /v1/submissions (create a draft submission)",
+        "observed": "documented as 'reserved for creating draft submissions, which is coming soon', and the reference marks the endpoint 'Coming Soon' with the request body defined"
+      }
+    ],
+    "endpoints": [
+      {
+        "call": "GET /v1/engagements?limit&offset",
+        "returns": "data[] of engagement: id, type, attributes{code, state, cancellation_reason, paused_reason, name, engagement_type, tagline, safe_harbor_status, industry, is_demo, starts_at, ends_at, archived_at, created_at, updated_at}, links{self, scope, announcements, brief, brief_versions}, pagination",
+        "observed": "newest first; without limit every engagement is returned; limit is 1-100 and there is no filtering or sorting"
+      },
+      {
+        "call": "GET /v1/engagements/{id}",
+        "returns": "data: one engagement, the same attributes as the list",
+        "observed": "404 not_found when the engagement is not visible to the hacker"
+      },
+      {
+        "call": "GET /v1/engagements/{id}/scope",
+        "returns": "engagement_id, vrt_version, last_updated_at, in_scope[]{id, type, value, description, target_group_name, target_group_description, categories[], reward_range{p1..p5}}, out_of_scope[]{type, value, reason}, vrt_exclusions[]{id, vrt_ids[]{id, version}, exclusion_type, all_targets, targets[], target_groups[], notes}",
+        "observed": "404 scope_not_published when the engagement has no published scope; while the engagement is paused (launch_paused or in_progress_paused) target names and descriptions are returned as the text REDACTED, matching the web UI"
+      },
+      {
+        "call": "GET /v1/engagements/{id}/brief?version_id",
+        "returns": "engagement_id, version_id, published_at, name, tagline, industry, safe_harbor_status ('full'|'partial'|null), collaboration_enabled, description, targets_overview, additional_information (all markdown), resources[]{id, name, description, file_type, size_bytes}, disclosure{coordinated_disclosure, display_disclosure_terms}, reward_range{p1..p5{min_cents,max_cents}, program_max_cents}",
+        "observed": "404 brief_not_published when no such version; only published post-launch versions are served"
+      },
+      {
+        "call": "GET /v1/engagements/{id}/brief/versions?limit&offset",
+        "returns": "the published brief versions, newest first, exactly one flagged latest",
+        "observed": "25 versions by default"
+      },
+      {
+        "call": "GET /v1/engagements/{id}/announcements",
+        "returns": "the engagement's announcements",
+        "observed": "documented; not read by this build"
+      },
+      {
+        "call": "GET /v1/submissions?state&severity&engagement_id&needs_action&sort&limit&offset",
+        "returns": "data[] of SubmissionListItem: id, engagement_id, title, state, severity, needs_action, last_activity_at, links.self; pagination",
+        "observed": "state enum: new, nue (alias of new), out_of_scope, not_applicable, not_reproducible, triaged, unresolved, resolved, informational; severity enum: p1_critical, p2_high, p2_severe, p3_moderate, p4_low, p5_informational, where p2_high and p2_severe both mean priority 2"
+      },
+      {
+        "call": "GET /v1/submissions/{id}?include=activities",
+        "returns": "data: submission with attributes{draft, engagement_id, target_id, title, severity, vrt_id, state, submitted_at, last_activity_at, needs_your_action, created_at, updated_at}, relationships.activities, included[] of submission_activity{key, created_at, actor_type}, validation_messages[]{code, detail, field}",
+        "observed": "the only place the API carries the VRT id of a submission; 404 submission_not_found when it is not the hacker's"
+      },
+      {
+        "call": "POST /v1/submissions?draft=true",
+        "returns": "a draft submission; request body engagement_id (required), title, description, bug_url, vulnerability_type (a VRT ID), target (a target ID)",
+        "observed": "documented as 'Coming Soon' and 'This endpoint is not available yet'; draft=true is required and draft=false answers 403 draft_submission_required"
+      }
+    ],
+    "not_exposed": [
+      {
+        "what": "no submission endpoint that works today",
+        "evidence": "POST /v1/submissions is documented as 'Create submission (Coming Soon)' and its own text says 'This endpoint is not available yet'; the write:draft_submissions scope is 'reserved for creating draft submissions, which is coming soon'",
+        "consequence": "a report is composed here and submitted through the web form; nothing in this repository posts a submission"
+      },
+      {
+        "what": "no taxonomy endpoint",
+        "evidence": "the reference lists engagements, briefs, announcements and submissions only; there is no /v1/vrt",
+        "consequence": "the VRT is read from Bugcrowd's published taxonomy (bugcrowd.com/vrt and the Apache-2.0 repository), vendored at data/vrt/ with its version and hash, and a scope's own vrt_version is what says whether that copy is the one the engagement uses"
+      },
+      {
+        "what": "no severity scale endpoint",
+        "evidence": "severity appears only as a filter enum on submissions and as a field on a submission",
+        "consequence": "the P1-P5 scale and the priority of each VRT entry are read from the taxonomy itself, and a submission's severity is the priority of the VRT entry chosen"
+      },
+      {
+        "what": "no structured automation policy, rate or required headers",
+        "evidence": "the brief is markdown (description, targets_overview, additional_information); the only structured engagement fields are safe_harbor_status, collaboration_enabled, disclosure and reward_range",
+        "consequence": "a program's own automation rule, rate or required header has to be read out of the brief text. This build reads a narrow, named set of phrases out of it and carries the sentence it read as a quote; anything it cannot read is a gap a person sees, never a permission"
+      },
+      {
+        "what": "no identity endpoint",
+        "evidence": "the reference has no /me or profile endpoint",
+        "consequence": "the researcher's Bugcrowd handle is not readable from the API, so a brief that names the researcher's handle in a required header cannot be rendered without a handle the caller supplies"
+      },
+      {
+        "what": "no submission update, comment or activity-writing endpoint",
+        "evidence": "only GET endpoints exist on submissions; the draft create is the single write, and it is not available",
+        "consequence": "a submission's conversation and its edits are the web form's; nothing here writes to one"
+      },
+      {
+        "what": "no target-level exclusion list beyond the scope object",
+        "evidence": "in_scope[] and out_of_scope[] are the structured scope, and vrt_exclusions[] is the structured class exclusion",
+        "consequence": "an asset is out of scope here when it is not in in_scope[] or when it appears in out_of_scope[]; a prose exclusion in the brief is carried as text for a person to read, never parsed into a scope decision"
+      }
+    ],
+    "rate_limits": {
+      "quote": "Read requests (GET and HEAD): 60 requests per minute; Write requests (POST and other methods): 20 requests per minute",
+      "detail": "the limits apply per token and again per account across all of its tokens, and separately 120 requests per minute per client IP address; a 429 carries Retry-After",
+      "applies_to": "the Hacker API, not the program's targets: it is the ceiling on this repository's reads of Bugcrowd's own data, and says nothing about how fast a scan may send requests to a program's hosts"
+    },
+    "pagination": {
+      "quote": "Use pagination.has_more in the response to tell whether there are more objects to fetch",
+      "detail": "limit 1-100 (default 20 for submissions and announcements, 25 for brief versions, no default for engagements); offset from 0"
+    },
+    "error_codes": [
+      {
+        "status": 400,
+        "code": "bad_request",
+        "meaning": "the request was invalid; invalid_json for an unparseable body"
+      },
+      {
+        "status": 400,
+        "code": "invalid_state | invalid_severity | invalid_sort | invalid_include | invalid_draft_flag",
+        "meaning": "a filter or parameter value the endpoint does not accept; meta lists the supported values"
+      },
+      {
+        "status": 401,
+        "code": "invalid_token",
+        "meaning": "the Authorization header is missing or malformed, or the credentials are wrong, including a token from another hacking platform"
+      },
+      {
+        "status": 401,
+        "code": "token_revoked | token_expired",
+        "meaning": "the token is revoked or past its expiry"
+      },
+      {
+        "status": 403,
+        "code": "hacker_api_disabled | forbidden",
+        "meaning": "the Hacker API is not enabled for this account"
+      },
+      {
+        "status": 403,
+        "code": "identity_not_verified",
+        "meaning": "the account needs a verified identity to use the API"
+      },
+      {
+        "status": 403,
+        "code": "insufficient_scope",
+        "meaning": "the token lacks the scope the endpoint needs"
+      },
+      {
+        "status": 403,
+        "code": "write_access_disabled",
+        "meaning": "write access is not enabled for the account"
+      },
+      {
+        "status": 403,
+        "code": "submissions_not_accepted",
+        "meaning": "the engagement is not accepting submissions"
+      },
+      {
+        "status": 403,
+        "code": "draft_submission_required",
+        "meaning": "draft was false; only drafts can be created"
+      },
+      {
+        "status": 404,
+        "code": "not_found | scope_not_published | brief_not_published | brief_version_not_found | submission_not_found",
+        "meaning": "the resource does not exist or is not available to this account"
+      },
+      {
+        "status": 429,
+        "code": "(no ApiErrorsResponse)",
+        "meaning": "a rate limit was exceeded; the body is {\"error\": \"Too many requests, retry later\", \"success\": false} or the plain text 'Retry later', with Retry-After"
+      }
+    ],
+    "severity_scale": {
+      "source": "vrt_repository",
+      "quote": "The priority represents Bugcrowd's suggested baseline technical severity of the vulnerability on a P1 (Critical) to P5 (Informational) scale.",
+      "levels": [
+        {
+          "id": "p1",
+          "api_value": "p1_critical",
+          "name": "Critical",
+          "customer_docs_name": "Critical"
+        },
+        {
+          "id": "p2",
+          "api_value": "p2_high",
+          "name": "High",
+          "customer_docs_name": "Severe",
+          "also_api_value": "p2_severe"
+        },
+        {
+          "id": "p3",
+          "api_value": "p3_moderate",
+          "name": "Medium",
+          "customer_docs_name": "Moderate"
+        },
+        {
+          "id": "p4",
+          "api_value": "p4_low",
+          "name": "Low",
+          "customer_docs_name": "Low"
+        },
+        {
+          "id": "p5",
+          "api_value": "p5_informational",
+          "name": "Informational",
+          "customer_docs_name": "Informational"
+        }
+      ],
+      "varies": {
+        "quote": "Some entries may have a null priority value - this represents that the priority varies based on context information.",
+        "note": "a null priority is not P5. It is a priority the taxonomy declines to set, and the report says so rather than picking the lowest level"
+      },
+      "program_may_differ": {
+        "quote": "The severity rating suggested by VRT is not guaranteed to be the severity rating applied to your submission once impact is considered.",
+        "source": "reporting_a_bug"
+      }
+    }
+  },
+  "vrt": {
+    "source": "vrt_repository",
+    "version": "1.19.1",
+    "label": "1.19",
+    "release_date": "2026-07-08",
+    "licence": "Apache-2.0",
+    "files": {
+      "taxonomy": "data/vrt/bugcrowd-vrt-1.19.1.json",
+      "taxonomy_sha256": "de0ef852121210635be0f1571160d78253e51136fedd0cc92d5635804682a821",
+      "deprecated_mapping": "data/vrt/bugcrowd-vrt-1.19.1-deprecated-node-mapping.json"
+    },
+    "shape": {
+      "categories": 37,
+      "entries": 581,
+      "leaf_entries": 437,
+      "leaf_entries_with_null_priority": 86,
+      "leaf_priority_counts": {
+        "1": 31,
+        "2": 31,
+        "3": 46,
+        "4": 78,
+        "5": 165,
+        "null": 86
+      },
+      "note": "counted from the vendored file at read time by tests/test_bugcrowd_native.py, so these numbers are checked rather than remembered"
+    },
+    "structure": {
+      "quote": "A VRT entry can be classified at up to three levels, including Category, Sub-Category, and Variant. Each classification level is nested within its parent and contains a set of definitions exclusive to its level.",
+      "id_rule": "An ID is unique among the children of its own parent, not across the taxonomy: the qualified form is the path joined by dots, and that is what this build matches, while a bare id is accepted only when exactly one entry carries it",
+      "priority_placement": "a priority can sit on an entry that has children as well as on a leaf: in v1.19.1 one sub-category (Fingerprinting/Banner Disclosure) carries priority 5 and a child variant of it carries 5 too, so a lookup that reads only leaves misses a priority that exists",
+      "deprecated_mapping": "deprecated-node-mapping.json maps a removed id to the id that replaced it, keyed by the version the change landed in; 15 of the 113 mappings point at an id the current taxonomy does not carry either, including the literal 'other', so a deprecated id is followed and then verified rather than trusted"
+    },
+    "how_it_is_used": "the VRT is Bugcrowd's classification, not a score: a finding is mapped to an entry (category, sub-category, variant) and the entry's priority is the baseline severity. No CVSS score is converted into a VRT entry and no VRT priority is converted into a CVSS score."
+  },
+  "code_of_conduct": {
+    "source": "code_of_conduct",
+    "ai_section": "Responsible use of GenAI tools",
+    "ai_section_opening": "Do not use GenAI tools (applications and services that rely on generative artificial intelligence models to create new and original content, such as text, images, audio, and code [example: ChatGPT]) except in a manner that avoids disclosure of confidential information, ensuring that:",
+    "ai_bullets": [
+      {
+        "id": "platform_and_program_policies",
+        "text": "You comply with all platform and program policies",
+        "gate": "recorded"
+      },
+      {
+        "id": "confidentiality_of_data",
+        "text": "You maintain the confidentiality and security of all confidential information that is made available to you or that you find in the program owner's data and assets",
+        "gate": "blocking"
+      },
+      {
+        "id": "confidentiality_of_findings",
+        "text": "You maintain the confidentiality of all identified findings between you, Bugcrowd, and the program owner",
+        "gate": "blocking"
+      },
+      {
+        "id": "manual_review",
+        "text": "You manually review and validate any vulnerability report you've created with the help of GenAI tools before submitting it. (Reports determined to have been submitted without human review are subject to rejection.)",
+        "gate": "blocking"
+      }
+    ],
+    "what_the_rule_is_not": "the code of conduct does not ask the researcher to disclose how AI was used. It asks for confidentiality and for a human to have reviewed and validated the report, and it says what an unreviewed report is worth: rejection. A gate that demanded a disclosure sentence would be asking a question this platform does not ask, so the condition here is the attestation of review, not a narrative.",
+    "other_rules": [
+      {
+        "id": "no_placeholder_submissions",
+        "section": "Vulnerability reporting standards",
+        "text": "It is not acceptable to create placeholder submissions that are used to “squat” on findings (e.g., reports that are rapidly submitted with a vague title and no detailed replication steps in the initial report, etc.); all valid findings must be submitted with a full description, proof of concept, and complete replication steps in the original report.",
+        "changes": "a report with no description, no proof of concept or no replication steps is refused before it is composed, because the platform closes it and asks for it again"
+      },
+      {
+        "id": "data_minimisation",
+        "section": "Vulnerability reporting standards",
+        "text": "Limit the amount of data you access to the minimum required for effectively demonstrating the impact of the vulnerability, and cease testing and submit a report immediately if you encounter any user data during testing",
+        "changes": "the run's stop conditions include a stop on encountering user data; the report carries the minimum, and the pack names unredacted personal data rather than copying it through"
+      },
+      {
+        "id": "brief_disclosure_supersedes",
+        "section": "Vulnerability reporting standards",
+        "text": "Please read each Bounty Brief for specific program disclosure policies, which supersede (overrule) this bullet point.",
+        "changes": "a program's own disclosure policy is read from its brief; the brief supersedes this bullet, and the Standard Disclosure Terms make the same statement about the terms as a whole"
+      },
+      {
+        "id": "disclosure",
+        "section": "Vulnerability reporting standards",
+        "text": "no submitted vulnerability (including duplicates, Out of Scope, Not Applicable, etc.) may be disclosed without explicit customer permission",
+        "changes": "nothing here publishes anything; the pack never posts a report or a write-up anywhere"
+      }
+    ]
+  },
+  "standard_disclosure_terms": {
+    "source": "standard_disclosure_terms",
+    "brief_supersedes": {
+      "quote": "Each program has a set of guidelines called the Program Brief. The program brief is maintained by the Program Owner. Terms specified in the program brief supersede these terms.",
+      "consequence": "the brief is the tighter layer. Where the platform terms and a brief could differ, the brief decides, so the gate reads the brief first and treats the platform's own automation sentence as the floor rather than the answer."
+    },
+    "automation": {
+      "quote": "Actions which affect the integrity or availability of program targets are prohibited and strictly enforced. If you notice performance degradation on the target systems, you must immediately suspend all use of automated tools.",
+      "shape": "This is a runtime obligation, not a pre-run permission: the sentence does not say whether automation is allowed, it says what must happen the moment the target shows strain. A checkbox cannot honour it, so this build carries it as a rate and a stop condition the runner enforces, and a run that trips it suspends every automated tool in that run.",
+      "section": "Standard Program Rules"
+    },
+    "scope_rule": {
+      "quote": "Testing should be performed only on systems listed under the program brief ‘Targets’ section. Any other systems are Out Of Scope.",
+      "consequence": "an asset is in scope here only when the engagement's scope object lists it in in_scope[]; an out_of_scope[] row, or an asset that is not listed at all, is refused"
+    },
+    "poc_hosting": {
+      "quote": "We encourage Researchers to include a video or screenshot Proof-of-Concept in their submissions. These files should not be shared publicly. This includes uploading to any publicly accessible websites (i.e. YouTube, Imgur, etc.). If the file exceeds 100MB, upload the file to a secure online service such as Vimeo, with a password.",
+      "consequence": "a report that points at a proof of concept hosted on a public file or video host is refused: the evidence belongs in the attachment field, and anything over 100MB belongs on a password-protected host"
+    },
+    "submission_channel": {
+      "quote": "Submissions must be made exclusively through Crowdcontrol to be considered for a reward.",
+      "consequence": "nothing here contacts a program off the platform; a report exists only as a draft until the researcher submits it on Bugcrowd"
+    },
+    "excluded_submission_types": {
+      "preamble": "Some submission types are excluded because they are dangerous to assess, or because they have low security impact to the Program Owner. This section contains issues that Bugcrowd does not accept, will be immediately marked as invalid, and are not rewardable.",
+      "items": [
+        "Findings from physical testing such as office access (e.g. open doors, tailgaiting).",
+        "Findings derived primarily from social engineering (e.g. phishing, vishing).",
+        "Findings from applications or systems not listed in the ‘Targets’ section.",
+        "Functional, UI and UX bugs and spelling mistakes.",
+        "Network level Denial of Service (DoS/DDoS) vulnerabilities."
+      ]
+    },
+    "non_qualifying": {
+      "preamble": "Some submission types do not qualify for a reward because they have low security impact to the program owner, and thus, do not trigger a code change. This section contains a listing of issues found to be commonly reproducible and reported but are often ineligible. We strongly suggest you do not report these issues unless you can demonstrate a chained attack with higher impact.",
+      "items": [
+        "Descriptive error messages (e.g. Stack Traces, application or server errors).",
+        "HTTP 404 codes/pages or other HTTP non-200 codes/pages.",
+        "Banner disclosure on common/public services.",
+        "Disclosure of known public files or directories, (e.g. robots.txt).",
+        "Clickjacking and issues only exploitable through clickjacking.",
+        "CSRF on forms that are available to anonymous users (e.g. the contact form).",
+        "Logout Cross-Site Request Forgery (logout CSRF).",
+        "Presence of application or web browser ‘autocomplete’ or ‘save password’ functionality.",
+        "Lack of Secure and HTTPOnly cookie flags.",
+        "Lack of Security Speedbump when leaving the site.",
+        "Weak Captcha / Captcha Bypass",
+        "Username enumeration via Login Page error message",
+        "Username enumeration via Forgot Password error message",
+        "Login or Forgot Password page brute force and account lockout not enforced.",
+        "OPTIONS / TRACE HTTP method enabled",
+        "SSL Attacks such as BEAST, BREACH, Renegotiation attack",
+        "SSL Forward secrecy not enabled",
+        "SSL Insecure cipher suites",
+        "The Anti-MIME-Sniffing header X-Content-Type-Options",
+        "Missing HTTP security headers, specifically (https://blog.veracode.com/2014/03/guidelines-for-setting-security-headers/)"
+      ]
+    }
+  },
+  "platform_behavior_standards": {
+    "source": "platform_behavior_standards",
+    "points": {
+      "quote": "Each researcher starts at 0 behavior points. If an incident occurs that is a violation of the code of conduct, then points are increased based on the severity. If you reach 5 points, you are removed from the platform for a certain period of time.",
+      "behaviors": [
+        {
+          "id": "disruptive_behavior",
+          "severity": 1,
+          "detail": "Testing which causes a disruption for the Program Owner"
+        },
+        {
+          "id": "out_of_scope",
+          "severity": 1,
+          "detail": "Testing outside of the provided scopes on a bounty brief, submitting issues that are out of scope repeatedly, or not following the program bounty brief instructions"
+        },
+        {
+          "id": "out_of_band_contact",
+          "severity": 1,
+          "detail": "When a Researcher contacts a Customer or Bugcrowd employee outside of the bounds of Bugcrowd's platform"
+        },
+        {
+          "id": "duplicate_abuse",
+          "severity": 2,
+          "detail": "submitting a large number of duplicate submissions"
+        },
+        {
+          "id": "program_disclosure",
+          "severity": 2,
+          "detail": "Exposing the existence of a customer or Private Program"
+        },
+        {
+          "id": "unauthorized_disclosure",
+          "severity": 4,
+          "detail": "Unauthorized disclosure of Confidential Information, Proprietary Information, or Personal Information"
+        }
+      ],
+      "enforcement": "1 coaching message, 2 warning, 3 final warning, 4 temporary suspension, 5+ platform ban; 1- and 2-mark incidents expire after a rolling 12 months, 4- and 5-mark incidents never expire"
+    }
+  },
+  "policy_post": {
+    "source": "policy_post_ai_slop",
+    "status": "context, not a term: this is a staff post announcing enforcement, and the binding documents are the Code of Conduct and the Standard Disclosure Terms. It is quoted here because it is the only public statement of the numbers the enforcement runs on, and a run that knows them can refuse to approach them.",
+    "quotes": [
+      "Accounts that submit ≥10 consecutive invalid reports will be reviewed. Where submissions are attributable to automated or AI-generated activity without sufficient validation prior to submission, the account may receive a 30-day suspension, alongside guidance on acceptable submission practices.",
+      "Accounts that submit ≥10 invalid reports will be required to complete identity verification, confirming the account is owned and operated by an individual hacker before further submissions are permitted.",
+      "Automation used to “squat” common finding types at program launches, without demonstrated impact at the time of submission, is against our behavioral standards and will result in enforcement actions designed to correct and prevent repeat occurrences."
+    ]
+  },
+  "attestation": {
+    "what": "The questions the binding terms ask a researcher, asked here before a run and carried into the run record. The answers are the researcher's own; nothing here can answer them.",
+    "questions": [
+      {
+        "id": "human_reviewed",
+        "type": "boolean",
+        "question": "Have you personally read and validated every claim in this report, including each reproduction step, before it is submitted?",
+        "must_be": true,
+        "quote": "manual_review"
+      },
+      {
+        "id": "ai_used",
+        "type": "boolean",
+        "question": "Was a GenAI tool used anywhere in finding, testing or writing this up?",
+        "must_be": null,
+        "quote": "manual_review"
+      },
+      {
+        "id": "confidentiality_kept",
+        "type": "boolean",
+        "question": "If a GenAI tool was used, did every use avoid sending it confidential program information, customer data or the finding itself?",
+        "required_when": "ai_used",
+        "must_be": true,
+        "quote": "confidentiality_of_data"
+      }
+    ]
+  },
+  "enforcement": {
+    "what": "What the gate refuses, and why a refusal is the right shape here rather than a warning.",
+    "unvalidated_volume": {
+      "binding_rule": "manual_review",
+      "quote": "Reports determined to have been submitted without human review are subject to rejection.",
+      "context_quote": "Accounts that submit ≥10 consecutive invalid reports will be reviewed. Where submissions are attributable to automated or AI-generated activity without sufficient validation prior to submission, the account may receive a 30-day suspension, alongside guidance on acceptable submission practices.",
+      "cap": 3,
+      "cap_note": "a run may carry at most this many findings toward submission, each with its own validation attestation. The cap is set below the ten-invalid-reports threshold on purpose: the enforcement is counted in invalid reports, and a run that cannot produce a fourth report cannot walk a researcher toward that number in one sitting. It is a limit on volume per run, not a claim about how many reports are valid.",
+      "context_source": "policy_post_ai_slop",
+      "context_status": "a staff post announcing enforcement, not a term: the binding rule is the Code of Conduct's review requirement, and the post is where the numbers come from"
+    },
+    "identity_verification": {
+      "context_quote": "Accounts that submit ≥10 invalid reports will be required to complete identity verification, confirming the account is owned and operated by an individual hacker before further submissions are permitted.",
+      "note": "a reason to keep unvalidated volume out of the queue, not a rule this build can enforce; it is recorded so the cap above has its stated reason"
+    }
+  },
+  "runtime": {
+    "what": "The automation sentence as something the runner can enforce, rather than a promise in prose.",
+    "rate": {
+      "source": "this repository's default unless the brief states one",
+      "detail": "Bugcrowd's platform terms set no numeric rate for a program's targets; a brief may. The run therefore uses the rate this repository already spaces requests at, records it as its own number rather than the program's, and says in the run record that the brief may tighten it",
+      "per_host_per_minute": 4
+    },
+    "stop_conditions": [
+      {
+        "id": "degradation",
+        "trigger": "two consecutive checks on one host timed out, or were refused at the connection, or answered 429 or 5xx",
+        "action": "suspend every remaining automated check in the run, and record the request count at which it stopped",
+        "quote": "If you notice performance degradation on the target systems, you must immediately suspend all use of automated tools."
+      },
+      {
+        "id": "user_data",
+        "trigger": "a check's own output reports that it reached another person's data",
+        "action": "stop the run; the code of conduct asks for a report to be submitted immediately at that point rather than further testing",
+        "quote": "cease testing and submit a report immediately if you encounter any user data during testing"
+      }
+    ],
+    "honesty": "the watch reads what the runner already measures - a timeout, a connection error, a 4xx/5xx in a tool's own report - and it stops on a threshold rather than judging 'performance degradation' itself. A false stop costs a partial run; a missed one costs the program's availability, which is the asymmetry the sentence is about."
+  },
+  "submission": {
+    "source": "reporting_a_bug",
+    "fields": [
+      {
+        "id": "title",
+        "label": "Summary Title",
+        "required": true,
+        "note": "a brief overview of the type of bug, where it was found, and the overall impact"
+      },
+      {
+        "id": "target",
+        "label": "Target",
+        "required": true,
+        "note": "chosen from the engagement's targets; 'Other' exists but a target listed as Out of Scope is a -1 point adjustment"
+      },
+      {
+        "id": "technical_severity",
+        "label": "Technical Severity (VRT)",
+        "required": true,
+        "note": "a drop-down of VRT categories, sub-categories and variants; the priority the taxonomy suggests is not guaranteed to be the one applied"
+      },
+      {
+        "id": "vulnerability_details",
+        "label": "Vulnerability details",
+        "required": true,
+        "note": "URL/Location of the vulnerability (optional in the form), then a Description whose pre-populated format is Overview, Walkthrough and POC, Vulnerability Evidence, Demonstrated Impact"
+      },
+      {
+        "id": "attachments",
+        "label": "Attachments",
+        "required": false,
+        "note": "proof-of-concept scripts, screenshots and recordings; the terms ask for them here rather than on a public host"
+      }
+    ],
+    "limits": {
+      "description_max_chars": 25000,
+      "editable_after_submission": false,
+      "recall_window": "a submission can be recalled to draft within 3 minutes of submitting",
+      "note": "the character limit is the form's own: the report is refused here when the description is over it, rather than being cut silently"
+    },
+    "api_draft_body": {
+      "fields": [
+        "engagement_id (required)",
+        "title",
+        "description",
+        "bug_url",
+        "vulnerability_type (a VRT ID)",
+        "target (a target ID)"
+      ],
+      "status": "documented for the endpoint that is not available yet; the shape is recorded because it is what a future draft will be built from, not because this build posts it"
+    }
+  }
+}

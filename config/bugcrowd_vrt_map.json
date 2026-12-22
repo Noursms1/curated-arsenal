@@ -1,0 +1,125 @@
+{
+  "_comment": "How each class this repository can report lands in Bugcrowd's Vulnerability Rating Taxonomy (v1.19.1, vendored at data/vrt/). One row per class in engine/class_library.py, and every row is checked against the taxonomy by tests/test_bugcrowd_native.py: a vrt_id here that the taxonomy does not carry fails the build. Three states. 'mapped' means one entry describes the finding and its priority is the baseline severity. 'needs_variant' means the class lands on an entry that has children, so the report cannot state a priority until a variant is picked - the entry is honest, the priority is not yet decided. 'unmapped' means the taxonomy does not describe this finding: it is refused rather than pushed into the nearest heading, and the candidates are shown so a person can decide.",
+  "taxonomy_version": "1.19.1",
+  "classes": {
+    "subdomain_takeover": {
+      "state": "mapped",
+      "vrt_id": "server_security_misconfiguration.misconfigured_dns.subdomain_takeover",
+      "why": "the taxonomy names the finding itself: Misconfigured DNS > Subdomain Takeover, baseline P3. The entry is a variant with no children, so its priority is the one the report carries."
+    },
+    "cors_misconfiguration": {
+      "state": "mapped",
+      "vrt_id": "server_security_misconfiguration.unsafe_cross_origin_resource_sharing",
+      "why": "Unsafe Cross-Origin Resource Sharing is the entry for a permissive CORS policy. It carries no priority of its own and none above it, so the report says the priority varies with context rather than inventing one."
+    },
+    "exposed_file": {
+      "state": "needs_variant",
+      "vrt_id": "sensitive_data_exposure.disclosure_of_secrets",
+      "variants": [
+        "sensitive_data_exposure.disclosure_of_secrets.for_publicly_accessible_asset",
+        "sensitive_data_exposure.disclosure_of_secrets.for_internal_asset",
+        "sensitive_data_exposure.disclosure_of_secrets.intentionally_public_sample_or_invalid",
+        "sensitive_data_exposure.disclosure_of_secrets.pii_leakage_exposure"
+      ],
+      "choose": [
+        {"when": {"secrets_found": true}, "vrt_id": "sensitive_data_exposure.disclosure_of_secrets.for_publicly_accessible_asset"}
+      ],
+      "why": "an exposed version-control or environment file is a disclosure of secrets, and which variant it is depends on what the file actually carried: a public asset with live credentials is P1, a file with nothing in it is P5. The finding has to say which, and 'secrets_found' is the one field that settles it."
+    },
+    "open_redirect": {
+      "state": "needs_variant",
+      "vrt_id": "unvalidated_redirects_and_forwards.open_redirect",
+      "variants": [
+        "unvalidated_redirects_and_forwards.open_redirect.get_based",
+        "unvalidated_redirects_and_forwards.open_redirect.post_based",
+        "unvalidated_redirects_and_forwards.open_redirect.header_based",
+        "unvalidated_redirects_and_forwards.open_redirect.flash_based"
+      ],
+      "why": "Open Redirect is a sub-category whose variants are the request method the redirect answers on, and the priorities differ (GET-based P4, the rest P5). A report that named the sub-category alone would leave the priority to whoever triages it."
+    },
+    "authorization_two_account": {
+      "state": "needs_variant",
+      "vrt_id": "broken_access_control.idor",
+      "variants": [
+        "broken_access_control.idor.modify_sensitive_information_iterable_object_identifiers",
+        "broken_access_control.idor.modify_view_sensitive_information_guid",
+        "broken_access_control.idor.modify_view_sensitive_information_iterable_object_identifiers",
+        "broken_access_control.idor.view_non_sensitive_information",
+        "broken_access_control.idor.view_sensitive_information_iterable_object_identifiers"
+      ],
+      "why": "a horizontal authorization failure is IDOR, and the taxonomy splits it five ways: read or write, sensitive or not, and whether the identifier is iterable or a GUID. The baseline runs from P1 to P5 across those five, so the variant is the severity."
+    },
+    "missing_security_header": {
+      "state": "needs_variant",
+      "vrt_id": "server_security_misconfiguration.lack_of_security_headers",
+      "variants": [
+        "server_security_misconfiguration.lack_of_security_headers.cache_control_for_a_non_sensitive_page",
+        "server_security_misconfiguration.lack_of_security_headers.cache_control_for_a_sensitive_page",
+        "server_security_misconfiguration.lack_of_security_headers.content_security_policy",
+        "server_security_misconfiguration.lack_of_security_headers.content_security_policy_report_only",
+        "server_security_misconfiguration.lack_of_security_headers.public_key_pins",
+        "server_security_misconfiguration.lack_of_security_headers.strict_transport_security",
+        "server_security_misconfiguration.lack_of_security_headers.x_content_security_policy",
+        "server_security_misconfiguration.lack_of_security_headers.x_content_type_options",
+        "server_security_misconfiguration.lack_of_security_headers.x_frame_options",
+        "server_security_misconfiguration.lack_of_security_headers.x_webkit_csp",
+        "server_security_misconfiguration.lack_of_security_headers.x_xss_protection"
+      ],
+      "non_qualifying": true,
+      "why": "the taxonomy has an entry per missing header, and Bugcrowd's own non-qualifying list names missing HTTP security headers as an issue it strongly suggests not reporting. So the class maps honestly and the submission is still refused unless the finding shows a chained attack, which is what the platform's list asks for."
+    },
+    "hardcoded_secret": {
+      "state": "needs_variant",
+      "vrt_id": "sensitive_data_exposure.disclosure_of_secrets",
+      "variants": [
+        "sensitive_data_exposure.disclosure_of_secrets.for_publicly_accessible_asset",
+        "sensitive_data_exposure.disclosure_of_secrets.for_internal_asset",
+        "sensitive_data_exposure.disclosure_of_secrets.intentionally_public_sample_or_invalid",
+        "sensitive_data_exposure.disclosure_of_secrets.pii_leakage_exposure"
+      ],
+      "why": "a credential literal in a package is a disclosure of secrets. The taxonomy also carries a 'Sensitive Data Hardcoded' sub-category, but its only variants are File Paths and OAuth Secret, so a general hardcoded credential is not described there and reporting it there would be picking a heading that is about something else."
+    },
+    "android_exposed_component": {
+      "state": "mapped",
+      "vrt_id": "broken_access_control.exposed_sensitive_android_intent",
+      "why": "Exposed Sensitive Android Intent is the taxonomy's own entry for an exported component that another app can reach. It carries no priority, so the report says varies."
+    },
+    "android_insecure_build": {
+      "state": "unmapped",
+      "candidates": [
+        "mobile_security_misconfiguration.auto_backup_allowed_by_default",
+        "insecure_data_transport.cleartext_transmission_of_sensitive_data"
+      ],
+      "why": "the taxonomy has no entry for a package built debuggable or allowing cleartext: the nearest entries are about backup being enabled and about cleartext traffic between a client and a server, and neither describes a build flag in a manifest. Forcing it would file the finding under a heading a triager has to correct."
+    },
+    "android_dangerous_permission": {
+      "state": "unmapped",
+      "candidates": [
+        "insecure_os_firmware.over_permissioned_credentials_on_storage"
+      ],
+      "why": "no entry describes a package's requested permissions. The one entry that reads like it, Over-Permissioned Credentials on Storage (P2), is about credentials sitting on storage with more access than they need, which is a different subject with a different impact."
+    },
+    "source_authorization_gap": {
+      "state": "needs_variant",
+      "vrt_id": "broken_access_control.idor",
+      "variants": [
+        "broken_access_control.idor.modify_sensitive_information_iterable_object_identifiers",
+        "broken_access_control.idor.modify_view_sensitive_information_guid",
+        "broken_access_control.idor.modify_view_sensitive_information_iterable_object_identifiers",
+        "broken_access_control.idor.view_non_sensitive_information",
+        "broken_access_control.idor.view_sensitive_information_iterable_object_identifiers"
+      ],
+      "why": "a nested-resource authorization gap found in source is IDOR-shaped when the request addresses an object by an identifier, and the variant question (read or write, iterable or GUID, sensitive or not) is the same one. When the gap is not object-addressed the researcher picks the entry instead, which is what needs_variant means here."
+    },
+    "policy_rule_gap": {
+      "state": "needs_variant",
+      "vrt_id": "broken_access_control",
+      "variants": [
+        "broken_access_control.idor.modify_view_sensitive_information_iterable_object_identifiers",
+        "broken_access_control.idor.view_sensitive_information_iterable_object_identifiers",
+        "broken_access_control.privilege_escalation"
+      ],
+      "why": "a policy rule that lets a subject read a property alone is an access-control finding, and the taxonomy has no entry of its own for it: Broken Access Control (BAC) is the category, and which entry under it depends on what the rule actually let through. The category carries no priority, so the report says varies until the variant is chosen."
+    }
+  }
+}

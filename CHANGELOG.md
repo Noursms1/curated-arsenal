@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Bugcrowd gets its own client, its own gate and a severity that is a classification
+`BUGCROWD_COMMIT` - `config/bugcrowd.json`, `config/bugcrowd_vrt_map.json`, `data/vrt/`, `engine/bugcrowd_api.py`, `engine/bugcrowd_profile.py`, `engine/bugcrowd_conduct.py`, `engine/bugcrowd_runtime.py`, `engine/bugcrowd_vrt.py`, `engine/bugcrowd_report.py`, `engine/pipeline.py`, `app.py`, `data/scripts/bugcrowd_scope_manifest.py`, `data/scripts/bugcrowd_submission.py`, `docs/BUGCROWD-NATIVE.md`.
+
+Bugcrowd publishes a researcher API, rates a finding by a taxonomy rather than a score, and states its automation rule as something that happens during a run. Treating it as another HackerOne would have produced the same three defects the Intigriti work fixed, in a new place.
+
+The client reads what a researcher's own token actually reaches: the engagement list, one engagement, its scope (in-scope targets, out-of-scope rows, `vrt_exclusions`, `vrt_version`), its brief (markdown plus structured safe harbour, disclosure and reward range) and the account's own submissions. The create-submission endpoint is documented as coming soon, so nothing here posts a report.
+
+The gate asks what Bugcrowd's binding terms ask and not what Intigriti's do: a human reviewed and validated the report before it is submitted, and no confidential program information reached a GenAI tool. There is no disclosure sentence, because the platform does not ask for one. The automation sentence is carried as a rate and a stop condition the runner enforces: two consecutive signs of strain on one host - a timeout, a refused connection, a 429 or 5xx - suspend every remaining automated check in the run, and the record says which signal tripped it. Unvalidated volume is refused rather than warned about, at a cap below the count the published enforcement starts from. A brief that forbids automated tools refuses the run, because the brief supersedes the platform terms.
+
+The severity is a Vulnerability Rating Taxonomy entry with the priority it carries, not a CVSS conversion. The taxonomy is vendored with its version, release date and hash; an id is matched by its dotted path because it is unique only among siblings; a priority on an entry that has children is found; a null priority is "Varies" and never P5. Ten of the twelve classes this repository reports map to an entry, two do not, and those two are refused rather than pushed into the nearest heading.
+
 ### Intigriti gets its own client, its own gate and its own report shape
 `55a66b9` - `config/intigriti.json`, `engine/intigriti_conduct.py`, `engine/intigriti_report.py`, `engine/pipeline.py`, `app.py`, `static/js/arsenal-client.js`, `data/scripts/intigriti_scope_manifest.py`, `data/scripts/intigriti_submission.py`, `docs/INTIGRITI-NATIVE.md`.
 

@@ -107,6 +107,36 @@
    "reason": "needs --bundle; with none it prints usage and exits. It makes no network request at any point",
    "stdin": ""
   },
+  "bugcrowd_scope_manifest": {
+   "argv": [
+    "{bugcrowd_engagement}",
+    "--scope",
+    "{bugcrowd_scope}",
+    "--brief",
+    "{bugcrowd_brief}",
+    "--handle",
+    "fixture-researcher"
+   ],
+   "expect": "works",
+   "reason": "reads the sample engagement, scope and brief and prints the inventory",
+   "stdin": ""
+  },
+  "bugcrowd_submission": {
+   "argv": [
+    "{bugcrowd_finding}",
+    "--scope",
+    "{bugcrowd_scope}",
+    "--brief",
+    "{bugcrowd_brief}",
+    "--engagement",
+    "{bugcrowd_engagement}",
+    "--conduct",
+    "{bugcrowd_conduct}"
+   ],
+   "expect": "works",
+   "reason": "reads the sample finding, scope, brief and attestation and prints the submission draft with its VRT entry",
+   "stdin": ""
+  },
   "bundle_extract": {
    "argv": [
     "--bundle",

@@ -870,22 +870,213 @@ def _intigriti_conduct_or_deny(body: Dict[str, Any],
     return intigriti_conduct.record_for_run(result)
 
 
+def _bugcrowd_credentials():
+    """The token and hacking platform this request carries, or None.
+
+    Supplied per request from the browser and never stored: the token is the
+    researcher's own, created on the platform, and this deployment keeps no copy
+    of it. The platform (US or EU) is part of the credential because a token is
+    valid on one platform only, and a request that names the wrong one is a 401
+    that looks like a bad token.
+    """
+    from engine import bugcrowd_api
+
+    token = (request.headers.get("X-Bugcrowd-Token")
+             or os.environ.get(bugcrowd_api.TOKEN_ENV) or "").strip()
+    if not token:
+        return None
+    platform = (request.headers.get("X-Bugcrowd-Platform")
+                or os.environ.get(bugcrowd_api.PLATFORM_ENV) or "us").strip()
+    return token, platform
+
+
+def _require_bugcrowd_credentials():
+    credentials = _bugcrowd_credentials()
+    if credentials is None:
+        from engine import bugcrowd_api
+
+        raise ApiDenied(
+            "invalid_request",
+            "A Bugcrowd engagement needs the researcher's own API token, supplied with the "
+            "request (header %s, or the environment variable %s on a self-hosted deployment)."
+            % ("X-Bugcrowd-Token", bugcrowd_api.TOKEN_ENV),
+            400,
+            {"reason": "bugcrowd_credentials_required"},
+        )
+    return credentials
+
+
+def _bugcrowd_failure(exc):
+    """The platform's own error as the panel's refusal, without the token."""
+    from engine import bugcrowd_api
+
+    if isinstance(exc, bugcrowd_api.BugcrowdCredentialsRejected):
+        return ApiDenied("upstream_unavailable", str(exc), 502,
+                         {"reason": "bugcrowd_credentials_rejected"})
+    if isinstance(exc, bugcrowd_api.BugcrowdForbidden):
+        return ApiDenied("upstream_unavailable", str(exc), 502,
+                         {"reason": "bugcrowd_forbidden"})
+    if isinstance(exc, bugcrowd_api.BugcrowdNotFound):
+        return ApiDenied("scope_denied", str(exc), 404, {"reason": "bugcrowd_not_found"})
+    if isinstance(exc, bugcrowd_api.BugcrowdRateLimited):
+        return ApiDenied("upstream_unavailable", str(exc), 429,
+                         {"reason": "bugcrowd_rate_limited", "retry_after": exc.retry_after})
+    return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "bugcrowd_unavailable"})
+
+
+def _bugcrowd_engagement(credentials, reference: str):
+    """The engagement a code or id names, from the list this account can see.
+
+    The Hacker API has no lookup by code, so the list is the way in: it returns
+    every engagement the account can join, and the code is matched against it.
+    An engagement the account cannot see is not found here, which is the same
+    answer the API gives.
+    """
+    from engine import bugcrowd_api
+
+    token, platform = credentials
+    wanted = str(reference or "").strip()
+    try:
+        listing = bugcrowd_api.fetch_engagements(token, platform=platform, limit=0)
+    except bugcrowd_api.BugcrowdError as exc:
+        raise _bugcrowd_failure(exc)
+    for row in listing.get("engagements") or []:
+        attributes = row.get("attributes") or {}
+        if wanted in (str(row.get("id")), str(attributes.get("code")), str(attributes.get("name"))):
+            return row
+    raise ApiDenied(
+        "scope_denied",
+        "No engagement this Bugcrowd account can see matches %r. The Hacker API returns only the "
+        "engagements the account can take part in, so an engagement it cannot see is not one this "
+        "run may plan against." % wanted,
+        404,
+        {"reason": "bugcrowd_engagement_not_found"},
+    )
+
+
+def _bugcrowd_bundle(body: Dict[str, Any], program: str):
+    """The engagement, its scope, its brief, and the profile built from them."""
+    from engine import bugcrowd_api, bugcrowd_profile
+
+    credentials = _require_bugcrowd_credentials()
+    token, platform = credentials
+    reference = str(body.get("program_id") or program or "").strip()
+    if not reference:
+        raise ApiDenied(
+            "invalid_request",
+            "A Bugcrowd engagement needs program_id (the engagement's id) or its code.",
+            400,
+            {"reason": "program_required"},
+        )
+    row = _bugcrowd_engagement(credentials, reference)
+    engagement_id = str(row.get("id"))
+    try:
+        engagement = bugcrowd_api.fetch_engagement(engagement_id, token, platform=platform)
+        scope = bugcrowd_api.fetch_scope(engagement_id, token, platform=platform)
+        brief = bugcrowd_api.fetch_brief(engagement_id, token, platform=platform)
+    except bugcrowd_api.BugcrowdError as exc:
+        raise _bugcrowd_failure(exc)
+    profile = bugcrowd_profile.build_profile(
+        engagement.as_record(), scope, brief, platform=platform,
+        handle=str(body.get("handle") or "").strip() or None,
+    )
+    scope_object = bugcrowd_api.scope_from(engagement, scope, brief, profile)
+    return engagement, scope, brief, profile, scope_object
+
+
+def _bugcrowd_lookup(reference: Optional[str] = None):
+    """A scope lookup bound to the token in this request, or None.
+
+    It has the same shape as the HackerOne and Intigriti lookups - one call, one
+    scope object - so every route that already asks a lookup about a program
+    keeps working, and the object it gets back carries the profile the gate reads.
+    """
+    if _bugcrowd_credentials() is None:
+        return None
+
+    def lookup(program: str):
+        _engagement, _scope, _brief, _profile, scope_object = _bugcrowd_bundle(
+            {"program_id": reference or program}, program)
+        return scope_object
+
+    return lookup
+
+
+def _bugcrowd_profile(body: Dict[str, Any], program: str):
+    """The profile a Bugcrowd run's gate and rate read."""
+    _engagement, _scope, _brief, profile, _object = _bugcrowd_bundle(body, program)
+    return profile, profile
+
+
+def _bugcrowd_attestation(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The platform's answers this request carries, if any.
+
+    Two keys are read because two callers exist: the panel sends `bugcrowd_attestation`,
+    and a script that has already run the gate sends its `attestation` record.
+    Neither is invented here: an absent attestation stays absent, and the gate
+    refuses it rather than reading silence as "no AI was used, and somebody read
+    the report".
+    """
+    if not isinstance(body, dict):
+        return None
+    for key in ("bugcrowd_attestation", "attestation"):
+        value = body.get(key)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def _bugcrowd_conduct_or_deny(body: Dict[str, Any],
+                              program: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Ask Bugcrowd's questions before a Bugcrowd run starts.
+
+    The platform's rule is not a prohibition and not a permission: a GenAI tool
+    is allowed if the researcher reviews and validates the report, and automation
+    is allowed if it stops when the target shows strain. So the gate asks for the
+    review attestation and refuses a run that has none, and the stop condition
+    travels on the gate as a rate and a trigger the runner enforces.
+    """
+    from engine import bugcrowd_conduct
+
+    if _program_source(body) != "bugcrowd":
+        return None
+    profile, _record = _bugcrowd_profile(body, program or "")
+    if not bugcrowd_conduct.is_bugcrowd(profile):
+        return None
+    result = bugcrowd_conduct.verdict(_bugcrowd_attestation(body))
+    if result.get("status") != bugcrowd_conduct.ALLOWED:
+        raise ApiDenied(
+            "scope_denied",
+            str(result.get("message") or "Bugcrowd's terms are not answered for this run."),
+            403,
+            {
+                "reason": result.get("reason"),
+                "source": result.get("source"),
+                "questions": [
+                    {"id": item.get("id"), "question": item.get("question")}
+                    for item in bugcrowd_conduct.questions()
+                ],
+            },
+        )
+    return bugcrowd_conduct.record_for_run(result)
+
+
 def _program_source(body: Dict[str, Any]) -> str:
     """Which platform the caller named for this program, if any."""
     value = str(body.get("program_source") or "").strip().lower()
     if not value:
         return ""
-    if value not in ("hackerone", "intigriti"):
+    if value not in ("hackerone", "intigriti", "bugcrowd"):
         raise ApiDenied(
             "invalid_request",
-            "program_source must be 'hackerone' or 'intigriti'.",
+            "program_source must be 'hackerone', 'intigriti' or 'bugcrowd'.",
             400,
             {"reason": "unknown_program_source"},
         )
     return value
 
 
-SOURCE_LABELS = {"hackerone": "HackerOne", "intigriti": "Intigriti"}
+SOURCE_LABELS = {"hackerone": "HackerOne", "intigriti": "Intigriti", "bugcrowd": "Bugcrowd"}
 
 
 def _resolve_source(body: Dict[str, Any]) -> str:
@@ -900,11 +1091,11 @@ def _resolve_source(body: Dict[str, Any]) -> str:
     named = _program_source(body)
     if named:
         return named
-    if _intigriti_credentials() is not None:
+    if _intigriti_credentials() is not None or _bugcrowd_credentials() is not None:
         raise ApiDenied(
             "invalid_request",
-            "This request carries an Intigriti token, so program_source has to say which "
-            "platform the program is on: 'hackerone' or 'intigriti'. Nothing here is "
+            "This request carries a program-source token, so program_source has to say which "
+            "platform the program is on: 'hackerone', 'intigriti' or 'bugcrowd'. Nothing here is "
             "verified against a platform you did not name.",
             400,
             {"reason": "program_source_required"},
@@ -930,6 +1121,16 @@ def _scope_lookup(body: Dict[str, Any], program: str):
                 {"reason": "program_required"},
             )
         return _intigriti_lookup(reference), source
+    if source == "bugcrowd":
+        reference = str(body.get("program_id") or program or "").strip()
+        if not reference:
+            raise ApiDenied(
+                "invalid_request",
+                "A Bugcrowd engagement needs program_id (the engagement's id) or its code.",
+                400,
+                {"reason": "program_required"},
+            )
+        return _bugcrowd_lookup(reference), source
     return _hackerone_lookup(), source
 
 
@@ -944,6 +1145,8 @@ def _program_profile(body: Dict[str, Any], program: str):
     from engine import intigriti_api, intigriti_profile, program_profiles
 
     source = _program_source(body)
+    if source == "bugcrowd":
+        return _bugcrowd_profile(body, program)
     if source != "intigriti":
         return program_profiles.get_profile(program) if program else None, None
     credentials = _require_intigriti_credentials()
@@ -972,6 +1175,10 @@ def _identification_handle(body: Dict[str, Any], source: str) -> Optional[str]:
     if source == "intigriti":
         credentials = _intigriti_credentials()
         return credentials[1] if credentials else None
+    if source == "bugcrowd":
+        # The Hacker API exposes no handle, so the researcher's own is whatever
+        # they send; an absent one is a gap the profile names, not a guess.
+        return str(body.get("handle") or "").strip() or None
     return _hackerone_handle(body)
 
 
@@ -1127,6 +1334,11 @@ def _record(
             # so a report written later can carry the disclosure it was written
             # under instead of a summary of it.
             "intigriti_conduct": (call.fields or {}).get("intigriti_conduct"),
+            # Bugcrowd asks a different question, and its answer travels the same
+            # way: what the researcher attested, and the stop condition the run
+            # carried, so a report written later can say what it was written under.
+            "bugcrowd_conduct": (call.fields or {}).get("bugcrowd_conduct"),
+            "bugcrowd_runtime": (call.fields or {}).get("bugcrowd_runtime"),
         },
     )
 
@@ -1996,6 +2208,10 @@ def api_run_tool(tool_id: str):
         payload["class_filter"] = class_decision
     if call.fields.get("intigriti_conduct"):
         payload["intigriti_conduct"] = dict(call.fields["intigriti_conduct"])
+    if call.fields.get("bugcrowd_conduct"):
+        payload["bugcrowd_conduct"] = dict(call.fields["bugcrowd_conduct"])
+    if call.fields.get("bugcrowd_runtime"):
+        payload["bugcrowd_runtime"] = dict(call.fields["bugcrowd_runtime"])
     if call.fields.get("session"):
         payload["session"] = dict(call.fields["session"])
         if call.fields.get("session_note"):
@@ -2362,6 +2578,12 @@ def _policy_gate_or_deny(
     conduct = _intigriti_conduct_or_deny(body, program)
     if conduct is not None:
         current_call().fields["intigriti_conduct"] = conduct
+    # Bugcrowd's questions are asked here too, so every route that reaches this
+    # gate asks them once: the review attestation for the report, and the stop
+    # condition the run will carry.
+    bugcrowd = _bugcrowd_conduct_or_deny(body, program)
+    if bugcrowd is not None:
+        current_call().fields["bugcrowd_conduct"] = bugcrowd
     scope_for_rules = None
     if lookup is not None:
         try:
@@ -2985,6 +3207,11 @@ def api_recon():
     recon_conduct = _intigriti_conduct_or_deny(body, program)
     if recon_conduct is not None:
         call.fields["intigriti_conduct"] = recon_conduct
+    # Recon puts requests on the program's hosts, so Bugcrowd's review question is
+    # asked before it starts and its stop condition is carried into the plan.
+    recon_bugcrowd = _bugcrowd_conduct_or_deny(body, program)
+    if recon_bugcrowd is not None:
+        call.fields["bugcrowd_conduct"] = recon_bugcrowd
 
     asset_types: List[str] = []
     scope = None
@@ -3027,7 +3254,9 @@ def api_recon():
             report,
             registry().public_tools(),
             profile=profile,
-            attestation=_intigriti_attestation(body),
+            # One attestation travels to the planner; each platform's gate reads
+            # the questions it asks out of it, and neither reads the other's.
+            attestation=_intigriti_attestation(body) or _bugcrowd_attestation(body),
             max_checks=_pipeline_cap(body),
             workers=_pipeline_int(body, "workers", pipeline.DEFAULT_WORKERS),
             check_timeout=_pipeline_int(body, "check_timeout_seconds",
@@ -3056,6 +3285,7 @@ def api_recon():
         # What the researcher attested to, in their own words, beside the run it
         # was given for. A report composed from this run carries it forward.
         "intigriti_conduct": call.fields.get("intigriti_conduct"),
+        "bugcrowd_conduct": call.fields.get("bugcrowd_conduct"),
     })
 
 
@@ -3457,6 +3687,167 @@ def api_intigriti_check():
         )
     except intigriti_api.IntigritiError as exc:
         raise _intigriti_failure(exc)
+    return call.respond(result=result)
+
+
+@app.route("/api/bugcrowd/engagements", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_bugcrowd_engagements():
+    """The engagements this Bugcrowd account can take part in.
+
+    One read of the documented list call, mapped defensively: the engagement's
+    own attributes are passed on as they arrived, so a field this build does not
+    know is still visible rather than dropped.
+    """
+    from engine import bugcrowd_api
+
+    call = current_call()
+    token, platform = _require_bugcrowd_credentials()
+    try:
+        result = bugcrowd_api.fetch_engagements(token, platform=platform, limit=0)
+    except bugcrowd_api.BugcrowdError as exc:
+        raise _bugcrowd_failure(exc)
+    return call.respond(result=dict(result, platform=bugcrowd_api.platform_of(platform)))
+
+
+@app.route("/api/bugcrowd/engagements/<engagement_id>", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_bugcrowd_engagement(engagement_id: str):
+    """One engagement: its scope, its brief, and what they enforce.
+
+    The gate, the rate and the stop conditions in this response are the ones a
+    scan would run under, read by the same functions the pipeline uses, so the
+    panel can show an engagement's posture before anything is sent.
+    """
+    from engine import bugcrowd_api, bugcrowd_conduct, bugcrowd_profile, bugcrowd_vrt, pipeline
+
+    call = current_call()
+    handle = (request.args.get("handle") or "").strip() or None
+    _engagement, scope, brief, profile, scope_object = _bugcrowd_bundle(
+        {"program_id": engagement_id, "handle": handle}, engagement_id)
+    gate = pipeline.gate_for(profile, handle=handle,
+                             attestation=_bugcrowd_attestation(_json_body()))
+    rate = pipeline.rate_for(profile, None)
+    result = {
+        "source": "bugcrowd",
+        "platform": bugcrowd_api.platform_of(
+            (request.headers.get("X-Bugcrowd-Platform") or "us")),
+        "engagement": (profile.get("bugcrowd") or {}),
+        "scope": {
+            "vrt_version": scope.get("vrt_version"),
+            "vrt_version_note": bugcrowd_vrt.version_note(scope.get("vrt_version")),
+            "last_updated_at": scope.get("last_updated_at"),
+            "counts": scope.get("counts"),
+            "in_scope": scope.get("in_scope"),
+            "out_of_scope": scope.get("out_of_scope"),
+            "vrt_exclusions": scope.get("vrt_exclusions"),
+            "matchable": [asset.label for asset in scope_object.assets],
+            "unmatchable": dict(scope_object.other_assets),
+        },
+        "brief": {
+            "version_id": brief.get("version_id"),
+            "published_at": brief.get("published_at"),
+            "safe_harbor_status": brief.get("safe_harbor_status"),
+            "collaboration_enabled": brief.get("collaboration_enabled"),
+            "disclosure": brief.get("disclosure"),
+            "reward_range": brief.get("reward_range"),
+            "resources": brief.get("resources") or [],
+        },
+        "profile": profile,
+        "enforcement": {
+            "gate": gate,
+            "rate": {
+                "per_second": rate.get("per_second"),
+                "per_host_per_minute": rate.get("per_minute"),
+                "source": rate.get("source"),
+                "quote": rate.get("quote"),
+                "default_per_host_per_minute": pipeline.DEFAULT_PER_HOST_PER_MINUTE,
+            },
+            "stop_conditions": bugcrowd_conduct.stop_conditions(profile=profile),
+            "questions": [
+                {"id": item.get("id"), "question": item.get("question")}
+                for item in bugcrowd_conduct.questions()
+            ],
+        },
+    }
+    return call.respond(result=result)
+
+
+@app.route("/api/bugcrowd/submissions", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_bugcrowd_submissions():
+    """This account's own submissions, with the state and severity filters.
+
+    The severity values are the platform's own enum, and the VRT id of a
+    submission is the one field that shows which entry the platform accepted,
+    which is why a single submission is the interesting read.
+    """
+    from engine import bugcrowd_api
+
+    call = current_call()
+    token, platform = _require_bugcrowd_credentials()
+    state = (request.args.get("state") or "").strip() or None
+    severity = (request.args.get("severity") or "").strip() or None
+    engagement_id = (request.args.get("engagement_id") or "").strip() or None
+    try:
+        result = bugcrowd_api.fetch_submissions(
+            token, platform=platform, state=state, severity=severity,
+            engagement_id=engagement_id,
+            limit=int(request.args.get("limit") or 20),
+            offset=int(request.args.get("offset") or 0),
+        )
+    except ValueError:
+        raise ApiDenied("invalid_request", "limit and offset must be integers.", 400)
+    except bugcrowd_api.BugcrowdError as exc:
+        raise _bugcrowd_failure(exc)
+    return call.respond(result=result)
+
+
+@app.route("/api/bugcrowd/submissions/<submission_id>", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_bugcrowd_submission(submission_id: str):
+    """One submission, including the VRT entry the platform holds for it."""
+    from engine import bugcrowd_api
+
+    call = current_call()
+    token, platform = _require_bugcrowd_credentials()
+    try:
+        result = bugcrowd_api.fetch_submission(submission_id, token, platform=platform)
+    except bugcrowd_api.BugcrowdError as exc:
+        raise _bugcrowd_failure(exc)
+    return call.respond(result=result)
+
+
+@app.route("/api/bugcrowd/vrt", methods=["GET"])
+@open_route()
+def api_bugcrowd_vrt():
+    """The taxonomy this build maps into, its counts, and a search over it.
+
+    No token: the taxonomy is published. The counts are computed from the
+    vendored file, so a page that says how many entries there are is reading the
+    file rather than remembering a number.
+    """
+    from engine import bugcrowd_report, bugcrowd_vrt
+
+    call = current_call()
+    term = (request.args.get("q") or "").strip()
+    wanted = (request.args.get("id") or "").strip()
+    result = {
+        "counts": bugcrowd_vrt.counts(),
+        "class_map": {
+            "taxonomy_version": (bugcrowd_report.class_map().get("taxonomy_version")),
+            "classes": {
+                key: {"state": row.get("state"), "vrt_id": row.get("vrt_id")}
+                for key, row in (bugcrowd_report.class_map().get("classes") or {}).items()
+            },
+        },
+    }
+    if term:
+        result["search"] = bugcrowd_vrt.search(term, 10)
+    if wanted:
+        found = bugcrowd_vrt.resolve(wanted)
+        result["entry"] = bugcrowd_vrt.describe(found.get("entry")) if found.get("found") else None
+        result["resolution"] = {"found": found.get("found"), "reason": found.get("reason")}
     return call.respond(result=result)
 
 

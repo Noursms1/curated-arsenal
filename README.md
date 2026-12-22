@@ -22,16 +22,16 @@ of reporting a clean target.
 
 Released under the MIT licence. See [LICENSE](LICENSE).
 
-- **171 ids in the registry** (`data/tools.json`), each with a review in
+- **173 ids in the registry** (`data/tools.json`), each with a review in
   `data/reviews` that states what it does, what it needs, and how it was
-  verified. **90 ids are live tools** and **81 ids are retired aliases**: a
+  verified. **92 ids are live tools** and **81 ids are retired aliases**: a
   retired id is not deleted, it keeps its file and its review, and it resolves
   to the tool that replaced it. That is why the registry carries more ids than
   the page shows, and `docs/NUMBERS.md` defines both numbers and computes each
   from the file
-- **168 scripts** in `data/scripts` are tools, plus **5 modules** whose names
+- **170 scripts** in `data/scripts` are tools, plus **5 modules** whose names
   start with an underscore (`_contract.py` is the report shape, not a tool). The
-  registry holds 171 ids over 168 scripts because three scripts back two ids each
+  registry holds 173 ids over 170 scripts because three scripts back two ids each
 - **18 functional groups**, consolidated to one canonical tool per job, so an old
   id still resolves and a saved link still runs the tool that replaced it
   (`aliased_from` says so in the run record, and the tool page explains the

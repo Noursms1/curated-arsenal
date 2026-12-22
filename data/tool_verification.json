@@ -31,7 +31,7 @@
    "evidence": "could not resolve the name it needs",
    "exit_code": 0,
    "status": "needs_network",
-   "stderr_tail": "[*] \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0628\u0627\u0634\u0631\u0629: http://127.0.0.1:41983/...\n",
+   "stderr_tail": "[*] جاري فحص الرابط مباشرة: http://127.0.0.1:41983/...\n",
    "stdin": "",
    "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41983/\",\n  \"domain\": \"127.0.0.1:41983\",\n  \"scan_type\": \"direct_url\",\n  \"status\": 200,\n  \"final_url\": \"http://127.0.0.1:41983/\",\n  \"followed_redirects\": false,\n  \"redirects\": [],\n  \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n  \"content_length\": 511,\n  \"technologies\": [],\n  \"security_headers\": {\n    \"Strict-Transport-Security\": \"MISSING\",\n    \"Content-Security-Policy\": \"MISSING\",\n    \"X-Frame-Options\": \"MISSING\",\n    \"X-Content-Type-Options\": \"MISSING\"\n  },\n  \"ssl\": {\n    \"error\": \"[Errno -2] Name or service not known\"\n  }\n}\n",
    "tool_id": "advanced_domain_scanner_v2"
@@ -90,6 +90,61 @@
    "stdin": "",
    "stdout_tail": "{\n  \"tool\": \"api_key_leak_scanner\",\n  \"version\": \"1.0.0\",\n  \"target\": null,\n  \"status\": \"self-test\",\n  \"findings\": [],\n  \"results\": {\n    \"tests_passed\": 1,\n    \"tests_failed\": 2,\n    \"details\": [\n      {\n        \"test\": \"mask_key\",\n        \"status\": \"fail\"\n      },\n      {\n        \"test\": \"regex_detection\",\n        \"status\": \"fail\"\n      },\n      {\n        \"test\": \"env_scan\",\n        \"status\": \"pass\"\n      }\n    ]\n  }\n}\n",
    "tool_id": "api_key_leak_v5"
+  },
+  {
+   "argv": [
+    "--apk",
+    "/tmp/vsamples/re.apk"
+   ],
+   "duration_ms": 64,
+   "evidence": "ran against the constructed package in tests/apk_pair_fixtures.py; see data/reviews/apk_deeplink_map.md",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": " Android's matching rules and are not merged here; a string is attributed to its DEX, not to a component\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "apk_deeplink_map"
+  },
+  {
+   "argv": [
+    "--apk",
+    "/tmp/arsenal-work/re-signed.apk",
+    "--json",
+    "--no-full-document"
+   ],
+   "duration_ms": 93,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": ":4e:aa:55:61:0e:ae:10:80:f9:28:52:c2:90:df:c9:f6:d0:07:5e:41:42:8f:64:b3:dd:5b:aa:01:38:9c:5b\",\n    \"signer_cn\": \"Fixture Vendor Ltd\",\n    \"source_url\": null,\n    \"verdict\": \"proven\"\n   },\n   \"report\": {\n    \"complete\": true,\n    \"sampled\": {\n     \"unsigned_entries\": 50,\n     \"mismatched_entries\": 50\n    },\n    \"full_document\": null,\n    \"note\": \"no full document was written for this run (--no-full-document)\"\n   }\n  }\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 50270,\n \"apk_sha256\": \"8aaa5c416ec37aa769c1487612b770d48bea094fb826f490722987aafcb3855f\",\n \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "apk_provenance"
+  },
+  {
+   "argv": [],
+   "duration_ms": 0,
+   "evidence": "ran against the constructed APK in tests/re_fixtures.py, planted, clean and corrupted, through tests/test_apk_surface.py",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "apk_surface"
+  },
+  {
+   "argv": [
+    "--apk",
+    "/tmp/vsamples/re.apk"
+   ],
+   "duration_ms": 64,
+   "evidence": "ran against the constructed package in tests/apk_pair_fixtures.py; see data/reviews/apk_version_diff.md",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": " tool useful: the first run records what the package looks like, and the second run reports what changed\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "apk_version_diff"
   },
   {
    "argv": [
@@ -153,6 +208,46 @@
    "tool_id": "binding_map"
   },
   {
+   "argv": [
+    "/tmp/arsenal-work/bugcrowd-engagement.json",
+    "--scope",
+    "/tmp/arsenal-work/bugcrowd-scope.json",
+    "--brief",
+    "/tmp/arsenal-work/bugcrowd-brief.json",
+    "--handle",
+    "fixture-researcher"
+   ],
+   "duration_ms": 239,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "on on automated tools that this build's phrase list recognises, so the platform's own sentence applies: automation is not forbidden, and it must stop the moment the target shows strain. The run carries that stop condition rather than assuming a permission.\nbugcrowd_scope_manifest: gap vrt_exclusions - 1 class exclusion(s) apply to this engagement; a finding whose VRT entry is on one of them is refused at submission.\nbugcrowd_scope_manifest: gap out_of_scope_rows - 2 row(s) are listed as out of scope with a reason. Testing is only on the listed targets, so these are refused rather than ranked.\n",
+   "stdin": "",
+   "stdout_tail": "version\": \"1.19\",\n              \"vrt_id\": \"server_security_misconfiguration.lack_of_security_headers\"\n            }\n          ]\n        }\n      ],\n      \"vrt_version\": \"1.19\",\n      \"vrt_version_state\": \"same\"\n    }\n  },\n  \"scope_note\": \"this tool sends nothing: the inventory is read from saved records, and the scope's last_updated_at and the brief's version_id are the record's own\",\n  \"status\": \"completed\",\n  \"summary\": \"fixture: 4 target(s) in scope, 2 out of scope, 1 class exclusion(s); rate 5/s; 3 gap(s).\",\n  \"target\": \"fixture\",\n  \"tool\": \"bugcrowd_scope_manifest\",\n  \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "bugcrowd_scope_manifest"
+  },
+  {
+   "argv": [
+    "/tmp/arsenal-work/bugcrowd-finding.json",
+    "--scope",
+    "/tmp/arsenal-work/bugcrowd-scope.json",
+    "--brief",
+    "/tmp/arsenal-work/bugcrowd-brief.json",
+    "--engagement",
+    "/tmp/arsenal-work/bugcrowd-engagement.json",
+    "--conduct",
+    "/tmp/arsenal-work/bugcrowd-conduct.json"
+   ],
+   "duration_ms": 250,
+   "evidence": "{",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "ries\nbugcrowd_submission: note technical_severity - the entry broken_access_control.idor has variants and the finding did not pick one, so the report states the entry and says the priority varies: broken_access_control.idor.modify_sensitive_information_iterable_object_identifiers (2), broken_access_control.idor.modify_view_sensitive_information_guid (4), broken_access_control.idor.modify_view_sensitive_information_iterable_object_identifiers (1), broken_access_control.idor.view_non_sensitive_information (5), broken_access_control.idor.view_sensitive_information_iterable_object_identifiers (3)\n",
+   "stdin": "",
+   "stdout_tail": "w Sensitive Information(Iterable Object Identifiers)\",\n            \"priority\": 3,\n            \"priority_state\": \"stated\",\n            \"vrt_id\": \"broken_access_control.idor.view_sensitive_information_iterable_object_identifiers\"\n          }\n        ]\n      }\n    ]\n  },\n  \"status\": \"completed\",\n  \"submission_note\": \"composed here and submitted through Bugcrowd's web form: the Hacker API's create-submission endpoint is documented as coming soon\",\n  \"summary\": \"fixture: submission draft ready (6 field(s)); 1 note(s).\",\n  \"target\": \"fixture\",\n  \"tool\": \"bugcrowd_submission\",\n  \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "bugcrowd_submission"
+  },
+  {
    "argv": [],
    "duration_ms": 0,
    "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_bundle_extract.py",
@@ -173,7 +268,7 @@
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41983/admin\",\n  \"original_status\": 403,\n  \"original_length\": 35,\n  \"successful_bypasses\": [],\n  \"soft_bypasses\": [],\n  \"failed_count\": 44,\n  \"techniques_tried\": 44,\n  \"errors\": [],\n  \"note\": \"For authorized HackerOne/bug bounty targets only.\",\n  \"summary\": {\n    \"total_techniques\": 44,\n    \"successful_bypasses\": 0,\n    \"soft_bypasses\": 0,\n    \"max_confidence\": 0,\n    \"bypass_achieved\": false,\n    \"risk_level\": \"\ud83d\udfe2 No bypass\"\n  }\n}\n",
+   "stdout_tail": "{\n  \"target\": \"http://127.0.0.1:41983/admin\",\n  \"original_status\": 403,\n  \"original_length\": 35,\n  \"successful_bypasses\": [],\n  \"soft_bypasses\": [],\n  \"failed_count\": 44,\n  \"techniques_tried\": 44,\n  \"errors\": [],\n  \"note\": \"For authorized HackerOne/bug bounty targets only.\",\n  \"summary\": {\n    \"total_techniques\": 44,\n    \"successful_bypasses\": 0,\n    \"soft_bypasses\": 0,\n    \"max_confidence\": 0,\n    \"bypass_achieved\": false,\n    \"risk_level\": \"🟢 No bypass\"\n  }\n}\n",
    "tool_id": "bypass_403"
   },
   {
@@ -197,7 +292,7 @@
    "evidence": "could not reach crt.sh",
    "exit_code": 1,
    "status": "needs_network",
-   "stderr_tail": "onnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:22,962 ERROR Request error for https://crt.sh/: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:30,963 ERROR Self\u2011test exception: Failed to fetch data from https://crt.sh/ after 3 attempts\n",
+   "stderr_tail": "onnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:22,962 ERROR Request error for https://crt.sh/: HTTPSConnectionPool(host='crt.sh', port=443): Max retries exceeded with url: /?q=example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n2026-12-16 20:50:30,963 ERROR Self‑test exception: Failed to fetch data from https://crt.sh/ after 3 attempts\n",
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "certificate_transparency_v11"
@@ -456,12 +551,12 @@
     "example.com"
    ],
    "duration_ms": 88,
-   "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
+   "evidence": "[*] جارٍ فحص النطاق: example.com",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com\n{\n  \"domain\": \"example.com\",\n  \"ip_address\": null,\n  \"http_status\": null,\n  \"https_status\": null,\n  \"security_headers\": {},\n  \"server\": null,\n  \"error\": \"\u062a\u0639\u0630\u0631 \u062a\u062d\u0648\u064a\u0644 \u0627\u0644\u0646\u0637\u0627\u0642 \u0625\u0644\u0649 IP (Domain might not exist)\",\n  \"used_proxy\": \"\"\n}\n",
+   "stdout_tail": "[*] جارٍ فحص النطاق: example.com\n{\n  \"domain\": \"example.com\",\n  \"ip_address\": null,\n  \"http_status\": null,\n  \"https_status\": null,\n  \"security_headers\": {},\n  \"server\": null,\n  \"error\": \"تعذر تحويل النطاق إلى IP (Domain might not exist)\",\n  \"used_proxy\": \"\"\n}\n",
    "tool_id": "domain_scanner"
   },
   {
@@ -469,12 +564,12 @@
     "example.com"
    ],
    "duration_ms": 84,
-   "evidence": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com",
+   "evidence": "[*] جارٍ فحص النطاق: example.com",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "[*] \u062c\u0627\u0631\u064d \u0641\u062d\u0635 \u0627\u0644\u0646\u0637\u0627\u0642: example.com\n{\n  \"domain\": \"example.com\",\n  \"ip_address\": null,\n  \"http_status\": null,\n  \"https_status\": null,\n  \"security_headers\": {},\n  \"server\": null,\n  \"error\": \"\u062a\u0639\u0630\u0631 \u062a\u062d\u0648\u064a\u0644 \u0627\u0644\u0646\u0637\u0627\u0642 \u0625\u0644\u0649 IP (Domain might not exist)\",\n  \"used_proxy\": \"\"\n}\n",
+   "stdout_tail": "[*] جارٍ فحص النطاق: example.com\n{\n  \"domain\": \"example.com\",\n  \"ip_address\": null,\n  \"http_status\": null,\n  \"https_status\": null,\n  \"security_headers\": {},\n  \"server\": null,\n  \"error\": \"تعذر تحويل النطاق إلى IP (Domain might not exist)\",\n  \"used_proxy\": \"\"\n}\n",
    "tool_id": "domain_scanner_v2"
   },
   {
@@ -545,12 +640,12 @@
     "https://127.0.0.1:33503/"
    ],
    "duration_ms": 1678,
-   "evidence": "error: \u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+   "evidence": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
    "exit_code": 1,
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"error\": \"\u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1\", \"kind\": \"rpc\"}\n",
+   "stdout_tail": "{\"error\": \"كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1\", \"kind\": \"rpc\"}\n",
    "tool_id": "erc20_allowance_reader"
   },
   {
@@ -636,7 +731,7 @@
    "evidence": "could not reach api.github.com",
    "exit_code": 1,
    "status": "needs_network",
-   "stderr_tail": "[!] Request error for https://api.github.com/repos/githubtraining/hellogitworld: HTTPSConnectionPool(host='api.github.com', port=443): Max retries exceeded with url: /repos/githubtraining/hellogitworld (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n[!] Self\u2011test failed: cannot access test repository.\n",
+   "stderr_tail": "[!] Request error for https://api.github.com/repos/githubtraining/hellogitworld: HTTPSConnectionPool(host='api.github.com', port=443): Max retries exceeded with url: /repos/githubtraining/hellogitworld (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\")))\n[!] Self‑test failed: cannot access test repository.\n",
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "github_secret_scanner_search_org_repos_f"
@@ -740,7 +835,7 @@
    "status": "works",
    "stderr_tail": "",
    "stdin": "http://127.0.0.1:41983/\n",
-   "stdout_tail": "\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 498\n    },\n    \"CONNECT\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 500\n    }\n  },\n  \"summary\": {\n    \"enabled_methods\": [\n      \"GET\",\n      \"POST\",\n      \"PUT\",\n      \"OPTIONS\"\n    ],\n    \"dangerous_methods\": [\n      \"PUT\"\n    ],\n    \"total_vulnerabilities\": 1,\n    \"risk_level\": \"\ud83d\udfe0 High\"\n  }\n}\n",
+   "stdout_tail": "\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 498\n    },\n    \"CONNECT\": {\n      \"status\": 501,\n      \"allow_header\": null,\n      \"server\": \"BaseHTTP/0.6 Python/3.10.12\",\n      \"content_type\": \"text/html;charset=utf-8\",\n      \"content_length\": 500\n    }\n  },\n  \"summary\": {\n    \"enabled_methods\": [\n      \"GET\",\n      \"POST\",\n      \"PUT\",\n      \"OPTIONS\"\n    ],\n    \"dangerous_methods\": [\n      \"PUT\"\n    ],\n    \"total_vulnerabilities\": 1,\n    \"risk_level\": \"🟠 High\"\n  }\n}\n",
    "tool_id": "http_methods_tester"
   },
   {
@@ -812,6 +907,38 @@
    "stdin": "",
    "stdout_tail": "{\n  \"tool\": \"IntOverflowScanner\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"self-test\",\n  \"findings\": [],\n  \"results\": {\n    \"self_test_passed\": true\n  }\n}\n",
    "tool_id": "integer_overflow_v62"
+  },
+  {
+   "argv": [
+    "{intigriti_program}",
+    "--username",
+    "fixture-researcher"
+   ],
+   "duration_ms": 0,
+   "evidence": "ran against a sample program record shaped from the live researcher API and printed the inventory",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "intigriti_scope_manifest"
+  },
+  {
+   "argv": [
+    "{intigriti_finding}",
+    "--program",
+    "{intigriti_program}",
+    "--conduct",
+    "{intigriti_conduct}"
+   ],
+   "duration_ms": 0,
+   "evidence": "ran against a sample finding, program record and attestation, and printed the submission draft",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "intigriti_submission"
   },
   {
    "argv": [
@@ -963,12 +1090,12 @@
     "--self-test"
    ],
    "duration_ms": 639,
-   "evidence": "All self\u2011tests passed.",
+   "evidence": "All self‑tests passed.",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "ed length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  return self._jws.encode(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 11 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 5 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n",
    "stdin": "",
-   "stdout_tail": "All self\u2011tests passed.\n",
+   "stdout_tail": "All self‑tests passed.\n",
    "tool_id": "jwt_forge"
   },
   {
@@ -981,7 +1108,7 @@
    "status": "works",
    "stderr_tail": "th of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 6 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n/home/sandbox/.local/lib/python3.10/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.\n  decoded = self.decode_complete(\n",
    "stdin": "",
-   "stdout_tail": "{\n  \"tool\": \"jwt_tester\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"completed\",\n  \"technologies\": [\n    \"JWT\",\n    \"HS256\",\n    \"RS256\"\n  ],\n  \"findings\": [\n    \"Self\u2011test: correctly detected 'none' algorithm.\",\n    \"Self\u2011test: brute\u2011force successfully recovered secret.\"\n  ],\n  \"results\": {\n    \"confusion_self_test\": {\n      \"success\": false,\n      \"details\": \"No algorithm confusion detected.\"\n    }\n  }\n}\n",
+   "stdout_tail": "{\n  \"tool\": \"jwt_tester\",\n  \"version\": \"1.0.0\",\n  \"target\": \"self-test\",\n  \"status\": \"completed\",\n  \"technologies\": [\n    \"JWT\",\n    \"HS256\",\n    \"RS256\"\n  ],\n  \"findings\": [\n    \"Self‑test: correctly detected 'none' algorithm.\",\n    \"Self‑test: brute‑force successfully recovered secret.\"\n  ],\n  \"results\": {\n    \"confusion_self_test\": {\n      \"success\": false,\n      \"details\": \"No algorithm confusion detected.\"\n    }\n  }\n}\n",
    "tool_id": "jwt_tester"
   },
   {
@@ -994,7 +1121,7 @@
    "status": "needs_network",
    "stderr_tail": "[LEAK] Checking: password = password\n[LEAK] Checking password hash (prefix=5B...)\n",
    "stdin": "",
-   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"d62eb602a45091d9\"\n}\n",
+   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"🟢 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"⚠️ للاستخدام على بياناتك أو البيانات المصرح بها فقط.\",\n  \"scan_id\": \"d62eb602a45091d9\"\n}\n",
    "tool_id": "leak_monitor"
   },
   {
@@ -1007,7 +1134,7 @@
    "status": "needs_network",
    "stderr_tail": "[LEAK] Checking: password = password\n[LEAK] Checking password hash (prefix=5B...)\n",
    "stdin": "",
-   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"\ud83d\udfe2 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"\u26a0\ufe0f \u0644\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0639\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0635\u0631\u062d \u0628\u0647\u0627 \u0641\u0642\u0637.\",\n  \"scan_id\": \"cc9b854d9731c7a1\"\n}\n",
+   "stdout_tail": "\": \"very_weak\",\n      \"guesses_log10\": 0.47712125471966244,\n      \"crack_time_display\": \"less than a second\",\n      \"feedback\": {\n        \"warning\": \"This is a top-10 common password.\",\n        \"suggestions\": [\n          \"Add another word or two. Uncommon words are better.\"\n        ]\n      },\n      \"engine\": \"zxcvbn\"\n    }\n  },\n  \"total_findings\": 0,\n  \"risk_level\": \"🟢 Clean\",\n  \"available_sources\": [\n    \"hibp_pwned_passwords\",\n    \"password_strength_zxcvbn\"\n  ],\n  \"missing_sources\": [],\n  \"disclaimer\": \"⚠️ للاستخدام على بياناتك أو البيانات المصرح بها فقط.\",\n  \"scan_id\": \"cc9b854d9731c7a1\"\n}\n",
    "tool_id": "leak_monitor_v2"
   },
   {
@@ -1055,9 +1182,9 @@
    "evidence": "{",
    "exit_code": 0,
    "status": "works",
-   "stderr_tail": "[MAL] Analyzing /tmp/arsenal-work/sample.exe...\n[MAL] Done. Risk: \ud83d\udfe2 Low (5/100)\n",
+   "stderr_tail": "[MAL] Analyzing /tmp/arsenal-work/sample.exe...\n[MAL] Done. Risk: 🟢 Low (5/100)\n",
    "stdin": "",
-   "stdout_tail": "  \"packed\": false\n      }\n    ],\n    \"imports\": [],\n    \"signed\": false,\n    \"publisher\": null,\n    \"packed_sections\": [],\n    \"all_apis\": []\n  },\n  \"signatures\": {\n    \"matches\": [],\n    \"count\": 0\n  },\n  \"strings\": {\n    \"urls\": [],\n    \"ips\": [],\n    \"commands\": [],\n    \"registry_keys\": []\n  },\n  \"capabilities\": {\n    \"pefile\": true\n  },\n  \"is_system_file\": false,\n  \"risk\": {\n    \"score\": 5,\n    \"level\": \"\ud83d\udfe2 Low\",\n    \"findings\": [\n      \"\u270d\ufe0f No digital signature\"\n    ],\n    \"api_analysis\": {\n      \"score\": 0,\n      \"findings\": [],\n      \"critical_count\": 0,\n      \"high_count\": 0\n    }\n  }\n}\n",
+   "stdout_tail": "  \"packed\": false\n      }\n    ],\n    \"imports\": [],\n    \"signed\": false,\n    \"publisher\": null,\n    \"packed_sections\": [],\n    \"all_apis\": []\n  },\n  \"signatures\": {\n    \"matches\": [],\n    \"count\": 0\n  },\n  \"strings\": {\n    \"urls\": [],\n    \"ips\": [],\n    \"commands\": [],\n    \"registry_keys\": []\n  },\n  \"capabilities\": {\n    \"pefile\": true\n  },\n  \"is_system_file\": false,\n  \"risk\": {\n    \"score\": 5,\n    \"level\": \"🟢 Low\",\n    \"findings\": [\n      \"✍️ No digital signature\"\n    ],\n    \"api_analysis\": {\n      \"score\": 0,\n      \"findings\": [],\n      \"critical_count\": 0,\n      \"high_count\": 0\n    }\n  }\n}\n",
    "tool_id": "malware_analyzer"
   },
   {
@@ -1197,12 +1324,12 @@
   {
    "argv": [],
    "duration_ms": 16,
-   "evidence": "{\"score\": 0, \"feedback\": [\"\u0627\u0644\u0637\u0648\u0644 \u0642\u0635\u064a\u0631\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0646\u0648\u0627\u0639 \u0645\u062e\u062a\u0644\u0641\u0629 \u0645\u0646 \u0627\u0644\u0623\u062d\u0631\u0641\"]}",
+   "evidence": "{\"score\": 0, \"feedback\": [\"الطول قصير\", \"استخدم أنواع مختلفة من الأحرف\"]}",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"score\": 0, \"feedback\": [\"\u0627\u0644\u0637\u0648\u0644 \u0642\u0635\u064a\u0631\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0646\u0648\u0627\u0639 \u0645\u062e\u062a\u0644\u0641\u0629 \u0645\u0646 \u0627\u0644\u0623\u062d\u0631\u0641\"]}",
+   "stdout_tail": "{\"score\": 0, \"feedback\": [\"الطول قصير\", \"استخدم أنواع مختلفة من الأحرف\"]}",
    "tool_id": "password_strength_analyzer"
   },
   {
@@ -1265,7 +1392,7 @@
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "example.com\n",
-   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Safe\",\n    \"issues\": []\n  }\n}\n",
+   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"🟢 Safe\",\n    \"issues\": []\n  }\n}\n",
    "tool_id": "port_scanner"
   },
   {
@@ -1276,7 +1403,7 @@
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "example.com\n",
-   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Safe\",\n    \"issues\": []\n  }\n}\n",
+   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"🟢 Safe\",\n    \"issues\": []\n  }\n}\n",
    "tool_id": "port_scanner_v4"
   },
   {
@@ -1287,7 +1414,7 @@
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "example.com\n",
-   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"\ud83d\udfe2 Safe\",\n    \"issues\": []\n  }\n}\n",
+   "stdout_tail": "Host/Domain: {\n  \"host\": \"example.com\",\n  \"ip\": null,\n  \"open_ports\": [],\n  \"error\": \"DNS failed: [Errno -3] Temporary failure in name resolution\",\n  \"risk\": {\n    \"score\": 0,\n    \"level\": \"🟢 Safe\",\n    \"issues\": []\n  }\n}\n",
    "tool_id": "port_scanner_v41_final"
   },
   {
@@ -1295,12 +1422,12 @@
     "correct-horse-battery"
    ],
    "duration_ms": 18,
-   "evidence": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u062d\u0631\u0641 \u0643\u0628\u064a\u0631\u0629\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0631\u0642\u0627\u0645\"]}",
+   "evidence": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"استخدم أحرف كبيرة\", \"استخدم أرقام\"]}",
    "exit_code": 0,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u062d\u0631\u0641 \u0643\u0628\u064a\u0631\u0629\", \"\u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0631\u0642\u0627\u0645\"]}",
+   "stdout_tail": "{\"length\": 21, \"entropy_bits\": 123.02, \"score\": 100, \"suggestions\": [\"استخدم أحرف كبيرة\", \"استخدم أرقام\"]}",
    "tool_id": "pwd_strength_analyzer"
   },
   {
@@ -1314,7 +1441,7 @@
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"length\": 21, \"unique_chars\": 11, \"entropy_bits\": 123.02, \"guesses_log10\": 37.03, \"score\": 96, \"score_0_4\": 3, \"strength\": \"very strong\", \"crack_times\": {\"online_throttled\": \"1.71e+26 centurys\", \"online_unthrottled\": \"1.71e+23 centurys\", \"offline_slow_hash\": \"1.71e+23 centurys\", \"offline_fast_hash\": \"1.71e+17 centurys\"}, \"patterns\": [], \"suggestions\": [\"\u0623\u0636\u0641 \u0623\u062d\u0631\u0641\u0627\u064b \u0643\u0628\u064a\u0631\u0629\", \"\u0623\u0636\u0641 \u0623\u0631\u0642\u0627\u0645\u0627\u064b\"]}\n",
+   "stdout_tail": "{\"length\": 21, \"unique_chars\": 11, \"entropy_bits\": 123.02, \"guesses_log10\": 37.03, \"score\": 96, \"score_0_4\": 3, \"strength\": \"very strong\", \"crack_times\": {\"online_throttled\": \"1.71e+26 centurys\", \"online_unthrottled\": \"1.71e+23 centurys\", \"offline_slow_hash\": \"1.71e+23 centurys\", \"offline_fast_hash\": \"1.71e+17 centurys\"}, \"patterns\": [], \"suggestions\": [\"أضف أحرفاً كبيرة\", \"أضف أرقاماً\"]}\n",
    "tool_id": "pwd_strength_analyzer1"
   },
   {
@@ -1344,7 +1471,7 @@
   {
    "argv": [],
    "duration_ms": 836,
-   "evidence": "\u0627\u0633\u062a\u062e\u062f\u0627\u0645: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
+   "evidence": "استخدام: python reentrancy_scanner.py <contract_address> <etherscan_api_key>",
    "exit_code": 1,
    "status": "needs_credential",
    "stderr_tail": "",
@@ -1677,7 +1804,7 @@
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "=443): Max retries exceeded with url: /?q=%25.example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\",\n    \"zone_transfer_error\": \"Zone\u2011transfer enumeration failed: All nameservers failed to answer the query example.com. IN NS: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\"\n  }\n}\n",
+   "stdout_tail": "=443): Max retries exceeded with url: /?q=%25.example.com&output=json (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\\\"HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\\\")))\",\n    \"zone_transfer_error\": \"Zone‑transfer enumeration failed: All nameservers failed to answer the query example.com. IN NS: Server Do53:172.21.0.1@53 answered [Errno 101] Network is unreachable; Server Do53:1.1.1.1@53 answered [Errno 101] Network is unreachable; Server Do53:8.8.8.8@53 answered [Errno 101] Network is unreachable\"\n  }\n}\n",
    "tool_id": "subdomain_enumeration_v2"
   },
   {
@@ -1796,6 +1923,17 @@
    "tool_id": "surface_map"
   },
   {
+   "argv": [],
+   "duration_ms": 0,
+   "evidence": "fires on its control at tests/fixtures/taint_flow/flow.py through the real runner and stays silent on tests/fixtures/taint_flow/safe.py; 18 flows on the 352-file parent source, 8 on this repository's 487 files",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "taint_flow"
+  },
+  {
    "argv": [
     "--self-test"
    ],
@@ -1858,7 +1996,7 @@
    "evidence": "could not resolve the name it needs",
    "exit_code": 1,
    "status": "needs_network",
-   "stderr_tail": "s deprecated\n  ctx.minimum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:77: DeprecationWarning: ssl.TLSVersion.SSLv3 is deprecated\n  ctx.maximum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:76: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  ctx.minimum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:77: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  ctx.maximum_version = version\nSelf\u2011test encountered an error: [Errno -3] Temporary failure in name resolution\n",
+   "stderr_tail": "s deprecated\n  ctx.minimum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:77: DeprecationWarning: ssl.TLSVersion.SSLv3 is deprecated\n  ctx.maximum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:76: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  ctx.minimum_version = version\n<server>/data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py:77: DeprecationWarning: ssl.TLSVersion.TLSv1_1 is deprecated\n  ctx.maximum_version = version\nSelf‑test encountered an error: [Errno -3] Temporary failure in name resolution\n",
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "tls_ssl_analyzer_cert_chain_cipher_suite"
@@ -1948,12 +2086,12 @@
     "https://127.0.0.1:33503/"
    ],
    "duration_ms": 1741,
-   "evidence": "error: \u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
+   "evidence": "error: كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1 (refuses loopback and plain-http RPC endpoints by design; it needs a real TLS JSON-RPC node)",
    "exit_code": 1,
    "status": "needs_network",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "{\"error\": \"\u0643\u0644 RPCs \u0641\u0634\u0644\u062a. \u0622\u062e\u0631 \u062e\u0637\u0623: \u0639\u0646\u0648\u0627\u0646 \u0645\u062d\u062c\u0648\u0628: 127.0.0.1\", \"kind\": \"rpc\"}\n",
+   "stdout_tail": "{\"error\": \"كل RPCs فشلت. آخر خطأ: عنوان محجوب: 127.0.0.1\", \"kind\": \"rpc\"}\n",
    "tool_id": "wallte"
   },
   {
@@ -1961,12 +2099,12 @@
     "--self-test"
    ],
    "duration_ms": 1017,
-   "evidence": "Self\u2011test failed: status is error",
+   "evidence": "Self‑test failed: status is error",
    "exit_code": 1,
    "status": "works",
    "stderr_tail": "",
    "stdin": "",
-   "stdout_tail": "Self\u2011test failed: status is error\n",
+   "stdout_tail": "Self‑test failed: status is error\n",
    "tool_id": "wayback_machine_url_extractor_js_files_f"
   },
   {
@@ -2101,104 +2239,6 @@
    "stdin": "",
    "stdout_tail": "Report written to yara_report.json\n",
    "tool_id": "yara_rule_tester_validate_rules_against"
-  },
-  {
-   "argv": [],
-   "duration_ms": 0,
-   "evidence": "ran against the constructed APK in tests/re_fixtures.py, planted, clean and corrupted, through tests/test_apk_surface.py",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": "",
-   "tool_id": "apk_surface"
-  },
-  {
-   "argv": [
-    "--apk",
-    "/tmp/arsenal-work/re-signed.apk",
-    "--json",
-    "--no-full-document"
-   ],
-   "duration_ms": 93,
-   "evidence": "{",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": ":4e:aa:55:61:0e:ae:10:80:f9:28:52:c2:90:df:c9:f6:d0:07:5e:41:42:8f:64:b3:dd:5b:aa:01:38:9c:5b\",\n    \"signer_cn\": \"Fixture Vendor Ltd\",\n    \"source_url\": null,\n    \"verdict\": \"proven\"\n   },\n   \"report\": {\n    \"complete\": true,\n    \"sampled\": {\n     \"unsigned_entries\": 50,\n     \"mismatched_entries\": 50\n    },\n    \"full_document\": null,\n    \"note\": \"no full document was written for this run (--no-full-document)\"\n   }\n  }\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 50270,\n \"apk_sha256\": \"8aaa5c416ec37aa769c1487612b770d48bea094fb826f490722987aafcb3855f\",\n \"version\": \"1.0.0\"\n}\n",
-   "tool_id": "apk_provenance"
-  },
-  {
-   "argv": [],
-   "duration_ms": 0,
-   "evidence": "fires on its control at tests/fixtures/taint_flow/flow.py through the real runner and stays silent on tests/fixtures/taint_flow/safe.py; 18 flows on the 352-file parent source, 8 on this repository's 487 files",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": "",
-   "tool_id": "taint_flow"
-  },
-  {
-   "argv": [
-    "--apk",
-    "/tmp/vsamples/re.apk"
-   ],
-   "duration_ms": 64,
-   "evidence": "ran against the constructed package in tests/apk_pair_fixtures.py; see data/reviews/apk_deeplink_map.md",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": " Android's matching rules and are not merged here; a string is attributed to its DEX, not to a component\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
-   "tool_id": "apk_deeplink_map"
-  },
-  {
-   "argv": [
-    "--apk",
-    "/tmp/vsamples/re.apk"
-   ],
-   "duration_ms": 64,
-   "evidence": "ran against the constructed package in tests/apk_pair_fixtures.py; see data/reviews/apk_version_diff.md",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": " tool useful: the first run records what the package looks like, and the second run reports what changed\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
-   "tool_id": "apk_version_diff"
-  },
-  {
-   "argv": [
-    "{intigriti_program}",
-    "--username",
-    "fixture-researcher"
-   ],
-   "duration_ms": 0,
-   "evidence": "ran against a sample program record shaped from the live researcher API and printed the inventory",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": "",
-   "tool_id": "intigriti_scope_manifest"
-  },
-  {
-   "argv": [
-    "{intigriti_finding}",
-    "--program",
-    "{intigriti_program}",
-    "--conduct",
-    "{intigriti_conduct}"
-   ],
-   "duration_ms": 0,
-   "evidence": "ran against a sample finding, program record and attestation, and printed the submission draft",
-   "exit_code": 0,
-   "status": "works",
-   "stderr_tail": "",
-   "stdin": "",
-   "stdout_tail": "",
-   "tool_id": "intigriti_submission"
   }
  ]
 }

@@ -138,6 +138,8 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
         "apk_deeplink_map",
         "apk_surface",
         "apk_version_diff",
+        "bugcrowd_scope_manifest",
+        "bugcrowd_submission",
         "http_security_header_scanner",
         "intigriti_scope_manifest",
         "intigriti_submission",

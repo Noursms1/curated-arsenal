@@ -143,7 +143,7 @@ def test_activities_come_back_with_both_versions(client, auth, monkeypatch):
 def test_an_unknown_program_source_is_refused(client, auth):
     response = client.post(
         "/api/recon",
-        json={"target": "in-scope.test", "program": "test-program", "program_source": "bugcrowd"},
+        json={"target": "in-scope.test", "program": "test-program", "program_source": "yeswehack"},
         headers=auth,
     )
     assert response.status_code == 400

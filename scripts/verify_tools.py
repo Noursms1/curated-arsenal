@@ -578,6 +578,104 @@ INTIGRITI_CONDUCT = {
                      "helped tighten the write-up, and every step was re-run by hand.",
 }
 
+
+# Bugcrowd's Hacker API, shaped from the reference and the researcher docs read on
+# 2026-12-22: the scope object is flat (engagement_id, vrt_version, in_scope,
+# out_of_scope, vrt_exclusions), the brief carries markdown plus a structured
+# safe_harbor_status, and the VRT ids are the ones the vendored taxonomy carries.
+# The assets are .test names, so nothing here resolves.
+BUGCROWD_ENGAGEMENT = {
+    "id": "9ce03279-5d67-43fb-baa0-1f436a1eafc1",
+    "attributes": {
+        "code": "fixture",
+        "name": "Fixture Engagement",
+        "state": "in_progress",
+        "engagement_type": "Bug Bounty",
+        "tagline": "A fixture engagement",
+        "industry": "Software",
+        "safe_harbor_status": "full",
+        "is_demo": True,
+        "starts_at": "2026-11-01T00:00:00Z",
+        "ends_at": "2027-05-01T00:00:00Z",
+    },
+}
+
+BUGCROWD_SCOPE = {
+    "engagement_id": "9ce03279-5d67-43fb-baa0-1f436a1eafc1",
+    "vrt_version": "1.19",
+    "last_updated_at": "2026-12-01T09:00:00Z",
+    "in_scope": [
+        {"id": "65a17d54-9c67-4477-8b80-d3f97e165aa5", "type": "website", "value": "fixture.test",
+         "description": "the web application", "target_group_name": "Core",
+         "target_group_description": "The application", "categories": ["Website Testing"],
+         "reward_range": {"p1": {"min_cents": 100000, "max_cents": 500000}}},
+        {"id": "b1c2d3e4-0000-4000-8000-000000000001", "type": "api",
+         "value": "https://api.fixture.test/v1", "description": "the public API",
+         "target_group_name": "Core", "categories": ["API Testing"]},
+        {"id": "b1c2d3e4-0000-4000-8000-000000000002", "type": "network",
+         "value": "192.0.2.0/24", "description": "the test range", "target_group_name": "Infra"},
+        {"id": "b1c2d3e4-0000-4000-8000-000000000003", "type": "android",
+         "value": "com.fixture.test", "description": "the Android package",
+         "target_group_name": "Mobile"},
+    ],
+    "out_of_scope": [
+        {"type": "website", "value": "legacy.fixture.test", "reason": "decommissioned"},
+        {"type": "network", "value": "198.51.100.0/24", "reason": "third party"},
+    ],
+    "vrt_exclusions": [
+        {"id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+         "vrt_ids": [{"id": "server_security_misconfiguration.lack_of_security_headers",
+                      "version": "1.19"}],
+         "exclusion_type": "conditional", "all_targets": True, "targets": [], "target_groups": [],
+         "notes": "unless chained with a demonstrated impact"},
+    ],
+}
+
+BUGCROWD_BRIEF = {
+    "engagement_id": "9ce03279-5d67-43fb-baa0-1f436a1eafc1",
+    "version_id": "9e94c502-ca41-4342-a7f7-af96b444512c",
+    "published_at": "2026-12-01T09:00:00Z",
+    "name": "Fixture Engagement",
+    "tagline": "A fixture engagement",
+    "industry": "Software",
+    "safe_harbor_status": "full",
+    "collaboration_enabled": False,
+    "description": ("## Scope\nTesting is allowed on the targets listed in the scope. Please keep "
+                    "automated tooling under 5 requests per second and stop if the site slows "
+                    "down.\n\n## Rules\nReport through Bugcrowd only."),
+    "targets_overview": "| Target | Type |\n| --- | --- |\n| fixture.test | Website |",
+    "additional_information": "Rewards are set per priority in the scope.",
+    "resources": [{"id": "1", "name": "test-accounts.pdf", "description": "How to get a test account",
+                   "file_type": "application/pdf", "size_bytes": 1024}],
+    "disclosure": {"coordinated_disclosure": True, "display_disclosure_terms": True},
+    "reward_range": {"p1": {"min_cents": 100000, "max_cents": 500000},
+                     "program_max_cents": 500000},
+}
+
+BUGCROWD_FINDING = {
+    "title": "IDOR on /v1/users lets one account read another's record",
+    "kind": "authorization_two_account",
+    "vrt_class": "authorization_two_account",
+    "target": "https://api.fixture.test/v1",
+    "endpoint": "https://api.fixture.test/v1/users/1002",
+    "details": ("Account A, authenticated with its own session, requests GET /v1/users/1002 and "
+                "receives the full record belonging to account B, including the marker email."),
+    "overview": "A horizontal authorization failure on the public API.",
+    "walkthrough": "Create two test accounts, sign in as A, and request B's record with A's session.",
+    "impact": "Any authenticated customer can read any other customer's profile.",
+    "reproduction_steps": ["Create test accounts A and B", "Sign in as A and copy the session cookie",
+                           "GET /v1/users/<B id> with A's cookie", "Observe 200 with B's record"],
+    "secrets_found": False,
+    "evidence": [{"kind": "response", "label": "A's session reading B's record",
+                  "excerpt": "HTTP/1.1 200 OK ... {\"id\":1002,\"email\":\"b@fixture.test\"}"}],
+}
+
+BUGCROWD_CONDUCT = {
+    "human_reviewed": True,
+    "ai_used": True,
+    "confidentiality_kept": True,
+}
+
 SAMPLE_FILES = {
     "fixture.apk": synthetic_android_apk(),
     "fixture.ipa": synthetic_ipa(),
@@ -596,6 +694,11 @@ SAMPLE_FILES = {
     "intigriti-program.json": json.dumps(INTIGRITI_PROGRAM, indent=1),
     "intigriti-finding.json": json.dumps(INTIGRITI_FINDING, indent=1),
     "intigriti-conduct.json": json.dumps(INTIGRITI_CONDUCT, indent=1),
+    "bugcrowd-engagement.json": json.dumps(BUGCROWD_ENGAGEMENT, indent=1),
+    "bugcrowd-scope.json": json.dumps(BUGCROWD_SCOPE, indent=1),
+    "bugcrowd-brief.json": json.dumps(BUGCROWD_BRIEF, indent=1),
+    "bugcrowd-finding.json": json.dumps(BUGCROWD_FINDING, indent=1),
+    "bugcrowd-conduct.json": json.dumps(BUGCROWD_CONDUCT, indent=1),
     "sample.csv": "id,email\n1,user@example.com\n",
     "wordlist.txt": "password\n123456\nletmein\ncorrect-horse-battery\n",
     "rule.yar": (
@@ -810,6 +913,11 @@ def placeholders(target, sandbox, samples):
         "{intigriti_program}": samples["intigriti-program.json"],
         "{intigriti_finding}": samples["intigriti-finding.json"],
         "{intigriti_conduct}": samples["intigriti-conduct.json"],
+        "{bugcrowd_engagement}": samples["bugcrowd-engagement.json"],
+        "{bugcrowd_scope}": samples["bugcrowd-scope.json"],
+        "{bugcrowd_brief}": samples["bugcrowd-brief.json"],
+        "{bugcrowd_finding}": samples["bugcrowd-finding.json"],
+        "{bugcrowd_conduct}": samples["bugcrowd-conduct.json"],
         "{csv}": samples["sample.csv"],
         "{rule}": samples["rule.yar"],
         "{sol}": samples["sample.sol"],

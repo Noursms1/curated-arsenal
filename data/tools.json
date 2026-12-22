@@ -6547,6 +6547,92 @@
       "version_order": 0
     },
     {
+      "id": "bugcrowd_scope_manifest",
+      "name": "Bugcrowd Scope Manifest",
+      "category": "Recon",
+      "code_sha256": "c91a4ca024d7389503da86a9d02c1b3878d17910309b5622d6349f8abdc96738",
+      "description": "Reads a saved Bugcrowd engagement, its scope and its brief and writes the inventory a run is planned against. Every in-scope target with its type and reachability, the out-of-scope rows with their reasons, the engagement's own VRT exclusions, the brief as structured facts plus its text, the automation rule and rate the brief states, and the API's own limits.",
+      "language": "Python",
+      "file_path": "data/scripts/bugcrowd_scope_manifest.py",
+      "review_path": "data/reviews/bugcrowd_scope_manifest.md",
+      "usage": "python bugcrowd_scope_manifest.py engagement.json --scope scope.json --brief brief.json [--handle NAME] [--target HOST] [--out manifest.json]",
+      "tags": [
+        "Recon",
+        "Bugcrowd",
+        "Python",
+        "offline",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 90,
+      "created_at": "2026-12-22T11:50:00.000000",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "web_surface",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 7,
+        "Ease of Use": 9,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "level": 1,
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a sample engagement, scope and brief shaped from the Hacker API reference and printed the inventory",
+        "method": "scripts/verify_tools.py against a local target",
+        "checked": "2026-12-22"
+      }
+    },
+    {
+      "id": "bugcrowd_submission",
+      "name": "Bugcrowd Submission",
+      "category": "Recon",
+      "code_sha256": "cfd1c06450d5d1ff122f796c242f7f4ac0bbd2075f7eea0dd5abf2e74497ea92",
+      "description": "Writes a finding as a Bugcrowd submission draft, with the Vulnerability Rating Taxonomy entry it maps to and the priority that entry carries. Refuses what the platform's own form and terms would refuse: an out-of-scope or unlisted target, a finding the taxonomy does not describe, a class the engagement excludes, no proof of concept, a proof of concept hosted publicly, an over-length description, or an unattested report.",
+      "language": "Python",
+      "file_path": "data/scripts/bugcrowd_submission.py",
+      "review_path": "data/reviews/bugcrowd_submission.md",
+      "usage": "python bugcrowd_submission.py finding.json --manifest manifest.json --conduct conduct.json [--out draft.json]",
+      "tags": [
+        "Recon",
+        "Bugcrowd",
+        "Python",
+        "offline",
+        "L1"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 90,
+      "created_at": "2026-12-22T11:50:00.000000",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "web_surface",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 6,
+        "Ease of Use": 9,
+        "Speed": 9,
+        "Stealth": 10
+      },
+      "level": 1,
+      "verification": {
+        "status": "works",
+        "evidence": "ran against a sample finding, scope, brief and attestation and printed the submission draft with its VRT entry",
+        "method": "scripts/verify_tools.py against a local target",
+        "checked": "2026-12-22"
+      }
+    },
+    {
       "id": "intigriti_scope_manifest",
       "name": "Intigriti Scope Manifest",
       "category": "Recon",
