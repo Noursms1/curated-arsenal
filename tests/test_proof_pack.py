@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -505,6 +506,51 @@ def test_a_pack_build_never_modifies_the_build_it_reads():
     before = proof_pack.digest(apk)
     _build(CASE_DIR)
     assert proof_pack.digest(apk) == before
+
+
+def _load_builder():
+    """The pack builder as a module, so a test can build and check in one process."""
+    import importlib.util
+    path = os.path.join(ROOT, "scripts", "build_proof_pack_sample.py")
+    spec = importlib.util.spec_from_file_location("build_proof_pack_sample", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_one_line_edit_to_the_committed_markdown_fails_the_check(tmp_path):
+    """The markdown is the artefact a customer reads, so it is checked too.
+
+    Comparing only the JSON let the rendered document drift while CI stayed green:
+    a false assurance in the product's own repository, of exactly the kind the
+    product exists to argue against.
+    """
+    builder = _load_builder()
+    written = builder.write(builder.build_pack(), case_dir=str(tmp_path))
+    edited = open(written["markdown"], encoding="utf-8").read().replace(
+        "## Time this pack took", "## Time this pack took, edited by hand", 1)
+    with open(written["markdown"], "w", encoding="utf-8") as handle:
+        handle.write(edited)
+
+    result = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "build_proof_pack_sample.py"),
+         "--check", "--against", os.path.join(str(tmp_path), "out")],
+        capture_output=True, text=True, timeout=300, cwd=ROOT)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "proof-pack.md" in result.stdout
+    assert "line" in result.stdout
+
+
+def test_the_pack_written_today_is_what_the_check_accepts(tmp_path):
+    """The same check on an untouched copy passes, so the test above proves the edit."""
+    builder = _load_builder()
+    builder.write(builder.build_pack(), case_dir=str(tmp_path))
+    result = subprocess.run(
+        [sys.executable, os.path.join(ROOT, "scripts", "build_proof_pack_sample.py"),
+         "--check", "--against", os.path.join(str(tmp_path), "out")],
+        capture_output=True, text=True, timeout=300, cwd=ROOT)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "markdown" in result.stdout
 
 
 def test_every_line_of_prose_in_the_pack_starts_with_a_capital():

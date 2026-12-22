@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The check now reads the document, not only the data behind it
+`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+
+`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
+
+`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
+
+The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
+
 ### A failing suite keeps its report, and a test stops assuming where the repository lives
 `cca0cd3` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
 

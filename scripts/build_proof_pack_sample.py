@@ -773,6 +773,55 @@ def write(pack: dict, case_dir: str = CASE_DIR) -> dict:
     return {"json": json_path, "markdown": md_path}
 
 
+def _render_for_check(pack: dict) -> str:
+    """Render the way write() does, on a copy, so the phase list matches.
+
+    write() measures the render itself and renders a second time with that
+    measurement in it. A check that rendered once would compare a document with a
+    row missing, and blame the committed file for it.
+    """
+    copy = json.loads(json.dumps(pack))
+    started = time.monotonic()
+    proof_pack.render(copy)
+    copy["time"]["phases"].append({"phase": "formatting (render the pack)",
+                                   "seconds": time.monotonic() - started})
+    copy["time"]["total_seconds"] = sum(phase["seconds"] for phase in copy["time"]["phases"]
+                                        if phase.get("seconds") is not None)
+    return proof_pack.render(copy)
+
+
+def _normalised_markdown(text: str) -> str:
+    """The rendered pack with the two things a rebuild cannot reproduce neutralised.
+
+    The clock - the AI record's timestamp and the produced-at line - and the measured
+    seconds in the time section. Neutralised rather than deleted: a section that
+    loses its numbers entirely is still a difference, which is the point of keeping
+    the shape.
+    """
+    text = re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", "<when>", text)
+    start = text.find("## Time this pack took")
+    if start != -1:
+        end = text.find("\n## ", start + 1)
+        end = len(text) if end == -1 else end
+        section = re.sub(r"\b\d+\.\d{3}\b", "<seconds>", text[start:end])
+        text = text[:start] + section + text[end:]
+    return text
+
+
+def _first_difference(left: str, right: str):
+    """The first line that differs, as (number, left line, right line)."""
+    left_lines, right_lines = left.splitlines(), right.splitlines()
+    for number, (a, b) in enumerate(zip(left_lines, right_lines), start=1):
+        if a != b:
+            return number, a, b
+    if len(left_lines) != len(right_lines):
+        number = min(len(left_lines), len(right_lines)) + 1
+        return (number,
+                left_lines[number - 1] if number <= len(left_lines) else "(no line)",
+                right_lines[number - 1] if number <= len(right_lines) else "(no line)")
+    return None
+
+
 def _normalised(pack: dict) -> dict:
     """The pack without what a rebuild cannot reproduce: the clock and the timings."""
     copy = json.loads(json.dumps(pack))
@@ -787,6 +836,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="build the pack and compare it with the committed one")
+    parser.add_argument("--against", metavar="DIR", default=None,
+                        help="compare with the copies in DIR instead of the case's out/")
     parser.add_argument("--intake", action="store_true",
                         help="record the hashes of the supplied files, and stop")
     args = parser.parse_args(argv)
@@ -799,7 +850,9 @@ def main(argv=None) -> int:
 
     pack = build_pack()
     if args.check:
-        committed = os.path.join(OUT, "proof-pack.json")
+        against = args.against or OUT
+        committed = os.path.join(against, "proof-pack.json")
+        rendered = os.path.join(against, "proof-pack.md")
         if not os.path.isfile(committed):
             print("no committed pack to compare with")
             return 1
@@ -808,10 +861,29 @@ def main(argv=None) -> int:
         if now != before:
             differing = [key for key in sorted(set(now) | set(before))
                          if now.get(key) != before.get(key)]
-            print("the committed pack is not what the pipeline produces now: %s differ"
-                  % ", ".join(differing))
+            print("the committed pack is not what the pipeline produces now: "
+                  "%s differs" % os.path.basename(committed))
+            print("  keys that differ: %s" % ", ".join(differing))
             return 1
-        print("the committed pack is what the pipeline produces")
+        # The markdown is the artefact a customer reads, and the one the door renders
+        # at request time. Comparing only the JSON let the document drift while CI
+        # stayed green, which is a false assurance in the product's own repository.
+        if not os.path.isfile(rendered):
+            print("no committed markdown to compare with: %s is missing"
+                  % os.path.basename(rendered))
+            return 1
+        fresh = _normalised_markdown(_render_for_check(pack))
+        shipped = _normalised_markdown(_read(rendered))
+        if fresh != shipped:
+            difference = _first_difference(shipped, fresh)
+            print("the committed markdown is not what the pipeline renders now: "
+                  "%s differs" % os.path.basename(rendered))
+            if difference:
+                number, theirs, ours = difference
+                print("  line %d, committed: %s" % (number, theirs.strip()[:200]))
+                print("  line %d, rendered:  %s" % (number, ours.strip()[:200]))
+            return 1
+        print("the committed pack and its markdown are what the pipeline produces")
         return 0
     written = write(pack)
     print("wrote %s" % os.path.relpath(written["markdown"], ROOT))

@@ -32,14 +32,21 @@ on:
     paths:
       - ".github/workflows/proof-pack-sample.yml"
       # The run is about the app, the harness and the driver. A change to the pack
-      # layer does not need a device: the pack is rebuilt from the committed build
-      # and record, and the suite's drift test is what holds that.
-      - "cases/proof-pack-sample/app/**"
+      # layer alone does not need a device: the pack is rebuilt from the committed
+      # build and record, and the suite's drift test is what holds that.
+      #
+      # The whole case directory, not just the app: the signed sample, its manifest
+      # and the pin live there, and a run that does not start when those change is a
+      # run that never checks the thing it exists to check. Committing a rebuilt
+      # sample and seeing no run is the failure this line prevents.
+      - "cases/proof-pack-sample/**"
       - "harness/intent/**"
       - "engine/mobile_intent_survey.py"
       - "scripts/build_proof_pack_sample_apk.sh"
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/proof_pack_sample_run.sh"
+      - "scripts/sign_proof_pack_sample.sh"
+      - "scripts/verify_signed_sample.py"
 
 # Read-only. This workflow produces a record and a pack; it does not write to the
 # branch. A commit-back would mix provenance, bypass review and race with anyone
