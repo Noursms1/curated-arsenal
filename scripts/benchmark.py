@@ -169,11 +169,31 @@ def write_report(results, path=REPORT):
     one_sided = [t for t, e in results.items() if e.get("sides") == 1]
     none = [t for t, e in results.items() if e.get("sides") == 0]
     tp, fn, tn, fp = counts[TP], counts[FN], counts[TN], counts[FP]
-    positives, negatives = tp + fn, fp + tn
+    # The denominators are the fixtures that actually ran, by side, not the ones that came back
+    # with a classification. `tp + fn` counts only the positives the tool answered, so every
+    # cannot_determine and every crash used to leave the denominator and raise the rate: at
+    # 1b29c30 that hid 5 of 35 samples. A sample that could not be answered is a sample, and it
+    # belongs in the number the product quotes.
+    positives_run = sum(1 for entry in results.values() if entry.get("positive_state"))
+    negatives_run = sum(len(entry.get("negative_states") or ()) for entry in results.values())
+    samples_run = positives_run + negatives_run
+    classified_positives = tp + fn
+    classified_negatives = fp + tn
+    excluded = counts[CANNOT] + counts[FAILED]
+    # The six states are the whole space. If they do not add up to the fixtures that ran, a
+    # sample has gone missing from the accounting, and a report written over a partial count is
+    # the defect this guard exists to stop.
+    accounted = tp + fn + tn + fp + counts[CANNOT] + counts[FAILED]
+    if accounted != samples_run:
+        raise ValueError(
+            "the report does not account for every fixture that ran: %d states for %d samples "
+            "(%d positives, %d negatives). A sample is missing from the table, so no report is "
+            "written." % (accounted, samples_run, positives_run, negatives_run))
     precision = (tp / (tp + fp)) if (tp + fp) else None
     recall = (tp / (tp + fn)) if (tp + fn) else None
+    detection = (tp / positives_run) if positives_run else None
     fpr = (fp / (fp + tn)) if (fp + tn) else None
-    bound = upper_bound(fp, negatives)
+    bound = upper_bound(fp, negatives_run)
 
     L = ["# Benchmark: precision and recall on the controls\n\n"]
     L.append("| field | value |\n| --- | --- |\n")
@@ -181,29 +201,42 @@ def write_report(results, path=REPORT):
     L.append("| commit | `%s` |\n" % commit)
     L.append("| measured | %s |\n" % date)
     L.append("| dataset | `%s` (the fixtures in `engine/controls.py`) |\n" % DATASET)
-    L.append("| positives | %d |\n" % positives)
-    L.append("| negatives | %d |\n" % negatives)
+    L.append("| positives | %d |\n" % positives_run)
+    L.append("| negatives | %d |\n" % negatives_run)
     L.append("| two-sided tools | %d |\n" % len(two_sided))
     L.append("| one-sided tools | %d |\n" % len(one_sided))
     L.append("| tools with no fixture | %d |\n\n" % len(none))
-    L.append("## Aggregate\n\n| metric | value | samples |\n| --- | --- | --- |\n")
-    L.append("| true positives | %d | %d positives |\n" % (tp, positives))
-    L.append("| false negatives | %d | %d positives |\n" % (fn, positives))
-    L.append("| true negatives | %d | %d negatives |\n" % (tn, negatives))
-    L.append("| false positives | %d | %d negatives |\n" % (fp, negatives))
-    L.append("| test run failures | %d | not a classification |\n" % counts[FAILED])
-    L.append("| cannot_determine | %d | not a classification |\n" % counts[CANNOT])
-    L.append("| precision | %s | %d |\n"
-             % ("%.3f" % precision if precision is not None else "not computable", tp + fp))
-    L.append("| recall | %s | %d |\n"
-             % ("%.3f" % recall if recall is not None else "not computable", tp + fn))
-    L.append("| false positive rate | %s | %d |\n\n"
-             % ("%.1f%%" % (100.0 * fpr) if fpr is not None else "not computable", negatives))
+    L.append("## Aggregate\n\n")
+    L.append("Every fixture that ran is in this table, including the ones the tool could not "
+             "answer. The denominator of each row is stated with it, so the arithmetic closes on "
+             "the face of the report.\n\n")
+    L.append("| state | count | denominator |\n| --- | --- | --- |\n")
+    L.append("| true positives | %d | %d positives run |\n" % (tp, positives_run))
+    L.append("| false negatives | %d | %d positives run |\n" % (fn, positives_run))
+    L.append("| true negatives | %d | %d negatives run |\n" % (tn, negatives_run))
+    L.append("| false positives | %d | %d negatives run |\n" % (fp, negatives_run))
+    L.append("| cannot_determine | %d | %d samples run |\n" % (counts[CANNOT], samples_run))
+    L.append("| test run failures | %d | %d samples run |\n" % (counts[FAILED], samples_run))
+    L.append("| **samples run** | **%d** | **%d positives + %d negatives** |\n\n"
+             % (samples_run, positives_run, negatives_run))
+    L.append("| rate | value | of which samples |\n| --- | --- | --- |\n")
+    L.append("| detection, every positive run | %s | %d |\n"
+             % ("%.1f%%" % (100.0 * detection) if detection is not None else "not computable",
+                positives_run))
+    L.append("| recall, of classified samples | %s | %d of %d, %d excluded |\n"
+             % ("%.3f" % recall if recall is not None else "not computable",
+                classified_positives, positives_run, positives_run - classified_positives))
+    L.append("| precision, of classified samples | %s | %d of %d, %d excluded |\n"
+             % ("%.3f" % precision if precision is not None else "not computable",
+                tp + fp, samples_run, excluded))
+    L.append("| false positive rate, of classified negatives | %s | %d of %d, %d excluded |\n\n"
+             % ("%.1f%%" % (100.0 * fpr) if fpr is not None else "not computable",
+                classified_negatives, negatives_run, negatives_run - classified_negatives))
     if bound is not None:
-        L.append("**Zero errors in %d negatives is not a zero error rate.** The 95%% upper bound on "
+        L.append("**Zero errors in %d classified negatives is not a zero error rate.** The 95%% upper bound on "
                  "the error rate, by the rule of three, is **%.1f%%**. One negative per capability "
                  "cannot estimate that capability's own rate, so no per-capability rate is claimed "
-                 "below.\n\n" % (negatives, 100.0 * bound))
+                 "below.\n\n" % (classified_negatives, 100.0 * bound))
     L.append("## Per tool\n\n| tool | version | matrix status | sides | positive | negative | notes |\n")
     L.append("| --- | --- | --- | --- | --- | --- | --- |\n")
     for tool_id in sorted(results):
