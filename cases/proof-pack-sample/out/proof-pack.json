@@ -618,7 +618,7 @@
     "sha256_supplied": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
     "sha256_kept": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
     "removals": [],
-    "note": "an image: nothing was removed from it, and nothing in it is verified"
+    "note": "This file is an image. Nothing was removed from it, and nothing in it is verified."
    },
    {
     "name": "policy.md",
@@ -626,7 +626,7 @@
     "sha256_supplied": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce",
     "sha256_kept": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce",
     "removals": [],
-    "note": "quoted in full: it is the document the pack quotes"
+    "note": "This document is quoted in full. It is the document the pack quotes, and it is the customer's."
    }
   ]
  },
@@ -641,7 +641,7 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0015481819998512947
+    "seconds": 0.0015003130001787213
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
@@ -650,11 +650,11 @@
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.23252206799975284
+    "seconds": 0.2368359650001821
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.2436312639999869
+    "seconds": 0.26351592500009247
    },
    {
     "phase": "human review",
@@ -667,7 +667,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 12.53270151399959
+  "total_seconds": 12.556852203000453
  },
  "gaps": [
   {

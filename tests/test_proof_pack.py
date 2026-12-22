@@ -302,6 +302,25 @@ def test_the_committed_pack_is_what_the_pipeline_produces():
     assert builder._normalised(stored) == builder._normalised(fresh)
 
 
+def test_every_line_of_prose_in_the_pack_starts_with_a_capital():
+    """A templated line whose subject went missing is caught here, not by a reader.
+
+    Tables, headings, bullets, quotes and code are exempt; every other line is a
+    sentence the pack prints, and a sentence that starts in lower case is a
+    fragment a template left behind.
+    """
+    _needs_sample()
+    rendered = proof_pack.render(_build(CASE_DIR))
+    offenders = []
+    for number, line in enumerate(rendered.split("\n"), start=1):
+        text = line.strip()
+        if not text or text[0] in "#|-`>0123456789" or text.startswith("**"):
+            continue
+        if text[0].islower():
+            offenders.append((number, text[:100]))
+    assert not offenders, offenders
+
+
 def test_the_rendered_pack_says_nothing_about_the_app_being_safe():
     _needs_sample()
     pack = _build(CASE_DIR)

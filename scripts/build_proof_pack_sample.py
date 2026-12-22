@@ -184,9 +184,10 @@ def redact_evidence(case_dir: str, intake: dict) -> dict:
                 "sha256_supplied": proof_pack.digest(path),
                 "sha256_kept": proof_pack.digest(path),
                 "removals": [],
-                "note": ("an image: nothing was removed from it, and nothing in it is "
-                         "verified" if name.endswith(".png") else
-                         "quoted in full: it is the document the pack quotes"),
+                "note": ("This file is an image. Nothing was removed from it, and nothing "
+                         "in it is verified." if name.endswith(".png") else
+                         "This document is quoted in full. It is the document the pack "
+                         "quotes, and it is the customer's."),
             })
             continue
         supplied = _read(path)

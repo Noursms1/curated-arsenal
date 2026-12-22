@@ -658,6 +658,16 @@ def render(a_pack: Dict[str, Any]) -> str:
                    _cell(row.get("declared")), _cell(row.get("effective")),
                    _cell(row.get("basis")), _cell(row.get("permission") or "none")))
         add("")
+    if surface.get("deep_links"):
+        add("The deep links the manifest declares, and the component each one reaches:")
+        add("")
+        add("| link | component | reachable by another app |")
+        add("| --- | --- | --- |")
+        for link in surface["deep_links"]:
+            add("| `%s` | `%s` | %s |"
+                % (_cell(link.get("uri")), _cell(link.get("component")),
+                   _cell(link.get("reachable"))))
+        add("")
     if surface.get("counts"):
         add(surface["counts"])
         add("")

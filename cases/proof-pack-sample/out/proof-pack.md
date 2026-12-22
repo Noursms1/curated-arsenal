@@ -69,6 +69,12 @@ Read by Arsenal from the manifest of the delivered copy. `effective` is what the
 | --- | --- | --- | --- | --- | --- |
 | activity | `.share.ShareReceiverActivity` | not declared | True | intent_filter_default_exported | none |
 
+The deep links the manifest declares, and the component each one reaches:
+
+| link | component | reachable by another app |
+| --- | --- | --- |
+| `northwind://share` | `.share.ShareReceiverActivity` | reachable by any app |
+
 The manifest declares: activity: 1 exported, 0 declared not exported; service: 0 exported, 1 declared not exported.
 
 Export state is resolved for the platform, not for the attribute: a component with an intent filter and no android:exported is exported on a targetSdk below 31.
@@ -240,7 +246,7 @@ Considered and kept:
 
 Nothing was removed from this file.
 
-an image: nothing was removed from it, and nothing in it is verified
+This file is an image. Nothing was removed from it, and nothing in it is verified.
 
 **policy.md**
 
@@ -251,7 +257,7 @@ an image: nothing was removed from it, and nothing in it is verified
 
 Nothing was removed from this file.
 
-quoted in full: it is the document the pack quotes
+This document is quoted in full. It is the document the pack quotes, and it is the customer's.
 
 ## AI disclosure
 
@@ -274,13 +280,13 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.002 | yes |
 | local run (one intent from the harness on an emulator) | 12.055 | yes |
-| pipeline run (three readers over the build) | 0.233 | yes |
-| pack assembly and verdicts | 0.244 | yes |
+| pipeline run (three readers over the build) | 0.237 | yes |
+| pack assembly and verdicts | 0.264 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 12.533 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 12.557 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
