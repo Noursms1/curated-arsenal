@@ -9,6 +9,33 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The Capital.com surface, read offline: 197 deep links and one unguarded provider
+`0000000` - `cases/capital-com-surface.json`.
+
+With gate 4 open, the store build was read without installing anything. The manifest
+audit resolves the effective export state rather than the declared attribute: three
+activities are reachable by any app with no permission, four receivers, one service and
+one provider. `com.capital.trading.MainActivity` answers 197 deep links over three
+schemes - 195 https, the Firebase Dynamic Links host, and one `fbconnect://` - and every
+one of them is reachable by an app holding no permission. The paths are the app's own
+screens: `addAccount`, `mt4LoginDetails`, `trading/uploadDocument`, `resumeRegistration`,
+`trading/resetPassword`, `fundAccount`, `historyFunds`, `liveChat`, and a pair of
+regex path patterns of the shape `capital.com/.*-aandeelprijs`.
+
+`com.facebook.FacebookContentProvider` is exported with no permission and no read or
+write permission on it, which is the one component on the list that hands another app a
+data path rather than a screen. `apk_surface` also reports a Google API key literal in
+`classes2.dex`, and the program's own out-of-scope list closes third-party keys that are
+restricted or cannot reach sensitive data - so that is a candidate only if the key turns
+out to be unrestricted and able to do something privileged, and the test that settles it
+is named rather than assumed.
+
+None of this is a finding yet. An exported component and a deep link are the surface, not
+the impact, and this program says so in the same sentence that closes the seven mobile
+classes: what pays is a demonstrated impact across a trust boundary. The next stage is
+the one that answers it - what each of those paths does with its parameters, and whether
+any of them reaches a WebView, a file or a privileged action with caller-controlled data.
+
 ### The store build of the Capital.com app runs on the emulator, so gate 4 is open
 `ab8fd9f` - `config/mobile_environments.json`, `cases/capital-com-route.json`.
 

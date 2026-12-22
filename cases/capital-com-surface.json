@@ -1,0 +1,256 @@
+{
+ "read_at": "2026-12-23T00:35+02:00",
+ "apk": {
+  "package": "com.capital.trading",
+  "version": "1.66.0",
+  "sha256": "635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51"
+ },
+ "manifest": {
+  "package": "com.capital.trading",
+  "components": {
+   "activity": {
+    "exported": 3,
+    "unset": 12,
+    "names": [
+     "com.capital.trading.MainActivity",
+     "com.facebook.CustomTabActivity",
+     "androidx.biometric.DeviceCredentialHandlerActivity"
+    ]
+   },
+   "activity-alias": {
+    "exported": 0,
+    "unset": 0,
+    "names": []
+   },
+   "provider": {
+    "exported": 1,
+    "unset": 0,
+    "names": [
+     "com.facebook.FacebookContentProvider"
+    ]
+   },
+   "receiver": {
+    "exported": 4,
+    "unset": 1,
+    "names": [
+     "com.appsflyer.MultipleInstallBroadcastReceiver",
+     "nl.xservices.plugins.ShareChooserPendingIntent",
+     "com.sdofeen.cordova.plugins.referrer.Receiver",
+     "com.google.firebase.iid.FirebaseInstanceIdReceiver"
+    ]
+   },
+   "service": {
+    "exported": 1,
+    "unset": 0,
+    "names": [
+     "com.google.android.gms.auth.api.signin.RevocationBoundService"
+    ]
+   }
+  }
+ },
+ "deeplinks": {
+  "summary": "com.capital.trading 1.66.0: 197 deep link(s) over 3 scheme(s); 197 reachable by any app with no permission (fbconnect://cct.com.capital.trading, http://capitaltrading.page.link/*, https://capital.com/.*-aandeelprijs, https://capital.com/.*-aandeelprijs-1)",
+  "count": 197,
+  "paths": [
+   [
+    "https",
+    "capital.com",
+    "/addAccount"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/deviceActivity"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/exploreApplication"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/fundAccount"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/historyFunds"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/historyOrders"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/historyPositions"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/instrument"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/instrumentPriceAlerts"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/instruments"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/instrumentsCategory"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/learnVideos"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/liveChat"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/moreSection"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/mt4LoginDetails"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/myRequests"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/openDemo"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/resumeRegistration"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/statements"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/compareTradingOptions"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/confirmEmail"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/forgotPassword"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/inbox"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/platform/add-instrument-to-watchlist"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/platform/challenge"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/platform/referral"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/portfolio"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/positionHistory"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/resetPassword"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/secondDeposit"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/smartFeed"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/trading/uploadDocument"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/truelayerConnect"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/truelayerDepositSuccessful"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/truelayerSelectAccount"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/truelayerSuccessful"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/upgradeToPro"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/userConsent"
+   ],
+   [
+    "https",
+    "capital.com",
+    "/welcome"
+   ]
+  ]
+ },
+ "tools": [
+  "data/scripts/android_manifest_audit.py",
+  "data/scripts/apk_deeplink_map.py"
+ ]
+}
