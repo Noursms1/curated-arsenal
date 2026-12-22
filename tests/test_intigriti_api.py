@@ -262,7 +262,7 @@ def test_the_live_ip_range_type_name_is_a_matchable_cidr():
             },
         }
     )
-    assets, details, other, counts = assets_of(program)
+    assets, excluded, details, other, counts = assets_of(program)
     assert other == {}
     assert counts["matchable"] == 2
     assert any(asset.kind == "cidr" for asset in assets)

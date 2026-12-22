@@ -1939,9 +1939,9 @@
                         parts.push(
                             "<tr><td>" + esc(String(row.endpoint || "")) + "</td><td>" +
                                 esc(String(row.type || "")) +
-                                (row.matchable ? "" : " (not reachable by host)") +
+                                (row.matchable ? "" : " - no host to scan") +
                                 "</td><td>" + esc(String(row.tier || "no tier")) +
-                                (row.in_scope ? "" : " - excluded") + "</td></tr>"
+                                (row.in_scope ? "" : " (excluded)") + "</td></tr>"
                         );
                     });
                     parts.push("</tbody></table>");
@@ -2100,9 +2100,14 @@
                 problems.forEach(function (item) {
                     const line = document.createElement("p");
                     line.className = "h1-hint";
+                    const reason = String(item.reason || "");
+                    const quote = String(item.quote || "");
                     line.textContent = (item.blocking ? "Refused - " : "Note - ") +
-                        String(item.field || "") + ": " + String(item.reason || "") +
-                        (item.quote ? ' ("' + String(item.quote) + '")' : "");
+                        String(item.field || "") + ": " + reason +
+                        // The quote is appended only when the reason does not
+                        // already carry it: a refusal that says the same sentence
+                        // twice reads as a stutter, not as evidence.
+                        (quote && reason.indexOf(quote) === -1 ? ' ("' + quote + '")' : "");
                     out.appendChild(line);
                 });
                 if (payload.state !== "ready" || !payload.draft) {
@@ -2116,7 +2121,10 @@
                     (severity.min !== undefined ? " (" + String(severity.min) + "-" + String(severity.max) + ")" : "");
                 out.appendChild(head);
                 const table = document.createElement("table");
-                table.className = "h1-scope";
+                // A class of its own: the draft is a label/value list, while the
+                // asset table shares h1-scope and must keep its asset names in
+                // the case the program wrote them.
+                table.className = "h1-scope h1-draft-fields";
                 (draft.fields || []).forEach(function (field) {
                     const row = document.createElement("tr");
                     const name = document.createElement("td");

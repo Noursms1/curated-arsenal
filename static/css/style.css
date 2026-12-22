@@ -174,6 +174,22 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 8px; background: #000; border: 1px solid #30363d; border-radius: 4px; color: #c9d1d9; font-family: inherit; font-size: 11px; line-height: 1.5; }
 .h1-settings label { display: block; margin: 2px 0 6px 0; font-size: 11px; color: #8b949e; line-height: 1.5; }
 .h1-settings label input[type="checkbox"] { display: inline; width: auto; margin: 0 4px 0 0; vertical-align: middle; }
+/* The sidebar is 350px wide, and a two-column field table there wraps every
+ * label into four lines. Below 480px each field stacks: the label above its
+ * value, which is what the same content reads like on a phone. */
+.h1-settings table.h1-draft-fields td:first-child { width: 38%; }
+@media (max-width: 480px) {
+  /* One row per line at sidebar width: a three-column asset table or a
+   * label/value field list both wrap to unreadable slivers otherwise. */
+  .h1-settings table.h1-scope, .h1-settings table.h1-scope tbody, .h1-settings table.h1-scope tr, .h1-settings table.h1-scope td { display: block; width: auto; }
+  .h1-settings table.h1-scope thead { display: none; }
+  .h1-settings table.h1-scope tr { border-bottom: 1px solid #21262d; padding: 4px 0; }
+  .h1-settings table.h1-scope td { border-bottom: none; padding: 1px 6px; }
+  .h1-settings table.h1-scope:not(.h1-draft-fields) td + td { color: #8b949e; font-size: 11px; }
+  /* The field labels are the draft's own; the asset names are the program's
+   * and keep the case the program wrote. */
+  .h1-settings table.h1-draft-fields td:first-child { color: #8b949e; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; }
+}
 
 /* Access request form and admin view */
 .access-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 24px; max-width: 620px; margin: 30px auto; }

@@ -468,6 +468,14 @@ def empty_counts() -> Dict[str, Any]:
     return {"matchable": 0, "matchable_types": {}, "unmatchable": {}, "excluded": 0, "total": 0}
 
 
+OUT_OF_SCOPE_TIER = "out of scope"
+
+
+def _normalise_word(value: Any) -> str:
+    """A tier or type name lowercased with its spaces collapsed, for comparing."""
+    return " ".join(str(value or "").split()).strip().lower()
+
+
 def _host_of(value: str) -> str:
     text = (value or "").strip()
     if "://" in text:
@@ -475,21 +483,40 @@ def _host_of(value: str) -> str:
     return normalise_host(text.split("/")[0])
 
 
-def assets_of(program: Program) -> Tuple[List[Asset], Dict[str, Dict[str, Any]], Dict[str, int], Dict[str, Any]]:
-    """A program's domains as matchable assets, with the entries it cannot match.
+def assets_of(program: Program) -> Tuple[List[Asset], List[Asset], Dict[str, Dict[str, Any]], Dict[str, int], Dict[str, Any]]:
+    """A program's domains, split three ways: matchable, excluded, unmatchable.
 
-    Every domain in the list is in scope, so none of them is "excluded" here:
-    Intigriti does not flag an entry as not open to submissions the way
-    HackerOne does. What varies is whether this app can match a target against
-    the entry, and the ones it cannot are counted by type so a refusal can say
-    how much of the program's scope it did not consider.
+    Intigriti marks an entry's tier, and one of those tiers is Out Of Scope: the
+    live record carries such entries, so a domain in the list is not automatically
+    in scope. Those entries are returned separately and never enter the matchable
+    set, because a target matching one has to be refused, not authorised. The
+    remaining split is whether this app can match a target against the entry at
+    all; the ones it cannot are counted by type so a refusal can say how much of
+    the program's scope it did not consider.
     """
     assets: List[Asset] = []
+    excluded: List[Asset] = []
     details: Dict[str, Dict[str, Any]] = {}
     other: Dict[str, int] = {}
     counts = empty_counts()
     for domain in program.domains:
         counts["total"] += 1
+        if _normalise_word(domain.tier_name) == OUT_OF_SCOPE_TIER:
+            # The program itself says this entry is out of scope. It is listed on
+            # the card as excluded and it authorises nothing.
+            counts["excluded"] += 1
+            host = _host_of(domain.identifier)
+            if host:
+                excluded.append(Asset("exact", host))
+                details[host] = {
+                    "identifier": domain.identifier,
+                    "type": domain.type_name,
+                    "tier": domain.tier_name or None,
+                    "description": domain.description or None,
+                    "matchable": False,
+                    "in_scope": False,
+                }
+            continue
         kind = domain.kind
         if kind is None:
             key = (domain.type_name or "untyped").strip().lower()
@@ -501,6 +528,7 @@ def assets_of(program: Program) -> Tuple[List[Asset], Dict[str, Dict[str, Any]],
                 "tier": domain.tier_name or None,
                 "description": domain.description or None,
                 "matchable": False,
+                "in_scope": True,
             }
             continue
         try:
@@ -530,8 +558,9 @@ def assets_of(program: Program) -> Tuple[List[Asset], Dict[str, Dict[str, Any]],
             "tier": domain.tier_name or None,
             "description": domain.description or None,
             "matchable": True,
+            "in_scope": True,
         }
-    return assets, details, other, counts
+    return assets, excluded, details, other, counts
 
 
 @dataclass
@@ -592,13 +621,13 @@ class ProgramScope:
 
 def scope_from(program: Program) -> ProgramScope:
     """A parsed program as the scope object the app reads."""
-    assets, details, other, counts = assets_of(program)
+    assets, excluded, details, other, counts = assets_of(program)
     rules = program.rules
     requirements = rules.requirements if rules else TestingRequirements()
     return ProgramScope(
         program=program.handle or program.program_id,
         assets=assets,
-        out_of_scope=[],
+        out_of_scope=excluded,
         fetched_at=program.fetched_at,
         details=details,
         policy=rules.description if rules and rules.description else None,
