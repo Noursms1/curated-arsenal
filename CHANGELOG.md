@@ -91,6 +91,24 @@ the decision as outstanding.
 
 ## 2026-12-21
 
+### A header placeholder that does not render is refused, and three profiles stop writing one
+`c1a0058` - `engine/program_profiles.py`, `config/program_profiles.json`, `tests/test_program_profiles.py`.
+
+Robinhood, wolt and twilio wrote the username placeholder as `{username}`, and the renderer
+substituted only `<username>`. So the value came back unchanged, no problem was reported, and
+a run against any of the three would have carried a literal placeholder that identifies
+nobody, through a gate that said allowed. Those three strings now read `<username>` and
+nothing else in the profiles changed.
+
+The renderer now fills either shape, and anything still shaped like a placeholder once
+rendering is done is a problem of the same kind as the other header problems, so a run
+carrying one is refused instead of misidentified. Rendered with the handle `nsmso`: grab gives
+`HackerOne-nsmso`, robinhood `nsmso`, twilio `nsmso-twilio`, wolt `nsmso`, and no profile
+renders with a brace or a bracket left in it.
+
+Five tests hold it, including one that renders every profile with a header block and fails on
+any leftover placeholder - the check that would have caught the three.
+
 ### A tool is admitted by four checks, and the record proves which bytes it reviewed
 `2f9797c` - `tests/test_admission.py`, `data/scripts/_tls.py`,
 `scripts/seal_tool_hashes.py`, `data/tools.json`, and the tool scripts the four
