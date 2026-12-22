@@ -96,6 +96,36 @@ jobs:
       - name: Catalogue is consistent
         run: python -m pytest -q tests/test_catalogue.py
 
+      - name: Name the failing tests
+        # A red that reports a count and no name is a red nobody can act on, and the
+        # junit artefact needs an authenticated session to download. This turns every
+        # failing case into an annotation, which is readable on the run page without
+        # one. Written after 2026-12-22, when a single 3.10-only failure could not be
+        # named from outside the runner.
+        if: failure()
+        run: |
+          python3 - "$RUNNER_TEMP/junit.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          try:
+              root = ET.parse(sys.argv[1]).getroot()
+          except (OSError, ET.ParseError):
+              print("::warning title=no junit report::the suite did not start, so there is no failing case to name")
+              raise SystemExit(0)
+          named = 0
+          for case in root.iter("testcase"):
+              failures = [child for child in case if child.tag in ("failure", "error")]
+              if not failures:
+                  continue
+              named += 1
+              where = "%s :: %s" % (case.get("classname") or "?", case.get("name") or "?")
+              detail = (failures[0].get("message") or failures[0].text or "").strip()
+              first = detail.splitlines()[0] if detail else "(no message)"
+              print("::error title=%s::%s" % (where[:180], first[:800]))
+          print("named %d failing case(s)" % named)
+          PY
+
       - name: Keep the test report when the suite fails
         # On failure only, and additive: nothing above changes. A red that reports a
         # count and not a test name is a red nobody can act on, and on 2026-12-22 a
