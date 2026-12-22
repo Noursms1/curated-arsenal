@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Intigriti gets its own client, its own gate and its own report shape
+`55a66b9` - `config/intigriti.json`, `engine/intigriti_conduct.py`, `engine/intigriti_report.py`, `engine/pipeline.py`, `app.py`, `static/js/arsenal-client.js`, `data/scripts/intigriti_scope_manifest.py`, `data/scripts/intigriti_submission.py`, `docs/INTIGRITI-NATIVE.md`.
+
+Intigriti was being treated as a relabelled HackerOne, and three things followed from that: a scope nobody had read, a gate that could not ask the question Intigriti's terms ask, and a report written for another platform's form.
+
+The facts are read from Intigriti's own sources and checked against the live researcher API: which endpoints a researcher can reach and which do not exist (no submission, identity, severity, bounty or vulnerability-type endpoint - all 404); the domain type values the API actually sends (`Url`, `iOS`, `IpRange`, not the published `URL`, `IOS`, `IP range`) and the tiers it sends that the published table does not list (Tier 4 and Tier 5); and the three spellings of the username placeholder a required header uses.
+
+The gate asks the researcher, before a run, what the Community Code of Conduct asks: whether the finding was directly discovered, tested and understood, and when and how AI was used. It refuses only what the code of conduct makes impossible - an unanswered attestation, a negative answer, a word where a boolean belongs, AI used with no disclosure - and carries the answers into the run record. A program that forbids automated testing still outranks the attestation.
+
+The output is Intigriti's: the asset from the program's own list with its tier checked, the severity read from the CVSS score on their five-level scale, the fields in the order their form asks for, and the disclosure line from the researcher's own words. Two tools do that work: `intigriti_scope_manifest` turns a saved program record into the inventory a run is planned against, and `intigriti_submission` writes the draft or the reasons it cannot be one. Both declare `emits_no_findings`, a new and tested case in the class filter for a tool that produces an inventory or a draft rather than a finding.
+
 ### An Intigriti program is scanned as an Intigriti program, and says so
 `engine/engagements.py`, `engine/intigriti_api.py`, `engine/program_profiles.py`,
 `engine/recon.py`, `engine/sources/endpoints.py`, `app.py`, `static/js/arsenal-client.js`,
