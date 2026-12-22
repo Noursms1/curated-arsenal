@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The manifest audit reports the exported surface the platform acts on
+`781f809` - `data/scripts/android_manifest_audit.py`, `tests/test_manifest_export_resolution.py`, `data/reviews/android_manifest_audit.md`, `data/tools.json`, `docs/GRAB-EXPORTED-COMPONENT-EVIDENCE.md`.
+
+The audit listed only components that declare `android:exported="true"`, which is
+not the same list as the components another app can reach. A component that
+declares an intent filter and no attribute is exported on an app targeting API 30
+or lower, and not exported from API 31, where the build requires the attribute at
+all. On a targetSdk 28 superapp the declared count was 10 and the effective count
+22, and the two components worth reading first were both exported by default.
+
+Every component the platform would expose is now named with `declared_exported`
+(`null` when absent) and `effective_exported` beside it, `exported_basis` naming
+the rule that produced the effective value, and an `exported_resolution` block
+naming the targetSdk applied and whether that number was declared or is the
+platform's fallback to minSdk. A finding says which rule exported the component,
+and the remediation differs for a default export because the fix is to declare
+the attribute rather than to turn it off.
+
+The evidence file records what a call-site reading of four of those components
+found in the DEX of the build the fix was checked against: what each reads, what
+it does with it, whether it returns anything, and what guard stands before the
+data is used. Two of the four read caller data and return nothing, one returns an
+auth result to any caller with the server's partner check as the missing piece,
+and one ignores what it is sent.
+
 ### Two surface tools the Android chain can run today: the deep links, and the diff
 `35ee366` - `data/scripts/apk_deeplink_map.py`, `data/scripts/apk_version_diff.py`,
 `data/scripts/_apk_package.py`, `tests/test_apk_deeplink_map.py`,
