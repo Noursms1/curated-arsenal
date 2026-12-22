@@ -145,8 +145,11 @@ jobs:
       - name: Refuse a signed build that is not this source's
         # The signing happened off the runner, so nothing about the file is
         # trusted until it passes this: the pinned key, a manifest that matches the
-        # file, the same source commit, and content equal to the build above once
-        # the signature's own files are excluded. Missing and stale are different
+        # file, the same app source, and content equal to the build above once the
+        # signature's own files are excluded. The source is named by the commit that
+        # last changed the app, not by this commit: the signed build lands in a
+        # different commit from the one it was made for, and a manifest naming HEAD
+        # would be stale the moment it was committed. Missing and stale are different
         # refusals on purpose: missing means nobody has signed this source yet,
         # stale means the source moved and the signed build did not.
         run: |
@@ -155,7 +158,7 @@ jobs:
             --signed cases/proof-pack-sample/sample.apk \
             --manifest cases/proof-pack-sample/signed.json \
             --unsigned "$UNSIGNED_APK" \
-            --source-commit "$GITHUB_SHA" \
+            --source-commit "$(git log -1 --format=%H -- cases/proof-pack-sample/app)" \
             --signer cases/proof-pack-sample/signer.json \
             | tee -a "$GITHUB_STEP_SUMMARY"
           echo "SAMPLE_APK=$GITHUB_WORKSPACE/cases/proof-pack-sample/sample.apk" >> "$GITHUB_ENV"

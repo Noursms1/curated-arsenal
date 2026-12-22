@@ -147,8 +147,9 @@ def verb_check(args):
     # 2. Stale: signed, but for a different source than the one being built.
     recorded_commit = (manifest.get("source_commit") or "").strip()
     if recorded_commit != args.source_commit:
-        say("the signed build is stale: %s was signed for %s, and this run built "
-            "%s. Sign the artefact from this commit; do not reuse the old sample."
+        say("the signed build is stale: %s was signed for app source %s, and this "
+            "tree's app source is %s. Sign the artefact from this source; do not "
+            "reuse the old sample."
             % (os.path.basename(args.manifest), recorded_commit or "(no commit recorded)",
                args.source_commit),
             "stale signed build")

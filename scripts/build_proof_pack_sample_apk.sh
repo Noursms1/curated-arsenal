@@ -105,7 +105,11 @@ zipalign -f 4 "$work/base.apk" "$out"
 echo "built unsigned $out ($(wc -c < "$out") bytes, sha256 $(sha256sum "$out" | cut -d' ' -f1), build-tools $build_tools_version, platform $platform_name)"
 
 if [ -n "$record" ]; then
-  source_commit=${GITHUB_SHA:-$(git -C "$here" rev-parse HEAD)}
+  # The source commit is the commit that last changed the app's source, not the
+  # commit being pushed. Signing happens in one commit and lands in another, so a
+  # manifest naming HEAD would be stale the moment it was committed; naming the app
+  # source is stable until the app changes, which is exactly when it should expire.
+  source_commit=${SOURCE_COMMIT:-$(git -C "$here" log -1 --format=%H -- "$src_dir")}
   python3 "$here/scripts/verify_signed_sample.py" unsigned \
     --apk "$out" \
     --source-commit "$source_commit" \
