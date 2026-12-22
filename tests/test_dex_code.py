@@ -438,3 +438,32 @@ def test_the_tool_declares_the_classes_it_refuses_under():
     assert "REFUSAL_CLASSES" in source
     for kind in ("not_a_local_file", "not_an_apk", "too_large", "dex_malformed", "unreadable"):
         assert '"%s"' % kind in source, kind
+
+
+def test_a_fill_array_payload_is_padded_to_the_unit_and_no_further():
+    """The width of a fill-array-data payload is its bytes rounded to the next unit.
+
+    ART wrote a five-byte array as three units - five bytes and one of padding - and
+    a decoder that rounded the padding to four bytes read it as four units. The walk
+    then ended one unit past what the method declares and refused the whole package.
+    The stream below is that method, byte for byte: Capital.com 1.66.0, classes.dex,
+    code_item at 3860276, 17 units, payload ident 0x0300, element_width 1, size 5.
+    """
+    sys.path.insert(0, os.path.join(BASE_DIR, "data", "scripts"))
+    import dex_code  # noqa: E402
+
+    insns = b"".join([
+        struct.pack("<H", 0x0012),                        # const/4 v0, #0
+        struct.pack("<HH", 0x0023, 0x0000),               # new-array v0, v0, [B
+        struct.pack("<HHH", 0x0026, 0x0000, 0x0007),      # fill-array-data v0, +7
+        struct.pack("<HH", 0x0069, 0x0000),               # sput-object
+        struct.pack("<H", 0x000E),                        # return-void
+        struct.pack("<H", 0x0000),                        # nop, to reach an even unit
+        struct.pack("<HHHH", 0x0300, 0x0001, 0x0005, 0x0000),   # array payload header
+        b"\xf1\x88\xe6\x8f\x00\x00",                      # five bytes, one of padding
+    ])
+    units = len(insns) // 2
+    assert units == 17, units
+    found = dex_code._walk("fixture", insns, units, 0)
+    assert found["instructions"] == 6, found["instructions"]
+    assert found["types"] == [0], found["types"]

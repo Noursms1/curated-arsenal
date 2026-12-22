@@ -438,10 +438,16 @@ def _walk(name, insns, units, code_off):
                 size = _u16(insns, position + 1)
                 width = 2 + 4 * size
             elif unit == PAYLOAD_ARRAY:
+                # A fill-array-data payload is its 4-unit header plus the array's own
+                # bytes, padded to the next unit and no further. Rounding the padding
+                # to four bytes instead of two made a five-byte array one unit too
+                # wide, and the walk then ended past the units the method declares:
+                # the whole package was refused on a payload ART writes every day
+                # (Capital.com 1.66.0, code_item 3860276, 17 units, element_width 1,
+                # size 5).
                 element_width = _u16(insns, position + 1)
                 size = _u32(insns, position + 2)
-                blocks = (element_width * size + 3) // 4
-                width = 4 + 2 * blocks
+                width = 4 + (element_width * size + 1) // 2
             else:
                 raise DexError("dex_malformed",
                                "%s: at %d a nop carries %#06x, which is not a payload this format defines"

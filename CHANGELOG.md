@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The DEX reader stops refusing a package over a five-byte array
+`0000000` - `data/scripts/dex_code.py`, `tests/test_dex_code.py`.
+
+`dex_code` walks every instruction stream and refuses the package when a stream does
+not end exactly where its header says, which is the rule that keeps it from reporting a
+method nobody wrote. The width it gave a `fill-array-data` payload was wrong: it rounded
+the array's bytes up to four and added two units for each block, so a five-byte array
+read as four units instead of three. The walk then ended one unit past the method's own
+count and refused the whole file.
+
+The Capital.com store build is where it showed: `classes.dex`, `code_item` at 3860276,
+17 units, payload ident `0x0300`, `element_width` 1, `size` 5. The package now decodes -
+8,134 classes and 65,455 methods in `classes.dex`, 7,825 and 59,168 in `classes2.dex`,
+9,058 and 65,390 in `classes3.dex` - and the regression test is the method's own bytes,
+so the padding rule is pinned to what ART writes rather than to what the spec reads like.
+
 ### The Capital.com surface, read offline: 197 deep links and one unguarded provider
 `e98c646` - `cases/capital-com-surface.json`.
 
