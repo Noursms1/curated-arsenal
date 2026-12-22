@@ -85,7 +85,7 @@ ranking, the marker plumbing and the stop-on-crash rule against canned responses
 the same fixture minus the crash as the control, so a survey that stopped early because
 the loop was wrong cannot pass as a survey that stopped for the crash.
 ### The Signal gate stops nothing, and the environment gate reads a record
-`ROUTECOMMIT2` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `config/mobile_environments.json`, `docs/ANDROID-TOOLCHAIN.md`.
+`bc60499` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `config/mobile_environments.json`, `docs/ANDROID-TOOLCHAIN.md`.
 
 Two corrections to the route, both of which change what it concludes.
 
