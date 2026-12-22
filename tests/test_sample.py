@@ -157,3 +157,52 @@ def test_one_rendering_is_hidden_at_a_time():
     assert ".verdict-cards { display: grid" in narrow
     assert ".sample-pack .verdict-table { display: none" in narrow
     assert ".verdict-cards { display: none" in css.split("@media (max-width: 700px)", 1)[0]
+
+
+def test_the_cards_sit_where_the_table_is_and_keep_its_heading(client):
+    """Document order, not page order: a phone meets the verdicts after the pack's title.
+
+    The cards are the narrow rendering of the verdict table, so they belong under the same
+    heading and in the same place. A block at the top of the page would show a reader three
+    verdicts before the document has said what it is about.
+    """
+    from bs4 import BeautifulSoup
+
+    html = client.get("/sample").get_data(as_text=True)
+    soup = BeautifulSoup(html, "html.parser")
+    order = [node for node in soup.find_all(["h1", "h2", "table", "div", "p"])]
+    positions = {}
+    for index, node in enumerate(order):
+        classes = node.get("class") or []
+        if node.name == "h1":
+            positions.setdefault("title", index)
+        if node.name == "h2" and node.get_text(strip=True).lower() == "the verdicts":
+            positions["heading"] = index
+        if "verdict-table" in classes:
+            positions["table"] = index
+        if "verdict-cards" in classes:
+            positions["cards"] = index
+    assert set(positions) == {"title", "heading", "table", "cards"}, positions
+    assert positions["title"] < positions["heading"]
+    assert positions["heading"] < positions["cards"]
+    assert positions["heading"] < positions["table"]
+    # The cards are the table's immediate neighbour, not a block elsewhere on the page.
+    neighbour = soup.select_one(".verdict-table").find_next_sibling()
+    assert neighbour is not None and "verdict-cards" in (neighbour.get("class") or []), neighbour
+
+
+def test_the_scroll_notice_sits_with_a_table_that_scrolls(client):
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(client.get("/sample").get_data(as_text=True), "html.parser")
+    hint = soup.select_one(".sample-scroll-hint")
+    assert hint is not None
+    previous_table = hint.find_previous("table")
+    assert previous_table is not None
+    # It follows a table and comes after the pack has started, not above the title.
+    assert hint.find_previous("h1") is not None
+    assert hint.find_previous("h2") is not None
+    # And it is not inside the verdict block, which a narrow screen hides: a notice nobody
+    # can see is the same as no notice.
+    hidden = soup.select_one(".verdict-table")
+    assert hidden not in hint.parents

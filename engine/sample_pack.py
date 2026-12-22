@@ -121,6 +121,29 @@ def verdicts_first(html: str) -> str:
     return head + "".join(sections)
 
 
+def _cards(rows) -> str:
+    """The narrow rendering of the verdict table: one card per row, in the table's order."""
+    import html as html_module
+
+    def escape(value: str) -> str:
+        return html_module.escape(str(value or ""), quote=True)
+
+    parts = ['<div class="verdict-cards">']
+    for row in rows:
+        parts.append('<div class="verdict-card">')
+        parts.append('<p class="verdict-claim">%s</p>' % escape(row["claim"]))
+        parts.append('<p class="verdict-answer"><code>%s</code></p>' % escape(row["verdict"]))
+        if row.get("weakest_link"):
+            parts.append('<p class="verdict-link">weakest link: <code>%s</code></p>'
+                         % escape(row["weakest_link"]))
+        parts.append("</div>")
+    parts.append("</div>")
+    return "".join(parts)
+
+
+SCROLL_HINT = "Tables wider than the screen scroll sideways."
+
+
 def extract_verdicts(html: str):
     """The verdict table's own rows, and the table wrapped so a narrow screen can hide it.
 
@@ -157,6 +180,26 @@ def extract_verdicts(html: str):
     wrapper = soup.new_tag("div")
     wrapper["class"] = "verdict-table"
     table.wrap(wrapper)
+
+    # The cards are the narrow rendering of this table, so they go where the table is: under
+    # the section heading the pack already has, in document order. A phone reader meets the
+    # verdicts after the pack has said what it is, not before the title.
+    cards = BeautifulSoup(_cards(rows), "html.parser")
+    anchor = wrapper
+    for node in list(cards.children):
+        anchor.insert_after(node)
+        anchor = node
+
+    # The scroll notice belongs with the first table that actually scrolls on a narrow
+    # screen, which is the definitions table below this section, not the top of the page and
+    # not inside the verdict block a narrow screen hides.
+    following = [table for table in soup.find_all("table")
+                 if table is not wrapper and wrapper not in table.parents]
+    if following:
+        note = soup.new_tag("p")
+        note["class"] = "sample-scroll-hint"
+        note.string = SCROLL_HINT
+        following[0].insert_after(note)
     return rows, str(soup)
 
 

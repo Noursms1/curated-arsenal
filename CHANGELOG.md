@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The narrow cards sit in the verdicts section, and the scroll notice sits with a table
+`pending` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
+
+The cards were rendered at the top of the page, so a phone opened on three verdicts before the document had said what it was about - the same content as the wide page and a different document. They are now inserted into the rendered pack where the table is: immediately after the verdict block and under the pack's own "The verdicts" heading, in document order, so a phone reader meets them after the title and the method, as a laptop reader does. The heading is the pack's, not a second one, so the two renderings share it.
+
+The scroll notice was orphaned above the title, and its first placement was worse than that: it landed inside the verdict block, which a narrow screen hides, so it had no box and no reader. It now follows the first table that actually scrolls on a narrow screen, and a test holds that it is not inside a block that is hidden.
+
+`tests/test_sample.py` gains three checks: the cards come after the title and the verdicts heading and are the table's immediate next sibling; the notice follows a table and is not inside the hidden block; and the earlier pair-by-pair comparison between the table and the cards still holds.
+
 ### A phone gets the three answers as cards, built from the table's own rows
 `b452901` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
 
