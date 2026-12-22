@@ -9,6 +9,45 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### A subscription that says what it sells, and a settlement that says who submits
+`ee4fba2` - `engine/entitlement.py`, `engine/settlement.py`, `engine/plans.py`,
+`config/plans.json`, `docs/MONEY.md`, `README.md`, `tests/test_entitlement.py`,
+`tests/test_settlement.py`.
+
+The product had a plan field and no answer to the question underneath it: what
+is being sold. `engine/entitlement.py` writes the line down as a closed set. The
+subscription sells the policy and authorisation service - reading a program's
+own rules for the target, checking the target against the program's stored
+scope, and keeping the record of what a run was worth. The refusal stays outside
+it: `/refusals` is granted on every plan and on no plan at all, and a test fails
+if that changes, so moving it behind a subscription has to be argued with rather
+than edited in. The line is read from the plan record and never from the plan's
+name, so a plan id on its own is refused instead of being assumed paid.
+
+A finding becomes billable on evidence. `engine/settlement.py` confirms one when
+the run's verdict is `found` and the finding carries the Evidence-First Finding
+Contract - the stored input with its hash, a control that fired, the scope, the
+provenance, confidence derived from the control - and it reads both through the
+verdict engine and the container gate rather than accepting either from a
+caller. A `clean-checked` run is work the subscription already paid for and is
+not a finding, so there is nothing to settle. No run carries a contract yet, so
+the confirmation refuses every run with `no_contract` today: that is the rule
+working, and it names the next piece of work rather than hiding it.
+
+Two settlement routes, both inside the platform's rules. An invoice is a fee for
+work on a confirmed finding, never a share of a reward. A split is the
+customer's own report with the account added as a collaborator at an agreed
+percentage, on a program whose collaboration setting is known to enable it - and
+while that setting is unknown the split route is unavailable rather than assumed
+available. The record carries who ran the scan, who submits, whether the tool is
+disclosed, the collaboration setting, the route and the percentage where one
+applies; a settlement missing a field its route requires, or naming a submitter
+who is not the runner, is refused with the reason. The module files nothing: the
+member who ran the scan submits, so there is no submit step to call.
+
+`docs/MONEY.md` states the line, the confirmation rule, both routes with the
+fields each requires, and every refusal with why it exists.
+
 ### The package cap belongs to the deployment, the body is streamed, and a real package's report is kept
 `fe7e3a8` - `app.py`, `engine/runner.py`, `engine/contract.py`,
 `tests/test_package_limits.py`, `tests/test_apk_run_path.py`, `docs/API.md`.
