@@ -44,7 +44,7 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 | field | value | tag |
 | --- | --- | --- |
 | file | northwind-tickets-4.2.1.apk | `client_supplied_unverified` |
-| sha256 | `e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0` | `recomputed_from_supplied_apk` |
+| sha256 | `037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2` | `recomputed_from_supplied_apk` |
 | bytes | 8591 | `recomputed_from_supplied_apk` |
 | package | com.northwind.tickets | `recomputed_from_supplied_apk` |
 | signature | signed with a key made in the run that built it, so the bytes are the build that ran and nothing ties them to the vendor | `recomputed_from_supplied_apk` |
@@ -58,7 +58,7 @@ A hash proves the file did not change after Arsenal received it. It does not pro
 | `resources.arsc` | 40 | `1fa3cb291285348ec1b33c85e7317d989467707f4791c4e5302f2d312d1e18c8` |
 | `classes.dex` | 1460 | `bdaf9fa4d39be11c90c4c0deed73bd42675ebb70c8b18c0667c0be3df0a77b2d` |
 | `META-INF/SAMPLE.SF` | 412 | `2874a646d6f0a13eee728ea96b5cdd8fe0bd388c7ddcc53975828d5d6e5946f3` |
-| `META-INF/SAMPLE.RSA` | 1254 | `821122971bc031a7a7798f63cebff7a0fb7a02a5179d903cfb65f7e0bff3eb81` |
+| `META-INF/SAMPLE.RSA` | 1256 | `07c221a08f699eb51dc30367bab7aaea4c664aa2b4e87b9cf466f3f0f5e699a4` |
 | `META-INF/MANIFEST.MF` | 285 | `878e2cd1604b010e935f2ac472c20f7f90633cfe8fd533c709867f05c0a0274a` |
 
 ## Manifest and intent surface
@@ -265,7 +265,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-22T10:42:58Z |
+| when | 2026-12-22T11:05:47Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -278,15 +278,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.002 | yes |
-| local run (one intent from the harness on an emulator) | 12.055 | yes |
-| pipeline run (three readers over the build) | 0.237 | yes |
-| pack assembly and verdicts | 0.264 | yes |
+| intake (hash the supplied files) | 0.000 | yes |
+| local run (one intent from the harness on an emulator) | 14.897 | yes |
+| pipeline run (three readers over the build) | 0.345 | yes |
+| pack assembly and verdicts | 0.349 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 12.557 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 15.591 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -296,6 +296,6 @@ Total of the phases that were measured: 12.557 seconds. Not in that number: huma
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51036539752` at commit `6335f85c2808ab6cf863080b729b4fd77cb083d7`, against a build hashing to `e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51040906720` at commit `d2338c6ff8df4e90c786eeac5fcf786de765097c`, against a build hashing to `037a18fb17b3c95b4c187960178a46289a8575f7d8153aa452ee0ebb04814fb2`.
 
-Produced 2026-12-22T10:42:58Z.
+Produced 2026-12-22T11:05:47Z.
