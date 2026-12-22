@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### The route through the Android chain: every gate, and the first one that closes
-`ROUTECOMMIT` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `docs/ANDROID-TOOLCHAIN.md`.
+`4713678` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `docs/ANDROID-TOOLCHAIN.md`.
 
 The chain's branch points were found one at a time, by building the thing and then
 hitting the gate it died at: a program closed to submissions, a stage its policy never
