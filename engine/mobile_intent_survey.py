@@ -1177,6 +1177,11 @@ def probe_device(device, args, out_dir):
     intent = probe_intent(chosen, action=args.probe_action, data=args.probe_data, extras=extras)
     if marker and chosen["kind"] != "provider":
         intent["extras"] = dict(intent["extras"], pct_marker=marker)
+        # The keys the route itself reads get the marker as their value: the value
+        # is the only thing this probe supplies, and it is what is being traced.
+        # Every key here comes from the app's own code, never from us.
+        for key in [k.strip() for k in str(args.marker_in_extras or "").split(",") if k.strip()]:
+            intent["extras"][key] = marker
         intent["marker"] = marker
 
     mode = args.mode
@@ -1330,6 +1335,8 @@ def main(argv=None):
     parser.add_argument("--probe-action", default=None)
     parser.add_argument("--probe-data", default=None)
     parser.add_argument("--probe-extras", default=None, help='k=v,k2=v2')
+    parser.add_argument("--marker-in-extras", default=None,
+                        help="comma separated extra keys whose value becomes the marker")
     args = parser.parse_args(argv)
 
     device = Device(adb=args.adb, serial=args.serial)

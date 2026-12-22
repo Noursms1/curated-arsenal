@@ -52,6 +52,10 @@ python3 engine/mobile_intent_survey.py \
   --observer-probe || echo "::warning title=observer probe::the probe did not conclude"
 echo "::endgroup::"
 
+echo "::group::deeplink probes: one per screen value the DEX names"
+bash scripts/grab_deeplink_probe.sh || echo "::warning title=deeplink probes::the series did not conclude"
+echo "::endgroup::"
+
 cls=""
 if [ -f "$OUT/surface-all/survey.json" ]; then
   cls=$(python3 - "$OUT/surface-all/survey.json" <<'PY'

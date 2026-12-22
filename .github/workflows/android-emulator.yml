@@ -28,6 +28,7 @@ on:
       - "scripts/grab_launch_probe.sh"
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/grab_intent_survey.sh"
+      - "scripts/grab_deeplink_probe.sh"
       - "harness/intent/**"
       - "engine/mobile_intent_survey.py"
   pull_request:
@@ -38,6 +39,7 @@ on:
       - "scripts/grab_launch_probe.sh"
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/grab_intent_survey.sh"
+      - "scripts/grab_deeplink_probe.sh"
       - "harness/intent/**"
       - "engine/mobile_intent_survey.py"
 
