@@ -60,6 +60,44 @@ the lesson is stated where a caller reads it - an answer that says no significan
 traffic is a rate instruction, so the estate-wide rate is computed before the first
 request.
 
+### One subscription, two platforms, and the platform only ever refuses
+`f76f588` - `config/platform_profiles.json`, `engine/platform_profile.py`, `engine/ai_assistance.py`, `engine/entitlement.py`, `engine/settlement.py`, `engine/history.py`, `docs/MONEY.md`, `tests/test_platform_profile.py`, `tests/test_ai_assistance.py`, `tests/test_settlement.py`.
+
+The catalogue and the subscription are the same on HackerOne and on Intigriti.
+What differs is what each platform's terms permit, and that difference is now
+data rather than a branch in the routes. `config/platform_profiles.json` holds
+one entry per capability per platform, each with the state and the sentence it
+rests on: document, section, URL and the day it was read.
+
+Both platforms permit AI-assisted work, so the profile records what each one
+requires rather than a refusal that would be false. Intigriti's Code of Conduct
+makes disclosure and the researcher's own attestation conditions ("Disclose when
+and how AI was used in your submission", "issues you have directly discovered,
+tested, and understood"), so a settlement there is refused until the run record
+carries both. HackerOne's Code of Conduct, effective 10 December 2026, permits
+and encourages the same work under a hacker-in-the-loop model, so its condition
+is the named human who validated the finding, not a disclosure it does not ask
+for. `engine/ai_assistance.py` builds that block and `engine/history.make_run`
+keeps it in the run record, because on Intigriti the record is the defence: the
+penalty for unverified output is discretionary.
+
+A profile can only ever refuse. `platform_profile.answer` asks the plan first and
+returns its refusal unchanged, and the document cannot express a price at all: a
+`price`, `charge`, `amount`, `currency` or `fee` key is a load error wherever it
+appears, at any depth. `tests/test_platform_profile.py` asserts the arithmetic
+over every plan, every capability, every platform and every record, so the
+asymmetry is enforced by a test and not by convention.
+
+Settlement follows the platform's own mechanism. Intigriti's collaboration
+splits a reward by weights that may be fractional, with a floor of one percent
+and a ceiling of nine collaborators, where HackerOne's is a whole percentage, so
+`settle` takes the rule from the profile and refuses a share that breaks it. A
+settlement on a platform with no profile is refused with `platform_unknown`
+rather than handed whichever rule was documented first. Paying a third party out
+of a reward is described on HackerOne and not addressed by Intigriti's terms at
+all, so that route is recorded, unclaimed, and says in the record that the
+platform neither permits nor forbids it.
+
 ### The exported-surface survey runs end to end, and reports what it saw
 `865711e` - `engine/mobile_intent_survey.py`, `harness/intent/`, `tests/test_mobile_intent_survey.py`, `scripts/grab_intent_survey.sh`, `docs/ANDROID-TOOLCHAIN.md`.
 
