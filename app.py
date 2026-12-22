@@ -3595,8 +3595,16 @@ def api_intigriti_program(program_id: str):
     # against this program would run under.
     gate = pipeline.gate_for(profile, handle=username)
     rate = pipeline.rate_for(profile, None)
+    from engine import intigriti_report
+
     result = {
         "source": "intigriti",
+        # What the manifest tool would print, from the same record: the asset
+        # inventory with its tiers, the rules as fields, the gaps a run has to
+        # respect, and the limits of what the API could tell us. A card that
+        # looked complete when the API returned nothing would be the same defect
+        # as a tool that reports clean without checking.
+        "manifest": intigriti_report.manifest_from_record(record, username=username),
         "program": {
             "id": record.program_id,
             "handle": record.handle,
@@ -3676,6 +3684,56 @@ def api_intigriti_activities():
     except intigriti_api.IntigritiError as exc:
         raise _intigriti_failure(exc)
     return call.respond(result=result)
+
+
+@app.route("/api/intigriti/submission", methods=["POST"])
+@tool_route(engagements, keys, access)
+def api_intigriti_submission():
+    """One finding, written as the submission Intigriti's form asks for.
+
+    The draft is composed here rather than in the page, because the two things it
+    has to be checked against - the program's own assets and the code of conduct -
+    are facts the server already holds and the page must not be able to soften. A
+    refusal comes back with its field, its reason and the rule it came from, so
+    the page can show a hunter what to fix instead of a failure.
+
+    Nothing is submitted: Intigriti's researcher API has no submission endpoint,
+    so the draft is text for the web form.
+    """
+    from engine import intigriti_api, intigriti_conduct, intigriti_report
+
+    call = current_call()
+    body = _request_body()
+    program_id = str(body.get("program_id") or body.get("program") or "").strip()
+    if not program_id:
+        raise ApiDenied("invalid_request",
+                        "program_id is required: a submission is filed against a program's own "
+                        "asset list.", 400, {"reason": "program_required"})
+    finding = body.get("finding")
+    if not isinstance(finding, dict):
+        raise ApiDenied("invalid_request",
+                        "finding is required: an object with the title, details, impact, CVSS "
+                        "score and vector, the asset and the endpoint.", 400,
+                        {"reason": "finding_required"})
+    pat, username = _require_intigriti_credentials()
+    try:
+        record = intigriti_api.fetch_program(program_id, pat)
+    except intigriti_api.IntigritiError as exc:
+        raise _intigriti_failure(exc)
+    inventory = intigriti_report.manifest_from_record(record, username=username)
+    conduct = intigriti_conduct.verdict(_intigriti_attestation(body))
+    composed = intigriti_report.compose(finding, inventory, conduct=conduct)
+    return call.respond(result={
+        "state": composed.get("state"),
+        "problems": composed.get("problems") or [],
+        "draft": composed.get("draft"),
+        "asset_match": composed.get("asset_match"),
+        "conduct": intigriti_conduct.record_for_run(conduct),
+        "program": inventory.get("program"),
+        "versions": inventory.get("versions"),
+        "submission": "composed here; Intigriti's researcher API has no submission endpoint, so "
+                      "this is text for the web form",
+    })
 
 
 @app.route("/api/intigriti/check", methods=["GET"])

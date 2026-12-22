@@ -1915,6 +1915,73 @@
                         " in all.</p>"
                 );
             }
+            const manifest = result.manifest || null;
+            if (manifest) {
+                const assets = manifest.assets || {};
+                const rows = assets.rows || [];
+                const rules = manifest.rules || {};
+                parts.push(
+                    '<p class="h1-hint"><strong>Scope, as the program publishes it.</strong> ' +
+                        esc(String(assets.count || 0)) +
+                        " asset(s): " +
+                        esc(String(assets.in_scope || 0)) +
+                        " in scope, " +
+                        esc(String(assets.out_of_scope || 0)) +
+                        " carrying the Out Of Scope tier, which is excluded." +
+                        (manifest.versions && manifest.versions.domains && manifest.versions.domains.id
+                            ? " Domains version " + esc(String(manifest.versions.domains.id)) + "."
+                            : "") +
+                        "</p>"
+                );
+                if (rows.length) {
+                    parts.push('<table class="h1-scope"><thead><tr><th>Asset</th><th>Type</th><th>Tier</th></tr></thead><tbody>');
+                    rows.forEach(function (row) {
+                        parts.push(
+                            "<tr><td>" + esc(String(row.endpoint || "")) + "</td><td>" +
+                                esc(String(row.type || "")) +
+                                (row.matchable ? "" : " (not reachable by host)") +
+                                "</td><td>" + esc(String(row.tier || "no tier")) +
+                                (row.in_scope ? "" : " - excluded") + "</td></tr>"
+                        );
+                    });
+                    parts.push("</tbody></table>");
+                }
+                parts.push(
+                    '<p class="h1-hint">Automation limit: ' +
+                        (rules.automated_tooling_per_second === null || rules.automated_tooling_per_second === undefined
+                            ? "the program publishes none, so a run's rate is the caller's and is recorded as the caller's"
+                            : "<strong>" + esc(String(rules.automated_tooling_per_second)) +
+                              " requests per second</strong>") +
+                        ". Safe harbour: " +
+                        (rules.safe_harbour === false ? "the program records none" :
+                            rules.safe_harbour === true ? "stated" : "not stated") +
+                        ".</p>"
+                );
+                const gaps = manifest.gaps || [];
+                if (gaps.length) {
+                    parts.push('<p class="h1-hint">What a run has to respect:</p><ul class="h1-hint">');
+                    gaps.forEach(function (gap) {
+                        parts.push("<li>" + esc(String(gap.detail || gap.id || "")) + "</li>");
+                    });
+                    parts.push("</ul>");
+                }
+                const limits = manifest.limits || [];
+                if (limits.length) {
+                    parts.push(
+                        '<p class="h1-hint"><strong>What the API could not tell you.</strong> ' +
+                            "The card stops where Intigriti's API does:</p><ul class=\"h1-hint\">"
+                    );
+                    limits.forEach(function (limit) {
+                        parts.push("<li>" + esc(String(limit.detail || limit.id || "")) + "</li>");
+                    });
+                    parts.push("</ul>");
+                }
+            } else {
+                parts.push(
+                    '<p class="h1-hint">No manifest came back with this program, so its scope is ' +
+                        "not shown here. That is a gap in the answer, not a program with no scope.</p>"
+                );
+            }
             parts.push(
                 '<div class="h1-hint" id="int-attest"><strong>Intigriti code of conduct.</strong> ' +
                     "It permits AI and requires the finding to be one you directly discovered, " +
@@ -1932,6 +1999,17 @@
                     'Name the steps it did and the steps you did. Leave empty only when no AI was used."></textarea>' +
                     '<button type="button" id="int-attest-save">Record these answers for this tab</button> ' +
                     '<span id="int-attest-state"></span></div>'
+            );
+            parts.push(
+                '<div class="h1-hint" id="int-draft"><strong>Submission draft.</strong> ' +
+                    "Paste the finding as JSON (title, details, impact, asset, endpoint, cvss_score, " +
+                    "cvss_vector, evidence), and the draft comes back in Intigriti's own fields. " +
+                    "Nothing is submitted: the researcher API has no submission endpoint." +
+                    '<textarea id="int-draft-finding" rows="5" placeholder=\'{"title": "...", "asset": "...", ' +
+                    '"endpoint": "...", "cvss_score": 8.1, "cvss_vector": "CVSS:3.1/...", "details": "...", ' +
+                    '"impact": "...", "evidence": [{"kind": "response", "label": "...", "excerpt": "..."}]}\'></textarea>' +
+                    '<button type="button" id="int-draft-compose">Compose the draft</button> ' +
+                    '<span id="int-draft-state"></span><div id="int-draft-out"></div></div>'
             );
             parts.push(
                 '<p class="h1-hint">Findings come from the tool you run, not from Intigriti. ' +
@@ -1984,6 +2062,155 @@
                             ? "recorded, but a run will be refused: still missing " + missing.join(", ")
                             : "recorded in this tab";
                     }
+                });
+            }
+            /* The draft, composed by the server: the program's assets and the
+             * code of conduct are facts the page must not be able to soften, so
+             * the refusal comes back with its field and its reason and is shown
+             * as it came. Nothing is submitted. */
+            const plainDraft = function (result) {
+                const draft = result.draft || {};
+                const lines = [];
+                (draft.fields || []).forEach(function (field) {
+                    if (field.value === null || field.value === undefined || field.value === "") {
+                        return;
+                    }
+                    let value = field.value;
+                    if (field.id === "cvss" && typeof value === "object") {
+                        value = "score " + String(value.score) + ", " + String(value.vector);
+                    } else if (Array.isArray(value)) {
+                        value = value.join("; ");
+                    }
+                    lines.push(field.label + ": " + String(value));
+                });
+                return lines.join("\n\n");
+            };
+            const renderDraft = function (payload) {
+                const out = document.getElementById("int-draft-out");
+                const state = document.getElementById("int-draft-state");
+                if (!out || !state) {
+                    return;
+                }
+                out.textContent = "";
+                const problems = payload.problems || [];
+                const blocking = problems.filter(function (item) { return item.blocking; });
+                state.textContent = payload.state === "ready"
+                    ? "ready: " + String((payload.draft && payload.draft.fields || []).length) + " field(s)"
+                    : "not submittable: " + String(blocking.length) + " problem(s)";
+                problems.forEach(function (item) {
+                    const line = document.createElement("p");
+                    line.className = "h1-hint";
+                    line.textContent = (item.blocking ? "Refused - " : "Note - ") +
+                        String(item.field || "") + ": " + String(item.reason || "") +
+                        (item.quote ? ' ("' + String(item.quote) + '")' : "");
+                    out.appendChild(line);
+                });
+                if (payload.state !== "ready" || !payload.draft) {
+                    return;
+                }
+                const draft = payload.draft;
+                const severity = draft.severity || {};
+                const head = document.createElement("p");
+                head.className = "h1-hint";
+                head.textContent = "Severity on Intigriti's scale: " + String(severity.name || "not assigned") +
+                    (severity.min !== undefined ? " (" + String(severity.min) + "-" + String(severity.max) + ")" : "");
+                out.appendChild(head);
+                const table = document.createElement("table");
+                table.className = "h1-scope";
+                (draft.fields || []).forEach(function (field) {
+                    const row = document.createElement("tr");
+                    const name = document.createElement("td");
+                    name.textContent = String(field.label || field.id || "");
+                    const value = document.createElement("td");
+                    if (field.id === "cvss" && field.value && typeof field.value === "object") {
+                        value.textContent = "score " + String(field.value.score) + ", " + String(field.value.vector);
+                    } else if (Array.isArray(field.value)) {
+                        value.textContent = field.value.join("; ");
+                    } else {
+                        value.textContent = field.value === null || field.value === undefined ? "(empty)" : String(field.value);
+                    }
+                    if (field.needs_pick) {
+                        value.textContent += " (confirm this in Intigriti's form: the list is theirs)";
+                    }
+                    row.appendChild(name);
+                    row.appendChild(value);
+                    table.appendChild(row);
+                });
+                out.appendChild(table);
+                const copy = document.createElement("button");
+                copy.type = "button";
+                copy.textContent = "Copy the whole draft";
+                copy.addEventListener("click", function () {
+                    const text = plainDraft(payload);
+                    const area = document.createElement("textarea");
+                    area.value = text;
+                    area.style.position = "fixed";
+                    area.style.opacity = "0";
+                    document.body.appendChild(area);
+                    area.select();
+                    let done = false;
+                    try { done = document.execCommand("copy"); } catch (error) { done = false; }
+                    document.body.removeChild(area);
+                    copy.textContent = done ? "Copied" : "Select the table and copy it";
+                });
+                out.appendChild(copy);
+            };
+            const compose = document.getElementById("int-draft-compose");
+            if (compose) {
+                compose.addEventListener("click", async function () {
+                    const state = document.getElementById("int-draft-state");
+                    const area = document.getElementById("int-draft-finding");
+                    let finding;
+                    try {
+                        finding = JSON.parse((area && area.value) || "");
+                    } catch (error) {
+                        if (state) {
+                            state.textContent = "That is not JSON: " + error.message;
+                        }
+                        return;
+                    }
+                    const selected = intigritiSelection();
+                    if (!selected || !selected.id) {
+                        if (state) {
+                            state.textContent = "Pick the program from the list first: a draft is filed against its assets.";
+                        }
+                        return;
+                    }
+                    if (state) {
+                        state.textContent = "composing...";
+                    }
+                    let response;
+                    try {
+                        response = await fetch("/api/intigriti/submission", {
+                            method: "POST",
+                            headers: Object.assign({ "Content-Type": "application/json" }, intHeaders()),
+                            body: JSON.stringify({
+                                program_id: selected.id,
+                                finding: finding,
+                                ai_use: intigritiAttestation()
+                            })
+                        });
+                    } catch (error) {
+                        if (state) {
+                            state.textContent = "Could not reach the server to compose the draft.";
+                        }
+                        return;
+                    }
+                    let data = {};
+                    try {
+                        data = await response.json();
+                    } catch (error) {
+                        data = {};
+                    }
+                    if (!response.ok) {
+                        const message = (data.error && data.error.message) || "HTTP " + response.status;
+                        const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
+                        if (state) {
+                            state.textContent = message + (reason ? " [" + reason + "]" : "");
+                        }
+                        return;
+                    }
+                    renderDraft(data.result || {});
                 });
             }
             return {

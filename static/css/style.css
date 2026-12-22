@@ -170,6 +170,10 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings .h1-rule { margin: 8px 0 4px 0; font-weight: 600; }
 .h1-settings details.h1-rule > summary { font-weight: 600; }
 .h1-settings .h1-quote { margin: 4px 0 6px 0; padding: 6px 8px; border-left: 2px solid #ff7b72; color: #c9d1d9; font-size: 11px; line-height: 1.5; }
+/* The Intigriti card: its asset table, the code-of-conduct questions, and the draft */
+.h1-settings textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 8px; background: #000; border: 1px solid #30363d; border-radius: 4px; color: #c9d1d9; font-family: inherit; font-size: 11px; line-height: 1.5; }
+.h1-settings label { display: block; margin: 2px 0 6px 0; font-size: 11px; color: #8b949e; line-height: 1.5; }
+.h1-settings label input[type="checkbox"] { display: inline; width: auto; margin: 0 4px 0 0; vertical-align: middle; }
 
 /* Access request form and admin view */
 .access-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 24px; max-width: 620px; margin: 30px auto; }

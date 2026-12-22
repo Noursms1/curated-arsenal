@@ -291,6 +291,67 @@ def manifest(program: Optional[Dict[str, Any]], *,
     }
 
 
+def record_as_payload(record: Any) -> Dict[str, Any]:
+    """A parsed Program, in the shape the researcher API answers with.
+
+    The engine reads the API into dataclasses and the tools read the saved JSON
+    directly, so the manifest has two ways in and one definition. This is the
+    adapter, not a second reading: every field it names is one the dataclass
+    already carries, and a field the API did not send stays absent rather than
+    being filled with a guess.
+    """
+    if isinstance(record, dict):
+        return record
+    domains = [
+        {
+            "id": getattr(domain, "domain_id", "") or None,
+            "type": {"id": getattr(domain, "type_id", None), "value": getattr(domain, "type_name", "") or ""},
+            "tier": {"id": getattr(domain, "tier_id", None), "value": getattr(domain, "tier_name", "") or ""},
+            "endpoint": getattr(domain, "identifier", "") or "",
+            "description": getattr(domain, "description", "") or "",
+        }
+        for domain in getattr(record, "domains", ()) or ()
+    ]
+    rules = getattr(record, "rules", None)
+    requirements = getattr(rules, "requirements", None) if rules else None
+    return {
+        "id": getattr(record, "program_id", None),
+        "handle": getattr(record, "handle", "") or "",
+        "name": getattr(record, "name", "") or "",
+        "status": {"value": getattr(record, "status", "") or ""},
+        "type": {"value": getattr(record, "type", "") or ""},
+        "confidentialityLevel": {"value": getattr(record, "confidentiality", "") or ""},
+        "minBounty": getattr(record, "min_bounty", None),
+        "maxBounty": getattr(record, "max_bounty", None),
+        "webLinks": {"detail": getattr(record, "web_link", "") or ""},
+        "domains": {
+            "id": getattr(record, "domains_version_id", "") or None,
+            "createdAt": getattr(record, "domains_created_at", None),
+            "content": domains,
+        },
+        "rulesOfEngagement": {
+            "id": getattr(rules, "version_id", None) if rules else None,
+            "createdAt": getattr(rules, "created_at", None) if rules else None,
+            "content": {
+                "description": getattr(rules, "description", "") or "" if rules else "",
+                "safeHarbour": getattr(rules, "safe_harbour", None) if rules else None,
+                "testingRequirements": {
+                    "automatedTooling": getattr(requirements, "automated_tooling", None),
+                    "userAgent": getattr(requirements, "user_agent", None),
+                    "requestHeader": getattr(requirements, "request_header", None),
+                    "intigritiMe": getattr(requirements, "intigriti_me", None),
+                },
+            },
+        },
+    }
+
+
+def manifest_from_record(record: Any, *, username: Optional[str] = None,
+                         config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The inventory for a record the engine already parsed."""
+    return manifest(record_as_payload(record), username=username, config=config)
+
+
 def _count(rows: Iterable[Dict[str, Any]], key: str) -> Dict[str, int]:
     counts: Dict[str, int] = {}
     for row in rows:

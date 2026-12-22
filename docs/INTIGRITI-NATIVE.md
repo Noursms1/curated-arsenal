@@ -137,3 +137,28 @@ their limits written in `data/reviews/`.
 - **Prose exclusions are not read.** The tier is the only structured exclusion
   Intigriti publishes.
 - **No submission.** There is no endpoint to submit to, so the draft is text.
+
+## The two surfaces in the page
+
+Both layers are in the app now, not only in the tools.
+
+**The program card** carries the manifest: the asset inventory with each row's type and tier and
+whether a host scan can reach it, the rules of engagement as fields (the automation limit, the
+required header, safe harbour), the gaps a run has to respect, and a list of what the researcher
+API could not tell you. That last list is deliberate. A card that looks complete when the API
+returned little is the same defect as a tool that reports a clean target without checking, so the
+card says where Intigriti's API stops: no submission, identity, severity, bounty or
+vulnerability-type endpoint; a program in the overview that answers 403 in detail; the tier table
+the published documentation does not fully list.
+
+**The submission draft** has a surface too, because the one artefact a hunter actually hands over
+is the report. A finding goes in as JSON, the server composes the draft against the program's own
+assets and the code-of-conduct attestation, and the page shows the fields in Intigriti's order with
+the severity their scale assigns and a copy button for the whole draft. A refusal comes back with
+its field, its reason and the rule it came from, so the page shows what to fix rather than a
+failure: an asset the program excluded, an endpoint outside its asset, a severity that contradicts
+its own score, an informational finding, a finding with no evidence, a proof of concept hosted off
+the platform, and an unanswered attestation.
+
+Two rules hold on both surfaces: nothing the API does not expose is invented, and the page does not
+offer a run the gate would refuse - it shows why the run would be refused instead.

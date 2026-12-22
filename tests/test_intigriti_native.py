@@ -396,3 +396,90 @@ def test_an_intigriti_scan_without_the_answers_is_refused_before_recon_runs(
     assert "directly discovered, tested, and understood" in error["message"]
     assert {item["id"] for item in error["detail"]["questions"]} >= {
         "directly_discovered", "tested_on_target", "understood", "ai_used", "ai_disclosure"}
+
+
+# ------------------------------------------------------- the page's two surfaces
+def _stub_program(monkeypatch):
+    from engine import intigriti_api
+
+    record = intigriti_api.parse_program(program(), fetched_at="2026-12-22T09:00:00Z")
+    monkeypatch.setattr(intigriti_api, "fetch_program",
+                        lambda program_id, pat, timeout=15: record)
+    return record
+
+
+def test_the_program_card_carries_the_manifest(client, auth, monkeypatch):
+    """The card shows the scope before a program is chosen, and its own limits.
+
+    What it must not do is look complete when the API said little: the manifest
+    carries its gaps and the list of things the researcher API does not expose,
+    and the card renders those beside the assets.
+    """
+    _stub_program(monkeypatch)
+    response = client.get("/api/intigriti/programs/acme", headers=dict(auth, **CREDENTIALS))
+    assert response.status_code == 200, response.get_data(as_text=True)
+    manifest = response.get_json()["result"]["manifest"]
+    assert manifest["assets"]["count"] == 4
+    assert manifest["assets"]["by_type"]["wildcard"] == 1
+    assert manifest["rules"]["automated_tooling_per_second"] == 5
+    assert manifest["rules"]["request_header"]
+    assert {item["id"] for item in manifest["gaps"]} >= {"request_header_placeholder"}
+    assert any(item["id"] == "no submission endpoint" for item in manifest["limits"])
+
+
+def _draft_body(**overrides):
+    body = {
+        "program_id": "acme",
+        "finding": finding(),
+        "ai_use": dict(ANSWERS),
+    }
+    body.update(overrides)
+    return body
+
+
+def test_the_draft_route_composes_a_ready_submission(client, auth, monkeypatch):
+    _stub_program(monkeypatch)
+    response = client.post("/api/intigriti/submission", json=_draft_body(),
+                           headers=dict(auth, **CREDENTIALS))
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["state"] == "ready"
+    assert result["draft"]["severity"]["id"] == "high"
+    assert [field["id"] for field in result["draft"]["fields"]][:5] == [
+        "title", "asset", "endpoint", "vulnerability_type", "cvss"]
+    assert result["conduct"]["status"] == intigriti_conduct.ALLOWED
+    assert result["conduct"]["disclosure"].startswith("Two test accounts")
+    # Nothing is submitted, and the response says so rather than implying it.
+    assert "web form" in result["submission"]
+
+
+@pytest.mark.parametrize("overrides, field, reason", [
+    ({"finding": finding(asset="https://elsewhere.example",
+                         endpoint="https://elsewhere.example/x")}, "asset", "no in-scope asset"),
+    ({"finding": finding(evidence=[])}, "details", "no evidence"),
+    ({"finding": finding(severity="info")}, "severity", "five-level scale"),
+    ({"ai_use": None}, "ai_disclosure", "not answered"),
+])
+def test_the_draft_route_returns_each_refusal_with_its_field(client, auth, monkeypatch,
+                                                            overrides, field, reason):
+    _stub_program(monkeypatch)
+    response = client.post("/api/intigriti/submission", json=_draft_body(**overrides),
+                           headers=dict(auth, **CREDENTIALS))
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert result["state"] == intigriti_report.REFUSED
+    blocking = [item for item in result["problems"] if item["blocking"]]
+    assert field in [item["field"] for item in blocking]
+    assert any(reason in item["reason"] for item in blocking if item["field"] == field)
+
+
+def test_the_draft_route_asks_for_a_finding_and_a_program(client, auth, monkeypatch):
+    _stub_program(monkeypatch)
+    no_finding = client.post("/api/intigriti/submission", json={"program_id": "acme"},
+                             headers=dict(auth, **CREDENTIALS))
+    assert no_finding.status_code == 400
+    assert no_finding.get_json()["error"]["detail"]["reason"] == "finding_required"
+    no_program = client.post("/api/intigriti/submission", json={"finding": finding()},
+                             headers=dict(auth, **CREDENTIALS))
+    assert no_program.status_code == 400
+    assert no_program.get_json()["error"]["detail"]["reason"] == "program_required"
