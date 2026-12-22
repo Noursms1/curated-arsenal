@@ -380,10 +380,16 @@ def test_a_route_finding_carries_its_report_block(profile, client, auth, monkeyp
 
 
 def test_the_page_renders_finding_cards_with_a_copy_button():
-    page = open("templates/index.html", encoding="utf-8").read()
+    """The renderer is the shared client's, and the tool page is where it is called.
+
+    The `wfFindings` and `smartFindings` panels were on the door's console; the console is
+    off the door, so what is left to hold is that the renderer exists, that the tool page
+    calls it, and that the door carries neither panel.
+    """
+    page = open("templates/tool_detail.html", encoding="utf-8").read()
     client = open("static/js/arsenal-client.js", encoding="utf-8").read()
-    assert 'id="wfFindings"' in page
-    assert 'id="smartFindings"' in page
+    door = open("templates/index.html", encoding="utf-8").read()
+    assert 'id="wfFindings"' not in door and 'id="smartFindings"' not in door
     # One renderer for every surface, in the shared client.
     assert "function findingCard(" in client
     assert "function renderRun(" in client

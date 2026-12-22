@@ -393,10 +393,12 @@ def test_the_card_says_the_state_and_the_page_can_start_the_step():
     assert "validationBar(data.findings, data.target" in script
     assert "is-validation" in script
 
-    page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
+    # The button and the target it needs lived on the door's console. The console is off the
+    # door, so what holds is the client's wiring and the door carrying none of it.
+    door = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
         encoding="utf-8")
-    # The button needs a target to validate against, so the page passes one.
-    assert "target: data.target || target," in page
+    assert "validationBar(" not in door
+    assert "target: data.target || target," not in door
 
 
 def test_the_card_does_not_read_certainty_as_an_unvalidated_claim():
@@ -496,9 +498,9 @@ def test_the_button_posts_to_the_run_when_it_has_one():
     assert ': "/api/validate/findings";' in script
     assert "data.run_id || \"\"" in script
 
-    page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
+    door = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
         encoding="utf-8")
-    assert "run_id: data.run_id || \"\"," in page
+    assert "run_id: data.run_id || \"\"," not in door
 
 
 # ------------------------------------------- the shape the catalogue writes

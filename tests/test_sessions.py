@@ -439,25 +439,18 @@ def test_a_session_without_an_owned_account_is_refused_at_saving(client, auth, m
     assert "account the user owns" in response.get_json()["error"]["message"]
 
 
-def test_the_page_saves_a_session_and_never_shows_the_material_back():
-    """A guard on the box: the fields, the route, and the promise it makes."""
+def test_the_session_box_went_with_the_console_and_the_routes_still_refuse(client):
+    """The box was on the door's console. The console is off the door; the routes behind it
+    are still there and still refuse a caller with no key."""
     from pathlib import Path
 
     page = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(
         encoding="utf-8")
-    assert 'id="sessionLabel"' in page
-    assert 'id="sessionCookies"' in page and 'id="sessionHeaders"' in page
-    assert 'id="sessionOwned"' in page
-    assert '"/api/sessions"' in page
-    # the delete names its row in a query parameter, not a path segment: a label
-    # may contain spaces and a path segment is not decoded by every proxy
-    assert '"/api/sessions?label=" + encodeURIComponent(label)' in page
-    # the guarantee is stated where the user types
-    assert "never shown again" in page
-    # the pasted material is cleared from the page after saving
-    assert "document.getElementById('sessionCookies').value = \"\";" in page
-    # a run can name the session
-    assert "session: (picked && picked.value) || \"\"" in page
+    assert 'id="sessionLabel"' not in page
+    assert 'id="sessionCookies"' not in page
+    assert '"/api/sessions"' not in page
+    assert client.get("/api/sessions").status_code in (401, 403)
+    assert client.post("/api/sessions", json={}).status_code in (401, 403)
 
 
 # ------------------------------------------- the claim matches the behaviour
