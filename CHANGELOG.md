@@ -9,15 +9,14 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
-### The generated record reaches the repository by a pull request, from a job that may write nothing else
-`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+### A 403 is restricted access, and a program URL is never composed
+`b9f81f9` - `app.py`, `engine/intigriti_api.py`, `tests/test_intigriti_api.py`, `tests/test_intigriti_native.py`.
 
-The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+On app.intigriti.com the first path segment of a program URL is the company handle, not the program's: `aswatson/theperfumeshop` opens while `theperfumeshop/theperfumeshop` answers "Forbidden - You actually don't have access to this page". A URL composed from the program handle is therefore wrong in a way the platform reports as an access error, and reading that error as "the program is not available" is a confident wrong answer about the account's access.
 
-The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+`program_url` returns the link the API itself returned and never composes one from the program handle; a record with no link gets no URL and a sentence saying why. `company_handle` reads the company segment out of that link, so anything that needs it has it without guessing.
 
-### The check now reads the document, not only the data behind it
-`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+A 403 from the API is now its own answer. `IntigritiForbidden` carries `reason: restricted` and the four reasons the platform gives for one - the token lacks the permission, the program's terms have not been re-accepted, the account is not identity-checked, or the rate limit was hit - and the route answers 403 `unauthorized` with `restricted: true` instead of 502 `upstream_unavailable`. A caller cannot read a 403 as a verdict about whether the program exists.
 
 `--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
 
@@ -962,6 +961,22 @@ The tool declares no output class: no class in `engine/class_library.py` stands
 for an injection flow, and inventing one to get past the class filter is the
 thing that filter exists to stop. The filter refuses the run and the panel shows
 the decision as outstanding.
+
+### The generated record reaches the repository by a pull request, from a job that may write nothing else
+`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+
+The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+
+The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+
+### The check now reads the document, not only the data behind it
+`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+
+`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
+
+`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
+
+The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
 
 ## 2026-12-21
 
