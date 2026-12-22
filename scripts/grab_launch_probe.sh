@@ -23,7 +23,7 @@ set -uo pipefail
 : "${GRAB_PACKAGE:?GRAB_PACKAGE is not set}"
 : "${GRAB_APK:?GRAB_APK is not set}"
 : "${GRAB_APK_SHA256:?GRAB_APK_SHA256 is not set}"
-OUT=${GRAB_LAUNCH_OUT:-$RUNNER_TEMP/grab-launch}
+OUT=${GRAB_LAUNCH_OUT:-${RUNNER_TEMP:-/tmp}/grab-launch}
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 mkdir -p "$OUT"
 LOG="$OUT/probe.log"

@@ -214,7 +214,6 @@ jobs:
       # the same build every time.
       GRAB_APK_URL: https://pool.apk.aptoide.com/appupdater/com-grabtaxi-passenger-50810004-76230203-a21dcdc7e66db7dd986706201499e7e8.apk
       GRAB_APK_SHA256: 84cabefb96671f2a87a9c5bde06f86957f6b9ac113d27663789790f21df630dc
-      GRAB_LAUNCH_OUT: ${{ runner.temp }}/grab-launch
     steps:
       - uses: actions/checkout@v4
 
@@ -329,11 +328,14 @@ jobs:
           script: bash scripts/grab_launch_probe.sh
 
       - name: Upload the probe evidence
+        # The probe writes under RUNNER_TEMP (its own default) and this reads the
+        # same place. runner.temp cannot be used in the job's env block, which is
+        # why the path is resolved here instead.
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: grab-launch-evidence
-          path: ${{ env.GRAB_LAUNCH_OUT }}
+          path: ${{ runner.temp }}/grab-launch
           if-no-files-found: warn
 
       - name: Disk after
