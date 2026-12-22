@@ -277,6 +277,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # A step that fails without saying where is a step nobody can fix: the job
+          # log needs an authenticated session, so the failure has to arrive as an
+          # annotation carrying the line and the command's own message.
+          trap 'code=$?; echo "::error title=proposal step failed at line $LINENO (exit $code)::$BASH_COMMAND"' ERR
           set +e
           python3 scripts/proof_pack_generated_changes.py | tee -a "$GITHUB_STEP_SUMMARY"
           rc=${PIPESTATUS[0]}
@@ -313,7 +317,10 @@ jobs:
           fi
           commit=$(git commit-tree "$tree" -p "$parent" \
             -m "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID")
-          git push origin "$commit:refs/heads/$branch"
+          if ! push_error=$(git push origin "$commit:refs/heads/$branch" 2>&1); then
+            echo "::error title=the proposal push was refused::$push_error"
+            exit 1
+          fi
           source=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['source_commit'])")
           signed=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['signed']['sha256'])")
           cert=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['certificate_sha256'])")
@@ -331,7 +338,11 @@ jobs:
           if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
             echo "updated the open proposal on $branch" | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            gh pr create --base "$base" --head "$branch" \
-              --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
-              --body-file "$body" | tee -a "$GITHUB_STEP_SUMMARY"
+            if ! pr_error=$(gh pr create --base "$base" --head "$branch" \
+                 --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
+                 --body-file "$body" 2>&1); then
+              echo "::error title=the pull request was refused::$pr_error"
+              exit 1
+            fi
+            echo "$pr_error" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
