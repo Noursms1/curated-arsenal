@@ -190,9 +190,15 @@ def _collect(
     extra = 0
     if not text:
         return found, extra
+    # Matching happens on a copy where markdown emphasis and quote markers are
+    # blanked to spaces. Same length, so every offset still points into the real
+    # policy and a quote stays the program's own words: "do *not* use automatic
+    # scanners" is a prohibition, and the asterisks are the policy's formatting,
+    # not part of the sentence.
+    probe = _matching_view(text)
     for phrase in section.get("phrases") or []:
         expression = program_rules.compile_phrase(phrase)
-        for match in expression.finditer(text):
+        for match in expression.finditer(probe):
             if avoid and any(begin <= match.start() < stop for begin, stop in avoid):
                 continue
             sentence = program_rules.sentence_around(text, match.start(), match.end())
@@ -217,6 +223,19 @@ def _collect(
                 )
             break
     return found, extra
+
+
+EMPHASIS = str.maketrans({"*": " ", "_": " ", ">": " ", "`": " "})
+
+
+def _matching_view(text: str) -> str:
+    """The policy with formatting characters blanked, at the same length.
+
+    Every replacement is one character for one character, so a match found here
+    maps to the same span in the original and the quote a reader sees is the
+    program's own sentence.
+    """
+    return text.translate(EMPHASIS)
 
 
 INELIGIBLE_HEADING = re.compile(

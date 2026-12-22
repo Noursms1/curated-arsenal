@@ -49,7 +49,13 @@ def test_program_list_is_passed_through_as_returned(client, auth, monkeypatch):
     assert response.status_code == 200
     result = response.get_json()["result"]
     assert [p["handle"] for p in result["programs"]] == ["acme", "beta"]
-    assert result["programs"][1] == {"handle": "beta", "name": "Beta"}
+    # The row is passed through as returned, plus the automation badge the list
+    # adds from what has already been read. Nothing else is invented.
+    row = dict(result["programs"][1])
+    assert row.pop("automation") in ("permitted", "forbidden", "not_stated")
+    assert row.pop("automation_label", "").startswith("automation: ")
+    assert row.pop("automation_source") in ("cached", "not_read")
+    assert row == {"handle": "beta", "name": "Beta"}
     assert result["response_keys"] == ["data", "links"]
     assert H1["X-HackerOne-Token"] not in response.get_data(as_text=True)
 

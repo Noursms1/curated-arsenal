@@ -48,7 +48,18 @@
         "re:\\bautomated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)\\b",
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
-        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b",
+        "do not use automatic scanners",
+        "do not use automatic scanning",
+        "do not use automatic tools",
+        "no automatic scanners",
+        "no automatic scanning",
+        "automatic scanners are not allowed",
+        "automatic scanning is not allowed",
+        "re:\\bdo\\s+not\\s+use\\s+automatic\\b",
+        "re:\\bno\\s+automatic\\s+(?:scanners?|scanning|tools?)\\b",
+        "do not use automated test-tools",
+        "re:\\bdo\\s+not\\s+use\\s+automated\\s+[a-z-]*\\s*(?:scanners?|tools?)\\b"
       ]
     },
     {

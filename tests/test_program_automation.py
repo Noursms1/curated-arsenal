@@ -97,3 +97,45 @@ def test_the_three_labels_are_the_three_states():
     assert automation.LABELS[automation.PERMITTED] == "automation: permitted"
     assert automation.LABELS[automation.FORBIDDEN] == "automation: forbidden"
     assert automation.LABELS[automation.NOT_STATED] == "automation: not stated"
+
+
+# ── The cases the 115-program check found ────────────────────────────────────
+# Each of these is a real policy sentence from the Intigriti screening pass. The
+# parse found none of them before the matching view and the phrase families, and
+# one per case is the test that keeps it that way.
+
+from engine import program_brief  # noqa: E402
+
+
+def badge_of(text):
+    return automation.badge(program_brief.build(text, read_ok=True))
+
+
+def test_markdown_emphasis_does_not_hide_a_prohibition():
+    """`Please do *not* use automatic scanners` is a prohibition; the asterisks are formatting."""
+    assert badge_of("Please do *not* use automatic scanners -be creative and do it yourself!") == \
+        automation.FORBIDDEN
+
+
+def test_a_hyphenated_tool_word_is_still_a_prohibition():
+    assert badge_of("Do not use automated test-tools on our domains, IP will be blocked") == \
+        automation.FORBIDDEN
+
+
+def test_a_word_between_automated_and_scanners_is_still_a_prohibition():
+    assert badge_of("Do not use automated vulnerability scanners**-we only accept manually "
+                    "verified findings.") == automation.FORBIDDEN
+
+
+def test_a_bare_scanning_prohibition_is_left_not_stated_for_now():
+    """`Scanning is strictly prohibited.` names no automation, so this is his call, not ours."""
+    assert badge_of("Scanning is strictly prohibited.") == automation.NOT_STATED
+
+
+def test_a_rate_field_is_not_a_permission():
+    assert badge_of("Keep automated requests under 45 requests per minute.") == automation.NOT_STATED
+
+
+def test_a_stated_permission_is_permitted():
+    assert badge_of("Automated scanning is allowed if you stay under 5 requests per second.") == \
+        automation.PERMITTED
