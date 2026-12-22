@@ -1,0 +1,677 @@
+{
+  "version": 1,
+  "what_this_is": "Every number the tool pages show, with the state it is actually in. A number reaches the interface with a provenance - computed from rows, a recorded decision, or a quote with its source and the date it was read - and a number that has none of the three says so, in the inventory, with the date the debt was frozen. The inventory is what the owner decides on; it is not a label that lets a build pass.",
+  "types": {
+    "computed": "produced from rows in this repository, with the computation named",
+    "decision": "chosen by a person, with where it was decided, who and when",
+    "quote": "taken from outside, with its source and the date it was read",
+    "unproven": "no provenance yet; allowed only in the inventory, and it is a question for the owner, not a result"
+  },
+  "claims": [],
+  "inventory": {
+    "tool_metrics": {
+      "where": "the radar chart on every tool page (templates/tool_detail.html)",
+      "groups": [
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 7,
+            "Ease of Use": 8,
+            "Speed": 8,
+            "Stealth": 8
+          },
+          "count": 143,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "access_control",
+            "address_validator",
+            "advanced_domain_scanner_v2",
+            "advanced_scanner",
+            "api_key_leak",
+            "api_key_leak_v5",
+            "asn_ip_range_mapper_given_domain_find_al",
+            "azure_blob",
+            "azure_blob_v100",
+            "base64_payload_extractor",
+            "bypass_403",
+            "certificate_transparency",
+            "certificate_transparency_v11",
+            "cidr_subnet_calc",
+            "cidr_subnet_calculator",
+            "cloud_assets",
+            "cloud_assets_v66",
+            "cloud_metadata",
+            "cloud_metadata_ssrf_tester_aws_gcp_azure",
+            "cloud_metadata_v104",
+            "cloud_metadata_v4",
+            "cookie_security_analyzer",
+            "crtsh",
+            "crtsh_subdomain_enumerator",
+            "csrf",
+            "csrf_tester_token_presence_token_validat",
+            "dns_axfr_tester",
+            "dns_records",
+            "dns_records_enumerator_a_aaaa_mx_txt_ns",
+            "dns_records_v3",
+            "dns_resolver",
+            "domain_scanner",
+            "domain_scanner_v2",
+            "email_breach",
+            "email_breach_aggregator_hibp_leakcheck_d",
+            "email_breach_v421",
+            "erc20_allowance_checker",
+            "erc20_allowance_reader",
+            "erc20_approval_checker",
+            "eth_address_validator",
+            "evm_address_validator",
+            "evm_wallet_validator",
+            "file_signature_verifier",
+            "gas_price_analyzer",
+            "github_secret_scanner_search_org_repos_f",
+            "github_secrets",
+            "gql_assessor",
+            "graphql_introspection",
+            "graphql_introspection_v92",
+            "graphql_security_scanner_introspection_f",
+            "hardcoded_keys",
+            "http_methods_tester",
+            "http_security_header_scanner",
+            "idor_test",
+            "idor_test_v82",
+            "integer_overflow",
+            "integer_overflow_v62",
+            "ip_geolocation_lookup",
+            "ipv6_http_range_scanner",
+            "ipv6_http_scanner",
+            "ipv6_port_scanner",
+            "ipv6_range_port_scanner",
+            "ipv6_range_scanner",
+            "is_contract_checker",
+            "jwt_analysis",
+            "jwt_analysis_v58",
+            "jwt_decoder",
+            "jwt_forge",
+            "jwt_tester",
+            "leak_monitor",
+            "leak_monitor_v2",
+            "macro_extraction",
+            "macro_extraction_v533",
+            "malware_analyzer",
+            "multi_decoder_v2",
+            "oauth_2_0_misconfig_tester_redirect_uri",
+            "oauth_misconfig",
+            "oauth_misconfig_v112",
+            "open_redirect",
+            "open_redirect_advanced_30_bypass_payload",
+            "open_redirect_checker",
+            "open_redirect_v1",
+            "password_hash_identifier_hashcat_hash_mo",
+            "password_strength_analyzer",
+            "pe_analysis",
+            "pe_analysis_v17",
+            "pe_analysis_v96",
+            "pe_file_analyzer_imports_exports_section",
+            "port_scanner",
+            "port_scanner_v4",
+            "port_scanner_v41_final",
+            "reentrancy",
+            "reentrancy_detector",
+            "reentrancy_scanner",
+            "reentrancy_v88",
+            "rest_api_fuzzer_endpoint_discovery_metho",
+            "s3_buckets",
+            "s3_buckets_v12",
+            "s3_buckets_v84",
+            "smart_contract_scanner_reentrancy_intege",
+            "snmp_community_tester",
+            "social_media",
+            "social_media_osint_username_enumeration",
+            "social_media_v17",
+            "social_media_v74",
+            "sql_injection_error_based_time_based_boo",
+            "sqli",
+            "sqli_v343",
+            "ssrf",
+            "ssrf_v7",
+            "subdomain_archive_fetcher",
+            "subdomain_enum",
+            "subdomain_enumeration",
+            "subdomain_enumeration_v2",
+            "subdomain_enumeration_v70",
+            "subdomain_finder_via_certificate_transpa",
+            "subdomain_takeover",
+            "subdomain_takeover_dangling_cname_s3_her",
+            "subdomain_takeover_v0",
+            "subdomain_takeover_v78",
+            "subenum",
+            "subenum1",
+            "tcp_connect_scanner",
+            "tcp_port_scanner",
+            "tls_analysis",
+            "tls_ssl_analyzer_cert_chain_cipher_suite",
+            "token_allowance_checker",
+            "token_approval_checker",
+            "wallet_activity_tracker_transactions_tok",
+            "wallet_address_validator",
+            "wallet_validator",
+            "wallte",
+            "wayback_machine_url_extractor_js_files_f",
+            "wayback_urls",
+            "weak_crypto_detector_md5_sha1_des_usage",
+            "weak_hash",
+            "websecscanner",
+            "wprecon",
+            "xss_reflected",
+            "xss_stored",
+            "yara_matching",
+            "yara_matching_v108",
+            "yara_rule_tester_validate_rules_against"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 7,
+            "Ease of Use": 7,
+            "Speed": 7,
+            "Stealth": 7
+          },
+          "count": 3,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "binding_map",
+            "passive_enum",
+            "surface_map"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 6,
+            "Ease of Use": 8,
+            "Speed": 9,
+            "Stealth": 10
+          },
+          "count": 3,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "macho_surface",
+            "scope_read",
+            "sourcemap_recover"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 5,
+            "Ease of Use": 9,
+            "Speed": 9,
+            "Stealth": 9
+          },
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "android_manifest_audit",
+            "ios_app_plist_audit"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 6,
+            "Ease of Use": 9,
+            "Speed": 9,
+            "Stealth": 10
+          },
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "bugcrowd_submission",
+            "intigriti_submission"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 7,
+            "Ease of Use": 9,
+            "Speed": 9,
+            "Stealth": 10
+          },
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "bugcrowd_scope_manifest",
+            "intigriti_scope_manifest"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 8,
+            "Ease of Use": 8,
+            "Speed": 8,
+            "Stealth": 10
+          },
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "apk_surface",
+            "apk_version_diff"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 6,
+            "Coverage": 6,
+            "Ease of Use": 6,
+            "Speed": 6,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "rea_adapter"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 6,
+            "Ease of Use": 6,
+            "Speed": 8,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "string_table_decode"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 6,
+            "Ease of Use": 7,
+            "Speed": 8,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "bundle_extract"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 6,
+            "Ease of Use": 8,
+            "Speed": 9,
+            "Stealth": 9
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "taint_flow"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 6,
+            "Ease of Use": 9,
+            "Speed": 7,
+            "Stealth": 9
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "source_tree_audit"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 7,
+            "Ease of Use": 7,
+            "Speed": 7,
+            "Stealth": 8
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "target_secret_exposure"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 7,
+            "Coverage": 8,
+            "Ease of Use": 7,
+            "Speed": 8,
+            "Stealth": 3
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "nuclei_scan"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 6,
+            "Ease of Use": 8,
+            "Speed": 8,
+            "Stealth": 9
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "ssrf_fetch_probe"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 7,
+            "Ease of Use": 6,
+            "Speed": 6,
+            "Stealth": 9
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "security_lab"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 7,
+            "Ease of Use": 8,
+            "Speed": 9,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "elf_surface"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 8,
+            "Ease of Use": 7,
+            "Speed": 8,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "dex_code"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 8,
+            "Ease of Use": 8,
+            "Speed": 7,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "apk_deeplink_map"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 9,
+            "Coverage": 7,
+            "Ease of Use": 8,
+            "Speed": 8,
+            "Stealth": 10
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "apk_provenance"
+          ]
+        }
+      ]
+    },
+    "tool_confidence_score": {
+      "where": "the order of the tool listing (app.py sorts by it)",
+      "groups": [
+        {
+          "value": 88,
+          "count": 48,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "address_validator",
+            "base64_payload_extractor",
+            "bypass_403",
+            "cidr_subnet_calc",
+            "cidr_subnet_calculator",
+            "cookie_security_analyzer",
+            "crtsh",
+            "crtsh_subdomain_enumerator",
+            "dns_axfr_tester",
+            "dns_resolver",
+            "domain_scanner",
+            "domain_scanner_v2",
+            "erc20_allowance_checker",
+            "erc20_approval_checker",
+            "eth_address_validator",
+            "evm_address_validator",
+            "evm_wallet_validator",
+            "file_signature_verifier",
+            "gas_price_analyzer",
+            "http_methods_tester",
+            "http_security_header_scanner",
+            "ip_geolocation_lookup",
+            "ipv6_http_range_scanner",
+            "ipv6_http_scanner",
+            "ipv6_port_scanner",
+            "ipv6_range_port_scanner",
+            "ipv6_range_scanner",
+            "is_contract_checker",
+            "jwt_decoder",
+            "leak_monitor",
+            "malware_analyzer",
+            "multi_decoder_v2",
+            "open_redirect_checker",
+            "password_strength_analyzer",
+            "port_scanner",
+            "port_scanner_v4",
+            "reentrancy_detector",
+            "reentrancy_scanner",
+            "snmp_community_tester",
+            "subdomain_archive_fetcher",
+            "subdomain_enum",
+            "subenum",
+            "tcp_connect_scanner",
+            "tcp_port_scanner",
+            "token_allowance_checker",
+            "token_approval_checker",
+            "wallet_address_validator",
+            "wallet_validator"
+          ]
+        },
+        {
+          "value": 95,
+          "count": 37,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "advanced_domain_scanner_v2",
+            "advanced_scanner",
+            "android_manifest_audit",
+            "asn_ip_range_mapper_given_domain_find_al",
+            "cloud_metadata_ssrf_tester_aws_gcp_azure",
+            "csrf_tester_token_presence_token_validat",
+            "dns_records_enumerator_a_aaaa_mx_txt_ns",
+            "email_breach_aggregator_hibp_leakcheck_d",
+            "erc20_allowance_reader",
+            "github_secret_scanner_search_org_repos_f",
+            "gql_assessor",
+            "graphql_security_scanner_introspection_f",
+            "ios_app_plist_audit",
+            "jwt_forge",
+            "jwt_tester",
+            "leak_monitor_v2",
+            "oauth_2_0_misconfig_tester_redirect_uri",
+            "open_redirect_advanced_30_bypass_payload",
+            "password_hash_identifier_hashcat_hash_mo",
+            "pe_file_analyzer_imports_exports_section",
+            "port_scanner_v41_final",
+            "rest_api_fuzzer_endpoint_discovery_metho",
+            "smart_contract_scanner_reentrancy_intege",
+            "social_media_osint_username_enumeration",
+            "source_tree_audit",
+            "sql_injection_error_based_time_based_boo",
+            "subdomain_finder_via_certificate_transpa",
+            "subdomain_takeover_dangling_cname_s3_her",
+            "subenum1",
+            "tls_ssl_analyzer_cert_chain_cipher_suite",
+            "wallet_activity_tracker_transactions_tok",
+            "wallte",
+            "wayback_machine_url_extractor_js_files_f",
+            "weak_crypto_detector_md5_sha1_des_usage",
+            "websecscanner",
+            "wprecon",
+            "yara_rule_tester_validate_rules_against"
+          ]
+        },
+        {
+          "value": 80,
+          "count": 12,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "binding_map",
+            "bundle_extract",
+            "elf_surface",
+            "macho_surface",
+            "nuclei_scan",
+            "passive_enum",
+            "rea_adapter",
+            "scope_read",
+            "sourcemap_recover",
+            "string_table_decode",
+            "surface_map",
+            "taint_flow"
+          ]
+        },
+        {
+          "value": 84,
+          "count": 3,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "apk_deeplink_map",
+            "apk_provenance",
+            "apk_version_diff"
+          ]
+        },
+        {
+          "value": 82,
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "apk_surface",
+            "dex_code"
+          ]
+        },
+        {
+          "value": 85,
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "ssrf_fetch_probe",
+            "target_secret_exposure"
+          ]
+        },
+        {
+          "value": 50,
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "pwd_strength_analyzer1"
+          ]
+        },
+        {
+          "value": 75,
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "security_lab"
+          ]
+        }
+      ]
+    }
+  },
+  "states": {
+    "computed": "produced from rows in this repository, with the computation named and resolvable in the tree",
+    "decision": "chosen by a person, with where it was decided, who, and when",
+    "quote": "taken from outside, with its source and the date it was read",
+    "none": "falls in none of the three today. Allowed only in the inventory, with the date it was frozen and a sentence saying what would make it legitimate; a new number cannot arrive this way"
+  }
+}

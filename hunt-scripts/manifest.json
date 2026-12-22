@@ -1,0 +1,16 @@
+{
+  "what_this_is": "The record of every script written to solve a problem during hunt work. The rule it holds (2026-12-23): a script that solved a problem is recorded with the problem it solved, the input, the output, the date and the evidence it produced, and it is not deleted after it works. A script that turns out to be reusable is a candidate for a tool in data/scripts, because a real problem produced it and an example did not.",
+  "how_it_is_checked": "hunt-scripts/interface_claims_ratchet.py reads this file and every script in this directory: a script with no entry fails, an entry with no script fails, a script missing one of the five fields in its own docstring fails, and an entry whose field disagrees with the script fails. tests/test_interface_claims.py runs it, so the rule is a build gate and not a habit.",
+  "scripts": [
+    {
+      "id": "interface_claims_register",
+      "file": "interface_claims_register.py",
+      "problem": "the tool pages draw an Accuracy / Coverage / Ease of Use / Speed / Stealth radar and order the listing by a confidence score, and neither number is measured. 143 of the 175 records carry the same vector, and the score is the review file's existence (90 if there is one, 50 if not) - so the page states a judgement nobody made and nothing computes. A gate that scanned the templates for digits would flag a version and a date too and be ignored; the register names the numbers that are claims, and the inventory records what is behind each one today.",
+      "input": "data/tools.json, data/reviews/ (what the repository's own confidence formula reads), data/interface_claims.json (the register and the inventory), and the header of every script in this directory.",
+      "output": "exit 1 and one line per violation on stderr when a number has no provenance or a record carries one the register does not cover; exit 0 with the counts when the register holds. `--doc` rewrites docs/INTERFACE-CLAIMS.md from the register, and `--write` regenerates the inventory's groups from the registry. Exit 2 means an input could not be read, which is not a pass.",
+      "date": "2026-12-23",
+      "evidence": "data/interface_claims.json and the document it generates, docs/INTERFACE-CLAIMS.md - 175 records, 170 carrying a metrics vector in 20 distinct values, 143 of them identical, and 175 confidence scores of which 69 are the review-file formula and 106 state a value it does not produce - with tests/test_interface_claims.py firing on an unregistered number, a provenance that names nothing in the tree, and a record that gains a number the register does not cover.",
+      "status": "runs in CI: tests/test_interface_claims.py"
+    }
+  ]
+}
