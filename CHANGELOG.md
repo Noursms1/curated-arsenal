@@ -9,6 +9,28 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### No deep link reaches a native WebView load; one exported shim opens a URL it is given
+`0000000` - `cases/capital-com-route-to-webview.md`.
+
+The question that decides whether the Capital.com surface is worth anything was answered
+from the method table rather than from an assumption. `MainActivity`, which every one of
+the 197 deep links lands on, has two methods: `<init>` and `onCreate`. `onCreate` reads
+one thing from the intent - the boolean extra `cdvStartInBackground` - and loads the URL
+from the Cordova configuration, not the URI it was opened with. So a deep link opens the
+app and the app's own web layer routes it; no native code hands the URI to a WebView.
+
+Two components do load a URL taken from an Intent. `com.facebook.CustomTabActivity` is
+exported with no permission, which is its purpose: any app can ask the trading app to
+show a page in a custom tab. `saschpe/android/customtabs/WebViewActivity` does the same
+and is not exported, so another app cannot reach it. Everything else that calls `loadUrl`
+is the app's own Cordova layer, driven by its JavaScript.
+
+The exported shim is a candidate and not a finding: the impact it could demonstrate is
+presentation, and a custom tab carries the browser's session rather than the app's
+WebView state. Whether it can be made to load a `javascript:` or `intent:` URI, or reach
+an app-owned origin with the app's own cookies, is a test for the harness on the
+emulator, not a reading of the DEX.
+
 ### The DEX reader stops refusing a package over a five-byte array
 `1976e5e` - `data/scripts/dex_code.py`, `tests/test_dex_code.py`.
 
