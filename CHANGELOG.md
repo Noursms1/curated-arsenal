@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The exported Facebook shim loads nothing, and the page says so
+`ae4a283` - `cases/capital-com-route-to-webview.md`.
+
+The WebView walk said two components load a URL taken from an Intent and named
+`com.facebook.CustomTabActivity` as one of them. The method table does not support that:
+the activity has five methods and none of them calls `loadUrl` or `loadData`. What its
+`onCreate` does is read the intent's data string, put it into `CustomTabMainActivity`'s
+`EXTRA_URL` and start that activity for a result. `CustomTabMainActivity` is not exported,
+and the URL it opens is a Facebook dialog URL in Chrome, built from a caller-supplied
+action string that cannot change the host.
+
+The count of Intent to WebView-load paths in this build is one:
+`saschpe/android/customtabs/WebViewActivity.onCreate`, which is not exported. The page also
+said ten methods call a WebView load; the table has 56 across 42 classes. The wrong lines
+stay in the page struck through, with the measured table and the predicate that produces it
+underneath, so a reader sees what was corrected instead of a page that quietly changed.
+
+The emulator probe queued behind that claim is dropped rather than run: it would have sent
+three URIs to a component that never loads them. The remaining surface is the app's own web
+layer, where the deep links are actually routed, and the next probe drives that.
+
 ### No deep link reaches a native WebView load; one exported shim opens a URL it is given
 `7454be6` - `cases/capital-com-route-to-webview.md`.
 
