@@ -38,7 +38,7 @@ def results_four_outcomes():
 
 def test_the_report_counts_every_sample_that_ran(tmp_path):
     path = tmp_path / "BENCHMARK.md"
-    benchmark.write_report(results_four_outcomes(), str(path))
+    benchmark.write_report(results_four_outcomes(), str(path), dataset={"positives": 3, "negatives": 1})
     text = path.read_text(encoding="utf-8")
 
     assert "| true positives | 1 | 3 positives run |" in text
@@ -53,7 +53,7 @@ def test_the_report_counts_every_sample_that_ran(tmp_path):
 def test_the_rates_say_which_samples_they_are_over(tmp_path):
     """Precision and recall stay, labelled, with the excluded count beside them."""
     path = tmp_path / "BENCHMARK.md"
-    benchmark.write_report(results_four_outcomes(), str(path))
+    benchmark.write_report(results_four_outcomes(), str(path), dataset={"positives": 3, "negatives": 1})
     text = path.read_text(encoding="utf-8")
     assert "recall, of classified samples" in text
     assert "precision, of classified samples" in text
@@ -88,3 +88,28 @@ def test_a_fixture_is_copied_per_sandbox_not_cached_across_them(monkeypatch, tmp
     two = controls.fixture_for("taint_flow")
     assert one != two
     assert two.startswith(str(second)), "the second sandbox must get its own copy"
+
+def test_the_identity_does_not_close_when_the_dataset_is_smaller_than_the_run(tmp_path):
+    """completed + run errors + never ran must equal the dataset, or no report is written.
+
+    A run that executes more fixtures than the dataset declares means the dataset and the
+    fixtures have drifted apart, and the report refuses rather than printing rates over a
+    denominator it cannot reconcile.
+    """
+    with pytest.raises(ValueError, match="does not account for the dataset"):
+        benchmark.write_report(results_four_outcomes(), str(tmp_path / "BENCHMARK.md"),
+                               dataset={"positives": 2, "negatives": 1})
+
+
+def test_every_control_with_a_fixture_is_scheduled_by_the_run():
+    """A fixture nothing schedules is invisible in every number the report prints.
+
+    `ssrf_v7` was exactly that: a retired alias with a fixture in `engine/controls.py`
+    and no row in `docs/TOOL-MATRIX.md`. The run iterates the matrix, so the fixture was
+    never executed, and the published dataset counted a sample that could not run.
+    """
+    scheduled = set(benchmark.matrix_rows())
+    unscheduled = [tool for tool in benchmark.controls.CONTROLS if tool not in scheduled]
+    assert not unscheduled, (
+        "these controls have a fixture and no row in docs/TOOL-MATRIX.md, so the run never "
+        "schedules them: %s" % ", ".join(sorted(unscheduled)))

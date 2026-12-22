@@ -3,7 +3,7 @@
 | field | value |
 | --- | --- |
 | project | `curated-arsenal` |
-| commit | `f59658a` |
+| commit | `e825644` |
 | measured | 2026-12-22 |
 | dataset | `controls-v2` (the fixtures in `engine/controls.py`) |
 | positives | 21 |
@@ -137,12 +137,6 @@ The table below was published before this run and is **superseded**, not deleted
 The report this one replaced recorded: | false positives | 0 | 14 negatives |. It was measured on a different commit and is not comparable row by row; the aggregate is what moves.
 
 ## Reproduce
-
-```
-python3 scripts/benchmark.py --write
-```
-
-Each fixture is served from this process (`engine/controls.py`); nothing leaves the machine. A tool that needs a credential or a live service reports `cannot_determine` here for the same reason it does in `docs/TOOL-MATRIX.md`.
 ```
 
 ## Aggregate
@@ -172,9 +166,9 @@ One number cannot carry all three of these. A fixture that never ran is absence 
 
 | number | value | what it is |
 | --- | --- | --- |
-| coverage | 95.5% | 21 of the 22 positive fixtures ran |
+| coverage | 100.0% | 21 of the 21 positive fixtures ran |
 | conditional recall | 90.5% | 19 true positives of the 21 positives that ran |
-| floor over the dataset | 86.4% | 19 true positives of all 22 positives, including the ones that never ran. A floor, not a recall |
+| floor over the dataset | 90.5% | 19 true positives of all 21 positives, including the ones that never ran. A floor, not a recall |
 
 ## The identity this report has to close
 
@@ -182,10 +176,10 @@ One number cannot carry all three of these. A fixture that never ran is absence 
 | --- | --- |
 | completed: fired, stayed silent, or could not determine | 37 |
 | run errors | 1 |
-| never ran | 1 |
-| **dataset** | **39** |
+| never ran | 0 |
+| **dataset** | **38** |
 
-37 + 1 + 1 = 39, the 22 positives and 17 negatives the dataset holds. If that identity did not close, this report would not have been written.
+37 + 1 + 0 = 38, the 21 positives and 17 negatives the dataset holds. If that identity did not close, this report would not have been written.
 
 **Zero errors in 14 classified negatives is not a zero error rate.** The 95% upper bound on the error rate, by the rule of three, is **17.6%**. One negative per capability cannot estimate that capability's own rate, so no per-capability rate is claimed below.
 
@@ -301,16 +295,14 @@ The report this one replaced recorded: | false positives | 0 | 14 negatives |. I
 
 ## What did not run, and why
 
-- `ssrf_v7`: no row in `docs/TOOL-MATRIX.md`, so the run never schedules it; the fixture exists and is never used.
-
-These are absence of coverage. They are not false negatives, and the conditional recall above does not count them.
+Every control in the dataset ran.
 
 ## What this run was
 
 | field | value |
 | --- | --- |
-| commit | `f59658a` |
-| commit full | `f59658a81bb4fa617921faebca59379ff0cb51ce` |
+| commit | `e825644` |
+| commit full | `e825644b90955a7da46541e742f8f14c2d236106` |
 | python | 3.10.12 |
 | platform | Linux-7.3.4-x86_64-with-glibc2.35 |
 | per-tool timeout | 45 s |
@@ -320,28 +312,27 @@ Fixture hashes, so a later run can be shown to have used the same inputs:
 
 | control | fixture | sha256 |
 | --- | --- | --- |
-| `access_control` | served: `http://127.0.0.1:33817/api` | not a file, no hash |
+| `access_control` | served: `http://127.0.0.1:41683/api` | not a file, no hash |
 | `apk_surface` | `planted.apk` | `bab83db84b4c50f6eaeede73916c11ca83f1e8dff1e5930e3da87aceb20f39ee` |
-| `cloud_metadata_ssrf_tester_aws_gcp_azure` | served: `http://127.0.0.1:33817/` | not a file, no hash |
-| `cookie_security_analyzer` | served: `http://127.0.0.1:33817/cookie-bare` | not a file, no hash |
-| `cors_misconfig_probe` | served: `http://127.0.0.1:33817/cors-echo` | not a file, no hash |
+| `cloud_metadata_ssrf_tester_aws_gcp_azure` | served: `http://127.0.0.1:41683/` | not a file, no hash |
+| `cookie_security_analyzer` | served: `http://127.0.0.1:41683/cookie-bare` | not a file, no hash |
+| `cors_misconfig_probe` | served: `http://127.0.0.1:41683/cors-echo` | not a file, no hash |
 | `dex_code` | `planted.apk` | `61096dcc6f392f87a1bc361981d28ce22dc29e1a1ad3a53f364ed8612acacabe` |
-| `gql_assessor` | served: `http://127.0.0.1:33817/` | not a file, no hash |
-| `graphql_security_scanner_introspection_f` | served: `http://127.0.0.1:33817/graphql` | not a file, no hash |
-| `http_methods_tester` | served: `http://127.0.0.1:33817/methods` | not a file, no hash |
-| `http_security_header_scanner` | served: `http://127.0.0.1:33817/noheaders` | not a file, no hash |
-| `idor_test` | served: `http://127.0.0.1:33817/api/` | not a file, no hash |
+| `gql_assessor` | served: `http://127.0.0.1:41683/` | not a file, no hash |
+| `graphql_security_scanner_introspection_f` | served: `http://127.0.0.1:41683/graphql` | not a file, no hash |
+| `http_methods_tester` | served: `http://127.0.0.1:41683/methods` | not a file, no hash |
+| `http_security_header_scanner` | served: `http://127.0.0.1:41683/noheaders` | not a file, no hash |
+| `idor_test` | served: `http://127.0.0.1:41683/api/` | not a file, no hash |
 | `multi_decoder_v2` | served: `YXJzZW5hbCBjb250cm9s` | not a file, no hash |
-| `oauth_2_0_misconfig_tester_redirect_uri` | served: `http://127.0.0.1:33817/authorize?client_id=control&redirect_uri=https://client.e` | not a file, no hash |
-| `open_redirect_advanced_30_bypass_payload` | served: `http://127.0.0.1:33817/redirect?url=1` | not a file, no hash |
-| `sql_injection_error_based_time_based_boo` | served: `http://127.0.0.1:33817/sqli?q=1` | not a file, no hash |
-| `ssrf_fetch_probe` | served: `http://127.0.0.1:33817/fetch?url=http://127.0.0.1/` | not a file, no hash |
-| `ssrf_v7` | served: `http://127.0.0.1:33817/fetch?url=http://127.0.0.1/` | not a file, no hash |
+| `oauth_2_0_misconfig_tester_redirect_uri` | served: `http://127.0.0.1:41683/authorize?client_id=control&redirect_uri=https://client.e` | not a file, no hash |
+| `open_redirect_advanced_30_bypass_payload` | served: `http://127.0.0.1:41683/redirect?url=1` | not a file, no hash |
+| `sql_injection_error_based_time_based_boo` | served: `http://127.0.0.1:41683/sqli?q=1` | not a file, no hash |
+| `ssrf_fetch_probe` | served: `http://127.0.0.1:41683/fetch?url=http://127.0.0.1/` | not a file, no hash |
 | `taint_flow` | `flow.py` | `3d21a5a9fd47a9f5a7bba8f3b9d443aa3f7a315c651dd0e221382e1e81be195a` |
-| `url_extractor` | `tmpm6v7b_n3.txt` | `d5c5e7b729abed23c28fa6a20defb30f28d0792071ecd7963a5be6474c31b506` |
-| `websecscanner` | served: `http://127.0.0.1:33817/noheaders` | not a file, no hash |
-| `xss_reflected` | served: `http://127.0.0.1:33817/reflect?q=1` | not a file, no hash |
-| `xss_stored` | served: `http://127.0.0.1:33817/stored` | not a file, no hash |
+| `url_extractor` | `tmp0sgre05i.txt` | `d5c5e7b729abed23c28fa6a20defb30f28d0792071ecd7963a5be6474c31b506` |
+| `websecscanner` | served: `http://127.0.0.1:41683/noheaders` | not a file, no hash |
+| `xss_reflected` | served: `http://127.0.0.1:41683/reflect?q=1` | not a file, no hash |
+| `xss_stored` | served: `http://127.0.0.1:41683/stored` | not a file, no hash |
 
 ## Reproduce
 

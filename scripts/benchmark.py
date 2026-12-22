@@ -162,7 +162,7 @@ def upper_bound(errors, samples):
     return min(1.0, (errors + 1.8) / samples)
 
 
-def write_report(results, path=REPORT, superseded_reason=None, timeout=45):
+def write_report(results, path=REPORT, superseded_reason=None, timeout=45, dataset=None):
     counts = summarise(results)
     previous_text = ""
     if os.path.isfile(path):
@@ -197,14 +197,25 @@ def write_report(results, path=REPORT, superseded_reason=None, timeout=45):
     # The dataset is bigger than the run. A control with a fixture that never ran is not a
     # false negative and not a false positive: it is absence of coverage, and it is counted
     # separately so no one number can stand for another.
-    total_positives = sum(1 for tool in controls.CONTROLS if controls.url_for(tool))
-    total_negatives = sum(len(controls.negatives_for(tool)) for tool in controls.CONTROLS)
+    if dataset is None:
+        total_positives = sum(1 for tool in controls.CONTROLS if controls.url_for(tool))
+        total_negatives = sum(len(controls.negatives_for(tool)) for tool in controls.CONTROLS)
+    else:
+        total_positives = int(dataset["positives"])
+        total_negatives = int(dataset["negatives"])
     dataset_total = total_positives + total_negatives
     completed = tp + fn + tn + fp + counts[CANNOT]
     run_errors = counts[FAILED]
-    never_ran = dataset_total - completed - run_errors
+    # Counted from the dataset against what the run actually executed, never as the
+    # remainder of the identity it is supposed to check. A remainder always closes.
+    never_ran = (total_positives - positives_run) + (total_negatives - negatives_run)
     never_ran_controls = [tool for tool in sorted(controls.CONTROLS)
                           if not results.get(tool, {}).get("positive_state")]
+    if never_ran < 0:
+        raise ValueError(
+            "the run executed %d samples the dataset does not declare: %d positives and %d "
+            "negatives ran against a declared %d and %d, so the report does not account for the "
+            "dataset" % (-never_ran, positives_run, negatives_run, total_positives, total_negatives))
     if completed + run_errors + never_ran != dataset_total:
         raise ValueError(
             "the run does not account for the dataset: %d completed + %d run errors + %d never "

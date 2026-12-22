@@ -83,11 +83,6 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "the server advertises and accepts PUT, DELETE, TRACE and PATCH on a page that "
                "should only be read",
     },
-    "ssrf_v7": {
-        "path": "/fetch?url=http://127.0.0.1/",
-        "expect": "found",
-        "why": "a URL in the parameter is fetched by the server and its body returned",
-    },
     "apk_surface": {
         # A file, not a page: the container is the input, and the same builder that
         # writes the tests writes this one. The control is one-sided on purpose and

@@ -3,12 +3,12 @@
     "classes": 12,
     "leads": 12
   },
-  "commit": "f59658a",
+  "commit": "e825644",
   "fixtures": {
     "negatives": 17,
-    "oneSided": 9,
-    "positives": 22,
-    "samples": 39,
+    "oneSided": 8,
+    "positives": 21,
+    "samples": 38,
     "twoSided": 13
   },
   "generated_at": "2026-12-22",
