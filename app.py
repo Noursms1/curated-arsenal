@@ -780,8 +780,16 @@ def _intigriti_failure(exc):
             "upstream_unavailable", str(exc), 502, {"reason": "intigriti_credentials_rejected"}
         )
     if isinstance(exc, intigriti_api.IntigritiForbidden):
+        # Restricted access, not a verdict about the program: the platform answers a
+        # 403 for a permission the token lacks, terms not re-accepted, an account that
+        # is not identity-checked, and a rate limit. None of those means "no such
+        # program", and the same status is what a wrong URL gets from the web page.
         return ApiDenied(
-            "upstream_unavailable", str(exc), 502, {"reason": "intigriti_forbidden"}
+            "unauthorized", str(exc), 403,
+            {"reason": "intigriti_forbidden",
+             "restricted": True,
+             "reasons": getattr(exc, "reasons", []),
+             "not_a_verdict": "a 403 is an answer about access, not about whether the program exists"},
         )
     return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "intigriti_unavailable"})
 

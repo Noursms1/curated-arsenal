@@ -118,7 +118,21 @@ class IntigritiCredentialsRejected(IntigritiError):
 
 
 class IntigritiForbidden(IntigritiError):
-    """The PAT was understood but does not grant this resource, or was throttled."""
+    """The PAT was understood but does not grant this resource, or was throttled.
+
+    A 403 is an answer about access, not about a program existing. It is kept
+    apart from IntigritiUnavailable on purpose: the platform's own web page answers
+    403 "You actually don't have access to this page" for a wrong URL as well, and a
+    wrong URL is this client's bug, never a verdict about the program. So a 403 from
+    the API is reported as restricted access with the reasons the platform gives,
+    and nothing here may translate it into "the program is not available".
+    """
+
+    reason = "restricted"
+
+    def __init__(self, message: str, *, reasons: Optional[List[str]] = None):
+        super().__init__(message)
+        self.reasons = list(reasons or [])
 
 
 class IntigritiUnavailable(IntigritiError):
@@ -135,12 +149,55 @@ REJECTED_MESSAGE = (
     "used as the username and password for basic authentication. Check that the "
     "token has not been revoked or expired on the personal access tokens page."
 )
+FORBIDDEN_REASONS = [
+    "the token lacks the permission this endpoint needs",
+    "the program changed its terms and they have not been accepted again since",
+    "the account is not identity-checked, which some programs require before their detail is readable",
+    "the request went over the API rate limit of 600 reads per 5 minutes",
+]
 FORBIDDEN_MESSAGE = (
-    "Intigriti accepted the token but does not allow this request: the token may "
-    "lack the permission, the program may have changed its terms since you last "
-    "accepted them (the program detail endpoint answers 403 for that), or the "
-    "request was over the API rate limit of 600 reads per 5 minutes."
+    "Intigriti accepted the token and refused this request, which is restricted "
+    "access and not a statement that the program does not exist. The platform's "
+    "own reasons for a 403 here are: " + "; ".join(FORBIDDEN_REASONS) + "."
 )
+
+
+def company_handle(record: Any) -> Optional[str]:
+    """The company handle a program URL starts with, read from the API's own link.
+
+    On app.intigriti.com a program URL is /researcher/programs/<company>/<program>/detail,
+    and the first segment is the company handle, which is not always the program
+    handle: aswatson/theperfumeshop opens, theperfumeshop/theperfumeshop answers
+    Forbidden. So the company handle is taken from the link the API returned and
+    never inferred from the program handle.
+    """
+    link = ""
+    if isinstance(record, dict):
+        link = str(((record.get("webLinks") or {}).get("detail")) or "")
+    else:
+        link = str(getattr(record, "web_link", "") or "")
+    parts = [part for part in urlsplit(link).path.split("/") if part]
+    if len(parts) >= 4 and parts[0] == "researcher" and parts[1] == "programs":
+        return parts[2]
+    return None
+
+
+def program_url(record: Any) -> Tuple[Optional[str], Optional[str]]:
+    """A program's page URL, and why there is none when there is none.
+
+    The link is the one the API returned. Nothing is composed from the program
+    handle: a composed URL can be wrong in a way the platform answers with
+    Forbidden, and that answer would then be read as an access verdict.
+    """
+    if isinstance(record, dict):
+        link = str(((record.get("webLinks") or {}).get("detail")) or "").strip()
+    else:
+        link = str(getattr(record, "web_link", "") or "").strip()
+    if not link:
+        return None, ("the record carries no web link, so no program URL is shown; a URL "
+                      "composed from the program handle can be wrong and the platform "
+                      "answers a wrong URL with Forbidden")
+    return link, None
 
 
 def auth_headers(scheme: str, pat: str) -> Dict[str, str]:

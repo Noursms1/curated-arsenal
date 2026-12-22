@@ -435,6 +435,32 @@ def test_two_programs_with_the_same_tier_label_and_different_bands_render_differ
     assert row_bare["tier_note"]
 
 
+def test_a_403_from_the_api_reaches_the_page_as_restricted_not_unavailable(client, auth, monkeypatch):
+    """The wrong answer was confident: a 403 became "upstream unavailable".
+
+    A 403 is an answer about access - permission, terms not re-accepted, an account
+    that is not identity-checked, or a rate limit - and the platform's own web page
+    answers a wrong URL with the same status. None of that is "the program is not
+    available", so the route answers 403 with restricted: true and the reasons, and
+    a caller cannot read it as a verdict about the program.
+    """
+    from engine import intigriti_api
+
+    def refuse(program_id, pat, timeout=15):
+        raise intigriti_api.IntigritiForbidden(intigriti_api.FORBIDDEN_MESSAGE,
+                                              reasons=intigriti_api.FORBIDDEN_REASONS)
+
+    monkeypatch.setattr(intigriti_api, "fetch_program", refuse)
+    response = client.get("/api/intigriti/programs/acme", headers=dict(auth, **CREDENTIALS))
+    assert response.status_code == 403, response.get_data(as_text=True)
+    error = response.get_json()["error"]
+    assert error["detail"]["restricted"] is True
+    assert error["detail"]["reason"] == "intigriti_forbidden"
+    assert error["detail"]["reasons"] == intigriti_api.FORBIDDEN_REASONS
+    assert "not_a_verdict" in error["detail"]
+    assert error["code"] == "unauthorized", "restricted access is a denial, not an outage"
+
+
 # ------------------------------------------------------------ the card agrees with itself
 def _program_with_an_excluded_asset():
     """A program whose record carries one in-scope asset and one Out Of Scope one."""
