@@ -97,6 +97,9 @@ A refusal never repeats the key and never lists the stored scope.
 | route | auth | runs a tool |
 | --- | --- | --- |
 | `GET /` , `GET /tool/<id>` | no | no |
+| `GET /sample` | no | no |
+| `GET /pilot`, `POST /pilot` | no, rate limited per address | no: the form takes no file |
+| `GET /api/admin/pilot` | admin secret | no |
 | `GET /download/<id>` | yes | no |
 | `POST /api/run_tool/<tool_id>` | yes | yes |
 | `POST /api/smart_scan` | yes | yes |

@@ -391,12 +391,17 @@ def test_index_does_not_link_to_source(client):
     assert "/download/" not in body
 
 
-def test_the_page_versions_its_static_files(client, monkeypatch):
+def test_the_pages_version_their_static_files(client, monkeypatch):
     """A bundle URL with no hash in it never busts a cache by itself: the
-    version does, so a reload after a deploy fetches the new script."""
+    version does, so a reload after a deploy fetches the new script.
+
+    The console's assets are the tool page's now that the console is off the door; the door
+    keeps the stylesheet it renders with.
+    """
     import app as app_module
 
-    body = client.get("/").get_data(as_text=True)
+    assert "/static/css/style.css?v=" in client.get("/").get_data(as_text=True)
+    body = client.get("/tool/crtsh").get_data(as_text=True)
     for name in ("css/style.css", "js/arsenal-client.js", "js/suggestions.js"):
         assert "/static/%s?v=" % name in body, name
 
@@ -404,7 +409,7 @@ def test_the_page_versions_its_static_files(client, monkeypatch):
     app_module.static_version.cache_clear()
     try:
         assert app_module.static_version() == "0123456789ab"
-        assert "arsenal-client.js?v=0123456789ab" in client.get("/").get_data(as_text=True)
+        assert "arsenal-client.js?v=0123456789ab" in client.get("/tool/crtsh").get_data(as_text=True)
     finally:
         monkeypatch.undo()
         app_module.static_version.cache_clear()
@@ -650,11 +655,14 @@ def test_allow_attested_opt_in_still_works(profile, client, auth, monkeypatch, d
     assert assert_envelope(response, "ok")["authorization"]["verification"] == "attested"
 
 
-def test_settings_panel_is_wired_on_both_pages(client):
-    for path in ("/", "/tool/crtsh"):
-        body = client.get(path).get_data(as_text=True)
-        assert 'id="h1-settings"' in body, path
-        assert "renderSettings" in body, path
+def test_the_settings_panel_is_wired_where_the_console_lives(client):
+    """It was on the door and on the tool page. The door no longer carries a console."""
+    body = client.get("/tool/crtsh").get_data(as_text=True)
+    assert 'id="h1-settings"' in body
+    assert "renderSettings" in body
+    door = client.get("/").get_data(as_text=True)
+    assert 'id="h1-settings"' not in door
+    assert "renderSettings" not in door
 
 
 def test_settings_panel_offers_the_arsenal_key_field():

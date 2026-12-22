@@ -57,6 +57,33 @@
                 </table>
             </div>
 
+            <h3 class="access-heading">Pilot requests</h3>
+            <p class="access-hint">
+                Each row is a request for a proof review. No file is sent at this stage: the
+                build, the policy document and the evidence are handed over only after the case
+                is accepted, the terms are agreed, and the right to hand them over is confirmed
+                in writing. The authorisation basis is the customer's statement, recorded as
+                <code>client_attested</code>, and nothing here has checked it.
+            </p>
+            <p class="access-hint">
+                The announcement goes to Telegram. If <code>TELEGRAM_BOT_TOKEN</code> and
+                <code>TELEGRAM_CHAT_ID</code> are set, a request is announced when it is written.
+                <button type="button" class="access-button" id="telegramChat">Read the bot's chat id</button>
+                <span id="telegramChatOut" class="access-muted"></span>
+            </p>
+            <div class="access-table-wrap">
+                <table class="access-table" id="pilotTable">
+                    <thead>
+                        <tr>
+                            <th>Received</th><th>From</th><th>Build</th><th>Claim</th>
+                            <th>Evidence they have</th><th>Right to test</th><th>Needed by</th>
+                            <th>Announcement</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
             <h3 class="access-heading">Callers</h3>
             <div class="access-table-wrap">
                 <table class="access-table" id="callersTable">

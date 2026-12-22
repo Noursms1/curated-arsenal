@@ -31,6 +31,7 @@ SCAN_FILES = ("app.py", "build_arsenal.py")
 # module name -> distribution that provides it
 MODULE_TO_DISTRIBUTION = {
     "requests": ["requests"],
+    "markdown": ["markdown"],
     "urllib3": ["urllib3"],
     "certifi": ["certifi"],
     "dns": ["dnspython"],

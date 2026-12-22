@@ -16,12 +16,35 @@
     var keyBox = document.getElementById('keyBox');
     var requestsBody = document.querySelector('#requestsTable tbody');
     var callersBody = document.querySelector('#callersTable tbody');
+    var pilotBody = document.querySelector('#pilotTable tbody');
 
     var state = { secret: '', plans: [], defaultPlan: 'free' };
 
     function say(element, text, kind) {
         element.textContent = text || '';
         element.className = 'access-message ' + (kind || '');
+    }
+
+    // A bare number tells a reader nothing and sends them looking in the wrong place: a 410
+    // from a removed preview deployment reads as a broken password. Each status gets a
+    // sentence that names what to do about it.
+    var STATUS_SENTENCES = {
+        401: 'The admin secret was refused. Paste it again, and check it is the one this deployment holds.',
+        403: 'The admin secret was accepted but this action is not allowed for it.',
+        404: 'That route is not in this deployment. It exists on a newer branch that has not been deployed yet.',
+        410: 'This deployment is gone. You are on an address that no longer exists - use https://pct-nsm.vercel.app/admin.',
+        429: 'Too many admin attempts. Wait a moment and try again.',
+        502: 'The server could not be reached. Try again.',
+        503: 'The server is not configured for this. Nothing was changed.'
+    };
+
+    function statusSentence(status) {
+        if (STATUS_SENTENCES[status]) { return STATUS_SENTENCES[status]; }
+        if (status >= 500) {
+            return 'The server failed (' + status + '). Nothing was changed; try again, and if it ' +
+                'keeps failing the deployment is the thing to look at.';
+        }
+        return 'The request was refused (' + status + '). Nothing was changed.';
     }
 
     function api(path, options) {
@@ -39,7 +62,7 @@
                 }
                 var message = payload && payload.error && payload.error.message
                     ? payload.error.message
-                    : 'Request failed (' + response.status + ').';
+                    : statusSentence(response.status);
                 var error = new Error(message);
                 error.status = response.status;
                 throw error;
@@ -76,7 +99,18 @@
         return select;
     }
 
+    var keyOnScreen = false;
+
+    window.addEventListener('beforeunload', function (event) {
+        if (!keyOnScreen) { return undefined; }
+        // A key shown once and then lost to a reload is a caller nobody can use.
+        event.preventDefault();
+        event.returnValue = 'The key on this page cannot be shown again. Copy it before leaving.';
+        return event.returnValue;
+    });
+
     function showKey(caller, key, note) {
+        keyOnScreen = true;
         keyBox.innerHTML = '';
         keyBox.style.display = 'block';
         var heading = document.createElement('strong');
@@ -98,6 +132,7 @@
             }
         }));
         keyBox.appendChild(button('Hide', '', function () {
+            keyOnScreen = false;
             keyBox.style.display = 'none';
             keyBox.innerHTML = '';
         }));
@@ -184,7 +219,10 @@
             var select = planSelect(caller.plan);
             planCell.appendChild(select);
             row.appendChild(planCell);
-            textCell(row, caller.status, caller.status === 'active' ? 'access-good' : 'access-bad');
+            // The word the owner acts on. "Suspended" reads as temporary; what it does is
+            // refuse the key on its next request, which is a revocation in everything but name.
+            textCell(row, caller.status === 'suspended' ? 'revoked' : caller.status,
+                caller.status === 'active' ? 'access-good' : 'access-bad');
             textCell(row, (caller.created_at || '').replace('T', ' ').replace('Z', ''));
             textCell(row, caller.last_used_at
                 ? caller.last_used_at.replace('T', ' ').replace('Z', '') : 'never');
@@ -200,14 +238,29 @@
                 }).catch(function (error) { say(banner, error.message, 'bad'); });
             }));
             if (caller.status === 'active') {
-                actions.appendChild(button('Suspend', 'access-danger', function () {
-                    if (!window.confirm('Suspend ' + caller.label + '? Its next request is refused.')) {
+                actions.appendChild(button('Re-issue key', '', function () {
+                    if (!window.confirm('Issue a new key for ' + caller.label + '? The old key ' +
+                            'stops working on its next request, and the new one is shown once.')) {
+                        return;
+                    }
+                    api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/reissue', {
+                        method: 'POST'
+                    }).then(function (result) {
+                        showKey(result.caller, result.key, result.note);
+                        say(banner, result.caller.label + ' has a new key. The old one is refused.',
+                            'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+                actions.appendChild(button('Revoke', 'access-danger', function () {
+                    if (!window.confirm('Revoke ' + caller.label + '? Its next request is refused, ' +
+                            'and a revoked key is not reactivated here.')) {
                         return;
                     }
                     api('/api/admin/callers/' + encodeURIComponent(caller.id) + '/suspend', {
                         method: 'POST'
                     }).then(function (result) {
-                        say(banner, result.caller.label + ' is suspended.', 'good');
+                        say(banner, result.caller.label + ' is revoked. Its next request is refused.', 'good');
                         return load();
                     }).catch(function (error) { say(banner, error.message, 'bad'); });
                 }));
@@ -230,18 +283,22 @@
         return Promise.all([
             api('/api/admin/requests'),
             api('/api/admin/callers'),
-            api('/api/admin/session')
+            api('/api/admin/session'),
+            api('/api/admin/pilot')
         ]).then(function (results) {
             var requests = results[0];
             var callers = results[1];
             var session = results[2];
+            var pilot = results[3];
             state.plans = (session.plans && session.plans.plans) || [];
             state.defaultPlan = (session.plans && session.plans.default) || 'free';
             summaryLine.textContent = requests.pending + ' pending · ' + callers.total +
-                ' callers · ' + callers.active + ' active · state store: ' +
+                ' callers · ' + callers.active + ' active · ' + pilot.total +
+                ' pilot requests · state store: ' +
                 (session.access && session.access.state_store || 'unknown');
             renderRequests(requests.requests);
             renderCallers(callers.callers);
+            renderPilot(pilot.requests);
         }).catch(function (error) {
             if (error.status === 401 || error.status === 503) {
                 lock();
@@ -249,6 +306,76 @@
                 return;
             }
             say(banner, error.message, 'bad');
+        });
+    }
+
+    function readTelegramChat() {
+        var out = document.querySelector('#telegramChatOut');
+        api('/api/admin/pilot/telegram-chat-id').then(function (result) {
+            out.textContent = 'chat id: ' + result.chat_id + ' - put it in ' + result.variable;
+            out.className = 'access-muted';
+        }).catch(function (error) {
+            out.textContent = error.message;
+            out.className = 'access-danger';
+        });
+    }
+
+    var telegramChat = document.querySelector('#telegramChat');
+    if (telegramChat) { telegramChat.addEventListener('click', readTelegramChat); }
+
+    function renderPilot(requests) {
+        pilotBody.innerHTML = '';
+        if (!requests || !requests.length) {
+            var empty = document.createElement('tr');
+            textCell(empty, 'No pilot requests yet.', 'access-muted');
+            empty.firstChild.colSpan = 10;
+            pilotBody.appendChild(empty);
+            return;
+        }
+        requests.forEach(function (item) {
+            var row = document.createElement('tr');
+            textCell(row, (item.submitted_at || '').replace('T', ' ').replace('Z', ''));
+            var who = item.requester || {};
+            textCell(row, [who.name, who.company, who.email].filter(Boolean).join(' · '));
+            textCell(row, item.package_name);
+            textCell(row, item.claim_label);
+            textCell(row, (item.evidence_labels || []).join('; '));
+            var authorisation = item.authorisation || {};
+            textCell(row, (authorisation.claimed_label || '') + ' (' +
+                (authorisation.basis || 'client_attested') + ', not checked)');
+            textCell(row, item.needed_by);
+            var notice = item.notification || {};
+            var noticeText = notice.state === 'sent'
+                ? 'sent'
+                : (notice.state === 'failed' ? 'failed (' + (notice.last_error || 'unknown') + ')'
+                   : 'pending' + (notice.last_error ? ' (' + notice.last_error + ')' : ''));
+            if (notice.attempts) { noticeText += ' · ' + notice.attempts + ' tries'; }
+            textCell(row, noticeText, notice.state === 'sent' ? '' :
+                (notice.state === 'failed' ? 'access-danger' : 'access-muted'));
+            var actions = document.createElement('td');
+            if (notice.state !== 'sent') {
+                actions.appendChild(button('Retry announcement', '', function () {
+                    api('/api/admin/pilot/' + encodeURIComponent(item.case_id) + '/notify',
+                        { method: 'POST' })
+                        .then(function (result) {
+                            say(banner, 'Announcement: ' +
+                                ((result.notification || {}).state || 'unknown') + '.', 'good');
+                            return load();
+                        }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+            }
+            actions.appendChild(button('Delete', 'access-danger', function () {
+                if (!window.confirm('Delete ' + item.case_id + '? Exactly this request goes.')) {
+                    return;
+                }
+                api('/api/admin/pilot/' + encodeURIComponent(item.case_id), { method: 'DELETE' })
+                    .then(function (result) {
+                        say(banner, result.deleted + ' deleted, ' + result.remaining + ' left.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            row.appendChild(actions);
+            pilotBody.appendChild(row);
         });
     }
 
@@ -279,6 +406,7 @@
         keyBox.innerHTML = '';
         requestsBody.innerHTML = '';
         callersBody.innerHTML = '';
+        pilotBody.innerHTML = '';
     }
 
     unlockButton.addEventListener('click', unlock);

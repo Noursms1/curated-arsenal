@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | The sample proof pack</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body>
+    <header>
+        <h1>⚔️ The sample pack</h1>
+        <p>One synthetic Android build, three claims, three different answers.</p>
+        <p style="font-size:13px;"><a href="/" style="color:var(--accent);">What a pack is</a> · <a href="/pilot" style="color:var(--accent);">Request a proof review</a></p>
+    </header>
+
+    <main>
+        {% if not pack.available %}
+        <div class="access-box">
+            <h3>The sample is unavailable</h3>
+            <p class="access-message bad" role="alert">{{ pack.error }}</p>
+            <p class="access-hint">
+                This page renders the pack file that is on the deployed branch, every time it is
+                asked for. It is not a copy, so a pack that cannot be read is shown as missing
+                rather than as a page that quietly says nothing.
+            </p>
+            <p class="access-hint">
+                The file it looks for is <code>{{ pack.display_path }}</code>. Until that file is back,
+                the sample can be read in the repository instead.
+            </p>
+        </div>
+        {% else %}
+        <div class="access-box">
+            <h3>Read this first</h3>
+            <p class="access-hint">
+                This is a real pack produced from a synthetic case: an app written for the
+                sample, a policy document written for the sample, and the evidence a customer
+                would send. The package id is under <code>.example</code>, the build is signed
+                with a key generated in the job that built it, and Arsenal sent no request to
+                any host.
+            </p>
+            <p class="access-hint">
+                It is here because a pack that answered every claim the same way would be worth
+                nothing. Of the three claims about this one build, one is carried by evidence
+                Arsenal produced itself, one is contradicted by the evidence that was sent, and
+                one cannot be determined from it. That third answer is the product.
+            </p>
+            <p class="access-hint">
+                Showing case <code>{{ pack.case_id }}</code>, produced {{ pack.produced_at }}.
+                The pack below is rendered from <code>{{ pack.display_path }}</code> on this branch when
+                the page is asked for, so what you read is the pack that is deployed, not a copy
+                of it.
+            </p>
+            <p class="access-hint">
+                <strong>499 EUR for one build, up to three claims.</strong> A fourth claim or a
+                second build is a quote. <a href="/pilot" style="color:var(--accent);">Request a
+                proof review</a> and we answer with what the pack would cover for your build.
+            </p>
+        </div>
+
+        <div class="sample-pack">
+{{ pack.html | safe }}
+        </div>
+        {% endif %}
+    </main>
+</body>
+</html>

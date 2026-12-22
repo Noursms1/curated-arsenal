@@ -141,9 +141,12 @@ def test_the_page_says_it_is_not_a_hunt_log(client):
     assert "not vulnerability reports" in body
 
 
-def test_the_index_links_to_the_refusals(client):
+def test_the_refusals_page_still_answers_and_the_door_points_at_the_repository(client):
+    """The door's one closing line points at the repository; the refusals page it used to
+    link is still served."""
+    assert client.get("/refusals").status_code == 200
     body = client.get("/").get_data(as_text=True)
-    assert 'href="/refusals"' in body
+    assert "github.com/Noursms1/curated-arsenal" in body
 
 
 # ------------------------------------------------------- the documented number

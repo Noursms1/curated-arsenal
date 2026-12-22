@@ -50,10 +50,15 @@ def test_every_inline_handler_is_defined():
     assert not missing, "a page names a handler nothing defines: %s" % (missing,)
 
 
-def test_the_history_button_is_wired_to_something():
+def test_the_history_button_went_with_the_console_and_left_nothing_dangling():
+    """The button was on the door's console. The door carries no console now, and the
+    function it called is still defined, so no page calls a name nothing defines."""
     page = open("templates/index.html", encoding="utf-8").read()
-    assert 'onclick="loadHistory()"' in page
-    assert _defined("loadHistory", _sources()), "the history button has no handler"
+    assert 'onclick="loadHistory()"' not in page
+    # It was defined inline in the door's page, so nothing defines it any more: no surface may
+    # still call it.
+    for name, text in _sources().items():
+        assert "loadHistory" not in text, name
 
 
 def test_every_arsenal_function_a_page_calls_is_exported():

@@ -396,7 +396,10 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "address_hash": entry.get("address_hash"),
             }
         )
-    return {"version": STATE_VERSION, "callers": callers, "requests": requests}
+    revoked = [str(item).strip().lower() for item in (payload.get("revoked_digests") or [])
+               if isinstance(item, str) and str(item).strip()]
+    return {"version": STATE_VERSION, "callers": callers, "requests": requests,
+            "revoked_digests": revoked}
 
 
 class AccessControl:
@@ -542,6 +545,13 @@ class AccessControl:
             origin=record.get("origin") or "state",
         )
 
+    def _revoked_digests(self) -> List[str]:
+        try:
+            return list(self._state().get("revoked_digests") or [])
+        except AccessError:
+            # An unreadable state is refused by the caller above, which needs it anyway.
+            return []
+
     def _record_for_sha(self, state: Dict[str, Any], digest: str) -> Optional[Dict[str, Any]]:
         for record in state["callers"]:
             if record.get("sha256") == digest:
@@ -555,7 +565,14 @@ class AccessControl:
         return None
 
     def resolve(self, digest: str) -> Optional[Caller]:
-        """The caller behind a key hash, or None when this build does not know it."""
+        """The caller behind a key hash, or None when this build does not know it.
+
+        A digest this build revoked - by re-issuing the caller's key - is refused before the
+        committed key file is consulted, because the file cannot know about a rotation that
+        happened after it was deployed.
+        """
+        if digest in self._revoked_digests():
+            return None
         baseline = {entry["sha256"]: entry for entry in self.baseline_entries()}
         entry = baseline.get(digest)
         if entry is not None and entry["revoked"]:
@@ -712,6 +729,41 @@ class AccessControl:
             state["callers"].append(record)
         self._save(state)
         return self._caller_from(record, self._last_used_for(record["id"])).public()
+
+    def reissue(self, ident: str) -> Tuple[Dict[str, Any], str]:
+        """Mint a new key for an existing caller, and stop the old one resolving.
+
+        One save: the caller's hash is replaced and the old digest joins the revoked set, so
+        there is no moment where both keys work. The plaintext is returned and never stored.
+        """
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
+        if record.get("status") != STATUS_ACTIVE:
+            raise AccessError(
+                "That caller is %s. A key is issued to an active caller: reactivate it first, "
+                "or approve a new request." % record.get("status"),
+                http_status=409,
+                reason="caller_" + str(record.get("status")),
+            )
+        plaintext = secrets.token_urlsafe(32)
+        old = str(record.get("sha256") or "").strip().lower()
+        revoked = [item for item in (state.get("revoked_digests") or []) if item]
+        if old and old not in revoked:
+            revoked.append(old)
+        state["revoked_digests"] = revoked
+        record["sha256"] = hash_key(plaintext)
+        record.setdefault("origin", "state")
+        record["reissued_at"] = _now()
+        for index, existing in enumerate(state["callers"]):
+            if existing["id"] == record["id"]:
+                state["callers"][index] = record
+                break
+        else:
+            state["callers"].append(record)
+        self._save(state)
+        return self._caller_from(record, None).public(), plaintext
 
     def set_plan(self, ident: str, plan: Any) -> Dict[str, Any]:
         normalised = self.plans.normalise(plan)

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>{{ tool.name }} | Curated Arsenal</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -82,8 +82,8 @@
         </div>
     </div>
 
-    <script src="/static/js/arsenal-client.js"></script>
-    <script src="/static/js/suggestions.js"></script>
+    <script src="/static/js/arsenal-client.js?v={{ static_version }}"></script>
+    <script src="/static/js/suggestions.js?v={{ static_version }}"></script>
     <script>document.addEventListener('DOMContentLoaded', function () { arsenal.renderSettings('h1-settings'); });</script>
     <script>
         let currentOutput = "";

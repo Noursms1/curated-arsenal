@@ -24,6 +24,7 @@ the same thing from inside the test suite.
 | import | package | tools |
 | --- | --- | --- |
 | `requests` | `requests` | 100 files |
+| `markdown` | `markdown` | the sample pack page |
 | `urllib3` | `urllib3` | 10 |
 | `certifi` | `certifi` | 3 |
 | `dns.*` | `dnspython` | 10 |

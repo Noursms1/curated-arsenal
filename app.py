@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import secrets
 import io
 import json
 import os
@@ -37,9 +38,11 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
-                    findings as findings_model, history, identity, pipeline, program_profiles,
-                    program_rules, recon, refusals as refusals_module, runner, scan_planner,
-                    sessions, validation, container, verdict as verdict_model)
+                    findings as findings_model, history, identity, pilot as pilot_module,
+                    sample_pack as sample_module,
+                    pipeline, program_profiles, program_rules, recon, refusals as refusals_module,
+                    runner, scan_planner, sessions, validation, container,
+                    verdict as verdict_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -2017,6 +2020,18 @@ def refusals():
         coverage=refusals_module.coverage(),
         blob=refusals_module.blob_url,
     )
+
+
+@app.route("/sample")
+def sample_pack():
+    """The sample pack, rendered from the pack file on this branch, on every request.
+
+    Nothing is committed as HTML: a snapshot keeps the old words after the pack changes, and
+    the page would then be a claim about the pack that is not the pack. A pack that cannot be
+    read or does not name itself renders the "sample is unavailable" state, not an empty page.
+    """
+    page = sample_module.page(BASE_DIR)
+    return render_template("sample.html", pack=page), (200 if page["available"] else 503)
 
 
 @app.route("/tool/<tool_id>")
@@ -4660,6 +4675,38 @@ def _access_denied(exc: AccessError) -> ApiDenied:
     )
 
 
+# ---------------------------------------------------------------- pilot helpers
+def pilot_book():
+    """Where the pilot requests are recorded, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_PILOT_BOOK") or pilot_module.book_from_env()
+
+
+def _prefers_html() -> bool:
+    """A browser form post gets a page; an API client gets the envelope."""
+    if _wants_json():
+        return False
+    return request.accept_mimetypes["text/html"] >= request.accept_mimetypes["application/json"]
+
+
+def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
+                  error_field: str = ""):
+    """The form, with a refusal rendered beside the field it is about.
+
+    The idempotency key is made here, once, and travels with the submission: a resend after a
+    timeout resolves to the request that already exists instead of making a second one.
+    """
+    return render_template(
+        "pilot.html",
+        idempotency_key=secrets.token_hex(16),
+        claim_types=pilot_module.CLAIM_TYPES,
+        evidence_kinds=pilot_module.EVIDENCE_KINDS,
+        bases=pilot_module.AUTHORISATION_BASES,
+        values=values or {},
+        error=error,
+        error_field=error_field,
+    ), status
+
+
 @app.route("/request-access")
 def request_access_page():
     """The public form. It issues nothing: it writes a request and stops."""
@@ -4678,6 +4725,93 @@ def api_access_request():
         )
     except AccessError as exc:
         raise _access_denied(exc)
+    return call.respond(result=result, headers=NO_STORE)
+
+
+@app.route("/pilot")
+def pilot_page():
+    """The public way in: a request, and it takes no file."""
+    return _render_pilot()
+
+
+@app.route("/pilot", methods=["POST"])
+@form_route(bucket="pilot-request")
+def pilot_submit():
+    """Record a pilot request. It issues nothing: no case work, no pack, no access."""
+    values = {name: request.form.get(name) or ""
+              for name in ("name", "company", "email", "package_name", "claim_sentence",
+                           "claim_type", "authorisation_basis", "authorisation_detail",
+                           "needed_by", "note", "idempotency_key")}
+    values["evidence_kinds"] = request.form.getlist("evidence_kinds")
+    try:
+        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash())
+    except pilot_module.PilotError as exc:
+        if _prefers_html():
+            return _render_pilot(values=values, error=exc.message, status=exc.http_status,
+                                 error_field=exc.field)
+        raise ApiDenied("invalid_request", exc.message, exc.http_status,
+                        {"field": exc.field} if exc.field else None)
+    if _prefers_html():
+        return render_template("pilot_received.html", record=record), 201
+    return current_call().respond(result={"request": record}, http_status=201, headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot", methods=["GET"])
+@admin_route()
+def api_admin_pilot():
+    """The pilot requests, newest first: the queue a person works through by hand."""
+    call = current_call()
+    try:
+        book = pilot_book()
+        # The old single-document key is copied across on the first read, so the deploy that
+        # turns the door on is the only step: no separate migration command to remember.
+        counts = pilot_module.ensure_migrated(book)
+        requests = pilot_module.list_requests(book)
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("internal_error", exc.message, exc.http_status, {"reason": "pilot_unreadable"})
+    return call.respond(result={"requests": requests, "total": len(requests),
+                                "migration": counts}, headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/telegram-chat-id", methods=["GET"])
+@admin_route()
+def api_admin_pilot_telegram_chat_id():
+    """Read the bot's latest chat id and show it to the owner. It sends nothing."""
+    call = current_call()
+    try:
+        chat_id = pilot_module.latest_chat_id()
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("internal_error", exc.message, exc.http_status,
+                        {"reason": "pilot_telegram_read"})
+    return call.respond(result={"chat_id": chat_id,
+                                "variable": pilot_module.TELEGRAM_CHAT_ENV},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>/notify", methods=["POST"])
+@admin_route()
+def api_admin_pilot_notify(case_id: str):
+    """Try the announcement again for one request. The request itself is not touched."""
+    call = current_call()
+    try:
+        record = pilot_module.retry_notification(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_notify"})
+    return call.respond(result={"request": record, "notification": record.get("notification")},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>", methods=["DELETE"])
+@admin_route()
+def api_admin_pilot_delete(case_id: str):
+    """Delete one pilot request by its case id, and nothing else."""
+    call = current_call()
+    try:
+        result = pilot_module.delete(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_delete"})
     return call.respond(result=result, headers=NO_STORE)
 
 
@@ -4799,6 +4933,29 @@ def api_admin_set_plan(caller_id: str):
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>/reissue", methods=["POST"])
+@admin_route()
+def api_admin_reissue(caller_id: str):
+    """Mint a new key for an existing caller. The old one stops resolving on the next request."""
+    call = current_call()
+    try:
+        caller, plaintext = access().reissue(caller_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={
+            "caller": caller,
+            "key": plaintext,
+            "key_shown_once": True,
+            "note": (
+                "Only the hash is stored. Copy this key now: it cannot be shown again. "
+                "The previous key for this caller stopped working."
+            ),
+        },
+        headers=NO_STORE,
+    )
 
 
 @app.route("/api/admin/callers/<caller_id>/suspend", methods=["POST"])
