@@ -76,25 +76,5 @@ produced it, not against today's.
 | `8b2f39e` | 2026-12-20 | 152 | 72 | 80 | 151 |
 | `6f8b918` | 2026-12-21 | 153 | 72 | 81 | 152 |
 | `dd671be` | 2026-12-21 | 153 | 72 | 81 | 152 |
-
-### Registered since `dd671be`
-
-The registry held 153 records at `dd671be`; it holds 166 today, so 13 were registered and 0 removed since. They are the whole difference between the number an older document quotes and the number above.
-
-| id | author |
-| --- | --- |
-| `apk_surface` | hunt agent (curated-arsenal) |
-| `binding_map` | hunt agent (curated-arsenal) |
-| `bundle_extract` | hunt agent (curated-arsenal) |
-| `elf_surface` | hunt agent (curated-arsenal) |
-| `macho_surface` | hunt agent (curated-arsenal) |
-| `nuclei_scan` | hunt agent (curated-arsenal) |
-| `passive_enum` | hunt agent (curated-arsenal) |
-| `scope_read` | hunt agent (curated-arsenal) |
-| `security_lab` | hunt agent (curated-arsenal) |
-| `sourcemap_recover` | hunt agent (curated-arsenal) |
-| `string_table_decode` | hunt agent (curated-arsenal) |
-| `surface_map` | hunt agent (curated-arsenal) |
-| `taint_flow` | hunt agent (curated-arsenal) |
-
+| `8986bb0` | 2026-12-22 | 166 | 85 | 81 | 167 |
 <!-- generated:end -->
