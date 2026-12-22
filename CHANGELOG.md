@@ -9,6 +9,41 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Five checks now run before a push, and each one is a failure that cost a run
+`2500766` - `engine/preflight.py`, `scripts/preflight.py`,
+`engine/hackerone_header.py`, `app.py`, `scripts/grab_launch_probe.sh`,
+`tests/test_preflight.py`, `tests/test_hackerone_identity.py`,
+`docs/CI-LESSONS.md`, `CONTRIBUTING.md`.
+
+The five failures were all outside the tree, which is why the suite could not see
+any of them: a loop written inline in the emulator action's `script:`, which that
+action runs one line at a time; a push that joined a busy concurrency group and
+lost the middle of the series; a token without the permission the workflow path
+needs, which answered 403 only after the work was written; a package whose native
+code the emulator cannot map, which fails at the ABI before any app logic runs; and
+a HackerOne handle that disagreed with the username the run authenticated as.
+
+`python3 scripts/preflight.py all --repo Noursms1/curated-arsenal` runs them, and
+answers in three states rather than two: `ok`, `refused`, and `unknown` for a fact
+the check could not establish here - no token, no device abilist, no deployment
+value - which exits 2 and is never read as a pass. A fine-grained token's Workflows
+permission is `unknown` for exactly that reason: no read endpoint reports it, and
+the check says so instead of granting what it cannot see.
+
+Two of the checks sit where the failure happens, not only in the command. The
+HackerOne comparison is in `app._hackerone_handle`, the one place every route
+resolves the handle, so a run whose tab username and outbound handle disagree is
+refused before a tool starts, with both names in the detail. The ABI comparison is
+read by `scripts/grab_launch_probe.sh` before it installs the package, so the
+prediction is printed beside the observation the job already makes.
+
+The concurrency group is left alone. `ci.yml` already stops cancelling the running
+run on `main`, but GitHub keeps one pending run per group, so a third push still
+cancels the second and the middle commit never reaches a verdict. Serialising the
+pushes is the fix that does not change how runs are grouped, so that lesson is a
+gate in the command, and `docs/CI-LESSONS.md` records why the workflow setting was
+not the answer.
+
 ### An intent harness that surveys the exported surface offline, with a marker in every extra
 `bc88101` - `harness/intent/`, `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`, `scripts/build_intent_harness_apk.sh`, `scripts/grab_intent_survey.sh`, `scripts/termux_intent_survey.sh`, `.github/workflows/android-emulator.yml`, `docs/ANDROID-TOOLCHAIN.md`.
 
