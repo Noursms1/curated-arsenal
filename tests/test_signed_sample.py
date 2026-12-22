@@ -271,9 +271,12 @@ def test_the_record_check_compares_against_the_committed_copies():
     """A check that reads the files the same job regenerated always passes."""
     text = open(os.path.join(ROOT, ".github", "workflows",
                              "proof-pack-sample.yml"), encoding="utf-8").read()
-    step = text[text.index("- name: Say whether the committed record"):]
+    step = text[text.index("- name: Say whether the committed pack"):]
     assert "git show HEAD:cases/proof-pack-sample/out/proof-pack.md" in step
     assert "--against" in step
+    # Rebuilt from the record in HEAD, not from this run's: the record carries the
+    # run's own timestamps, so a rebuild from a new one differs every time.
+    assert "committed-observation.json" in step
 
 
 def test_the_workflow_checks_the_signature_before_it_installs():

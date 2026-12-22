@@ -222,36 +222,46 @@ jobs:
             cases/proof-pack-sample/local-run
           if-no-files-found: warn
 
-      - name: Say whether the committed record is what this run produced
-        # No push. The record is uploaded above; this step's job is to say, in the
-        # job's own output, whether the committed build, record and pack are still
-        # what a run produces. A difference is red with the keys that differ
-        # named, because a record that quietly stops matching its build is the
-        # defect this product exists to prevent, one level up again.
+      - name: Say whether the committed pack is what the generator makes of the committed record
+        # The question this asks is the one worth asking: does the committed pack
+        # still match what the generator produces from the committed record? Drift in
+        # the generator, or a record edited without regenerating, fails it.
+        #
+        # It rebuilds from the record in HEAD, not from this run's record, because the
+        # record carries the run's own produced_at, probe seconds and run URL: a pack
+        # built from a new record differs from the committed one every time, so a
+        # comparison against this run's output could never pass, and a comparison that
+        # normalises those values would be a list of fields the check promises never
+        # to notice. Whether the committed record is the newest one is a different
+        # question, and the proposal branch is where it is answered.
         if: always()
         run: |
           set -euo pipefail
-          if [ ! -f cases/proof-pack-sample/local-run/observation.json ]; then
+          record=cases/proof-pack-sample/local-run/observation.json
+          if [ ! -f "$record" ]; then
             echo "::error title=no observation::this run wrote no observation, so there is no record to compare"
             exit 1
           fi
-          # Compared against the committed copies, not against the ones this job
-          # just wrote: a check that reads the files the same job regenerated
-          # compares them with themselves and always passes. That is a false
-          # assurance, and it is the exact shape this product exists to catch.
           mkdir -p "$RUNNER_TEMP/committed-out"
           git show HEAD:cases/proof-pack-sample/out/proof-pack.json \
             > "$RUNNER_TEMP/committed-out/proof-pack.json"
           git show HEAD:cases/proof-pack-sample/out/proof-pack.md \
             > "$RUNNER_TEMP/committed-out/proof-pack.md"
-          if python3 scripts/build_proof_pack_sample.py --check \
-               --against "$RUNNER_TEMP/committed-out"; then
-            echo "the committed build, record and pack are what this run produced" \
+          # The run's own record is put aside for the proposal step, and the committed
+          # one is put in its place for the rebuild.
+          cp "$record" "$RUNNER_TEMP/run-observation.json"
+          git show HEAD:"$record" > "$RUNNER_TEMP/committed-observation.json"
+          cp "$RUNNER_TEMP/committed-observation.json" "$record"
+          status=0
+          python3 scripts/build_proof_pack_sample.py --check \
+            --against "$RUNNER_TEMP/committed-out" || status=$?
+          cp "$RUNNER_TEMP/run-observation.json" "$record"
+          if [ "$status" -eq 0 ]; then
+            echo "the committed pack is what the generator makes of the committed record" \
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error title=the committed pack is not what this run produced::the generated files are in the run artefact proof-pack-sample-run; commit them from a reviewed change, not from this job"
-          git --no-pager diff --stat cases/proof-pack-sample || true
+          echo "::error title=the committed pack does not match the generator's output for the committed record::the first differing key or line is in the step output above; regenerate the pack from the committed record in a reviewed change"
           exit 1
 
       - name: Propose the generated files in a pull request

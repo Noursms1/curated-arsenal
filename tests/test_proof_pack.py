@@ -559,6 +559,42 @@ def test_the_pack_written_today_is_what_the_check_accepts(tmp_path):
     assert "markdown" in result.stdout
 
 
+def test_a_pack_rebuilt_from_the_committed_record_is_the_committed_pack():
+    """The check's question: does the generator still produce the committed pack?
+
+    Not "did another run produce a different one". The record carries the run's own
+    timestamps, so rebuilding from a new record would differ every time and the
+    comparison would be red whenever the pipeline worked.
+    """
+    builder = _load_builder()
+    fresh = builder.build_pack()
+    out = os.path.join(ROOT, "cases", "proof-pack-sample", "out")
+    committed = json.load(open(os.path.join(out, "proof-pack.json"), encoding="utf-8"))
+    assert builder._normalised(fresh) == builder._normalised(committed)
+    assert (builder._normalised_markdown(builder._render_for_check(fresh))
+            == builder._normalised_markdown(
+                open(os.path.join(out, "proof-pack.md"), encoding="utf-8").read()))
+
+
+def test_a_record_edited_without_regenerating_fails_the_check(tmp_path):
+    """A record edited without regenerating the pack is the drift this catches."""
+    builder = _load_builder()
+    case = tmp_path / "case"
+    shutil.copytree(os.path.join(ROOT, "cases", "proof-pack-sample"), case)
+    record = case / "local-run" / "observation.json"
+    document = json.loads(record.read_text(encoding="utf-8"))
+    # produced_at reaches the pack's run section, so an edit to it is a content
+    # difference the check has to see. The measured seconds would not be: the check
+    # normalises the timings, because a rebuild cannot reproduce them.
+    document["produced_at"] = "2026-12-22T00:00:01Z"
+    record.write_text(json.dumps(document, indent=1), encoding="utf-8")
+
+    fresh = builder.build_pack(case_dir=str(case))
+    committed = json.load(open(case / "out" / "proof-pack.json", encoding="utf-8"))
+    assert builder._normalised(fresh) != builder._normalised(committed), (
+        "an edited record produced the same pack, so the check cannot see it")
+
+
 def test_every_line_of_prose_in_the_pack_starts_with_a_capital():
     """A templated line whose subject went missing is caught here, not by a reader.
 
