@@ -34,7 +34,7 @@ and names the first one that stops the path before any work is done.
 | 1 | `accepting_submissions` | is the program taking reports at all | `config/mobile_stages.json` |
 | 2 | `stage` | does the policy let the stage this lead needs run | `config/mobile_stages.json` |
 | 3 | `basis` | how directly does the policy state the basis for its produce decision | `config/mobile_stages.json` |
-| 4 | `environment` | does the app stay alive in the environment we have | no record: an emulator run is the test |
+| 4 | `environment` | does the app stay alive in the environment we have | `config/mobile_environments.json`, with the run and probe that observed it |
 | 5 | `evidence_class` | does the class of evidence this lead produces pay here | `config/mobile_stages.json`, the produce record |
 | 6 | `instrumentation` | does the proof need runtime hooking, and is that permitted | `config/mobile_stages.json`, the runtime clause |
 | 7 | `repackaging` | does the proof need a modified build, and is that permitted | `config/mobile_stages.json`, the distribution clause and the record's own constraint |
@@ -42,17 +42,29 @@ and names the first one that stops the path before any work is done.
 
 **An unknown gate blocks rather than passes.** A gate whose record is missing, or whose
 question no record answers, is not an open door: the route stops there and names the
-test that settles it. Gate 4 is the standing case - nothing in the repository says
-whether the store build survives the emulator, so the route says unknown and the test is
-an install and a launch with logcat read for a Play Integrity or root-detection refusal,
-not an assumption that the app runs. The same rule covers a state the module does not
-know, a policy that never addresses runtime hooking, and a program with no record at
+test that settles it. Gate 4 is the standing case. The answer is a launch a probe
+observed, recorded in `config/mobile_environments.json` with the run, the commit and the
+probe that produced it, because an observation without its source is an assertion and a
+gate that passes on an assertion is the failure this gate exists to prevent: an entry
+with no source is not read, and an app nobody has launched is unknown. A recorded launch
+covers the package it names and no other. The same rule covers a state the module does
+not know, a policy that never addresses runtime hooking, and a program with no record at
 all: each is unknown, and none is read as permission.
 
 A closed or unknown gate carries `opens`, the condition that would open it, and a
 bounded gate does not stop the path at all: it runs, and its ceiling travels forward in
 the result. The gates after the first stop come back with no state, because the path
-never gets there. The stage gate refuses in the classes `apk_provenance` already uses
+never gets there.
+
+The Signal gate is the one gate that never stops a path. A Signal below a program's
+requirement does not prevent a report being submitted; it makes the report a trial
+rather than one that counts on the researcher's record. So the path stays open and the
+result carries `outcome: trial` with the requirement, the account's current value and
+what moves it. Closing is reserved for things that genuinely cannot proceed, because a
+gate with no way past is a wall, and a wall that is not really a wall teaches the
+operator to ignore the route.
+
+The stage gate refuses in the classes `apk_provenance` already uses
 (`program_not_accepting_submissions`, `stage_forbidden_by_policy`,
 `stage_silent_in_policy`), so one decision does not grow two vocabularies.
 

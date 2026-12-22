@@ -84,6 +84,27 @@ The rule is tested without a device. `tests/test_mobile_intent_survey.py` drives
 ranking, the marker plumbing and the stop-on-crash rule against canned responses, with
 the same fixture minus the crash as the control, so a survey that stopped early because
 the loop was wrong cannot pass as a survey that stopped for the crash.
+### The Signal gate stops nothing, and the environment gate reads a record
+`ROUTECOMMIT2` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `config/mobile_environments.json`, `docs/ANDROID-TOOLCHAIN.md`.
+
+Two corrections to the route, both of which change what it concludes.
+
+A Signal below a program's requirement does not prevent a report being submitted: it
+makes the report a trial rather than one that counts on the researcher's record. The
+route had it as a bound on the path; it is now a condition on the outcome, so the path
+stays open and the result carries `outcome: trial` with the requirement, the account's
+current value and what moves it. Closing is reserved for things that cannot proceed, and
+a wall that is not really a wall teaches the operator to ignore the route.
+
+The environment gate now reads a record instead of having none:
+`config/mobile_environments.json` holds what a launch probe observed, with the run, the
+commit and the probe that produced it. The first entry is Grab's store build,
+com.grabtaxi.passenger 5.81.0, alive at 60 seconds on the API 30 x86_64 emulator with no
+Play Integrity, SafetyNet, root, emulator or tamper check in 2,787 logcat lines, from
+run 50954120954 at a3813df. An entry with no source is not read at all: an observation
+without its source is an assertion, and a gate that passes on an assertion is the same
+failure as one that passes on inference. A recorded launch covers the package it names
+and no other.
 
 ### The route through the Android chain: every gate, and the first one that closes
 `4713678` - `engine/mobile_route.py`, `tests/test_mobile_route.py`, `docs/ANDROID-TOOLCHAIN.md`.

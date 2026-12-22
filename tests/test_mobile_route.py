@@ -60,7 +60,12 @@ OPEN_LEAD = {
     "reporter_signal": 3.0,
 }
 
-OPEN_OBSERVATIONS = {"environment": {"state": "stays_alive", "note": "launched and stayed up"}}
+OPEN_OBSERVATIONS = {"environment": {
+    "state": "stays_alive",
+    "note": "launched and stayed up",
+    "source": {"run": "https://example.invalid/actions/runs/1", "commit": "abcdef0",
+               "probe": "scripts/probe.sh"},
+}}
 OPEN_INTEL = {"subject_to_signal_requirement": False, "signal_requirement": None}
 
 LEAD = {
@@ -117,9 +122,9 @@ def test_a_bounded_stage_does_not_stop_the_path_and_carries_its_constraints_forw
 
 
 def test_an_unknown_gate_blocks_the_path_and_names_the_test_that_settles_it():
-    # Grab's record permits produce, and nothing in the repository says whether the
-    # app survives the emulator: the path is blocked at the environment gate.
-    result = mobile_route.resolve("grab", dict(LEAD))
+    # PayPal's record permits the path but nothing has launched the app, so the
+    # environment gate is unknown and names the test that settles it.
+    result = mobile_route.resolve("paypal", dict(LEAD))
 
     assert result["verdict"] == "blocked"
     assert result["stop"]["gate"] == 4
@@ -199,7 +204,7 @@ def test_a_repack_is_closed_by_the_policys_clause_or_by_the_records_own_constrai
     assert gate(result, "repackaging")["evidence"]["not_a_policy_quote"] is True
 
 
-def test_a_signal_below_the_requirement_bounds_the_path_rather_than_closing_it():
+def test_a_signal_below_the_requirement_leaves_the_path_open_and_marks_the_outcome_trial():
     intel = {"subject_to_signal_requirement": True, "signal_requirement": 1.0}
     result = mobile_route.resolve(
         "grab", dict(LEAD, reporter_signal=None),
@@ -212,10 +217,52 @@ def test_a_signal_below_the_requirement_bounds_the_path_rather_than_closing_it()
         "grab", dict(LEAD, reporter_signal=0.4),
         observations=OPEN_OBSERVATIONS, intel=intel,
     )
-    assert result["verdict"] == "open"
-    assert gate(result, "signal")["state"] == "bounded"
-    assert result["constraints"][0]["constraints"]["refusal"] == "signal_below_requirement"
-    assert "trial" in result["constraints"][0]["constraints"]["constraint"]
+    assert result["verdict"] == "open"              # a trial is not a stop
+    assert result["stop"] is None
+    assert gate(result, "signal")["state"] == "open"
+    assert result["outcome"]["state"] == "trial"
+    assert result["outcome"]["marker"] == mobile_route.SIGNAL_TRIAL
+    assert result["outcome"]["signal_requirement"] == 1.0
+    assert result["outcome"]["reporter_signal"] == 0.4
+    assert "at or above 1.0" in result["outcome"]["moves"]
+    assert "trial" in result["why"]
+
+    at_requirement = mobile_route.resolve(
+        "grab", dict(LEAD, reporter_signal=1.0),
+        observations=OPEN_OBSERVATIONS, intel=intel,
+    )
+    assert at_requirement["outcome"]["state"] == "counted"
+
+
+def test_an_environment_observation_advances_the_gate_only_when_it_carries_its_evidence():
+    # The launch the probe observed is a record, so the gate reads it and passes.
+    recorded = mobile_route.resolve("grab", dict(LEAD))
+    assert gate(recorded, "environment")["state"] == "open"
+    assert gate(recorded, "environment")["evidence"]["source"]["run"].endswith("50954120954")
+    assert gate(recorded, "environment")["evidence"]["source"]["commit"] == "a3813df"
+    assert recorded["stop"]["gate"] == 8            # and the route moves on to the Signal read
+
+    # The same words with no source are an assertion, and the gate does not pass on it.
+    asserted = mobile_route.resolve(
+        "grab", dict(LEAD), observations={"environment": {"state": "stays_alive"}})
+    assert gate(asserted, "environment")["state"] == "unknown"
+    assert "run, the commit and the probe" in gate(asserted, "environment")["settles"]
+    assert asserted["stop"]["gate"] == 4
+
+    # A recorded launch covers the package it names and no other.
+    other = mobile_route.resolve("grab", dict(LEAD, package="com.grabtaxi.driver2"))
+    assert gate(other, "environment")["state"] == "unknown"
+    assert "com.grabtaxi.driver2" in gate(other, "environment")["settles"]
+
+
+def test_grab_end_to_end_is_open_with_the_trial_outcome_and_no_stops():
+    intel = {"subject_to_signal_requirement": True, "signal_requirement": 1.0}
+    result = mobile_route.resolve("grab", dict(LEAD, reporter_signal=0.4), intel=intel)
+
+    assert result["verdict"] == "open", result["why"]
+    assert [entry["state"] for entry in result["gates"]] == ["open"] * 8
+    assert result["outcome"]["state"] == "trial"
+    assert result["constraints"] == []
 
 
 def test_no_state_is_upgraded_on_inference():

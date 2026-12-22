@@ -15,7 +15,7 @@ state that record gives it:
  1 accepting_submissions  config/mobile_stages.json, the field the tool's own gate asks first
  2 stage                  config/mobile_stages.json, the state of the stage the lead needs
  3 basis                  config/mobile_stages.json, how directly the policy states that state
- 4 environment            no record: an emulator run is the test, so an untested app is unknown
+ 4 environment            config/mobile_environments.json, the launch a probe observed and where it came from
  5 evidence_class         config/mobile_stages.json, the result class the produce record closes or admits
  6 instrumentation        config/mobile_stages.json, the runtime clause the record quotes
  7 repackaging            config/mobile_stages.json, the distribution clause and the record's own constraint
@@ -25,9 +25,10 @@ Three rules decide the verdict, and they are the reason the module exists:
 
 * **An unknown gate is not a pass.** A gate whose record is missing, or whose
   question no record answers, blocks the path and names the test that settles it.
-  Gate 4 is the clear case: nothing in the repository says whether the store build
-  stays alive on the emulator, so the route says "unknown" and the test is an
-  install and a launch, not an assumption.
+  Gate 4 is the clear case: an entry in config/mobile_environments.json counts only
+  when it carries the run, the commit and the probe that observed the launch, so an
+  app nobody has launched is unknown, and so is one whose launch was merely
+  asserted.
 * **No state is upgraded on inference.** A stage state this module does not know
   is unknown, not open; a policy that never addresses runtime hooking does not
   permit it; an absence of a prohibition is not a permission. The only states that
@@ -36,6 +37,13 @@ Three rules decide the verdict, and they are the reason the module exists:
   returns `opens`, so the record says what would have to change rather than only
   that the path stopped.
 
+One gate does not stop the path at all. A Signal below a program's requirement does
+not prevent a report being submitted: it makes the report a trial rather than one
+that counts on the researcher's record. So the Signal gate stays open and the
+result carries `outcome: trial` with the requirement, the account's current value
+and what moves it. A gate with no way past is a wall, and a wall that is not really
+a wall teaches the operator to ignore the route.
+
 The refusal classes the stage gate uses are the ones data/scripts/apk_provenance.py
 already refuses with (`program_not_accepting_submissions`,
 `stage_forbidden_by_policy`, `stage_silent_in_policy`), because the two must not
@@ -43,8 +51,8 @@ drift into two vocabularies for one decision. The classes the other gates add
 follow the same shape.
 
 Nothing here sends a request, reads a package or runs a device. The route is a
-reading of records, and the one gate with no record (the environment) is the one
-that says so.
+reading of records, and the environment gate reads a record a probe wrote rather
+than a claim about an app.
 """
 
 from __future__ import annotations
@@ -56,6 +64,7 @@ from typing import Any, Dict, List, Optional
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLICY_FILE = os.path.join(BASE_DIR, "config", "mobile_stages.json")
 PROFILES_FILE = os.path.join(BASE_DIR, "config", "program_profiles.json")
+ENVIRONMENTS_FILE = os.path.join(BASE_DIR, "config", "mobile_environments.json")
 
 STAGES = ("discover", "unpack", "analyse", "produce")
 
@@ -79,7 +88,9 @@ APP_REFUSED = "app_refused_in_environment"
 EVIDENCE_CLASS_CLOSED = "evidence_class_closed"
 INSTRUMENTATION_CLOSED = "instrumentation_closed"
 REPACK_FORBIDDEN = "repack_forbidden"
-SIGNAL_BELOW = "signal_below_requirement"
+# Not a refusal: a report below the requirement is submitted, as a trial. The
+# marker travels in the result's outcome, not in the list of things that stop a path.
+SIGNAL_TRIAL = "signal_trial"
 
 REFUSALS = (
     PROGRAM_CLOSED,
@@ -90,7 +101,6 @@ REFUSALS = (
     EVIDENCE_CLASS_CLOSED,
     INSTRUMENTATION_CLOSED,
     REPACK_FORBIDDEN,
-    SIGNAL_BELOW,
 )
 
 # The lead's own declarations. A value outside these is not read as a default:
@@ -146,6 +156,30 @@ def load_profiles(path: Optional[str] = None) -> Optional[Dict[str, Any]]:
         return None
 
 
+def load_environments(path: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """What a probe observed of a launch, per program, with where it came from."""
+    try:
+        with open(path or ENVIRONMENTS_FILE, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return None
+
+
+def _source_of(observation: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Where an observation came from, or None when it does not say.
+
+    An entry counts only when it names its origin: a run, a commit, a probe, a
+    path to the log. An observation that carries none of those is an assertion.
+    """
+    source = (observation or {}).get("source")
+    if isinstance(source, dict):
+        named = {key: value for key, value in source.items() if value}
+        return named or None
+    if isinstance(source, str) and source.strip():
+        return {"source": source.strip()}
+    return None
+
+
 def _handle_of(program: Any, profiles: Optional[Dict[str, Any]]) -> Optional[str]:
     """The handle the stage record is keyed by, resolving an alias when a profile knows it."""
     if not program:
@@ -188,7 +222,7 @@ def _record_constraint(record: Optional[Dict[str, Any]], needle: str) -> Optiona
 # The gates
 # ---------------------------------------------------------------------------
 def _gate(gid, state, *, source, source_kind, evidence=None, quote=None,
-          opens=None, settles=None, constraints=None, note=None):
+          opens=None, settles=None, constraints=None, note=None, outcome=None):
     return {
         "id": gid,
         "question": QUESTIONS[gid],
@@ -202,6 +236,7 @@ def _gate(gid, state, *, source, source_kind, evidence=None, quote=None,
         "constraints": constraints,
         "note": note,
         "refusal": None,
+        "outcome": outcome,
     }
 
 
@@ -346,31 +381,64 @@ def gate_basis(handle: Optional[str], record: Optional[Dict[str, Any]], lead: Di
     )
 
 
-def gate_environment(observations: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def gate_environment(handle: Optional[str], observations: Optional[Dict[str, Any]],
+                     environments: Optional[Dict[str, Any]], lead: Dict[str, Any]) -> Dict[str, Any]:
     """Gate 4: does the app stay alive in the environment we have.
 
-    No record answers this. Play Integrity or root detection may refuse the
-    emulator, and nothing short of an install and a launch settles it, so an
-    unobserved environment is unknown rather than assumed to work.
+    A launch is an observation, not an inference, and an observation without its
+    source is an assertion. So an entry counts only when it names the run, the
+    commit and the probe that produced it - the same standard the rest of this
+    repository holds a finding to - and an app nobody has launched is unknown
+    rather than assumed to run.
     """
-    source = "no record: an emulator run is the test"
-    observed = (observations or {}).get("environment") or {}
-    state = observed.get("state")
-    if state == "stays_alive":
-        return _gate("environment", OPEN, source=source, source_kind="evidence",
-                     evidence=observed,
-                     note=observed.get("note"))
-    if state == "refused":
-        return _closed(
-            "environment", APP_REFUSED, source=source, source_kind="evidence",
-            evidence=observed, quote=observed.get("reason"),
-            opens="a build that launches and keeps running on the emulator in use, or a device the app accepts",
+    source = "config/mobile_environments.json environments.%s" % (handle or "<none>")
+    observed = (observations or {}).get("environment")
+    if observed is None:
+        observed = (((environments or {}).get("environments") or {}).get(handle or "")) or None
+    if not observed:
+        return _unknown(
+            "environment", source=source, source_kind="none",
+            settles="install the store build on the emulator, launch it, and read logcat for a Play Integrity or root-detection refusal; record the run, the commit and the probe beside the result",
+            opens="a recorded launch that stays alive, with the source that observed it",
+            note="an untested app is not an app that runs",
         )
-    return _unknown(
-        "environment", source=source, source_kind="none",
-        settles="install the store build on the emulator, launch it, and read logcat for a Play Integrity or root-detection refusal",
-        opens="a recorded launch that stays alive",
-        note="an untested app is not an app that runs",
+
+    package = lead.get("package")
+    recorded_package = observed.get("package")
+    if package and recorded_package and package != recorded_package:
+        return _unknown(
+            "environment", source=source, source_kind="record",
+            settles="run the launch probe for %s; the recorded launch covers %s" % (package, recorded_package),
+            opens="a recorded launch of this package",
+            evidence={"package": package, "recorded_package": recorded_package},
+            note="a recorded launch covers the package it names and no other",
+        )
+
+    origin = _source_of(observed)
+    state = observed.get("state")
+    if state not in ("stays_alive", "refused"):
+        return _unknown(
+            "environment", source=source, source_kind="record",
+            settles="record what the launch did: stays_alive or refused",
+            opens="a recorded launch state",
+            evidence=observed,
+        )
+    if not origin:
+        return _unknown(
+            "environment", source=source, source_kind="record",
+            settles="record where the launch was observed: the run, the commit and the probe that produced it",
+            opens="the same observation carrying its source",
+            evidence=observed,
+            note="an observation with no source is an assertion, and a gate that passes on an assertion is the failure this gate exists to prevent",
+        )
+
+    if state == "stays_alive":
+        return _gate("environment", OPEN, source=source, source_kind="record",
+                     evidence=observed, note=observed.get("note"))
+    return _closed(
+        "environment", APP_REFUSED, source=source, source_kind="record",
+        evidence=observed, quote=observed.get("reason"),
+        opens="a build that launches and keeps running on the emulator in use, or a device the app accepts",
     )
 
 
@@ -548,21 +616,24 @@ def gate_signal(lead: Dict[str, Any], intel: Optional[Dict[str, Any]]) -> Dict[s
 
     The requirement is not in the repository: it is a field of the program's
     submission requirements, which engine/program_intel.py reads from the API.
-    Below it a report still lands, as a trial, so the gate is bounded rather than
-    closed - and acceptance of that trial is what opens the rest.
+    Below it a report still lands - as a trial, not on the researcher's record -
+    so the gate stays open and the result carries the outcome. A gate with no way
+    past is a wall, and a wall that is not really a wall teaches the operator to
+    ignore the route.
     """
     source = "engine/program_intel.py: subject_to_signal_requirement, signal_requirement"
     if not intel:
         return _unknown(
             "signal", source=source, source_kind="api",
             settles="read the program's submission requirements from the HackerOne API and the account's Signal from its HackerOne profile",
-            opens="a recorded requirement at or below the account's Signal",
+            opens="a recorded requirement, and the account's Signal beside it",
             note="no program intelligence record was supplied",
         )
     subject = intel.get("subject_to_signal_requirement")
     if subject is False:
         return _gate("signal", OPEN, source=source, source_kind="api",
-                     evidence={"subject_to_signal_requirement": False})
+                     evidence={"subject_to_signal_requirement": False},
+                     outcome={"state": "counted", "why": "the program has no Signal requirement in front of a submission"})
     if subject is not True:
         return _unknown(
             "signal", source=source, source_kind="api",
@@ -580,17 +651,22 @@ def gate_signal(lead: Dict[str, Any], intel: Optional[Dict[str, Any]]) -> Dict[s
         )
     if have >= requirement:
         return _gate("signal", OPEN, source=source, source_kind="api",
-                     evidence={"signal_requirement": requirement, "reporter_signal": have})
+                     evidence={"signal_requirement": requirement, "reporter_signal": have},
+                     outcome={"state": "counted", "signal_requirement": requirement,
+                              "reporter_signal": have,
+                              "why": "the account is at or above the program's Signal requirement"})
     return _gate(
-        "signal", BOUNDED, source=source, source_kind="api",
-        evidence={"signal_requirement": requirement, "reporter_signal": have},
-        constraints={
-            "constraint": "the report lands as a trial below the program's Signal requirement",
-            "refusal": SIGNAL_BELOW,
+        "signal", OPEN, source=source, source_kind="api",
+        evidence={"signal_requirement": requirement, "reporter_signal": have, "trial": True},
+        outcome={
+            "state": "trial",
+            "marker": SIGNAL_TRIAL,
             "signal_requirement": requirement,
             "reporter_signal": have,
+            "moves": "a Signal at or above %s on the HackerOne profile, or an accepted trial report" % requirement,
+            "why": "a report below the requirement is submitted, as a trial rather than on the researcher's record",
         },
-        opens="an accepted report, or a Signal at or above %s" % requirement,
+        note="the path stays open: a trial is a condition on the outcome, not a stop",
     )
 
 
@@ -601,14 +677,17 @@ def resolve(program: Any, lead: Optional[Dict[str, Any]] = None, *,
             policy: Optional[Dict[str, Any]] = None,
             profiles: Optional[Dict[str, Any]] = None,
             intel: Optional[Dict[str, Any]] = None,
-            observations: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+            observations: Optional[Dict[str, Any]] = None,
+            environments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Every gate for one program and one lead, in order, with the first stop named.
 
     `lead` declares what the work is: its `stage`, the `evidence_class` it will
-    produce, its `method` of proof, whether it needs a `repack`, and the
-    `reporter_signal` of the account. `intel` is engine/program_intel.py's record
-    of the program, and `observations` is what a test already found - today only
-    `environment`, the result of launching the app.
+    produce, its `method` of proof, whether it needs a `repack`, the `package` it
+    is about, and the `reporter_signal` of the account. `intel` is
+    engine/program_intel.py's record of the program, `observations` is what a test
+    already found - today only `environment`, the result of launching the app -
+    and `environments` is the record of past launches, read from
+    config/mobile_environments.json when it is not supplied.
 
     The gates after the first stop are returned with `state: None` and
     `reached: False`: the route says the path never gets there rather than
@@ -617,12 +696,13 @@ def resolve(program: Any, lead: Optional[Dict[str, Any]] = None, *,
     lead = dict(lead or {})
     handle = _handle_of(program, profiles if profiles is not None else load_profiles())
     record = _record(handle, policy if policy is not None else load_policy())
+    launch_records = environments if environments is not None else load_environments()
 
     builders = {
         "accepting_submissions": lambda: gate_accepting_submissions(handle, record),
         "stage": lambda: gate_stage(handle, record, lead),
         "basis": lambda: gate_basis(handle, record, lead),
-        "environment": lambda: gate_environment(observations),
+        "environment": lambda: gate_environment(handle, observations, launch_records, lead),
         "evidence_class": lambda: gate_evidence_class(handle, record, lead),
         "instrumentation": lambda: gate_instrumentation(handle, record, lead),
         "repackaging": lambda: gate_repackaging(handle, record, lead),
@@ -650,6 +730,7 @@ def resolve(program: Any, lead: Optional[Dict[str, Any]] = None, *,
                 "constraints": None,
                 "note": None,
                 "refusal": None,
+                "outcome": None,
             })
             continue
         gate = builders[gid]()
@@ -680,6 +761,12 @@ def resolve(program: Any, lead: Optional[Dict[str, Any]] = None, *,
         if gate["reached"] and gate["state"] == BOUNDED and gate["constraints"]
     ]
 
+    outcome = None
+    if not closed_at and not blocked_at:
+        signal_gate = next((g for g in gates if g["id"] == "signal" and g["reached"]), None)
+        if signal_gate is not None:
+            outcome = signal_gate.get("outcome")
+
     if closed_at:
         verdict = "closes"
         stop = closed_at
@@ -693,9 +780,10 @@ def resolve(program: Any, lead: Optional[Dict[str, Any]] = None, *,
     else:
         verdict = "open"
         stop = None
-        why = "%s: every gate is open%s" % (
+        why = "%s: every gate is open%s%s" % (
             handle or program,
-            "; %d gate(s) bound the proof" % len(constraints) if constraints else "")
+            "; %d gate(s) bound the proof" % len(constraints) if constraints else "",
+            "; the report lands as a trial, not on the record" if (outcome or {}).get("state") == "trial" else "")
 
     return {
         "program": handle,
@@ -704,5 +792,6 @@ def resolve(program: Any, lead: Optional[Dict[str, Any]] = None, *,
         "verdict": verdict,
         "stop": stop,
         "constraints": constraints,
+        "outcome": outcome,
         "why": why,
     }

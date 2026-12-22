@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "_comment": "What a launch on the emulator actually did, per program, with where the observation came from. This is the record engine/mobile_route.py reads for its environment gate, and the reason it is a file rather than a line in the code: a gate that passes on an assertion is the same failure as a gate that passes on inference, so an entry is read only when it carries the source of the observation - the run, the commit and the probe that produced it. An entry with no source is not read at all, and the gate stays unknown. The states are stays_alive (the app installed, launched and was still running when the probe stopped looking) and refused (it was closed by Play Integrity, root detection or another check, with the check named in the observation). A recorded launch covers the package it names and no other: another package of the same program needs its own entry.",
+  "environments": {
+    "grab": {
+      "state": "stays_alive",
+      "package": "com.grabtaxi.passenger",
+      "version": "5.81.0",
+      "device": "API 30 x86_64 emulator",
+      "observed": "installed, launched, and still alive at 60 seconds; 2,787 logcat lines with no Play Integrity, SafetyNet, root, emulator or tamper check firing; the arm64-only native libraries ran through the platform's ARM translation with no UnsatisfiedLinkError",
+      "checked": "2026-12-22",
+      "source": {
+        "run": "https://github.com/Noursms1/curated-arsenal/actions/runs/50954120954",
+        "commit": "a3813df",
+        "probe": "scripts/grab_launch_probe.sh",
+        "workflow": ".github/workflows/android-emulator.yml"
+      }
+    }
+  }
+}
