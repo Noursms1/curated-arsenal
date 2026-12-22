@@ -9,6 +9,43 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The stage record gains a bounded state, and a closed program gates its own stages
+`0079f0e` - `config/mobile_stages.json`, `data/scripts/apk_provenance.py`,
+`tests/test_apk_provenance.py`, `docs/ANDROID-TOOLCHAIN.md`, `data/tools.json`.
+
+A policy can set a ceiling on a proof without granting one, and the record had no
+state for that: a stage was permitted or it was refused. PayPal's Program Terms
+sentence is exactly that shape - do not modify any files or data, and do not access
+anything beyond what is needed to prove the vulnerability - so it is neither a grant
+of a particular means of proof nor a silence. `bounded` is the fifth state: the stage
+runs, and the ceiling travels in the result rather than staying in the file.
+
+PayPal's produce stage is now bounded, with the basis marked `implied` because the
+policy never says in words that a proof may run. Its constraints are recorded
+separately and say where each comes from: the purpose (minimum proof, stop at the
+first sufficient evidence), the policy's own limits (no modifying files or data, no
+access beyond the proof, a rooted or modified device out of scope, non-disruptive
+testing until 2027-02-01), and this record's own operational constraint - an
+unmodified device - flagged so it cannot be read as PayPal's words.
+
+Every program now also carries `basis_strength` and `accepting_submissions`. Gojek is
+closed to submissions, and that gate is asked before any stage: its produce stage is
+permitted and that permission is not an open door, so a run there is refused as
+`program_not_accepting_submissions` rather than judged stage by stage. Grab stays
+permitted on its own sentence, with the closures it actually has - Frida and Appmon
+runtime work, and the crash-only result class - and with the absence of a repack
+clause written down, because the modified-APK clause belongs to Gojek and reading it
+into Grab would refuse a stage Grab admits. The separate harness, the store build and
+no repack are recorded as this repository's choices at Grab, not as a Grab rule.
+
+In code, `bounded` is allowed and carries its constraints out; an unrecognised state
+is still refused, because a state the code does not know is not evidence that the
+stage may run. Four tests hold that: the bounded run and its constraints in the
+result, the unknown state refused, Gojek refused before its stage, and Grab carrying
+its own closures and none of Gojek's. `data/tools.json` is re-sealed for the edited
+script, and the docs matrix is now one row per program with its state, basis,
+constraints, whether reports are accepted, and the sentence it rests on.
+
 ### Stage four is admitted for two more programs, and PayPal's rests on the sentence that decides it
 `cb102c6` - `config/mobile_stages.json`, `docs/ANDROID-TOOLCHAIN.md`.
 
