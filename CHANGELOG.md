@@ -9,6 +9,15 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The door fits a phone, and the sample stops contradicting itself
+`PENDING` - `templates/index.html`, `templates/sample.html`, `engine/sample_pack.py`, `static/css/style.css`, `tests/test_sample.py`, `tests/test_door.py`.
+
+The home page carried no viewport meta, so a phone laid it out at the browser's default 980 px and shrank the result: the door read as a desktop page squeezed into a handset, with most of the screen empty. It now declares `width=device-width, initial-scale=1`, as the sample and pilot pages already did.
+
+Every table in the sample pack sat directly in its column, so a table whose content was wider than that column made the whole page scroll sideways - at 390 px the widest row reached 823 px inside a 326 px box. Each table is now inside a box that scrolls horizontally, so the page itself never does and no column is cut off without a scrollbar saying it is there. The verdict cards a phone shows wrap a long identifier instead of widening the card past the screen.
+
+The hand-written "Read this first" box said the sample build was "signed with a key generated in the job that built it". That was true before the sample was signed off the runner, and false afterwards: the pack below it says the build is signed by the case's one fixed test-only key, pinned, and that this is not the vendor's. The box now says what the pack says. A test holds the two sentences together, and another holds every pack table inside its scroll box.
+
 ### The home page stops selling tools, the request form gets a claim, and a request is stored once and announced once
 `PENDING` - `templates/index.html`, `templates/pilot.html`, `templates/sample.html`, `templates/admin.html`, `static/css/style.css`, `static/js/admin.js`, `engine/pilot.py`, `app.py`, `README.md`, `docs/PILOT.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_door.py`, `tests/test_pilot.py`.
 

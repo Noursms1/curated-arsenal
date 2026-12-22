@@ -181,6 +181,17 @@ def extract_verdicts(html: str):
     wrapper["class"] = "verdict-table"
     table.wrap(wrapper)
 
+    # Every table in the pack, not only this one, sits in a box that scrolls: a table whose
+    # content is wider than the column it is in makes the whole page scroll sideways, and a
+    # reader who has to drag the page to read a row has lost the document. The box contains
+    # the overflow; nothing is hidden and nothing is cut off.
+    for each in soup.find_all("table"):
+        if each.parent is not None and "table-scroll" in (each.parent.get("class") or []):
+            continue
+        box = soup.new_tag("div")
+        box["class"] = "table-scroll"
+        each.wrap(box)
+
     # The cards are the narrow rendering of this table, so they go where the table is: under
     # the section heading the pack already has, in document order. A phone reader meets the
     # verdicts after the pack has said what it is, not before the title.

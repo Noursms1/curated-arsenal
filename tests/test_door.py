@@ -59,3 +59,10 @@ def test_the_tool_pages_and_the_request_form_still_answer(client):
     assert client.get("/refusals").status_code == 200
     assert client.get("/request-access").status_code == 200
     assert client.get("/tool/crtsh").status_code in (200, 404)
+
+
+def test_the_door_tells_a_phone_how_wide_it_is(client):
+    """Without a viewport meta a phone lays the page out at 980 px and shrinks it, which is
+    how the door read as a site nobody finished."""
+    page = client.get("/").get_data(as_text=True)
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page

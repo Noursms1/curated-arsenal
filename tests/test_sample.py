@@ -206,3 +206,26 @@ def test_the_scroll_notice_sits_with_a_table_that_scrolls(client):
     # can see is the same as no notice.
     hidden = soup.select_one(".verdict-table")
     assert hidden not in hint.parents
+
+
+def test_every_table_in_the_pack_sits_in_a_box_that_scrolls(client):
+    """A table wider than its column makes the page scroll sideways, and the reader loses
+    the document. Each one is contained rather than cut off: the box scrolls, nothing hides."""
+    from bs4 import BeautifulSoup
+
+    page = BeautifulSoup(client.get("/sample").get_data(as_text=True), "html.parser")
+    tables = page.select(".sample-pack table")
+    assert tables, "the sample pack renders no table"
+    for table in tables:
+        parent = table.parent
+        assert "table-scroll" in (parent.get("class") or []), \
+            "a pack table is outside the box that contains its width"
+
+
+def test_the_read_this_first_box_does_not_contradict_the_pack(client):
+    """The box is hand-written and the pack is generated; the hand-written one went stale once
+    and claimed a signing story the pack no longer tells."""
+    page = client.get("/sample").get_data(as_text=True)
+    assert "a key generated in the job that built it" not in page
+    assert "test-only key" in page
+    assert "EA:EE:79:B6" in page
