@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### The catalogue's tally and its declaration set agree with the registry again
-`0000000` - `docs/VERDICTS.md`, `tests/test_class_filter.py`.
+`7da046c` - `docs/VERDICTS.md`, `tests/test_class_filter.py`.
 
 `docs/VERDICTS.md` closed its honest-state paragraph with the count the catalogue kept
 when it was smaller: 86 live ids, 63 of them calling the counter, 23 that never do. Two
