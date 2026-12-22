@@ -192,6 +192,16 @@ the decision as outstanding.
 
 ## 2026-12-21
 
+### CI checks out the full history, because a test asks git for it
+`4886d1b` - `.github/workflows/ci.yml`.
+
+The refusal records name the commit that refused a run, and the test that checks them asks
+git whether that commit is in this repository. `actions/checkout` defaults to a depth-1
+shallow clone, so the tip was there and every older commit was not: the check failed on CI
+for a reason that had nothing to do with the change, while passing locally on a full clone.
+The claim is the right one, so the environment changed - `fetch-depth: 0` on all four
+checkout steps, not only the two that failed.
+
 ### A header placeholder that does not render is refused, and three profiles stop writing one
 `c1a0058` - `engine/program_profiles.py`, `config/program_profiles.json`, `tests/test_program_profiles.py`.
 
