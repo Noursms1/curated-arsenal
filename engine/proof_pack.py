@@ -301,7 +301,7 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
         word = CANNOT_DETERMINE
         first = next(item for item in chain if item["tag"] == tag)
         reason = ("the claim cannot be determined: %s is %s (%s)"
-                  % (first["id"], TAG_MEANING[tag], first["shows"]))
+                  % (first["id"], _TAG_SHORT.get(tag, tag), first["shows"]))
     elif tag in STRONG:
         word = SUPPORTED
         reason = "every critical link is Arsenal's own reading, run or quote"
@@ -586,7 +586,7 @@ def render(a_pack: Dict[str, Any]) -> str:
     for tag in TAGS:
         add("| `%s` | %s |" % (tag, TAG_MEANING[tag]))
     add("")
-    add("This pack does not say %s." % "; ".join(NOT_SAID) + ".")
+    add("This pack does not say %s." % "; ".join(NOT_SAID))
     add("")
 
     counts = a_pack.get("counts") or {}
@@ -641,6 +641,9 @@ def render(a_pack: Dict[str, Any]) -> str:
                 % (_cell(row.get("kind")), _cell(row.get("name")),
                    _cell(row.get("declared")), _cell(row.get("effective")),
                    _cell(row.get("basis")), _cell(row.get("permission") or "none")))
+        add("")
+    if surface.get("counts"):
+        add(surface["counts"])
         add("")
     if surface.get("note"):
         add(surface["note"])
@@ -814,6 +817,10 @@ def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, 
             if item.get("tag") in STRONG:
                 add("- `%s` (%s): %s" % (item["id"], _TAG_SHORT.get(item["tag"]),
                                          item.get("shows")))
+        for item in finding.get("chain") or []:
+            if item.get("tag") == CLIENT:
+                add("- `%s` (the customer's own evidence, unverified): %s"
+                    % (item["id"], item.get("shows")))
         for item in finding.get("chain") or []:
             if item.get("tag") == CONTRADICTED:
                 add("- `%s` (contradicted): %s" % (item["id"], item.get("shows")))

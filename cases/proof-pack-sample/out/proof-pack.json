@@ -1,0 +1,699 @@
+{
+ "format": "proof-pack/2",
+ "case": {
+  "id": "pp-northwind-tickets-4-2-1",
+  "title": "Northwind Tickets 4.2.1, three claims from a mobile testing company",
+  "customer": "Redline Mobile Testing (synthetic)",
+  "program": "Northwind Mobility",
+  "synthetic": true,
+  "notes": [
+   "Synthetic case: the app, the policy and the customer's evidence were written for this sample, and the package id is under .example.",
+   "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
+  ]
+ },
+ "generated_at": "2026-12-22T10:42:58Z",
+ "vocabulary": {
+  "verdicts": [
+   "supported",
+   "unsupported",
+   "cannot_determine"
+  ],
+  "meaning": {
+   "supported": "every critical link is Arsenal's own reading, run or quote",
+   "unsupported": "the evidence contradicts the claim",
+   "cannot_determine": "a critical link is the customer's unverified evidence, or is missing, and the pack names which"
+  },
+  "tags": {
+   "recomputed_from_supplied_apk": "computed by Arsenal from the APK it holds",
+   "observed_in_local_run": "observed by Arsenal in a run it made itself",
+   "quoted_from_policy_snapshot": "quoted from the policy document Arsenal was given",
+   "client_supplied_unverified": "supplied by the customer, not verified by Arsenal",
+   "derived": "computed from other items, and no stronger than the weakest of them",
+   "missing": "the check did not run, or nothing was supplied",
+   "contradicted": "the evidence says the opposite"
+  },
+  "strong": [
+   "recomputed_from_supplied_apk",
+   "observed_in_local_run",
+   "quoted_from_policy_snapshot"
+  ],
+  "not_said": [
+   "that the app is free of vulnerabilities",
+   "that a vulnerability is confirmed",
+   "that a report will be accepted or paid",
+   "that the customer is authorised, beyond what their own policy file says"
+  ]
+ },
+ "artefact": {
+  "name": "northwind-tickets-4.2.1.apk",
+  "sha256": "e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0",
+  "bytes": 8591,
+  "package": "com.northwind.tickets",
+  "tag": "client_supplied_unverified",
+  "members": [
+   {
+    "name": "AndroidManifest.xml",
+    "size": 2276,
+    "compressed_size": 818,
+    "method": "deflate",
+    "crc32": "ad511c15",
+    "sha256": "cc9f9365d5e3582da62fc9dd4f3cd4beb2beb24acce6551779943d38ea8e4b04"
+   },
+   {
+    "name": "resources.arsc",
+    "size": 40,
+    "compressed_size": 40,
+    "method": "stored",
+    "crc32": "1336500b",
+    "sha256": "1fa3cb291285348ec1b33c85e7317d989467707f4791c4e5302f2d312d1e18c8"
+   },
+   {
+    "name": "classes.dex",
+    "size": 1460,
+    "compressed_size": 883,
+    "method": "deflate",
+    "crc32": "7bb7155f",
+    "sha256": "bdaf9fa4d39be11c90c4c0deed73bd42675ebb70c8b18c0667c0be3df0a77b2d"
+   },
+   {
+    "name": "META-INF/SAMPLE.SF",
+    "size": 412,
+    "compressed_size": 299,
+    "method": "deflate",
+    "crc32": "7c97b379",
+    "sha256": "2874a646d6f0a13eee728ea96b5cdd8fe0bd388c7ddcc53975828d5d6e5946f3"
+   },
+   {
+    "name": "META-INF/SAMPLE.RSA",
+    "size": 1254,
+    "compressed_size": 1086,
+    "method": "deflate",
+    "crc32": "a746299e",
+    "sha256": "821122971bc031a7a7798f63cebff7a0fb7a02a5179d903cfb65f7e0bff3eb81"
+   },
+   {
+    "name": "META-INF/MANIFEST.MF",
+    "size": 285,
+    "compressed_size": 218,
+    "method": "deflate",
+    "crc32": "465b3cb1",
+    "sha256": "878e2cd1604b010e935f2ac472c20f7f90633cfe8fd533c709867f05c0a0274a"
+   }
+  ],
+  "signature_note": "signed with a key made in the run that built it, so the bytes are the build that ran and nothing ties them to the vendor",
+  "identity_note": "the build is what the customer says it is: the signature is the sample's own, and Arsenal did not obtain the file from the vendor"
+ },
+ "surface": {
+  "components": [
+   {
+    "kind": "activity",
+    "name": ".share.ShareReceiverActivity",
+    "declared": "not declared",
+    "effective": true,
+    "basis": "intent_filter_default_exported",
+    "permission": null
+   }
+  ],
+  "counts": "The manifest declares: activity: 1 exported, 0 declared not exported; service: 0 exported, 1 declared not exported.",
+  "deep_links": [
+   {
+    "uri": "northwind://share",
+    "component": ".share.ShareReceiverActivity",
+    "reachable": "reachable by any app"
+   }
+  ],
+  "note": "Export state is resolved for the platform, not for the attribute: a component with an intent filter and no android:exported is exported on a targetSdk below 31."
+ },
+ "policy": {
+  "document": {
+   "name": "policy.md",
+   "sha256": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce"
+  },
+  "sections": [
+   {
+    "stage": "analyse",
+    "class": "offline",
+    "state": "silent",
+    "quote": null
+   },
+   {
+    "stage": "produce",
+    "class": "automated",
+    "state": "quoted",
+    "quote": "- Automated scanners are not permitted against our production API. Test accounts",
+    "rule": "no-scanners"
+   }
+  ]
+ },
+ "findings": [
+  {
+   "id": "C-1",
+   "statement": "Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.",
+   "class": "android_exported_component",
+   "verdict": "supported",
+   "tag": "observed_in_local_run",
+   "reason": "every critical link is Arsenal's own reading, run or quote",
+   "chain": [
+    {
+     "id": "L1",
+     "kind": "manifest export state, two readers",
+     "tag": "recomputed_from_supplied_apk",
+     "declared": "recomputed_from_supplied_apk",
+     "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
+     "problem": null
+    },
+    {
+     "id": "L2",
+     "kind": "the harness run",
+     "tag": "observed_in_local_run",
+     "declared": "observed_in_local_run",
+     "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
+     "problem": null
+    }
+   ],
+   "context": [
+    "L3"
+   ],
+   "would_change": "nothing in the customer's evidence: this one is Arsenal's own reading and its own run, and it stands or falls with them",
+   "steps": [
+    {
+     "does": "Read the component in the manifest of the delivered copy: an intent filter and no android:exported on a targetSdk 30 build.",
+     "using": [
+      "L1"
+     ]
+    },
+    {
+     "does": "Install the build and a harness that declares no permissions, then send one ordinary SEND intent from the harness and read the result.",
+     "using": [
+      "L2"
+     ]
+    }
+   ],
+   "notes": []
+  },
+  {
+   "id": "C-2",
+   "statement": "The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent.",
+   "class": "android_intent_redirection",
+   "verdict": "unsupported",
+   "tag": "contradicted",
+   "reason": "the evidence contradicts the claim: the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session (L6)",
+   "chain": [
+    {
+     "id": "L1",
+     "kind": "manifest export state, two readers",
+     "tag": "recomputed_from_supplied_apk",
+     "declared": "recomputed_from_supplied_apk",
+     "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
+     "problem": null
+    },
+    {
+     "id": "L2",
+     "kind": "the harness run",
+     "tag": "observed_in_local_run",
+     "declared": "observed_in_local_run",
+     "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
+     "problem": null
+    },
+    {
+     "id": "L4",
+     "kind": "the customer's report, supplied",
+     "tag": "client_supplied_unverified",
+     "declared": "client_supplied_unverified",
+     "shows": "the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it",
+     "problem": null
+    },
+    {
+     "id": "L6",
+     "kind": "the claim's assumption, against the evidence",
+     "tag": "contradicted",
+     "declared": "contradicted",
+     "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
+     "problem": null
+    }
+   ],
+   "context": [
+    "L5",
+    "L7"
+   ],
+   "would_change": "a token that differs between two accounts and is rejected once the account is signed out, captured with the raw intent and the build's hash. The value this build returns is the same constant for every caller",
+   "steps": [
+    {
+     "does": "Compare the value the harness received with the string literals in the build.",
+     "using": [
+      "L2",
+      "L3"
+     ]
+    },
+    {
+     "does": "Repeat the intent with no account signed in and compare the value.",
+     "using": [
+      "L2"
+     ]
+    }
+   ],
+   "notes": [
+    "The build returns the same value to a caller with no account, so what the customer has shown is reachability. Reachability is a real property of this build and the first finding says so; it is not an account takeover."
+   ]
+  },
+  {
+   "id": "C-3",
+   "statement": "The app leaks account session tokens to any caller. Screenshot of the returned token attached.",
+   "class": "android_secret_literal",
+   "verdict": "cannot_determine",
+   "tag": "missing",
+   "reason": "the claim cannot be determined: L8 is missing (no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat)",
+   "chain": [
+    {
+     "id": "L7",
+     "kind": "a screenshot, supplied",
+     "tag": "client_supplied_unverified",
+     "declared": "client_supplied_unverified",
+     "shows": "a screenshot of the harness screen showing token=NW-DEMO-TOKEN-0001",
+     "problem": null
+    },
+    {
+     "id": "L5",
+     "kind": "the customer's device log, supplied",
+     "tag": "client_supplied_unverified",
+     "declared": "client_supplied_unverified",
+     "shows": "the customer's log shows the same token coming back from the same component, and their own follow-up call made with it",
+     "problem": null
+    },
+    {
+     "id": "L8",
+     "kind": "the bindings a screenshot would need",
+     "tag": "missing",
+     "declared": "missing",
+     "shows": "no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat",
+     "problem": null
+    }
+   ],
+   "context": [],
+   "would_change": "the raw intent and the device log from the run that produced the screenshot, with the APK hash and the version, so the same intent can be replayed against the build in this pack",
+   "steps": [
+    {
+     "does": "Read the screenshot the customer supplied.",
+     "using": [
+      "L7"
+     ]
+    },
+    {
+     "does": "Check whether any raw intent, build hash or version came with it.",
+     "using": [
+      "L8"
+     ]
+    }
+   ],
+   "notes": [
+    "Nothing here contradicts the screenshot. What is missing is what would tie it to this build, and that is a different thing from it being false."
+   ]
+  }
+ ],
+ "counts": {
+  "supported": 1,
+  "unsupported": 1,
+  "cannot_determine": 1
+ },
+ "links": [
+  {
+   "id": "L1",
+   "kind": "manifest export state, two readers",
+   "tag": "recomputed_from_supplied_apk",
+   "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
+   "source": "android_manifest_audit and apk_surface, on the delivered copy",
+   "inputs": [],
+   "locator": "AndroidManifest.xml: <activity android:name=\".share.ShareReceiverActivity\">",
+   "excerpt": "Exported activity: .share.ShareReceiverActivity",
+   "sha256": "e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0",
+   "run": {
+    "verdict": "found",
+    "reason": "found_with_pair"
+   }
+  },
+  {
+   "id": "L2",
+   "kind": "the harness run",
+   "tag": "observed_in_local_run",
+   "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51036539752",
+   "inputs": [],
+   "locator": "local-run/observation.json",
+   "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
+   "sha256": "e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0",
+   "run": null
+  },
+  {
+   "id": "L3",
+   "kind": "byte search over every member",
+   "tag": "recomputed_from_supplied_apk",
+   "shows": "the token the harness received, NW-DEMO-TOKEN-0001, is byte-identical to a string literal in classes.dex, so it is compiled into the build and is the same in every install",
+   "source": "the container's own members",
+   "inputs": [],
+   "locator": "AndroidManifest.xml, resources.arsc, classes.dex, META-INF/SAMPLE.SF, META-INF/SAMPLE.RSA, META-INF/MANIFEST.MF",
+   "excerpt": "searched 6 members for NW-DEMO-TOKEN-0001: classes.dex",
+   "sha256": "e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0",
+   "run": {
+    "verdict": "found",
+    "reason": "found_with_pair"
+   }
+  },
+  {
+   "id": "L6",
+   "kind": "the claim's assumption, against the evidence",
+   "tag": "contradicted",
+   "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
+   "source": "L2 and L3",
+   "inputs": [
+    "L2",
+    "L3"
+   ],
+   "locator": null,
+   "excerpt": null,
+   "sha256": null,
+   "run": null
+  },
+  {
+   "id": "L4",
+   "kind": "the customer's report, supplied",
+   "tag": "client_supplied_unverified",
+   "shows": "the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it",
+   "source": "report.txt as supplied, redacted",
+   "inputs": [],
+   "locator": "report.txt:9",
+   "excerpt": "FINDING 1 (critical) - account takeover through the exported share activity",
+   "sha256": null,
+   "run": null
+  },
+  {
+   "id": "L5",
+   "kind": "the customer's device log, supplied",
+   "tag": "client_supplied_unverified",
+   "shows": "the customer's log shows the same token coming back from the same component, and their own follow-up call made with it",
+   "source": "logcat.txt as supplied, redacted",
+   "inputs": [],
+   "locator": "logcat.txt:7",
+   "excerpt": "12-21 18:31:19.550  4102  4102 I Harness : result extras token=NW-DEMO-TOKEN-0001 account=none",
+   "sha256": null,
+   "run": null
+  },
+  {
+   "id": "L7",
+   "kind": "a screenshot, supplied",
+   "tag": "client_supplied_unverified",
+   "shows": "a screenshot of the harness screen showing token=NW-DEMO-TOKEN-0001",
+   "source": "screenshot.png as supplied, redacted",
+   "inputs": [],
+   "locator": "screenshot.png",
+   "excerpt": null,
+   "sha256": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
+   "run": null
+  },
+  {
+   "id": "L8",
+   "kind": "the bindings a screenshot would need",
+   "tag": "missing",
+   "shows": "no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat",
+   "source": "nothing was supplied",
+   "inputs": [],
+   "locator": null,
+   "excerpt": null,
+   "sha256": null,
+   "run": null
+  }
+ ],
+ "runs": [
+  {
+   "tool": "apk_surface",
+   "version": "1.0.0",
+   "verdict": "found",
+   "reason": "found_with_pair",
+   "requests_sent": 0,
+   "files_examined": 1
+  },
+  {
+   "tool": "android_manifest_audit",
+   "version": "1.0.0",
+   "verdict": "found",
+   "reason": "found_with_pair",
+   "requests_sent": 0,
+   "files_examined": 1
+  },
+  {
+   "tool": "apk_deeplink_map",
+   "version": "1.0.0",
+   "verdict": "found",
+   "reason": "found_with_pair",
+   "requests_sent": 0,
+   "files_examined": 1
+  }
+ ],
+ "intake": {
+  "received_at": "2026-12-21T18:40:00Z",
+  "files": [
+   {
+    "name": "logcat.txt",
+    "sha256": "82e172e26271f2b7d77ee318774ca48608f10aa2ada7de9f9c1b8faaf91be4b9",
+    "bytes": 1368
+   },
+   {
+    "name": "report.txt",
+    "sha256": "e99f676e466f279b298b8ab198201a2e498f007fea3bdfdfec8bdb712ce4ba41",
+    "bytes": 1482
+   },
+   {
+    "name": "screenshot.png",
+    "sha256": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
+    "bytes": 18492
+   },
+   {
+    "name": "policy.md",
+    "sha256": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce",
+    "bytes": 888
+   }
+  ]
+ },
+ "local_run": {
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51036539752",
+  "commit": "6335f85c2808ab6cf863080b729b4fd77cb083d7",
+  "apk_sha256": "e881ead7d46dadf42c61746bff5f4d1a2d79b38faff974b8f1c06821575c9fc0",
+  "produced_at": "2026-12-22T10:42:58Z",
+  "device": {
+   "serial": "EMULATOR37X3X10X0",
+   "api": "30",
+   "abi": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+   "fingerprint": "google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys"
+  }
+ },
+ "detections": [
+  {
+   "tool": "apk_surface",
+   "kind": "android_exported",
+   "title": "Exported activity: .share.ShareReceiverActivity",
+   "severity": "medium",
+   "detail": "activity .share.ShareReceiverActivity is reachable by another app: it declares an intent filter and no android:exported, and the app targets API 30, where the platform default is exported; no permission guards it, so any app on the device can start it; answers 1 intent filter(s) for android.intent.action.SEND"
+  },
+  {
+   "tool": "android_manifest_audit",
+   "kind": "android_exported",
+   "title": "Exported activity: .share.ShareReceiverActivity",
+   "severity": "medium",
+   "detail": "activity .share.ShareReceiverActivity is reachable by another app: it declares an intent filter and no android:exported, and the app targets API 30, where the platform default is exported; no permission guards it, so any app on the device can start it; answers 1 intent filter(s) for android.intent.action.SEND"
+  },
+  {
+   "tool": "apk_deeplink_map",
+   "kind": "android_deeplink_entry_point",
+   "title": "northwind://share reachable by any app: .share.ShareReceiverActivity",
+   "severity": "high",
+   "detail": ".share.ShareReceiverActivity declares northwind://share on activity, which is exported (filter_exported_before_target_31), not disabled, and guarded by no permission; the DEX names 0 key(s) and 0 candidate screen name(s) for it"
+  }
+ ],
+ "redaction": {
+  "items": [
+   {
+    "name": "logcat.txt",
+    "path": "out/evidence/logcat.txt",
+    "sha256_supplied": "82e172e26271f2b7d77ee318774ca48608f10aa2ada7de9f9c1b8faaf91be4b9",
+    "sha256_kept": "ca55d94abdcb4fd6e9346dbdab241b452efe31f4c6606796656e65a400cf2839",
+    "removals": [
+     {
+      "line": 8,
+      "rule": "internal_host",
+      "class": "infrastructure",
+      "why": "a host inside the customer's own network, which is not theirs to publish",
+      "replacement": "<redacted:internal_host#1>"
+     },
+     {
+      "line": 9,
+      "rule": "jwt",
+      "class": "credential",
+      "why": "a signed token that authenticates as whoever it was issued to",
+      "replacement": "<redacted:jwt#1>"
+     },
+     {
+      "line": 11,
+      "rule": "email",
+      "class": "personal_data",
+      "why": "an address that identifies a person, and the account it belongs to",
+      "replacement": "<redacted:email#1>"
+     },
+     {
+      "line": 11,
+      "rule": "device_serial",
+      "class": "device_identifier",
+      "why": "a serial that identifies one physical handset",
+      "replacement": "<redacted:device_serial#1>"
+     }
+    ],
+    "kept": [
+     {
+      "line": 7,
+      "rule": "named_subject",
+      "class": "subject_value",
+      "why": "the value the claim is about: a constant compiled into the sample build, not a credential, and removing it would remove the subject"
+     }
+    ]
+   },
+   {
+    "name": "report.txt",
+    "path": "out/evidence/report.txt",
+    "sha256_supplied": "e99f676e466f279b298b8ab198201a2e498f007fea3bdfdfec8bdb712ce4ba41",
+    "sha256_kept": "8d16031ec2ac1b7f963797d34a45a4be23c1ad9ed49429c948a5ccff02250c67",
+    "removals": [
+     {
+      "line": 4,
+      "rule": "email",
+      "class": "personal_data",
+      "why": "an address that identifies a person, and the account it belongs to",
+      "replacement": "<redacted:email#1>"
+     },
+     {
+      "line": 5,
+      "rule": "device_serial",
+      "class": "device_identifier",
+      "why": "a serial that identifies one physical handset",
+      "replacement": "<redacted:device_serial#1>"
+     },
+     {
+      "line": 18,
+      "rule": "internal_host",
+      "class": "infrastructure",
+      "why": "a host inside the customer's own network, which is not theirs to publish",
+      "replacement": "<redacted:internal_host#1>"
+     },
+     {
+      "line": 19,
+      "rule": "jwt",
+      "class": "credential",
+      "why": "a signed token that authenticates as whoever it was issued to",
+      "replacement": "<redacted:jwt#1>"
+     },
+     {
+      "line": 30,
+      "rule": "email",
+      "class": "personal_data",
+      "why": "an address that identifies a person, and the account it belongs to",
+      "replacement": "<redacted:email#1>"
+     },
+     {
+      "line": 31,
+      "rule": "device_serial",
+      "class": "device_identifier",
+      "why": "a serial that identifies one physical handset",
+      "replacement": "<redacted:device_serial#1>"
+     }
+    ],
+    "kept": [
+     {
+      "line": 17,
+      "rule": "named_subject",
+      "class": "subject_value",
+      "why": "the value the claim is about: a constant compiled into the sample build, not a credential, and removing it would remove the subject"
+     }
+    ]
+   },
+   {
+    "name": "screenshot.png",
+    "path": "inputs/evidence/screenshot.png",
+    "sha256_supplied": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
+    "sha256_kept": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
+    "removals": [],
+    "note": "an image: nothing was removed from it, and nothing in it is verified"
+   },
+   {
+    "name": "policy.md",
+    "path": "inputs/policy.md",
+    "sha256_supplied": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce",
+    "sha256_kept": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce",
+    "removals": [],
+    "note": "quoted in full: it is the document the pack quotes"
+   }
+  ]
+ },
+ "ai": {
+  "used": true,
+  "when": "2026-12-22T10:42:58Z",
+  "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
+  "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
+  "attestation": null
+ },
+ "time": {
+  "phases": [
+   {
+    "phase": "intake (hash the supplied files)",
+    "seconds": 0.0012387420000550264
+   },
+   {
+    "phase": "local run (one intent from the harness on an emulator)",
+    "seconds": 12.055,
+    "why": null
+   },
+   {
+    "phase": "pipeline run (three readers over the build)",
+    "seconds": 0.2169174349999139
+   },
+   {
+    "phase": "pack assembly and verdicts",
+    "seconds": 0.24557115799996154
+   },
+   {
+    "phase": "human review",
+    "seconds": null,
+    "why": "no reviewer is attached to this build, so it is not measured rather than recorded as zero"
+   },
+   {
+    "phase": "communication",
+    "seconds": null,
+    "why": "this build does not send the pack anywhere; delivery is the customer's channel"
+   }
+  ],
+  "total_seconds": 12.51872733499993
+ },
+ "gaps": [
+  {
+   "needs": "the vendor's build identity",
+   "why_missing": "the APK is signed with a key generated in the run that built it, so nothing ties it to the vendor's published build",
+   "owner": "customer",
+   "settles": "a vendor-signed build, or the hash the vendor published for this version"
+  },
+  {
+   "needs": "a policy sentence covering static analysis of a supplied build",
+   "why_missing": "the document does not address reading a build you were sent, and silence is recorded rather than read as permission",
+   "owner": "customer",
+   "settles": "a policy sentence that covers static analysis of a build, or the program's written approval"
+  },
+  {
+   "needs": "the researcher attestation",
+   "why_missing": "the attestation that the work was directly discovered, tested and understood is the customer's to make",
+   "owner": "customer",
+   "settles": "the customer completes the attestation block before submitting"
+  },
+  {
+   "needs": "L8",
+   "finding": "C-3",
+   "why_missing": "no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat",
+   "owner": "customer",
+   "settles": "the raw intent, the build hash and the version, attached to the screenshot"
+  }
+ ]
+}

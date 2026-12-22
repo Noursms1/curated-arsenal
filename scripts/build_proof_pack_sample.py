@@ -325,7 +325,8 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
     probe = (observation or {}).get("probe") or {}
     observed_sha = ((observation or {}).get("apk") or {}).get("sha256")
     response = probe.get("response") or {}
-    extras = (response.get("extras") or {}) if isinstance(response, dict) else {}
+    back = (response.get("data_back") or {}) if isinstance(response, dict) else {}
+    extras = (back.get("extras") or response.get("extras") or {}) if isinstance(response, dict) else {}
     device = (observation or {}).get("device") or {}
     if not observation:
         add(
@@ -414,7 +415,7 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
             add(id=link_id, kind=kind, tag=proof_pack.CONTRADICTED, source="intake",
                 shows="%s. %s" % (shows, problem))
             return
-        add(id=link_id, kind=kind, tag=proof_pack.CLIENT,
+        add(id=link_id, kind=kind, tag=proof_pack.CLIENT, shows=shows,
             source="%s as supplied, redacted" % name, **extra)
 
     report_lines = _kept_lines(redaction, case_dir, "report.txt")
@@ -590,14 +591,13 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
 
     detections = []
     for run in runs.values():
-        for row in run.get("findings") or []:
+        for row in ((run.get("parsed") or {}).get("findings") or []):
             detections.append({
                 "tool": run["tool"],
-                "kind": row.get("finding_kind") or row.get("kind"),
+                "kind": row.get("kind"),
                 "title": row.get("title"),
                 "severity": row.get("severity"),
-                "detail": (row.get("detail") or row.get("checked")
-                           or (row.get("evidence") or [{}])[0].get("excerpt")),
+                "detail": row.get("detail") or row.get("checked"),
             })
 
     gaps = [
@@ -720,8 +720,17 @@ def _surface(audit: dict, links: dict) -> dict:
         "component": link.get("component"),
         "reachable": "reachable by any app" if link.get("reachable") else "not reachable",
     } for link in ((links.get("results") or {}).get("links") or [])]
+    counts = []
+    for kind, body in (audit.get("components") or {}).items():
+        exported = body.get("effectively_exported") or 0
+        unexported = body.get("explicitly_unexported") or 0
+        if exported or unexported:
+            counts.append("%s: %s exported, %s declared not exported"
+                          % (kind, exported, unexported))
     return {
         "components": components,
+        "counts": ("The manifest declares: " + "; ".join(counts) + "."
+                   if counts else None),
         "deep_links": deep_links,
         "note": ("Export state is resolved for the platform, not for the attribute: a "
                  "component with an intent filter and no android:exported is exported on a "

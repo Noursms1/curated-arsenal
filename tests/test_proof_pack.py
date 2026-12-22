@@ -196,11 +196,16 @@ def test_a_sentence_that_denies_the_assurance_is_allowed():
 # The sample, end to end
 # --------------------------------------------------------------------------
 
-needs_sample = pytest.mark.skipif(
-    not (os.path.isfile(os.path.join(CASE_DIR, "sample.apk"))
-         and os.path.isfile(os.path.join(CASE_DIR, "local-run", "observation.json"))),
-    reason="the sample's build and run record are written by the emulator job; "
-           "the tamper tests below need both")
+def _needs_sample():
+    """The build and the run record are committed, so these tests always run.
+
+    A missing fixture is a failure, not a skip: the sample is the deliverable, and
+    a suite that quietly passes without it is a suite that would ship without it.
+    """
+    missing = [path for path in (os.path.join(CASE_DIR, "sample.apk"),
+                                 os.path.join(CASE_DIR, "local-run", "observation.json"))
+               if not os.path.isfile(path)]
+    assert not missing, "the sample's build and run record are missing: %s" % missing
 
 
 def _build(case_dir):
@@ -214,8 +219,8 @@ def _copy_case(tmp_path):
     return str(target)
 
 
-@needs_sample
 def test_the_sample_lands_on_all_three_verdicts():
+    _needs_sample()
     pack = _build(CASE_DIR)
     verdicts = {finding["id"]: finding["verdict"] for finding in pack["findings"]}
     assert verdicts == {"C-1": proof_pack.SUPPORTED,
@@ -225,17 +230,17 @@ def test_the_sample_lands_on_all_three_verdicts():
                               proof_pack.CANNOT_DETERMINE: 1}
 
 
-@needs_sample
 def test_every_verdict_rests_on_the_tag_its_chain_weakest_link_carries():
+    _needs_sample()
     pack = _build(CASE_DIR)
     for finding in pack["findings"]:
         assert finding["tag"] == proof_pack.weakest(
             item["tag"] for item in finding["chain"]), finding["id"]
 
 
-@needs_sample
 def test_swapping_the_screenshot_falls_to_unsupported(tmp_path):
     """Tamper 1: a different image under the same name is not the file that was hashed."""
+    _needs_sample()
     case = _copy_case(tmp_path)
     shot = os.path.join(case, "inputs", "evidence", "screenshot.png")
     before = _build(case)
@@ -254,9 +259,9 @@ def test_swapping_the_screenshot_falls_to_unsupported(tmp_path):
     assert "not the one hashed at intake" in link["shows"]
 
 
-@needs_sample
 def test_editing_a_timestamp_in_the_log_falls_to_unsupported(tmp_path):
     """Tamper 2: one edited byte in the customer's log is caught at intake."""
+    _needs_sample()
     case = _copy_case(tmp_path)
     log = os.path.join(case, "inputs", "evidence", "logcat.txt")
     text = open(log, "r", encoding="utf-8").read()
@@ -269,9 +274,9 @@ def test_editing_a_timestamp_in_the_log_falls_to_unsupported(tmp_path):
     assert link["tag"] == proof_pack.CONTRADICTED
 
 
-@needs_sample
 def test_deleting_the_build_hash_from_the_run_record_falls_to_cannot_determine(tmp_path):
     """Tamper 3: a run that does not name the build cannot carry a claim about it."""
+    _needs_sample()
     case = _copy_case(tmp_path)
     path = os.path.join(case, "local-run", "observation.json")
     observation = json.loads(open(path, "r", encoding="utf-8").read())
@@ -287,8 +292,8 @@ def test_deleting_the_build_hash_from_the_run_record_falls_to_cannot_determine(t
     assert "cannot be bound" in link["shows"]
 
 
-@needs_sample
 def test_the_committed_pack_is_what_the_pipeline_produces():
+    _needs_sample()
     import build_proof_pack_sample as builder
     committed = os.path.join(CASE_DIR, "out", "proof-pack.json")
     assert os.path.isfile(committed), "the sample pack is not committed"
@@ -297,11 +302,16 @@ def test_the_committed_pack_is_what_the_pipeline_produces():
     assert builder._normalised(stored) == builder._normalised(fresh)
 
 
-@needs_sample
 def test_the_rendered_pack_says_nothing_about_the_app_being_safe():
+    _needs_sample()
     pack = _build(CASE_DIR)
     rendered = proof_pack.render(pack)
-    lowered = rendered.lower()
+    # The vocabulary block is where the pack says what it does not say, so the
+    # scan starts where the pack starts saying things: the artefact and the
+    # findings. A denial there is what the guard is for; a denial in the block
+    # that declares the denials is the block doing its job.
+    body = rendered.split("## The verdicts", 1)[1]
+    lowered = body.lower()
     for word in proof_pack.ASSURANCE_WORDS:
         start = lowered.find(word)
         while start != -1:
