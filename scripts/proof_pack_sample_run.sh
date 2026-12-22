@@ -22,6 +22,17 @@ set -uo pipefail
 OUT=${SAMPLE_RUN_OUT:-${RUNNER_TEMP:-/tmp}/proof-pack-sample-run}
 mkdir -p "$OUT"
 
+# Installed here rather than by the survey: `--probe` mode sends one intent to an
+# installed component and does not install anything itself, which is the right
+# split (the probe should not be the thing that changes the device) but means the
+# install belongs to whoever calls it.
+for apk in "$SAMPLE_APK" "$HARNESS_APK"; do
+  if ! adb install -r "$apk" 2>&1 | tail -2; then
+    echo "install failed: $apk" >&2
+    exit 2
+  fi
+done
+
 probe_started=$(date +%s.%N)
 python3 engine/mobile_intent_survey.py \
   --target "$SAMPLE_PACKAGE" \
