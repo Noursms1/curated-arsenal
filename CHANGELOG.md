@@ -36,6 +36,13 @@ A client token went out into the world today and three things were true at once:
 
 **The record.** `engine/usage.py` writes one entry per authenticated tool call - label, tool, target, time, outcome - into the deployment's state store, bounded and counted, and a failed write never fails a caller's request. A refused call is its own kind of entry, which is the line that answers what a token tried. `GET /api/admin/usage` reads it, with counts per label and the first-verified-result summary. A record, not a monitor: nothing alerts, polls, or reads a caller's result.
 
+### The capability page's numbers come from the repository, and a test keeps them there
+`PENDING` - `scripts/generate-registry.py`, `tests/test_capability_map.py`, `docs/capability-map.json`.
+
+A published page maps the tool registry against a client's roadmap, and every number on it comes from this repository: the generator reads `data/tools.json`, `engine/controls.py`, `engine/class_library.py`, `skills/re` and `docs/BENCHMARK.md`, writes the page's `registry.ts` stamped with the commit, and writes `docs/capability-map.json` as the snapshot the page is checked against. It also refuses to finish when the page names a tool id that is not in the registry, which is how one was caught.
+
+`tests/test_capability_map.py` holds the snapshot to the rows it was generated from - id counts, the live and retired id lists, the functional groups, the skills, the classes and the fixture counts - so a page that states counts cannot drift the way `docs/TARGET-TYPES.md` did. The snapshot was regenerated against `main` when this landed, and it moved: 175 ids rather than 173, 94 live rather than 92, 39 fixtures rather than 38, because the APK instruction reader and the REA gate arrived on `main` after the page was first built. The lock is what makes that visible instead of letting the page keep yesterday's counts.
+
 
 ### The door fits a phone, and the sample stops contradicting itself
 `PENDING` - `templates/index.html`, `templates/sample.html`, `engine/sample_pack.py`, `static/css/style.css`, `tests/test_sample.py`, `tests/test_door.py`.
