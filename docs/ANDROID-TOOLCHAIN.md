@@ -246,6 +246,17 @@ prints intent extras as `(has extras)` without their values. The marker therefor
 into the data URI as well, where the dump does show it. Closing the extras case needs
 instrumentation, which is the thing Grab and Gojek close outright.
 
+The observer is the shell, not the harness, and the difference is a permission: adb
+runs as the shell user, which holds `android.permission.DUMP`, and the harness holds
+nothing. So the trace reads four shell views - `dumpsys activity activities`,
+`intents`, `broadcasts` and `services` - and each hit names the view that carried it.
+Whether the shell's view is any better than the harness's is not assumed: the observer
+probe sends one intent whose marker lives only in an extra, with the log tags for
+`ActivityTaskManager` and `ActivityManager` raised for that one send and reverted
+afterwards, and records what each view actually returned. If the shell shows that
+marker, the blind spot is closed by moving the observer and nothing else changes; if it
+does not, the probe says so with its evidence and the data URI stays the carrier.
+
 A provider carries no marker at all: it takes no intent and no extras, so its evidence
 is the shape of the cursor it answers with, and the record says so instead of pretending
 it was traced.

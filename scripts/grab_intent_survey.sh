@@ -16,6 +16,15 @@ set -uo pipefail
 OUT=${GRAB_SURVEY_OUT:-${RUNNER_TEMP:-/tmp}/grab-intent-survey}
 mkdir -p "$OUT"
 
+# First the question of who can see what: one intent whose marker lives only in an
+# extra, sent while the shell's own log tags are raised, then read back through
+# every view the shell can see and the harness cannot. Its answer decides how the
+# survey's trace is read, and it is reverted before the survey starts.
+python3 engine/mobile_intent_survey.py \
+  --target "$GRAB_PACKAGE" \
+  --out "$OUT" \
+  --observer-probe || echo "::warning title=observer probe::the probe did not conclude"
+
 python3 engine/mobile_intent_survey.py \
   --target "$GRAB_PACKAGE" \
   --apk "$GRAB_APK" \

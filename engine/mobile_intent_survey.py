@@ -690,18 +690,27 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
     rc, out = device.shell(command, timeout=120)
     if "Error:" in out or "does not exist" in out:
         raise HarnessError("harness did not start: %s" % out.strip()[:400])
+    # Two read paths, and the provider is the first because it does not depend on
+    # where the file landed: the harness writes an internal copy and an external
+    # one, and a device where external storage is not ready yet would otherwise
+    # look like a harness that wrote nothing. `content read` goes through the
+    # harness's own read-only provider and works for the shell user as well.
+    uri = "content://%s.results/%s" % (harness_package, result_file)
     deadline = time.time() + timeout_s
     while time.time() < deadline:
-        rc, body = device.shell("cat %s" % path)
-        body = body.strip()
-        if body.startswith("{"):
-            try:
-                return json.loads(body)
-            except ValueError:
-                pass
+        for read in ("content read --uri %s" % uri, "cat %s" % path):
+            rc, body = device.shell(read)
+            body = body.strip()
+            if body.startswith("{"):
+                try:
+                    return json.loads(body)
+                except ValueError:
+                    pass
         time.sleep(0.25)
-    raise HarnessError("harness wrote no %s within %ss (am start said: %s)"
-                       % (path, timeout_s, out.strip()[:200]))
+    tail = device.shell_text("logcat -d -v brief | grep -iE 'intentharness|AndroidRuntime' | tail -20")
+    raise HarnessError(
+        "harness wrote no %s within %ss (am start said: %s) (logcat: %s)"
+        % (result_file, timeout_s, out.strip()[:200], tail[:800] or "nothing matching"))
 
 
 def list_components(device, harness_package, target):
@@ -721,6 +730,43 @@ def send_intent(device, harness_package, intent, target):
     if intent.get("extras"):
         extras["extras"] = ",".join("%s=%s" % (k, v) for k, v in intent["extras"].items())
     return run_harness(device, harness_package, extras, "result.json")
+
+
+# The views the shell can read and the harness cannot. adb runs as the shell user,
+# which holds android.permission.DUMP, so the platform will show it things an
+# ordinary app is not allowed to see. Which of these actually carries a marker is
+# an empirical question, so the driver reads all of them and records the answer
+# per component instead of assuming.
+DUMP_VIEWS = (
+    ("activities", "dumpsys activity activities"),
+    ("intents", "dumpsys activity intents"),
+    ("broadcasts", "dumpsys activity broadcasts"),
+    ("services", "dumpsys activity services"),
+)
+
+# The log tags raised for the observer probe, and reverted afterwards so the rest
+# of the survey is not run against a verbose system.
+VERBOSE_TAGS = ("ActivityTaskManager", "ActivityManager")
+
+
+def shell_views(device, marker, timeout=90):
+    """Each shell-visible view, reduced to the lines that carry the marker."""
+    views = {}
+    for name, command in DUMP_VIEWS:
+        rc, out = device.shell(
+            "%s 2>&1 | grep -F %s" % (command, shlex.quote(marker)), timeout=timeout)
+        views[name] = out.strip()
+    return views
+
+
+def flatten_views(views):
+    """The views as one searchable text, each line tagged with the view it came from."""
+    lines = []
+    for name, text in (views or {}).items():
+        for line in str(text).splitlines():
+            if line.strip():
+                lines.append("[%s] %s" % (name, line.strip()))
+    return "\n".join(lines)
 
 
 NETWORK_FAILURES = re.compile(
@@ -877,8 +923,7 @@ def survey_device(device, args, out_dir):
     def trace(marker, response):
         """Where the marker turned up after the intent, and the exact evidence."""
         logtext = logs_by_marker.pop(marker, "")
-        dump = device.shell_text(
-            "dumpsys activity | grep -F %s" % shlex.quote(marker), timeout=90)
+        dump = flatten_views(shell_views(device, marker))
         files = device.shell_text(
             "grep -rl -F %s /sdcard/Android/data/%s /sdcard/Android/media/%s 2>/dev/null | head -20"
             % (shlex.quote(marker), args.target, args.target), timeout=90)
@@ -945,6 +990,81 @@ def survey_device(device, args, out_dir):
     return report, 0
 
 
+def observer_probe(device, args, out_dir):
+    """One intent, one marker, and the question of who can see it.
+
+    The harness is the wrong observer for a value that travels: it is an ordinary
+    app and holds no permission. adb is a better one, because the shell user holds
+    android.permission.DUMP. So this sends a single intent whose marker lives only
+    in an extra - no data URI, nothing in the action - and then asks the shell's
+    own views whether that value is visible anywhere. If it is, the blind spot the
+    survey documents is closed by moving the observer and nothing else changes. If
+    it is not, the probe says so with the evidence, and the survey keeps the data
+    URI as its carrier.
+
+    The log tags are raised for this one send and reverted afterwards, so the rest
+    of the survey does not run against a verbose system.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    record = {"op": "observer_probe", "target": args.target, "marker": None,
+              "component": None, "extras_visible_in_shell": None, "hits": [],
+              "views": {}, "log_lines": 0, "verbose": list(VERBOSE_TAGS),
+              "reverted": False, "note": ""}
+    if not device.wait_for_boot():
+        record["note"] = "device did not boot"
+        return record, 2
+    if not device.installed(args.target) or not device.installed(args.harness_package):
+        record["note"] = "target or harness not installed"
+        return record, 2
+
+    dump = list_components(device, args.harness_package, args.target)
+    components = exported_only(normalise_components(dump))
+    activities = [c for c in components if c["kind"] == "activity"]
+    chosen = activities[0] if activities else (components[0] if components else None)
+    if chosen is None:
+        record["note"] = "no exported component to probe"
+        return record, 2
+
+    marker = marker_for(99, os.urandom(3).hex())
+    intent = build_intent(chosen)
+    intent["extras"] = {"pct_marker": marker}
+    intent["marker"] = marker
+    record.update({"marker": marker, "component": chosen["name"], "kind": chosen["kind"],
+                   "intent": intent})
+
+    for tag in VERBOSE_TAGS:
+        device.shell("setprop log.tag.%s VERBOSE" % tag)
+    device.clear_logs()
+    try:
+        response = send_intent(device, args.harness_package, intent, args.target)
+    except HarnessError as exc:
+        response = {"op": "error", "detail": str(exc)}
+    logtext = device.logcat()
+    views = shell_views(device, marker)
+    for tag in VERBOSE_TAGS:
+        device.shell("setprop log.tag.%s INFO" % tag)
+    record["reverted"] = True
+
+    hits = find_marker(marker, response, logtext, flatten_views(views), [])
+    record["hits"] = hits
+    record["response"] = response
+    record["views"] = {name: len(text.splitlines()) for name, text in views.items()}
+    record["log_lines"] = len(logtext.splitlines())
+    record["extras_visible_in_shell"] = bool(hits) if response.get("op") != "error" else None
+    if response.get("op") == "error":
+        record["note"] = "the intent was not sent, so nothing is concluded"
+    elif hits:
+        record["note"] = ("the shell sees the marker that lived only in an extra, so the "
+                          "survey's trace can be read from the shell and the extras blind "
+                          "spot is closed")
+    else:
+        record["note"] = ("no shell view carried a marker that lived only in an extra: "
+                          "an extra-only flow stays invisible without instrumentation, "
+                          "which is why the marker also goes into the data URI")
+    _write_json(os.path.join(out_dir, "observer-probe.json"), record)
+    return record, 0
+
+
 def probe_device(device, args, out_dir):
     """One named component and one caller-specified intent, captured in full."""
     os.makedirs(out_dir, exist_ok=True)
@@ -995,7 +1115,7 @@ def probe_device(device, args, out_dir):
     before = device.observe(args.target)
     response = send_intent(device, args.harness_package, intent, args.target)
     logtext = device.logcat()
-    dump = device.shell_text("dumpsys activity | grep -F %s" % shlex.quote(marker), timeout=90) if marker else ""
+    dump = flatten_views(shell_views(device, marker)) if marker else ""
     files = device.shell_text(
         "grep -rl -F %s /sdcard/Android/data/%s /sdcard/Android/media/%s 2>/dev/null | head -20"
         % (shlex.quote(marker), args.target, args.target), timeout=90) if marker else ""
@@ -1029,6 +1149,25 @@ def probe_device(device, args, out_dir):
 
 
 def render_markdown(report):
+    if report.get("op") == "observer_probe":
+        lines = ["### Observer probe: does the shell see an extra-only marker?", ""]
+        lines.append("| fact | value |")
+        lines.append("| --- | --- |")
+        lines.append("| component | `%s` |" % report.get("component"))
+        lines.append("| marker | `%s` |" % report.get("marker"))
+        lines.append("| marker carried in | an extra only (no data URI, no action) |")
+        lines.append("| extras visible to the shell | %s |" % report.get("extras_visible_in_shell"))
+        lines.append("| verbose tags, then reverted | %s |" % ", ".join(report.get("verbose") or []))
+        lines.append("")
+        lines.append(str(report.get("note")))
+        hits = report.get("hits") or []
+        if hits:
+            lines.append("")
+            lines.append("```")
+            for hit in hits[:10]:
+                lines.append("%s: %s" % (hit.get("where"), hit.get("evidence")))
+            lines.append("```")
+        return "\n".join(lines)
     lines = []
     lines.append("### Exported surface survey: `%s`" % report.get("target"))
     lines.append("")
@@ -1103,6 +1242,8 @@ def main(argv=None):
     parser.add_argument("--no-marker", dest="marker", action="store_false",
                         help="send no marker value (default: every intent carries one)")
     parser.set_defaults(marker=True)
+    parser.add_argument("--observer-probe", action="store_true",
+                        help="ask whether the shell sees a marker that lives only in an extra")
     parser.add_argument("--probe", default=None,
                         help="component name (or its unique suffix) to send one intent to")
     parser.add_argument("--probe-action", default=None)
@@ -1112,13 +1253,24 @@ def main(argv=None):
 
     device = Device(adb=args.adb, serial=args.serial)
     try:
-        if args.probe:
+        if args.observer_probe:
+            report, code = observer_probe(device, args, args.out)
+        elif args.probe:
             report, code = probe_device(device, args, args.out)
         else:
             report, code = survey_device(device, args, args.out)
     except (HarnessError, subprocess.TimeoutExpired) as exc:
         report = {"target": args.target, "refusal": {"class": "harness_error", "detail": str(exc)}}
         code = 2
+        # A refusal with no log is a refusal nobody can diagnose. The device's log
+        # is kept beside the report even when there is no survey to go with it.
+        try:
+            os.makedirs(os.path.join(args.out, "evidence"), exist_ok=True)
+            with open(os.path.join(args.out, "evidence", "logcat-failure.txt"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(device.logcat() or "")
+        except Exception:
+            pass
 
     _write_json(os.path.join(args.out, "survey.json"), report)
     markdown = render_markdown(report)

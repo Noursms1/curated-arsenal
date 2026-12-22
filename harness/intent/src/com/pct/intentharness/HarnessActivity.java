@@ -85,9 +85,23 @@ public final class HarnessActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // The platform delivers a second `am start` to a live instance as a new
+        // intent rather than a new activity, and a harness that only worked from
+        // onCreate would silently do nothing in that case. The driver polls for a
+        // file either way, so re-running the op is safe.
+        setIntent(intent);
+        runOp(intent == null ? new Intent() : intent);
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        final Intent in = getIntent() == null ? new Intent() : getIntent();
+        runOp(getIntent() == null ? new Intent() : getIntent());
+    }
+
+    private void runOp(final Intent in) {
         final String op = str(in, "op", "list");
         final String target = str(in, "target", null);
         final String kind = str(in, "kind", null);
@@ -100,7 +114,7 @@ public final class HarnessActivity extends Activity {
             @Override
             public void run() {
                 String json;
-                String name;
+                String name = "list".equals(op) ? "components.json" : "result.json";
                 try {
                     if ("list".equals(op)) {
                         json = listJson(target);
@@ -117,8 +131,11 @@ public final class HarnessActivity extends Activity {
                         name = "result.json";
                     }
                 } catch (Throwable t) {
+                    // The file name stays the one the op asked for: a caller polling
+                    // for components.json has to see the error where it expects the
+                    // answer, not in a different file it never reads.
                     json = errorJson("harness_error", t.toString());
-                    name = "result.json";
+                    Log.e(TAG, "HARNESS_ERROR " + t, t);
                 }
                 write(json, name);
                 Log.i(TAG, "HARNESS_DONE op=" + op + " file=" + name);

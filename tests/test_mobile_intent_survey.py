@@ -327,3 +327,15 @@ def test_the_survey_records_the_marker_it_sent_and_the_trace_it_got():
         assert record["marker"], "every intent that can carry a marker names it"
         assert record["marker_hits"], "the trace is recorded per component"
         assert record["clean_negative"] is False
+
+
+def test_each_shell_view_keeps_its_own_name_when_flattened():
+    """A hit has to say which view carried it, or the evidence is unattributable."""
+    text = survey.flatten_views({
+        "activities": "intent={act=X cmp=a/.B} has PCTMARK-01-aa\n\n",
+        "intents": "no marker here",
+    })
+    assert "[activities] intent=" in text
+    hits = survey.find_marker("PCTMARK-01-aa", {"outcome": "started"}, "", text, [])
+    assert [h["where"] for h in hits] == ["system_dump"]
+    assert hits[0]["evidence"].startswith("[activities]")
