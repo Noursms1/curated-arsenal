@@ -2328,11 +2328,37 @@
                 data = {};
             }
             if (!response.ok) {
-                const reason = (data.error && data.error.detail && data.error.detail.reason) || "";
+                const detail = (data.error && data.error.detail) || {};
                 const message = (data.error && data.error.message) || "HTTP " + response.status;
+                if (detail.restricted) {
+                    /* A refusal that does not say what would unlock it is a dead end.
+                     * Each cause carries its source, so a fact the API does not
+                     * return is named as reported rather than presented as ours. */
+                    paint(intProgramsStatus, warn("Restricted access to that program, not a missing program."));
+                    const causes = detail.causes || [];
+                    const lines = causes.map(function (item) {
+                        const fromApi = String(item.source || "") === "platform";
+                        return "<li>" + esc(String(item.cause || "")) +
+                            ' <span class="h1-source">(' + (fromApi ? "the platform's own reason"
+                                : "source: " + esc(String(item.source || ""))) + ")</span>" +
+                            '<br><span class="h1-unlock">what would unlock it: ' +
+                            esc(String(item.unlock || "")) + "</span></li>";
+                    }).join("");
+                    /* The lead says only what the status means; the four causes and
+                     * their sources are the list below it, not repeated above it. */
+                    intDetail.innerHTML =
+                        '<div class="h1-scope-block"><strong>Why this program is restricted</strong>' +
+                        '<p class="h1-hint">Intigriti accepted the token and refused this request. ' +
+                        "That is restricted access, not a missing program: the platform answers a 403 " +
+                        "for each of the reasons below, and a wrong URL gets the same status.</p>" +
+                        (lines ? '<ul class="h1-causes">' + lines + "</ul>" : "") +
+                        "</div>";
+                    return;
+                }
                 paint(
                     intProgramsStatus,
-                    bad("Intigriti could not open that program: " + message + (reason ? " [" + reason + "]" : ""))
+                    bad("Intigriti could not open that program: " + message +
+                        (detail.reason ? " [" + detail.reason + "]" : ""))
                 );
                 return;
             }

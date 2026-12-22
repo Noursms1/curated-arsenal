@@ -457,6 +457,14 @@ def test_a_403_from_the_api_reaches_the_page_as_restricted_not_unavailable(clien
     assert error["detail"]["restricted"] is True
     assert error["detail"]["reason"] == "intigriti_forbidden"
     assert error["detail"]["reasons"] == intigriti_api.FORBIDDEN_REASONS
+    causes = error["detail"]["causes"]
+    assert len(causes) == 4
+    # Every cause says what would unlock it, and the one the API does not carry is
+    # named as somebody else's finding rather than dressed as an API field.
+    assert all(item["unlock"] for item in causes)
+    reported = [item for item in causes if item["source"] != "platform"]
+    assert len(reported) == 1 and "another agent" in reported[0]["source"]
+    assert "identity" in reported[0]["cause"]
     assert "not_a_verdict" in error["detail"]
     assert error["code"] == "unauthorized", "restricted access is a denial, not an outage"
 

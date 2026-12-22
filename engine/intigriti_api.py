@@ -149,12 +149,36 @@ REJECTED_MESSAGE = (
     "used as the username and password for basic authentication. Check that the "
     "token has not been revoked or expired on the personal access tokens page."
 )
-FORBIDDEN_REASONS = [
-    "the token lacks the permission this endpoint needs",
-    "the program changed its terms and they have not been accepted again since",
-    "the account is not identity-checked, which some programs require before their detail is readable",
-    "the request went over the API rate limit of 600 reads per 5 minutes",
+# What a 403 can mean and what would unlock it, each with where the fact comes
+# from. "platform" is read from Intigriti's own documentation and from what the
+# API answered here; "reported" is a fact another agent established by reading the
+# program pages, which is not a field this API returns, so the card names it as
+# theirs rather than dressing it as ours.
+FORBIDDEN_CAUSES = [
+    {
+        "cause": "the token lacks the permission this endpoint needs",
+        "source": "platform",
+        "unlock": "a personal access token with the permission this endpoint needs",
+    },
+    {
+        "cause": "the program changed its terms and they have not been accepted again since",
+        "source": "platform",
+        "unlock": "accept the program's current terms on its page",
+    },
+    {
+        "cause": "the account is not identity-checked, which some programs require before their "
+                 "detail is readable",
+        "source": "reported by another agent's review of the program pages, 2026-12-22; the "
+                  "researcher API carries no field for it",
+        "unlock": "complete Intigriti's identity verification on the account",
+    },
+    {
+        "cause": "the request went over the API rate limit of 600 reads per 5 minutes",
+        "source": "platform",
+        "unlock": "wait for the five-minute window to reset",
+    },
 ]
+FORBIDDEN_REASONS = [item["cause"] for item in FORBIDDEN_CAUSES]
 FORBIDDEN_MESSAGE = (
     "Intigriti accepted the token and refused this request, which is restricted "
     "access and not a statement that the program does not exist. The platform's "

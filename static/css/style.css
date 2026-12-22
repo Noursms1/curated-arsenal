@@ -162,6 +162,10 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings .h1-instruction { margin-top: 4px; color: #8b949e; font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 .h1-settings .h1-exclusions { margin: 0 0 6px 16px; padding: 0; font-size: 11px; color: #ff7b72; }
 .h1-settings pre.h1-policy { margin: 4px 0 6px 0; padding: 8px; max-height: 220px; overflow: auto; background: #000; border: 1px solid #30363d; border-radius: 4px; font-size: 11px; line-height: 1.5; color: #c9d1d9; white-space: pre-wrap; }
+.h1-settings ul.h1-causes { margin: 6px 0 0 14px; padding: 0; font-size: 12px; line-height: 1.45; }
+.h1-settings ul.h1-causes > li { margin: 0 0 8px; }
+.h1-settings .h1-source { color: #8b949e; font-style: italic; }
+.h1-settings .h1-unlock { color: #00ffcc; }
 .h1-settings details.h1-more-problems { margin: 4px 0 0; padding: 2px 8px; border-left: 2px solid #30363d; }
 .h1-settings details.h1-more-problems > summary { cursor: pointer; font-size: 12px; color: #8b949e; padding: 2px 0; }
 .h1-settings details.h1-more-problems > summary:hover { color: #c9d1d9; }

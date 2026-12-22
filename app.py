@@ -789,6 +789,7 @@ def _intigriti_failure(exc):
             {"reason": "intigriti_forbidden",
              "restricted": True,
              "reasons": getattr(exc, "reasons", []),
+             "causes": intigriti_api.FORBIDDEN_CAUSES,
              "not_a_verdict": "a 403 is an answer about access, not about whether the program exists"},
         )
     return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "intigriti_unavailable"})
