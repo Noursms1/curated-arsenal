@@ -51,6 +51,8 @@ FIXTURES = {
     "string-table": lambda: write("skill-obf.js", re_fixtures.obfuscated_bundle()),
     "native-elf": lambda: write("skill-lib.so", re_fixtures.build_elf()),
     "apk-surface": lambda: write("skill-sample.apk", re_fixtures.build_apk()[0]),
+    "dex-code": lambda: write("skill-code.apk", re_fixtures.build_code_apk()[0]),
+    "native-decompile": lambda: write("skill-rea.so", re_fixtures.build_elf()),
     "macho-surface": lambda: write("skill-App", re_fixtures.build_macho()),
 }
 
@@ -62,7 +64,7 @@ def test_the_layer_validates_with_no_problems():
 
 def test_every_skill_names_a_registered_canonical_tool_and_a_test_that_exists():
     loaded = skills.load_skills()
-    assert len(loaded) == 6
+    assert len(loaded) == 8
     tools = {tool["id"]: tool for tool in json.loads(
         (Path(BASE_DIR) / "data" / "tools.json").read_text(encoding="utf-8"))["tools"]}
     for skill in loaded:
@@ -75,11 +77,21 @@ def test_every_skill_names_a_registered_canonical_tool_and_a_test_that_exists():
 
 def test_the_order_is_the_order_the_hunt_needs():
     loaded = skills.load_skills()
-    assert [skill["order"] for skill in loaded] == [1, 2, 3, 4, 5, 6]
+    assert [skill["order"] for skill in loaded] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert loaded[0]["name"] == "bundle-endpoints", "the capability with a live target runs first"
-    assert loaded[-1]["name"] == "macho-surface", "the capability with no live target runs last"
+    assert loaded[-1]["name"] == "native-decompile", (
+        "the capability that needs an environment this repository does not carry runs last")
+    assert loaded[-2]["name"] == "macho-surface", "the capability with no live target runs second to last"
     for skill in loaded:
         assert skill["why"], "%s does not say why it is in the order it is in" % skill["name"]
+
+
+# A capability whose dependency is not installed in this repository cannot print a
+# command that completes here. It still has to run to its documented refusal, by
+# name: the class below is the one its frontmatter and its skill both state, so a
+# wrapper that stopped refusing for the right reason fails this test rather than
+# passing as "needs a dependency".
+EXPECTED_REFUSAL = {"native-decompile": "rea_absent"}
 
 
 @pytest.mark.parametrize("skill", skills.load_skills(), ids=[s["name"] for s in skills.load_skills()])
@@ -87,11 +99,20 @@ def test_the_command_each_skill_prints_actually_runs(skill):
     """The worked example is executable, not illustrative."""
     path = FIXTURES[skill["name"]]()
     command = skill["example"]["command"].replace("SAMPLE", str(path))
+    command = command.replace("PROGRAM", "skill-check")
     tokens = shlex.split(command)
     assert tokens[0] == "python"
     script = os.path.join(BASE_DIR, tokens[1])
     assert os.path.isfile(script), tokens[1]
     result = runner.run_tool(script, tokens[2:], timeout=60)
+    expected = EXPECTED_REFUSAL.get(skill["name"])
+    if expected:
+        assert result["exit_code"] == 2, result["stdout"] + result["stderr"]
+        body = json.loads(result["stdout"])
+        assert body["status"] == "refused", body
+        assert body["refusal"]["class"] == expected, body
+        assert body["refusal"]["detail"], "a refusal with no reason is not an answer"
+        return
     assert result["exit_code"] == 0, result["stderr"]
     body = json.loads(result["stdout"])
     assert body["status"] == "completed", body
@@ -120,10 +141,10 @@ def test_the_app_serves_the_layer(client):
     assert response.status_code == 200
     payload = response.get_json()
     result = payload.get("result", payload)
-    assert result["total"] == 6
+    assert result["total"] == 8
     assert [entry["tool"] for entry in result["skills"]] == [
         "bundle_extract", "sourcemap_recover", "string_table_decode", "elf_surface", "apk_surface",
-        "macho_surface"]
+        "dex_code", "macho_surface", "rea_adapter"]
     assert result["problems"] == []
 
 

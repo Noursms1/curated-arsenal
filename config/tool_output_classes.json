@@ -83,6 +83,13 @@
       "emits_no_findings": true,
       "output_classes": [],
       "why": "it reads a finding, an inventory and an attestation and writes a submission draft in Bugcrowd's own fields, with the VRT entry the finding maps to. A draft is not a finding and it is not sent anywhere, so there is nothing here for an ineligible list to reject; the refusal a draft carries is about the platform's form, not about a class the program bans."
+    },
+    "dex_code": {
+      "action": "local_file_read",
+      "output_classes": [
+        "hardcoded_secret"
+      ],
+      "why": "it reads one file on disk and sends nothing. What it produces that is a class of its own is a credential compiled into the app and the method that loads it; the API inventory beside it - a process started, a class loaded at run time, a reflection call - names a family a review starts from and not a finding, because whether it is reachable with data an attacker controls is a proof this tool does not make."
     }
   },
   "version": 1

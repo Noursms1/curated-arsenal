@@ -58,12 +58,15 @@ GROUP_MAP = {
         # that decide which of their inputs a hunt is looking at. `apk_provenance`
         # sits beside the surface reader because it answers the question that
         # comes before it: is this file the vendor's build of the app at all.
-        "apk_surface", "apk_provenance", "apk_deeplink_map", "apk_version_diff",
+        "apk_surface", "dex_code", "apk_provenance", "apk_deeplink_map",
+        "apk_version_diff",
     ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution
         # environment that runs the six allow-listed readers in a container.
         "elf_surface", "macho_surface", "security_lab",
+        # The one gated path to REA: a wrapper, not a second environment.
+        "rea_adapter",
     ],
     "subdomain_enumeration": [
         "crtsh", "crtsh_subdomain_enumerator", "subdomain_archive_fetcher",

@@ -251,6 +251,13 @@
    ],
    "stdin": ""
   },
+  "dex_code": {
+   "argv": [
+    "--apk",
+    "{re_code_apk}"
+   ],
+   "stdin": ""
+  },
   "dns_axfr_tester": {
    "argv": [
     "127.0.0.1",
@@ -765,6 +772,18 @@
    "argv": [
     "--self-test"
    ],
+   "stdin": ""
+  },
+  "rea_adapter": {
+   "argv": [
+    "--binary",
+    "{re_elf}",
+    "--program",
+    "control-program",
+    "--json"
+   ],
+   "expect": "needs_credential",
+   "reason": "refuses with rea_absent: rea-agents 7.2.0 is not installed in this environment and the wrapper does not install it. The gate is proved by tests/test_rea_adapter.py against a stand-in distribution; the analysis needs the real server and a Ghidra licence",
    "stdin": ""
   },
   "rest_api_fuzzer_endpoint_discovery_metho": {

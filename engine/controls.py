@@ -101,6 +101,20 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
                "exported component and a debuggable build, so a check that reads it must "
                "name them",
     },
+    "dex_code": {
+        # A file, not a page. The container is written by the same builder that
+        # writes the tests, and it carries five credential-shaped literals in
+        # known methods, so a check that walks the instruction stream has to name
+        # the method each one is loaded by. The other side of the control - the
+        # same container with nothing planted - lives in tests/test_dex_code.py,
+        # because this server has no second fixture to serve it from.
+        "fixture_path": "tests/fixtures/dex_code/planted.apk",
+        "expect": "found",
+        "why": "the package loads an AWS key id, a Slack token, a JWT and two "
+               "assigned secrets from five named methods, and calls Runtime.exec, "
+               "a DexClassLoader constructor and MessageDigest.getInstance, so a "
+               "check that reads the code must name them",
+    },
     "xss_stored": {
         "path": "/stored",
         "expect": "found",
@@ -733,6 +747,7 @@ SPECIAL_ARGV: Dict[str, Any] = {
         "-e", target, "-c", "control-client", "-r", "https://client.example/cb"],
     # A file-based check takes its fixture by path, and prints the report as JSON.
     "apk_surface": lambda target: ["--apk", target, "--json"],
+    "dex_code": lambda target: ["--apk", target, "--json"],
 }
 
 

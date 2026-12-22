@@ -725,6 +725,7 @@ SAMPLE_FILES = {
     "re.elf": re_fixtures.build_elf(),
     "re.macho": re_fixtures.build_macho(),
     "re.apk": re_fixtures.build_apk()[0],
+    "re.code.apk": re_fixtures.build_code_apk()[0],
     "re-signed.apk": open(apk_signing_fixtures.build_signed_apk()[0], "rb").read(),
     "token.jwt": (
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
@@ -929,6 +930,7 @@ def placeholders(target, sandbox, samples):
         "{re_elf}": samples["re.elf"],
         "{re_macho}": samples["re.macho"],
         "{re_apk}": samples["re.apk"],
+        "{re_code_apk}": samples["re.code.apk"],
         "{re_signed_apk}": samples["re-signed.apk"],
         "{jwt_token}": SAMPLE_FILES["token.jwt"],
         "{sandbox}": sandbox,

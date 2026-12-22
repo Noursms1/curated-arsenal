@@ -6,8 +6,13 @@ contract a wrapper has to meet before anything of REA runs from this repository,
 and the test skeleton in `tests/test_rea_admission.py` holds the parts of it that
 can be checked today, while nothing is installed.
 
-Nothing here installs, provisions or downloads anything. The wrapper does not exist
-yet, and this file is what would have to be true when it does.
+Nothing here installs, provisions or downloads anything. The wrapper exists:
+`data/scripts/rea_adapter.py`, registered as `rea_adapter`, with the skill at
+`skills/re/native-decompile/`. It enforces each condition below in code, and
+`tests/test_rea_adapter.py` proves each one against a stand-in MCP server laid out
+the way an installed distribution is, because REA itself is not installed here.
+What remains unproved is REA's own analysis, which needs the real server and a
+Ghidra licence; until then an answer is recorded as a claim.
 
 ## What the wrapper is
 
@@ -44,13 +49,18 @@ analysis state reachable at that address.
 - It is not a finding generator. Its output is evidence for the layer's existing
   skills, and the skill that consumes it still has to state its own proving step.
 
-## The day the environment exists
+## Where each condition is held now
 
-1. Register `rea_adapter` with its description, review and smoke spec, the way the
-   other tools are registered.
-2. Fill in the wrapper against the conditions above.
-3. Turn the skeleton tests in `tests/test_rea_admission.py` from "nothing invokes
-   REA" into "the wrapper refuses these four configurations", and add the
-   comparison against `elf_surface` on a constructed binary.
-4. Add the skill: `skills/re/native-decompile/`, naming the wrapper, its command,
-   its preconditions and the comparison as its proving step.
+| # | condition | the code that holds it | the test that proves it |
+| --- | --- | --- | --- |
+| 1 | version pinned | `_installed()` refuses a distribution at any other version, and the handshake refuses a server that reports one | `test_a_distribution_at_another_version_is_refused`, `test_a_server_that_reports_another_version_than_the_distribution_is_refused` |
+| 2 | Ghidra only | `ALLOWED_PROVIDERS`, checked before a server starts, and passed on every call | `test_a_provider_that_is_not_ghidra_is_refused_before_a_server_starts` |
+| 3 | two capabilities only | `ALLOWED_TOOLS`, plus the server's own `tools/list` read at the handshake | `test_a_capability_outside_the_two_that_were_scoped_is_refused`, `test_a_capability_the_server_does_not_advertise_is_refused_by_name`, `test_a_server_advertising_more_than_the_allow_list_still_answers_only_the_allow_list` |
+| 4 | stdio only | `--transport` refuses anything else; the session is `subprocess` pipes | `test_an_http_transport_is_refused` |
+| 5 | no installation at run time | the wrapper resolves the console script from the installed distribution and refuses when it is absent | `test_an_absent_distribution_is_refused_and_nothing_is_installed`, `test_the_wrapper_installs_nothing_and_reaches_nothing` |
+| 6 | the run's identity | `--program` is required and travels in the payload; the binary is confined to the run's sandbox | `test_an_answer_travels_the_pinned_protocol_and_is_attributed`, `test_a_link_inside_the_sandbox_that_points_outside_it_is_refused_twice` |
+| 7 | the output is a claim | the finding is `tentative` and `results.claims` names the comparison | `test_the_answer_is_recorded_as_a_claim_not_as_evidence` |
+
+Condition 7's comparison - the same function recovered by REA and by `elf_surface`'s
+symbol and string map - still needs the real server. It is the one step that cannot
+be taken from here, and the skill says so in the same words.

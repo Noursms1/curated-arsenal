@@ -66,12 +66,14 @@
       "security_lab",
       "scope_read",
       "apk_surface",
+      "dex_code",
       "android_manifest_audit",
       "apk_provenance",
       "apk_deeplink_map",
       "apk_version_diff",
       "intigriti_scope_manifest",
-      "intigriti_submission"
+      "intigriti_submission",
+      "rea_adapter"
     ],
     "_offline_comment": "Reads one local file and sends nothing: the file is the input, and the program's own assets are never contacted. A program that forbids automated scanners has forbidden the scanner, not the reading of a file it shipped; a program that accepts no testing at all binds this class too, through report_only. A tool belongs here only when it reaches none of the program's hosts and produces nothing that leaves the machine.",
     "_passive_comment": "One request, read the answer: no payload set, no sweep, nothing a person checking a page by hand would not send. A program whose policy forbids automated tools or scanners has forbidden the scanner, so these stay available there and everything else is refused. A tool belongs on this list only when it sends one request per target and reports what came back; a template set, a payload set and a port sweep are all automated however quietly they run.",
