@@ -2887,14 +2887,22 @@
         container.appendChild(head);
 
         /* 1a. what the run was worth. Three words, and the sentence that says
-         * why: a result that examined nothing is not a clean target, and the
-         * reader should not have to infer that from an empty list. */
+         * why: a result that examined nothing is not a result in any scope, and
+         * the reader should not have to infer that from an empty list. A verdict
+         * about a scope prints its scope on the same line, so the word cannot be
+         * read as a property of the target. */
         const verdictBlock = data.verdict || null;
         if (verdictBlock && verdictBlock.verdict) {
             const billable = Boolean(verdictBlock.billable);
+            const limits = verdictBlock.limits || null;
+            const scope = (limits && limits.surface)
+                ? " · checked " + limits.surface +
+                  (limits.check_class ? " · " + limits.check_class : "") +
+                  (limits.at ? " · " + limits.at : "")
+                : "";
             container.appendChild(el("p",
                 "result-verdict" + (billable ? " is-billable" : " is-not-billable"),
-                "Verdict: " + verdictBlock.verdict +
+                "Verdict: " + verdictBlock.verdict + scope +
                 (billable ? " · billable" : " · not billable")));
             if (verdictBlock.sentence) {
                 container.appendChild(el("p", "result-verdict-why", verdictBlock.sentence));

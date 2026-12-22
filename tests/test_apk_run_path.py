@@ -86,16 +86,26 @@ def _payload_for(name):
         return app_module._tool_payload(tool, run, scan_id="scan_reads")
 
 
-def test_a_file_that_was_read_and_held_nothing_is_clean_checked():
+def test_a_file_that_was_read_and_held_nothing_reports_the_scope_it_read():
+    """This assertion used to be on `clean-checked`, and the word moved.
+
+    The old name read as a property of the file; the run only ever read one
+    input, in one class of check, at one time, and the block now carries those
+    three limits beside the word.
+    """
     payload = _payload_for("reads_real")
     block = payload["verdict"]
-    assert block["verdict"] == verdict.CLEAN_CHECKED, block
+    assert block["verdict"] == verdict.NO_FINDING_IN_CHECKED_SCOPE, block
     assert block["billable"] is True
-    assert block["reason"] == "checked_and_clean"
+    assert block["reason"] == "no_finding_in_checked_scope"
     assert block["evidence"]["field"] == "bytes_examined"
     assert block["evidence"]["value"] == payload["bytes_examined"] > 0
     assert block["evidence"]["files"] == 1
+    assert block["limits"] == {"surface": "reads_real_input.bin",
+                               "check_class": verdict.CHECK_CLASS_READS,
+                               "at": payload["started_at"]}
     assert "read 1 file" in block["sentence"]
+    assert "reads_real_input.bin" in block["sentence"]
 
 
 def test_the_counter_counts_reads_and_not_writes():
@@ -115,7 +125,7 @@ def test_a_read_count_the_tool_typed_itself_is_not_checked():
     assert block["reason"] == "producer_missing"
 
 
-def test_a_measured_zero_file_is_not_a_clean_result():
+def test_a_measured_zero_file_is_not_a_result_in_any_scope():
     block = _payload_for("reads_zero")["verdict"]
     assert block["verdict"] == verdict.NOT_CHECKED, block
     assert block["reason"] == "evidence_zero"
@@ -132,11 +142,14 @@ def test_a_traffic_count_still_decides_when_a_tool_has_one():
     """The read mode never overrides the mode the tool actually kept."""
     block = verdict.decide(
         {"status": "completed", "findings": [], "requests_sent": 2,
-         "files_examined": 1, "bytes_examined": 10},
+         "files_examined": 1, "bytes_examined": 10,
+         "started_at": "2026-12-22T10:00:00Z"},
         script_path=os.path.join(FIXTURES, "counts_real.py"),
+        surface="api.example.test",
     )
-    assert block["verdict"] == verdict.CLEAN_CHECKED
+    assert block["verdict"] == verdict.NO_FINDING_IN_CHECKED_SCOPE
     assert block["evidence"] == {"field": "requests_sent", "value": 2}
+    assert block["limits"]["surface"] == "api.example.test"
 
 
 # --------------------------------------------------------------------------
@@ -236,15 +249,18 @@ def test_the_record_carries_the_hash_the_report_is_about(client, auth, policy_al
     assert kept["tools"][0]["verdict"] == "found"
 
 
-def test_a_clean_container_is_clean_checked_and_billable(client, auth, policy_allows):
+def test_a_clean_container_reports_no_finding_in_the_scope_it_read(client, auth,
+                                                                  policy_allows):
     blob = clean_container()
     response = _post(client, auth, blob)
     assert response.status_code == 200, response.get_data(as_text=True)
     body = response.get_json()["result"]
     assert body["findings"] == [], body["findings"]
-    assert body["verdict"]["verdict"] == "clean-checked", body["verdict"]
+    assert body["verdict"]["verdict"] == "no_finding_in_checked_scope", body["verdict"]
     assert body["verdict"]["evidence"]["field"] == "bytes_examined"
     assert body["verdict"]["evidence"]["value"] >= len(blob)
+    # The word is about the file that was read, so the block names the file.
+    assert body["verdict"]["limits"]["surface"] == "app.apk", body["verdict"]
 
 
 def test_a_package_over_the_cap_is_refused_before_it_is_read(client, auth, policy_allows,

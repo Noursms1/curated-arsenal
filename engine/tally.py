@@ -258,11 +258,11 @@ DEFINITIONS: Sequence[tuple] = (
          1 for t in r.tools if _live(t) and t.get("review_path") in set(r.reviews))),
     ("counter_tools",
      "live records whose script calls the counter that makes `requests_sent` real, "
-     "read from the script's syntax tree: the tools whose clean runs can be "
-     "clean-checked rather than not-checked",
+     "read from the script's syntax tree: the tools whose runs can report no finding "
+     "in the scope they checked rather than `not-checked`",
      TOOLS_JSON + " + " + SCRIPTS, lambda r: r.counter_split()[0]),
     ("live_tools_without_counter",
-     "live records whose script never calls the counter: their clean runs read "
+     "live records whose script never calls the counter: their runs read "
      "`not-checked` until they count what they do",
      TOOLS_JSON + " + " + SCRIPTS, lambda r: r.counter_split()[1]),
 )

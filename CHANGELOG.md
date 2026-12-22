@@ -9,6 +9,87 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The generated record reaches the repository by a pull request, from a job that may write nothing else
+`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+
+The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+
+The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+
+### The check now reads the document, not only the data behind it
+`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+
+`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
+
+`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
+
+The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
+
+### A failing suite keeps its report, and a test stops assuming where the repository lives
+`cca0cd3` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
+
+A red suite that reports a count and not a test name is a red nobody can act on. On 2026-12-22 a single failure on Python 3.10 could not be named by anyone: the job log needs an authenticated session, and the annotation carries only totals. The suite already writes a junit report, so CI now uploads it as `junit-python-<version>` when the suite fails, on failure only and without touching any existing step.
+
+`tests/test_case_files.py` asserted that the default case file's path does not contain `/tmp/`, which fails for anyone whose checkout lives under the system temp directory. The property it was reaching for is containment in the repository, and that is what it now checks, with the scratch-directory check kept for the case it was meant for: a default that lands in scratch while the repository is somewhere else.
+
+### CI builds the sample unsigned, and the signed build has to prove it is the same content
+`e90080b` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
+
+The device run used to build the app and sign it in the same job, which meant the runner held the key. It no longer does, in either direction: CI cannot sign, so it cannot be talked into signing something else, and a signed file arriving from outside is not trusted until it proves what it is.
+
+The shape is three steps. CI builds the app unsigned from the commit under test and writes `unsigned.json`: the source commit, the file's hash, the digest of every entry outside `META-INF/`, and the pinned build-tools version. The signing happens off the runner with the case's one test-only key and leaves `signed.json`: the same source commit, the unsigned hash it was made from, the signed file's hash and the certificate fingerprint. CI then refuses, before an emulator boots, a signed build that is missing, whose manifest names another commit (stale), whose certificate is not the pin, whose manifest hash is not the file's hash, or whose content differs from the build it just made. Each refusal has its own exit code and its own sentence, because each one tells an operator something different to do.
+
+The content comparison is per entry, not whole-file, and that is not a detail. A signature changes the bytes on purpose, and the zip writer stamps a time into each entry, so two builds of one source have different whole-file hashes: comparing those would fail every run. What is stable is the content of every entry outside `META-INF/`, so that is what is compared, and the signature scheme can change without the check breaking.
+
+The build-tools version is now pinned and recorded in `unsigned.json`. Left to float, a runner image update changes aapt2 and d8 under a commit that did not change, the entry digests move, and the signed build reads as stale when nothing about the source did. A toolchain change that reads as a source change is the kind of false signal that teaches people to override the check.
+
+### One fixed test key for the sample, and a pipeline that cannot re-sign anything
+`5ed6c96` - `cases/proof-pack-sample/signer.json`, `scripts/build_proof_pack_sample_apk.sh`, `scripts/build_proof_pack_sample.py`, `engine/proof_pack.py`, `.github/workflows/proof-pack-sample.yml`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+
+The sample's build was signed with a key made in the job that built it, which meant
+the signer and the hash changed every run: the next build could not be installed
+over the last one, and the fingerprint a reader would compare was a fact about the
+job rather than about the build. It is now one fixed test key. Its fingerprint is
+pinned in `cases/proof-pack-sample/signer.json`, the build refuses a keystore that
+does not match the pin, and a test checks the committed build against the pin, so a
+changed key fails loudly instead of quietly producing a different build. The
+keystore and its passwords are repository secrets; the build refuses to start when
+they are absent, and no key material is in the tree.
+
+The workflow no longer commits back to the branch. A commit from CI mixes the
+record with the work that produced it, races anyone else pushing, and needs a write
+token held by the job. The run uploads what it produced as `proof-pack-sample-run`,
+and a separate step says in the job's own output whether the committed build,
+record and pack are still what a run produces; a difference is a red job naming the
+keys that differ. `--check` names them.
+
+Nothing in the pipeline modifies or re-signs a build, and the pack now says so in
+its artefact section. The customer's original signer is evidence of who built the
+file; re-signing it would destroy the fact the pack exists to establish.
+
+### The verdict that names its scope, and the two trees kept apart
+`9d7526d` - `engine/verdict.py`, `engine/proof_pack.py`, `engine/settlement.py`, `engine/tally.py`, `engine/audit.py` call sites in `app.py`, `static/js/arsenal-client.js`, `config/bugcrowd_vrt_map.json`, `docs/VERDICTS.md`, `docs/MONEY.md`, `docs/NUMBERS.md`, `docs/PROOF-PACK.md`, `cases/proof-pack-sample/out/`, `tests/test_verdict.py`, `tests/test_settlement.py`, `tests/test_apk_run_path.py`, `tests/test_proof_pack.py`.
+
+The middle tool verdict was `clean-checked`, and the word was the defect the layer exists to stop, one level up: a reader takes "clean" as a property of the target, while the run only ever read one surface, in one class of check, at one time. It is now `no_finding_in_checked_scope`, and the block every run leaves carries the limits the name promises: `limits.surface` (the target it was authorised against, or the file it read), `limits.check_class` (`network traffic` or `file reads`) and `limits.at`. The sentence a surface prints states all three, `verdict.quote()` refuses to print the word without them, and a run record written from the whole block is refused with `UnscopedVerdict` if it names the verdict and not its scope. A run that examined something and cannot say where comes out `not-checked` with the reason `scope_not_recorded`, which is the honest answer. The reason code `checked_and_clean` went with the word, and so did every sentence that called an empty finding list a "clean result".
+
+The pack now keeps two trees apart by construction. A tool verdict says what happened in a run; a pack verdict says whether the evidence supports a claim. A run's `found` reaches a claim only through a link tagged `recomputed_from_supplied_apk` or `observed_in_local_run`, and a claim whose chain carries a run verdict on a link tagged anything else is refused as `cannot_determine`, with the refusal naming the missing link. `render()` refuses to print such a finding as supported, `validate()` refuses it with `run_verdict_without_a_link`, and `expected_verdict()` applies the same rule, so a hand-written verdict is caught rather than trusted. The other direction is closed too: a run that reported no finding in its scope cannot carry a claim about one.
+
+The pack also carries the coverage of the class library against the taxonomy a report is filed under: 12 library classes, 10 mapped (7 of those needing a variant chosen before a priority exists), and 2 refused - `android_insecure_build` and `android_dangerous_permission` - each with the refusal code `vrt_class_unmapped`, the taxonomy version 1.19.1 with its file hash and release date, and the date the mapping was read against it. Every mapped id is resolved against the vendored taxonomy, so an id that has drifted out of it counts as a refusal rather than as a mapping, and `validate()` refuses a pack whose coverage does not add up. The section sits inside the pack, between the verdicts and the artefact, so the limit of the mapping is legible without leaving the document. The sample's opening and the order of its three findings are unchanged.
+
+### The proof pack: three verdicts about the evidence, and a tag on every item
+`8f966c5` - `engine/proof_pack.py`, `engine/redact.py`, `scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+
+A customer sends an APK they are authorised to test, the policy that authorises it, and the evidence they collected. Arsenal produces one pack and never touches the customer's target. The pack is the product, and the way it fails is one level up from the way a scanner fails: a pack that treats a customer's log as a fact certifies it, and a reader reads the certification as verification.
+
+So every item carries one of seven tags - `recomputed_from_supplied_apk`, `observed_in_local_run`, `quoted_from_policy_snapshot`, `client_supplied_unverified`, `derived`, `missing`, `contradicted` - and a claim is only as strong as the weakest tag in its critical chain. `derived` is not a tag of its own: it resolves to the weakest tag among its inputs, so a value computed from the customer's log and the APK is worth what the log is worth. The mapping is fixed in the module: a contradiction anywhere is `unsupported` whatever else is present; a missing link or the customer's unverified evidence is `cannot_determine` and never `supported`; `supported` needs every critical link to be Arsenal's own reading, its own run, or a quote from the policy.
+
+The verdict is computed, never declared: `claim()` refuses a claim that arrives with a verdict, and `render()` refuses to print `supported` while any critical link is `client_supplied_unverified` or `missing`. That refusal is in the renderer rather than in a reviewer's habit, so a pack assembled by hand cannot reach a reader as supported when its own links say otherwise. `validate()` recomputes each verdict from the tags and refuses one written stronger than its evidence, and it refuses pack text that calls the app secure, confirms a vulnerability or promises a bounty.
+
+Every supplied file is hashed at intake and checked against that record on every build, so a file whose bytes changed after it arrived is tagged `contradicted` with both hashes named instead of being quoted as if it were the file that was sent. That is what makes the acceptance tests automatic: the three at the end of `tests/test_proof_pack.py` swap the screenshot, edit a timestamp in the customer's log, and delete the build hash from the run record, and the verdict falls on its own each time.
+
+The sample is one synthetic app with three claims about one exported activity, landing on the three verdicts: `supported` where the export state is Arsenal's own reading and the answer was observed in Arsenal's own run; `unsupported` where the same activity answered a caller with no account and the value it returned is a string literal compiled into the build, so reachability is real and the account takeover the customer claims is not; `cannot_determine` where a screenshot shows a token and nothing ties it to the build. The app is compiled with the Android SDK in `.github/workflows/proof-pack-sample.yml`, installed on an emulator beside a harness that declares no permissions, and asked one ordinary question; the record of that run is committed with the run URL, the commit and the hash of the build it ran against, and the pack refuses an observation whose hash is not the hash of the file it is about.
+
+The redaction log names what was removed and why, per line, and records the decisions that kept a value as well: the token the claims are about stays, with the reason, because a pack that redacts the subject of the claim cannot be read. The pack also carries a measured time record per phase - intake, the local run, the pipeline, assembly, formatting - and records human review and communication as not measured with the reason rather than as zero, so a price can be set from cost without the pack setting one.
 ### The proof stage refuses four things, and a finding carries the policy it rests on
 `31a0141` - `engine/mobile_proof.py`, `engine/mobile_intent_survey.py`, `engine/verdict.py`, `config/mobile_stages.json`, `tests/test_mobile_proof.py`, `docs/MOBILE-PROOF.md`, `docs/PROOF.md`.
 

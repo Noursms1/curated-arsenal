@@ -72,8 +72,15 @@ def a_run(verdict="found", **over):
         "verdict": {
             "verdict": verdict,
             "billable": verdict in verdict_model.BILLABLE,
-            "reason": "found_with_pair" if verdict == "found" else "checked_and_clean",
+            "reason": ("found_with_pair" if verdict == "found"
+                       else "no_finding_in_checked_scope"),
             "sentence": "Found: 1 finding, each carrying what produced it.",
+            # The middle verdict is about a scope, and a record of it without the
+            # scope is refused rather than read as a property of the target.
+            "limits": ({"surface": "in-scope.test",
+                        "check_class": verdict_model.CHECK_CLASS_TRAFFIC,
+                        "at": "2026-12-22T10:00:00Z"}
+                       if verdict == "no_finding_in_checked_scope" else None),
         },
         # A run states whether AI was used. A platform whose terms make the AI
         # record a condition cannot settle a run that says nothing at all, so the
@@ -113,11 +120,14 @@ def test_a_found_finding_with_a_contract_is_confirmed():
     assert answer["missing"] == []
 
 
-def test_a_clean_checked_run_has_nothing_to_settle():
-    answer = settlement.confirm(a_run(verdict="clean-checked"))
+def test_a_run_that_reported_no_finding_in_its_scope_has_nothing_to_settle():
+    answer = settlement.confirm(a_run(verdict="no_finding_in_checked_scope"))
     assert answer["confirmed"] is False
     assert answer["reason"] == "not_found"
-    assert "clean-checked" in answer["sentence"]
+    # The sentence carries the scope with the word, so a reader cannot take the
+    # verdict as a statement about the target.
+    assert "no_finding_in_checked_scope" in answer["sentence"]
+    assert "in-scope.test" in answer["sentence"]
     # The verdict's own sentence is carried, not replaced by a second vocabulary.
     assert "carrying what produced it" in answer["sentence"]
 
@@ -326,7 +336,7 @@ def test_an_unknown_route_is_refused():
 
 def test_an_unconfirmed_finding_cannot_be_settled():
     """The confirmation is asked here, not accepted from whoever calls it."""
-    run = a_run(verdict="clean-checked")
+    run = a_run(verdict="no_finding_in_checked_scope")
     answer = settlement.settle(run, ran_by="nsmso", submits="nsmso", tool_disclosed=True,
                                mode=settlement.SERVICE_INVOICE)
     assert answer["ok"] is False

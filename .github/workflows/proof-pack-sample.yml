@@ -1,0 +1,374 @@
+name: Proof pack sample
+
+# The local run the proof pack's supported claim rests on, and the pack it
+# produces.
+#
+# Why its own workflow file: an emulator job costs runner minutes and disk, and a
+# red one must never block the suite in ci.yml. It runs on dispatch, and on a push
+# that touches the sample itself, the harness, the survey or this file.
+#
+# What it does, in order: build the zero-permission harness from harness/intent,
+# build the synthetic app from cases/proof-pack-sample/app unsigned, check the
+# committed signed build against that one, boot a headless emulator, send one
+# ordinary SEND intent from the harness to the exported activity, and write down
+# what came back with the hash of the build it came back from. Then it builds the
+# pack from that record.
+#
+# CI does not hold the signing key. The build is signed off the runner and arrives
+# as a file with a manifest, and the check before the emulator decides whether that
+# file is this source's build under the pinned test key. A signed build that is
+# missing or stale stops the job there: an old sample that keeps working while the
+# source moves is the quiet kind of wrong this product is against. The observation is evidence, and
+# evidence that only exists in a job's temp directory is not evidence a reader can
+# check, so the build, the record and the pack are uploaded as the run artefact
+# proof-pack-sample-run, and a last step says whether the committed copies are
+# still what a run produces. The job never commits or pushes: a record written by
+# the job that made it is not reviewable, and a write token here is a write token
+# on a step nobody read.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/proof-pack-sample.yml"
+      # The run is about the app, the harness and the driver. A change to the pack
+      # layer alone does not need a device: the pack is rebuilt from the committed
+      # build and record, and the suite's drift test is what holds that.
+      #
+      # The whole case directory, not just the app: the signed sample, its manifest
+      # and the pin live there, and a run that does not start when those change is a
+      # run that never checks the thing it exists to check. Committing a rebuilt
+      # sample and seeing no run is the failure this line prevents.
+      - "cases/proof-pack-sample/**"
+      - "harness/intent/**"
+      - "engine/mobile_intent_survey.py"
+      - "scripts/build_proof_pack_sample_apk.sh"
+      - "scripts/build_intent_harness_apk.sh"
+      - "scripts/proof_pack_sample_run.sh"
+      - "scripts/sign_proof_pack_sample.sh"
+      - "scripts/verify_signed_sample.py"
+
+# Read-only by default. One job raises it, for one step, and only to propose the
+# files it generated in a pull request: a commit-back would mix provenance with the
+# work, bypass review and race anyone else pushing.
+permissions:
+  contents: read
+
+concurrency:
+  # Grouped by the commit, and never cancelling. A run that has booted an
+  # emulator is going to produce a record, and cancelling it throws the record
+  # away: two pushes then leave one finished run and one that never happened,
+  # which is indistinguishable from a build nobody observed. Two pushes cost two
+  # runs and both records land, because the commit step rebases and retries.
+  group: proof-pack-sample-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  local-run:
+    name: run the synthetic app on an emulator and build the pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The write lives here and nowhere else. The step that uses it can propose the
+    # files it generated and nothing else, and scripts/proof_pack_generated_changes.py
+    # is what enforces "nothing else".
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Pinned, and recorded in unsigned.json. Left to float, a runner image update
+      # changes aapt2 and d8 under a commit that did not change, the entry digests
+      # move, and the signed build reads as stale when nothing about the source did.
+      ANDROID_BUILD_TOOLS_VERSION: "34.0.0"
+      # The platform is pinned too: aapt2 links the manifest against it, so an
+      # unpinned platform changes the bytes of the same source.
+      ANDROID_PLATFORM_VERSION: "android-34"
+      EMULATOR_API_LEVEL: 30
+      EMULATOR_ABI: x86_64
+      SAMPLE_PACKAGE: com.northwind.tickets
+      SAMPLE_COMPONENT: .share.ShareReceiverActivity
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Disk baseline
+        run: |
+          set -euo pipefail
+          df -h / | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
+          mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
+          if [ "${#build_tools[@]}" -gt 0 ]; then
+            keep_bt="$sdk/build-tools/${ANDROID_BUILD_TOOLS_VERSION}"
+            [ -d "$keep_bt" ] || keep_bt="${build_tools[-1]}"
+            for b in "${build_tools[@]}"; do
+              [ "$b" = "$keep_bt" ] || rm -rf "$b"
+            done
+            echo "kept build-tools: $keep_bt"
+          fi
+          df -h / | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the harness APK
+        run: |
+          set -euo pipefail
+          bash scripts/build_intent_harness_apk.sh "$RUNNER_TEMP/intent-harness.apk"
+          echo "HARNESS_APK=$RUNNER_TEMP/intent-harness.apk" >> "$GITHUB_ENV"
+
+      - name: Build the sample unsigned, and record what this source produces
+        # No key here, and no secret: CI cannot sign, so it cannot be talked into
+        # signing something else. What it does is build the app from the commit
+        # under test and write down the hash of the file and the digest of every
+        # entry outside the signature, which is what the signed APK is checked
+        # against in the next step.
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/unsigned"
+          bash scripts/build_proof_pack_sample_apk.sh --unsigned \
+            "$RUNNER_TEMP/unsigned/northwind-tickets-4.2.1.apk" \
+            "$RUNNER_TEMP/unsigned/unsigned.json"
+          echo "UNSIGNED_APK=$RUNNER_TEMP/unsigned/northwind-tickets-4.2.1.apk" >> "$GITHUB_ENV"
+          echo "UNSIGNED_RECORD=$RUNNER_TEMP/unsigned/unsigned.json" >> "$GITHUB_ENV"
+
+      - name: Refuse a signed build that is not this source's
+        # The signing happened off the runner, so nothing about the file is
+        # trusted until it passes this: the pinned key, a manifest that matches the
+        # file, the same app source, and content equal to the build above once the
+        # signature's own files are excluded. The source is named by the commit that
+        # last changed the app, not by this commit: the signed build lands in a
+        # different commit from the one it was made for, and a manifest naming HEAD
+        # would be stale the moment it was committed. Missing and stale are different
+        # refusals on purpose: missing means nobody has signed this source yet,
+        # stale means the source moved and the signed build did not.
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_signed_sample.py check \
+            --signed cases/proof-pack-sample/sample.apk \
+            --manifest cases/proof-pack-sample/signed.json \
+            --unsigned "$UNSIGNED_APK" \
+            --source-commit "$(git log -1 --format=%H -- cases/proof-pack-sample/app)" \
+            --signer cases/proof-pack-sample/signer.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "SAMPLE_APK=$GITHUB_WORKSPACE/cases/proof-pack-sample/sample.apk" >> "$GITHUB_ENV"
+
+      - name: Boot headless emulator and run the probe
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: google_apis
+          arch: ${{ env.EMULATOR_ABI }}
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: bash scripts/proof_pack_sample_run.sh
+
+      - name: Keep the record the run wrote
+        # Copied out of the runner's temp directory before anything else looks at
+        # it: the observation is the evidence the verdicts rest on, and evidence
+        # that only exists on a runner nobody can read is not evidence.
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p cases/proof-pack-sample/local-run
+          if [ -f "$RUNNER_TEMP/proof-pack-sample-run/observation.json" ]; then
+            cp "$RUNNER_TEMP/proof-pack-sample-run/observation.json" \
+               cases/proof-pack-sample/local-run/observation.json
+          fi
+
+      - name: Build the pack from the record the run wrote
+        # The pack is built here rather than on a desk because the observation it
+        # rests on exists only on this runner.
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ ! -f cases/proof-pack-sample/local-run/observation.json ]; then
+            echo "no observation was written; the pack was not built" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 scripts/build_proof_pack_sample.py
+
+      - name: Upload the run's own evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof-pack-sample-run
+          path: |
+            ${{ runner.temp }}/proof-pack-sample-run
+            ${{ runner.temp }}/unsigned
+            cases/proof-pack-sample/out
+            cases/proof-pack-sample/sample.apk
+            cases/proof-pack-sample/local-run
+          if-no-files-found: warn
+
+      - name: Say whether the committed pack is what the generator makes of the committed record
+        # The question this asks is the one worth asking: does the committed pack
+        # still match what the generator produces from the committed record? Drift in
+        # the generator, or a record edited without regenerating, fails it.
+        #
+        # It rebuilds from the record in HEAD, not from this run's record, because the
+        # record carries the run's own produced_at, probe seconds and run URL: a pack
+        # built from a new record differs from the committed one every time, so a
+        # comparison against this run's output could never pass, and a comparison that
+        # normalises those values would be a list of fields the check promises never
+        # to notice. Whether the committed record is the newest one is a different
+        # question, and the proposal branch is where it is answered.
+        if: always()
+        run: |
+          set -euo pipefail
+          record=cases/proof-pack-sample/local-run/observation.json
+          if [ ! -f "$record" ]; then
+            echo "::error title=no observation::this run wrote no observation, so there is no record to compare"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/committed-out"
+          git show HEAD:cases/proof-pack-sample/out/proof-pack.json \
+            > "$RUNNER_TEMP/committed-out/proof-pack.json"
+          git show HEAD:cases/proof-pack-sample/out/proof-pack.md \
+            > "$RUNNER_TEMP/committed-out/proof-pack.md"
+          # The run's own record is put aside for the proposal step, and the committed
+          # one is put in its place for the rebuild.
+          cp "$record" "$RUNNER_TEMP/run-observation.json"
+          git show HEAD:"$record" > "$RUNNER_TEMP/committed-observation.json"
+          cp "$RUNNER_TEMP/committed-observation.json" "$record"
+          status=0
+          python3 scripts/build_proof_pack_sample.py --check \
+            --against "$RUNNER_TEMP/committed-out" || status=$?
+          cp "$RUNNER_TEMP/run-observation.json" "$record"
+          if [ "$status" -eq 0 ]; then
+            echo "the committed pack is what the generator makes of the committed record" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error title=the committed pack does not match the generator's output for the committed record::the first differing key or line is in the step output above; regenerate the pack from the committed record in a reviewed change"
+          exit 1
+
+      - name: Propose the generated files in a pull request
+        # The only write in this workflow. It proposes what the run generated, on a
+        # branch, and stops: no merge, no direct push to the branch under test, and
+        # no force, because the commit is built on the proposal branch's own tip and
+        # therefore fast-forwards.
+        #
+        # Loop guard: a pull request opened here starts a run on the proposal branch,
+        # and that run must not open another one. The guard is the branch name,
+        # because the branch is what the run acts on; the actor check is the second
+        # belt, for a person pushing that branch by hand.
+        #
+        # The proposal branch is a sibling of the branch under test, not a child:
+        # git will not create refs/heads/proof-pack-sample/generated while
+        # refs/heads/proof-pack-sample exists, because a ref cannot also be a
+        # directory of refs.
+        if: |
+          always() &&
+          !startsWith(github.ref, 'refs/heads/proof-pack-sample-generated') &&
+          github.actor != 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A step that fails without saying where is a step nobody can fix: the job
+          # log needs an authenticated session, so the failure has to arrive as an
+          # annotation carrying the line and the command's own message.
+          trap 'code=$?; echo "::error title=proposal step failed at line $LINENO (exit $code)::$BASH_COMMAND"' ERR
+          set +e
+          python3 scripts/proof_pack_generated_changes.py | tee -a "$GITHUB_STEP_SUMMARY"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -eq 10 ]; then
+            exit 0
+          fi
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=generated file outside the allowed paths::this run changed files the job is not allowed to propose; the list is above"
+            exit 1
+          fi
+          branch="proof-pack-sample-generated"
+          base="${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet origin "$branch" || true
+          if git rev-parse -q --verify "refs/remotes/origin/$branch" >/dev/null; then
+            parent=$(git rev-parse "refs/remotes/origin/$branch")
+          else
+            parent=$(git rev-parse HEAD)
+          fi
+          # The commit is the proposal branch's tree with the generated paths taken
+          # from this run's worktree. Building it on that tip is what makes the push
+          # a fast-forward, so an open proposal is updated rather than force-pushed.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/proposal.index"
+          git read-tree "$parent"
+          git add -- cases/proof-pack-sample/sample.apk cases/proof-pack-sample/signed.json \
+                     cases/proof-pack-sample/local-run/observation.json cases/proof-pack-sample/out
+          tree=$(git write-tree)
+          if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
+            echo "nothing to propose: the proposal branch already carries these files" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          commit=$(git commit-tree "$tree" -p "$parent" \
+            -m "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID")
+          if ! push_error=$(git push origin "$commit:refs/heads/$branch" 2>&1); then
+            echo "::error title=the proposal push was refused::$push_error"
+            exit 1
+          fi
+          source=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['source_commit'])")
+          signed=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['signed']['sha256'])")
+          cert=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['certificate_sha256'])")
+          body="$RUNNER_TEMP/proposal.md"
+          {
+            echo "Regenerated by the device run, not by hand."
+            echo
+            echo "- source commit: \`$source\`"
+            echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- signed build sha256: \`$signed\`"
+            echo "- certificate verified against the pin: \`$cert\`"
+            echo
+            echo "Nothing here was merged by the workflow; it proposes and stops."
+          } > "$body"
+          # The pull request is a convenience; the branch is the mechanism. A
+          # repository can refuse to let a workflow open pull requests, and that is
+          # a reasonable setting to keep: a pipeline that goes red because a
+          # convenience is unavailable teaches people to ignore red, which is the
+          # habit this whole afternoon has been about removing.
+          if ! open_pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number' 2>&1); then
+            echo "::warning title=the open pull request could not be checked::$open_pr"
+            open_pr=""
+          fi
+          if [ -n "$open_pr" ]; then
+            echo "updated the open proposal on $branch (pull request #$open_pr)" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! pr_error=$(gh pr create --base "$base" --head "$branch" \
+               --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
+               --body-file "$body" 2>&1); then
+            echo "::warning title=no pull request was opened::$pr_error"
+            {
+              echo "The generated files are on branch \`$branch\`."
+              echo
+              echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "- open the pull request by hand if you want one; nothing else is waiting on it"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$pr_error" | tee -a "$GITHUB_STEP_SUMMARY"

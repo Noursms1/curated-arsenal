@@ -1,0 +1,25 @@
+{
+ "received_at": "2026-12-21T18:40:00Z",
+ "files": [
+  {
+   "name": "logcat.txt",
+   "sha256": "82e172e26271f2b7d77ee318774ca48608f10aa2ada7de9f9c1b8faaf91be4b9",
+   "bytes": 1368
+  },
+  {
+   "name": "report.txt",
+   "sha256": "e99f676e466f279b298b8ab198201a2e498f007fea3bdfdfec8bdb712ce4ba41",
+   "bytes": 1482
+  },
+  {
+   "name": "screenshot.png",
+   "sha256": "5a017e229ab3cc73f5190d411a10aa518720df69149951a1f5aef98e07fdf8a7",
+   "bytes": 18492
+  },
+  {
+   "name": "policy.md",
+   "sha256": "66dcb837634285c63ec0d851b8014a065d9167243db03a08d36401990acc33ce",
+   "bytes": 888
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The synthetic app the proof-pack sample is about. It exists to be looked at and
+  run, not to do anything: one exported activity that answers a share with a
+  fixed token, and one service that is not exported.
+
+  targetSdk 30 is deliberate. It is the level at which a component with an intent
+  filter and no android:exported is still exported by the platform, so the pack's
+  export state is a resolved fact rather than a repeated attribute.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.northwind.tickets"
+    android:versionCode="421"
+    android:versionName="4.2.1">
+
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30"/>
+
+  <application android:label="Northwind Tickets" android:allowBackup="false">
+
+    <activity android:name=".share.ShareReceiverActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:scheme="northwind" android:host="share"/>
+      </intent-filter>
+    </activity>
+
+    <service android:name=".internal.SyncService" android:exported="false"/>
+
+  </application>
+</manifest>

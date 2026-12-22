@@ -39,8 +39,8 @@ table by hand: change the rows, or change the definition, then regenerate.
 | `categories` | 13 | distinct `category` values across every record | `data/tools.json` |
 | `live_with_script` | 92 | live records whose `file_path` is a script on disk | `data/tools.json` |
 | `live_with_review` | 92 | live records whose `review_path` is a review on disk | `data/tools.json` |
-| `counter_tools` | 67 | live records whose script calls the counter that makes `requests_sent` real, read from the script's syntax tree: the tools whose clean runs can be clean-checked rather than not-checked | `data/tools.json + data/scripts` |
-| `live_tools_without_counter` | 25 | live records whose script never calls the counter: their clean runs read `not-checked` until they count what they do | `data/tools.json + data/scripts` |
+| `counter_tools` | 67 | live records whose script calls the counter that makes `requests_sent` real, read from the script's syntax tree: the tools whose runs can report no finding in the scope they checked rather than `not-checked` | `data/tools.json + data/scripts` |
+| `live_tools_without_counter` | 25 | live records whose script never calls the counter: their runs read `not-checked` until they count what they do | `data/tools.json + data/scripts` |
 
 ## The decompositions, checked
 
