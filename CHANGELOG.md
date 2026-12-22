@@ -9,6 +9,46 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Three refusals, kept as records, and a coverage number the page has to answer for
+`e57907b` - `data/refusals/`, `engine/refusals.py`, `engine/tally.py`,
+`engine/verdict.py`, `templates/refusals.html`, `templates/index.html`, `app.py`,
+`static/css/style.css`, `docs/REFUSALS.md`, `docs/NUMBERS.md`,
+`tests/test_refusals.py`.
+
+A refusal is the most perishable thing the catalogue produces. The night it
+happens the reason is exact: a sentence, the heading it sits under, the two
+readings, the line that decided. A week later the same refusal is remembered as
+"a conservative gate", which is not a record: it cannot be checked, argued with,
+or opened when the program answers.
+
+`/refusals` is that record, and it is outside the paywall: no key, no login, no
+account. Three programs are on it. Twilio's "Throttle all automated testing"
+reads as a condition but sits under Prohibited Behavior, so the permission
+recorded against it is read as a prohibition. PayPal's "No Automated Scanning"
+sits under Denial of Service, where the sentence's own qualifier (designed to
+overload) would permit a throttled read-only pass; there are two honest readings
+and the gate takes the stricter one. Coinbase's policy never mentions tooling and
+names no header, and that is on the page as the open defect it is rather than as
+a resolved case: the gate has no refusing state for silence, so silence reaches
+the run as the caller's authority.
+
+Each case is a file under `data/refusals/`, and the loader checks the record
+against the repository instead of trusting it: the quote has to be in the saved
+policy under the heading the record names, the code line has to be inside the
+symbol it names, the test has to exist, the commit has to be in the history. A
+program is named only when it is public, and the sentence is "we could not
+determine permission", never "the program is wrong": the failure being recorded
+is ours.
+
+The same page carries the counter coverage, computed from the registry and the
+scripts by `engine/tally.py` and never typed into the page: 63 of 85 live tools
+keep the counter that makes a run's request count real, and 22 never call it. A
+test fails when the page and the registry disagree, so fixing one of those tools
+shows up as a change to a number a reader can see instead of as internal work
+nobody can audit. The Coinbase defect is held open by an `xfail(strict=True)`
+test: the day the gate refuses silence, the suite fails and the record has to be
+rewritten.
+
 ### Every run is recorded with a verdict, and a run that examined nothing cannot be billed
 `0caa6ed` - `engine/verdict.py`, `engine/audit.py`, `app.py`,
 `static/js/arsenal-client.js`, `templates/index.html`, `templates/tool_detail.html`,
