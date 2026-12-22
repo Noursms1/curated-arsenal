@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### A count written as a word is caught, and the door shows what enforces it
-`0000000` - `README.md`, `tests/test_docs_numbers.py`.
+`fc818c3` - `README.md`, `tests/test_docs_numbers.py`.
 
 The README said "seventy-odd tools cannot drift into seventy shapes" while the rows
 held 88, and its shared-modules section named `_contract.py` and `_jsref.py` under a
