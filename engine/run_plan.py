@@ -51,7 +51,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-PLAN_VERSION = 1
+PLAN_VERSION = 2
+SCHEMA = "run-plan/2"
 PLAN_DIR_ENV = "ARSENAL_RUN_PLANS"
 DEFAULT_PLAN_DIR = os.path.join(ROOT, ".arsenal", "runs")
 
@@ -131,9 +132,56 @@ class PlanError(ValueError):
 # Hashing: one canonical form, so two runs of this code agree byte for byte
 # --------------------------------------------------------------------------
 def canonical(document: Any) -> str:
-    """The document as one string: sorted keys, no spaces, no platform difference."""
+    """The document as one string, by rules a reader can reimplement.
+
+    The hash is a contract, so the encoding is fixed rather than left to whatever
+    `json.dumps` happens to do:
+
+    * keys are sorted by Unicode code point, at every depth;
+    * no whitespace between tokens (`separators=(",", ":")`);
+    * strings are written as UTF-8 characters, not backslash-u escapes (`ensure_ascii=False`),
+      so the same text has one encoding rather than two;
+    * only integers are numbers. A float is refused, because `0.1` and `1e-1` are the
+      same value with two spellings and a hash cannot survive two spellings;
+    * `true`, `false` and `null` are the only literals;
+    * duplicate keys are refused when a plan is read, because a document with two
+      answers for one key has no canonical form at all.
+    """
+    _check_canonical(document)
     return json.dumps(document, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False, default=str)
+                      ensure_ascii=False)
+
+
+def _check_canonical(node: Any, where: str = "the plan") -> None:
+    if isinstance(node, float):
+        raise PlanError("canonical_number",
+                        "%s holds the float %r. A plan carries integers: two spellings of one "
+                        "value cannot share a hash" % (where, node))
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if not isinstance(key, str):
+                raise PlanError("canonical_key", "%s has a %s key; keys are strings"
+                                % (where, type(key).__name__))
+            _check_canonical(value, "%s.%s" % (where, key))
+    elif isinstance(node, (list, tuple)):
+        for index, item in enumerate(node):
+            _check_canonical(item, "%s[%d]" % (where, index))
+    elif isinstance(node, (str, int, bool)) or node is None:
+        return
+    else:
+        raise PlanError("canonical_type", "%s holds a %s, which has no canonical form here"
+                        % (where, type(node).__name__))
+
+
+def _no_duplicate_keys(pairs):
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise PlanError("duplicate_key",
+                            "the document carries %r twice, so it has two answers for one key "
+                            "and no canonical form" % (key,))
+        seen[key] = value
+    return seen
 
 
 def plan_hash(document: Dict[str, Any]) -> str:
@@ -164,6 +212,86 @@ def fixture_set_hash(steps: Sequence[Dict[str, Any]]) -> str:
     identities = [{"tool": step.get("tool"), "side": step.get("side"),
                    "input": step.get("input")} for step in steps]
     return hashlib.sha256(canonical(identities).encode("utf-8")).hexdigest()
+
+
+# The packages whose version can move a measurement while the code stands still.
+MEASURED_PACKAGES = ("flask", "requests", "urllib3", "certifi", "dnspython",
+                     "beautifulsoup4", "pefile", "pyjwt", "yara-python", "oletools",
+                     "python-dotenv", "zxcvbn", "cryptography", "eth-utils", "boto3",
+                     "botocore", "azure-storage-blob", "azure-core", "markdown")
+
+
+def environment() -> Dict[str, Any]:
+    """What the measurement runs in, as facts the guard can compare later.
+
+    A fixed commit and fixed fixtures still produce a different number on a different
+    interpreter, a different platform or a different build of a library. This is the part
+    of the run that is not in git, so the plan carries it and the guard refuses a run
+    whose environment is not the approved one.
+    """
+    import importlib.metadata
+    import platform as platform_module
+
+    packages = {}
+    for name in MEASURED_PACKAGES:
+        try:
+            packages[name] = importlib.metadata.version(name)
+        except Exception:  # noqa: BLE001 - an absent package is a fact, not an error
+            packages[name] = "absent"
+    return {
+        "python": platform_module.python_version(),
+        "implementation": platform_module.python_implementation(),
+        "platform": platform_module.platform(),
+        "packages": packages,
+    }
+
+
+def tree_snapshot(root: Optional[str] = None) -> Dict[str, str]:
+    """The tracked files of this tree, by hash. What a run may change is a diff.
+
+    A comparison after the work cannot know what was written unless something recorded the
+    tree before it: this is that record, and it is why a write outside the permitted paths
+    can be named rather than assumed absent.
+    """
+    base = os.path.abspath(root or ROOT)
+    listing = _git(base, "ls-files", "-z")
+    snapshot = {}
+    for rel in listing.split("\0"):
+        if not rel:
+            continue
+        path = os.path.join(base, rel)
+        if os.path.isfile(path):
+            snapshot[rel] = file_hash(path)
+    return snapshot
+
+
+def snapshot_diff(before: Dict[str, str], after: Dict[str, str],
+                  permitted: Sequence[str] = ()) -> List[Dict[str, str]]:
+    """Every tracked file that changed, appeared or disappeared outside the permitted paths."""
+    allowed = set(permitted)
+    changed = []
+    for rel in sorted(set(before) | set(after)):
+        if rel in allowed:
+            continue
+        if before.get(rel) != after.get(rel):
+            changed.append({"path": rel, "before": before.get(rel), "after": after.get(rel)})
+    return changed
+
+
+PLAN_PLACEHOLDER = "<plan>"
+
+
+def permitted_paths(plan: Dict[str, Any]) -> List[str]:
+    """The paths a plan permits, with the plan's own hash substituted for `<plan>`.
+
+    A plan that names `docs/runs/<plan>/plan.json` names a path that contains the hash of
+    the document naming it, which cannot be written down before the hash exists. The
+    placeholder is the one substitution, and it is resolved from the plan's own hash, so
+    the permission and the directory cannot disagree.
+    """
+    digest = str(plan.get("plan_sha256") or plan_hash(plan))
+    return [str(entry.get("path")).replace(PLAN_PLACEHOLDER, digest)
+            for entry in plan.get("writes") or []]
 
 
 def file_hash(path: str) -> str:
@@ -282,11 +410,13 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         "%Y-%m-%dT%H:%M:%SZ")
     document = {
         "plan_version": PLAN_VERSION,
+        "schema": SCHEMA,
         "kind": "benchmark",
         "created_at": stamp,
         "code_commit": code_commit(base),
         "dataset": BENCHMARK_DATASET,
         "code": _code_hashes(base),
+        "environment": environment(),
         "fixture_set_hash": fixture_set_hash(steps),
         "steps": steps,
         "denominators": {"positives": positives, "negatives": negatives,
@@ -294,7 +424,9 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
-        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"}],
+        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in STOP_CONDITIONS],
     }
@@ -337,6 +469,19 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
     if document.get("plan_version") != PLAN_VERSION:
         bad("plan_version", "the plan says version %r and this code reads version %d"
             % (document.get("plan_version"), PLAN_VERSION))
+    if document.get("schema") != SCHEMA:
+        bad("schema", "the plan's schema is %r and this code reads %r; the hash rules are part "
+                      "of the schema, so a plan is only recomputable against the one it was "
+                      "written for" % (document.get("schema"), SCHEMA))
+    env = document.get("environment")
+    if not isinstance(env, dict) or not env:
+        bad("environment", "the plan does not name the environment it measures in, and an "
+                           "interpreter, a platform or a library build can move a measurement "
+                           "while the code stands still")
+    else:
+        for key in ("python", "implementation", "platform", "packages"):
+            if key not in env:
+                bad("environment", "environment.%s is missing" % key)
     if document.get("kind") != "benchmark":
         bad("unknown_kind", "this build knows one kind, `benchmark`, and the plan says %r. A "
                             "kind is added by declaring its step fields and its executor, not "
@@ -450,6 +595,8 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
             path = str((entry or {}).get("path") or "")
             if not path or os.path.isabs(path) or ".." in path.split("/"):
                 bad("write_path", "%r is not a path inside this repository" % (path,))
+            if path.count(PLAN_PLACEHOLDER) > 1:
+                bad("write_path", "%r names the plan placeholder more than once" % (path,))
 
     secrets = document.get("secrets")
     if not isinstance(secrets, list):
@@ -532,7 +679,9 @@ def load(path: str, root: Optional[str] = None) -> Dict[str, Any]:
     """Read a plan and refuse one that was edited after it was written."""
     try:
         with open(path, encoding="utf-8") as handle:
-            document = json.load(handle)
+            document = json.load(handle, object_pairs_hook=_no_duplicate_keys)
+    except PlanError:
+        raise
     except (OSError, ValueError) as exc:
         raise PlanError("plan_unreadable", "%s could not be read as JSON: %s" % (path, exc))
     validate(document, root=root)

@@ -180,14 +180,145 @@ def actuals(plan_sha256: str, directory: Optional[str] = None) -> List[Dict[str,
     return found
 
 
-def authorise(plan: Dict[str, Any], directory: Optional[str] = None,
-              at: Optional[str] = None) -> Dict[str, Any]:
-    """The guard before any work: the plan is the approved one, and the approval holds.
+def _reserve(plan: Dict[str, Any], approval: Dict[str, Any],
+             directory: Optional[str] = None) -> Optional[str]:
+    """Claim a one-run approval before the run, atomically.
 
-    Runs before a single request or a single byte is written, because a run that starts
-    and then finds out it was never approved has already made the requests.
+    Two processes that both read "no execution record yet" would both pass, and the
+    approval would be spent twice. The claim is a file created with O_EXCL, so exactly one
+    of them creates it; the other is refused. The claim is removed when the execution
+    record is written, and the record is what shows the approval was spent. A process that
+    dies between the two leaves the claim behind, and the next attempt says so instead of
+    reusing the approval: a stale claim is a human's to remove, not a race to win.
+    """
+    target = claim_path(plan, approval, directory)
+    if target is None:
+        return None
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    try:
+        handle = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        raise EvidenceError(
+            "approval_in_use",
+            "the one-run approval %s is claimed by a run that has not written its record yet "
+            "(%s). One approval is one run: wait for that run, or remove the claim if its "
+            "process is gone" % (str(approval.get("approval_sha256"))[:12], target))
+    with os.fdopen(handle, "w", encoding="utf-8") as writer:
+        writer.write(_stamp() + "\n")
+    return target
+
+
+def release(mandate: Dict[str, Any]) -> None:
+    """Give back a claim when the run did not start. A run that started keeps it."""
+    path = (mandate or {}).get("reservation")
+    if path and os.path.isfile(path):
+        os.remove(path)
+
+
+def claim_path(plan: Dict[str, Any], approval: Dict[str, Any],
+               directory: Optional[str] = None) -> Optional[str]:
+    """Where a one-run approval is claimed, or None when the approval is a template."""
+    if (approval or {}).get("scope") != "one_run":
+        return None
+    return os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                        "claimed-%s" % str(approval.get("approval_sha256"))[:16])
+
+
+def release_claim(plan: Dict[str, Any], directory: Optional[str] = None) -> List[str]:
+    """Remove a claim whose process is gone, and say which claim was removed.
+
+    This is the recovery for a run that died between the claim and its record. It is a
+    person's action, named, rather than a timeout: an approval that a dead process still
+    holds is not a race to win, it is a decision to take.
+    """
+    approval = load_approval(plan["plan_sha256"], directory) or {}
+    path = claim_path(plan, approval, directory)
+    if path and os.path.isfile(path):
+        os.remove(path)
+        return [path]
+    return []
+
+
+def chain(plan: Dict[str, Any], directory: Optional[str] = None,
+          root: Optional[str] = None) -> List[Dict[str, str]]:
+    """Every publication this plan claims, and whether its receipt matches what is on disk.
+
+    A process that dies between the move and the receipt leaves a report published and a
+    record that says `pending`. Nothing about that state is visible from the report alone,
+    so this is the check that names it: a published report with no receipt, or a receipt
+    whose hash is not the file, is a finding.
+    """
+    base = os.path.abspath(root or run_plan.ROOT)
+    found: List[Dict[str, str]] = []
+    permitted = run_plan.permitted_paths(plan)
+    report = permitted[0] if permitted else ""
+    for record_ in actuals(plan["plan_sha256"], directory):
+        if record_.get("state") != COMPLETED:
+            continue
+        run_id = record_.get("run_id")
+        receipt_path = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                                    "receipt-%s.json" % run_id)
+        if not os.path.isfile(receipt_path):
+            found.append({"code": "publication_unreceipted",
+                          "detail": "run %s ended completed and has no receipt: either it never "
+                                    "published, or it published and the process died before the "
+                                    "receipt was written" % run_id})
+            continue
+        try:
+            with open(receipt_path, encoding="utf-8") as handle:
+                receipt = json.load(handle)
+        except (OSError, ValueError):
+            found.append({"code": "receipt_unreadable", "detail": "%s" % receipt_path})
+            continue
+        if receipt.get("receipt_sha256") != _hash(receipt, "receipt_sha256"):
+            found.append({"code": "receipt_edited",
+                          "detail": "the receipt for run %s was edited after it was written"
+                                    % run_id})
+        published = str(receipt.get("destination") or os.path.join(base, str(
+            receipt.get("path") or report)))
+        if not os.path.isfile(published):
+            found.append({"code": "published_missing",
+                          "detail": "run %s has a receipt for %s and the file is not there"
+                                    % (run_id, receipt.get("path"))})
+        elif run_plan.file_hash(published) != receipt.get("published_sha256"):
+            found.append({"code": "published_changed",
+                          "detail": "%s is not the file run %s published: its hash moved after "
+                                    "the receipt" % (receipt.get("path"), run_id)})
+    return found
+
+
+def _environment_problems(plan: Dict[str, Any]) -> List[Dict[str, str]]:
+    approved = plan.get("environment") or {}
+    now = run_plan.environment()
+    found = []
+    for key in ("python", "implementation", "platform"):
+        if approved.get(key) != now.get(key):
+            found.append({"code": "environment_changed",
+                          "detail": "%s was %r when the plan was made and is %r now"
+                                    % (key, approved.get(key), now.get(key))})
+    for name, version in sorted((approved.get("packages") or {}).items()):
+        if (now.get("packages") or {}).get(name) != version:
+            found.append({"code": "environment_changed",
+                          "detail": "package %s was %r when the plan was made and is %r now"
+                                    % (name, version, (now.get("packages") or {}).get(name))})
+    return found
+
+
+def authorise(plan: Dict[str, Any], directory: Optional[str] = None,
+              at: Optional[str] = None, root: Optional[str] = None,
+              environ: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """The guard before any work: everything the plan claims, checked against now.
+
+    The approval is the first check and not the only one. A run whose code, fixtures,
+    commit, environment, network mode, write paths or secrets are not the approved ones is
+    a different run, and finding that out after the work is the same mistake as finding out
+    after the requests that nobody approved the plan.
+
+    Returns a mandate: the approval, the claim that reserves it, and what it checked. The
+    caller passes the mandate to `record()`, and calls `release()` if the run never started.
     """
     run_plan.validate(plan)
+    base = os.path.abspath(root or run_plan.ROOT)
     digest = run_plan.plan_hash(plan)
     if digest != plan.get("plan_sha256"):
         raise EvidenceError("plan_hash_stale",
@@ -226,7 +357,54 @@ def authorise(plan: Dict[str, Any], directory: Optional[str] = None,
                 "approval_used",
                 "this approval was good for one run and run %s already used it. A second run is "
                 "a second decision: approve again, against the same plan" % used[0].get("run_id"))
-    return approval
+
+    # The plan against the tree, before anything runs. `compare()` repeats these after the
+    # work, because a change during the run is a different fact from a change before it.
+    for entry in verify_code(plan, base):
+        if not entry["matches"]:
+            raise EvidenceError("code_changed",
+                                "%s hashes to %s and the plan approved %s"
+                                % (entry["path"], (entry["now"] or "nothing")[:12],
+                                   str(entry["approved"])[:12]))
+    for entry in verify_fixtures(plan, base):
+        if entry["now"] is None:
+            raise EvidenceError("input_missing",
+                                "%s is not there, so the sample it belongs to cannot run"
+                                % entry["path"])
+        if not entry["matches"]:
+            raise EvidenceError("fixture_changed",
+                                "%s hashes to %s and the plan approved %s"
+                                % (entry["path"], entry["now"][:12], str(entry["approved"])[:12]))
+    if not run_plan.is_ancestor(base, str(plan.get("code_commit") or "")):
+        raise EvidenceError("code_commit_not_in_history",
+                            "the plan's code commit %s is not an ancestor of HEAD, so this tree "
+                            "is not that code plus commits on top of it"
+                            % str(plan.get("code_commit"))[:12])
+    environment = _environment_problems(plan)
+    if environment:
+        raise EvidenceError("environment_changed", "; ".join(item["detail"]
+                                                              for item in environment))
+    network = plan.get("network") or {}
+    if network.get("mode") not in run_plan.NETWORK_MODES:
+        raise EvidenceError("network_mode", "the plan's network mode %r is not one of %s"
+                            % (network.get("mode"), ", ".join(run_plan.NETWORK_MODES)))
+    if network.get("mode") == "scoped" and not network.get("scope"):
+        raise EvidenceError("scope", "a scoped run with no scope is a run with no limit")
+    for path in run_plan.permitted_paths(plan):
+        if not path or os.path.isabs(path) or ".." in path.split("/"):
+            raise EvidenceError("write_path", "%r is not a path inside this repository"
+                                % (path,))
+    missing = [str(entry.get("name")) for entry in plan.get("secrets") or []
+               if entry.get("required")
+               and not (environ if environ is not None else os.environ).get(str(entry.get("name")))]
+    if missing:
+        raise EvidenceError("secret_missing",
+                            "the plan names these secrets as required and they are not in the "
+                            "environment: %s. The names are the plan's; the values are never in "
+                            "it" % ", ".join(missing))
+    reservation = _reserve(plan, approval, directory)
+    return {"approval": approval, "reservation": reservation, "plan_sha256": digest,
+            "checked_at": now}
 
 
 # --------------------------------------------------------------------------
@@ -301,12 +479,19 @@ def preflight(plan: Dict[str, Any], root: Optional[str] = None) -> List[Dict[str
 
 def compare(plan: Dict[str, Any], actual: Dict[str, Any],
             root: Optional[str] = None, now: Optional[str] = None) -> List[Dict[str, str]]:
-    """Every place the run departed from the plan, each with the action it forces."""
+    """Every place the run departed from the plan, each with the action it forces.
+
+    This runs after the work and repeats the pre-work checks, because a code path or a
+    fixture that changed during the run is a fact the pre-work check could not have seen.
+    """
     base = os.path.abspath(root or run_plan.ROOT)
     deviations = preflight(plan, base)
 
     def deviate(code: str, action: str, detail: str) -> None:
         deviations.append({"code": code, "action": action, "detail": detail})
+
+    for entry in _environment_problems(plan):
+        deviate(entry["code"], "stop", entry["detail"])
 
     counts = actual.get("counts") or {}
     denominators = plan.get("denominators") or {}
@@ -325,20 +510,36 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
                 "the plan's network mode is disabled and the run attempted %s connection(s); "
                 "each attempt is recorded, not ignored" % attempts)
     elif attempts:
-        # A connection the scope guard refused is a request the run was not authorised to
-        # make. That is a deviation in scope, and it pauses rather than stopping, because
-        # the decision (was the target in scope, or is the scope wrong) is a person's.
         deviate("scope_drift", "pause",
                 "the run attempted %s connection(s) outside the scope the plan named (%s); "
                 "the guard refused them, and the record keeps the attempts"
                 % (attempts, ", ".join(network.get("scope") or []) or "none"))
-    elif network.get("expected_requests") != (actual.get("requests") or 0):
+
+    if network.get("mode") != "disabled" and network.get("expected_requests") != (
+            actual.get("requests") or 0):
         deviate("request_count_drift", "pause",
                 "the plan expected %s %s and the run made %s"
                 % (network.get("expected_requests"), network.get("request_unit"),
                    actual.get("requests")))
 
-    permitted = {str(entry.get("path")) for entry in plan.get("writes") or []}
+    stopped = actual.get("stopped") or {}
+    if stopped.get("code"):
+        # A run that stopped because an input had not arrived is blocked, not failed: the
+        # difference is whether there is something a person can supply.
+        action = ("blocked" if str(stopped["code"]) in ("input_missing", "secret_missing")
+                  else "stop")
+        deviate(str(stopped["code"]), action, str(stopped.get("detail") or "the run stopped"))
+
+    # What the tree says changed, against what the plan permits. A declared write list
+    # cannot catch a write nobody declared; the snapshot can, and this is the check the
+    # document used to describe without naming a mechanism.
+    tree = actual.get("tree") or {}
+    for entry in tree.get("changed_outside_permitted") or []:
+        deviate("write_outside_permitted", "stop",
+                "%s changed during the run and the plan permits only %s"
+                % (entry.get("path"), ", ".join(str(item.get("path"))
+                                                for item in plan.get("writes") or [])))
+    permitted = set(run_plan.permitted_paths(plan))
     for entry in actual.get("writes") or []:
         if str(entry.get("path")) not in permitted:
             deviate("write_outside_permitted", "stop",
@@ -388,7 +589,8 @@ def find_actual(plan_sha256: str, run_id: str,
 
 
 def resume(plan: Dict[str, Any], previous: Dict[str, Any], *, samples: Sequence[Dict[str, Any]],
-           requests: int, decision: Optional[str] = None, network_attempts: int = 0,
+           requests: int, decision_record: Optional[Dict[str, Any]] = None,
+           network_attempts: int = 0,
            writes: Optional[Sequence[Dict[str, str]]] = None,
            secrets_findings: Optional[Sequence[str]] = None, root: Optional[str] = None,
            directory: Optional[str] = None, run_id: Optional[str] = None) -> Dict[str, Any]:
@@ -409,18 +611,28 @@ def resume(plan: Dict[str, Any], previous: Dict[str, Any], *, samples: Sequence[
     verdict = can_resume(previous, inputs_changed=bool(preflight(plan, base)))
     if not verdict["allowed"]:
         raise EvidenceError("cannot_resume", verdict["why"])
-    if previous.get("state") == PAUSED_NEEDS_DECISION and not str(decision or "").strip():
-        raise EvidenceError(
-            "decision_required",
-            "run %s is paused for a decision, and a resume records the decision that was "
-            "taken. The decision is recorded against this run; it is not an approval of a "
-            "different plan" % previous.get("run_id"))
+    if previous.get("state") == PAUSED_NEEDS_DECISION:
+        if not decision_record:
+            raise EvidenceError(
+                "decision_required",
+                "run %s is paused for a decision, and a resume carries the decision record that "
+                "was written against it. The decision is recorded against this run; it is not an "
+                "approval of a different plan" % previous.get("run_id"))
+        if decision_record.get("decision_sha256") != _hash(decision_record, "decision_sha256"):
+            raise EvidenceError("decision_edited",
+                                "the decision record was edited after it was written")
+        if decision_record.get("run_id") != previous.get("run_id"):
+            raise EvidenceError("decision_not_bound",
+                                "the decision was taken on run %s and this resume continues %s"
+                                % (decision_record.get("run_id"), previous.get("run_id")))
     approval = {"approval_sha256": previous.get("approval_sha256"),
                 "approved_by": previous.get("approved_by")}
     return record(plan, approval, samples=samples, requests=requests,
                   network_attempts=network_attempts, writes=writes,
                   secrets_findings=secrets_findings, root=base, directory=directory,
-                  run_id=run_id, resumed_from=previous.get("run_id"), decision=decision)
+                  run_id=run_id, resumed_from=previous.get("run_id"),
+                  decision=(decision_record or {}).get("decision"),
+                  decision_sha256=(decision_record or {}).get("decision_sha256"))
 
 
 def can_resume(actual: Dict[str, Any], inputs_changed: bool = False) -> Dict[str, Any]:
@@ -448,16 +660,59 @@ def can_resume(actual: Dict[str, Any], inputs_changed: bool = False) -> Dict[str
     return {"allowed": False, "why": "unknown state %r" % (state,)}
 
 
-def record(plan: Dict[str, Any], approval: Dict[str, Any], *, samples: Sequence[Dict[str, Any]],
+def decide(plan: Dict[str, Any], actual: Dict[str, Any], decision: str, decided_by: str,
+           at: Optional[str] = None, directory: Optional[str] = None) -> Dict[str, Any]:
+    """The decision a paused run resumes on, as its own record.
+
+    The approval and the execution record are each written once, so the decision cannot be
+    a field added to either. It is a record of its own that names the run it belongs to and
+    the plan it was taken under, and the run that resumes carries its hash.
+    """
+    if not str(decided_by or "").strip():
+        raise EvidenceError("decider_required", "a decision names the person who took it")
+    if not str(decision or "").strip():
+        raise EvidenceError("decision_required", "a decision record carries the decision")
+    if actual.get("state") != PAUSED_NEEDS_DECISION:
+        raise EvidenceError("not_paused",
+                            "run %s is %s, and a decision is recorded against a run that is "
+                            "paused for one" % (actual.get("run_id"), actual.get("state")))
+    record_ = {
+        "plan_sha256": plan["plan_sha256"],
+        "run_id": actual.get("run_id"),
+        "decision": str(decision).strip(),
+        "decided_by": str(decided_by).strip(),
+        "decided_at": _stamp(at),
+    }
+    record_["decision_sha256"] = _hash(record_, "decision_sha256")
+    target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                          "decision-%s-%s.json" % (actual.get("run_id"),
+                                                   record_["decision_sha256"][:12]))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(record_, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return record_
+
+
+def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[Dict[str, Any]],
            requests: int, network_attempts: int = 0,
            writes: Optional[Sequence[Dict[str, str]]] = None,
            secrets_findings: Optional[Sequence[str]] = None,
+           tree: Optional[Dict[str, Any]] = None,
+           stopped: Optional[Dict[str, str]] = None,
            started_at: Optional[str] = None, finished_at: Optional[str] = None,
            root: Optional[str] = None, directory: Optional[str] = None,
            run_id: Optional[str] = None, resumed_from: Optional[str] = None,
-           decision: Optional[str] = None) -> Dict[str, Any]:
-    """Write the execution record. Once, before anything is published."""
+           decision: Optional[str] = None,
+           decision_sha256: Optional[str] = None) -> Dict[str, Any]:
+    """Write the execution record. Once, before anything is published.
+
+    `mandate` is what `authorise()` returned, or the approval fields a resumed run carries
+    forward. The record states the publication as `pending`: before the move, what was
+    written is not yet a fact, and the receipt is what makes it one.
+    """
     base = os.path.abspath(root or run_plan.ROOT)
+    approval = (mandate or {}).get("approval") or (mandate or {})
     counts = {
         "positives": sum(1 for sample in samples if sample.get("side") == "positive"),
         "negatives": sum(1 for sample in samples if sample.get("side") == "negative"),
@@ -474,17 +729,23 @@ def record(plan: Dict[str, Any], approval: Dict[str, Any], *, samples: Sequence[
         "head_at_run": run_plan._git(base, "rev-parse", "HEAD"),
         "code": verify_code(plan, base),
         "fixtures": verify_fixtures(plan, base),
+        "environment": run_plan.environment(),
         "fixture_set_hash": run_plan.fixture_set_hash(plan.get("steps") or []),
         "samples": list(samples),
         "counts": counts,
         "requests": requests,
         "network": {"mode": (plan.get("network") or {}).get("mode"),
                     "attempts": network_attempts},
+        "tree": tree or {},
         "writes": list(writes or []),
+        "publication": {"status": "pending"},
         "secrets": {"clean": not secrets_findings, "findings": list(secrets_findings or [])},
         "resumed_from": resumed_from,
         "decision": decision,
+        "decision_sha256": decision_sha256,
     }
+    if stopped:
+        actual["stopped"] = dict(stopped)
     deviations = compare(plan, actual, root=base)
     actual["deviations"] = deviations
     actual["state"] = state_for(deviations)
@@ -500,17 +761,23 @@ def record(plan: Dict[str, Any], approval: Dict[str, Any], *, samples: Sequence[
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(actual, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    # The claim is spent now that the record that spends it exists.
+    reservation = (mandate or {}).get("reservation")
+    if reservation and os.path.isfile(reservation):
+        os.remove(reservation)
     return actual
 
 
 def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
             path: str, destination: Optional[str] = None, root: Optional[str] = None,
             directory: Optional[str] = None) -> Dict[str, Any]:
-    """Publish the output of a run that ended `completed`, and record its hash.
+    """Move the rendered output into place, then write the receipt that says it happened.
 
-    The output is rendered into the run's own directory, hashed, and only then moved
-    into place, so the hash in the record is the hash of the file a reader opens. A run
-    that is not `completed` never reaches the move.
+    The execution record says the publication is `pending`, because before the move that
+    is what it is. This is the second half: after the atomic move, a receipt carries the
+    hash of the file a reader will open and the hash of the record that describes it. A
+    move that fails leaves the record honest, and a receipt is only ever written for a move
+    that returned.
 
     `path` is the write the plan permits, named the way the plan names it. `destination`
     is where the bytes go, which is the same place in a real run and a temporary one when
@@ -530,10 +797,22 @@ def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
     final = destination or os.path.join(base, path)
     os.makedirs(os.path.dirname(final) or ".", exist_ok=True)
     os.replace(staging, final)
-    written = {"path": path, "sha256": digest, "run_id": actual["run_id"]}
-    ledger = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
-                          "written-%s.json" % actual["run_id"])
-    with open(ledger, "w", encoding="utf-8") as handle:
-        json.dump(written, handle, indent=2, sort_keys=True)
+    record_path = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                               "actual-%s.json" % actual["run_id"])
+    receipt = {
+        "plan_sha256": plan["plan_sha256"],
+        "run_id": actual["run_id"],
+        "path": path,
+        "destination": final,
+        "published_sha256": digest,
+        "actual_sha256": (run_plan.file_hash(record_path)
+                          if os.path.isfile(record_path) else None),
+        "published_at": _stamp(),
+    }
+    receipt["receipt_sha256"] = _hash(receipt, "receipt_sha256")
+    target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                          "receipt-%s.json" % actual["run_id"])
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(receipt, handle, indent=2, sort_keys=True)
         handle.write("\n")
-    return written
+    return receipt

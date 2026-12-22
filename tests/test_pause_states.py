@@ -47,12 +47,14 @@ def _plan(steps=None):
     negatives = len(steps) - positives
     document = {
         "plan_version": run_plan.PLAN_VERSION,
+        "schema": run_plan.SCHEMA,
         "kind": "benchmark",
         "created_at": "2026-12-22T20:00:00Z",
         "code_commit": run_plan.code_commit(ROOT),
         "dataset": run_plan.BENCHMARK_DATASET,
         "code": [{"path": "scripts/benchmark.py",
                   "sha256": run_plan.file_hash(os.path.join(ROOT, "scripts/benchmark.py"))}],
+        "environment": run_plan.environment(),
         "fixture_set_hash": run_plan.fixture_set_hash(steps),
         "steps": steps,
         "denominators": {"positives": positives, "negatives": negatives,
@@ -60,7 +62,9 @@ def _plan(steps=None):
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
-        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"}],
+        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -144,7 +148,7 @@ def test_a_connection_outside_the_scope_pauses_rather_than_passing(tmp_path):
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
                 "detail": "'example.test' is not in this run scope, so the request was not sent"}]
-    actual = run_evidence.record(plan, approval, samples=samples, requests=1,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
     assert actual["reason"]["code"] == "scope_drift"
@@ -158,23 +162,26 @@ def test_a_connection_outside_the_scope_pauses_rather_than_passing(tmp_path):
 def test_a_paused_run_resumes_on_a_recorded_decision(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    paused = run_evidence.record(plan, approval, samples=_samples(1), requests=99,
+    paused = run_evidence.record(plan, {"approval": approval}, samples=_samples(1), requests=99,
                                  directory=str(tmp_path), root=ROOT)
     assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION
 
+    decision = run_evidence.decide(plan, paused,
+                                   "the extra requests were the fixture server's, count them once",
+                                   "Nour", directory=str(tmp_path))
     resumed = run_evidence.resume(plan, paused, samples=_samples(1), requests=1,
-                                  decision="the extra requests were the fixture server's, "
-                                           "count them once",
+                                  decision_record=decision,
                                   directory=str(tmp_path), root=ROOT)
     assert resumed["state"] == run_evidence.COMPLETED
     assert resumed["decision"].startswith("the extra requests")
+    assert resumed["decision_sha256"] == decision["decision_sha256"]
     assert resumed["resumed_from"] == paused["run_id"]
 
 
 def test_a_paused_run_does_not_resume_without_the_decision(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    paused = run_evidence.record(plan, approval, samples=_samples(1), requests=99,
+    paused = run_evidence.record(plan, {"approval": approval}, samples=_samples(1), requests=99,
                                  directory=str(tmp_path), root=ROOT)
     with pytest.raises(run_evidence.EvidenceError) as refused:
         run_evidence.resume(plan, paused, samples=_samples(1), requests=1,
@@ -187,11 +194,13 @@ def test_a_decision_is_recorded_against_its_run_and_the_run_it_continues_is_unto
     """Two records, never one rewritten: the paused run stays exactly as it was."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    paused = run_evidence.record(plan, approval, samples=_samples(1), requests=99,
+    paused = run_evidence.record(plan, {"approval": approval}, samples=_samples(1), requests=99,
                                  directory=str(tmp_path), root=ROOT)
     before = json.loads(json.dumps(paused))
+    decision = run_evidence.decide(plan, paused, "count them once", "Nour",
+                                   directory=str(tmp_path))
     resumed = run_evidence.resume(plan, paused, samples=_samples(1), requests=1,
-                                  decision="count them once", directory=str(tmp_path), root=ROOT)
+                                  decision_record=decision, directory=str(tmp_path), root=ROOT)
     after = run_evidence.find_actual(plan["plan_sha256"], paused["run_id"], str(tmp_path))
     assert after == before, "an execution record is written once and never edited"
     assert resumed["run_id"] in [record["run_id"]
@@ -205,7 +214,7 @@ def test_a_decision_is_recorded_against_its_run_and_the_run_it_continues_is_unto
 def test_a_failed_guard_cannot_be_resumed(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    failed = run_evidence.record(plan, approval, samples=_samples(1), requests=1,
+    failed = run_evidence.record(plan, {"approval": approval}, samples=_samples(1), requests=1,
                                  writes=[{"path": "app.py"}], directory=str(tmp_path),
                                  root=ROOT)
     assert failed["state"] == run_evidence.FAILED_GUARD
@@ -221,10 +230,10 @@ def test_a_run_from_another_plan_cannot_be_resumed_here(tmp_path):
     plan = _plan()
     other = _plan(steps=[_step(), _step(side="negative")])
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    paused = run_evidence.record(plan, approval, samples=_samples(1), requests=99,
+    paused = run_evidence.record(plan, {"approval": approval}, samples=_samples(1), requests=99,
                                  directory=str(tmp_path), root=ROOT)
     with pytest.raises(run_evidence.EvidenceError) as refused:
         run_evidence.resume(other, paused, samples=_samples(1), requests=1,
-                            decision="ok", directory=str(tmp_path), root=ROOT)
+                            decision_record={}, directory=str(tmp_path), root=ROOT)
     assert refused.value.code == "cannot_resume"
     assert "belongs to plan" in refused.value.detail

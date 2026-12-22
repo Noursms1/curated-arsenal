@@ -90,6 +90,14 @@ def main(argv=None):
     actuals_cmd = sub.add_parser("actuals", help="every execution record for a plan")
     actuals_cmd.add_argument("plan")
 
+    release_cmd = sub.add_parser("release", help="remove a claim left by a run that died "
+                                                "before it wrote its record")
+    release_cmd.add_argument("plan")
+
+    check_cmd = sub.add_parser("check", help="does every published report have a receipt "
+                                             "that matches it")
+    check_cmd.add_argument("plan")
+
     args = parser.parse_args(argv)
 
     if args.command == "plan":
@@ -152,7 +160,8 @@ def main(argv=None):
     if args.command == "verify":
         try:
             plan = run_plan.load(args.plan)
-            approval = run_evidence.authorise(plan, directory=args.plan_dir)
+            mandate = run_evidence.authorise(plan, directory=args.plan_dir)
+            approval = mandate["approval"]
         except run_plan.PlanError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             return 1
@@ -164,6 +173,38 @@ def main(argv=None):
                   % (plan["plan_sha256"][:12], approval["approved_by"],
                      approval["approved_at"], approval["scope"]))
         return 0
+
+    if args.command == "release":
+        try:
+            plan = run_plan.load(args.plan)
+        except run_plan.PlanError as exc:
+            print("refused: %s" % exc, file=sys.stderr)
+            return 1
+        removed = run_evidence.release_claim(plan, directory=args.plan_dir)
+        if args.json:
+            print(json.dumps({"released": removed}, indent=2))
+        elif removed:
+            print("released  %s" % ", ".join(removed))
+        else:
+            print("nothing to release: no claim is held for plan %s"
+                  % plan["plan_sha256"][:12])
+        return 0
+
+    if args.command == "check":
+        try:
+            plan = run_plan.load(args.plan)
+        except run_plan.PlanError as exc:
+            print("refused: %s" % exc, file=sys.stderr)
+            return 1
+        findings = run_evidence.chain(plan, directory=args.plan_dir)
+        if args.json:
+            print(json.dumps({"findings": findings}, indent=2, sort_keys=True))
+        elif findings:
+            for finding in findings:
+                print("FINDING  %-24s %s" % (finding["code"], finding["detail"]))
+        else:
+            print("ok        every published report has a receipt that matches it")
+        return 1 if findings else 0
 
     if args.command == "actuals":
         try:

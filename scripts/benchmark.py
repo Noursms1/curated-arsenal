@@ -98,7 +98,7 @@ def plan_scope(plan):
     return [str(host) for host in network.get("scope") or []]
 
 
-def blocked_before_work(plan, deviations, path=REPORT, root=None, directory=None):
+def blocked_before_work(plan, reason, path=REPORT, root=None, directory=None):
     """Record a run that could not start, and publish nothing.
 
     The record is written first, because a blocked run is a fact about the plan and the
@@ -110,56 +110,130 @@ def blocked_before_work(plan, deviations, path=REPORT, root=None, directory=None
     base = os.path.abspath(root or ROOT)
     recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
     approval = run_evidence.load_approval(plan["plan_sha256"], directory) or {}
-    return run_evidence.record(plan, approval, samples=[], requests=0,
-                               writes=[{"path": recorded}], root=base, directory=directory)
+    return run_evidence.record(plan, {"approval": approval}, samples=[], requests=0,
+                               writes=[{"path": recorded}],
+                               stopped={"code": getattr(reason, "code", "input_missing"),
+                                        "detail": getattr(reason, "detail", str(reason))},
+                               root=base, directory=directory)
+
+
+def _append_provenance(path, provenance):
+    """The chain from the number a reader reads to the records that produced it."""
+    lines = ["\n## Published under\n\n",
+             "| field | value |\n| --- | --- |\n",
+             "| plan | `%s` |\n" % provenance["plan_sha256"],
+             "| execution record | `%s`, sha256 `%s` |\n"
+             % (provenance["run_id"], provenance["actual_sha256"]),
+             "| code commit | `%s` |\n" % provenance["code_commit"],
+             "| fixture set | `%s` |\n" % provenance["fixture_set_hash"],
+             "\nThe plan and the record are committed under `%s`. The approval is not: it "
+             "carries a person's words, and the record pins its hash.\n"
+             % provenance["published_under"]]
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write("".join(lines))
 
 
 def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, root=None,
-                directory=None, resume_from=None, decision=None):
+                directory=None, resume_from=None, decision=None, decision_by=None,
+                tree_before=None, stopped=None, evidence_root=None):
     """Publish a measured run, but only from a plan the run matched.
 
-    The order is the point: the plan is loaded and the approval checked before the
-    report is rendered, the report is rendered into the run's own directory rather than
-    the repository, the execution record is written, and only a run that ended
-    `completed` is moved into place. Any other state leaves `docs/BENCHMARK.md` byte for
-    byte as it was.
+    The order is the point, and it is the order the contract states: the plan and the
+    mandate are checked before the report is rendered, the execution record is written
+    with the publication `pending`, the report is rendered into the run's own directory,
+    the plan and the record are committed beside the report, and only then is the report
+    moved into place and a receipt written. Any state but `completed` leaves
+    `docs/BENCHMARK.md` byte for byte as it was.
     """
     from engine import run_evidence
 
     base = os.path.abspath(root or ROOT)
+    evidence = os.path.abspath(evidence_root or base)
     destination = destination or path
     recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
     plan = run_plan.load(plan_path, root=base)
+    permitted = run_plan.permitted_paths(plan)
+    published_under = os.path.dirname(permitted[1]) if len(permitted) > 1 else ""
+    plan_copy = permitted[1] if len(permitted) > 1 else ""
+    record_copy = permitted[2] if len(permitted) > 2 else ""
+    writes = [{"path": path_} for path_ in permitted]
+
     previous = None
+    mandate = None
     if resume_from:
         previous = run_evidence.find_actual(plan["plan_sha256"], resume_from, directory)
         if previous is None:
             raise run_evidence.EvidenceError(
                 "no_such_run", "there is no execution record %s for plan %s"
                 % (resume_from, plan["plan_sha256"][:12]))
-        approval = {"approval_sha256": previous.get("approval_sha256"),
-                    "approved_by": previous.get("approved_by")}
     else:
-        approval = run_evidence.authorise(plan, directory=directory)
+        mandate = run_evidence.authorise(plan, directory=directory)
+
     samples = samples_from(results)
     run_id = run_evidence.new_run_id()
+    before = tree_before if tree_before is not None else run_plan.tree_snapshot(base)
+    after = run_plan.tree_snapshot(base)
+    tree = {
+        "before_sha256": hashlib.sha256(run_plan.canonical(before).encode("utf-8")).hexdigest(),
+        "after_sha256": hashlib.sha256(run_plan.canonical(after).encode("utf-8")).hexdigest(),
+        "changed_outside_permitted": run_plan.snapshot_diff(
+            before, after, permitted=[entry["path"] for entry in writes]),
+    }
+    common = dict(samples=samples, requests=len(samples),
+                  network_attempts=run_evidence.network_attempts(samples),
+                  writes=writes, tree=tree, stopped=stopped, root=base,
+                  directory=directory, run_id=run_id)
+    if previous is not None:
+        decision_record = None
+        if decision:
+            decision_record = run_evidence.decide(plan, previous, decision,
+                                                  decision_by or "", directory=directory)
+        actual = run_evidence.resume(plan, previous, decision_record=decision_record, **common)
+    else:
+        actual = run_evidence.record(plan, mandate, **common)
+
     staging = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
                            "pending-%s.md" % run_id)
     os.makedirs(os.path.dirname(staging), exist_ok=True)
     write_report(results, path=staging, timeout=timeout, previous_from=path)
     with open(staging, encoding="utf-8") as handle:
         findings = run_evidence.scan_for_secrets(handle.read())
-    common = dict(samples=samples, requests=len(samples),
-                  network_attempts=run_evidence.network_attempts(samples),
-                  writes=[{"path": recorded}], secrets_findings=findings, root=base,
-                  directory=directory, run_id=run_id)
-    if previous is not None:
-        actual = run_evidence.resume(plan, previous, decision=decision, **common)
-    else:
-        actual = run_evidence.record(plan, approval, **common)
-    written = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
-                                  root=base, directory=directory)
-    return {"plan": plan, "approval": approval, "actual": actual, "written": written}
+    if findings:
+        # The rendered report carries a credential-shaped value. The run is refused and
+        # nothing is redacted: a redaction that runs after publication is the same secret
+        # with a cleaner log.
+        raise run_evidence.EvidenceError(
+            "secret_value_found",
+            "the rendered report contains %s. Nothing was published" % ", ".join(findings))
+
+    record_path = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+                               "actual-%s.json" % run_id)
+    _append_provenance(staging, {
+        "plan_sha256": plan["plan_sha256"],
+        "run_id": run_id,
+        "actual_sha256": (run_plan.file_hash(record_path)
+                          if os.path.isfile(record_path) else ""),
+        "code_commit": plan["code_commit"],
+        "fixture_set_hash": plan["fixture_set_hash"],
+        "published_under": published_under,
+    })
+
+    if actual["state"] == run_evidence.COMPLETED:
+        # The evidence goes in beside the number: a reader in a month has the plan and the
+        # record in the same commit as the table, not a hash pointing at a laptop.
+        target_dir = os.path.join(evidence, published_under)
+        os.makedirs(target_dir, exist_ok=True)
+        with open(os.path.join(evidence, plan_copy), "w", encoding="utf-8") as handle:
+            json.dump(plan, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        with open(os.path.join(evidence, record_copy), "w", encoding="utf-8") as handle:
+            json.dump(actual, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+
+    receipt = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
+                                   root=base, directory=directory)
+    return {"plan": plan, "approval": (mandate or {}).get("approval") or {}, "actual": actual,
+            "written": receipt}
 
 
 def run_one(tool_id, target, timeout, scope_hosts=None):
@@ -191,17 +265,31 @@ def run_one(tool_id, target, timeout, scope_hosts=None):
             "findings": len(payload.get("findings") or [])}
 
 
-def measure(timeout=45, scope_hosts=None):
+class BudgetExceeded(Exception):
+    """The schedule asked for more invocations than the plan authorised."""
+
+    def __init__(self, detail, results=None):
+        super().__init__(detail)
+        self.detail = detail
+        self.results = results or {}
+
+
+def measure(timeout=45, scope_hosts=None, budget=None):
     """Every scheduled control, both sides, under the scope the plan authorises.
 
     `scope_hosts` is passed to the runner, which installs the scope guard in the child.
     A plan whose network mode is `local_only` reaches the fixture server and nothing
     else; `disabled` is an empty list, which refuses every connection rather than
     granting every one.
+
+    `budget` is the number of tool invocations the plan expects. The run stops before the
+    invocation that would exceed it, rather than pausing after the requests have gone out:
+    a request that was not authorised cannot be undone by a decision afterwards.
     """
     rows = matrix_rows()
     ver = versions()
     results = {}
+    invocations = 0
     for tool_id, status in sorted(rows.items()):
         positive = controls.url_for(tool_id)
         negatives = controls.negatives_for(tool_id)
@@ -213,6 +301,11 @@ def measure(timeout=45, scope_hosts=None):
         entry = {"status": status, "version": ver.get(tool_id, "?"),
                  "positive": positive, "negatives": negatives,
                  "sides": 2 if negatives else 1}
+        if budget is not None and invocations >= budget:
+            raise BudgetExceeded(
+                "the plan authorised %d tool invocations and the schedule has more: the run "
+                "stopped before the next one" % budget, results)
+        invocations += 1
         pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts)
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
@@ -224,6 +317,11 @@ def measure(timeout=45, scope_hosts=None):
         # rate needs samples rather than a verdict per tool.
         entry["negative_states"] = []
         for negative in negatives:
+            if budget is not None and invocations >= budget:
+                raise BudgetExceeded(
+                    "the plan authorised %d tool invocations and the schedule has more: the run "
+                    "stopped before the next one" % budget, results)
+            invocations += 1
             neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts)
             if neg["state"] == "reported":
                 entry["negative_states"].append(FP if neg["fired"] else TN)
@@ -513,10 +611,17 @@ def main(argv=None):
                         help="continue the paused run with this id, as a new record")
     parser.add_argument("--decision", default="",
                         help="the decision a paused run resumes on, in the words it was taken in")
+    parser.add_argument("--decision-by", dest="decision_by", default="",
+                        help="who took that decision")
     parser.add_argument("--timeout", type=int, default=45)
     args = parser.parse_args(argv)
 
+    from engine import run_evidence
+
     plan = None
+    mandate = None
+    tree_before = None
+    stopped = None
     if args.write:
         if not args.plan:
             print("refused: a published report needs an approved plan, and --plan is not given.\n"
@@ -526,8 +631,6 @@ def main(argv=None):
                   "A measurement nobody approved is a measurement anyone can call the "
                   "current one.", file=sys.stderr)
             return 1
-        from engine import run_evidence
-
         plan = run_plan.load(args.plan)
         try:
             if args.resume:
@@ -542,38 +645,45 @@ def main(argv=None):
                 if not verdict["allowed"]:
                     raise run_evidence.EvidenceError("cannot_resume", verdict["why"])
             else:
-                # Before a single request: the plan is the approved one, and the approval holds.
-                run_evidence.authorise(plan, directory=args.plan_dir)
+                # Before a single request: the plan, the approval, the code, the fixtures,
+                # the commit, the environment, the scope and the named secrets.
+                mandate = run_evidence.authorise(plan, directory=args.plan_dir)
         except run_evidence.EvidenceError as exc:
+            if not args.resume and exc.code in ("input_missing", "secret_missing"):
+                actual = blocked_before_work(plan, exc, directory=args.plan_dir)
+                print("refused: %s, so the run did not start. %s"
+                      % (actual["reason"]["code"], actual["resume"]), file=sys.stderr)
+                print("recorded as %s (%s)" % (actual["run_id"], actual["state"]),
+                      file=sys.stderr)
+                return 1
             print("refused: %s" % exc, file=sys.stderr)
             return 1
-        # And before a single sample: an input the plan names has to be there.
-        blocked = run_evidence.preflight(plan)
-        if blocked and not args.resume:
-            actual = blocked_before_work(plan, blocked, directory=args.plan_dir)
-            print("refused: %s, so the run did not start. %s"
-                  % (actual["reason"]["code"], actual["resume"]), file=sys.stderr)
-            print("recorded as %s (%s)" % (actual["run_id"], actual["state"]), file=sys.stderr)
-            return 1
+        tree_before = run_plan.tree_snapshot()
         # The plan pins the timeout; a run at a different one is a different run.
         timeout = int((plan.get("steps") or [{}])[0].get("timeout_s") or args.timeout)
     else:
         timeout = args.timeout
 
-    results = measure(timeout=timeout, scope_hosts=plan_scope(plan) if plan else None)
+    try:
+        results = measure(timeout=timeout, scope_hosts=plan_scope(plan) if plan else None,
+                          budget=(plan or {}).get("network", {}).get("expected_requests")
+                          if plan else None)
+    except BudgetExceeded as exc:
+        results = exc.results
+        stopped = {"code": "scope_exceeded", "detail": exc.detail}
+        print("stopped: %s" % exc.detail, file=sys.stderr)
     print(json.dumps(summarise(results), indent=1))
     if args.write:
-        from engine import run_evidence
-
         try:
             outcome = publish_run(results, args.plan, timeout=timeout,
                                   directory=args.plan_dir, resume_from=args.resume,
-                                  decision=args.decision)
+                                  decision=args.decision, decision_by=args.decision_by,
+                                  tree_before=tree_before, stopped=stopped)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
             return 1
-        print("wrote %s (%s, run %s)" % (REPORT, outcome["written"]["sha256"][:12],
+        print("wrote %s (%s, run %s)" % (REPORT, outcome["written"]["published_sha256"][:12],
                                          outcome["actual"]["run_id"]))
     return 0
 

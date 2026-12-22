@@ -50,12 +50,14 @@ def _plan(steps=None, **overrides):
     negatives = len(steps) - positives
     document = {
         "plan_version": run_plan.PLAN_VERSION,
+        "schema": run_plan.SCHEMA,
         "kind": "benchmark",
         "created_at": "2026-12-22T20:00:00Z",
         "code_commit": run_plan.code_commit(ROOT),
         "dataset": run_plan.BENCHMARK_DATASET,
         "code": [{"path": rel, "sha256": run_plan.file_hash(os.path.join(ROOT, rel))}
                  for rel in ("scripts/benchmark.py", "engine/controls.py")],
+        "environment": run_plan.environment(),
         "fixture_set_hash": run_plan.fixture_set_hash(steps),
         "steps": steps,
         "denominators": {"positives": positives, "negatives": negatives,
@@ -63,7 +65,9 @@ def _plan(steps=None, **overrides):
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
-        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"}],
+        "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -112,7 +116,8 @@ def test_changing_one_denominator_after_approval_refuses_before_a_byte_is_writte
     with pytest.raises(run_plan.PlanError):
         benchmark.publish_run(_results(), str(stored),
                               path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
-                              destination=str(destination), directory=str(tmp_path))
+                              destination=str(destination), directory=str(tmp_path),
+                              evidence_root=str(tmp_path))
     assert destination.read_bytes() == before, "not one character of the report changed"
 
 
@@ -155,9 +160,10 @@ def test_an_approved_plan_publishes_and_records_the_hash_of_what_it_wrote(tmp_pa
     destination = tmp_path / "BENCHMARK.md"
     outcome = benchmark.publish_run(_results(), str(stored),
                                     path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
-                                    destination=str(destination), directory=str(tmp_path))
+                                    destination=str(destination), directory=str(tmp_path),
+                                    evidence_root=str(tmp_path))
     assert destination.is_file()
-    assert outcome["written"]["sha256"] == run_plan.file_hash(str(destination))
+    assert outcome["written"]["published_sha256"] == run_plan.file_hash(str(destination))
     assert outcome["actual"]["state"] == run_evidence.COMPLETED
     assert outcome["actual"]["approval_sha256"] == outcome["approval"]["approval_sha256"]
 
@@ -286,7 +292,7 @@ def test_a_run_that_executed_a_sample_the_plan_does_not_name_is_not_published(tm
     """A missing sample is not a zero, and the report is not written over it."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, approval, samples=_samples(1), requests=2,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(1), requests=2,
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
     assert actual["reason"]["code"] == "sample_missing"
@@ -326,7 +332,7 @@ def test_a_request_count_deviation_pauses_for_a_decision_that_is_not_an_approval
     """paused_needs_decision records the decision against this run and nothing else."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, approval, samples=_samples(2), requests=99,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=99,
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
     assert actual["reason"]["code"] == "request_count_drift"
@@ -338,7 +344,7 @@ def test_a_failed_guard_is_terminal_for_that_run(tmp_path):
     """The fix is a new run; a resume that erases the failure is not a fix."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, approval, samples=_samples(2), requests=2,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
                                  writes=[{"path": "app.py"}], directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
     assert actual["reason"]["code"] == "write_outside_permitted"
@@ -350,7 +356,7 @@ def test_a_secret_shaped_value_in_the_output_refuses_publication(tmp_path):
     """Refused, not redacted: a redaction after publication is the same secret published."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, approval, samples=_samples(2), requests=2,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
                                  secrets_findings=["ghp_"], directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
     assert actual["reason"]["code"] == "secret_value_found"
@@ -366,7 +372,7 @@ def test_a_network_attempt_in_disabled_mode_stops_the_run(tmp_path):
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
                 "detail": "'example.test' is not in this run scope, so the request was not sent"},
                _samples(2)[1]]
-    actual = run_evidence.record(plan, approval, samples=samples, requests=2,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
     assert actual["reason"]["code"] == "network_attempted"
@@ -381,7 +387,7 @@ def test_the_code_commit_may_be_older_than_the_commit_that_carries_the_plan(tmp_
     """
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    older = run_evidence.record(plan, approval, samples=_samples(2), requests=2,
+    older = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
                                 directory=str(tmp_path), root=ROOT)
     assert older["state"] == run_evidence.COMPLETED
 
@@ -399,7 +405,7 @@ def test_a_changed_code_path_is_refused_at_execution(tmp_path):
     plan["code"] = [{"path": "engine/controls.py", "sha256": "0" * 64}]
     plan = run_plan.seal(plan)
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, approval, samples=_samples(2), requests=2,
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
     assert actual["reason"]["code"] == "code_changed"
@@ -425,7 +431,7 @@ def test_a_one_run_approval_is_spent_by_its_run(tmp_path):
     """A second run is a second decision, even against the same plan."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    run_evidence.record(plan, approval, samples=_samples(2), requests=2,
+    run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
                         directory=str(tmp_path), root=ROOT)
     with pytest.raises(run_evidence.EvidenceError) as refused:
         run_evidence.authorise(plan, directory=str(tmp_path))
