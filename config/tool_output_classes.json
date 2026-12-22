@@ -37,6 +37,21 @@
         "android_dangerous_permission"
       ],
       "why": "it reads one file on disk and sends nothing: no request, no host, no scope entry. What it produces is what the package carries - a credential-shaped literal in a DEX string pool, an exported component, a build flag that lets a debugger or cleartext in, a permission that reaches the person using the app - and it names no other class. A program that rejects one of these has that part of the report suppressed and the rest still reported."
+    },
+    "apk_deeplink_map": {
+      "action": "local_file_read",
+      "output_classes": [
+        "android_exposed_component"
+      ],
+      "why": "it reads one file on disk and sends nothing. What it produces is a declared URI and the component that receives it: an entry point another app can send without a session. The routing keys and values it adds are what that component parses, and they name no class of their own until a proof shows the component answers with data."
+    },
+    "apk_version_diff": {
+      "action": "local_file_read",
+      "output_classes": [
+        "android_exposed_component",
+        "android_insecure_build"
+      ],
+      "why": "it reads two files on disk and sends nothing. A component that became reachable between two builds is the exposed-component class, and an SDK move that changes what an intent filter exports is the insecure-build class. A permission, a native library or a signer change is reported in the delta and names no class on its own, because none of them adds reach."
     }
   },
   "version": 1

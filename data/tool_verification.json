@@ -2139,6 +2139,34 @@
    "stdin": "",
    "stdout_tail": "",
    "tool_id": "taint_flow"
+  },
+  {
+   "argv": [
+    "--apk",
+    "/tmp/vsamples/re.apk"
+   ],
+   "duration_ms": 64,
+   "evidence": "ran against the constructed package in tests/apk_pair_fixtures.py; see data/reviews/apk_deeplink_map.md",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": " Android's matching rules and are not merged here; a string is attributed to its DEX, not to a component\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "apk_deeplink_map"
+  },
+  {
+   "argv": [
+    "--apk",
+    "/tmp/vsamples/re.apk"
+   ],
+   "duration_ms": 64,
+   "evidence": "ran against the constructed package in tests/apk_pair_fixtures.py; see data/reviews/apk_version_diff.md",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": " tool useful: the first run records what the package looks like, and the second run reports what changed\"\n },\n \"requests_sent\": 0,\n \"files_examined\": 1,\n \"bytes_examined\": 1456,\n \"version\": \"1.0.0\"\n}\n",
+   "tool_id": "apk_version_diff"
   }
  ]
 }

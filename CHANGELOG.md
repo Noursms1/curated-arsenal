@@ -9,6 +9,37 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### Two surface tools the Android chain can run today: the deep links, and the diff
+`6b80fef` - `data/scripts/apk_deeplink_map.py`, `data/scripts/apk_version_diff.py`,
+`data/scripts/_apk_package.py`, `tests/test_apk_deeplink_map.py`,
+`tests/test_apk_version_diff.py`, `tests/apk_pair_fixtures.py`, `data/tools.json`.
+
+Stage 3 of the chain asks what the decoded package does, and two of its questions need
+no decode: the manifest already declares every way in, and the DEX string pool already
+carries the names the router uses. `apk_deeplink_map` turns each `<data>` element into a
+URI, names the component that receives it, resolves whether an unprivileged app can
+reach that component (exported, enabled, and not behind a permission, with the basis the
+export decision rested on) and indexes the DEX for the scheme: the link templates the
+app builds, the query keys with the values assigned to each, the parameters left for the
+caller, and the classes whose names match those values.
+
+`apk_version_diff` compares two builds by what decides where a hunt starts - a component
+that became reachable, a filter that added a way in, a permission, a link, a native
+library, a signer, an SDK move - and ranks the result by new reach, with the highest
+signal in the summary rather than in a table. A baseline is what makes it useful: the
+first run against `--baseline-store` records the surface and says so, the second reports
+the delta, and a record carries no timestamps or paths so two runs of one build are the
+same bytes.
+
+Both read through `_apk_package.py`, which is the one reading this catalogue's Android
+tools share: `android_manifest_audit` for the compiled XML, `apk_surface` for the DEX,
+`apk_provenance` for the certificates. It resolves the effective export state rather
+than the declared attribute, because before targetSdk 31 an intent filter exported a
+component with no attribute at all. Both are in the offline class, both refuse the
+classes `apk_surface` already uses, and both were checked against the two builds
+`tests/apk_pair_fixtures.py` writes - including a package with no `<data>` element and a
+component that becomes exported between versions.
+
 ### Five checks now run before a push, and each one is a failure that cost a run
 `2500766` - `engine/preflight.py`, `scripts/preflight.py`,
 `engine/hackerone_header.py`, `app.py`, `scripts/grab_launch_probe.sh`,

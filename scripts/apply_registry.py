@@ -48,7 +48,7 @@ GROUP_MAP = {
         # that decide which of their inputs a hunt is looking at. `apk_provenance`
         # sits beside the surface reader because it answers the question that
         # comes before it: is this file the vendor's build of the app at all.
-        "apk_surface", "apk_provenance",
+        "apk_surface", "apk_provenance", "apk_deeplink_map", "apk_version_diff",
     ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution

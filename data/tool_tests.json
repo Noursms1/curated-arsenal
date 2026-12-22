@@ -47,6 +47,13 @@
    "reason": "runs on a local sample file instead of the internal self-test",
    "stdin": ""
   },
+  "apk_deeplink_map": {
+   "argv": [
+    "--apk",
+    "{re_apk}"
+   ],
+   "stdin": ""
+  },
   "apk_provenance": {
    "argv": [
     "--apk",
@@ -57,6 +64,13 @@
    "stdin": ""
   },
   "apk_surface": {
+   "argv": [
+    "--apk",
+    "{re_apk}"
+   ],
+   "stdin": ""
+  },
+  "apk_version_diff": {
    "argv": [
     "--apk",
     "{re_apk}"

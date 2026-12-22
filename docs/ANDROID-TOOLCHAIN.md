@@ -395,3 +395,38 @@ probes do: a probe that cannot fail proves nothing.
 Stages 2, 3 and 4, and the deep image they run in. What is built and proven is the
 stage that decides whether the bytes are the vendor's, and the gate that decides
 whether the stage may run at all.
+
+## The two surface tools stage 3 needs, and they run today
+
+Stage 3 is "what the decoded package does". Two of its questions do not need a decode
+at all: the manifest already says every way in, and the DEX string pool already carries
+the names the router uses. Both are answered from the file on disk, so both are built
+and running now rather than waiting on the deep image.
+
+| tool | the question | why it is not `apk_surface` |
+| --- | --- | --- |
+| `apk_deeplink_map` | every deep link the package declares, who receives it, and whether an unprivileged app can reach that receiver | `apk_surface` reports a manifest summary; this resolves each `<data>` element into a URI and reads the routing the DEX carries for its scheme |
+| `apk_version_diff` | what changed between two builds where a hunt starts | nothing else compares two builds; the diff is of the surface record, ranked by new reach |
+
+**Where the reading comes from.** `data/scripts/_apk_package.py` is the one reading both
+tools share, and it is built from what the catalogue already had: the compiled-XML
+decoder and the bounded archive reader in `android_manifest_audit`, the DEX header and
+string-pool reader in `apk_surface`, and the v1/v2/v3 signing parsers in
+`apk_provenance`. It goes further than the manifest audit in two places, and both are
+recorded there: it resolves the **effective** export state (before targetSdk 31 an
+intent filter exported a component with no attribute at all, and a filter with no
+attribute on 31+ is a manifest that will not install) and names the basis it used; and
+it reads every `<data>` attribute plus the permission on the component and on the
+application, which is the difference between "exported" and "reachable".
+
+**The baseline is the diff's input.** A diff needs two builds, and for most programs
+there is only one. `--baseline-store DIR` writes a stable record on the first run and
+says it recorded a baseline; the second run reads it and reports the delta. The record
+carries no timestamps, paths or run ids, so the same package read twice is the same
+bytes. `--previous OLD.apk` and `--baseline record.json` compare directly.
+
+**What they refuse.** The same classes `apk_surface` uses - `not_a_local_file`,
+`not_an_apk`, `too_large`, `dex_malformed`, `unreadable` - and both are registered in
+`config/program_rules.json`'s `offline` class, so a program that forbids automated
+scanners has not forbidden the reading of a file it shipped, while a program that
+accepts no testing at all still binds them through `report_only`.
