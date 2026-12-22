@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), forbidden (a sentence forbids it), silent (the policy does not address it). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent.",
+  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent.",
   "stages": {
     "discover": "Enumerate the program's Android assets from its live scope and obtain each package with its provenance proved.",
     "unpack": "Decode the package: manifest, resources, DEX, native libraries.",
@@ -17,6 +17,8 @@
   "programs": {
     "coinbase": {
       "checked": "2026-12-22",
+      "basis_strength": "none",
+      "accepting_submissions": true,
       "source": "https://hackerone.com/coinbase",
       "policy_copy": "data/policies/coinbase.md",
       "package_ids": [
@@ -47,6 +49,8 @@
     },
     "paypal": {
       "checked": "2026-12-22",
+      "basis_strength": "implied",
+      "accepting_submissions": true,
       "source": "https://hackerone.com/paypal",
       "policy_copy": null,
       "package_ids": [
@@ -62,10 +66,22 @@
         "unpack": {"state": "offline", "quote": null, "section": null},
         "analyse": {"state": "offline", "quote": null, "section": null},
         "produce": {
-          "state": "permitted",
+          "state": "bounded",
           "quote": "As part of your research, do not modify any files or data, including permissions, and do not intentionally view or access any data beyond what is needed to prove the vulnerability.",
           "section": "Program Terms",
-          "note": "This is the sentence in Program Terms that governs what research on PayPal assets may do, and it is the one that decides the stage: it bounds access at what is needed to prove the vulnerability and forbids modifying files or data, so proving a lead is contemplated while touching PayPal's files or data is not. The mobile section's list of accepted classes decides nothing about running a proof. The reproduction-steps sentence, 'Reports should describe the required preconditions, include reproduction steps with a working PoC, and explain the realistic impact.', sits under 'Malicious/Compromised Merchant and Attacker-Controlled Site Scenarios' and is scoped to merchant integrations and attacker-controlled sites, so it is not the deciding sentence for a proof run against the app; 'Allowed: DoS proof-of-concept (PoC) testing is only permitted against applications where a sandbox environment is available.' is scoped to DoS. The mobile out-of-scope list still closes anything that needs a rooted, jailbroken or otherwise modified device, so the proof runs on an unmodified device against the app's own code."
+          "constraints": {
+            "purpose": "minimum proof only; stop at the first sufficient evidence",
+            "policy_quotes": [
+              {"kind": "explicit", "quote": "do not modify any files or data, including permissions", "section": "Program Terms"},
+              {"kind": "explicit", "quote": "do not intentionally view or access any data beyond what is needed to prove the vulnerability", "section": "Program Terms"},
+              {"kind": "eligibility", "quote": "Vulnerabilities requiring a rooted, jailbroken, or otherwise modified device", "section": "Scope for Mobile Applications"},
+              {"kind": "time", "quote": "Please focus your research on non-disruptive testing methods until February 1st, 2027.", "section": "Holiday Announcement"}
+            ],
+            "record_constraints": [
+              {"constraint": "the proof runs on an unmodified device", "source": "record", "not_a_policy_quote": true, "why": "PayPal's text closes the class that needs a modified device; it does not require one, so the device choice is the record's own and is written here as ours rather than quoted as the program's"}
+            ]
+          },
+          "note": "Not permitted: the policy never grants a particular means of proof, so 'permitted' would be wider than the evidence. Not silent either: the ceiling presupposes a legitimate proof to stop at, and the program's evaluation is tied to demonstrated impact and to reproducibility. The sentence bounds access - what is needed to prove the vulnerability and nothing beyond it - while forbidding any modification of files or data; the mobile out-of-scope list closes anything that needs a rooted, jailbroken or otherwise modified device; the holiday notice keeps testing non-disruptive until 2027-02-01. The reproduction-steps sentence, 'Reports should describe the required preconditions, include reproduction steps with a working PoC, and explain the realistic impact.', sits under 'Malicious/Compromised Merchant and Attacker-Controlled Site Scenarios' and is scoped to merchant integrations, so it is not the deciding sentence here."
         }
       },
       "mobile_classes": {
@@ -77,6 +93,8 @@
     },
     "playtika": {
       "checked": "2026-12-22",
+      "basis_strength": "none",
+      "accepting_submissions": true,
       "source": "https://hackerone.com/playtika",
       "policy_copy": null,
       "package_ids": [
@@ -107,6 +125,8 @@
     },
     "grab": {
       "checked": "2026-12-22",
+      "basis_strength": "explicit",
+      "accepting_submissions": true,
       "source": "https://hackerone.com/grab",
       "policy_copy": null,
       "package_ids": [
@@ -152,7 +172,22 @@
           "state": "permitted",
           "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)",
           "section": "Out of Scope bugs for Android apps",
-          "note": "The sentence closes the crash and puts the exploitation in scope, which is what decides the stage: a proof that sends a crafted Intent to an exported component and leaks sensitive data through it is contemplated, and one that only makes the component answer is not. 'Commonly' is the policy's own hedge, not a promise of reward. The proof is built against the published app: 'Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)' is out of scope, so no runtime hook and no jailbroken or otherwise modified device. The Android list names no clause closing a repackaged or modified APK, so the only closures on that route are the Frida line and the good-faith rule 'Making an effort in good faith by ensuring that there is no leak, manipulation, alteration, modification and/or destruction, in whatsoever manner, to any of user data and Grab proprietary data.'"
+          "constraints": {
+            "purpose": "a leak to an unprivileged app through an exported component; the crash alone is the closed class",
+            "policy_quotes": [
+              {"kind": "runtime", "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)", "section": "Out of Scope bugs for Android apps", "covers": "Frida and Appmon class runtime hooks - the only clause in Grab's Android list that closes a means of proof"},
+              {"kind": "result", "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver", "section": "Out of Scope bugs for Android apps", "covers": "the crash-only result class, not the means of proof: the same sentence puts the exploitation for sensitive data leakage in scope"}
+            ],
+            "absent_clauses": [
+              "Grab's Android out-of-scope list names no modified-APK, repackaged-APK or unofficial-system clause. That closure belongs to Gojek, and reading it into Grab would refuse a stage Grab admits."
+            ],
+            "record_constraints": [
+              {"constraint": "a separate harness app rather than a patched copy of the target", "source": "record", "not_a_policy_quote": true},
+              {"constraint": "the store build of the package under test", "source": "record", "not_a_policy_quote": true},
+              {"constraint": "no repack", "source": "record", "not_a_policy_quote": true}
+            ]
+          },
+          "note": "The sentence closes the crash and puts the exploitation in scope, which is what decides the stage: a proof that sends a crafted Intent to an exported component and leaks sensitive data through it is contemplated, and one that only makes the component answer is not. 'Commonly' is the policy's own hedge, not a promise of reward. The crash-only closure closes a result class, not the means of proof - the same sentence is what admits the leak. The means of proof Grab does close is runtime work with Frida or Appmon; it closes no repack clause. The separate harness, the store build and the no-repack rule are this record's own operational choices, not a Grab prohibition, and the good-faith rule 'Making an effort in good faith by ensuring that there is no leak, manipulation, alteration, modification and/or destruction, in whatsoever manner, to any of user data and Grab proprietary data.' is what a modified copy would offend."
         }
       },
       "mobile_classes": {
@@ -165,6 +200,14 @@
     },
     "gojek": {
       "checked": "2026-12-22",
+      "basis_strength": "explicit",
+      "accepting_submissions": false,
+      "accepting_evidence": "Gojek is not accepting submissions at this time.",
+      "tier": {
+        "tier": "Tier 1",
+        "critical": "$3,000-$5,000",
+        "note": "both packages are Tier 1 assets, whose own bounty table runs to $3,000-$5,000 at Critical; the $1,000-$2,000 band is the Tier 2 table. The policy is dated 2022 (Overview 2022-05-31, scope 2022-05-19), so the correction has no operational effect while the program is closed."
+      },
       "source": "https://hackerone.com/gojek",
       "policy_copy": null,
       "package_ids": [
@@ -200,7 +243,20 @@
           "state": "permitted",
           "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is in scope) but if you can interact with a service to leak data then please let us know.",
           "section": "Out of Scope Vulnerabilities for Android/IOS apps",
-          "note": "Same shape as Grab's sentence and the same reading: the crash is closed, the exploitation for sensitive data leakage is in scope, and the policy adds an invitation to report a service that leaks data. The proof is a separate harness against the published app, because the list closes both runtime work - 'Runtime hacking exploits using tools like Frida/ Appmon or any other tools that possible in jailbroken/rooted environment' - and repacking - 'Vulnerabilities reported on modified APK/IPA through an unofficial system'."
+          "constraints": {
+            "purpose": "a leak to an unprivileged app through an exported component; the crash alone is the closed class",
+            "policy_quotes": [
+              {"kind": "runtime", "quote": "Runtime hacking exploits using tools like Frida/ Appmon or any other tools that possible in jailbroken/rooted environment", "section": "Out of Scope Vulnerabilities for Android/IOS apps", "covers": "Frida, Appmon and any other runtime hooking from a rooted or jailbroken environment"},
+              {"kind": "distribution", "quote": "Vulnerabilities reported on modified APK/IPA through an unofficial system", "section": "Out of Scope Vulnerabilities for Android/IOS apps", "covers": "a repacked or modified build, and an install from outside the official store - this is Gojek's clause and it is not Grab's"},
+              {"kind": "result", "quote": "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver", "section": "Out of Scope Vulnerabilities for Android/IOS apps", "covers": "the crash-only result class, not the means of proof"}
+            ],
+            "record_constraints": [
+              {"constraint": "a separate harness app rather than a patched copy of the target", "source": "record", "not_a_policy_quote": true},
+              {"constraint": "the store build of the package under test", "source": "record", "not_a_policy_quote": true},
+              {"constraint": "no repack", "source": "record", "not_a_policy_quote": true}
+            ]
+          },
+          "note": "Same shape as Grab's sentence and the same reading: the crash is closed, the exploitation for sensitive data leakage is in scope, and the policy adds an invitation to report a service that leaks data. Gojek closes the means of proof in two places - runtime work with Frida, Appmon or any other hooking tool from a rooted or jailbroken environment, and a modified APK or IPA through an unofficial system - so here the separate harness against the store build is a choice the policy requires rather than only this record's. A program that is not accepting submissions cannot be hunted whatever this stage says: accepting_submissions is false, and that gate is asked first."
         }
       },
       "mobile_classes": {
@@ -209,7 +265,7 @@
         "section": "Out of Scope Vulnerabilities for Android/IOS apps",
         "note": "The list closes hardening gaps, runtime work and repacks, and names the exported-component leak in scope in the intents bullet. The two clauses that decide how a proof is built are the Frida/Appmon line and the modified-APK/IPA line: the harness is a separate app and the package under test is the store build."
       },
-      "note": "The program page says 'Gojek is not accepting submissions at this time.' when read on 2026-12-22, so a stage this record permits still has nowhere to be submitted; the record is kept because the tool reads the policy text, and the status is written here so permission is not mistaken for an open door. The policy page's own Overview is dated 2022-05-31 and the scope 2022-05-19. Both package ids are Tier 1 assets, whose own bounty table runs to $3,000-$5,000 at Critical."
+      "note": "The program page says 'Gojek is not accepting submissions at this time.' when read on 2026-12-22. accepting_submissions is false, and that gate precedes every stage judgement here: a program that is not accepting reports cannot be hunted whatever its produce state says. The record is kept because the tool reads the policy text, and the closed status is written here so a permitted stage is not mistaken for an open door. The policy is dated 2022 (Overview 2022-05-31, scope 2022-05-19), so the tier correction below has no operational effect while the program is closed."
     }
   }
 }

@@ -599,7 +599,7 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
-      "code_sha256": "505c71209c5a50d42c6c594c85ba03505427beaccbad202c3c160876f9fd32b7",
+      "code_sha256": "93c00c725c3ba8b5d3504ae814d995a7fc3c001855dce5a662dcc646a0708fac",
       "confidence_score": 84,
       "created_at": "2026-12-22T03:45:00.000000",
       "deprecated": false,

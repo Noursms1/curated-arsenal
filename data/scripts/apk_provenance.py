@@ -154,6 +154,7 @@ def policy_for(policy, program, stage):
     if record is None:
         return {"program": program, "stage": stage, "state": "unrecorded",
                 "quote": None, "section": None, "source": None, "checked": None,
+                "constraints": None, "basis_strength": None, "accepting_submissions": None,
                 "note": "no policy record for this program; a stage with no recorded sentence is refused"}
     entry = (record.get("stages") or {}).get(stage) or {}
     return {
@@ -163,17 +164,44 @@ def policy_for(policy, program, stage):
         "quote": entry.get("quote"),
         "section": entry.get("section"),
         "note": entry.get("note"),
+        # A bounded stage runs, and its ceiling travels in the result rather than
+        # staying in the file: whoever reads the run sees what the proof was
+        # allowed to do, not only that it was allowed.
+        "constraints": entry.get("constraints"),
         "source": record.get("source"),
         "checked": record.get("checked"),
+        "basis_strength": record.get("basis_strength"),
+        "accepting_submissions": record.get("accepting_submissions"),
     }
 
 
+def policy_closed(record):
+    """(class, detail) when the program is not accepting reports, else None.
+
+    Asked before the stage: a program that is not accepting submissions cannot be
+    hunted whatever its stage record says, so a permitted stage there is not an
+    open door and must not read as one.
+    """
+    if not record or record.get("accepting_submissions") is not False:
+        return None
+    return ("program_not_accepting_submissions",
+            "%s is not accepting submissions at this time, so no stage runs there"
+            "%s" % (record.get("program"),
+                     ("; " + record["note"]) if record.get("note") else ""))
+
+
 def policy_refusal(record):
-    """(class, detail) when the record does not permit the stage, else None."""
+    """(class, detail) when the record does not permit the stage, else None.
+
+    `bounded` is not a refusal. The policy sets a ceiling on what a proof may do
+    while presupposing that a proof exists, so the stage proceeds and the ceiling
+    is carried in the record. An unrecognised state is a refusal: a state this
+    code does not know is not evidence that the stage may run.
+    """
     if not record:
         return None
     state = record.get("state")
-    if state in ("permitted", "not_governed", "offline"):
+    if state in ("permitted", "bounded", "not_governed", "offline"):
         return None
     kind = "stage_forbidden_by_policy" if state == "forbidden" else "stage_silent_in_policy"
     if state == "forbidden":
@@ -856,6 +884,9 @@ def main(argv=None):
     # record does not permit is refused by class, with the sentence it rests on,
     # rather than left to the operator to remember.
     policy_record = policy_for(load_policy(), args.program, args.stage)
+    closed = policy_closed(policy_record)
+    if closed:
+        return _refuse(closed[0], closed[1])
     blocked = policy_refusal(policy_record)
     if blocked:
         return _refuse(blocked[0], blocked[1])
@@ -1145,6 +1176,8 @@ def main(argv=None):
             "policy_state": (policy_record or {}).get("state"),
             "policy_quote": (policy_record or {}).get("quote"),
             "policy_source": (policy_record or {}).get("source"),
+            "policy_basis_strength": (policy_record or {}).get("basis_strength"),
+            "policy_constraints": (policy_record or {}).get("constraints"),
         },
     }
 

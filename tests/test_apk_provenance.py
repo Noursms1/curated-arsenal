@@ -323,3 +323,78 @@ def test_a_permitted_stage_runs_and_the_record_carries_the_policy_it_rested_on()
     assert prov["policy"]["source"] == "https://hackerone.com/coinbase"
     assert prov["record"]["stage"] == "analyse"
     assert prov["record"]["policy_state"] == "offline"
+
+
+def test_a_bounded_stage_runs_and_its_constraints_ride_in_the_result():
+    """PayPal's produce stage is neither granted outright nor refused.
+
+    The policy sets a ceiling on what a proof may do while presupposing that a proof
+    exists, so the run must go ahead and carry the ceiling out with it: a stage that
+    stopped here would refuse a stage the program contemplates, and one that dropped
+    the constraints would leave the bound in a file the operator never reads.
+    """
+    path, _facts = signed("policy-bounded.apk")
+    prov = provenance(run("--apk", path, "--program", "paypal", "--stage", "produce",
+                          "--json", "--no-full-document"))
+    assert prov["verdict"] == "proven"
+    policy = prov["policy"]
+    assert policy["state"] == "bounded"
+    assert policy["basis_strength"] == "implied"
+    assert policy["accepting_submissions"] is True
+    constraints = policy["constraints"]
+    assert "minimum proof" in constraints["purpose"]
+    by_kind = {}
+    for item in constraints["policy_quotes"]:
+        by_kind.setdefault(item["kind"], []).append(item["quote"])
+    assert any("do not modify any files or data" in quote for quote in by_kind["explicit"])
+    assert any("beyond what is needed to prove the vulnerability" in quote
+               for quote in by_kind["explicit"])
+    assert "rooted, jailbroken, or otherwise modified device" in by_kind["eligibility"][0]
+    assert "2027" in by_kind["time"][0]
+    record_constraints = constraints["record_constraints"]
+    assert record_constraints and record_constraints[0]["not_a_policy_quote"] is True
+    assert "unmodified device" in record_constraints[0]["constraint"]
+    assert prov["record"]["policy_state"] == "bounded"
+    assert prov["record"]["policy_constraints"]["purpose"] == constraints["purpose"]
+
+
+def test_an_unknown_state_is_refused_rather_than_defaulting_to_allowed():
+    """A state this code does not recognise is not evidence that the stage may run."""
+    import apk_provenance
+
+    for state in ("permitted", "bounded", "offline", "not_governed"):
+        assert apk_provenance.policy_refusal(
+            {"program": "p", "stage": "produce", "state": state}) is None, state
+    for state in ("bounded-ish", "allowed", "unknown", None):
+        refusal = apk_provenance.policy_refusal(
+            {"program": "p", "stage": "produce", "state": state, "quote": None, "note": None})
+        assert refusal is not None, state
+        assert refusal[0] == "stage_silent_in_policy", state
+
+
+def test_a_program_that_is_not_accepting_submissions_is_refused_before_its_stage():
+    """Gojek's stage record permits produce, and that permission is not an open door."""
+    path, _facts = signed("policy-closed.apk")
+    body = refusals(run("--apk", path, "--program", "gojek", "--stage", "produce", "--json"))
+    assert body["refusal"] == "program_not_accepting_submissions"
+    assert "not accepting submissions" in body["detail"]
+
+
+def test_grab_permits_produce_and_carries_its_own_closures_only():
+    """Grab's closures are Frida and Appmon; the repack clause is Gojek's and must not
+    be read into Grab, whose separate harness and store build are the record's own
+    operational choices rather than a program prohibition."""
+    path, _facts = signed("policy-grab.apk")
+    prov = provenance(run("--apk", path, "--program", "grab", "--stage", "produce",
+                          "--json", "--no-full-document"))
+    policy = prov["policy"]
+    assert policy["state"] == "permitted"
+    assert policy["basis_strength"] == "explicit"
+    assert policy["accepting_submissions"] is True
+    constraints = policy["constraints"]
+    runtime = [item for item in constraints["policy_quotes"] if item["kind"] == "runtime"]
+    assert "Frida" in runtime[0]["quote"] and "Appmon" in runtime[0]["quote"]
+    assert all(item["kind"] != "distribution" for item in constraints["policy_quotes"])
+    assert any("no modified-APK" in line for line in constraints["absent_clauses"])
+    assert constraints["record_constraints"]
+    assert all(item["not_a_policy_quote"] is True for item in constraints["record_constraints"])
