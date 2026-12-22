@@ -139,3 +139,29 @@ def test_a_rate_field_is_not_a_permission():
 def test_a_stated_permission_is_permitted():
     assert badge_of("Automated scanning is allowed if you stay under 5 requests per second.") == \
         automation.PERMITTED
+
+
+def test_a_disqualifier_sentence_is_not_a_permission():
+    """Dropbox: automated tools are named, and the sentence disqualifies what they produce.
+
+    "sending reports from automated tools without verifying them will immediately
+    disqualify the report" reads like a statement about automated tools. It is a
+    refusal, and a refusal is never a permission: this is the sibling of the
+    rate-field trap, where the words are there but the policy does not permit.
+    """
+    dropbox = (
+        "Keep automated tooling to max. Accessing private information of other users, "
+        "performing actions that may negatively affect Dropbox users (e.g., spam, denial "
+        "of service), or sending reports from automated tools without verifying them will "
+        "immediately disqualify the report, and may result in additional steps being taken. "
+        "Human review and verification of automated-tool results are required before "
+        "submission. Follow the program's automation limit and all testing restrictions."
+    )
+    assert badge_of(dropbox) == automation.FORBIDDEN
+
+
+def test_a_validation_requirement_without_a_refusal_stays_permitted():
+    """The refusal rule must not swallow a plain "validate before you submit"."""
+    assert badge_of("Automated scanning is allowed. Human review and verification of "
+                    "automated-tool results are required before submission.") == \
+        automation.PERMITTED

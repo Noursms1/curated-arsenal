@@ -87,6 +87,18 @@
       ]
     },
     {
+      "id": "refusal_context",
+      "label": "Refusal context",
+      "phrases": [
+        "re:\\bdisqualif(?:y|ies|ied|ication)\\b",
+        "re:\\bwill\\s+be\\s+(?:rejected|refused|declined|disqualified)\\b",
+        "re:\\bwill\\s+not\\s+be\\s+(?:accepted|considered|paid|eligible)\\b",
+        "re:\\b(?:is|are)\\s+not\\s+eligible\\b",
+        "re:\\bno\\s+longer\\s+(?:accepted|eligible)\\b",
+        "re:\\b(?:reports?|submissions?)\\s+(?:will\\s+)?(?:be\\s+)?(?:closed|marked)\\s+as\\s+(?:spam|invalid|duplicate)\\b"
+      ]
+    },
+    {
       "id": "request_rate",
       "label": "Request rate",
       "limit": 1,
