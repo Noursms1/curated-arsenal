@@ -9,6 +9,64 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The package cap belongs to the deployment, the body is streamed, and a real package's report is kept
+`fe7e3a8` - `app.py`, `engine/runner.py`, `engine/contract.py`,
+`tests/test_package_limits.py`, `tests/test_apk_run_path.py`, `docs/API.md`.
+
+The cap that refused a real package was a constant wearing a variable's name.
+`ARSENAL_PACKAGE_MAX_BYTES` could raise it, but the default was the artefact
+intake's 4 MiB, so a PayPal or Coinbase build (60-100 MB) could not be given to
+the site at all. The default is 128 MiB now, and the cap is stated per
+deployment: `ARSENAL_PACKAGE_BODY_BYTES` says the largest body the host will
+deliver, the cap is kept under it, and on Vercel the ceiling defaults to
+4,400,000 bytes - under the platform's documented 4.5 MB - so the refusal stays
+ours and carries a code instead of arriving as an empty 413. A cap configured
+above the ceiling is clamped down to it, and the refusal carries both numbers, so
+the clamp is visible rather than silent.
+
+The body is read a chunk at a time and never held whole. Measured through the
+site's own route on a running server, with the web process's RSS sampled every
+50 ms: a 120,588,140 byte package moved the web process by 2.8 MB, twice, and a
+118,624,991 byte package by the same order while the upload ran. The bytes are
+written to the sandbox as they arrive; the framework spools a multipart part to
+disk past its own threshold, which is why the growth is flat in the body.
+
+A refusal now names the number that decided. `package_too_large` carries the cap
+in bytes and MiB, the configured cap, the body ceiling and the variable that
+raises it, and the command line that reads the same package with the same
+evidence: `python data/scripts/apk_surface.py --apk <file> --json`. A hunter with
+a 90 MB build and a refusal reading "413" had nothing to do next.
+
+A slow upload cannot hold a worker until the server gives up. The deadline is
+`ARSENAL_UPLOAD_DEADLINE_SECONDS` (default 300, which is about a 100 MB package
+on a 5 Mbit/s uplink), and it sits on the input stream rather than in the view:
+the framework parses a multipart body in full before a view sees `request.files`,
+so a deadline checked in the view would only ever be checked after the slow part
+was over - which is what the first measurement showed. Measured end to end: 800,000
+bytes at 100 kB/s against a 3 second deadline is refused at 3.8 s with 408
+`upload_deadline_exceeded` and 393,216 bytes received, and no partial file is
+left. Declared limit: the socket timeout that bounds a read which stops mid-chunk
+is set where the server hands its connection to the application (the development
+server does); under a server that does not, the deadline between reads applies and
+the server's own worker timeout is the outer bound.
+
+The report had the same problem one layer down. A 118 MB Android build prints
+about 13 MB of JSON - every member hashed, every class and string counted - and
+the runner kept 128 KiB, so the output was cut, the verdict refused it as "nothing
+it printed is a complete result", and the package path refused exactly the
+packages it exists for. `ARSENAL_TOOL_OUTPUT_BYTES` is the deployment value now,
+default 32 MiB. Declared limit: the child's stdout is captured before the cap is
+applied, so the cap bounds what is kept rather than what is allocated, and the
+report is held in the web process while it is answered - the 118 MB package cost
++68 MB there against +2.8 MB for the same body with a small report.
+
+Run on a real package through the site's route, not the command line: Signal
+Android 8.39.5, 118,624,991 bytes, sha256
+`c45387a568843d14978ecbc370ae7f431b5c2f9a343103b0db4e5825bed88401`, 4.5 s end to
+end - 6 DEX, 43,896 classes, 328,066 strings scanned, no credential-shaped
+literal, 3 findings (all medium), verdict `found`. The same package on the command
+line reads in 3.4 s with a 216 MB peak in the tool's own process. Every finding is
+a lead until a person confirms it.
 ### A real package's report is a report, and every exported component has a name
 `b321115` - `data/scripts/apk_surface.py`, `data/scripts/android_manifest_audit.py`,
 `data/reviews/apk_surface.md`, `skills/re/apk-surface/SKILL.md`, `data/tools.json`,
