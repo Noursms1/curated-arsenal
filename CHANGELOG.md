@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-22
 
 ### An APK goes in and a checked report comes out, on evidence a file reader can actually produce
-`PENDING` - `data/scripts/_contract.py`, `engine/verdict.py`, `app.py`,
+`8903717` - `data/scripts/_contract.py`, `engine/verdict.py`, `app.py`,
 `engine/class_library.py`, `engine/controls.py`, `config/tool_output_classes.json`,
 `config/program_rules.json`, `data/scripts/apk_surface.py`,
 `data/scripts/android_manifest_audit.py`, `engine/contract.py`, `data/tools.json`,
