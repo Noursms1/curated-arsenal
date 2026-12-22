@@ -47,6 +47,10 @@ GROUP_MAP = {
         # in binary_analysis, and this is the zip, the DEX tables and the hashes
         # that decide which of their inputs a hunt is looking at.
         "apk_surface",
+        # The package read by the tools a package needs, in the deep container:
+        # androguard for the manifest and the DEX tables, apktool for the decoded
+        # resources, jadx for what the code does with what it receives.
+        "security_lab_deep",
     ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution

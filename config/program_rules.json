@@ -1,80 +1,81 @@
 {
-  "version": 1,
-  "_comment": "Patterns that change whether a tool may run at all under a program's own rules. Edit this file to change what is refused; nothing else needs touching. Each pattern is matched case-insensitively against the program policy and the per-asset instruction text. The matched phrase and the sentence around it are quoted back to the caller so a refusal is auditable.",
-  "patterns": [
-    {
-      "id": "no-automated-tools",
-      "category": "automated_scanning_forbidden",
-      "applies_to": "automated",
-      "phrases": [
-        "do not use automated tools",
-        "do not use automated scanners",
-        "do not use automated scanning",
-        "automated tools are not allowed",
-        "automated scanners are not allowed",
-        "automated scanning is not allowed",
-        "automated tools or scanners",
-        "re:without\\s+(?:the\\s+use\\s+of\\s+)?automated\\s+tools?\\s+(?:is|are)\\s+(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|banned)",
-        "refrain from using automated",
-        "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
-        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
-        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
-      ],
-      "_comment": "A prohibition, and only a prohibition. A bare \"no automated tools\" is guarded against the one wording that describes a report rather than a ban (\"Reports where no automated tools were used are also welcome\"), and \"without automated tools\" only counts when it is the subject of a prohibition, because a policy may also invite findings submitted without them."
-    },
-    {
-      "id": "no-scanners",
-      "category": "automated_scanning_forbidden",
-      "applies_to": "automated",
-      "phrases": [
-        "do not use scanners",
-        "no scanners",
-        "do not run scanners",
-        "scanners are not permitted"
-      ],
-      "_comment": "Running a scanner, not what a report made with one is. \"scanner output\" used to live here and refused programs that accept scanner output when it shows impact, and refused policies whose only rule was that raw scanner output is closed as N/A. That rule is a finding class, and the card already quotes it through the finding_classes section of config/program_brief.json."
-    },
-    {
-      "id": "automation-prohibited",
-      "category": "automated_scanning_forbidden",
-      "applies_to": "automated",
-      "_comment": "The wordings a list of literals cannot cover, written as one regular expression: a policy that says automated tools/scripts/bots ARE PROHIBITED. It only ever adds a refusal, never removes one, and the refusal quotes the sentence it hit.",
-      "phrases": [
-        "re:automated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)"
-      ]
-    },
-    {
-      "id": "report-only",
-      "category": "report_only",
-      "applies_to": "automated",
-      "_comment": "A program that accepts reports and not testing. Two wordings are deliberately absent. A bare \"do not test\" is how a policy scopes one asset or one target, not how it refuses testing altogether. And a bare \"reports only\" is how a policy says what a report is FOR: \"This program is for security vulnerability reports only. Billing disputes ... should be sent to Support\" means security reports rather than billing complaints, not \"do not test\", and matching it refused a whole legitimate program. So \"reports only\" counts only as the clause's own statement, and the accept-shaped wordings are listed explicitly. The testing phrases carry the same guard: \"testing is not allowed on production systems\" and \"no testing allowed on accounts you do not own\" scope where or for whom testing is off, and refused the whole program; \"testing is not permitted on this program\" and \"no testing allowed without prior approval\" still refuse.",
-      "phrases": [
-        "re:(?:^|[-*•\\n.;:!?]\\s*)reports?\\s+only\\b(?!\\s+for\\b)",
-        "re:\\b(?:we\\s+)?(?:only\\s+)?accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\s+only\\b(?!\\s+for\\b)",
-        "re:\\bwe\\s+only\\s+accept\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
-        "re:\\b(?:this\\s+program\\s+)?only\\s+accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
-        "re:\\baccepts?\\s+only\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
-        "re:\\breports?\\s+only\\s*[,;:]\\s*(?:no|not|please\\s+do\\s+not)\\b",
-        "re:\\bno\\s+testing\\s+(?:is\\s+)?allowed\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))",
-        "re:\\btesting\\s+is\\s+not\\s+allowed\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))",
-        "re:\\btesting\\s+is\\s+not\\s+permitted\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))"
-      ]
-    }
-  ],
-  "tool_classes": {
-    "offline": [
-      "security_lab",
-      "scope_read",
-      "apk_surface",
-      "android_manifest_audit"
-    ],
-    "_offline_comment": "Reads one local file and sends nothing: the file is the input, and the program's own assets are never contacted. A program that forbids automated scanners has forbidden the scanner, not the reading of a file it shipped; a program that accepts no testing at all binds this class too, through report_only. A tool belongs here only when it reaches none of the program's hosts and produces nothing that leaves the machine.",
-    "_passive_comment": "One request, read the answer: no payload set, no sweep, nothing a person checking a page by hand would not send. A program whose policy forbids automated tools or scanners has forbidden the scanner, so these stay available there and everything else is refused. A tool belongs on this list only when it sends one request per target and reports what came back; a template set, a payload set and a port sweep are all automated however quietly they run.",
-    "passive": [
-      "http_security_header_scanner",
-      "cookie_security_analyzer",
-      "tls_ssl_analyzer_cert_chain_cipher_suite"
-    ]
+ "version": 1,
+ "_comment": "Patterns that change whether a tool may run at all under a program's own rules. Edit this file to change what is refused; nothing else needs touching. Each pattern is matched case-insensitively against the program policy and the per-asset instruction text. The matched phrase and the sentence around it are quoted back to the caller so a refusal is auditable.",
+ "patterns": [
+  {
+   "id": "no-automated-tools",
+   "category": "automated_scanning_forbidden",
+   "applies_to": "automated",
+   "phrases": [
+    "do not use automated tools",
+    "do not use automated scanners",
+    "do not use automated scanning",
+    "automated tools are not allowed",
+    "automated scanners are not allowed",
+    "automated scanning is not allowed",
+    "automated tools or scanners",
+    "re:without\\s+(?:the\\s+use\\s+of\\s+)?automated\\s+tools?\\s+(?:is|are)\\s+(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|banned)",
+    "refrain from using automated",
+    "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
+    "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
+    "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
+   ],
+   "_comment": "A prohibition, and only a prohibition. A bare \"no automated tools\" is guarded against the one wording that describes a report rather than a ban (\"Reports where no automated tools were used are also welcome\"), and \"without automated tools\" only counts when it is the subject of a prohibition, because a policy may also invite findings submitted without them."
   },
-  "default_tool_class": "automated"
+  {
+   "id": "no-scanners",
+   "category": "automated_scanning_forbidden",
+   "applies_to": "automated",
+   "phrases": [
+    "do not use scanners",
+    "no scanners",
+    "do not run scanners",
+    "scanners are not permitted"
+   ],
+   "_comment": "Running a scanner, not what a report made with one is. \"scanner output\" used to live here and refused programs that accept scanner output when it shows impact, and refused policies whose only rule was that raw scanner output is closed as N/A. That rule is a finding class, and the card already quotes it through the finding_classes section of config/program_brief.json."
+  },
+  {
+   "id": "automation-prohibited",
+   "category": "automated_scanning_forbidden",
+   "applies_to": "automated",
+   "_comment": "The wordings a list of literals cannot cover, written as one regular expression: a policy that says automated tools/scripts/bots ARE PROHIBITED. It only ever adds a refusal, never removes one, and the refusal quotes the sentence it hit.",
+   "phrases": [
+    "re:automated\\s+(?:scanning|testing|scanners?|tools?|scripts?)(?:\\s*[,/&]?\\s*(?:and\\s+)?(?:scanners?|tools?|scripts?|bots?|high-volume\\s+attacks))*\\s+(?:is|are)\\s+(?:strictly\\s+|generally\\s+)?(?:prohibited|forbidden|not\\s+permitted|not\\s+allowed|not\\s+accepted|disallowed)"
+   ]
+  },
+  {
+   "id": "report-only",
+   "category": "report_only",
+   "applies_to": "automated",
+   "_comment": "A program that accepts reports and not testing. Two wordings are deliberately absent. A bare \"do not test\" is how a policy scopes one asset or one target, not how it refuses testing altogether. And a bare \"reports only\" is how a policy says what a report is FOR: \"This program is for security vulnerability reports only. Billing disputes ... should be sent to Support\" means security reports rather than billing complaints, not \"do not test\", and matching it refused a whole legitimate program. So \"reports only\" counts only as the clause's own statement, and the accept-shaped wordings are listed explicitly. The testing phrases carry the same guard: \"testing is not allowed on production systems\" and \"no testing allowed on accounts you do not own\" scope where or for whom testing is off, and refused the whole program; \"testing is not permitted on this program\" and \"no testing allowed without prior approval\" still refuse.",
+   "phrases": [
+    "re:(?:^|[-*•\\n.;:!?]\\s*)reports?\\s+only\\b(?!\\s+for\\b)",
+    "re:\\b(?:we\\s+)?(?:only\\s+)?accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\s+only\\b(?!\\s+for\\b)",
+    "re:\\bwe\\s+only\\s+accept\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
+    "re:\\b(?:this\\s+program\\s+)?only\\s+accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
+    "re:\\baccepts?\\s+only\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
+    "re:\\breports?\\s+only\\s*[,;:]\\s*(?:no|not|please\\s+do\\s+not)\\b",
+    "re:\\bno\\s+testing\\s+(?:is\\s+)?allowed\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))",
+    "re:\\btesting\\s+is\\s+not\\s+allowed\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))",
+    "re:\\btesting\\s+is\\s+not\\s+permitted\\b(?!\\s+(?:on|against|in)\\s+(?!(?:this\\s+(?:program|policy)\\b|the\\s+(?:program|policy)\\b|any\\s+(?:form|way)\\b|general\\b)))"
+   ]
+  }
+ ],
+ "tool_classes": {
+  "offline": [
+   "security_lab",
+   "scope_read",
+   "apk_surface",
+   "android_manifest_audit",
+   "security_lab_deep"
+  ],
+  "_offline_comment": "Reads one local file and sends nothing: the file is the input, and the program's own assets are never contacted. A program that forbids automated scanners has forbidden the scanner, not the reading of a file it shipped; a program that accepts no testing at all binds this class too, through report_only. A tool belongs here only when it reaches none of the program's hosts and produces nothing that leaves the machine.",
+  "_passive_comment": "One request, read the answer: no payload set, no sweep, nothing a person checking a page by hand would not send. A program whose policy forbids automated tools or scanners has forbidden the scanner, so these stay available there and everything else is refused. A tool belongs on this list only when it sends one request per target and reports what came back; a template set, a payload set and a port sweep are all automated however quietly they run.",
+  "passive": [
+   "http_security_header_scanner",
+   "cookie_security_analyzer",
+   "tls_ssl_analyzer_cert_chain_cipher_suite"
+  ]
+ },
+ "default_tool_class": "automated"
 }

@@ -1,43 +1,53 @@
 {
-  "_comment": "What each tool produces, by class, and what it does. A tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like. An action outside that list - read, manual_read, local_file_read - says what the tool does to the world, so a program's ban on an act can be matched without reading the tool.",
-  "prohibited_actions": [
-    "brute_force",
-    "account_creation",
-    "credential_stuffing"
-  ],
-  "tools": {
-    "http_security_header_scanner": {
-      "action": "read",
-      "output_classes": [
-        "missing_security_header",
-        "cors_misconfiguration"
-      ],
-      "why": "it reads a response and reports the headers that are missing or weak, and a CORS header that is wrong is a header too; it names no other class"
-    },
-    "manual_get_under_guard": {
-      "action": "manual_read",
-      "output_classes": [
-        "authorization_two_account"
-      ],
-      "why": "one manual GET per line through requests, under the guard: no nuclei, no urllib, no raw socket, no account creation, no brute force, no redirect followed, no state change. Its result can only be data or a function reached without a session, which is the two-account class; a gateway error, a 3xx or a 404 is a stop and produces no class."
-    },
-    "manual_get_waypoint_edge_check": {
-      "action": "manual_read",
-      "output_classes": [
-        "authorization_two_account"
-      ],
-      "why": "Line C only: the same public path to api.waypoint.myteksi.net and api.internal.waypoint.myteksi.net, identical headers, no session, one pair, no iteration, and no path guessed from the internal host's own name. The question is an edge bypass, and a bypass is not a result: the excluded infrastructure class is where a bypass-only outcome belongs, so it produces no output class and is recorded as a stop. The declared class is the only class a result can take, which is data or a function reached through the bypass."
-    },
-    "apk_surface": {
-      "action": "local_file_read",
-      "output_classes": [
-        "hardcoded_secret",
-        "android_exposed_component",
-        "android_insecure_build",
-        "android_dangerous_permission"
-      ],
-      "why": "it reads one file on disk and sends nothing: no request, no host, no scope entry. What it produces is what the package carries - a credential-shaped literal in a DEX string pool, an exported component, a build flag that lets a debugger or cleartext in, a permission that reaches the person using the app - and it names no other class. A program that rejects one of these has that part of the report suppressed and the rest still reported."
-    }
+ "_comment": "What each tool produces, by class, and what it does. A tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like. An action outside that list - read, manual_read, local_file_read - says what the tool does to the world, so a program's ban on an act can be matched without reading the tool.",
+ "prohibited_actions": [
+  "brute_force",
+  "account_creation",
+  "credential_stuffing"
+ ],
+ "tools": {
+  "http_security_header_scanner": {
+   "action": "read",
+   "output_classes": [
+    "missing_security_header",
+    "cors_misconfiguration"
+   ],
+   "why": "it reads a response and reports the headers that are missing or weak, and a CORS header that is wrong is a header too; it names no other class"
   },
-  "version": 1
+  "manual_get_under_guard": {
+   "action": "manual_read",
+   "output_classes": [
+    "authorization_two_account"
+   ],
+   "why": "one manual GET per line through requests, under the guard: no nuclei, no urllib, no raw socket, no account creation, no brute force, no redirect followed, no state change. Its result can only be data or a function reached without a session, which is the two-account class; a gateway error, a 3xx or a 404 is a stop and produces no class."
+  },
+  "manual_get_waypoint_edge_check": {
+   "action": "manual_read",
+   "output_classes": [
+    "authorization_two_account"
+   ],
+   "why": "Line C only: the same public path to api.waypoint.myteksi.net and api.internal.waypoint.myteksi.net, identical headers, no session, one pair, no iteration, and no path guessed from the internal host's own name. The question is an edge bypass, and a bypass is not a result: the excluded infrastructure class is where a bypass-only outcome belongs, so it produces no output class and is recorded as a stop. The declared class is the only class a result can take, which is data or a function reached through the bypass."
+  },
+  "apk_surface": {
+   "action": "local_file_read",
+   "output_classes": [
+    "hardcoded_secret",
+    "android_exposed_component",
+    "android_insecure_build",
+    "android_dangerous_permission"
+   ],
+   "why": "it reads one file on disk and sends nothing: no request, no host, no scope entry. What it produces is what the package carries - a credential-shaped literal in a DEX string pool, an exported component, a build flag that lets a debugger or cleartext in, a permission that reaches the person using the app - and it names no other class. A program that rejects one of these has that part of the report suppressed and the rest still reported."
+  },
+  "security_lab_deep": {
+   "action": "local_file_read",
+   "output_classes": [
+    "hardcoded_secret",
+    "android_exposed_component",
+    "android_insecure_build",
+    "android_dangerous_permission"
+   ],
+   "why": "it reads one file on disk inside a closed container and sends nothing. What it produces is what the package carries: a credential-shaped literal in a DEX string pool, a component the manifest exports without a permission, a build flag that lets a debugger or a backup in, a permission that reaches the person using the app. The behaviour summary a decompile returns is a lead in `results`, not a finding, because a construct in a class is not a verdict until someone follows the value into it."
+  }
+ },
+ "version": 1
 }

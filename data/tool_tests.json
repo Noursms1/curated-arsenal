@@ -1091,6 +1091,17 @@
    "expect": "error",
    "reason": "needs a path; with none it prints usage and exits non-zero. It reads files it is given and makes no network request at any point",
    "stdin": ""
+  },
+  "security_lab_deep": {
+   "argv": [
+    "--reader",
+    "dex_surface",
+    "--apk",
+    "{apk}"
+   ],
+   "reason": "it needs a container runtime and a pre-built image, and the verifier's host has neither. The tool refuses with no_container_runtime rather than reading the package on the host, so the catalogue records untested instead of recording that refusal as the tool's behaviour. It is built, tripped and run through the product in tests/test_security_lab_deep_container.py, in the CI job 'security_lab deep image'",
+   "status": "untested",
+   "stdin": ""
   }
  }
 }

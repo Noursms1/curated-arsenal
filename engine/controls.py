@@ -101,6 +101,16 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
                "exported component and a debuggable build, so a check that reads it must "
                "name them",
     },
+    "security_lab_deep": {
+        # A file, not a page, and the same builder writes it as the tests use. The
+        # control fires on the exported component the planted manifest declares and
+        # on the flags it sets; a package with nothing planted would have to prove
+        # the other side, and that proof needs the container job.
+        "fixture_path": "tests/fixtures/apk_surface/planted.apk",
+        "expect": "found",
+        "why": "the planted package exports an activity with no permission and sets "
+               "debuggable, so a reader that reads its manifest must name both",
+    },
     "xss_stored": {
         "path": "/stored",
         "expect": "found",
@@ -733,6 +743,7 @@ SPECIAL_ARGV: Dict[str, Any] = {
         "-e", target, "-c", "control-client", "-r", "https://client.example/cb"],
     # A file-based check takes its fixture by path, and prints the report as JSON.
     "apk_surface": lambda target: ["--apk", target, "--json"],
+    "security_lab_deep": lambda target: ["--reader", "dex_surface", "--apk", target, "--json"],
 }
 
 
