@@ -9,6 +9,34 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-22
 
+### The exported-surface survey runs end to end, and reports what it saw
+`865711e` - `engine/mobile_intent_survey.py`, `harness/intent/`, `tests/test_mobile_intent_survey.py`, `scripts/grab_intent_survey.sh`, `docs/ANDROID-TOOLCHAIN.md`.
+
+The survey now completes against Grab's store build: 22 exported components, one
+ordinary intent each, the device's network cut and the cut proved before the first
+intent, and every result stamped with the mode it ran under. Getting there took four
+fixes, and each one was found in the device's own evidence rather than guessed at.
+
+- The driver reads the harness's answer through the harness's own read-only provider
+  before the file path, because a device where external storage is not ready yet looks
+  exactly like a harness that wrote nothing.
+- `am start -W` is gone. It sat for sixty seconds waiting for a launch report on an
+  activity that had already written its answer and finished; the file is the signal.
+- The marker trace drops lines carrying the harness's own tags. Without that, every
+  component "leaked" its marker back through the harness's echo of the intent it had
+  just sent, and five refused services outranked the one that actually bound.
+- Every component gets a fresh harness process, waited for rather than assumed. A
+  target activity leaves the harness stopped behind it in the same task, and the
+  platform answers the next start with "intent has been delivered to currently running
+  top-most instance": the op never runs and the component looks like a harness failure.
+
+Two answers the run produced about the tool itself. A wedged harness is not a crash:
+three in a row stop the survey, and the stop is never reported as the crash class
+closed. And the observer being the shell does not close the extras blind spot - the
+observer probe raised the ActivityTaskManager and ActivityManager tags, read all four
+`dumpsys activity` views as the shell user, and found a marker that lived only in an
+extra in none of them. That blind spot is now stated in the record of every run.
+
 ### A count written as a word is caught, and the door shows what enforces it
 `fc818c3` - `README.md`, `tests/test_docs_numbers.py`.
 
