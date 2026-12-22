@@ -103,6 +103,17 @@ def test_claiming_hands_the_unowned_runs_to_one_caller_and_leaves_the_rest():
     assert len(book.runs(owner=OWNER_A)) == 1
 
 
+def test_claiming_twice_is_safe_and_the_second_call_says_nothing_to_move():
+    book = _book()
+    book.append(_run("2026-12-22T09:00:00Z", None))
+    first = book.claim_unowned(OWNER_A)
+    assert first["runs_claimed"] == 1 and "Moved 1 run" in first["sentence"]
+    second = book.claim_unowned(OWNER_A)
+    assert second["runs_claimed"] == 0
+    assert second["sentence"].startswith("Nothing to move")
+    assert len(book.runs(owner=OWNER_A)) == 1
+
+
 def test_a_claim_needs_a_label():
     with pytest.raises(history.HistoryError):
         _book().claim_unowned({"id": "key:"})

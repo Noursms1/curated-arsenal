@@ -133,6 +133,22 @@ def test_the_admin_hands_the_runs_kept_before_owners_existed_to_one_caller(
     assert [row["target"] for row in targets] == [SCOPE_HOST]
 
 
+def test_claiming_twice_is_safe_and_says_nothing_to_move(
+        two_keys, admin_headers):
+    from engine import history
+
+    history.History().append(history.make_run(
+        program=PROGRAM, target=SCOPE_HOST, route="run_tool", findings=[], tools=[],
+        at="2026-12-22T09:30:00Z"))
+    first = two_keys.post("/api/admin/history/claim", json={"label": "caller-a"},
+                          headers=admin_headers).get_json()["result"]
+    assert first["runs_claimed"] == 1
+    second = two_keys.post("/api/admin/history/claim", json={"label": "caller-a"},
+                           headers=admin_headers).get_json()["result"]
+    assert second["runs_claimed"] == 0
+    assert second["sentence"].startswith("Nothing to move")
+
+
 def test_a_claim_with_no_label_is_refused(two_keys, admin_headers):
     response = two_keys.post("/api/admin/history/claim", json={}, headers=admin_headers)
     assert response.status_code == 400

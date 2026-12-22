@@ -732,7 +732,17 @@ class History:
             moved += 1
         if moved:
             self._save(doc)
-        return {"owner": cleaned, "runs_claimed": moved}
+        return {
+            "owner": cleaned,
+            "runs_claimed": moved,
+            # Running it twice is safe and says so: the second call finds
+            # nothing unowned and reports zero rather than claiming the same
+            # runs again or failing.
+            "sentence": ("Moved %d run%s to %s."
+                         % (moved, "" if moved == 1 else "s", cleaned.get("label"))
+                         if moved else
+                         "Nothing to move: every kept run already has an owner."),
+        }
 
     def latest_with_diff(self, program: Optional[str], target: str,
                          owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
