@@ -1530,7 +1530,8 @@ def probe_device(device, args, out_dir):
                 link_intent["extras"] = {"pct_marker": link_marker}
                 link_intent["marker"] = link_marker
             link_record = probe_once(device, args, target_component, link_intent,
-                                     link_marker, network)
+                                     link_marker, network, out_dir=out_dir,
+                                     label="declared-%02d" % index, screenshots=True)
             link_record["declared"] = {
                 "filter": link["filter"], "action": link["action"],
                 "data": link["data"], "categories": link["categories"],
@@ -1555,7 +1556,31 @@ def probe_device(device, args, out_dir):
     return record, 0
 
 
-def probe_once(device, args, component, intent, marker, network):
+def capture_screen(device, out_dir, label, at):
+    """One screen, taken and recorded - or recorded as not taken.
+
+    `device.screenshot` answers whether it wrote bytes, and that answer is the
+    only thing that decides whether a path goes into the record. A capture that
+    failed, wrote nothing, or raised is an entry with `captured: false` and the
+    reason: a record with no screenshot entry would be a record nobody can tell
+    from one where the screen was not asked for.
+    """
+    directory = os.path.join(out_dir, "evidence", "screens")
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "%s-%s.png" % (_safe(label), at))
+    try:
+        captured = bool(device.screenshot(path))
+    except Exception as exc:  # a wedged adb is a fact about the capture, not the run
+        return {"at": at, "captured": False,
+                "reason": "the capture raised %s: %s" % (type(exc).__name__, exc)}
+    if not captured or not os.path.isfile(path) or os.path.getsize(path) == 0:
+        return {"at": at, "captured": False, "reason": "screencap wrote no bytes"}
+    return {"at": at, "captured": True, "path": os.path.relpath(path, out_dir),
+            "bytes": os.path.getsize(path)}
+
+
+def probe_once(device, args, component, intent, marker, network, out_dir=None,
+               label=None, screenshots=False):
     """One intent, sent and observed, with everything the device will say about it.
 
     The record is the shape the probe has always written, so the declared links
@@ -1564,10 +1589,19 @@ def probe_once(device, args, component, intent, marker, network):
     and the outbound attempts read from it. The whole-device log stays beside them
     - a line another process wrote can still be about the app - but it was the only
     log there was, and it mostly was not the app's.
+
+    With `screenshots`, the screen is captured twice: immediately after the send,
+    and again after the two-second settle. Both entries live in this record, beside
+    the result this send returned, so which screen belongs to which value is the
+    record's own structure rather than a second document somebody has to join. The
+    caller's own intent is not captured: its record keeps the shape the pack reads.
     """
     device.clear_logs()
     before = device.observe(args.target)
     response = send_intent(device, args.harness_package, intent, args.target)
+    screens = []
+    if screenshots:
+        screens.append(capture_screen(device, out_dir, label, "01-after-send"))
     logtext = device.logcat()
     pids = [pid for pid in device.pidof(args.target).split() if pid]
     dump = flatten_views(shell_views(device, marker)) if marker else ""
@@ -1584,9 +1618,11 @@ def probe_once(device, args, component, intent, marker, network):
     # the same record.
     time.sleep(2)
     after_late = device.observe(args.target)
+    if screenshots:
+        screens.append(capture_screen(device, out_dir, label, "02-after-2s"))
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
-    return {
+    record = {
         "component": component["name"],
         "kind": component["kind"],
         "exported": component["exported"],
@@ -1612,6 +1648,9 @@ def probe_once(device, args, component, intent, marker, network):
         "outbound_attempts_scope": ("the target's own processes" if pids else
                                     "no target process was running, so nothing is attributed to it"),
     }
+    if screenshots:
+        record["screenshots"] = screens
+    return record
 
 
 def _cell(value, limit=300):
@@ -1667,15 +1706,29 @@ def render_probe(report):
                          _cell((declared.get("apk") or {}).get("sha256"), 70),
                          _cell(", ".join(declared.get("component") or []), 200)))
         lines.append("")
-        lines.append("| # | action | data | outcome | what came back | foreground after |")
-        lines.append("| --- | --- | --- | --- | --- | --- |")
+        lines.append("| # | action | data | outcome | what came back | foreground after | screen |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
         for index, record in enumerate(declared.get("records") or []):
             link = record.get("declared") or {}
             back = (record.get("response") or {}).get("data_back")
-            lines.append("| %d | `%s` | `%s` | `%s` | `%s` | `%s` |" % (
+            screens = record.get("screenshots") or []
+            taken = [shot for shot in screens if shot.get("captured")]
+            if taken:
+                screen = ", ".join("`%s`" % _cell(os.path.basename(shot.get("path")), 60)
+                                   for shot in taken)
+            elif screens:
+                screen = "not captured: %s" % _cell(screens[0].get("reason"), 80)
+            else:
+                screen = "not captured"
+            lines.append("| %d | `%s` | `%s` | `%s` | `%s` | `%s` | %s |" % (
                 index, _cell(link.get("action")), _cell(link.get("data")),
                 _cell(record.get("outcome")), _cell(json.dumps(back, default=str), 160),
-                _cell(record.get("foreground_after"), 160)))
+                _cell(record.get("foreground_after"), 160), screen))
+        if any(record.get("screenshots") for record in declared.get("records") or []):
+            lines.append("")
+            lines.append("Each screen is captured inside the record that carries the answer "
+                         "beside it, so a value and the screen that produced it are one "
+                         "record and not two documents to join.")
         beyond = declared.get("beyond_cap") or []
         if beyond:
             lines.append("")
