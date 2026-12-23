@@ -7,6 +7,36 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-24
+
+### Evidence bytes are kept, encrypted, and given an end
+`9e40c06` - on `observation/evidence-store`.
+
+A verdict pins an evidence-set hash, and a hash of a screenshot nobody kept is a
+promise rather than evidence. `engine/observation/evidence.py` stores the bytes
+themselves: addressed by their own sha256, so a record that names an id names
+exactly those bytes and the same bytes stored twice are stored once; encrypted at
+rest with AES-GCM under `ARSENAL_EVIDENCE_KEY`, with the id as associated data so
+a ciphertext moved to another id does not open; and carrying the retention rule
+it was stored under and the date it stops being kept. With no key the store
+refuses to write, because plaintext evidence is the failure the module exists to
+prevent.
+
+A legal deletion writes a tombstone that keeps the id, the time and the reason,
+so a verdict can still say what it judged and that the bytes are gone; `purge()`
+deletes what the retention rule has expired.
+
+The loop stores the response body when it is handed a store, and the verdict's
+evidence set names that id beside the run. `store.get()` re-derives the bytes and
+checks them against the id, which is what producible-on-demand means here.
+
+Proved on a live target: one read-only `GET https://pct-nsm.vercel.app/` through
+the loop, 200, body 3823 bytes, body sha256
+`sha256:4ae7481631939e1272beb4ab463e686553285437b4f6c48e89b6b52c897dc74c`, stored
+encrypted and produced again to the same hash. The verdict was `supported` by
+that one run. There is still no control run, and the loop still does not check
+the observation against the class it claims.
+
 ## 2026-12-23
 
 ### Extraction reads every source the page carries, and says what it did not read
