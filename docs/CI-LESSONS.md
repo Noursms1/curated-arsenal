@@ -1,4 +1,4 @@
-# CI lessons: five failures the suite could not see, and the checks that now precede them
+# CI lessons: six failures, five the suite could not see, and the checks that now precede them
 
 > A check that has never been seen to fire is not a check.
 
@@ -6,7 +6,9 @@ Every entry here is a failure that happened outside the repository's own tests: 
 workflow input, in a concurrency group, in a token's permissions, in a package's ABIs,
 in two sources of one identity. None of them could fail a pytest run, because none of
 them is a fact about this tree - they are facts about the push, the runner, the token
-and the device, and each was discovered after work had already been written.
+and the device, and each was discovered after work had already been written. The sixth
+is the exception and the reason it is here: the suite saw it at the first push, because
+the local green before that push covered the files the change touched and not the tree.
 
 The code half is `engine/preflight.py` and the command is `scripts/preflight.py`.
 `scripts/presubmit.py` runs the suite; `scripts/preflight.py` runs the checks the
@@ -14,13 +16,15 @@ suite cannot see, and its exit codes keep the third answer honest: `0` every che
 said ok, `1` something refused, `2` nothing refused but something could not be
 established here. An `unknown` is never a pass.
 
-The status column says what stops the failure, in one of four ways. `enforced in CI` is
+The status column says what stops the failure, in one of five ways. `enforced in CI` is
 a test that fails on the input, so a regression cannot reach `main`. `a preflight a
 person runs` is a check nothing runs for you: no job inside a run can refuse the push
 that cancels that run, so the refusal has to happen before the push, in the shell.
 `reported in the emulator job` is a verdict printed beside the job's own observation,
 which does not fail the job because the job is asking a different question. `enforced in
 the request path` is a refusal where the request is made, so nothing reaches the wire.
+`a rule` is a row with a command and no gate: running it is the only thing that
+refuses, and the row says so rather than borrowing the word enforced.
 
 | # | the failure | status | where it fires |
 | --- | --- | --- | --- |
@@ -29,11 +33,13 @@ the request path` is a refusal where the request is made, so nothing reaches the
 | 3 | a token without the permission the workflow path needs | a preflight a person runs, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
 | 4 | a package whose native code the device cannot map | reported in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
 | 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
+| 6 | a local green that covers the files the change touched | a rule | `scripts/presubmit.py`, which nothing makes a push run |
 
 ## How the five map to the checks
 
-Each lesson owns one check function and no lesson owns two. What differs is who runs
-it, so the five lessons do not produce five automatic gates:
+Each of the first five lessons owns one check function and no lesson owns two; the
+sixth owns none, and that is the row's status rather than an omission. What differs is
+who runs it, so the lessons do not produce that many automatic gates:
 
 | lesson | the check | who runs it | what it does there |
 | --- | --- | --- | --- |
@@ -43,16 +49,18 @@ it, so the five lessons do not produce five automatic gates:
 | 4 | `abi_run_path` | a person, `scripts/preflight.py apk-abi` | refuses |
 | 4 | the same check, read by `scripts/grab_launch_probe.sh` | the emulator job | reports, and does not fail the job |
 | 5 | `identity_state` | the request path, `app._hackerone_handle` | refuses |
+| 6 | none: the command is the suite itself | a person, `python3 scripts/presubmit.py` | refuses locally, and nothing makes a push run it |
 
 Read off that table: two lessons are enforced with nobody in the loop, lesson 1 in CI
 and lesson 5 in the request path; three are enforced only when a person runs the
-command, lessons 2, 3 and 4; and one of those three, lesson 4, also has a place in a
-job where it reports and stops nothing. So the count is five checks in five functions,
-five places that refuse (one for each lesson), and one more place that only reports.
-`scripts/preflight.py` is one command with five subcommands, one per lesson, which is
-the only place the numbers can look like more than they are: running the command is
-running the check, and running it without a token or without the deployment's handle
-answers `unknown` rather than ok.
+command, lessons 2, 3 and 4; one of those three, lesson 4, also has a place in a job
+where it reports and stops nothing; and lesson 6 has no check at all, only a command.
+So the count is five check functions for six lessons, five places that refuse (one for
+each of the first five), one more place that only reports, and one lesson with nothing
+behind it but the command. `scripts/preflight.py` is one command with five
+subcommands, one per lesson, which is the only place the numbers can look like more
+than they are: running the command is running the check, and running it without a
+token or without the deployment's handle answers `unknown` rather than ok.
 
 ## 1. The emulator action runs its `script:` one line at a time
 
@@ -202,7 +210,54 @@ compared the same way, the same name in both sources passes, a run with no usern
 not refused (an attested run has nothing to compare), a difference of case is not a
 disagreement, and the run route refuses before the tool is started.
 
+## 6. A green that covers the files you touched is not a green
+
+**What happened.** Nine commits went to `main` at 09:01 on a local green of 125 tests.
+The 125 were five files. CI runs the suite, and `tests/test_program_brief.py`, which was
+not one of the five, failed on both interpreters
+(https://github.com/Noursms1/curated-arsenal/actions/runs/51271760400). That test
+reads `config/program_brief.json` and `static/css/style.css`, and the same burst changed
+both, which is why the selection could not have caught it. A second merge landed at
+09:13, three minutes after that run concluded and before anyone had read it, and its run
+was red too (`https://github.com/Noursms1/curated-arsenal/actions/runs/51273696946`).
+The file passes at today's `main`; neither it nor `engine/program_brief.py` was changed
+since, so the fix came from somewhere else in the tree, which is the same fact from the
+other side.
+
+**Why the selection is the risk.** A run of the files a change touches is a measurement
+of those files. The suite is a measurement of the tree, and the tree moves when anything
+in it moves: an import, a registry, a fixture, a document or a stylesheet a test reads.
+The more files a change touches, the further the tree moves from what the selection
+covered, so the selection is least adequate exactly when the change is largest.
+
+**The check that would have caught it.** `scripts/presubmit.py`: one `pytest tests`
+invocation, the shape CI uses, rather than a list of files chosen by hand. It was
+already in the tree and its own docstring says why - "A chunk boundary is not a suite" -
+so the command was there while a partial run stood in for it. What was missing was not
+the tool but the insistence on it.
+
+**Where it fires.** Nowhere. This is the first row in this document that is a rule and
+not a check: the command exists, nothing refuses a push that skipped it, and CI cannot
+refuse the push that produced the red, because CI runs after the push. The column says
+`a rule` and not `enforced`.
+
+**What wiring it would take, and why it is not wired.** Two candidates, neither built:
+
+- A pre-push hook that refuses when the last recorded run was a selection rather than
+the suite. It needs a runner that records the selection and the count it collected, and
+it would not fire for an agent here at all: git in the agent sandbox is configured with
+`core.hooksPath=/dev/null`, so no hook runs by construction. It would cover a person's
+own machine and nothing else.
+- A check that compares the count a run reported with the count the suite collects.
+`pytest --collect-only` gives the collected count in seconds, so the comparison is
+cheap; what is missing is the reported count, which no command writes down today.
+
+Until one of them exists this stays a rule, and saying so is the point of the column.
+
 ## What is still a rule, not a check
+
+**Lesson 6 above.** `scripts/presubmit.py` is the command and nothing makes a push run
+it; the two candidates in that entry are what would turn it into a check.
 
 **A push that rewrites history or force-pushes.** Nothing here detects it; the
 repository's rule is "never force-push" in `CONTRIBUTING.md`, and a gate would have to
