@@ -41,6 +41,7 @@ conversation and not about the tree.
 """
 from __future__ import annotations
 
+import ast
 import datetime
 import hashlib
 import json
@@ -155,6 +156,14 @@ STOP_CONDITIONS = (
      "detail": "a sample crashed, timed out or produced no report, so it measured nothing: "
                "an incomplete sample is not a negative and not a confirmed zero, and no "
                "decision completes it after the run"},
+    {"code": "instrument_changed", "action": "stop",
+     "detail": "a tool's script, the registry, a local dependency or the manifest beside the "
+               "plan no longer hashes to what the plan bound, or the manifest is missing, or a "
+               "tool the plan measures with is not in it: the subject of the measurement is not "
+               "the one that was approved"},
+    {"code": "environment_changed", "action": "stop",
+     "detail": "the interpreter, the platform or a package build is not the one the plan names, "
+               "so the same code and the same fixtures would produce a different number"},
 )
 
 # Conditions on the release of a claim. Not stop conditions: nothing is running when one is
@@ -341,6 +350,13 @@ def snapshot_diff(before: Dict[str, str], after: Dict[str, str],
 # The generation time, beside the plan and outside the hash. Named once, here.
 GENERATED_NAME = "generated.json"
 
+# The manifest of the measured subject, beside the plan and bound by one hash in the plan.
+# A plan that names only the instrument it measures with leaves the thing measured free to
+# change: a tool's bytes are not in `code`, and the registry is not either. The manifest is
+# what a reader opens when the guard refuses, because one hash cannot say which tool moved.
+INSTRUMENT_NAME = "instrument.json"
+INSTRUMENT_KIND = "instrument"
+
 PLAN_PLACEHOLDER = "<plan>"
 RUN_PLACEHOLDER = "<run>"
 
@@ -365,6 +381,239 @@ def permitted_paths(plan: Dict[str, Any], run_id: Optional[str] = None) -> List[
 def file_hash(path: str) -> str:
     with open(path, "rb") as handle:
         return hashlib.sha256(handle.read()).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# The instrument: the subject of the measurement, bound by one hash
+# --------------------------------------------------------------------------
+# The plan's `code` list names the measuring instrument - the planner, the guard, the
+# runner, the controls, the matrix. The subject is the other half: every tool script the
+# registry lists, the registry itself, and the local modules and data files those scripts
+# reach. A run whose instrument is bound and whose subject is not can measure a tool nobody
+# approved, so the subject gets its own hash, its own manifest and its own stop condition.
+
+LOCAL_MODULE_DIRS = ("engine", "scripts", "data/scripts")
+
+# A string literal that names an existing file is treated as a dependency. The suffixes keep
+# prose out of the manifest; the existence check keeps a path that does not resolve out of it.
+DATA_SUFFIXES = (".list", ".txt", ".json", ".md", ".yml", ".yaml", ".pem", ".rules", ".dat")
+
+
+def _module_index(root: str) -> Dict[str, str]:
+    """Local module name -> tree path, for the folders a tool may import from."""
+    index: Dict[str, str] = {}
+    for folder in LOCAL_MODULE_DIRS:
+        directory = os.path.join(root, folder)
+        if not os.path.isdir(directory):
+            continue
+        for name in sorted(os.listdir(directory)):
+            if name.endswith(".py"):
+                index.setdefault(name[:-3], folder + "/" + name)
+    return index
+
+
+def _module_reach(path: str):
+    """The top-level module names a file imports, and the literals that could name a file."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            tree = ast.parse(handle.read())
+    except (OSError, SyntaxError):
+        return [], []
+    names: List[str] = []
+    literals: List[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and not node.level:
+                names.append(node.module.split(".")[0])
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            text = node.value
+            if text.endswith(DATA_SUFFIXES) or "/" in text:
+                literals.append(text)
+    return names, literals
+
+
+def local_dependencies(root: Optional[str], bound_paths: Iterable[str]) -> List[Dict[str, str]]:
+    """Every local module and data file the tool scripts reach, by path and hash.
+
+    Static, and that is the limit the manifest states beside the result: an import is read
+    from the syntax tree and a path from a string literal that resolves to a file. A path
+    assembled at run time from parts is not found here, so the method is part of the record
+    rather than an assumption a reader has to make.
+    """
+    base = os.path.abspath(root or ROOT)
+    modules = _module_index(base)
+    seen = set(bound_paths)
+    queue = [path for path in seen if str(path).endswith(".py")]
+    found: Dict[str, str] = {}
+    while queue:
+        relative = queue.pop(0)
+        names, literals = _module_reach(os.path.join(base, relative))
+        for name in names:
+            target = modules.get(name)
+            if target and target not in seen:
+                seen.add(target)
+                found[target] = file_hash(os.path.join(base, target))
+                queue.append(target)
+        for text in literals:
+            if os.path.isabs(text) or ".." in text.split("/"):
+                continue
+            for option in (text, "data/" + text, "data/wordlists/" + text):
+                full = os.path.join(base, option)
+                if os.path.isfile(full) and option not in seen:
+                    seen.add(option)
+                    found[option] = file_hash(full)
+                    break
+    return [{"path": path, "sha256": found[path]} for path in sorted(found)]
+
+
+def instrument_manifest(root: Optional[str] = None) -> Dict[str, Any]:
+    """What the run measures with: every registered tool, the registry, what they reach.
+
+    `code_sha256` is the sha256 of the script's bytes now, never the value the registry
+    records: a registry that was re-sealed after an edit would otherwise vouch for the edit.
+    The registry's own bytes are bound separately by `registry_sha256`, so a change to a
+    tool's config, argv or path shows even when the script did not move.
+    """
+    from engine.registry import Registry
+
+    base = os.path.abspath(root or ROOT)
+    registry = Registry(os.path.join(base, "data"))
+    entries = []
+    for tool in registry.tools:
+        script = registry.script_path(tool)
+        entries.append({"id": str(tool.get("id")),
+                        "path": os.path.relpath(script, base).replace(os.sep, "/"),
+                        "code_sha256": file_hash(script)})
+    entries.sort(key=lambda entry: entry["id"])
+    return {
+        "kind": INSTRUMENT_KIND,
+        "how": "code_sha256 is the sha256 of each script's bytes when the manifest was built, "
+               "not the value recorded in the registry. dependencies are the local modules the "
+               "scripts import and the files their string literals name, found statically; a "
+               "path assembled at run time from parts is not found this way",
+        "registry_sha256": file_hash(os.path.join(base, "data", "tools.json")),
+        "entries": entries,
+        "dependencies": local_dependencies(base, {entry["path"] for entry in entries}),
+    }
+
+
+def instrument_hash(manifest: Dict[str, Any]) -> str:
+    """One hash over the manifest, in the same canonical form as everything else here."""
+    return hashlib.sha256(canonical(manifest).encode("utf-8")).hexdigest()
+
+
+def instrument_problems(manifest: Any) -> List[Dict[str, str]]:
+    """Everything wrong with a manifest, each with a code. Its shape is part of its hash."""
+    found: List[Dict[str, str]] = []
+
+    def bad(code: str, detail: str) -> None:
+        found.append({"code": code, "detail": detail})
+
+    if not isinstance(manifest, dict):
+        bad("instrument_not_a_manifest", "a manifest is a JSON object, not %s"
+            % type(manifest).__name__)
+        return found
+    if manifest.get("kind") != INSTRUMENT_KIND:
+        bad("instrument_kind", "the manifest says kind %r and this code reads %r"
+            % (manifest.get("kind"), INSTRUMENT_KIND))
+    if not re.match(r"^[0-9a-f]{64}$", str(manifest.get("registry_sha256") or "")):
+        bad("instrument_registry_hash",
+            "the manifest carries no sha256 of data/tools.json, so a change to a tool's config "
+            "or path would not be bound")
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or not entries:
+        bad("instrument_entries", "a manifest with no entry binds no tool")
+        entries = []
+    ids: List[str] = []
+    paths: Dict[str, str] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            bad("instrument_entry", "an entry is %s, not an object" % type(entry).__name__)
+            continue
+        tool_id = str(entry.get("id") or "")
+        path = str(entry.get("path") or "")
+        digest = str(entry.get("code_sha256") or "")
+        if not tool_id:
+            bad("instrument_entry", "an entry carries no id")
+        if not path or os.path.isabs(path) or ".." in path.split("/"):
+            bad("instrument_path", "%r is not a path inside this tree" % (path,))
+        if not re.match(r"^[0-9a-f]{64}$", digest):
+            bad("instrument_hash", "%s carries no sha256" % (tool_id or path,))
+        if tool_id in ids:
+            bad("instrument_duplicate_id",
+                "%s appears twice, so one manifest carries two answers for one tool" % tool_id)
+        ids.append(tool_id)
+        # One script may serve two ids - 175 records name 172 scripts. That is allowed while
+        # the bytes are one file. The same path under two hashes is two claims about one
+        # file, and one of them is wrong.
+        if path in paths and paths[path] != digest:
+            bad("instrument_path_conflict",
+                "%s is bound to %s and to %s" % (path, paths[path][:12], digest[:12]))
+        paths[path] = digest
+    if ids != sorted(ids):
+        bad("instrument_order",
+            "entries are sorted by id, so one set of tools has one canonical form and one hash")
+    dependencies = manifest.get("dependencies")
+    if not isinstance(dependencies, list):
+        bad("instrument_dependencies",
+            "the manifest carries no dependencies list, so a shared module or a wordlist a "
+            "script reads is not bound by anything")
+        dependencies = []
+    seen_paths: Dict[str, str] = {}
+    order = []
+    for entry in dependencies:
+        if not isinstance(entry, dict):
+            bad("instrument_dependency", "a dependency is %s, not an object"
+                % type(entry).__name__)
+            continue
+        path = str(entry.get("path") or "")
+        digest = str(entry.get("sha256") or "")
+        if not path or os.path.isabs(path) or ".." in path.split("/"):
+            bad("instrument_dependency_path", "%r is not a path inside this tree" % (path,))
+        if not re.match(r"^[0-9a-f]{64}$", digest):
+            bad("instrument_dependency_hash", "%s carries no sha256" % (path,))
+        if path in seen_paths and seen_paths[path] != digest:
+            bad("instrument_dependency_conflict",
+                "%s is bound to %s and to %s" % (path, seen_paths[path][:12], digest[:12]))
+        seen_paths[path] = digest
+        order.append(path)
+    if order != sorted(order):
+        bad("instrument_dependency_order", "dependencies are sorted by path, for the same reason")
+    return found
+
+
+def ensure_instrument(plan: Dict[str, Any], directory: Optional[str] = None,
+                      root: Optional[str] = None) -> str:
+    """Write the manifest beside the plan, or refuse. One manifest per plan, never replaced."""
+    base = os.path.abspath(root or ROOT)
+    digest = str(plan.get("plan_sha256") or plan_hash(plan))
+    expected = str(plan.get("instrument_sha256") or "")
+    manifest = instrument_manifest(base)
+    found = instrument_problems(manifest)
+    if found:
+        raise PlanError(found[0]["code"], "; ".join(item["detail"] for item in found))
+    actual = instrument_hash(manifest)
+    if expected and actual != expected:
+        raise PlanError("instrument_stale",
+                        "the plan binds the instrument as %s and this tree's tools, registry and "
+                        "dependencies hash to %s: something the plan measures with changed after "
+                        "it was planned" % (expected[:12], actual[:12]))
+    target = os.path.join(directory_for(digest, directory, base), INSTRUMENT_NAME)
+    if os.path.isfile(target):
+        with open(target, encoding="utf-8") as handle:
+            existing = json.load(handle, object_pairs_hook=_no_duplicate_keys)
+        if instrument_hash(existing) != expected:
+            raise PlanError("instrument_not_immutable",
+                            "%s already holds a manifest that hashes to %s and this plan binds %s"
+                            % (target, instrument_hash(existing)[:12], expected[:12]))
+        return target
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return target
 
 
 # --------------------------------------------------------------------------
@@ -530,6 +779,10 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         "code_commit": code_commit(base),
         "dataset": BENCHMARK_DATASET,
         "code": _code_hashes(base),
+        # The subject, in one hash, beside the instrument's eight paths: the tools a run
+        # measures are not the instrument that measures them, and a plan that binds only the
+        # second leaves the first free to change.
+        "instrument_sha256": instrument_hash(instrument_manifest(base)),
         "environment": environment(),
         "fixture_set_hash": fixture_set_hash(steps),
         "steps": steps,
@@ -563,7 +816,8 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         # the plan is written when it is made and copied again when the run publishes, the
         # approval is written by the person who approves, and only the rest is the run's.
         "stage_writes": {
-            "plan generation": ["docs/runs/<plan>/plan.json"],
+            "plan generation": ["docs/runs/<plan>/plan.json",
+                                "docs/runs/<plan>/instrument.json"],
             "approval": ["docs/runs/<plan>/approval.json"],
             "run": ["docs/BENCHMARK.md", "docs/runs/<plan>/plan.json",
                     "docs/runs/<plan>/actual-<run>.json",
@@ -574,6 +828,7 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         },
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/instrument.json", "kind": "instrument"},
                    {"path": "docs/runs/<plan>/actual-<run>.json", "kind": "execution record"},
                    {"path": "docs/runs/<plan>/receipt-<run>.json", "kind": "receipt"},
                    # A directory, because the file names carry attempt ids the plan cannot know
@@ -689,6 +944,17 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
                                  "engine/run_plan.py CODE_PATHS" % (path,))
             elif not re.match(r"^[0-9a-f]{64}$", str((entry or {}).get("sha256") or "")):
                 bad("code_hash", "%s carries no sha256" % (path,))
+
+    instrument = str(document.get("instrument_sha256") or "")
+    if not instrument:
+        bad("instrument_missing",
+            "the plan carries no instrument_sha256, so it binds the instrument it measures with "
+            "and not the subject it measures: a tool's own bytes could change and nothing the "
+            "plan names would notice. This is not the same fact as plan_hash_stale: the hash "
+            "here describes the plan, and a plan can be perfectly sealed while binding no "
+            "subject at all")
+    elif not re.match(r"^[0-9a-f]{64}$", instrument):
+        bad("instrument_hash", "instrument_sha256 is %r, which is not a sha256" % (instrument,))
 
     steps = document.get("steps")
     if not isinstance(steps, list) or not steps:
@@ -852,6 +1118,12 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
                 bad("write_path",
                     "%r carries the run placeholder in a path that is not a run's record"
                     % (path,))
+        if not any(str((entry or {}).get("path") or "")
+                   == "docs/runs/<plan>/" + INSTRUMENT_NAME for entry in writes):
+            bad("instrument_write",
+                "the plan does not permit writing docs/runs/<plan>/%s, so the manifest it binds "
+                "cannot be stored beside it and the hash would name a file that may not exist"
+                % INSTRUMENT_NAME)
 
     secrets = document.get("secrets")
     if not isinstance(secrets, list):
@@ -941,6 +1213,10 @@ def save(document: Dict[str, Any], directory: Optional[str] = None,
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(document, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    # The manifest of the measured subject, written by the same function that stores the plan:
+    # the plan carries one hash and this is the file it names, so a reader who opens the plan's
+    # directory finds both or is told which one is missing.
+    ensure_instrument(document, directory=directory, root=root)
     # The generation time is written here, by the one function that puts a plan on disk, and
     # not by whichever command happened to call it: a caller that saves a plan records when
     # that content was generated, and a caller that only builds one in memory has nothing on

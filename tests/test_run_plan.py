@@ -60,6 +60,7 @@ def _plan(steps=None, **overrides):
         "code": [{"path": rel, "sha256": run_plan.file_hash(os.path.join(ROOT, rel))}
                  for rel in ("scripts/benchmark.py", "engine/controls.py")],
         "environment": run_plan.environment(),
+        "instrument_sha256": run_plan.instrument_hash(run_plan.instrument_manifest(ROOT)),
         "fixture_set_hash": run_plan.fixture_set_hash(steps),
         "steps": steps,
         "denominators": {"positives": positives, "negatives": negatives,
@@ -71,6 +72,7 @@ def _plan(steps=None, **overrides):
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/instrument.json", "kind": "instrument"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
@@ -417,7 +419,13 @@ def test_the_code_commit_may_be_older_than_the_commit_that_carries_the_plan(tmp_
 
 
 def test_a_changed_code_path_is_refused_at_execution(tmp_path):
-    """A newer commit that changes a tool is a different run and needs a new plan."""
+    """A changed path the plan names as code is refused at execution.
+
+    This is the instrument half only: `engine/controls.py` is one of the eight CODE_PATHS.
+    The subject half - a tool's own bytes changing while those eight stand still - is
+    tests/test_instrument_binding.py::test_a_newer_commit_that_edits_a_tool_and_reseals_it_is_refused_before_the_work,
+    which is the case this docstring used to claim for a test that only moved a code path.
+    """
     plan = _plan()
     plan["code"] = [{"path": "engine/controls.py", "sha256": "0" * 64}]
     plan = run_plan.seal(plan)
@@ -580,7 +588,9 @@ def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
     # The approval is an input to the run, not one of its writes: it is recorded by the
     # person who gave it, before the run starts, and a permitted list that included it would
     # authorise the run to write a decision it never made.
-    assert kinds == ["report", "plan", "execution record", "receipt", "attempts"]
+    # "instrument" is the manifest of the measured subject: written by the plan generator
+    # beside the plan, and permitted here because it is the file the plan's own hash names.
+    assert kinds == ["report", "plan", "instrument", "execution record", "receipt", "attempts"]
     assert not any("approval" in entry["path"] for entry in plan["writes"])
     assert plan["writes"][0]["path"] == "docs/BENCHMARK.md"
     for entry in plan["writes"][1:]:
@@ -589,8 +599,8 @@ def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
 
     resolved = run_plan.permitted_paths(plan, "run-abc123")
     assert "<run>" not in " ".join(resolved) and "<plan>" not in " ".join(resolved)
-    assert resolved[2].endswith("/actual-run-abc123.json")
-    assert resolved[3].endswith("/receipt-run-abc123.json")
+    assert any(path.endswith("/actual-run-abc123.json") for path in resolved)
+    assert any(path.endswith("/receipt-run-abc123.json") for path in resolved)
     assert all(path.startswith("docs/") for path in resolved)
 
 
@@ -795,6 +805,7 @@ def test_an_approval_scope_that_is_neither_one_run_nor_template_is_refused(tmp_p
 
 def test_a_decision_without_a_person_who_took_it_is_refused(tmp_path):
     plan = _plan()
+    run_plan.save(plan, directory=str(tmp_path), root=ROOT)
     paused = run_evidence.record(plan, {}, samples=_samples(2), requests=1,
                                  directory=str(tmp_path), root=ROOT)
     assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION, paused["reason"]
@@ -805,6 +816,7 @@ def test_a_decision_without_a_person_who_took_it_is_refused(tmp_path):
 
 def test_a_decision_edited_after_it_was_written_is_refused(tmp_path):
     plan = _plan()
+    run_plan.save(plan, directory=str(tmp_path), root=ROOT)
     paused = run_evidence.record(plan, {}, samples=_samples(2), requests=1,
                                  directory=str(tmp_path), root=ROOT)
     assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION, paused["reason"]
@@ -949,6 +961,7 @@ def test_a_stop_wins_over_a_drift_found_afterwards(tmp_path):
 def test_a_run_blocked_before_work_is_not_a_failed_guard_for_having_no_samples(tmp_path):
     """A run that never started has no samples; that is the block, not a missing sample."""
     plan = _plan()
+    run_plan.save(plan, directory=str(tmp_path), root=ROOT)
     actual = run_evidence.record(plan, {}, samples=[], requests=0,
                                  stopped={"code": "input_missing", "detail": "the fixture is not there"},
                                  directory=str(tmp_path), root=ROOT)
@@ -997,13 +1010,17 @@ def test_the_plan_declares_what_each_stage_writes(monkeypatch):
     monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
     plan = run_plan.build_benchmark_plan(root=ROOT)
     stages = plan["stage_writes"]
-    assert stages["plan generation"] == ["docs/runs/<plan>/plan.json"]
+    assert stages["plan generation"] == ["docs/runs/<plan>/plan.json",
+                                         "docs/runs/<plan>/instrument.json"]
     assert stages["approval"] == ["docs/runs/<plan>/approval.json"]
     assert "docs/BENCHMARK.md" in stages["run"]
     assert "docs/runs/<plan>/plan.json" in stages["run"]
     assert "twice" in stages["note"]
     run_paths = [entry["path"] for entry in plan["writes"]]
-    assert run_paths == stages["run"]
+    # The permitted list is every path this plan may write, across the stages that write:
+    # the generator writes the plan and its instrument manifest, the run writes the report
+    # and its own records.
+    assert sorted(run_paths) == sorted(set(stages["plan generation"]) | set(stages["run"]))
 
 
 def test_a_plan_copy_that_is_not_the_approved_plan_refuses_the_write(tmp_path):

@@ -177,6 +177,10 @@ def approve(plan: Dict[str, Any], approved_by: str, words: str = "",
     if scope == "template" and not expires_at:
         raise EvidenceError("template_expiry", "a template approval has to say when it stops "
                                                "being an approval; give it an expires_at")
+    # The manifest the plan binds is stored beside it before anything is approved: an approval
+    # that names a plan whose subject cannot be found is an approval of a hash and not of a
+    # measurement. This refuses when the tree no longer hashes to what the plan bound.
+    run_plan.ensure_instrument(plan, directory=directory, root=root)
     target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory, root),
                           "approval.json")
     if os.path.isfile(target):
@@ -792,6 +796,10 @@ def authorise(plan: Dict[str, Any], directory: Optional[str] = None,
                             "the plan names these secrets as required and they are not in the "
                             "environment: %s. The names are the plan's; the values are never in "
                             "it" % ", ".join(missing))
+    instrument = verify_instrument(plan, directory=directory, root=base)
+    if instrument:
+        raise EvidenceError("instrument_changed",
+                            "; ".join(item["detail"] for item in instrument))
     reservation = _reserve(plan, approval, directory)
     mandate = {"approval": approval, "reservation": reservation, "plan_sha256": digest,
                "checked_at": now}
@@ -847,11 +855,82 @@ def verify_fixtures(plan: Dict[str, Any], root: Optional[str] = None) -> List[Di
     return checked
 
 
+def verify_instrument(plan: Dict[str, Any], directory: Optional[str] = None,
+                      root: Optional[str] = None) -> List[Dict[str, str]]:
+    """The manifest beside the plan, and the tree it describes, against the plan's hash.
+
+    Four facts, each with its own sentence because each is a different mistake: the manifest
+    is there, it is the one the plan bound, the files it names still hash to what it says,
+    and every tool the plan measures with is in it. The refusal names the tool, the path and
+    both hashes, so a reader does not have to recompute anything to see which one moved.
+    """
+    base = os.path.abspath(root or run_plan.ROOT)
+    found: List[Dict[str, str]] = []
+
+    def deviate(detail: str) -> None:
+        found.append({"code": "instrument_changed", "detail": detail})
+
+    expected = str(plan.get("instrument_sha256") or "")
+    if not expected:
+        deviate("the plan carries no instrument_sha256, so it binds no subject: a tool it "
+                "measures with could change and no condition would name it")
+        return found
+    path = os.path.join(records_dir(str(plan.get("plan_sha256") or ""), directory, base),
+                        run_plan.INSTRUMENT_NAME)
+    if not os.path.isfile(path):
+        deviate("the manifest the plan binds is not beside it: %s is not there, so the subject "
+                "cannot be checked before the work" % path)
+        return found
+    try:
+        with open(path, encoding="utf-8") as handle:
+            manifest = json.load(handle, object_pairs_hook=run_plan._no_duplicate_keys)
+    except (OSError, ValueError, run_plan.PlanError) as exc:
+        deviate("%s could not be read as the manifest: %s" % (path, exc))
+        return found
+    actual = run_plan.instrument_hash(manifest)
+    if actual != expected:
+        deviate("the manifest beside the plan hashes to %s and the plan binds %s: it was edited "
+                "or replaced after the plan was sealed" % (actual[:12], expected[:12]))
+        return found
+    shape = run_plan.instrument_problems(manifest)
+    if shape:
+        deviate("; ".join(item["detail"] for item in shape))
+        return found
+    for entry in manifest["entries"]:
+        full = os.path.join(base, entry["path"])
+        now = run_plan.file_hash(full) if os.path.isfile(full) else None
+        if now != entry["code_sha256"]:
+            deviate("%s (%s) hashes to %s now and the plan bound %s: the tool's own bytes are "
+                    "not the ones that were approved"
+                    % (entry["id"], entry["path"], (now or "nothing")[:12],
+                       entry["code_sha256"][:12]))
+    for entry in manifest["dependencies"]:
+        full = os.path.join(base, entry["path"])
+        now = run_plan.file_hash(full) if os.path.isfile(full) else None
+        if now != entry["sha256"]:
+            deviate("%s is a local dependency of a measured tool and hashes to %s now and %s in "
+                    "the manifest" % (entry["path"], (now or "nothing")[:12],
+                                      entry["sha256"][:12]))
+    registry = os.path.join(base, "data", "tools.json")
+    now = run_plan.file_hash(registry) if os.path.isfile(registry) else None
+    if now != manifest["registry_sha256"]:
+        deviate("data/tools.json hashes to %s now and %s in the manifest: the registry's own "
+                "bytes - a config, an argv, a path - changed"
+                % ((now or "nothing")[:12], manifest["registry_sha256"][:12]))
+    bound = {entry["id"] for entry in manifest["entries"]}
+    unknown = sorted({str(step.get("tool")) for step in plan.get("steps") or []} - bound)
+    if unknown:
+        deviate("these tools the plan measures with are not in the manifest: %s, so the plan "
+                "binds an instrument that does not cover them" % ", ".join(unknown))
+    return found
+
+
 def _now_stamp(now: Optional[str]) -> str:
     return _stamp(now)
 
 
-def preflight(plan: Dict[str, Any], root: Optional[str] = None) -> List[Dict[str, str]]:
+def preflight(plan: Dict[str, Any], root: Optional[str] = None,
+              directory: Optional[str] = None) -> List[Dict[str, str]]:
     """The plan against the tree as it is now, before a single sample runs.
 
     This is what a blocked run is blocked by. A fixture that is not there is not a
@@ -884,18 +963,21 @@ def preflight(plan: Dict[str, Any], root: Optional[str] = None) -> List[Dict[str
         deviate("code_commit_not_in_history", "stop",
                 "the plan's code commit %s is not an ancestor of HEAD, so this tree is not "
                 "that code plus commits on top of it" % str(plan.get("code_commit"))[:12])
+    for entry in verify_instrument(plan, directory=directory, root=base):
+        deviate(entry["code"], "stop", entry["detail"])
     return deviations
 
 
 def compare(plan: Dict[str, Any], actual: Dict[str, Any],
-            root: Optional[str] = None, now: Optional[str] = None) -> List[Dict[str, str]]:
+            root: Optional[str] = None, now: Optional[str] = None,
+            directory: Optional[str] = None) -> List[Dict[str, str]]:
     """Every place the run departed from the plan, each with the action it forces.
 
     This runs after the work and repeats the pre-work checks, because a code path or a
     fixture that changed during the run is a fact the pre-work check could not have seen.
     """
     base = os.path.abspath(root or run_plan.ROOT)
-    deviations = preflight(plan, base)
+    deviations = preflight(plan, base, directory)
 
     def deviate(code: str, action: str, detail: str) -> None:
         deviations.append({"code": code, "action": action, "detail": detail})
@@ -1115,7 +1197,7 @@ def resume(plan: Dict[str, Any], previous: Dict[str, Any], *, samples: Sequence[
                             "run %s belongs to plan %s, and this is plan %s"
                             % (previous.get("run_id"), str(previous.get("plan_sha256"))[:12],
                                str(plan.get("plan_sha256"))[:12]))
-    verdict = can_resume(previous, inputs_changed=bool(preflight(plan, base)))
+    verdict = can_resume(previous, inputs_changed=bool(preflight(plan, base, directory)))
     if not verdict["allowed"]:
         raise EvidenceError("cannot_resume", verdict["why"])
     if previous.get("state") == PAUSED_NEEDS_DECISION:
@@ -1280,7 +1362,7 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
     }
     if stopped:
         actual["stopped"] = dict(stopped)
-    deviations = compare(plan, actual, root=base)
+    deviations = compare(plan, actual, root=base, directory=directory)
     actual["deviations"] = deviations
     actual["state"] = state_for(deviations)
     actual["reason"] = reason_for(deviations)
