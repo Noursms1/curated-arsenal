@@ -1259,7 +1259,9 @@ def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source
     else - and that record is what closes this run. A program with neither still
     sends no header on this path, which is the behaviour it had before: this
     route has never refused a program it knows nothing about, and the single-tool
-    route is the one that does.
+    route is the one that reads the policy and refuses. Reading it here would put
+    a network call in front of every recon run on a deployment with no HackerOne
+    key, which is a different decision from the one this change makes.
     """
     from engine import program_profiles
 
@@ -1269,14 +1271,134 @@ def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source
         profile, handle=_identification_handle(body, source), program=program
     )
     if block.get("problems"):
-        raise ApiDenied(
-            "scope_denied",
-            "this program requires a header this run cannot form: %s"
-            % "; ".join(block["problems"]),
-            403,
-            {"reason": "program_header_unreadable", "problems": block["problems"]},
-        )
+        raise _identification_denied(block)
     return dict(block.get("headers") or {})
+
+
+def _identification_denied(block: Dict[str, Any]) -> "ApiDenied":
+    """The refusal for an identification block that carries a problem.
+
+    Two sentences, not one. A program whose policy states a header and whose run
+    cannot form it is a different fact from a run whose identification was never
+    established, and the message says which: the first is the program's
+    requirement, the second is this run's gap.
+    """
+    from engine import program_profiles
+
+    problems = "; ".join(block.get("problems") or [])
+    state = block.get("state")
+    if state in (program_profiles.STATE_POLICY_REQUIRES,
+                 program_profiles.STATE_IDENTIFICATION_RECORDED):
+        message = "this program requires a header this run cannot form: %s" % problems
+    else:
+        message = "identification was not established: %s" % problems
+    detail: Dict[str, Any] = {
+        "reason": "program_header_unreadable",
+        "problems": block.get("problems") or [],
+        "identification_state": state,
+    }
+    if block.get("snapshot"):
+        detail["snapshot"] = block["snapshot"]
+    if block.get("quotes"):
+        detail["quotes"] = block["quotes"]
+    return ApiDenied("scope_denied", message, 403, detail)
+
+
+def _policy_snapshot(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The policy text this run read, hashed, so the record cites what it acted on.
+
+    The same assembly the badge cache hashes - prose policy, in-scope and
+    out-of-scope identifiers - so a run's snapshot and a badge's hash are the
+    same measurement of the same text rather than two numbers to reconcile.
+    """
+    from engine import program_automation
+
+    text = program_automation.policy_text(
+        policy=result.get("policy"),
+        in_scope=[asset.get("asset_identifier") for asset in result.get("assets") or []
+                  if isinstance(asset, dict)],
+        out_of_scope=[asset.get("asset_identifier") for asset in result.get("exclusions") or []
+                      if isinstance(asset, dict)],
+    )
+    return {
+        "sha256": program_automation.policy_hash(text),
+        "read_at": contract.utc_now(),
+        "source": result.get("policy_source") or result.get("details_source") or "program",
+    }
+
+
+def _identification_from_policy(program: str, source: str,
+                                handle: Optional[str]) -> Dict[str, Any]:
+    """The identification answer, read from the program's policy for this run.
+
+    The list's badge is a reading of a policy text somebody fetched earlier. A run
+    cannot stand on that: the snapshot it will cite has to be the text read for
+    it, so this reads the policy now, through the same call that builds the badge,
+    and reads the same item - `required_identification` - out of the same brief.
+    That is what keeps the list and the gate from disagreeing again.
+
+    A read that fails refuses with its reason. It never falls back to a reading
+    taken earlier: a stale cache answering for a policy nobody just read is the
+    same false assertion in a quieter form.
+    """
+    from engine import hackerone_api, program_profiles
+
+    if source != "hackerone":
+        # The other platforms carry their identification as a field, so a program
+        # on them always has a profile; this is the unknown case, unchanged.
+        return program_profiles.required_headers(None, handle=handle, program=program)
+    username, token = _require_hackerone_credentials()
+    try:
+        result = hackerone_api.fetch_program_detail(program, username, token, fresh=True)
+    except hackerone_api.HackerOneError as exc:
+        return {
+            "headers": {},
+            "problems": ["the policy could not be read for this run (%s)" % exc],
+            "state": program_profiles.STATE_POLICY_READ_FAILED,
+        }
+    if not (result or {}).get("policy"):
+        return {
+            "headers": {},
+            "problems": ["this program publishes no policy text to read"],
+            "state": program_profiles.STATE_POLICY_READ_FAILED,
+        }
+    brief = (result or {}).get("brief") or {}
+    item = next(
+        (entry for entry in brief.get("items") or []
+         if isinstance(entry, dict) and entry.get("id") == "required_identification"),
+        {},
+    )
+    quotes = [quote for quote in (item.get("quotes") or []) if quote]
+    if item.get("quote") and item["quote"] not in quotes:
+        quotes.insert(0, item["quote"])
+    snapshot = _policy_snapshot(result)
+    if quotes:
+        return {
+            "headers": {},
+            "problems": [program_profiles.IDENTIFICATION_NAMED_IN_PROSE],
+            "state": program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE,
+            "snapshot": snapshot,
+            "quotes": quotes[:2],
+        }
+    return {
+        "headers": {},
+        "problems": [],
+        "state": program_profiles.STATE_POLICY_READ_SILENT,
+        "snapshot": snapshot,
+    }
+
+
+def _identification_block(body: Dict[str, Any], program: Optional[str], source: str,
+                          profile: Optional[Dict[str, Any]],
+                          handle: Optional[str]) -> Dict[str, Any]:
+    """This run's identification answer: profile, record, or the policy read now."""
+    from engine import program_profiles
+
+    if profile or program_profiles.identification_record(program) is not None:
+        return program_profiles.required_headers(profile, handle=handle, program=program)
+    if not program:
+        return program_profiles.required_headers(None, handle=handle, program=None)
+    return _identification_from_policy(program, source, handle)
 
 
 def _hackerone_lookup():
@@ -2402,16 +2524,9 @@ def api_run_tool(tool_id: str):
         # placeholder, so the value is rendered here. A header the run cannot
         # form is a refusal, not a run that goes out unidentified: the program
         # asked to be able to tell this traffic from an attack.
-        header_block = program_profiles.required_headers(profile, handle=handle, program=program)
+        header_block = _identification_block(body, program, source, profile, handle)
         if header_block["problems"]:
-            raise ApiDenied(
-                "scope_denied",
-                "this program requires a header this run cannot form: %s"
-                % "; ".join(header_block["problems"]),
-                403,
-                {"reason": "program_header_unreadable",
-                 "problems": header_block["problems"]},
-            )
+            raise _identification_denied(header_block)
         required_headers = dict(header_block["headers"])
         identification_note = program_profiles.identification_note(header_block)
     _attach_session(call, body, targets[0] if targets else None, tool)
