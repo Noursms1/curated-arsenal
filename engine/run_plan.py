@@ -516,13 +516,14 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
 
     positives = sum(1 for step in steps if step["side"] == "positive")
     negatives = sum(1 for step in steps if step["side"] == "negative")
-    stamp = now or datetime.datetime.now(datetime.timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ")
     document = {
         "plan_version": PLAN_VERSION,
         "schema": SCHEMA,
         "kind": "benchmark",
-        "created_at": stamp,
+        # No created_at. The hash covers the document's content, so a timestamp inside it made
+        # the hash change when nothing else did, and a hash that is not reproducible from the
+        # content is not a hash anyone can approve. The generation time is recorded beside the
+        # plan (generated.json) and is not covered - which the docs say in those words.
         "code_commit": code_commit(base),
         "dataset": BENCHMARK_DATASET,
         "code": _code_hashes(base),
@@ -784,6 +785,12 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
             "judged none cannot be told from a run that judged what it should")
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
+    if "created_at" in document:
+        bad("created_at",
+            "the plan carries a creation timestamp and the hash covers the whole document, so "
+            "the same content would hash differently every time it was generated. The time "
+            "belongs beside the plan, not in it: a plan with a timestamp is refused rather "
+            "than hashed with a field a reader could change without the hash noticing")
     release_rows = document.get("release_conditions")
     if not isinstance(release_rows, list):
         bad("release_conditions",

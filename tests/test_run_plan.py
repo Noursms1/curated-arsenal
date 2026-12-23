@@ -54,7 +54,6 @@ def _plan(steps=None, **overrides):
         "plan_version": run_plan.PLAN_VERSION,
         "schema": run_plan.SCHEMA,
         "kind": "benchmark",
-        "created_at": "2026-12-22T20:00:00Z",
         "code_commit": run_plan.code_commit(ROOT),
         "dataset": run_plan.BENCHMARK_DATASET,
         "code": [{"path": rel, "sha256": run_plan.file_hash(os.path.join(ROOT, rel))}
@@ -246,7 +245,7 @@ def test_a_plan_is_immutable_and_an_edited_one_is_refused(tmp_path):
     path = run_plan.save(plan, directory=str(tmp_path))
     assert run_plan.save(plan, directory=str(tmp_path)) == path, "the same plan is the same file"
     edited = json.loads(open(path, encoding="utf-8").read())
-    edited["created_at"] = "2026-12-23T00:00:00Z"
+    edited["steps"][0]["timeout_s"] = 30
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(edited, handle)
     with pytest.raises(run_plan.PlanError) as refused:
@@ -280,7 +279,7 @@ def test_a_secret_is_a_name_and_never_a_value():
     assert "secret_name" in str(refused.value)
 
     with pytest.raises(run_plan.PlanError) as refused:
-        run_plan.validate(_plan(created_at="sk-live-0123456789abcdef"))
+        run_plan.validate(_plan(temp_files={"path": "/tmp/sk-live-0123456789abcdef"}))
     assert "secret_value_found" in str(refused.value)
 
 
@@ -765,7 +764,9 @@ def test_a_second_plan_at_the_same_hash_is_refused_as_not_immutable(tmp_path):
     plan = _plan()
     target = tmp_path / plan["plan_sha256"]
     target.mkdir(parents=True)
-    other = _plan(created_at="2026-12-22T21:00:00Z")
+    other = _plan()
+    other["steps"][0]["timeout_s"] = 30
+    other["plan_sha256"] = run_plan.plan_hash(other)
     (target / "plan.json").write_text(json.dumps(other), encoding="utf-8")
     with pytest.raises(run_plan.PlanError) as refused:
         run_plan.save(plan, directory=str(tmp_path))
@@ -1204,3 +1205,44 @@ def test_a_mandate_taken_for_another_plan_is_refused(tmp_path):
                               directory=str(tmp_path), evidence_root=str(tmp_path),
                               mandate=mandate)
     assert refused.value.code == "approval_scope"
+
+
+def test_the_same_content_hashes_the_same_twice(monkeypatch):
+    """A real regeneration, not a re-read: the hash is reproducible from the content.
+
+    The defect: created_at was inside the document, so two generations of the same tree a
+    second apart produced two hashes and a person was asked to approve a number that
+    described a moment rather than a plan.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    first = run_plan.build_benchmark_plan(root=ROOT)
+    second = run_plan.build_benchmark_plan(root=ROOT)
+    assert first["plan_sha256"] == second["plan_sha256"], (
+        "two generations of the same content hashed differently")
+    assert "created_at" not in first
+    assert run_plan.plan_hash(json.loads(json.dumps(first))) == first["plan_sha256"]
+
+
+def test_a_plan_that_carries_a_creation_time_is_refused():
+    """The timestamp lives beside the plan, where the hash does not pretend to cover it."""
+    plan = _plan()
+    plan["created_at"] = "2026-12-23T00:00:00Z"
+    plan["plan_sha256"] = run_plan.plan_hash(plan)
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.validate(plan, root=ROOT)
+    assert refused.value.code == "created_at"
+
+
+def test_the_generation_time_is_recorded_beside_the_plan_and_not_in_it(tmp_path, monkeypatch):
+    """generated.json says when this content was first generated; the plan says what it is."""
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    code = run_plan_cli.main(["--plan-dir", str(tmp_path), "plan", "benchmark",
+                              "--out", str(tmp_path / "copy.json")])
+    assert code == 0
+    plan = json.load(open(str(tmp_path / "copy.json"), encoding="utf-8"))
+    generated = os.path.join(str(tmp_path), plan["plan_sha256"], "generated.json")
+    assert os.path.isfile(generated), generated
+    record = json.load(open(generated, encoding="utf-8"))
+    assert record["plan_sha256"] == plan["plan_sha256"]
+    assert record["generated_at"]
+    assert "created_at" not in plan

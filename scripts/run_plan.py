@@ -24,6 +24,7 @@ Exit codes, the same convention as `scripts/preflight.py`:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -115,6 +116,17 @@ def main(argv=None):
             print("refused: %s" % exc, file=sys.stderr)
             return 1
         stored = run_plan.save(plan, directory=args.plan_dir)
+        # The generation time is a fact about the file, not about the plan: it lives beside the
+        # plan and the hash does not cover it. Written once, so it records when this content
+        # was first generated rather than when it was last looked at.
+        generated = os.path.join(os.path.dirname(stored), "generated.json")
+        if not os.path.isfile(generated):
+            with open(generated, "w", encoding="utf-8") as handle:
+                json.dump({"plan_sha256": plan["plan_sha256"],
+                           "generated_at": datetime.datetime.now(
+                               datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+                          handle, indent=2, sort_keys=True)
+                handle.write("\n")
         if args.out:
             with open(args.out, "w", encoding="utf-8") as handle:
                 json.dump(plan, handle, indent=2, sort_keys=True)
@@ -125,6 +137,7 @@ def main(argv=None):
         else:
             print(_summary(plan))
             print("stored    %s" % stored)
+            print("generated %s (beside the plan, not covered by the hash)" % generated)
             if args.out:
                 print("written   %s" % args.out)
         return 0

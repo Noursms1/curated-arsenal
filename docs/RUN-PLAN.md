@@ -181,6 +181,16 @@ so while interference is possible no failure is interpretable and no number is p
 A lock whose process is gone is still a person's decision: the refusal says so and names the
 command that releases it.
 
+**G5a.** The hash covers the plan's content and nothing else. `created_at` is not a plan field:
+a timestamp inside the document made the hash change when nothing else had, so two generations
+of the same tree produced two numbers and a person was asked to approve a moment rather than a
+plan. The generation time is recorded beside the plan in `generated.json`, written once, and
+**the hash does not cover it**: a change to the time is not detectable by the hash. That is the
+one fact the hash no longer speaks for, and it is the whole of what it no longer speaks for -
+the rows, the declarations, the steps, the code hashes, the fixtures and the writes are all
+inside it. A plan that carries `created_at` is refused rather than hashed with a field a reader
+could edit without the number moving.
+
 **G6d.** The mandate is not an object two functions pass to each other. It is the approval
 hash, the plan hash, the claim path and the attempt id, hashed together
 (`mandate_sha256`). Publication checks that hash and the attempt behind it, and refuses

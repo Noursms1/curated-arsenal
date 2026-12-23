@@ -50,7 +50,6 @@ def _plan(steps=None):
         "plan_version": run_plan.PLAN_VERSION,
         "schema": run_plan.SCHEMA,
         "kind": "benchmark",
-        "created_at": "2026-12-22T20:00:00Z",
         "code_commit": run_plan.code_commit(ROOT),
         "dataset": run_plan.BENCHMARK_DATASET,
         "code": [{"path": "scripts/benchmark.py",

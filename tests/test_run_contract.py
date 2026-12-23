@@ -46,7 +46,6 @@ def _plan(steps=None, **overrides):
         "plan_version": run_plan.PLAN_VERSION,
         "schema": run_plan.SCHEMA,
         "kind": "benchmark",
-        "created_at": "2026-12-22T20:00:00Z",
         "code_commit": run_plan.code_commit(ROOT),
         "dataset": run_plan.BENCHMARK_DATASET,
         "code": [{"path": "engine/controls.py",
@@ -260,7 +259,7 @@ def test_the_snapshot_notices_a_file_that_changed_and_permits_the_one_it_names()
 # --------------------------------------------------------------------------
 def test_a_float_has_no_canonical_form():
     with pytest.raises(run_plan.PlanError) as refused:
-        run_plan.plan_hash({"plan_version": 2, "created_at": 1.5})
+        run_plan.plan_hash({"plan_version": 2, "timeout": 1.5})
     assert refused.value.code == "canonical_number"
 
 
