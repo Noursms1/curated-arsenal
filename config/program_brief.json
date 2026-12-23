@@ -67,12 +67,18 @@
           "handle": "pdqcomprivate",
           "quote": "Scanning is strictly prohibited.",
           "class": "forbidden",
+          "classified_before": "not_stated",
+          "history": "the text was classified not_stated before this decision. The phrase set had no bare scanning prohibition - every prohibition phrase named automation, a tool or a scanner - so 'Scanning is strictly prohibited.' matched nothing. The gap is closed by adding the phrase below; the classification changes because the rule changed, not because the text did. Nothing about the program's policy moved.",
+          "phrase_added": "re:\\bscanning\\s+is\\s+(?:strictly\\s+)?(?:prohibited|forbidden)\\b",
           "decided_by": "the owner",
           "decided_on": "2026-12-23",
           "source": "the Intigriti program record for handle pdqcomprivate (programId 64f80113-969e-4c55-9649-8a044487941c), as read by the intigriti collection run",
           "read_at": "2026-12-23",
           "policy_sha256": null,
-          "policy_sha256_note": "not recorded here: the record is confidential and returns 403 to an unauthenticated read, so the hash belongs to the collection run's row, not to this file",
+          "policy_sha256_note": "the collection run hashes its own assembly: every in-scope text, every out-of-scope text, the rules-of-engagement description, and each FAQ question plus answer, joined with a blank line, UTF-8 with replacement. This product does not assemble that text, so that hash does not describe these bytes and is not carried here: a hash over different text binds nothing.",
+          "policy_fields_this_product_hashes": [
+            "the program's policy text field as the program API returns it (app.py passes scope.policy to program_brief.build), and nothing else: not the in-scope or out-of-scope asset lists, not the rules of engagement, not the FAQ"
+          ],
           "scope": "forbids automated scanning, and nothing else: it is not a statement about rate and not a judgement on manual testing, and neither is inferred from it"
         }
       ]

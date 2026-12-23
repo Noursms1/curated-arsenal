@@ -69,7 +69,17 @@ pre { margin: 0; border-radius: 8px; }
 #reportText { width: 100%; height: 400px; background: #000; color: #00ffcc; font-family: monospace; padding: 15px; margin-bottom: 15px; box-sizing: border-box; }
 .modal-btn { background: var(--accent); color: #000; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
 
-@media (max-width: 900px) { .detail-layout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+    /* One column, and the column may shrink below its content's min-content width:
+       `1fr` alone is minmax(auto, 1fr), so a long code line or a canvas sized by
+       Chart.js kept the track at 468px inside a 390px phone and the page scrolled
+       sideways. Measured, not guessed: the sidebar and the content section were
+       both 468 wide in a 390 viewport before this rule. */
+    .detail-layout { grid-template-columns: minmax(0, 1fr); }
+    .detail-layout > * { min-width: 0; }
+    .chart-box canvas { max-width: 100%; height: auto; }
+    .meta-box code, .terminal-output, .terminal-header { overflow-wrap: anywhere; }
+}
 
 /* CVE Panel */
 .cve-panel {

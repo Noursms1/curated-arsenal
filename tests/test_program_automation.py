@@ -130,10 +130,16 @@ def test_a_word_between_automated_and_scanners_is_still_a_prohibition():
 def test_a_bare_scanning_prohibition_is_forbidden():
     """PDQ: "Scanning is strictly prohibited." The owner decided this forbids automated scanning.
 
+    The history matters and is recorded: this text was `not_stated` until the
+    decision, because every prohibition phrase named automation, a tool or a
+    scanner and this sentence names none. The classification changes because the
+    rule changed, not because the text did.
+
     Narrow on purpose: it says nothing about rate and nothing about manual
-    testing, and neither is inferred from it. The quote, its source, the date it
-    was read and the decision are recorded under `decided` on the
-    automated_scanning_forbidden section of config/program_brief.json.
+    testing, and neither is inferred from it. The quote, the source, the date it
+    was read, the phrase that now matches and the not_stated history sit under
+    `decided` on the automated_scanning_forbidden section of
+    config/program_brief.json.
     """
     assert badge_of("Scanning is strictly prohibited.") == automation.FORBIDDEN
 
