@@ -9,6 +9,32 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The identification gate reads the program's policy for the run, not a profile it may not have
+`7ecde55` - on `main` by merge from `fix/identification-reads-the-policy`.
+
+The single-tool route refused every program without a hand-written profile, while
+the programs list badged the same program `automation: not stated` - read and
+silent. Two stores, two meanings of one word: the badge is the generic rules'
+reading of a fetched policy text, the profile is a person's reading of it. So the
+list told the reader a policy had been read while the gate treated it as unknown.
+
+A program with no profile and no record now has its policy read for the run. The
+gate fetches the policy fresh, bypassing this deployment's five-minute read cache,
+builds the same brief the badge is built from, and reads `required_identification`
+out of it. A policy that names nothing lets the run go with no identification
+header, and the record says "no identification requirement in the program's
+policy, read for this run from the policy text with sha256 ...". A policy that
+names a header refuses, because prose cannot become a header value honestly, and
+the refusal says the value needs a record. A read that fails refuses with its
+reason and never falls back to a reading taken earlier.
+
+The refusal now says which of two facts it is: "this program requires a header
+this run cannot form" when a recorded requirement could not be formed, and
+"identification was not established" when what is missing is the run's own
+identification. The recon routes keep their behaviour: they have never refused a
+program they know nothing about, and reading a policy there would put a network
+call in front of every recon run on a deployment with no HackerOne key.
+
 ### An identification header comes from a record, and a program is no longer refused for a header it never asked for
 `4146fc8` - on `main` by merge from `fix/program-identification-record`.
 
