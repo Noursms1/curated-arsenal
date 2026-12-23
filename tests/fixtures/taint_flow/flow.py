@@ -6,14 +6,10 @@ every dangerous-looking call fails this file as surely as one that reports nothi
 
 
 def sql_from_request(cursor, request):
-    """A flow: a request value is concatenated into a statement. Must fire.
-
-    The sentinel_7f3a4c below exists nowhere but this function, so a finding that
-    carries it has read this element and not a description of it.
-    """
+    """A flow: a request value is concatenated into a statement. Must fire."""
     user_id = request.args.get("id")
-    query = "SELECT * FROM accounts WHERE id = " + user_id  # sentinel_7f3a4c
-    cursor.execute(query)
+    query = "SELECT * FROM accounts WHERE id = " + user_id
+    cursor.execute(query)  # sentinel_7f3a4c
 
 
 def sql_parameterised(cursor, request):
