@@ -42,11 +42,12 @@ NO_REQUEST = "no_reproducible_request"
 TARGET_REFUSED = "target_refused"
 PROGRAM_PROHIBITS = "program_prohibits"
 CLASS_NOT_CONFIRMABLE = "class_not_confirmable"
+NO_COMPARABLE_EVIDENCE = "no_comparable_evidence"
 CAP_REACHED = "cap_reached"
 MANUAL_REPLAY = "manual_replay"
 
 REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, CLASS_NOT_CONFIRMABLE,
-           CAP_REACHED, MANUAL_REPLAY)
+           NO_COMPARABLE_EVIDENCE, CAP_REACHED, MANUAL_REPLAY)
 
 # A re-issue is a second send of the same request, so it obeys the same method rule as
 # a replay: a read-only method goes on its own, anything else waits for a person.
@@ -117,6 +118,19 @@ def kind_of(finding: Dict[str, Any]) -> str:
         return kind
     parts = str(finding.get("fingerprint") or "").split(":")
     return _lower(parts[0]) if parts and parts[0] else ""
+
+
+def is_description(text: Any) -> bool:
+    """Whether a finding's own words are prose rather than the value it sent.
+
+    `not_validated` means the gate re-issued the request and compared the same
+    condition and it was gone. A sentence such as "open redirect through the
+    return_to parameter (//evil.com)" is not a string any answer carries, so its
+    absence is not evidence that the condition is gone - it is evidence that
+    nothing was compared. Whitespace is the test: a payload, a header name and a
+    version string are one token, and a description is not.
+    """
+    return any(character.isspace() for character in str(text or "").strip())
 
 
 def mode_of(finding: Dict[str, Any]) -> str:
@@ -582,6 +596,20 @@ def validate_findings(
                                   request=request, replay_mode="manual"))
             could_not += 1
             continue
+        mode = mode_of(finding)
+        payload = payload_of(finding)
+        if (kind not in REDIRECT_KINDS and mode == "present" and not payload
+                and is_description(marker_of(finding))):
+            # The record gives the condition as a sentence and names no value that
+            # was sent. Matching that sentence against an answer is not a
+            # comparison, so no request is spent on it and the state says so.
+            results.append(_apply(
+                finding, COULD_NOT_VALIDATE, reason=NO_COMPARABLE_EVIDENCE,
+                detail=("Its record states the condition as a description and names no value "
+                        "that was sent, so there is nothing in an answer to compare it with."),
+                request=request))
+            could_not += 1
+            continue
         if used >= max_requests:
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=CAP_REACHED,
                                   detail="This run's %d validation requests were already used."
@@ -610,10 +638,9 @@ def validate_findings(
             marker = _lower(marker_of(finding))
             # The payload is what the tool sent; the description of the parameter is
             # not a string any response is expected to carry.
-            payload = _lower(payload_of(finding))
-            mode = mode_of(finding)
-            if payload and mode == "present":
-                token = payload
+            recorded = _lower(payload)
+            if recorded and mode == "present":
+                token = recorded
             elif mode == "absent":
                 token = _lower(absent_marker_of(finding))
             else:
