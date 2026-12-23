@@ -5,7 +5,8 @@
 the suite cannot see, because they happen outside the repository: a workflow input
 the action will split, a push that would join a busy concurrency group, a token
 that cannot touch the path the push changes, a package whose native code the device
-cannot map, and a HackerOne identity that two sources disagree about.
+cannot map, a HackerOne identity that two sources disagree about, and a local green
+that covered a selection rather than the suite.
 
 Each check answers `ok`, `refused` or `unknown`, and an `unknown` is not a pass:
 
@@ -21,6 +22,7 @@ Usage:
     python3 scripts/preflight.py push-gate --repo owner/name --ref main
     python3 scripts/preflight.py apk-abi --apk /path/app.apk --abilist x86_64,x86
     python3 scripts/preflight.py hackerone-identity --username nsmso
+    python3 scripts/preflight.py suite
     python3 scripts/preflight.py all --repo owner/name --ref main
 
 A token is read from the environment, never from an argument, so it does not land
@@ -71,7 +73,29 @@ def _fetch(url, headers, timeout=20):
         return error.code, dict(error.headers or {}), error.read() or b""
 
 
+def _collected_count(tests, junit=""):
+    """How many tests this tree collects in `tests`, or None if it cannot be counted.
+
+    `--collect-only` with a junit report gives the count without running anything, and
+    it is the same measurement the record's own number came from, so the two are
+    comparable. A caller that already holds a report passes it instead.
+    """
+    import subprocess
+
+    if junit:
+        return preflight.junit_test_count(junit)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", tests, "--collect-only", "-q"],
+            cwd=ROOT, capture_output=True, text=True)
+    except OSError:
+        return None
+    return preflight.collected_from_output(result.stdout)
+
+
 def _print(record, as_json):
+    if as_json:
+        return
     if as_json:
         return
     state = record.get("state")
@@ -120,6 +144,14 @@ def main(argv=None):
     identity.add_argument("--username", required=True,
                           help="the HackerOne username the run authenticates as")
 
+    suite = sub.add_parser("suite", parents=[common],
+                           help="the last local run covered the suite this tree has")
+    suite.add_argument("--record", default=os.path.join(ROOT, preflight.RECORD_NAME),
+                       help="the run record scripts/presubmit.py writes")
+    suite.add_argument("--tests", default=preflight.SUITE, help="the selection that is the suite")
+    suite.add_argument("--junit", default="",
+                       help="count this junit report instead of collecting now")
+
     every = sub.add_parser("all", help="every check, over what was given", parents=[common])
     every.add_argument("--repo", default="")
     every.add_argument("--ref", default="main")
@@ -127,6 +159,7 @@ def main(argv=None):
     every.add_argument("--apk", default="")
     every.add_argument("--abilist", default=os.environ.get("ANDROID_ABILIST", ""))
     every.add_argument("--username", default="")
+    every.add_argument("--record", default=os.path.join(ROOT, preflight.RECORD_NAME))
 
     args = parser.parse_args(argv)
     if not args.command:
@@ -205,6 +238,19 @@ def main(argv=None):
                 "username": state["username"],
                 "handle": state["handle"],
             })
+
+    if args.command in ("suite", "all"):
+        record_path = getattr(args, "record", os.path.join(ROOT, preflight.RECORD_NAME))
+        tests = getattr(args, "tests", preflight.SUITE)
+        collected = _collected_count(tests, getattr(args, "junit", ""))
+        record = None
+        if os.path.exists(record_path):
+            try:
+                with open(record_path, "r", encoding="utf-8") as handle:
+                    record = json.load(handle)
+            except (OSError, ValueError):
+                record = None
+        records.append(preflight.suite_coverage(record, collected, suite=tests))
 
     if args.json:
         print(json.dumps(records, indent=2))

@@ -24,7 +24,8 @@ that cancels that run, so the refusal has to happen before the push, in the shel
 which does not fail the job because the job is asking a different question. `enforced in
 the request path` is a refusal where the request is made, so nothing reaches the wire.
 `a rule` is a row with a command and no gate: running it is the only thing that
-refuses, and the row says so rather than borrowing the word enforced.
+refuses, and the row says so rather than borrowing the word enforced. No row says `a
+rule` today; lesson 6 was the last one, and the count check below is what changed it.
 
 | # | the failure | status | where it fires |
 | --- | --- | --- | --- |
@@ -33,7 +34,7 @@ refuses, and the row says so rather than borrowing the word enforced.
 | 3 | a token without the permission the workflow path needs | a preflight a person runs, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
 | 4 | a package whose native code the device cannot map | reported in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
 | 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
-| 6 | a local green that covers the files the change touched | a rule | `scripts/presubmit.py`, which nothing makes a push run |
+| 6 | a local green that covers the files the change touched | a preflight a person runs | `engine.preflight.suite_coverage`, `scripts/preflight.py suite`, over the record `scripts/presubmit.py` writes |
 
 ## How the five map to the checks
 
@@ -49,18 +50,17 @@ who runs it, so the lessons do not produce that many automatic gates:
 | 4 | `abi_run_path` | a person, `scripts/preflight.py apk-abi` | refuses |
 | 4 | the same check, read by `scripts/grab_launch_probe.sh` | the emulator job | reports, and does not fail the job |
 | 5 | `identity_state` | the request path, `app._hackerone_handle` | refuses |
-| 6 | none: the command is the suite itself | a person, `python3 scripts/presubmit.py` | refuses locally, and nothing makes a push run it |
+| 6 | `suite_coverage`, over the record `scripts/presubmit.py` writes | a person, `scripts/preflight.py suite` | refuses a record that is absent, short, or from another tree |
 
-Read off that table: three lessons are enforced with nobody in the loop, lesson 1 in CI,
-lesson 2 by the guard on the group key, and lesson 5 in the request path; two are
-enforced only when a person runs the command, lessons 3 and 4; one of those two, lesson
-4, also has a place in a job where it reports and stops nothing; and lesson 6 has no
-check at all, only a command. So the count is five check functions for six lessons, five
-places that refuse, one more place that only reports, and one lesson with nothing behind
-it but the command. `scripts/preflight.py` is one command with five subcommands, one per
-lesson, which is the only place the numbers can look like more than they are: running the
-command is running the check, and running it without a token or without the deployment's
-handle answers `unknown` rather than ok.
+Read off that table: three lessons are enforced with nobody in the loop - lesson 1 in
+CI, lesson 2 by the guard on the group key, lesson 5 in the request path - and three are
+enforced only when a person runs the command first: lessons 3, 4 and 6. One of those,
+lesson 4, also has a place in a job where it reports and stops nothing. So the count is
+six lessons, six check functions, one per lesson, and one extra place where a check
+reports without refusing. `scripts/preflight.py` is one command with six subcommands,
+one per lesson, which is the only place the numbers can look like more than they are:
+running the command is running the check, and running it without a token or without the
+deployment's handle answers `unknown` rather than ok.
 
 ## 1. The emulator action runs its `script:` one line at a time
 
@@ -248,10 +248,26 @@ already in the tree and its own docstring says why - "A chunk boundary is not a 
 so the command was there while a partial run stood in for it. What was missing was not
 the tool but the insistence on it.
 
-**Where it fires.** Nowhere. This is the first row in this document that is a rule and
-not a check: the command exists, nothing refuses a push that skipped it, and CI cannot
-refuse the push that produced the red, because CI runs after the push. The column says
-`a rule` and not `enforced`.
+**Where it fires.** `tests/test_suite_coverage.py`, in both faces. The runner is
+`scripts/presubmit.py`: it runs the suite as one `pytest tests` invocation, asks pytest
+for a junit report, and writes `.presubmit.json` with the count that report holds and
+the selection it ran. `scripts/preflight.py suite` reads that record and compares the
+count with the number the tree collects now, through `engine.preflight.suite_coverage`.
+It refuses a record that is absent (a green nobody wrote down cannot be checked, so
+silence is a refusal and not an absent answer), one whose selection was not the suite,
+one that reports fewer tests than the tree collects, and one that reports more, which
+means the record is from another tree. `tests/test_suite_coverage.py` holds every one of
+those faces, the accepted case, and the runner's two halves: the record it writes, and
+that a failed run leaves no record behind, so a green from earlier cannot stand beside
+a red run.
+
+**What it enforces, and what it does not.** The count and the recorded selection, not
+the act of running. A person who never runs `scripts/presubmit.py` gets a refusal the
+first time they run the check, but nothing makes them run it: the row says `a preflight
+a person runs` and not `enforced in CI`, because CI runs after the push. The record is a
+claim the runner makes about itself; a runner that wrote a count without running the
+tests would pass it. What the check removes is the accident, not the lie: a partial run
+reported as a green is refused with the number of tests that never ran in it.
 
 **Half the rule is not the rule.** Before a push the question is not only whether a run
 is queued but what the last one concluded. On 2026-12-23 at 09:29 a push went to `main`
@@ -262,23 +278,23 @@ them. That push then went red for a reason that had nothing to do with it, which
 verdict that teaches nobody anything. Queue-clear is not main-healthy: read the last
 conclusion as well as the queue, and do not add to a red head.
 
-**What wiring it would take, and why it is not wired.** Two candidates, neither built:
+**What is still missing, and why.** One wiring, not built:
 
-- A pre-push hook that refuses when the last recorded run was a selection rather than
-the suite. It needs a runner that records the selection and the count it collected, and
-it would not fire for an agent here at all: git in the agent sandbox is configured with
-`core.hooksPath=/dev/null`, so no hook runs by construction. It would cover a person's
-own machine and nothing else.
-- A check that compares the count a run reported with the count the suite collects.
-`pytest --collect-only` gives the collected count in seconds, so the comparison is
-cheap; what is missing is the reported count, which no command writes down today.
+- A pre-push hook that refuses when the record is absent or short, so nobody has to
+remember to ask. It would not fire for an agent here at all: git in the agent sandbox is
+configured with `core.hooksPath=/dev/null`, so no hook runs by construction. It would
+cover a person's own machine and nothing else, which is why the check is a command and
+the record is the part that travels.
 
-Until one of them exists this stays a rule, and saying so is the point of the column.
+The second candidate is built: the count comparison above. Until one of them makes a
+push refuse on its own, this row is a preflight a person runs, and saying so is the point
+of the column.
 
 ## What is still a rule, not a check
 
-**Lesson 6 above.** `scripts/presubmit.py` is the command and nothing makes a push run
-it; the two candidates in that entry are what would turn it into a check.
+**A pre-push hook for the suite.** The count check is a command, so nothing refuses a
+push on its own; the hook that would is the missing half, and it cannot cover an agent
+in this sandbox because `core.hooksPath` is `/dev/null` there.
 
 **A push that rewrites history or force-pushes.** Nothing here detects it; the
 repository's rule is "never force-push" in `CONTRIBUTING.md`, and a gate would have to
