@@ -83,9 +83,12 @@ def samples_from(results):
         if entry.get("positive_state"):
             samples.append({"tool": tool_id, "side": "positive",
                             "state": entry["positive_state"],
+                            "connections": entry.get("positive_connections"),
                             "detail": entry.get("positive_reason") or ""})
-        for state in entry.get("negative_states") or ():
+        for index, state in enumerate(entry.get("negative_states") or ()):
+            counts = entry.get("negative_connections") or []
             samples.append({"tool": tool_id, "side": "negative", "state": state,
+                            "connections": counts[index] if index < len(counts) else None,
                             "detail": entry.get("negative_reason") or ""})
     return samples
 
@@ -239,10 +242,20 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
             if not relative:
                 continue
             target = os.path.join(evidence, relative)
+            payload = json.dumps(document, indent=2, sort_keys=True) + "\n"
+            if relative == plan_copy and os.path.isfile(target):
+                # The approval is bound to the plan's hash, so the copy written beside the
+                # record has to be the same bytes. Overwriting it with anything else replaces
+                # the artifact the decision was taken on.
+                with open(target, encoding="utf-8") as handle:
+                    if handle.read() != payload:
+                        raise run_evidence.EvidenceError(
+                            "plan_copy_changed",
+                            "%s is not byte-identical to the approved plan, so writing this "
+                            "run's copy would replace the artifact the approval names" % relative)
             os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
             with open(target, "w", encoding="utf-8") as handle:
-                json.dump(document, handle, indent=2, sort_keys=True)
-                handle.write("\n")
+                handle.write(payload)
 
     receipt = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
                                    root=base, directory=directory)
@@ -325,6 +338,7 @@ def measure(timeout=45, scope_hosts=None, budget=None):
         invocations += 1
         pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts)
         judged.append(pos.get("connections"))
+        entry["positive_connections"] = pos.get("connections")
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
             entry["positive_findings"] = pos["findings"]
@@ -342,6 +356,7 @@ def measure(timeout=45, scope_hosts=None, budget=None):
             invocations += 1
             neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts)
             judged.append(neg.get("connections"))
+            entry.setdefault("negative_connections", []).append(neg.get("connections"))
             if neg["state"] == "reported":
                 entry["negative_states"].append(FP if neg["fired"] else TN)
             else:

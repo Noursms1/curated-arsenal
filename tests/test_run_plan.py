@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import tempfile
 import os
 
 import pytest
@@ -33,10 +34,11 @@ benchmark = _load("benchmark_under_test", "scripts/benchmark.py")
 run_plan_cli = _load("run_plan_cli", "scripts/run_plan.py")
 
 
-def _step(tool="xss_reflected", side="positive", served="/reflect?q=1", timeout=45):
+def _step(tool="xss_reflected", side="positive", served="/reflect?q=1", timeout=45,
+          expects_connection=True):
     return {"kind": "measure_control", "tool": tool, "side": side,
             "expect": run_plan.EXPECT[side], "input": {"served": served},
-            "timeout_s": timeout}
+            "timeout_s": timeout, "expects_connection": expects_connection}
 
 
 def _plan(steps=None, **overrides):
@@ -67,8 +69,8 @@ def _plan(steps=None, **overrides):
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
-                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
-                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -77,8 +79,13 @@ def _plan(steps=None, **overrides):
 
 
 def _samples(count=2):
-    return [{"tool": "xss_reflected", "side": "positive", "state": "true positive"},
-            {"tool": "xss_reflected", "side": "negative", "state": "true negative"}][:count]
+    # The served samples in the fixture plan are expected to open a connection, so each one
+    # carries the count its guard judged. A sample with no count is a sample that never got
+    # there, which the guard now refuses.
+    return [{"tool": "xss_reflected", "side": "positive", "state": "true positive",
+             "connections": 1},
+            {"tool": "xss_reflected", "side": "negative", "state": "true negative",
+             "connections": 1}][:count]
 
 
 # --------------------------------------------------------------------------
@@ -126,9 +133,12 @@ def _results(count=2):
     """Two samples, as `measure()` returns them: one fired, one stayed silent."""
     results = {"xss_reflected": {"version": "1", "status": "green", "sides": 2,
                                  "positive_state": benchmark.TP,
-                                 "negative_states": [benchmark.TN]}}
+                                 "positive_connections": 1,
+                                 "negative_states": [benchmark.TN],
+                                 "negative_connections": [1]}}
     if count == 1:
         results["xss_reflected"]["negative_states"] = []
+        results["xss_reflected"]["negative_connections"] = []
     return results
 
 
@@ -618,8 +628,9 @@ def test_the_plan_declares_the_fixture_files_the_run_writes(monkeypatch):
     assert declared["copied"] == sum(1 for tool, spec in controls.CONTROLS.items()
                                      if "fixture_path" in spec)
     assert declared["inline"] == 2 and declared["copied"] == 3
-    assert "temporary" in declared["where"]
-    assert "record" in declared["deleted"]
+    assert declared["count"] == 5 and declared["deleted"] is True
+    assert declared["path"] == tempfile.gettempdir()
+    assert "record" in declared["recorded"]
 
 
 def test_a_fixture_file_is_removed_at_the_end_and_the_record_says_so(tmp_path, monkeypatch):
@@ -675,36 +686,52 @@ def _floor_plan(floor):
                           "expected_connections": floor})
 
 
-def test_fewer_judged_connections_than_served_samples_stops_the_run(tmp_path):
-    """Below the floor is a stop: a run cannot need fewer connections than samples it served."""
+def _one_expected_zero_plan():
+    """A plan with one served sample and one that reads a file and never connects."""
+    steps = [_step(),
+             _step(side="negative", served="/clean?q=1", expects_connection=False)]
+    return _plan(steps=steps)
+
+
+def test_a_sample_that_never_connected_is_not_hidden_by_another_that_connected_twice(tmp_path):
+    """The owner's exact scenario: the total is unchanged, and the run must still fail.
+
+    One sample expected to connect judges zero and another judges two, so the sum is the same
+    as two samples judging one each. A total check passes here; a per-sample check does not.
+    """
     plan = _floor_plan(2)
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
-                                 connections=1, directory=str(tmp_path), root=ROOT)
+    samples = _samples(2)
+    samples[0]["connections"] = 0
+    samples[1]["connections"] = 2
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
-    assert actual["reason"]["code"] == "connections_below_floor"
-    assert actual["connections"] == 1
+    assert actual["reason"]["code"] == "sample_no_connection"
+    assert sum(sample["connections"] for sample in samples) == 2, "the total did not move"
 
 
-def test_more_judged_connections_than_the_floor_is_recorded_not_refused(tmp_path):
-    """Above the floor is legitimate: retries and multi-request tools, recorded for comparison."""
+def test_a_sample_expected_to_connect_and_connecting_publishes(tmp_path):
+    """The pass face: every expected-connect sample judged at least one connection."""
     plan = _floor_plan(2)
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
-                                 connections=7, directory=str(tmp_path), root=ROOT)
-    assert actual["state"] != run_evidence.FAILED_GUARD
-    assert actual["connections"] == 7
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.COMPLETED
 
 
-def test_an_unknown_connection_count_does_not_publish_against_a_floor(tmp_path):
-    """No child log is not zero: the record states unknown and the write is refused."""
+def test_a_sample_that_should_not_connect_and_did_is_a_refusal(tmp_path):
+    """The other side of the same rule: an unexpected connection is a deviation."""
     plan = _floor_plan(2)
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
-    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
-                                 connections=None, directory=str(tmp_path), root=ROOT)
+    plan = _one_expected_zero_plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[1]["connections"] = 3
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
-    assert actual["reason"]["code"] == "connections_unknown"
-    assert actual["connections"] is None
+    assert actual["reason"]["code"] == "unexpected_connection"
 
 
 # --------------------------------------------------------------------------
@@ -784,7 +811,8 @@ def test_a_sample_with_no_state_is_a_refusal_to_publish(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = _samples(2)
-    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": ""}
+    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": "",
+                  "connections": 1}
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
@@ -863,7 +891,8 @@ def test_a_write_refusal_outranks_a_pause_and_the_drift_stays_listed(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = _samples(2)
-    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": ""}
+    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": "",
+                  "connections": 1}
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
@@ -966,3 +995,21 @@ def test_the_plan_declares_what_each_stage_writes(monkeypatch):
     assert "twice" in stages["note"]
     run_paths = [entry["path"] for entry in plan["writes"]]
     assert run_paths == stages["run"]
+
+
+def test_a_plan_copy_that_is_not_the_approved_plan_refuses_the_write(tmp_path):
+    """The approval is bound to the plan's hash, so its copy beside the record must match."""
+    plan = _plan()
+    run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    stored = tmp_path / "plan.json"
+    stored.write_text(json.dumps(plan), encoding="utf-8")
+    # The copy the planner wrote is edited in place: same path, different bytes.
+    copy = tmp_path / "docs" / "runs" / plan["plan_sha256"] / "plan.json"
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(json.dumps(dict(plan, dataset="controls-v1"), indent=2), encoding="utf-8")
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        benchmark.publish_run(_results(), str(stored),
+                              path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+                              destination=str(tmp_path / "BENCHMARK.md"),
+                              directory=str(tmp_path), evidence_root=str(tmp_path))
+    assert refused.value.code == "plan_copy_changed"
