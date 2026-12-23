@@ -47,12 +47,7 @@ import app as app_module  # noqa: E402
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "verdict_control")
 
-CLEAN_MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.clean">
-<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
-<uses-permission android:name="android.permission.INTERNET"/>
-<application android:debuggable="false" android:allowBackup="false">
-<activity android:name=".Main" android:exported="false"/>
-</application></manifest>"""
+CLEAN_MANIFEST = re_fixtures.CLEAN_APK_MANIFEST
 
 
 def planted() -> bytes:
@@ -61,16 +56,12 @@ def planted() -> bytes:
 
 
 def clean_container() -> bytes:
-    """An APK with nothing in it to find: no planted literal, a closed manifest."""
-    dex = re_fixtures.build_dex(
-        ["com.example.clean.Main", "hello"],
-        ["Lcom/example/clean/Main;"],
-    )
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("AndroidManifest.xml", CLEAN_MANIFEST.encode("utf-8"))
-        archive.writestr("classes.dex", dex)
-    return buffer.getvalue()
+    """An APK with nothing in it to find: no planted literal, a closed manifest.
+
+    Built by the shared fixture builder, so the container the benchmark points at
+    as the negative twin and the one this test writes are the same bytes.
+    """
+    return re_fixtures.build_clean_container()
 
 
 # --------------------------------------------------------------------------

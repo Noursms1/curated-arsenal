@@ -353,8 +353,15 @@ def run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
         return dict(guard, state=CANNOT,
                     reason=payload.get("error") or (diagnostics[0] or {}).get("message")
                           or "the tool reported not_checked")
-    return dict(guard, state="reported", fired=bool(payload.get("findings")),
-                findings=len(payload.get("findings") or []))
+    fired = bool(payload.get("findings"))
+    # A tool whose work is not a finding is judged on what it returned, by the same
+    # function the control uses: the list an extractor produced, or a marker that its
+    # fixture does not contain. Two judgements of one run is how a benchmark and a
+    # control end up disagreeing about what passing means.
+    verdict = controls.judge(tool_id, text)
+    return dict(guard, state="reported", fired=verdict["found"],
+                findings=len(payload.get("findings") or []),
+                judged_by=verdict["judged_by"])
 
 
 class BudgetExceeded(Exception):

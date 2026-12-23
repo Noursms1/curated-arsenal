@@ -31,6 +31,21 @@ def _scan(path):
     return taint_flow.build_report(path)
 
 
+def _line_of(path, needle, nth=0):
+    """The 1-based line number of the nth line containing `needle` in a fixture.
+
+    The expectations are read out of the fixture instead of being typed as numbers:
+    a comment added above a case moved every line below it and turned correct
+    assertions into failures about line 12, 17, 23 and 33. A number a comment can move
+    is not an expectation, it is a copy of the file's layout.
+    """
+    with open(path, "r", encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    hits = [index + 1 for index, line in enumerate(lines) if needle in line]
+    assert len(hits) > nth, "the fixture no longer contains %r (hit %d)" % (needle, nth)
+    return hits[nth]
+
+
 def _by_rule(payload, rule):
     return [item for item in payload["findings"] if item["rule"] == rule]
 
@@ -55,7 +70,7 @@ def test_the_flow_is_found_with_the_path_that_carried_it():
     flow = flows[0]
     assert flow["rule"] == "sql_injection"
     assert flow["cwe"] == "CWE-89"
-    assert flow["line"] == 12
+    assert flow["line"] == _line_of(FLOW, "cursor.execute(query)")
     assert flow["function"] == "sql_from_request"
     assert flow["flow"] == {
         "source": "request.args.get",
@@ -67,9 +82,12 @@ def test_the_flow_is_found_with_the_path_that_carried_it():
 def test_the_parameterised_twin_and_the_cast_stay_silent():
     payload = _scan(FLOW)
     lines = {item["line"] for item in payload["findings"]}
-    assert 17 not in lines, "the bound parameter was reported"
-    assert 23 not in lines, "a value cast to int was reported"
-    assert 33 not in lines, "a constant path was reported"
+    bound = _line_of(FLOW, "cursor.execute(\"SELECT * FROM accounts WHERE id = ?\"")
+    cast = _line_of(FLOW, "LIMIT %d")
+    constant = _line_of(FLOW, 'open("/etc/hostname")')
+    assert bound not in lines, "the bound parameter was reported"
+    assert cast not in lines, "a value cast to int was reported"
+    assert constant not in lines, "a constant path was reported"
 
 
 def test_a_parameter_that_only_looks_like_input_is_a_lead_and_says_so():

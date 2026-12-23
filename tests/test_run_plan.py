@@ -623,18 +623,29 @@ def test_the_receipt_lands_where_the_plan_says_it_does(tmp_path):
 # The fixture files the run writes outside the tree are declared, recorded, removed
 # --------------------------------------------------------------------------
 def test_the_plan_declares_the_fixture_files_the_run_writes(monkeypatch):
-    """Two inline fixtures and three copied ones, declared before the run rather than after."""
+    """Every fixture the run writes, declared before the run rather than after.
+
+    Four inline fixtures (two positive, two twins) and twelve copied ones, counted from
+    the control table rather than typed: the number is the fixture set, and the fixture
+    set is what a run measures.
+    """
     from engine import controls
 
     monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
     plan = run_plan.build_benchmark_plan(root=ROOT)
     declared = plan["temp_files"]
-    assert declared["inline"] == sum(1 for tool, spec in controls.CONTROLS.items()
-                                     if isinstance(spec.get("fixture"), str))
-    assert declared["copied"] == sum(1 for tool, spec in controls.CONTROLS.items()
-                                     if "fixture_path" in spec)
-    assert declared["inline"] == 2 and declared["copied"] == 3
-    assert declared["count"] == 5 and declared["deleted"] is True
+    # Every fixture the run writes is a sample the plan names, and a twin is a sample:
+    # a negative fixture the plan could not count would run unaccounted for.
+    fixtures = [spec for spec in controls.CONTROLS.values()]
+    for twin in controls.NEGATIVE_TWINS.values():
+        fixtures.extend(twin if isinstance(twin, list) else [twin])
+    assert declared["inline"] == sum(1 for spec in fixtures
+                                     if isinstance(spec, dict)
+                                     and isinstance(spec.get("fixture"), str))
+    assert declared["copied"] == sum(1 for spec in fixtures
+                                     if isinstance(spec, dict) and "fixture_path" in spec)
+    assert declared["inline"] == 4 and declared["copied"] == 12
+    assert declared["count"] == 16 and declared["deleted"] is True
     assert declared["path"] == tempfile.gettempdir()
     assert "record" in declared["recorded"]
 

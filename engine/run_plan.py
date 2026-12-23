@@ -61,7 +61,7 @@ DEFAULT_PLAN_DIR = os.path.join(ROOT, "docs", "runs")
 # The dataset version the benchmark's fixtures belong to. It is named here so the plan
 # and the script that measures share one value: two copies drift, and a drift is the
 # failure this whole module exists to make visible.
-BENCHMARK_DATASET = "controls-v2"
+BENCHMARK_DATASET = "controls-v3"
 
 NETWORK_MODES = ("disabled", "local_only", "scoped")
 SIDES = ("positive", "negative")
@@ -506,12 +506,34 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         steps.append({"kind": "measure_control", "tool": tool, "side": "positive",
                       "expect": EXPECT["positive"], "input": positive, "timeout_s": timeout,
                       "expects_connection": "served" in positive})
+        # A twin is a path on the control server, a second fixture, or a whole host with
+        # nothing on it. All three are samples the run measures, so all three are steps:
+        # a sample the plan cannot name is a sample that runs unaccounted for.
         twins = controls.NEGATIVE_TWINS.get(tool) or ()
-        if isinstance(twins, str):
+        if isinstance(twins, (str, dict)):
             twins = (twins,)
-        for path in twins:
+        for twin in twins:
+            if isinstance(twin, dict):
+                identity = _input_for(base, tool, twin)
+                if identity is None:
+                    raise PlanError(
+                        "fixture_not_expressible",
+                        "%s declares a negative fixture that this plan cannot express as a "
+                        "sample, so a run built from this plan would measure it and not "
+                        "account for it" % tool)
+                served = False
+            else:
+                identity = {"served": twin}
+                served = True
             steps.append({"kind": "measure_control", "tool": tool, "side": "negative",
-                          "expect": EXPECT["negative"], "input": {"served": path},
+                          "expect": EXPECT["negative"], "input": identity,
+                          "timeout_s": timeout, "expects_connection": served})
+        clean = controls.NEGATIVE_HOSTS.get(tool)
+        if clean:
+            # The clean host answers nothing, so the sample is a served path on a second
+            # server the run starts: it reaches that server, and it is still local.
+            steps.append({"kind": "measure_control", "tool": tool, "side": "negative",
+                          "expect": EXPECT["negative"], "input": {"served": clean},
                           "timeout_s": timeout, "expects_connection": True})
 
     positives = sum(1 for step in steps if step["side"] == "positive")

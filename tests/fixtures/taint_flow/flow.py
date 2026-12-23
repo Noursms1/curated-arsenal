@@ -9,7 +9,7 @@ def sql_from_request(cursor, request):
     """A flow: a request value is concatenated into a statement. Must fire."""
     user_id = request.args.get("id")
     query = "SELECT * FROM accounts WHERE id = " + user_id
-    cursor.execute(query)
+    cursor.execute(query)  # sentinel_7f3a4c
 
 
 def sql_parameterised(cursor, request):

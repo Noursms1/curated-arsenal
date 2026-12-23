@@ -209,11 +209,20 @@ def discover_endpoints(base_url):
 
 
 def run_introspection(endpoint):
-    """Execute the standard introspection query."""
+    """Execute the standard introspection query, and return the schema it answered.
+
+    A response carrying `data` is not an answer to this query. A server that
+    answers the typename probe and refuses introspection answers with data that
+    has no `__schema` in it, and reading that as a schema reported introspection
+    as enabled - "the full schema was returned" - on a target that had just
+    refused it. The schema is the answer; anything else is the refusal, and the
+    report says so through its diagnostics instead of a finding.
+    """
     payload = {"query": INTROSPECTION_QUERY}
     result = _request(endpoint, payload)
-    if "data" in result:
-        return result["data"]
+    data = result.get("data") if isinstance(result, dict) else None
+    if isinstance(data, dict) and isinstance(data.get("__schema"), dict):
+        return data
     return None
 
 

@@ -5,13 +5,13 @@
   },
   "commit": "e825644",
   "fixtures": {
-    "negatives": 17,
-    "oneSided": 8,
-    "positives": 21,
-    "samples": 38,
-    "twoSided": 13
+    "negatives": 29,
+    "oneSided": 0,
+    "positives": 25,
+    "samples": 54,
+    "twoSided": 25
   },
-  "generated_at": "2026-12-22",
+  "generated_at": "2026-12-23",
   "live_ids": [
     "access_control",
     "advanced_domain_scanner_v2",
