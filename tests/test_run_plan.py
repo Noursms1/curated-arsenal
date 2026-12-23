@@ -72,6 +72,7 @@ def _plan(steps=None, **overrides):
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
+        "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -576,7 +577,7 @@ def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
     # The approval is an input to the run, not one of its writes: it is recorded by the
     # person who gave it, before the run starts, and a permitted list that included it would
     # authorise the run to write a decision it never made.
-    assert kinds == ["report", "plan", "execution record", "receipt"]
+    assert kinds == ["report", "plan", "execution record", "receipt", "attempts"]
     assert not any("approval" in entry["path"] for entry in plan["writes"])
     assert plan["writes"][0]["path"] == "docs/BENCHMARK.md"
     for entry in plan["writes"][1:]:

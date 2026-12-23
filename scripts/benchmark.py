@@ -294,16 +294,28 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
                 # the artifact the decision was taken on.
                 with open(target, encoding="utf-8") as handle:
                     if handle.read() != payload:
-                        raise run_evidence.EvidenceError(
-                            "plan_copy_changed",
-                            "%s is not byte-identical to the approved plan, so writing this "
-                            "run's copy would replace the artifact the approval names" % relative)
+                        detail = ("%s is not byte-identical to the approved plan, so writing "
+                                  "this run's copy would replace the artifact the approval "
+                                  "names" % relative)
+                        # A publication failure is recorded on the attempt, which stays
+                        # measured: publishing again is allowed, measuring again is not.
+                        run_evidence.record_publication_failure(
+                            (mandate or {}).get("attempt"), "plan_copy_changed", detail,
+                            directory=directory)
+                        raise run_evidence.EvidenceError("plan_copy_changed", detail)
             os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
             with open(target, "w", encoding="utf-8") as handle:
                 handle.write(payload)
 
-    receipt = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
-                                   root=base, directory=directory, mandate=mandate)
+    try:
+        receipt = run_evidence.publish(plan, actual, staging, recorded,
+                                       destination=destination, root=base, directory=directory,
+                                       mandate=mandate)
+    except run_evidence.EvidenceError as exc:
+        if exc.code in run_evidence.PUBLICATION_ONLY_CODES:
+            run_evidence.record_publication_failure((mandate or {}).get("attempt"), exc.code,
+                                                    exc.detail, directory=directory)
+        raise
     return {"plan": plan, "approval": (mandate or {}).get("approval") or {}, "actual": actual,
             "written": receipt}
 
@@ -808,11 +820,16 @@ def main(argv=None):
                                   tree_before=tree_before, stopped=stopped,
                                   temp_files=temp_files, mandate=mandate)
         except run_evidence.EvidenceError as exc:
-            # The attempt is recorded with the code that ended it, so a cancelled measurement
-            # is a fact in the ledger and not a silence that leaves the approval looking free.
-            run_evidence.finish_attempt((mandate or {}).get("attempt"), "refused",
-                                        "%s: %s" % (exc.code, exc.detail),
-                                        directory=args.plan_dir)
+            # Two permissions, two records. A refusal of the measurement ends the attempt; a
+            # refusal of the publication is kept on an attempt that stays measured, because
+            # publishing again on the same measurement is allowed and measuring again is not.
+            attempt = (mandate or {}).get("attempt")
+            if exc.code not in run_evidence.PUBLICATION_ONLY_CODES:
+                # The publication step records its own failures, on an attempt that stays
+                # measured. A refusal of the measurement ends the attempt here.
+                run_evidence.finish_attempt(attempt, "refused",
+                                            "%s: %s" % (exc.code, exc.detail),
+                                            directory=args.plan_dir)
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
             if args.write:

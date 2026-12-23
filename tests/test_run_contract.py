@@ -64,6 +64,7 @@ def _plan(steps=None, **overrides):
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
+        "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }

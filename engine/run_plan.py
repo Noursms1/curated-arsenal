@@ -316,9 +316,13 @@ def snapshot_diff(before: Dict[str, str], after: Dict[str, str],
                   permitted: Sequence[str] = ()) -> List[Dict[str, str]]:
     """Every tracked file that changed, appeared or disappeared outside the permitted paths."""
     allowed = set(permitted)
+    # A permitted entry that ends in a slash permits the directory: the ledger of attempts is
+    # one file per attempt and the plan names the directory rather than a file it cannot know
+    # the name of yet. Everything else is an exact path.
+    prefixes = tuple(entry for entry in allowed if str(entry).endswith("/"))
     changed = []
     for rel in sorted(set(before) | set(after)):
-        if rel in allowed:
+        if rel in allowed or (prefixes and str(rel).startswith(prefixes)):
             continue
         if before.get(rel) != after.get(rel):
             changed.append({"path": rel, "before": before.get(rel), "after": after.get(rel)})
@@ -550,14 +554,28 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
             "approval": ["docs/runs/<plan>/approval.json"],
             "run": ["docs/BENCHMARK.md", "docs/runs/<plan>/plan.json",
                     "docs/runs/<plan>/actual-<run>.json",
-                    "docs/runs/<plan>/receipt-<run>.json"],
+                    "docs/runs/<plan>/receipt-<run>.json",
+                    "docs/runs/<plan>/attempts/"],
             "note": "plan.json is written twice: once by the plan generator and again by the "
                     "publishing run, which copies the plan it ran under beside the record",
         },
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual-<run>.json", "kind": "execution record"},
-                   {"path": "docs/runs/<plan>/receipt-<run>.json", "kind": "receipt"}],
+                   {"path": "docs/runs/<plan>/receipt-<run>.json", "kind": "receipt"},
+                   # A directory, because the file names carry attempt ids the plan cannot know
+                   # yet. A trailing slash permits everything under it and nothing else.
+                   {"path": "docs/runs/<plan>/attempts/", "kind": "attempts"}],
+        # Where the ledger of attempts lives, said by the plan so the evidence of an abort is
+        # not left to a directory something else may clean up. One file per attempt: its id,
+        # its start, its end, its state and the reason it ended, published or not.
+        "attempts": {"path": "docs/runs/<plan>/attempts/",
+                     "per_attempt": "attempt-<attempt>.json",
+                     "carries": "id, plan, approval, start, end, state (measuring, published, "
+                                "refused, blocked, cancelled), the reason it ended, and every "
+                                "publication failure, published or not",
+                     "written_by": "authorise() at the transition from approved to measuring, "
+                                   "and the step that ends the attempt"},
         "temp_files": {
             "kind": "fixture files the run writes outside the tree, for a tool to read",
             "path": tempfile.gettempdir(),
@@ -750,6 +768,11 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
             "judged none cannot be told from a run that judged what it should")
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
+    attempts = document.get("attempts")
+    if not isinstance(attempts, dict) or not str(attempts.get("path") or "").strip():
+        bad("attempts",
+            "the plan does not say where the ledger of attempts lives, so the evidence of an "
+            "aborted measurement is a file in a directory something else may clean up")
     hosts = network.get("expected_hosts")
     if not isinstance(hosts, list) or any(not str(item or "").strip() for item in hosts):
         bad("expected_hosts",

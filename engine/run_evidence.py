@@ -266,7 +266,21 @@ def _reserve(plan: Dict[str, Any], approval: Dict[str, Any],
 # looked good and only the last one published. So every attempt leaves a record - its start,
 # its end, and why it ended - and an approval that has an attempt against it is spent,
 # whether that attempt published, refused or was cancelled.
-ATTEMPT_STATES = ("started", "published", "refused", "cancelled", "blocked")
+# The transition from approved to measuring is the moment the approval is spent: it is atomic,
+# it happens once, and it happens before the first sample or tool invocation. From `measuring`
+# an attempt ends `published`, `refused`, `blocked` or `cancelled`. Consumption and publication
+# are two different permissions: an attempt that measured can be published again after a
+# publication failure, and cannot be measured again at all.
+ATTEMPT_STATES = ("measuring", "published", "refused", "blocked", "cancelled")
+
+# The refusals that belong to the publication step rather than to the measurement. A run that
+# measured correctly and could not publish has an attempt that is still measured, so the
+# publication can be retried without measuring again.
+PUBLICATION_ONLY_CODES = frozenset({
+    "plan_copy_changed", "fixture_files_left", "nothing_to_publish", "not_published",
+    "approval_released", "approval_used", "approval_scope", "approval_expired",
+    "mandate_edited", "attempt_unrecorded", "attempt_state", "actual_not_immutable",
+})
 
 
 def attempts_dir(plan_sha256: str, directory: Optional[str] = None) -> str:
@@ -340,8 +354,9 @@ def begin_attempt(plan: Dict[str, Any], mandate: Dict[str, Any],
         "started_at": _stamp(),
         "finished_at": None,
         "pid": os.getpid(),
-        "state": "started",
+        "state": "measuring",
         "reason": None,
+        "publication_failures": [],
         "claim": (mandate or {}).get("reservation"),
         "released_by": None,
         "released_at": None,
@@ -362,6 +377,23 @@ def finish_attempt(attempt: Optional[Dict[str, Any]], outcome: str, reason: Opti
     updated["state"] = outcome
     updated["finished_at"] = _stamp()
     updated["reason"] = reason
+    _write_attempt(updated, directory)
+    return updated
+
+
+def record_publication_failure(attempt, code, detail, directory=None):
+    """Record a publication that did not happen, and leave the attempt measured.
+
+    Publication is a separate permission from measurement. A run that measured and could not
+    publish may publish again on the same attempt; it may not measure again. The failure is
+    kept, so a second attempt to publish is a reader's fact and not a silence.
+    """
+    if not attempt:
+        return None
+    updated = dict(attempt)
+    failures = list(updated.get("publication_failures") or [])
+    failures.append({"code": code, "detail": detail, "at": _stamp()})
+    updated["publication_failures"] = failures
     _write_attempt(updated, directory)
     return updated
 
@@ -431,7 +463,7 @@ def verify_mandate(plan: Dict[str, Any], mandate: Dict[str, Any],
             "belonged to cannot publish. A released claim is an audited act, not a reusable "
             "approval" % (attempt.get("attempt_id"), attempt.get("released_at") or
                           attempt.get("finished_at"), attempt.get("reason")))
-    if attempt.get("state") != "started":
+    if attempt.get("state") != "measuring":
         raise EvidenceError(
             "approval_used",
             "attempt %s already ended %s%s, so its claim cannot publish twice"
@@ -442,12 +474,12 @@ def verify_mandate(plan: Dict[str, Any], mandate: Dict[str, Any],
 
 def release(mandate: Dict[str, Any], by: Optional[str] = None, reason: Optional[str] = None,
             directory: Optional[str] = None) -> Dict[str, Any]:
-    """Give a claim back, as a recorded act. The approval stays spent.
+    """Release the claim and the run lock for cleanup. It does not return the approval.
 
-    The claim file is removed so a dead run does not block the directory forever, but the
-    attempt record keeps who released it and why, and the approval is not reusable: the next
-    measurement needs a new approval. A release without a person and a reason is refused,
-    because a silent release is the back door this ledger exists to close.
+    The claim file is removed so a dead run does not block the directory forever, and the
+    attempt record keeps who released it, when, and why. The approval stays spent and the
+    attempt stays recorded: a release is cleanup, never a reset. A release without a person
+    and a reason is refused, because a silent release is the back door this ledger closes.
     """
     if not str(by or "").strip():
         raise EvidenceError("release_reason",

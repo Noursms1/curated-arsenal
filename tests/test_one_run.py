@@ -72,6 +72,7 @@ def _plan(steps=None, **overrides):
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
+        "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
         "stage_writes": {"run": ["docs/BENCHMARK.md"]},
@@ -281,3 +282,51 @@ def test_an_attempt_cannot_end_in_a_state_that_is_not_one(tmp_path):
         run_evidence.finish_attempt(mandate["attempt"], "looked fine",
                                     "no reason", directory=str(tmp_path))
     assert refused.value.code == "attempt_state"
+
+
+def test_a_publication_failure_leaves_the_attempt_publishable_and_not_measurable(tmp_path):
+    """Two permissions, not one: publishing again is allowed, measuring again is not.
+
+    The plan copy beside the record is not the approved plan, so the publication refuses. The
+    attempt is still measured, the failure is on its record, and a second publication on the
+    same attempt goes through once the copy is right. Measuring again stays refused.
+    """
+    plan, stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    copy = tmp_path / "docs" / "runs" / plan["plan_sha256"] / "plan.json"
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(json.dumps(dict(plan, dataset="controls-v1"), indent=2), encoding="utf-8")
+
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        _publish(tmp_path, stored, mandate)
+    assert refused.value.code == "plan_copy_changed"
+
+    attempt = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                       plan["plan_sha256"], str(tmp_path))
+    assert attempt["state"] == "measuring", (
+        "a publication failure is not the end of the measurement: %r" % (attempt,))
+    assert attempt["publication_failures"][0]["code"] == "plan_copy_changed"
+
+    # Measuring again is refused: the approval was spent at the transition.
+    with pytest.raises(run_evidence.EvidenceError) as again:
+        run_evidence.authorise(plan, directory=str(tmp_path))
+    assert again.value.code == "approval_used"
+
+    # Publishing again is allowed on the same attempt.
+    copy.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    outcome = _publish(tmp_path, stored, mandate)
+    assert outcome["actual"]["state"] == run_evidence.COMPLETED
+    attempt = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                       plan["plan_sha256"], str(tmp_path))
+    assert attempt["state"] == "published"
+    assert len(attempt["publication_failures"]) == 1
+
+
+def test_the_fixture_server_is_one_per_process_on_its_own_port():
+    """Isolation is not only the lock: each process serves its fixtures on its own port."""
+    from engine import controls
+
+    first = controls._Server.get()
+    assert first is controls._Server.get(), "one server per process"
+    assert first.port > 0
+    assert controls.url_for("xss_reflected") == "http://127.0.0.1:%d/reflect?q=1" % first.port
