@@ -9,12 +9,26 @@ permissions:
   contents: read
 
 concurrency:
-  # A push to main has to reach a verdict on its own commit, so runs on main
-  # queue behind each other instead of cancelling. With cancel-in-progress true
-  # everywhere, a burst of pushes left every commit on main cancelled and none
-  # of them tested, which is the same as having no CI. On a branch the newer
-  # commit really does supersede the older one, so cancelling stays on there.
-  group: ci-${{ github.ref }}
+  # A push to main has to reach a verdict on its own commit. Two separate
+  # mechanisms decide whether it does, and the first one alone is not enough.
+  #
+  # 1. cancel-in-progress. True on a branch, where the newer commit really does
+  #    supersede the older one. False on the default branch, so a push there
+  #    never cancels the run already in flight. Written as a condition rather
+  #    than a constant so a reader can see which ref gets which behaviour; a
+  #    constant is refused by tests/test_ci_concurrency.py.
+  #
+  # 2. The group key. GitHub keeps at most ONE pending run per group: when a
+  #    third run arrives while one is running and one is already waiting, it
+  #    cancels the waiting one and takes its place. That is what lost the
+  #    verdict on `fb25357` on 2026-12-23 - its run was cancelled sixteen
+  #    seconds after it was queued, with no jobs and no failure, because the
+  #    next push to main arrived while an older run was still going. Queueing
+  #    cannot fix that, so on the default branch the group carries the commit:
+  #    every commit on main is its own group, nothing is pending behind
+  #    anything, and no push can take another commit's verdict away. A branch
+  #    keeps one group per ref, because there the newer commit supersedes.
+  group: ci-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
