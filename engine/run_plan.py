@@ -460,9 +460,12 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
                     "expected_connections": sum(1 for step in steps
                                                 if "served" in (step.get("input") or {})),
                     "connections_rule": "floor: one judged connection per served sample"},
+        # Only what the run itself writes. The approval is an input to the run, recorded by
+        # the person who gave it before the run starts, so it is published beside the record
+        # but it is not one of the run's writes: a permitted list that includes an input
+        # would authorise the run to write a decision it never made.
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
-                   {"path": "docs/runs/<plan>/approval.json", "kind": "approval"},
                    {"path": "docs/runs/<plan>/actual-<run>.json", "kind": "execution record"},
                    {"path": "docs/runs/<plan>/receipt-<run>.json", "kind": "receipt"}],
         "temp_files": {
