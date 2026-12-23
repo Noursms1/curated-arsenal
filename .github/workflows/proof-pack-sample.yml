@@ -187,6 +187,13 @@ jobs:
         # Copied out of the runner's temp directory before anything else looks at
         # it: the observation is the evidence the verdicts rest on, and evidence
         # that only exists on a runner nobody can read is not evidence.
+        #
+        # The screens travel with it, at the paths the record names. Those paths
+        # are relative to the directory the record sits in, so a copy of
+        # `evidence/screens` beside it makes every one of them resolve; without
+        # this the record says a screen was captured, with its size, and a reader
+        # of the branch cannot open it. The directory is emptied first so the tree
+        # carries the newest run's screens rather than one set per run.
         if: always()
         run: |
           set -euo pipefail
@@ -194,6 +201,12 @@ jobs:
           if [ -f "$RUNNER_TEMP/proof-pack-sample-run/observation.json" ]; then
             cp "$RUNNER_TEMP/proof-pack-sample-run/observation.json" \
                cases/proof-pack-sample/local-run/observation.json
+          fi
+          rm -rf cases/proof-pack-sample/local-run/evidence/screens
+          if [ -d "$RUNNER_TEMP/proof-pack-sample-run/evidence/screens" ]; then
+            mkdir -p cases/proof-pack-sample/local-run/evidence
+            cp -R "$RUNNER_TEMP/proof-pack-sample-run/evidence/screens" \
+                  cases/proof-pack-sample/local-run/evidence/screens
           fi
 
       - name: Build the pack from the record the run wrote
@@ -312,13 +325,35 @@ jobs:
           else
             parent=$(git rev-parse HEAD)
           fi
+          # The record and the screens are one proposal, and only when the run
+          # observed something different. Without this a run that reproduces the
+          # same observations still changes the record's produced_at and run URL,
+          # so every run would commit a record and a megabyte of screens for a
+          # sample that did not change. The comparison is on the record's meaning
+          # (engine/proof_pack.py's `same_observations`), not its bytes, and an
+          # unreadable record counts as different so it is reviewed rather than
+          # skipped in silence. When they are the same, the committed record and
+          # the committed screens are put back and nothing is staged.
+          committed_record="$RUNNER_TEMP/committed-observation.json"
+          run_record=cases/proof-pack-sample/local-run/observation.json
+          if [ -f "$committed_record" ] && \
+             python3 scripts/proof_pack_record_same.py \
+               --committed "$committed_record" --fresh "$run_record"; then
+            echo "nothing to propose: the run observed what the committed record says" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            cp "$committed_record" "$run_record"
+            rm -rf cases/proof-pack-sample/local-run/evidence/screens
+            git checkout -- cases/proof-pack-sample/local-run/evidence/screens 2>/dev/null || true
+          fi
           # The commit is the proposal branch's tree with the generated paths taken
           # from this run's worktree. Building it on that tip is what makes the push
           # a fast-forward, so an open proposal is updated rather than force-pushed.
           export GIT_INDEX_FILE="$RUNNER_TEMP/proposal.index"
           git read-tree "$parent"
           git add -- cases/proof-pack-sample/sample.apk cases/proof-pack-sample/signed.json \
-                     cases/proof-pack-sample/local-run/observation.json cases/proof-pack-sample/out
+                     cases/proof-pack-sample/local-run/observation.json \
+                     cases/proof-pack-sample/local-run/evidence/screens \
+                     cases/proof-pack-sample/out
           tree=$(git write-tree)
           if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
             echo "nothing to propose: the proposal branch already carries these files" \
