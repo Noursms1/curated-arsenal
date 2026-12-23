@@ -1267,3 +1267,49 @@ def test_the_sidecar_is_written_by_save_so_every_path_that_stores_a_plan_dates_i
     run_plan.save(plan, directory=str(tmp_path))
     assert json.load(open(sidecar, encoding="utf-8")) == first, (
         "saving the same plan again rewrote the generation time")
+
+
+def test_a_stored_plan_loads_back_to_the_hash_it_was_saved_under(tmp_path):
+    """Generate, save, load: the document that comes back is the one that went in, and the
+    sidecar beside it names that hash.
+
+    The hash is only a contract if a stored plan can be read back to it. Two things can
+    break that without any file changing: a loader that reads the document under different
+    rules than the writer sealed it with, and a sidecar naming a plan that is no longer the
+    one beside it. Either makes the approval's hash unverifiable at the moment it is needed,
+    which is the moment after something has gone wrong.
+    """
+    plan = _plan()
+    stored = run_plan.save(plan, directory=str(tmp_path), root=ROOT)
+    loaded = run_plan.load(stored, root=ROOT)
+    assert loaded == plan, "the plan read back is not the plan written"
+    assert loaded["plan_sha256"] == run_plan.plan_hash(loaded) == plan["plan_sha256"]
+    sidecar = json.load(open(os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME),
+                            encoding="utf-8"))
+    assert sidecar["plan_sha256"] == loaded["plan_sha256"], (
+        "the sidecar names %s and the plan that loads beside it hashes to %s"
+        % (sidecar["plan_sha256"], loaded["plan_sha256"]))
+
+
+
+def test_the_generated_plan_round_trips_through_disk_unchanged(tmp_path, monkeypatch):
+    """The real document, not a small fixture: thirty-eight steps, their inputs and their
+    hashes, written and read back to the same hash.
+
+    A small plan can round-trip while the generated one cannot - a fixture path with a
+    non-ASCII byte, a nested input that the writer orders differently from the reader, a
+    number that arrives as something else. The plan that gets approved is the generated one,
+    so the generated one is the one this test stores and reloads.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    stored = run_plan.save(plan, directory=str(tmp_path))
+    loaded = run_plan.load(stored, root=ROOT)
+    assert loaded == plan, "the generated plan read back is not the plan that was written"
+    assert loaded["plan_sha256"] == run_plan.plan_hash(loaded)
+    sidecar = json.load(open(os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME),
+                            encoding="utf-8"))
+    assert sidecar["plan_sha256"] == loaded["plan_sha256"], (
+        "the sidecar names %s and the generated plan that loads beside it hashes to %s"
+        % (sidecar["plan_sha256"], loaded["plan_sha256"]))
+    assert len(loaded["steps"]) == loaded["denominators"]["samples"] > 1
