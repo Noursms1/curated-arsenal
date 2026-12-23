@@ -58,6 +58,13 @@ badge hashes that. HackerOne, which feeds the cache, publishes three of the four
 parts: it has no separate rules-of-engagement field and no FAQ, and the missing
 parts are named in the `pdqcomprivate` decision record rather than faked.
 
+**The hash input changed, so cached badges keyed to the old hash miss.** Until each
+program's policy is read again, its row reads `not stated`. That is the safe
+direction - a miss never shows a permission - and it is not a regression: the list
+will look emptier for a while. A badge is also comparable within a platform and not
+across platforms, because the two publish different fields; the workbench says so
+where the program list is.
+
 ### The claims check is a registry, the debt is visible where the numbers are
 `9909ee1`, `f994530` - `app.py`, `templates/tool_detail.html`,
 `templates/workbench.html`, `static/css/style.css`, `.github/workflows/ci.yml`,

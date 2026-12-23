@@ -80,7 +80,38 @@
             "the program's policy text field as the program API returns it (app.py passes scope.policy to program_brief.build), and nothing else: not the in-scope or out-of-scope asset lists, not the rules of engagement, not the FAQ"
           ],
           "scope": "forbids automated scanning, and nothing else: it is not a statement about rate and not a judgement on manual testing, and neither is inferred from it",
-          "platform_gap": "the badge cache is fed by HackerOne's program record. That record publishes the prose policy and the structured scope, and has no separate rules-of-engagement field and no FAQ, so a HackerOne hash covers three of the four parts while an Intigriti hash covers four. One assembly, but not yet one field set on both platforms: the two missing fields would have to be fetched, or dropped on both sides."
+          "platform_gap": "see platform_fields: the badge cache is fed by HackerOne, whose record has no rules-of-engagement field and no FAQ, so a HackerOne hash covers the prose policy, in-scope and out-of-scope; Intigriti's covers those plus the FAQ. The badge is comparable within a platform and not across platforms, and the workbench says so where the program list is.",
+          "platform_fields": {
+            "note": "what each platform's record carries at the point this product builds the badge. present / absent / not-fetched-here, nothing inferred.",
+            "rows": [
+              {
+                "part": "prose policy",
+                "hackerone": "present: the program record's policy field",
+                "intigriti": "present: ProgramScope.policy is rules.description, the rules-of-engagement description itself"
+              },
+              {
+                "part": "in-scope texts",
+                "hackerone": "present: structured_scopes",
+                "intigriti": "present: domains"
+              },
+              {
+                "part": "out-of-scope texts",
+                "hackerone": "present: exclusions",
+                "intigriti": "present: out_of_scope"
+              },
+              {
+                "part": "rules-of-engagement description",
+                "hackerone": "absent: no field and no endpoint in engine/hackerone_api.py",
+                "intigriti": "present, and it is the same field as the prose policy above"
+              },
+              {
+                "part": "FAQ question and answer",
+                "hackerone": "absent: no field and no endpoint",
+                "intigriti": "not fetched here: Intigriti publishes it, engine/intigriti_api.py has no FAQ call"
+              }
+            ],
+            "consequence": "a HackerOne hash covers three of the five parts and an Intigriti hash covers four; the ROE description is not a separate part on Intigriti, which is why the two platforms cannot be compared by hash or by badge"
+          }
         }
       ]
     },
