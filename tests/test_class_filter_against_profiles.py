@@ -62,7 +62,7 @@ def test_a_class_the_policy_excludes_is_filtered_with_the_quote_that_names_it():
     decision = class_filter.decide("header_scanner", ROWS, DECLARED)
     assert decision["decision"] == class_filter.FILTERED
     assert "Missing HTTP security headers" in decision["quote"]
-    assert "missing_security_header" in decision["suppressed"]
+    assert "missing_security_header" in decision["program_excluded_classes"]
 
 
 def test_a_class_excluded_with_an_exception_still_filters():
