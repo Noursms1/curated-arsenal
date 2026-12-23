@@ -552,7 +552,7 @@ def test_an_inline_fixture_that_changed_is_caught_after_the_run(monkeypatch):
 # --------------------------------------------------------------------------
 # The record is in the tree, and the permitted list is the set of writes
 # --------------------------------------------------------------------------
-def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
+def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
     """Every file the run writes is in the list, including the ones named after the run.
 
     The defect this replaces: the list named two tree paths nothing wrote and omitted the
@@ -561,7 +561,11 @@ def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
     monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
     plan = run_plan.build_benchmark_plan(root=ROOT)
     kinds = [entry["kind"] for entry in plan["writes"]]
-    assert kinds == ["report", "plan", "approval", "execution record", "receipt"]
+    # The approval is an input to the run, not one of its writes: it is recorded by the
+    # person who gave it, before the run starts, and a permitted list that included it would
+    # authorise the run to write a decision it never made.
+    assert kinds == ["report", "plan", "execution record", "receipt"]
+    assert not any("approval" in entry["path"] for entry in plan["writes"])
     assert plan["writes"][0]["path"] == "docs/BENCHMARK.md"
     for entry in plan["writes"][1:]:
         assert entry["path"].startswith("docs/runs/<plan>/")
@@ -569,8 +573,8 @@ def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
 
     resolved = run_plan.permitted_paths(plan, "run-abc123")
     assert "<run>" not in " ".join(resolved) and "<plan>" not in " ".join(resolved)
-    assert resolved[3].endswith("/actual-run-abc123.json")
-    assert resolved[4].endswith("/receipt-run-abc123.json")
+    assert resolved[2].endswith("/actual-run-abc123.json")
+    assert resolved[3].endswith("/receipt-run-abc123.json")
     assert all(path.startswith("docs/") for path in resolved)
 
 
@@ -701,3 +705,264 @@ def test_an_unknown_connection_count_does_not_publish_against_a_floor(tmp_path):
     assert actual["state"] == run_evidence.FAILED_GUARD
     assert actual["reason"]["code"] == "connections_unknown"
     assert actual["connections"] is None
+
+
+# --------------------------------------------------------------------------
+# The refusal codes that no test had seen refuse
+# Each of these was a row in the contract table with an empty fourth column.
+# --------------------------------------------------------------------------
+def test_a_plan_file_that_is_not_json_is_refused_as_unreadable(tmp_path):
+    path = tmp_path / "plan.json"
+    path.write_text("{not json at all", encoding="utf-8")
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.load(str(path))
+    assert refused.value.code == "plan_unreadable"
+
+
+def test_a_plan_file_that_is_a_list_is_not_a_plan(tmp_path):
+    path = tmp_path / "plan.json"
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.load(str(path))
+    assert refused.value.code == "plan_not_a_document"
+
+
+def test_a_second_plan_at_the_same_hash_is_refused_as_not_immutable(tmp_path):
+    plan = _plan()
+    target = tmp_path / plan["plan_sha256"]
+    target.mkdir(parents=True)
+    other = _plan(created_at="2026-12-22T21:00:00Z")
+    (target / "plan.json").write_text(json.dumps(other), encoding="utf-8")
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.save(plan, directory=str(tmp_path))
+    assert refused.value.code == "plan_not_immutable"
+
+
+def test_an_approval_edited_after_it_was_written_is_refused(tmp_path):
+    plan = _plan()
+    run_evidence.approve(plan, "Nour", words="go", directory=str(tmp_path))
+    path = tmp_path / plan["plan_sha256"] / "approval.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["words"] = "go, and also change the denominators"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.authorise(plan, directory=str(tmp_path))
+    assert refused.value.code == "approval_edited"
+
+
+def test_an_approval_scope_that_is_neither_one_run_nor_template_is_refused(tmp_path):
+    plan = _plan()
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.approve(plan, "Nour", scope="forever", directory=str(tmp_path))
+    assert refused.value.code == "approval_scope"
+
+
+def test_a_decision_without_a_person_who_took_it_is_refused(tmp_path):
+    plan = _plan()
+    paused = run_evidence.record(plan, {}, samples=_samples(2), requests=1,
+                                 directory=str(tmp_path), root=ROOT)
+    assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION, paused["reason"]
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.decide(plan, paused, "go ahead", "", directory=str(tmp_path))
+    assert refused.value.code == "decider_required"
+
+
+def test_a_decision_edited_after_it_was_written_is_refused(tmp_path):
+    plan = _plan()
+    paused = run_evidence.record(plan, {}, samples=_samples(2), requests=1,
+                                 directory=str(tmp_path), root=ROOT)
+    assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION, paused["reason"]
+    edited = {"run_id": paused["run_id"], "decision": "go ahead",
+              "decided_by": "Nour", "decision_sha256": "0" * 64}
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.resume(plan, paused, samples=_samples(2), requests=2,
+                            decision_record=edited, directory=str(tmp_path))
+    assert refused.value.code == "decision_edited"
+
+
+def test_a_sample_with_no_state_is_a_refusal_to_publish(tmp_path):
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": ""}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "sample_unstated"
+
+
+def test_a_run_stopped_on_a_changed_plan_hash_is_a_failed_guard(tmp_path):
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 stopped={"code": "plan_hash_changed",
+                                          "detail": "the approval names another hash"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "plan_hash_changed"
+
+
+def test_publishing_a_report_that_was_never_rendered_is_refused(tmp_path):
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 directory=str(tmp_path), root=ROOT)
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.publish(plan, actual, str(tmp_path / "never-rendered.md"),
+                             "docs/BENCHMARK.md", directory=str(tmp_path), root=str(tmp_path))
+    assert refused.value.code == "nothing_to_publish"
+
+
+def test_an_execution_record_written_twice_is_refused(tmp_path):
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    first = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                directory=str(tmp_path), root=ROOT)
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                            directory=str(tmp_path), root=ROOT, run_id=first["run_id"])
+    assert refused.value.code == "actual_not_immutable"
+
+
+def test_a_network_mode_outside_the_contract_is_refused(tmp_path):
+    plan = _plan(network={"mode": "open", "scope": [], "expected_connections": 0,
+                          "expected_requests": 2, "request_unit": "tool_invocation"})
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.save(plan, directory=str(tmp_path))
+    assert refused.value.code == "network_mode"
+
+
+def test_a_write_path_outside_the_tree_is_refused(tmp_path):
+    plan = _plan(writes=[{"path": "/etc/passwd", "kind": "report"}])
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.save(plan, directory=str(tmp_path))
+    assert refused.value.code == "write_path"
+
+
+def test_a_fixture_path_that_is_not_there_is_refused(tmp_path):
+    from engine import controls
+
+    spec = dict(controls.CONTROLS["apk_surface"])
+    spec["fixture_path"] = "tests/fixtures/apk_surface/not-there.apk"
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan._input_for(ROOT, "apk_surface", spec)
+    assert refused.value.code == "fixture_missing"
+
+
+def test_a_tree_with_no_commit_cannot_name_one(tmp_path):
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.code_commit(str(tmp_path))
+    assert refused.value.code == "no_commit"
+
+
+# --------------------------------------------------------------------------
+# Precedence, and the stage in the name: the owner's ruling of 2026-12-23
+# --------------------------------------------------------------------------
+def test_a_write_refusal_outranks_a_pause_and_the_drift_stays_listed(tmp_path):
+    """A refusal and a drift together is a refusal; the drift is recorded, not prettified."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": ""}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "sample_unstated"
+    codes = [item["code"] for item in actual["deviations"]]
+    assert "request_count_drift" in codes, "the drift was dropped instead of recorded"
+    assert actual["state"] != run_evidence.PAUSED_NEEDS_DECISION
+
+
+def test_a_drift_alone_still_pauses(tmp_path):
+    """The narrow claim survives: one deviation, and a decision can resolve it."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=1,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
+    assert actual["reason"]["code"] == "request_count_drift"
+
+
+def test_a_stop_by_the_executor_on_the_request_count_is_its_own_terminal_code(tmp_path):
+    """request_count_stop: the samples did not complete, so a decision cannot complete them."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 stopped={"code": "request_count_drift",
+                                          "detail": "the executor stopped before the next call"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "request_count_stop"
+
+
+def test_a_stop_wins_over_a_drift_found_afterwards(tmp_path):
+    """Both present: the stop names the state, and the drift is still in the list."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=1,
+                                 stopped={"code": "request_count_drift", "detail": "stopped"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "request_count_stop"
+    codes = [item["code"] for item in actual["deviations"]]
+    assert "request_count_drift" in codes
+
+
+def test_a_run_blocked_before_work_is_not_a_failed_guard_for_having_no_samples(tmp_path):
+    """A run that never started has no samples; that is the block, not a missing sample."""
+    plan = _plan()
+    actual = run_evidence.record(plan, {}, samples=[], requests=0,
+                                 stopped={"code": "input_missing", "detail": "the fixture is not there"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.BLOCKED_MISSING_INPUT
+    assert actual["reason"]["code"] == "input_missing"
+
+
+def test_fixture_files_left_behind_refuse_the_write(tmp_path):
+    """Cleanup that did not happen is a deviation in the record, not housekeeping."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 temp_files={"written": ["/tmp/a", "/tmp/b"],
+                                             "removed": ["/tmp/a"], "failed": []},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "fixture_files_left"
+
+
+def test_fixture_files_all_removed_publish(tmp_path):
+    """The pass face: written and removed, and the run is not refused for it."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 temp_files={"written": ["/tmp/a"], "removed": ["/tmp/a"],
+                                             "failed": []},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.COMPLETED
+
+
+def test_a_fixture_file_that_would_not_go_refuses_the_write(tmp_path):
+    """A deletion that failed is named, with the path."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 temp_files={"written": ["/tmp/a"], "removed": [],
+                                             "failed": [{"path": "/tmp/a", "why": "permission denied"}]},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "fixture_files_left"
+    assert "/tmp/a" in actual["reason"]["detail"]
+
+
+def test_the_plan_declares_what_each_stage_writes(monkeypatch):
+    """Plan generation, approval and the run each write their own files, and plan.json twice."""
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    stages = plan["stage_writes"]
+    assert stages["plan generation"] == ["docs/runs/<plan>/plan.json"]
+    assert stages["approval"] == ["docs/runs/<plan>/approval.json"]
+    assert "docs/BENCHMARK.md" in stages["run"]
+    assert "docs/runs/<plan>/plan.json" in stages["run"]
+    assert "twice" in stages["note"]
+    run_paths = [entry["path"] for entry in plan["writes"]]
+    assert run_paths == stages["run"]
