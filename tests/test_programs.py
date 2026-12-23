@@ -52,7 +52,10 @@ def test_program_list_is_passed_through_as_returned(client, auth, monkeypatch):
     # The row is passed through as returned, plus the automation badge the list
     # adds from what has already been read. Nothing else is invented.
     row = dict(result["programs"][1])
-    assert row.pop("automation") in ("permitted", "forbidden", "not_stated")
+    # Four ways of not knowing are kept apart, so a row nothing has read is
+    # `not_read`, never `not_stated`: that would claim the policy was silent.
+    assert row.pop("automation") in ("permitted", "forbidden", "not_stated",
+                                     "not_published", "not_read", "read_failed")
     assert row.pop("automation_label", "").startswith("automation: ")
     assert row.pop("automation_source") in ("cached", "not_read")
     assert row == {"handle": "beta", "name": "Beta"}
