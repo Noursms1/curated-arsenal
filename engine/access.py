@@ -674,6 +674,7 @@ class AccessControl:
         partly understood: the baseline cannot express a suspension or a deletion,
         so answering from it would let a suspended caller through.
         """
+        payload: Any = None
         try:
             payload = self.store.load_doc()
             if payload is None:
@@ -681,7 +682,8 @@ class AccessControl:
             return _normalise_state(payload)
         except StateUnreadable as exc:
             raise AccessError(
-                "Access state cannot be read, so no key can be checked. %s" % exc,
+                "Access state cannot be read, so no key can be checked. %s%s"
+                % (exc, self._where(payload)),
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unreadable",
@@ -693,6 +695,12 @@ class AccessControl:
                 http_status=503,
                 reason="access_state_unavailable",
             )
+
+    def _where(self, payload: Any) -> str:
+        """Which document, and what it holds: the two facts a reader needs to act."""
+        path = getattr(self.store, "path", None) or getattr(self.store, "prefix", "the store")
+        keys = sorted(payload) if isinstance(payload, dict) else type(payload).__name__
+        return " (store %s, keys %s)" % (path, keys)
 
     def _seed(self) -> Dict[str, Any]:
         callers = []

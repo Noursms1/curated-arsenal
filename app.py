@@ -3744,16 +3744,17 @@ def api_whoami():
 
 
 def _automation_store():
-    """The deployment's store, or None when it cannot be reached.
+    """The badge cache's own store, or None when it cannot be reached.
 
     A badge cache that is unavailable is a cache miss, not a failed request: the
     list still answers, every row says `not stated`, and nothing claims a policy
-    was read when it was not.
+    was read when it was not. It is a store of its own: a cache that writes into
+    the access document can create a document the access layer cannot read.
     """
-    from engine import access
+    from engine import program_automation
 
     try:
-        return access.state_store_from_env(BASE_DIR)
+        return program_automation.store_from_env()
     except Exception:  # noqa: BLE001 - see the docstring
         return None
 

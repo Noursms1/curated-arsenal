@@ -349,3 +349,22 @@ def test_two_deletions_write_one_event_each_with_its_own_object(access):
     # carries the address or the name that went with the records.
     assert "ada@example.test" not in json.dumps(events)
     assert "Ada" not in json.dumps(events)
+
+
+def test_the_badge_cache_cannot_write_into_the_access_document(tmp_path, monkeypatch):
+    """The cache has its own store: it used to create a document with no version.
+
+    A badge written into a fresh store left ``{"h1:automation:...": ...}`` where the
+    access document belongs. The access layer then read a document with no version -
+    which is a refusal now, and was an empty caller list before - so one cache write
+    could stop every key from working.
+    """
+    from engine import program_automation
+
+    monkeypatch.setenv("ARSENAL_STATE_PATH", str(tmp_path / "access_state.json"))
+    badge_store = program_automation.store_from_env()
+    assert badge_store.path != str(tmp_path / "access_state.json")
+    assert program_automation.remember(badge_store, "acme", program_automation.NOT_READ,
+                                       None) is True
+    assert not (tmp_path / "access_state.json").exists()
+    assert badge_store.load_doc()
