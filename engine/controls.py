@@ -175,14 +175,33 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "fixture": "YXJzZW5hbCBjb250cm9s",
         "expect": "found",
         "marker": "arsenal control",
+        # Judged inside the field a decoder fills, not anywhere in the output: the
+        # input is base64 and decodes to this text, so a tool that echoed its input
+        # would satisfy a substring test while decoding nothing.
+        "marker_field": "decoded",
         "why": "the input is base64 and decodes to known text, so a working decoder says so",
     },
     "url_extractor": {
-        "fixture": "first https://a.example/one then https://b.example/two\n",
+        # One link per line, because the tool's own pattern runs to the end of the
+        # non-space run: a link followed by a comma extracts with the comma, and the
+        # control would then be measuring punctuation. The prose line and the repeated
+        # link are what stop the file from being the answer.
+        "fixture": (
+            "Notes for the review: three links, one of them twice.\n"
+            "https://a.example/one\n"
+            "https://a.example/one\n"
+            "https://b.example/two\n"
+            "https://c.example/three\n"
+        ),
         "fixture_suffix": ".txt",
         "expect": "found",
-        "marker": "https://b.example/two",
-        "why": "the file carries two URLs and the tool must list both",
+        # Judged on the list it returns, not on a marker: any string an extractor
+        # can report is a substring of the file it read, so a marker would be
+        # satisfied by an echo of the input and prove nothing about extraction.
+        "extract": ["https://a.example/one", "https://b.example/two",
+                    "https://c.example/three"],
+        "why": "the file carries two URLs and the tool must list both, and the list is "
+               "the evidence: an echo of the file, or one URL of the two, is not a pass",
     },
     # A source tree is a file in this repository, not a string written into this
     # table: the control has to be readable as the Python it is, and a fixture
@@ -190,7 +209,16 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
     "taint_flow": {
         "fixture_path": "tests/fixtures/taint_flow/flow.py",
         "expect": "found",
-        "marker": "sql_injection",
+        # Not the rule name: `sql_injection` can appear in a log line, a description or
+        # another finding. The sentinel exists nowhere but the tainted element, and the
+        # judgement binds it to the finding's own source and sink, so a finding that
+        # mentions it without carrying a flow does not pass.
+        "binds": {
+            "rule": "sql_injection",
+            "sentinel": "sentinel_7f3a4c",
+            "source_contains": "request.args.get",
+            "sink_contains": "cursor.execute",
+        },
         "why": "the file carries one value from a request parameter, through an "
                "assignment, into a statement that concatenates it - the condition the "
                "check looks for - and the same file holds the parameterised twin, a "
@@ -960,6 +988,133 @@ def marker_for(tool_id: str) -> Optional[str]:
     return spec.get("marker") if spec else None
 
 
+def extract_for(tool_id: str) -> Optional[List[str]]:
+    """The values an extracting tool must return, when its control is judged on them."""
+    spec = CONTROLS.get(tool_id)
+    return spec.get("extract") if spec else None
+
+
+def _strings_in(value: Any) -> List[str]:
+    """Every string in a parsed JSON value, at any depth."""
+    out: List[str] = []
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_strings_in(item))
+    elif isinstance(value, dict):
+        for item in value.values():
+            out.extend(_strings_in(item))
+    return out
+
+
+def binds_for(tool_id: str) -> Optional[Dict[str, str]]:
+    """The rule, sentinel, source and sink a reporting tool's finding must carry."""
+    spec = CONTROLS.get(tool_id)
+    return spec.get("binds") if spec else None
+
+
+def marker_field_for(tool_id: str) -> Optional[str]:
+    """The field of the tool's answer a marker is judged inside, when one is named."""
+    spec = CONTROLS.get(tool_id)
+    return spec.get("marker_field") if spec else None
+
+
+def _string_at(value: Any, field: str) -> str:
+    """The strings inside one named field of a parsed answer, joined.
+
+    Judging a marker against the whole output is not evidence: an echo of the input
+    contains it. Judging it inside the field the tool fills means the tool had to put
+    it there.
+    """
+    if not isinstance(value, dict):
+        return ""
+    return "\n".join(_strings_in(value.get(field)))
+
+
+def _bound(parsed: Any, spec: Dict[str, str]) -> bool:
+    """Whether one finding carries the sentinel and the flow it is supposed to prove.
+
+    All of it in the same finding: the rule, a source that reads outside input, a
+    sink, and the sentinel that exists nowhere but the tainted element. A finding
+    that mentions the sentinel in a description, or a log line that names the rule,
+    does not satisfy this.
+    """
+    findings = parsed.get("findings") if isinstance(parsed, dict) else None
+    for finding in findings or ():
+        if not isinstance(finding, dict):
+            continue
+        if spec.get("rule") and str(finding.get("rule") or "") != spec["rule"]:
+            continue
+        flow = finding.get("flow") or {}
+        if not isinstance(flow, dict):
+            continue
+        source = str(flow.get("source") or "")
+        sink = str(flow.get("sink") or "")
+        if spec.get("source_contains") and spec["source_contains"] not in source:
+            continue
+        if spec.get("sink_contains") and spec["sink_contains"] not in sink:
+            continue
+        sentinel = spec.get("sentinel")
+        if sentinel and sentinel not in json.dumps(finding):
+            continue
+        return True
+    return False
+
+
+def judge(tool_id: str, text: str) -> Dict[str, Any]:
+    """Whether a run did the work, and on what evidence.
+
+    Four kinds of evidence, strongest first, and none of them is "the string appears
+    somewhere in the output":
+
+      finding   the tool reported the condition in its JSON findings
+      binds     one finding carries the rule, a source, a sink and a sentinel that
+                exists nowhere but the tainted element
+      extract   the tool returned exactly the values its fixture holds, so an echo of
+                the input is not enough - the input carries more than the list
+      marker    the tool put the marker inside the field its work fills, and that
+                marker is not in the fixture the tool reads
+
+    `tests/test_control_twins.py` refuses a marker that appears in its own fixture,
+    a marker that is empty or shared by two controls, and a twin that contains the
+    sentinel or marker its positive side is judged on.
+    """
+    parsed: Any = None
+    if text:
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+    findings = parsed.get("findings") if isinstance(parsed, dict) else None
+    fired = bool(findings)
+
+    binding = binds_for(tool_id)
+    bound = _bound(parsed, binding) if binding else False
+
+    marker = marker_for(tool_id)
+    field = marker_field_for(tool_id)
+    if field:
+        saw_marker = bool(marker) and marker in _string_at(parsed, field)
+    else:
+        saw_marker = bool(marker) and bool(text) and marker in text
+
+    wanted = extract_for(tool_id)
+    extracted: Optional[bool] = None
+    if wanted is not None:
+        got = _strings_in(parsed) if parsed is not None else []
+        extracted = sorted(set(got) & set(wanted)) == sorted(set(wanted))
+
+    found = fired or bound or bool(extracted) or saw_marker
+    # A binding is stronger evidence than a finding: a finding says the tool reported
+    # something, a binding says one finding carried the sentinel and the flow it proves.
+    judged_by = ("binds" if bound else "finding" if fired else "extract" if extracted
+                 else "marker" if saw_marker else "silence")
+    return {"fired": fired, "bound": bound, "saw_marker": saw_marker,
+            "extracted": extracted, "marker": marker, "found": found,
+            "judged_by": judged_by}
+
+
 _VERIFIED: Dict[str, Dict[str, Any]] = {}
 
 
@@ -1019,24 +1174,15 @@ def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, 
                   "detail": "the control could not be run: %s: %s" % (type(exc).__name__, exc)}
         _VERIFIED[tool_id] = result
         return result
-    import json as _json
-
-    parsed: Any = None
     text = (run.get("stdout") or "").strip()
-    if text:
-        try:
-            parsed = _json.loads(text)
-        except ValueError:
-            parsed = None
-    fired = bool((parsed or {}).get("findings")) if isinstance(parsed, dict) else False
-    # A marker is the answer an offline tool prints when its work is done: an
-    # extractor lists what it extracted and a decoder prints what it decoded, and
-    # neither of those is a finding. Without this the only controls that could
-    # ever pass were the ones that report findings, so an extractor's control
-    # could only fail however well the tool worked.
-    marker = marker_for(tool_id)
-    saw_marker = bool(marker) and bool(text) and marker in text
-    found = fired or saw_marker
+    # A tool whose work is not a finding is judged on what it returned: the list an
+    # extractor produced, or the marker a decoder printed. The judgement lives in
+    # `judge` so the benchmark and the control cannot disagree about what passing is.
+    verdict = judge(tool_id, text)
+    fired = verdict["fired"]
+    marker = verdict["marker"]
+    saw_marker = verdict["saw_marker"]
+    found = verdict["found"]
     want = expected(tool_id)
     ok = (found and want == "found") or ((not found) and want == "silent")
     result = {
@@ -1047,10 +1193,13 @@ def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, 
         "fired": fired,
         "marker": marker,
         "saw_marker": saw_marker,
-        "judged_by": "finding" if fired else ("marker" if saw_marker else "silence"),
+        "extracted": verdict["extracted"],
+        "judged_by": verdict["judged_by"],
         "detail": (
             "the check found the condition its control is built to contain"
             if ok and fired else
+            "the check returned exactly the values its control holds"
+            if ok and verdict["extracted"] else
             "the check printed the marker its control is built to produce"
             if ok and saw_marker else
             "the check stayed silent on a control built to be found"

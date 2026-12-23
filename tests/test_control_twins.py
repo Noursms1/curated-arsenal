@@ -48,9 +48,10 @@ def _run(tool_id, target, timeout=90):
     run = runner.run_tool(script, argv, timeout=timeout)
     text = (run.get("stdout") or "").strip()
     payload = json.loads(text) if text else {}
-    marker = controls.marker_for(tool_id)
-    fired = bool(payload.get("findings")) or bool(marker and marker in text)
-    return {"fired": fired, "status": payload.get("status")}
+    # The same judgement the control and the benchmark use, so this test cannot
+    # disagree with them about what "fired" means for a tool that returns a list.
+    verdict = controls.judge(tool_id, text)
+    return {"fired": verdict["found"], "status": payload.get("status")}
 
 
 def test_every_twin_belongs_to_a_check_that_has_a_positive_control():
@@ -145,3 +146,145 @@ def test_the_committed_clean_containers_are_what_their_builder_writes():
     assert truth["planted"] == {}
     with open(os.path.join(ROOT, "tests", "fixtures", "dex_code", "clean.apk"), "rb") as handle:
         assert handle.read() == clean
+
+
+def _text_of(target):
+    """The bytes a tool reads at this target, as text; a URL is not a fixture."""
+    if not target:
+        return ""
+    if os.path.isfile(target):
+        with open(target, "rb") as handle:
+            return handle.read().decode("utf-8", "replace")
+    return target
+
+
+def _marker_controls():
+    return {tool_id: controls.marker_for(tool_id) for tool_id in controls.CONTROLS
+            if controls.marker_for(tool_id)}
+
+
+def test_a_marker_is_absent_from_the_fixture_it_is_supposed_to_prove():
+    """A marker the tool can read is not evidence of work: an echo would satisfy it."""
+    markers = _marker_controls()
+    assert markers, "no control is judged by a marker, so the next assertion is vacuous"
+    echoed = [(tool_id, marker) for tool_id, marker in markers.items()
+              if marker in _text_of(controls.fixture_for(tool_id))]
+    assert echoed == [], (
+        "these markers appear in the fixture the tool reads, so a tool that echoed its "
+        "input would pass its control: %r" % (echoed,))
+
+
+def test_every_marker_is_absent_from_its_twin():
+    """The twin has to prove the marker absent, not merely that the tool stayed quiet."""
+    offenders = []
+    for tool_id, marker in _marker_controls().items():
+        for twin in controls.negatives_for(tool_id):
+            if marker in _text_of(twin):
+                offenders.append((tool_id, twin))
+    assert offenders == [], (
+        "these twins contain the marker their positive side is judged on: %r" % (offenders,))
+
+
+def test_the_marker_controls_are_counted():
+    """How many controls rest on a marker, stated so the count cannot drift quietly.
+
+    A marker is only evidence where the tool transforms its input, which is why the
+    count is small and why a control that cannot satisfy the absence test above is
+    judged on the list it returns, or on a sentinel bound to a flow, instead of being
+    given a marker it cannot prove.
+    """
+    assert sorted(_marker_controls()) == ["multi_decoder_v2"]
+    assert [t for t in controls.CONTROLS if controls.extract_for(t)] == ["url_extractor"]
+    assert [t for t in controls.CONTROLS if controls.binds_for(t)] == ["taint_flow"]
+
+
+def test_a_marker_is_unique_per_control_and_never_empty():
+    """Two controls sharing a marker measure one thing twice, and an empty one proves nothing."""
+    markers = _marker_controls()
+    assert markers, "no control is judged by a marker, so this test would pass vacuously"
+    empty = [tool_id for tool_id, marker in markers.items() if not marker.strip()]
+    assert empty == [], "these controls declare an empty marker: %r" % (empty,)
+    seen = {}
+    for tool_id, marker in markers.items():
+        assert marker not in seen, (
+            "%r is the marker of both %s and %s, so it proves neither"
+            % (marker, seen[marker], tool_id))
+        seen[marker] = tool_id
+    sentinels = [spec["sentinel"] for spec in
+                 (controls.binds_for(t) for t in controls.CONTROLS) if spec]
+    assert sentinels, "no control is judged by a sentinel, so this assertion is vacuous"
+    assert len(set(sentinels)) == len(sentinels), "two controls share a sentinel: %r" % (sentinels,)
+
+
+def test_the_marker_is_judged_inside_the_field_the_tool_fills():
+    """The marker has to be where the work goes, not anywhere in the output."""
+    marker = controls.marker_for("multi_decoder_v2")
+    inside = controls.judge("multi_decoder_v2", json.dumps({"decoded": {"base64": marker}}))
+    assert inside["found"] is True and inside["judged_by"] == "marker", inside
+    elsewhere = controls.judge("multi_decoder_v2", json.dumps({"stdout": marker, "decoded": {}}))
+    assert elsewhere["found"] is False, "the marker outside the field it is judged in passed"
+
+
+def test_a_finding_must_bind_the_sentinel_to_a_source_and_a_sink():
+    """A finding that names the sentinel without a flow proves nothing about taint."""
+    spec = controls.binds_for("taint_flow")
+    assert spec, "taint_flow must declare the binding its finding is judged on"
+
+    def finding(**over):
+        base = {"rule": spec["rule"],
+                "detail": "a value reaches a sink",
+                "flow": {"source": spec["source_contains"] + "(\"id\")",
+                         "sink": spec["sink_contains"] + "(query)"},
+                "evidence": [{"snippet": "query = ... " + spec["sentinel"]}]}
+        base.update(over)
+        return base
+
+    bound = controls.judge("taint_flow", json.dumps({"findings": [finding()]}))
+    assert bound["bound"] is True and bound["judged_by"] == "binds", bound
+
+    no_flow = controls.judge("taint_flow", json.dumps({"findings": [finding(flow=None)]}))
+    assert no_flow["bound"] is False, "a finding with no flow was bound"
+
+    no_sentinel = controls.judge("taint_flow", json.dumps({"findings": [{
+        "rule": spec["rule"], "flow": {"source": spec["source_contains"], "sink": spec["sink_contains"]}}]}))
+    assert no_sentinel["bound"] is False, "a finding without the sentinel was bound"
+
+    wrong_rule = controls.judge("taint_flow", json.dumps({"findings": [finding(rule="other")]}))
+    assert wrong_rule["bound"] is False, "a finding under another rule was bound"
+
+
+def test_the_sentinel_is_absent_from_both_files():
+    """The sentinel has to exist in the tainted element and nowhere else."""
+    spec = controls.binds_for("taint_flow")
+    sentinel = spec["sentinel"]
+    positive = _text_of(controls.fixture_for("taint_flow"))
+    assert sentinel in positive, "the sentinel is not in the tainted element it marks"
+    for twin in controls.negatives_for("taint_flow"):
+        assert sentinel not in _text_of(twin), (
+            "the sentinel appears in the twin at %s, so the twin is not clean" % (twin,))
+
+
+def test_an_extractor_is_judged_on_the_list_it_returns_and_not_on_a_substring():
+    """Every URL an extractor can report is in the file, so the list is the evidence."""
+    wanted = controls.extract_for("url_extractor")
+    assert wanted, "url_extractor must declare the list its control holds"
+    fixture = _text_of(controls.fixture_for("url_extractor"))
+
+    echo = controls.judge("url_extractor", json.dumps({"urls": [fixture]}))
+    assert echo["found"] is False, "an echo of the whole file passed the control"
+
+    listed = controls.judge("url_extractor", json.dumps({"urls": list(wanted)}))
+    assert listed["found"] is True and listed["judged_by"] == "extract"
+
+    partial = controls.judge("url_extractor", json.dumps({"urls": [wanted[0]]}))
+    assert partial["found"] is False, "one URL of the two is not the list the fixture holds"
+
+
+def test_the_benchmark_and_the_control_judge_one_run_the_same_way():
+    """Two judgements of one run is how a benchmark and a control start disagreeing."""
+    wanted = controls.extract_for("url_extractor")
+    sample = json.dumps({"results": {"urls": list(wanted)}})
+    assert controls.judge("url_extractor", sample)["found"] is True
+    assert controls.judge("url_extractor", json.dumps({"results": {"urls": wanted[:-1]}}))["found"] is False
+    assert controls.judge("multi_decoder_v2", json.dumps({"decoded": {"base64": "arsenal control"}}))["judged_by"] == "marker"
+    assert controls.judge("xss_reflected", json.dumps({"findings": [{"id": 1}]}))["judged_by"] == "finding"
