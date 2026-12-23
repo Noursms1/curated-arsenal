@@ -3722,7 +3722,9 @@ def _badge_programs(result: Dict[str, Any]) -> None:
         if not isinstance(program, dict):
             continue
         entry = program_automation.recall(store, program.get("handle") or "")
-        badge = (entry or {}).get("badge") or program_automation.NOT_STATED
+        # A cache miss is `not_read`, not `not_stated`: nothing has claimed the
+        # policy is silent, because nothing has read it at this hash.
+        badge = (entry or {}).get("badge") or program_automation.NOT_READ
         program["automation"] = badge
         program["automation_label"] = program_automation.LABELS[badge]
         program["automation_source"] = "cached" if entry else "not_read"

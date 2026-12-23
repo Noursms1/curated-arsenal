@@ -34,7 +34,7 @@ def headers():
             hackerone_api.TOKEN_HEADER: "token"}
 
 
-def test_a_row_is_badged_from_the_cache_and_the_rest_say_not_stated(client, monkeypatch):
+def test_a_row_is_badged_from_the_cache_and_the_rest_say_not_read(client, monkeypatch):
     store = Store()
     program_automation.remember(store, "capital-com", program_automation.FORBIDDEN, "sha")
     program_automation.remember(store, "acme", program_automation.PERMITTED, "sha")
@@ -51,7 +51,8 @@ def test_a_row_is_badged_from_the_cache_and_the_rest_say_not_stated(client, monk
     rows = {row["handle"]: row for row in body["programs"]}
     assert rows["capital-com"]["automation"] == program_automation.FORBIDDEN
     assert rows["acme"]["automation"] == program_automation.PERMITTED
-    assert rows["unknown"]["automation"] == program_automation.NOT_STATED
+    # A row nothing has read is `not_read`: no claim that the policy is silent.
+    assert rows["unknown"]["automation"] == program_automation.NOT_READ
     assert rows["unknown"]["automation_source"] == "not_read"
     # One call for the list, none per row.
     assert len(fetched) == 1
@@ -85,4 +86,4 @@ def test_a_program_whose_policy_could_not_be_read_is_not_badged_permitted(client
         },
     )
     body = client.get("/api/hackerone/programs/acme/scope", headers=headers()).get_json()["result"]
-    assert body["automation"] == program_automation.NOT_STATED
+    assert body["automation"] == program_automation.READ_FAILED

@@ -38,14 +38,32 @@ def test_the_badge_follows_the_card_s_own_parse(state, expected):
 def test_a_brief_that_could_not_be_read_is_never_permitted():
     unavailable = {"status": "unavailable", "reason": "policy_unavailable",
                    "items": [{"id": "automated_scanning", "state": "not_stated"}]}
-    assert automation.badge(unavailable) == automation.NOT_STATED
+    assert automation.badge(unavailable) == automation.READ_FAILED
 
 
-def test_no_brief_no_automation_line_and_no_policy_text_are_all_not_stated():
-    assert automation.badge(None) == automation.NOT_STATED
-    assert automation.badge({}) == automation.NOT_STATED
-    assert automation.badge({"items": []}) == automation.NOT_STATED
-    assert automation.badge({"items": [{"id": "request_rate", "state": "stated"}]}) == automation.NOT_STATED
+def test_no_brief_and_no_automation_line_are_not_read():
+    """`not_stated` is a measurement - the policy was read and is silent. No brief is not that."""
+    assert automation.badge(None) == automation.NOT_READ
+    assert automation.badge({}) == automation.NOT_READ
+    assert automation.badge({"items": []}) == automation.NOT_READ
+    assert automation.badge({"items": [{"id": "request_rate", "state": "stated"}]}) == automation.NOT_READ
+
+
+def test_a_platform_that_publishes_no_policy_is_not_published():
+    assert automation.badge({"status": "unavailable", "reason": "no_policy_text"}) == \
+        automation.NOT_PUBLISHED
+
+
+def test_a_read_that_failed_is_read_failed():
+    assert automation.badge({"status": "unavailable", "reason": "policy_unavailable"}) == \
+        automation.READ_FAILED
+    assert automation.badge({"status": "unavailable", "reason": "profile_unreadable"}) == \
+        automation.READ_FAILED
+
+
+def test_a_policy_read_and_silent_is_not_stated():
+    assert automation.badge({"items": [{"id": "automated_scanning", "state": "not_stated"}]}) == \
+        automation.NOT_STATED
 
 
 class Store:
@@ -202,3 +220,14 @@ def test_a_program_that_gains_a_faq_changes_its_hash():
     after = automation.policy_hash(automation.policy_text(policy="P", in_scope=["a.com"],
                                                           faq=[("Q", "A")]))
     assert before and after and before != after
+
+
+def test_a_stated_prohibition_is_still_forbidden_in_both_forms():
+    """The positive cases beside Dropbox, so binding the negation cannot go blind.
+
+    A fix that stops reading "automated tools" as the subject of a prohibition must
+    keep reading the act of scanning as one.
+    """
+    assert badge_of("Scanning is prohibited on this program.") == automation.FORBIDDEN
+    assert badge_of("Automated scanning is forbidden.") == automation.FORBIDDEN
+    assert badge_of("Do not use automated scanners on our domains.") == automation.FORBIDDEN

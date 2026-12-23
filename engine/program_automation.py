@@ -3,14 +3,15 @@
 
 Today the automation answer lives on the program card, which means a person finds
 out whether a program forbids automated testing only after opening it. This module
-turns the card's own parse into a three-state badge the list can show, and it does
+turns the card's own parse into a badge the list can show, and it does
 nothing else: it reads no policy, fetches nothing, and guesses nothing. A row is
 badged only from a brief this deployment has already built.
 
 The rule that outranks the feature: `permitted` is returned only when the policy
 text was actually read and the parse found no prohibition. A policy that was never
-fetched, could not be read, or says nothing about automation is `not_stated`,
-never `permitted`. One false `permitted` sends a run where automation is banned,
+fetched, could not be read, or says nothing about automation is never
+`permitted`: it is `not_read`, `read_failed` or `not_stated`, which are three
+different claims and are kept apart. One false `permitted` sends a run where automation is banned,
 which is worse than the problem the badge solves.
 """
 from __future__ import annotations
@@ -21,13 +22,33 @@ from typing import Any, Dict, Optional
 PERMITTED = "permitted"
 FORBIDDEN = "forbidden"
 NOT_STATED = "not_stated"
+# Three ways of not knowing, kept apart because they are different claims.
+# `not_stated` says the policy was read and is silent; it is a measurement. The
+# other three say why there is no measurement: the platform publishes no such
+# field, the field exists but has not been read at the current hash, or the read
+# was attempted and failed.
+NOT_PUBLISHED = "not_published"
+NOT_READ = "not_read"
+READ_FAILED = "read_failed"
 
-BADGES = (PERMITTED, FORBIDDEN, NOT_STATED)
+BADGES = (PERMITTED, FORBIDDEN, NOT_STATED, NOT_PUBLISHED, NOT_READ, READ_FAILED)
 
 LABELS = {
     PERMITTED: "automation: permitted",
     FORBIDDEN: "automation: forbidden",
     NOT_STATED: "automation: not stated",
+    NOT_PUBLISHED: "automation: not published by this platform",
+    NOT_READ: "automation: not read yet",
+    READ_FAILED: "automation: the read failed",
+}
+
+# The brief's own reasons for being unavailable, mapped to why the badge has no
+# measurement. `no_policy_text` is the platform publishing no policy; the other two
+# are a read that was attempted and did not produce text.
+_UNAVAILABLE_REASON = {
+    "no_policy_text": NOT_PUBLISHED,
+    "policy_unavailable": READ_FAILED,
+    "profile_unreadable": READ_FAILED,
 }
 
 # The brief's own item states, mapped to the badge. `allowed` and
@@ -45,15 +66,19 @@ def badge(brief: Optional[Dict[str, Any]]) -> str:
     """The badge for one program brief, from the parse that brief already carries.
 
     A brief that is unavailable, unreadable, or built without policy text cannot
-    produce `permitted`: the item is either missing or `not_stated`, and both come
-    back as `not_stated`.
+    produce `permitted`, and it does not produce `not_stated` either: `not_stated`
+    is the claim that the policy was read and is silent, which is a measurement.
+    No brief at all is `not_read`; a platform that publishes no policy is
+    `not_published`; a read that failed is `read_failed`.
     """
     if not isinstance(brief, dict):
-        return NOT_STATED
+        return NOT_READ
+    if str(brief.get("status") or "") == "unavailable":
+        return _UNAVAILABLE_REASON.get(str(brief.get("reason") or ""), READ_FAILED)
     for item in brief.get("items") or ():
         if isinstance(item, dict) and item.get("id") == "automated_scanning":
             return _ITEM_STATE.get(str(item.get("state") or ""), NOT_STATED)
-    return NOT_STATED
+    return NOT_READ
 
 
 def policy_text(*, policy=None, in_scope=(), out_of_scope=(), rules=None, faq=()):
