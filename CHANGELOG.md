@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The screen a declared link reached is part of the record that carries its answer
+`f8d757a` - `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`,
+`docs/PROOF-PACK.md`.
+
+Every declared link is now captured twice, immediately after the send and again
+after the two-second settle, and both captures are stored inside that link's own
+record beside the response the same send returned. A value and the screen that
+produced it are one record rather than two documents to join. A capture that wrote
+no bytes or raised is an entry saying so, with the reason, instead of a missing
+entry that reads the same as a screen nobody asked for. The caller's own intent is
+not captured: its record is the one the pack reads and it keeps its shape.
+
+
 ### The proof run sends what the app declares, not only the intent a person typed
 `a4af6ea` - `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`,
 `scripts/proof_pack_sample_run.sh`, `docs/PROOF-PACK.md`, `docs/MOBILE-PROOF.md`.
