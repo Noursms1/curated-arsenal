@@ -277,10 +277,16 @@ def test_a_scope_sentence_no_longer_refuses_a_whole_program():
         "If an asset is not associated with a domain or product identified as in-scope "
         "in this Policy, do not test it as part of VRP.",
         "- Do not contact Shopify Support about the bug bounty program, including asking "
-        "about scope, and do not test vulnerabilities against support staff.",
+        "about scope, and do not test vulnerabilities against staff.",
     ):
         result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
-        assert result["status"] == "allowed", (policy, result)
+        # Not a ban on the program - and not a permission either. The sentence
+        # scopes a target; it never says whether an automated tool may run, so the
+        # answer is silence and a person decides. Reading "not refused" as
+        # "allowed" is the defect this rule was written to stop.
+        assert result["status"] == "unknown", (policy, result)
+        assert result["reason"] == "policy_unstated", (policy, result)
+        assert result["automation_reading"]["value"] == "unstated", (policy, result)
 
 
 def test_a_sentence_about_what_a_report_is_for_is_not_report_only():
@@ -296,8 +302,10 @@ def test_a_sentence_about_what_a_report_is_for_is_not_report_only():
         "sent to SpaceXSI Support."
     )
     result = program_rules.check(spacexsi, None, program_rules.CLASS_AUTOMATED)
-    assert result["status"] == "allowed", result
-    assert result["reason"] is None
+    # Not report-only, and not a permission: the text never mentions automated
+    # tools, so what it says about them is nothing, and nothing is not a yes.
+    assert result["status"] == "unknown", result
+    assert result["reason"] == "policy_unstated", result
 
     for policy in (
         # a report being about something is not a ban on testing
@@ -305,7 +313,8 @@ def test_a_sentence_about_what_a_report_is_for_is_not_report_only():
         "Reports only for security issues; billing questions go to Support.",
     ):
         verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
-        assert verdict["status"] == "allowed", (policy, verdict)
+        assert verdict["status"] == "unknown", (policy, verdict)
+        assert verdict["reason"] == "policy_unstated", (policy, verdict)
 
 
 def test_a_place_or_owner_qualifier_is_not_a_program_wide_ban():
@@ -321,7 +330,11 @@ def test_a_place_or_owner_qualifier_is_not_a_program_wide_ban():
         "Testing is not allowed in production.",
     ):
         result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
-        assert result["status"] == "allowed", (policy, result)
+        # A qualifier scopes the refusal, so this is not a program-wide ban - and
+        # it is not a permission to run a scanner either. Silence about
+        # automation, so a person decides.
+        assert result["status"] == "unknown", (policy, result)
+        assert result["reason"] == "policy_unstated", (policy, result)
 
     # the same phrase, unscoped or scoped to the program itself, still refuses
     for policy in (

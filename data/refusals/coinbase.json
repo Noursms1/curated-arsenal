@@ -27,12 +27,12 @@
   }
  ],
  "ruling": {
-  "status": "open",
+  "status": "refused",
   "reason": "gate:unstated",
-  "sentence": "We could not determine permission: the policy never mentions tooling, and the gate has no state for silence that refuses. Silence reaches the run as unstated, which the product reads as the caller's authority.",
-  "what_happened": "Today a run on this profile is refused before the silence is reached: the profile carries no required_headers block, and the gate refuses a run that would carry no identification header. That refusal answers a different question. With a header recorded the gate's status for this profile is unstated, the verdict on automation is None, and the run's own sentence says it runs on the caller's authority. So the defect is open and untested in practice: it appears the moment this program specifies a header."
+  "sentence": "We could not determine permission, and the gate now refuses that rather than passing it on: the policy never mentions tooling, the reading says so, and the run stops with the reading attached instead of reaching the caller as authority.",
+  "what_happened": "The profile records not_stated with no quote. program_rules.check finds no profile posture, so it asks program_matrix.automation_reading, which answers `unstated` because the policy never mentions automation. That reading resolves to status `unknown` with reason `policy_unstated`, and both gates refuse it: the authorisation gate (engine/engagements.py) and the route gate (app.py). The refusal carries the reading's own sentence, the policy hash, the read time and the reader version, so the run record shows what was read and why nothing ran."
  },
- "opens_when": "Coinbase states whether automated testing is allowed, or the gate gains a state for silence that refuses. The first turns this into one of the other two records; the second turns it into a refusal with the same shape.",
+ "opens_when": "Coinbase states whether automated testing is allowed, or a person records a decision for this program. Either turns this into one of the other two records.",
  "defect": {
   "what": "Silence has no refusing state. A policy that never mentions tooling reaches the run as unstated, which reads in the product as the caller's authority, so the honest recording of silence buys no safety.",
   "code": [
@@ -55,27 +55,33 @@
     "what": "the run's own sentence says it runs on the caller's authority, which is where the silence becomes the caller's decision"
    }
   ],
-  "test_that_would_pin_the_fix": "tests/test_refusals.py::test_a_silent_policy_is_not_a_permission"
+  "test_that_would_pin_the_fix": "tests/test_refusals.py::test_a_silent_policy_is_not_a_permission",
+  "fixed_by": "program_matrix.automation_reading is now the one reading on the run path, and the silent branch of program_rules.check resolves to a refusal that names the reading. Kept here rather than deleted: the record is what the defect was, and the ruling is what the code does now."
  },
  "code": [
   {
    "path": "engine/program_profiles.py",
-   "line": 335,
+   "line": 357,
    "symbol": "automation_verdict",
-   "what": "a silent profile has no verdict, so nothing refuses the run"
+   "what": "returns None for a profile that is not stated, which hands the question to the keyword reader instead of answering it"
+  },
+  {
+   "path": "engine/program_rules.py",
+   "line": 366,
+   "symbol": "_with_silence_guard",
+   "what": "puts the keyword verdict through the guard, and turns `unstated` into a refusal instead of an allowed run"
   },
   {
    "path": "engine/pipeline.py",
    "line": 256,
    "symbol": "gate_for",
-   "what": "the status a silent program reaches the run with"
+   "what": "the gate's default status is unstated, and unstated is not a refusal"
   }
  ],
  "test": {
-  "path": "tests/test_refusals.py",
-  "name": "test_a_silent_policy_is_not_a_permission",
-  "state": "xfail",
-  "what": "written to fail until the gate refuses silence. It is marked xfail(strict=True), so the day the gate is fixed the suite fails and this record has to be rewritten as a refusal."
+  "path": "tests/test_gate_silence.py",
+  "name": "test_a_program_whose_policy_says_nothing_is_never_allowed",
+  "state": "passing"
  },
  "commit": {
   "sha": "eb9ef48dcb93654691fa4a53c7958ebf222994cc",

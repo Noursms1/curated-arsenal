@@ -241,8 +241,11 @@ def test_the_gate_verdict_is_reported_as_the_apps_verdict_not_the_programs():
     policy = "If an asset is not in scope, do not test it as part of this program."
     brief = program_brief.build(policy)
     assert _item(brief, "automated_scanning")["state"] == "not_stated"
-    # the sentence scopes an asset, so it no longer refuses the whole program
-    assert brief["gate"]["status"] == "allowed"
+    # The sentence scopes an asset, so it does not refuse the whole program - and
+    # the card says the policy is silent about automation, so the gate now says
+    # the same thing instead of "allowed". The card and the gate agreeing is the
+    # point: one said "not stated" while the other said "allowed".
+    assert brief["gate"]["status"] == "unknown"
     assert brief["gate"]["phrase"] is None
 
 

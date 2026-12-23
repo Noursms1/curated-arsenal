@@ -1715,9 +1715,13 @@ def test_the_report_describes_the_session_by_label_and_never_by_material():
         step,
         "h.example",
         program=None,
+        # The permission has to be a permission for automation: a policy that
+        # welcomes testing without naming tools is silence about them, and a run
+        # on silence is refused before a session is ever described.
         profile={"handle": "acme", "name": "Acme",
-                 "automation": {"state": "allowed", "quote": "Testing is welcome."}},
-        policy="Testing is welcome. Report anything you find.",
+                 "automation": {"state": "allowed",
+                                "quote": "Automated scanning is welcome."}},
+        policy="Automated scanning is welcome. Report anything you find.",
         verify=True,
         limit=10,
         delay=0,

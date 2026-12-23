@@ -252,6 +252,85 @@ def classify_mention(line: str, heading: str = "") -> Dict[str, Any]:
     return {"class": "unrelated", "quote": text[:240]}
 
 
+# The version of the reading this module produces. A verdict that does not name
+# its reader is an assertion; with this string in the record, a later reader can
+# say which reading was applied and whether it has moved.
+READER_VERSION = "program_matrix.automation_reading/1"
+
+# A sentence is "about automation" if it names a tool, a scanner or a rate: a
+# prohibition that talks about traffic limits is talking about the thing this
+# question is about.
+_AUTOMATION_WORDS = re.compile(
+    r"(?i)automated|automation|scanner|scanning|rate limit|requests? per|traffic")
+
+# A policy is "about automation" only if it says the word. A policy that happens
+# to contain "traffic" or "requests per second" while saying nothing about
+# automated tools is a policy that does not address the question, and reading
+# those words as an answer is how silence becomes permission.
+_MENTIONS_AUTOMATION = re.compile(r"(?i)automat|scanner|scanning")
+
+
+def automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
+                       handle: Optional[str] = None) -> Dict[str, Any]:
+    """The three answers, applied to one keyword verdict. The guard, in one place.
+
+    Four readings, and only one of them is a permission:
+
+    * `restricted` - the policy forbids something and the sentence names
+      automation.
+    * `manual` - the policy restricts something and the sentence never mentions
+      automation, so it is not a verdict about automation at all.
+    * `allowed` - the reader found no prohibition and the policy does mention
+      automation. Only this one permits a run.
+    * `unstated` - the reader found nothing, or found a sentence that does not
+      address automation. Silence is a fact about the text, not a permission, so
+      this is not allowed and it is not forbidden either: it needs a person.
+
+    This is the same reading engine.program_matrix.automation_verdict has always
+    produced for the matrix, lifted out so the run path can call it instead of
+    keeping a second copy that answers "allowed" to the same silence.
+    """
+    verdict = verdict or {}
+    status = verdict.get("status")
+    sentence = (verdict.get("matches") or [{}])[0].get("sentence")
+    mentions = bool(_MENTIONS_AUTOMATION.search(str(policy or "")))
+    reading: Dict[str, Any] = {
+        "value": "unstated",
+        "quote": sentence,
+        "reason": None,
+        "reader": READER_VERSION,
+        "keyword_status": status,
+        "policy_mentions_automation": mentions,
+        "handle": handle,
+    }
+    if status == "blocked":
+        if sentence and not _AUTOMATION_WORDS.search(sentence):
+            reading.update(
+                value="manual", quote=sentence,
+                reason="a clause restricts something without addressing automation")
+            return reading
+        reading.update(value="restricted", quote=sentence,
+                       reason="a prohibition whose sentence names automation")
+        return reading
+    if status == "allowed":
+        if sentence and not _AUTOMATION_WORDS.search(sentence):
+            reading.update(
+                value="unstated", quote=sentence,
+                reason="the only sentence the reader matched does not address automation")
+            return reading
+        if not sentence and not mentions:
+            reading.update(
+                value="unstated", quote=None,
+                reason="no prohibition was found and the policy never mentions automation")
+            return reading
+        reading.update(value="allowed", quote=sentence,
+                       reason="the policy mentions automation and states no prohibition")
+        return reading
+    reading.update(value="unstated", quote=None,
+                   reason="there was no rule text to read")
+    return reading
+
+
 def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> Dict[str, Any]:
     """The program's rule about automated tools: allowed, restricted, or unstated.
 
@@ -261,37 +340,24 @@ def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> D
     """
     from engine import program_rules
 
-    automation = re.compile(r"(?i)automated|automation|scanner|scanning|rate limit|requests? per|traffic")
-
     # The text first, with no profile: a specific clause that is silent about
     # automation is a question for a person, and a profile's program-level stance
     # is not allowed to answer it. Silence in a clause is not permission.
     text_verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED,
                                        handle=None)
-    text_sentence = (text_verdict.get("matches") or [{}])[0].get("sentence")
-    if (text_verdict.get("status") == "blocked" and text_sentence
-            and not automation.search(text_sentence)):
-        return {"value": "manual", "quote": text_sentence,
+    text_reading = automation_reading(policy, text_verdict, handle=None)
+    if text_reading["value"] == "manual":
+        return {"value": "manual", "quote": text_reading["quote"],
                 "decided_by": text_verdict.get("decided_by"),
-                "reason": "a clause restricts something without addressing automation"}
+                "reader": READER_VERSION,
+                "reason": text_reading["reason"]}
 
     verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle=handle)
-    status = verdict.get("status")
-    sentence = (verdict.get("matches") or [{}])[0].get("sentence")
-    if status == "blocked":
-        # A prohibition that never mentions automation is not a verdict about
-        # automation. It goes to a human rather than being read as a ban.
-        if sentence and not automation.search(sentence):
-            return {"value": "manual", "quote": sentence, "decided_by": verdict.get("decided_by")}
-        return {"value": "restricted", "quote": sentence, "decided_by": verdict.get("decided_by")}
-    if status == "allowed":
-        # "Allowed" from the keyword rules means no prohibition was found, which
-        # is not the same as a program saying yes. With nothing in the page about
-        # automation at all, the honest answer is that it is unstated.
-        if not sentence and not automation.search(str(policy or "")):
-            return {"value": "unstated", "quote": None, "decided_by": verdict.get("decided_by")}
-        return {"value": "allowed", "quote": sentence, "decided_by": verdict.get("decided_by")}
-    return {"value": "unstated", "quote": None, "decided_by": verdict.get("decided_by")}
+    reading = automation_reading(policy, verdict, handle=handle)
+    return {"value": reading["value"], "quote": reading["quote"],
+            "decided_by": verdict.get("decided_by"),
+            "reader": READER_VERSION,
+            "reason": reading["reason"]}
 
 
 def provision_keywords(policy_dir: str = "/tmp/policies") -> List[Dict[str, Any]]:
