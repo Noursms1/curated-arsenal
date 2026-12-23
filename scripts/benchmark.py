@@ -356,6 +356,21 @@ def upper_bound(errors, samples):
     return min(1.0, (errors + 1.8) / samples)
 
 
+def fence_for(text, marker="`"):
+    """A fence longer than any backtick run inside `text`.
+
+    A quoted document that carries its own code blocks cannot be fenced with three
+    backticks: the quote's fences close the outer one and the rest of the quote reads as
+    prose, which is how docs/BENCHMARK.md came to hold three runs at once.
+    """
+    longest = 0
+    run = 0
+    for char in text or "":
+        run = run + 1 if char == marker else 0
+        longest = max(longest, run)
+    return marker * max(3, longest + 1)
+
+
 def write_report(results, path=REPORT, superseded_reason=None, timeout=45, dataset=None,
                  previous_from=None):
     # The report being replaced is read from the document it will replace, not from
@@ -450,7 +465,8 @@ def write_report(results, path=REPORT, superseded_reason=None, timeout=45, datas
                     "Its denominators were computed over the samples the tools answered, so every "
                     "`cannot_determine` and every crash left the number that was quoted as the "
                     "detection rate."))
-        L.append("```markdown\n%s\n```\n\n" % previous_text)
+        fence = fence_for(previous_text)
+        L.append("%smarkdown\n%s\n%s\n\n" % (fence, previous_text, fence))
     L.append("## Aggregate\n\n")
     L.append("Every fixture that ran is in this table, including the ones the tool could not "
              "answer. The denominator of each row is stated with it, so the arithmetic closes on "

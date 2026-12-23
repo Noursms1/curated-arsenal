@@ -104,3 +104,27 @@ def test_a_row_only_one_side_states_is_a_difference():
     assert len(moved) == 1
     assert "coverage" in moved[0]
     assert "(no such row)" in moved[0]
+
+
+def test_a_quoted_copy_is_not_read_as_the_document():
+    quoted = ("```markdown\n| positives | 16 |\n| true positives | 3 | 9 positives run |\n```\n")
+    document = DOCUMENT.replace("## The measurement this replaces", quoted + "\n## The measurement this replaces")
+    numbers = report.stated(document)
+    assert numbers.get("positives") is None
+    assert numbers["true positives"] == "19 | 21 positives run"
+
+
+def test_an_unclosed_fence_is_refused_rather_than_guessed_at():
+    broken = DOCUMENT.replace("```\n", "", 1)
+    try:
+        report.stated(broken)
+    except ValueError as exc:
+        assert "never closed" in str(exc)
+    else:
+        raise AssertionError("an unclosed fence was parsed as if the file were readable")
+
+
+def test_the_render_fences_a_quote_longer_than_the_quote_s_own_fences():
+    quoted = "text\n```python\ncode\n```\n"
+    assert report.benchmark.fence_for(quoted) == "````"
+    assert report.benchmark.fence_for("no code here") == "```"

@@ -54,6 +54,8 @@ PROVENANCE = {"project", "commit", "commit full", "measured", "python", "platfor
 
 # `| label | value | ... |` is how every table in the document states a number.
 ROW = re.compile(r"^\|\s*([^|]+?)\s*\|(.*)\|\s*$")
+# A fence opens or closes a block the document quotes rather than states.
+FENCE = re.compile(r"^(`{3,}|~{3,})")
 # A per-tool row starts with a backticked tool id and has seven cells; a fixture-hash row
 # starts with a backticked control id and has three.
 TOOL_ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|(.*)\|\s*$")
@@ -76,8 +78,20 @@ def stated(text):
     above its own tables, so the earlier rows belong to the superseded copy.
     """
     numbers = {}
+    fence = None
     for line in text.splitlines():
         line = line.strip()
+        marker = FENCE.match(line)
+        if marker:
+            run = marker.group(1)
+            if fence is None:
+                fence = run
+            elif run[0] == fence[0] and len(run) >= len(fence):
+                fence = None
+            continue
+        if fence is not None:
+            # Inside a quoted block: the superseded copy, not what this document states.
+            continue
         if not line.startswith("|"):
             continue
         cells = [cell.strip() for cell in line.strip("|").split("|")]
@@ -99,6 +113,9 @@ def stated(text):
         if label in ("term", "count", "state", "rate", "number", "field", "tool", "control"):
             continue
         numbers[label] = " | ".join(cell for cell in cells[1:] if cell)
+    if fence is not None:
+        raise ValueError("a code fence was never closed, so which rows are the live "
+                         "document and which are a quoted copy cannot be decided")
     return numbers
 
 
@@ -150,8 +167,14 @@ def main(argv=None):
             measured = stated(fh.read())
     finally:
         os.unlink(rendered)
-    with open(DOCUMENT, encoding="utf-8") as fh:
-        documented = stated(fh.read())
+    try:
+        with open(DOCUMENT, encoding="utf-8") as fh:
+            documented = stated(fh.read())
+    except ValueError as exc:
+        print("refused: %s is not readable as a document: %s. The rows a reader would trust "
+              "cannot be told apart from a quoted copy, so nothing can be compared."
+              % (os.path.relpath(DOCUMENT, ROOT), exc), file=sys.stderr)
+        return 1
 
     moved = differences(measured, documented)
     if not moved:
