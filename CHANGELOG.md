@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The recon routes read the policy too, so a run never goes out unidentified
+`5b7caba` - on `main` by merge from `fix/recon-reads-the-policy`.
+
+The single-tool route learned to read a program's policy before deciding what
+identification to send; the recon routes still sent no header at all for a
+program nobody had profiled, which is the same unidentified traffic the gate
+exists to prevent. They now follow the same rule. A run sends no identification
+header only when that run read the program's policy and found it asks for none;
+a policy that names a header refuses, a read that fails refuses with its reason,
+and nothing falls back to a reading taken earlier.
+
+For a HackerOne program the read is a fresh program-detail fetch, the same call
+the panel makes when a program is opened, paid once per run rather than once per
+host and only for programs with no profile and no record. A program reached
+through a stored engagement is read from the policy text that engagement carries,
+because that is the document the run is authorised by. An engagement with no
+policy text, or a deployment with no HackerOne key, refuses: the policy was not
+read, and an unidentified run is not the alternative.
+
+Five test modules that drive the recon routes supplied a stored engagement with
+no policy text, so their runs are now refused before the thing they test happens.
+They take a fixture that answers the identification question the way a run whose
+policy was read answers it, and the gate's own behaviour is pinned in
+tests/test_program_identification.py instead of being implied by them.
+
 ### The identification gate reads the program's policy for the run, not a profile it may not have
 `7ecde55` - on `main` by merge from `fix/identification-reads-the-policy`.
 
