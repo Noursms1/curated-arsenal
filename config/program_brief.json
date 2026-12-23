@@ -59,7 +59,22 @@
         "re:\\bdo\\s+not\\s+use\\s+automatic\\b",
         "re:\\bno\\s+automatic\\s+(?:scanners?|scanning|tools?)\\b",
         "do not use automated test-tools",
-        "re:\\bdo\\s+not\\s+use\\s+automated\\s+[a-z-]*\\s*(?:scanners?|tools?)\\b"
+        "re:\\bdo\\s+not\\s+use\\s+automated\\s+[a-z-]*\\s*(?:scanners?|tools?)\\b",
+        "re:\\bscanning\\s+is\\s+(?:strictly\\s+)?(?:prohibited|forbidden)\\b"
+      ],
+      "decided": [
+        {
+          "handle": "pdqcomprivate",
+          "quote": "Scanning is strictly prohibited.",
+          "class": "forbidden",
+          "decided_by": "the owner",
+          "decided_on": "2026-12-23",
+          "source": "the Intigriti program record for handle pdqcomprivate (programId 64f80113-969e-4c55-9649-8a044487941c), as read by the intigriti collection run",
+          "read_at": "2026-12-23",
+          "policy_sha256": null,
+          "policy_sha256_note": "not recorded here: the record is confidential and returns 403 to an unauthenticated read, so the hash belongs to the collection run's row, not to this file",
+          "scope": "forbids automated scanning, and nothing else: it is not a statement about rate and not a judgement on manual testing, and neither is inferred from it"
+        }
       ]
     },
     {
