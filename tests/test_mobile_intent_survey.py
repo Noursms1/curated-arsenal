@@ -437,3 +437,101 @@ def test_outbound_attempts_are_not_attributed_when_the_target_was_not_running():
     assert survey.target_attempts(log, []) == [], \
         "the device's own noise is not the app's attempt"
     assert survey.target_attempts(log, ["1333"]), "but it is an attempt once the pid is the target's"
+
+
+# --- the screen a declared link reached -------------------------------------
+#
+# A declared link can answer with a value and put a screen in front of the user.
+# The two are only worth something together, so the screen is captured inside the
+# same record that carries the answer, and a capture that did not happen is an
+# entry saying so rather than a record with nothing in it.
+
+
+class FakeDevice(object):
+    """Just enough device for the capture path: no adb, no emulator, no waiting."""
+
+    def __init__(self, writes=True, raises=False):
+        self.writes = writes
+        self.raises = raises
+        self.observed = 0
+
+    def clear_logs(self):
+        pass
+
+    def observe(self, package):
+        self.observed += 1
+        return {"alive": True, "crash_lines": [], "foreground": "com.example.target/.Main"}
+
+    def logcat(self):
+        return "12-22 13:16:12.502  9001  9001 I App: started\n"
+
+    def pidof(self, package):
+        return "9001"
+
+    def shell(self, command, timeout=None):
+        return 0, ""
+
+    def shell_text(self, command, timeout=None):
+        return ""
+
+    def screenshot(self, path):
+        if self.raises:
+            raise OSError("adb went away")
+        if not self.writes:
+            return False
+        with open(path, "wb") as handle:
+            handle.write(b"\x89PNG\r\n\x1a\nfake")
+        return True
+
+
+def test_a_capture_that_wrote_bytes_records_its_path_and_size(tmp_path):
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send")
+    assert shot["captured"] is True
+    assert shot["path"] == os.path.join("evidence", "screens", "declared-00-01-after-send.png")
+    assert shot["bytes"] > 0
+    assert os.path.isfile(os.path.join(str(tmp_path), shot["path"]))
+
+
+def test_a_capture_that_wrote_nothing_is_recorded_as_not_captured(tmp_path):
+    shot = survey.capture_screen(FakeDevice(writes=False), str(tmp_path), "declared-00", "02-after-2s")
+    assert shot["captured"] is False
+    assert "path" not in shot, "a path only goes in when the file was written"
+    assert shot["reason"] == "screencap wrote no bytes"
+
+
+def test_a_capture_that_raised_is_recorded_as_not_captured(tmp_path):
+    shot = survey.capture_screen(FakeDevice(raises=True), str(tmp_path), "declared-01", "01-after-send")
+    assert shot["captured"] is False
+    assert "OSError" in shot["reason"]
+
+
+def _probe(tmp_path, screenshots, monkeypatch):
+    import types
+    monkeypatch.setattr(survey, "send_intent", lambda device, harness, intent, target: {
+        "op": "send", "outcome": "started_with_result",
+        "data_back": {"code": -1, "extras": {"token": "NW-DEMO-TOKEN-0001", "account": "none"}}})
+    monkeypatch.setattr(survey.time, "sleep", lambda seconds: None)
+    args = types.SimpleNamespace(target="com.example.target", harness_package="com.pct.intentharness")
+    component = {"name": "com.example.target.Share", "kind": "activity", "exported": True}
+    intent = {"kind": "activity", "component": component["name"],
+              "action": "android.intent.action.SEND", "data": "example://share",
+              "extras": {}, "marker": None}
+    network = {"mode": "offline", "verified": True, "evidence": [], "probes": []}
+    return survey.probe_once(FakeDevice(), args, component, intent, None, network,
+                             out_dir=str(tmp_path), label="declared-00",
+                             screenshots=screenshots)
+
+
+def test_the_screen_lives_in_the_same_record_as_the_answer(tmp_path, monkeypatch):
+    record = _probe(tmp_path, True, monkeypatch)
+    token = record["response"]["data_back"]["extras"]["token"]
+    assert token == "NW-DEMO-TOKEN-0001"
+    assert [shot["at"] for shot in record["screenshots"]] == ["01-after-send", "02-after-2s"]
+    assert all(shot["captured"] for shot in record["screenshots"]), \
+        "the screen and the value it produced are one record, and both captures are in it"
+
+
+def test_the_callers_own_probe_keeps_its_shape(tmp_path, monkeypatch):
+    record = _probe(tmp_path, False, monkeypatch)
+    assert "screenshots" not in record, \
+        "the hand-named intent's record is the one the pack reads and it does not change"
