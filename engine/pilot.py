@@ -366,7 +366,7 @@ class RedisBook:
 
     def _command(self, *parts):
         try:
-            return self.base.command(*parts)
+            return self.base._command(*parts)
         except Exception as exc:  # unreachable, refused, quota: all the same to the visitor
             raise BookError(exc.__class__.__name__)
 
