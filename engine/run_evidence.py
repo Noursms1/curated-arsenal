@@ -105,6 +105,19 @@ def network_attempts(samples: Sequence[Dict[str, Any]]) -> int:
                if any(marker in str(sample.get("detail") or "") for marker in GUARD_MARKERS))
 
 
+def records_dir(plan_sha256: str, directory: Optional[str] = None,
+                root: Optional[str] = None) -> str:
+    """Where this plan's records live: in the tree beside the report, or where asked.
+
+    A run whose root is the repository writes its record into `docs/runs/<plan>/`, which is
+    the path the plan permits, so the permission and the write are the same string. A run
+    staged elsewhere keeps its records there instead, which is what a test does.
+    """
+    if directory:
+        return run_plan.directory_for(plan_sha256, directory)
+    return os.path.join(os.path.abspath(root or run_plan.ROOT), "docs", "runs", plan_sha256)
+
+
 def _hash(document: Dict[str, Any], field: str) -> str:
     body = {key: value for key, value in document.items() if key != field}
     return hashlib.sha256(run_plan.canonical(body).encode("utf-8")).hexdigest()
@@ -115,7 +128,8 @@ def _hash(document: Dict[str, Any], field: str) -> str:
 # --------------------------------------------------------------------------
 def approve(plan: Dict[str, Any], approved_by: str, words: str = "",
             scope: str = "one_run", expires_at: Optional[str] = None,
-            at: Optional[str] = None, directory: Optional[str] = None) -> Dict[str, Any]:
+            at: Optional[str] = None, directory: Optional[str] = None,
+            root: Optional[str] = None) -> Dict[str, Any]:
     """Record a decision a person made. This records one; it never makes one.
 
     Called after someone said yes, with their words, so a later reader can see who
@@ -133,7 +147,7 @@ def approve(plan: Dict[str, Any], approved_by: str, words: str = "",
     if scope == "template" and not expires_at:
         raise EvidenceError("template_expiry", "a template approval has to say when it stops "
                                                "being an approval; give it an expires_at")
-    target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+    target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory, root),
                           "approval.json")
     if os.path.isfile(target):
         raise EvidenceError("approval_not_immutable",
@@ -165,9 +179,14 @@ def load_approval(plan_sha256: str, directory: Optional[str] = None) -> Optional
         return None
 
 
-def actuals(plan_sha256: str, directory: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Every execution record for a plan, oldest first. A re-run is a new record."""
-    root = run_plan.directory_for(plan_sha256, directory)
+def actuals(plan_sha256: str, directory: Optional[str] = None,
+            root: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Every execution record for a plan, oldest first. A re-run is a new record.
+
+    Read from the tree by default: the record is published evidence, and a reader gets it
+    from the commit rather than from the machine that ran it.
+    """
+    root = records_dir(plan_sha256, directory, root)
     found = []
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         if not name.startswith("actual-") or not name.endswith(".json"):
@@ -256,7 +275,7 @@ def chain(plan: Dict[str, Any], directory: Optional[str] = None,
         if record_.get("state") != COMPLETED:
             continue
         run_id = record_.get("run_id")
-        receipt_path = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+        receipt_path = os.path.join(records_dir(plan["plan_sha256"], directory, base),
                                     "receipt-%s.json" % run_id)
         if not os.path.isfile(receipt_path):
             found.append({"code": "publication_unreceipted",
@@ -714,6 +733,7 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
            secrets_findings: Optional[Sequence[str]] = None,
            tree: Optional[Dict[str, Any]] = None,
            stopped: Optional[Dict[str, str]] = None,
+           temp_files: Optional[Dict[str, Any]] = None,
            started_at: Optional[str] = None, finished_at: Optional[str] = None,
            root: Optional[str] = None, directory: Optional[str] = None,
            run_id: Optional[str] = None, resumed_from: Optional[str] = None,
@@ -739,6 +759,10 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
         "approved_by": approval.get("approved_by"),
         "started_at": _now_stamp(started_at),
         "finished_at": _now_stamp(finished_at),
+        # The fixture files this run wrote outside the tree, and what became of them. A
+        # temp file nobody accounts for is the same defect as a write nobody declared.
+        "temp_files": (dict(temp_files) if isinstance(temp_files, dict)
+                       else {"written": list(temp_files or [])}),
         "code_commit": plan.get("code_commit"),
         "head_at_run": run_plan._git(base, "rev-parse", "HEAD"),
         "code": verify_code(plan, base),
@@ -766,7 +790,7 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
     actual["reason"] = (deviations[0] if deviations
                         else {"code": "none", "detail": "the run matched the plan"})
     actual["resume"] = RESUME[actual["state"]]
-    target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+    target = os.path.join(records_dir(plan["plan_sha256"], directory, root),
                           "actual-%s.json" % actual["run_id"])
     os.makedirs(os.path.dirname(target), exist_ok=True)
     if os.path.isfile(target):
@@ -811,7 +835,7 @@ def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
     final = destination or os.path.join(base, path)
     os.makedirs(os.path.dirname(final) or ".", exist_ok=True)
     os.replace(staging, final)
-    record_path = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+    record_path = os.path.join(records_dir(plan["plan_sha256"], directory, base),
                                "actual-%s.json" % actual["run_id"])
     receipt = {
         "plan_sha256": plan["plan_sha256"],
@@ -824,7 +848,7 @@ def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
         "published_at": _stamp(),
     }
     receipt["receipt_sha256"] = _hash(receipt, "receipt_sha256")
-    target = os.path.join(run_plan.directory_for(plan["plan_sha256"], directory),
+    target = os.path.join(records_dir(plan["plan_sha256"], directory, base),
                           "receipt-%s.json" % actual["run_id"])
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(receipt, handle, indent=2, sort_keys=True)

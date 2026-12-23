@@ -83,7 +83,7 @@ over its record with its own hash field removed.
 | `denominators` | positives, negatives and samples, counted from the steps |
 | `environment` | interpreter, implementation, platform, and the versions of the packages that can move a measurement |
 | `network` | mode (`disabled`, `local_only`, `scoped`), the scope, the expected number of requests and the unit they are counted in |
-| `writes` | every path the run may write, with `<plan>` standing for the plan's own hash |
+| `writes` | every path the run may write, with `<plan>` and `<run>` standing for the plan's own hash and the run's id |
 | `secrets` | the names of the secrets the run needs, and never their values |
 | `stop_conditions` | what stops the run, and whether it refuses the write or the run |
 
@@ -205,10 +205,16 @@ Before the move, what was written is not yet a fact.
 **U2.** The report is rendered into the run's own directory, not into the repository, and
 scanned for credential-shaped values before anything is moved.
 
-**U3.** The plan and the execution record are committed beside the report, under
-`docs/runs/<plan hash>/`. A reader in a month has the plan and the record in the same commit
-as the number, not a hash pointing at a laptop. The approval stays local: it carries a
-person's words, and the record pins its hash.
+**U3.** The plan, the approval, the execution record and the receipt are written beside the
+report, under `docs/runs/<plan hash>/`, and committed with it. A reader in a month has the
+plan and the record in the same commit as the number, not a hash pointing at a laptop. The
+approval is published with them: it carries the plan's hash and the approver's name, and an
+approval kept outside the tree is an approval nobody can check.
+
+**U3a.** The approval file exists only when a person approved that exact hash. A plan
+nobody approved has no approval file and no record: the run stops at `approval_missing`
+before it measures, so there is nothing to publish and nothing that could read as a
+decision. Absence is the state, and it is stated rather than left to a gap in a directory.
 
 **U4.** The report is moved into place with `os.replace`, and only then is the receipt
 written, carrying the published file's hash and the record's hash.
@@ -302,7 +308,7 @@ whom, and whether the run was the one decided on.
 contract. That is `docs/CI-EVIDENCE.md`.
 
 **L6.** The snapshot covers the tracked tree, because that is what a commit is. It does not
-cover ignored files: a run that writes into `.arsenal/` or another ignored path leaves no
+cover ignored files: a run that writes into `.audit/` or another ignored path leaves no
 trace in the snapshot. A write that is reverted before the comparison is invisible for the
 same reason, and a concurrent change that is not the run's is indistinguishable from one
 that is, so it fails the guard. The first two are limits of this mechanism; the third is

@@ -135,7 +135,7 @@ def _append_provenance(path, provenance):
 
 def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, root=None,
                 directory=None, resume_from=None, decision=None, decision_by=None,
-                tree_before=None, stopped=None, evidence_root=None):
+                tree_before=None, stopped=None, evidence_root=None, temp_files=None):
     """Publish a measured run, but only from a plan the run matched.
 
     The order is the point, and it is the order the contract states: the plan and the
@@ -152,11 +152,6 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     destination = destination or path
     recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
     plan = run_plan.load(plan_path, root=base)
-    permitted = run_plan.permitted_paths(plan)
-    published_under = os.path.dirname(permitted[1]) if len(permitted) > 1 else ""
-    plan_copy = permitted[1] if len(permitted) > 1 else ""
-    record_copy = permitted[2] if len(permitted) > 2 else ""
-    writes = [{"path": path_} for path_ in permitted]
 
     previous = None
     mandate = None
@@ -171,6 +166,19 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
 
     samples = samples_from(results)
     run_id = run_evidence.new_run_id()
+    # The run id exists before the write list does: two of the record's paths carry it, and
+    # a permission that cannot name the file the run writes is not a permission to write it.
+    permitted = run_plan.permitted_paths(plan, run_id)
+    # Selected by kind, not by position: the write list is a set of permissions, and a run
+    # that assumed an order would write the plan where the record goes the first time the
+    # list grew.
+    by_kind = {}
+    for entry, path_ in zip(plan.get("writes") or [], permitted):
+        by_kind.setdefault(str((entry or {}).get("kind") or ""), path_)
+    published_under = os.path.dirname(by_kind.get("report", ""))
+    plan_copy = by_kind.get("plan", "")
+    record_copy = by_kind.get("execution record", "")
+    writes = [{"path": path_} for path_ in permitted]
     before = tree_before if tree_before is not None else run_plan.tree_snapshot(base)
     after = run_plan.tree_snapshot(base)
     tree = {
@@ -180,6 +188,7 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
             before, after, permitted=[entry["path"] for entry in writes]),
     }
     common = dict(samples=samples, requests=len(samples),
+                  temp_files=temp_files if temp_files is not None else controls.written_files(),
                   network_attempts=run_evidence.network_attempts(samples),
                   writes=writes, tree=tree, stopped=stopped, root=base,
                   directory=directory, run_id=run_id)
@@ -221,14 +230,14 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     if actual["state"] == run_evidence.COMPLETED:
         # The evidence goes in beside the number: a reader in a month has the plan and the
         # record in the same commit as the table, not a hash pointing at a laptop.
-        target_dir = os.path.join(evidence, published_under)
-        os.makedirs(target_dir, exist_ok=True)
-        with open(os.path.join(evidence, plan_copy), "w", encoding="utf-8") as handle:
-            json.dump(plan, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-        with open(os.path.join(evidence, record_copy), "w", encoding="utf-8") as handle:
-            json.dump(actual, handle, indent=2, sort_keys=True)
-            handle.write("\n")
+        for relative, document in ((plan_copy, plan), (record_copy, actual)):
+            if not relative:
+                continue
+            target = os.path.join(evidence, relative)
+            os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+            with open(target, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, indent=2, sort_keys=True)
+                handle.write("\n")
 
     receipt = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
                                    root=base, directory=directory)
@@ -689,12 +698,16 @@ def main(argv=None):
         stopped = {"code": "scope_exceeded", "detail": exc.detail}
         print("stopped: %s" % exc.detail, file=sys.stderr)
     print(json.dumps(summarise(results), indent=1))
+    # The fixtures this run wrote outside the tree go now, and the record says how many went:
+    # a temp file that outlives the run is an unnamed write nobody can audit afterwards.
+    temp_files = controls.remove_written_files()
     if args.write:
         try:
             outcome = publish_run(results, args.plan, timeout=timeout,
                                   directory=args.plan_dir, resume_from=args.resume,
                                   decision=args.decision, decision_by=args.decision_by,
-                                  tree_before=tree_before, stopped=stopped)
+                                  tree_before=tree_before, stopped=stopped,
+                                  temp_files=temp_files)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
