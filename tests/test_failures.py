@@ -220,7 +220,7 @@ def test_a_smart_scan_has_one_summary_and_collapsed_output(client, auth, monkeyp
     assert result["stderr_lines"] > 0
 
 
-def test_the_workflow_carries_the_same_summary(client, auth, monkeypatch):
+def test_the_workflow_carries_the_same_summary(client, auth, monkeypatch, policy_read_named_nothing):
     import json
 
     from app import runner
