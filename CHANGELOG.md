@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### What was observed before `cfbe523` landed
+`cfbe523` - written after that commit was pushed, as its own commit, rather than
+back-dated into it.
+
+Observed before pushing `cfbe523`: one full-suite run on the same change reached 96%
+of 228 test files with no failure, then the process ended without printing its
+summary; chunks 0-3 (152 files) ran 3,084 tests with 0 failures, 0 errors and 9
+skips; the five `test_validation_*` files, the only files in the unobserved tail that
+touch the program brief or the badge, ran 28 tests with 0 failures.
+
+Not observed: a chunk-level count for chunks 4 and 5, and a summary line from any
+single run of the whole suite.
+
 ### The validation gate is merged as a rejection gate, and no finding has been validated yet
 `fb25357` - `CHANGELOG.md`, and the six commits it merges: `9ffe134`, `345f0a6`,
 `e4ab189`, `05b15bb`, `8706f9a`, `88de034`.
