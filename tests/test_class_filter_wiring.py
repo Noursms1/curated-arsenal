@@ -20,8 +20,15 @@ def _run(client, auth, tool_id, extra=None):
 
 
 def test_the_route_refuses_a_tool_whose_output_classes_nobody_declared(client, auth):
-    """The third gate refuses rather than passing a tool nobody answered for."""
-    response = _run(client, auth, "crtsh")
+    """The third gate refuses rather than passing a tool nobody answered for.
+
+    The tool here is one that is still undeclared after the 2026-12-23 batch: it
+    reads a TLS endpoint and reports ciphers and protocols, the library has no
+    class for that, so nobody has answered for it. It is classified passive, so
+    the automation policy lets it through and the class filter is the gate that
+    stops it.
+    """
+    response = _run(client, auth, "tls_ssl_analyzer_cert_chain_cipher_suite")
     assert response.status_code == 403, response.get_data(as_text=True)
     error = response.get_json()["error"]
     assert error["detail"]["reason"] == "class_needs_decision"
@@ -33,9 +40,15 @@ def test_the_route_refuses_a_tool_whose_output_classes_nobody_declared(client, a
     assert "no library class corresponds to the line" in coverage["explanation"]
 
 
-def test_the_panel_keeps_the_undeclared_row_and_says_what_is_outstanding(client, auth,
-                                                                         profile):
-    """The catalogue reads as decisions to be made, not as a product with a hole."""
+def test_the_panel_shows_every_row_and_says_what_is_outstanding(client, auth,
+                                                               profile):
+    """The catalogue reads as decisions to be made, not as a product with a hole.
+
+    The panel offers what the filter clears and keeps what it does not, with the
+    question attached. After the 2026-12-23 batch the mix is real on both sides,
+    so this asserts the two properties that must hold whatever the mix is: no row
+    is dropped, and a row that cannot run says why and what is outstanding.
+    """
     response = client.post("/api/tool_suggestions",
                            json={"program": PROGRAM, "allow_attested": True,
                                  "target": SCOPE_HOST},
@@ -44,21 +57,19 @@ def test_the_panel_keeps_the_undeclared_row_and_says_what_is_outstanding(client,
     body = response.get_json()["result"]
     rows = {item.get("id") or item.get("tool_id"): item for item in body["candidates"]}
     assert rows, "the catalogue still has to be shown"
-    # Nothing in this catalogue is declared except the header scanner, and the
-    # header scanner is not what a bare host offers first, so every row here is
-    # an outstanding decision - and every one of them is shown, with the reason.
-    undeclared = [(tool_id, row) for tool_id, row in rows.items()
-                  if tool_id != "http_security_header_scanner"]
-    assert undeclared, rows.keys()
-    for tool_id, row in undeclared:
-        assert row["runnable"] is False, tool_id
-        assert "no declared output classes" in row["refused_reason"]
-        assert row["question"], "the panel has to say what the decision is"
-    # One tool in the catalogue has been answered for, and it is the only one
-    # the panel offers.
+
+    for tool_id, row in rows.items():
+        assert isinstance(row["runnable"], bool), tool_id
+        if row["runnable"]:
+            continue
+        assert row["refused_reason"], "%r is refused with no reason" % tool_id
+        assert row["question"], "%r is refused with no question" % tool_id
+
     runnable = [tool_id for tool_id, row in rows.items() if row["runnable"]]
-    assert runnable == ["http_security_header_scanner"], runnable
-    assert body["runnable_count"] == 1
+    assert body["runnable_count"] == len(runnable), (body["runnable_count"], runnable)
+    assert runnable, (
+        "no row is runnable for a bare host, so the batch changed nothing here: %s"
+        % {t: r.get("refused_reason") for t, r in rows.items()})
 
 
 def test_a_declared_tool_runs_and_its_record_carries_the_coverage(client, auth,
