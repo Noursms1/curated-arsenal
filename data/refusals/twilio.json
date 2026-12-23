@@ -32,13 +32,13 @@
  "code": [
   {
    "path": "engine/program_profiles.py",
-   "line": 305,
+   "line": 306,
    "symbol": "automation_state",
    "what": "applies the section rule: a permission recorded for a sentence under a prohibiting heading is read as a prohibition"
   },
   {
    "path": "engine/program_profiles.py",
-   "line": 526,
+   "line": 543,
    "symbol": "section_problems",
    "what": "reports the same disagreement as a problem on the profile, which is how the record stays checkable"
   }
