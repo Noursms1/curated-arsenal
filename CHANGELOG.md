@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The validation gate is merged as a rejection gate, and no finding has been validated yet
+`fb25357` - `CHANGELOG.md`, and the six commits it merges: `9ffe134`, `345f0a6`,
+`e4ab189`, `05b15bb`, `8706f9a`, `88de034`.
+
+Merging this makes the gate a rejection gate. It does not make it a proof of
+validation, and the number of findings it has validated is still zero.
+
+That is the result of the first real test rather than a shortfall in it. The three
+findings that were raised on real hosts and withdrawn were re-run through the gate,
+and it judges none of them: with the posture rule in place it sends nothing at all,
+because neither snapchat nor epicgames has a posture that was read, and with the
+operator's override recorded it judges one and refuses the other two for stated
+reasons. A gate that will not send on the operator's authority alone, and will not
+call a finding gone when it never compared anything, produces rejections before it
+produces confirmations. The first confirmed finding will be the first time a program's
+posture was read and a recorded request still carried its condition.
+
+The three findings, row by row, with the override recorded: developer.playcanvas.com,
+`could_not_validate` (`no_comparable_evidence` - a boolean-differential names no value
+to compare); kit.snapchat.com, `could_not_validate` (`no_comparable_evidence` - the
+same); help.sketchfab.com, `not_validated` (the answer was a 302 whose Location named
+help.sketchfab.com, the same host the request went to, so the payload was carried in
+the query and the browser went nowhere). Without the override all three are
+`could_not_validate` with `posture_unknown` and no request is sent.
+
 ### A program whose posture was never read gets no validation request
 `8706f9a` - `engine/validation.py`, `engine/pipeline.py`, `app.py`,
 `tests/test_validation.py`, `tests/test_validation_posture.py`,
