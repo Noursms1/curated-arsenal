@@ -9,6 +9,34 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The proposal tree is the base plus this run, and a capture carries its hash
+`be6564e` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_proposal_tree.py`,
+`scripts/proof_pack_generated_changes.py`, `scripts/proof_pack_screens_expiry.py`,
+`scripts/proof_pack_sample_run.sh`, `engine/mobile_intent_survey.py`,
+`tests/test_proof_pack_proposal_tree.py`, `tests/test_signed_sample.py`,
+`tests/test_mobile_intent_survey.py`, `docs/PROOF-PACK.md`.
+
+The proposal branch's tree was the previous proposal's tree plus additions, so a file
+that stopped being generated stayed, a base file that stopped being overlaid stayed
+overlaid, and a hand edit on the branch rode along silently. The rule is now the base
+tree pinned by SHA with only this run's generated files over it, with the parent left
+at the previous proposal head so the branch's history is kept.
+`scripts/proof_pack_proposal_tree.py` holds it: a file that is no longer generated is
+absent from the overlay and the diff names its deletion, a base file that was
+overlaid and then released returns to its base content, a file the run never touches
+is untouched, and a hand edit on the branch disappears - which the commit message and
+the run summary now say, because a reader who does not know it will think the edit was
+lost by accident. The generated set is a manifest of paths with hashes, a path outside
+the declared list is refused, and an empty set or one without the record or the pack
+fails the run instead of proposing a tree with the evidence removed.
+
+A capture now carries the `sha256` of the file it wrote, because a size cannot tell a
+copy that turns up after the artifact expired from a different picture of the same
+length. The `screens` block also carries `expires_on`, computed from the repository's
+artifact retention setting and the run's own creation time, and says it was not read
+rather than guessing a default.
+
+
 ### The record points at the screens instead of carrying them
 `560f547` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`,
