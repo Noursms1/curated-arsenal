@@ -485,7 +485,7 @@
       ]
     },
     "tool_confidence_score": {
-      "where": "the order of the tool listing (app.py sorts by it)",
+      "where": "nowhere on a page, and it does not order the tool listing: that list is in registry order. The only place the score acts is app.py's _group_canonical, which picks the canonical tool in a group by it. The workbench says so above its tool list.",
       "groups": [
         {
           "value": 88,

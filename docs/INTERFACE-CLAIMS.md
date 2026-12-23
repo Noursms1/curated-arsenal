@@ -66,7 +66,7 @@ What would make any of these legitimate: a measurement - a control per tool fami
 
 ## The inventory: the confidence score
 
-Where it shows: the order of the tool listing (app.py sorts by it).
+Where it shows: nowhere on a page, and it does not order the tool listing: that list is in registry order. The only place the score acts is app.py's _group_canonical, which picks the canonical tool in a group by it. The workbench says so above its tool list..
 
 175 records carry a score. 69 of them sit at the review-file default, which is
 `computed` from a fact in the tree (90 when `data/reviews/<id>.md` exists, 50 when

@@ -43,6 +43,12 @@
         <section class="section">
             <h2 class="section-title">Tools</h2>
             <p>{{ tool_count }} registered tools. Search, then open one to read its review and run it.</p>
+            <p class="claim-label">
+                The confidence score these records carry is not measured. It is not printed
+                here and it does not order this list, which is in registry order; where it
+                acts, it picks the canonical tool in a group.
+                <a href="https://github.com/Noursms1/curated-arsenal/blob/main/docs/INTERFACE-CLAIMS.md">What is behind it</a>
+            </p>
             <input id="wb-search" type="text" placeholder="Search tools" autocomplete="off" class="workbench-search">
             <ul class="tool-list" id="wb-tools">
                 {% for tool in tools %}
