@@ -1544,7 +1544,8 @@ def probe_device(device, args, out_dir):
             link_record = probe_once(device, args, target_component, link_intent,
                                      link_marker, network, out_dir=out_dir,
                                      label="declared-%02d" % index, screenshots=True,
-                                     screen_budget=screen_budget)
+                                     screen_budget=screen_budget,
+                                     screen_artifact=getattr(args, "screens_artifact", None))
             link_record["declared"] = {
                 "filter": link["filter"], "action": link["action"],
                 "data": link["data"], "categories": link["categories"],
@@ -1552,6 +1553,7 @@ def probe_device(device, args, out_dir):
             records.append(link_record)
         declared["records"] = records
         record["declared"] = declared
+        record["screens"] = screens_block(getattr(args, "screens_artifact", None))
 
     after_files = file_count(device, args.target)
     touched = files_touched(device, args.target, reference)
@@ -1569,14 +1571,21 @@ def probe_device(device, args, out_dir):
     return record, 0
 
 
-def capture_screen(device, out_dir, label, at, budget=None):
+def capture_screen(device, out_dir, label, at, budget=None, artifact=None):
     """One screen, taken and recorded - or recorded as not taken.
 
     `device.screenshot` answers whether it wrote bytes, and that answer is the
-    only thing that decides whether a path goes into the record. A capture that
-    failed, wrote nothing, or raised is an entry with `captured: false` and the
-    reason: a record with no screenshot entry would be a record nobody can tell
+    only thing that decides whether the record names a capture at all. A capture
+    that failed, wrote nothing, or raised is an entry with `captured: false` and
+    the reason: a record with no screenshot entry would be a record nobody can tell
     from one where the screen was not asked for.
+
+    The entry points at the picture rather than carrying it. `artifact` is the name
+    the run's evidence is uploaded under, and `artifact_path` is the capture's own
+    path inside it; the run URL is already in the record's `source.run`, so the two
+    together find the image without repeating a URL in every capture. No runner
+    path is recorded: a path on a machine that has been torn down reads as something
+    a reader could open, and it is not.
 
     `budget` is one run's allowance in bytes, a one-item list so every capture in
     the run shares it. A capture taken after the allowance is spent is recorded as
@@ -1599,12 +1608,33 @@ def capture_screen(device, out_dir, label, at, budget=None):
     size = os.path.getsize(path)
     if budget is not None:
         budget[0] += size
-    return {"at": at, "captured": True, "path": os.path.relpath(path, out_dir),
-            "bytes": size}
+    return {"at": at, "captured": True, "artifact": artifact,
+            "artifact_path": os.path.relpath(path, out_dir), "bytes": size}
+
+
+def screens_block(artifact):
+    """What a reader needs to find the captures, and what happens when they are gone.
+
+    Written into the record rather than only into a report, because the pointer is
+    part of the evidence: an artifact is deleted after the retention period GitHub
+    sets for the repository, and a record that does not say so would leave a reader
+    concluding the picture is missing when it was simply never kept here.
+    """
+    return {
+        "artifact": artifact,
+        "where": ("the captures are in the run artifact named here, under the "
+                  "artifact_path each capture records; the run is named in source.run"),
+        "expiry": ("GitHub deletes a run's artifacts after the retention period the "
+                   "repository sets, so this pointer will one day point at nothing"),
+        "stands_without_it": ("when the artifact is gone the capture entries still state "
+                              "which screens were taken, at which point and how large they "
+                              "were, and no verdict in the pack rests on the image"),
+        "in_repository": False,
+    }
 
 
 def probe_once(device, args, component, intent, marker, network, out_dir=None,
-               label=None, screenshots=False, screen_budget=None):
+               label=None, screenshots=False, screen_budget=None, screen_artifact=None):
     """One intent, sent and observed, with everything the device will say about it.
 
     The record is the shape the probe has always written, so the declared links
@@ -1625,7 +1655,8 @@ def probe_once(device, args, component, intent, marker, network, out_dir=None,
     response = send_intent(device, args.harness_package, intent, args.target)
     screens = []
     if screenshots:
-        screens.append(capture_screen(device, out_dir, label, "01-after-send", screen_budget))
+        screens.append(capture_screen(device, out_dir, label, "01-after-send",
+                                      screen_budget, screen_artifact))
     logtext = device.logcat()
     pids = [pid for pid in device.pidof(args.target).split() if pid]
     dump = flatten_views(shell_views(device, marker)) if marker else ""
@@ -1643,7 +1674,8 @@ def probe_once(device, args, component, intent, marker, network, out_dir=None,
     time.sleep(2)
     after_late = device.observe(args.target)
     if screenshots:
-        screens.append(capture_screen(device, out_dir, label, "02-after-2s", screen_budget))
+        screens.append(capture_screen(device, out_dir, label, "02-after-2s",
+                                      screen_budget, screen_artifact))
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
     record = {
@@ -1738,7 +1770,8 @@ def render_probe(report):
             screens = record.get("screenshots") or []
             taken = [shot for shot in screens if shot.get("captured")]
             if taken:
-                screen = ", ".join("`%s`" % _cell(os.path.basename(shot.get("path")), 60)
+                screen = ", ".join("`%s:%s`" % (_cell(shot.get("artifact"), 40),
+                                                _cell(shot.get("artifact_path"), 80))
                                    for shot in taken)
             elif screens:
                 screen = "not captured: %s" % _cell(screens[0].get("reason"), 80)
@@ -1921,6 +1954,9 @@ def main(argv=None):
     parser.add_argument("--declared-max", type=int, default=MAX_DECLARED,
                         help="the most declared links to send for one component (default %d)"
                              % MAX_DECLARED)
+    parser.add_argument("--screens-artifact", default=None,
+                        help="the name this run's evidence is uploaded under; a capture "
+                             "points at it instead of carrying the picture")
     parser.add_argument("--program", default=None,
                         help="program handle: attach its policy, quoted, and judge a "
                              "probe's finding against the proof stage's four bounds")

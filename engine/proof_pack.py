@@ -962,6 +962,9 @@ def render(a_pack: Dict[str, Any]) -> str:
         "prove the file is the vendor's published build, and it does not make anything "
         "else in this pack true.")
     add("")
+    if artefact.get("screens_note"):
+        add(artefact["screens_note"])
+        add("")
     if artefact.get("members"):
         add("| member | bytes | sha256 |")
         add("| --- | --- | --- |")
