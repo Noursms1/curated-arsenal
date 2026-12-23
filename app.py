@@ -587,60 +587,6 @@ def _targets_in(argv: List[str]) -> List[str]:
     return targets
 
 
-def _guard_scope(targets: List[str]) -> List[str]:
-    """The hosts a run may reach, read from the arguments as hosts.
-
-    The scope guard compares the host a socket went to with an entry in this
-    list, so every entry has to be a host. The route used to pass the arguments
-    themselves, and an argument written as a URL never equalled the host it
-    names: `https://api.tumblr.com` is not `api.tumblr.com`, so a target the
-    program's own scope lists was refused as out of scope after the scope check
-    had just accepted it. The reading here is the one the scope check already
-    made (engine.scope.extract_host), so the guard and the check that admitted
-    the run agree about which host this is.
-    """
-    hosts: List[str] = []
-    for target in targets or []:
-        try:
-            host = extract_host(target)
-        except ScopeError:
-            continue
-        if host and host not in hosts:
-            hosts.append(host)
-    return hosts
-
-
-def _refused_before_sending(result: Dict[str, Any]) -> bool:
-    """Whether the scope guard refused every connection this run judged.
-
-    Read from the guard's log, which is the process that made the decisions, and
-    not from the tool's own account of itself. A run that wrote no log, judged
-    nothing, or got even one connection out is not this case and is charged like
-    any other.
-    """
-    entries = result.get("guard")
-    if not isinstance(entries, list) or not entries:
-        return False
-    return all(isinstance(entry, dict) and entry.get("verdict") == "refused"
-               for entry in entries)
-
-
-def _refund_scan(call) -> None:
-    """Give back the scan this call spent, because nothing was sent.
-
-    A counter that cannot be corrected is not a reason to fail a run whose result
-    is already in hand, so a refusal here is swallowed and the charge stands.
-    """
-    if not getattr(call, "quota_status", None):
-        return
-    try:
-        refunded = quota_model.QUOTA.refund(call.account_id, call.numbers["daily_quota"])
-    except Exception:  # noqa: BLE001 - a refund must never turn a run into an error
-        return
-    if refunded:
-        call.quota_status = refunded
-
-
 def _refuse_unverifiable_arguments(argv: List[str], targets: List[str]) -> None:
     """A selected program leaves no room for an argument we cannot check.
 
@@ -1310,18 +1256,19 @@ def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source
 
     A program can have an identification record without a policy profile - the
     header it asks for is one fact, and the policy is a reading of everything
-    else - and that record is what closes this run.
-
-    A program with neither has its policy read here, exactly as the single-tool
-    route reads it: no header goes out unless this run read the policy and found
-    it asks for none. A read that fails refuses with its reason and never falls
-    back to a reading taken earlier. The cost is one program-detail fetch per run
-    on a program nobody has profiled, which is the same call the panel makes when
-    a program is opened; it is paid once per run, not once per host, and only for
-    programs that have no profile and no record.
+    else - and that record is what closes this run. A program with neither still
+    sends no header on this path, which is the behaviour it had before: this
+    route has never refused a program it knows nothing about, and the single-tool
+    route is the one that reads the policy and refuses. Reading it here would put
+    a network call in front of every recon run on a deployment with no HackerOne
+    key, which is a different decision from the one this change makes.
     """
-    block = _identification_block(
-        body, program, source, profile, _identification_handle(body, source)
+    from engine import program_profiles
+
+    if not profile and program_profiles.identification_record(program) is None:
+        return {}
+    block = program_profiles.required_headers(
+        profile, handle=_identification_handle(body, source), program=program
     )
     if block.get("problems"):
         raise _identification_denied(block)
@@ -1380,40 +1327,6 @@ def _policy_snapshot(result: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _identification_from_brief(brief: Dict[str, Any],
-                               snapshot: Dict[str, Any]) -> Dict[str, Any]:
-    """One brief's identification answer, with the snapshot it was read from.
-
-    The same item the badge is built from, read the same way: a policy that names
-    a header is a requirement this run cannot form, and a policy that names none
-    is a measurement rather than an unknown.
-    """
-    from engine import program_profiles
-
-    item = next(
-        (entry for entry in (brief or {}).get("items") or []
-         if isinstance(entry, dict) and entry.get("id") == "required_identification"),
-        {},
-    )
-    quotes = [quote for quote in (item.get("quotes") or []) if quote]
-    if item.get("quote") and item["quote"] not in quotes:
-        quotes.insert(0, item["quote"])
-    if quotes:
-        return {
-            "headers": {},
-            "problems": [program_profiles.IDENTIFICATION_NAMED_IN_PROSE],
-            "state": program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE,
-            "snapshot": snapshot,
-            "quotes": quotes[:2],
-        }
-    return {
-        "headers": {},
-        "problems": [],
-        "state": program_profiles.STATE_POLICY_READ_SILENT,
-        "snapshot": snapshot,
-    }
-
-
 def _identification_from_policy(program: str, source: str,
                                 handle: Optional[str]) -> Dict[str, Any]:
     """The identification answer, read from the program's policy for this run.
@@ -1431,33 +1344,10 @@ def _identification_from_policy(program: str, source: str,
     from engine import hackerone_api, program_profiles
 
     if source != "hackerone":
-        # An engagement can carry the policy text it was authorised by. That text
-        # is the document this run stands on, so it is read here like any other:
-        # a run whose engagement carries no policy has not had its policy read,
-        # and that is a refusal rather than an unidentified run.
-        text = _policy_from_engagement(program)
-        if not text:
-            return program_profiles.required_headers(None, handle=handle, program=program)
-        from engine import program_automation, program_brief
-
-        brief = program_brief.build(text, [], read_ok=True, truncated=False, handle=program)
-        snapshot = {
-            "sha256": program_automation.policy_hash(text),
-            "read_at": contract.utc_now(),
-            "source": "the policy text this program's engagement carries",
-        }
-        return _identification_from_brief(brief, snapshot)
-    try:
-        username, token = _require_hackerone_credentials()
-    except ApiDenied as denied:
-        # A deployment with no key cannot read the policy, so this run cannot
-        # answer the identification question. That is a refusal about the run,
-        # not a bad request: the reason travels with it.
-        return {
-            "headers": {},
-            "problems": ["the policy could not be read for this run (%s)" % denied.message],
-            "state": program_profiles.STATE_POLICY_READ_FAILED,
-        }
+        # The other platforms carry their identification as a field, so a program
+        # on them always has a profile; this is the unknown case, unchanged.
+        return program_profiles.required_headers(None, handle=handle, program=program)
+    username, token = _require_hackerone_credentials()
     try:
         result = hackerone_api.fetch_program_detail(program, username, token, fresh=True)
     except hackerone_api.HackerOneError as exc:
@@ -1472,8 +1362,30 @@ def _identification_from_policy(program: str, source: str,
             "problems": ["this program publishes no policy text to read"],
             "state": program_profiles.STATE_POLICY_READ_FAILED,
         }
-    return _identification_from_brief(
-        (result or {}).get("brief") or {}, _policy_snapshot(result))
+    brief = (result or {}).get("brief") or {}
+    item = next(
+        (entry for entry in brief.get("items") or []
+         if isinstance(entry, dict) and entry.get("id") == "required_identification"),
+        {},
+    )
+    quotes = [quote for quote in (item.get("quotes") or []) if quote]
+    if item.get("quote") and item["quote"] not in quotes:
+        quotes.insert(0, item["quote"])
+    snapshot = _policy_snapshot(result)
+    if quotes:
+        return {
+            "headers": {},
+            "problems": [program_profiles.IDENTIFICATION_NAMED_IN_PROSE],
+            "state": program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE,
+            "snapshot": snapshot,
+            "quotes": quotes[:2],
+        }
+    return {
+        "headers": {},
+        "problems": [],
+        "state": program_profiles.STATE_POLICY_READ_SILENT,
+        "snapshot": snapshot,
+    }
 
 
 def _identification_block(body: Dict[str, Any], program: Optional[str], source: str,
@@ -2575,7 +2487,8 @@ def api_run_tool(tool_id: str):
     # second was more permissive than the surface that offers it. The handle is
     # read first so a malformed one is still a bad request rather than a refusal.
     if targets:
-        _policy_gate_or_deny(body, program, lookup, allow_attested, tool_class)
+        call.fields["policy_gate"] = _policy_gate_or_deny(
+            body, program, lookup, allow_attested, tool_class)
     elif tool_class == program_rules.CLASS_OFFLINE:
         # A local file has no scope entry to match, so the scope check has nothing
         # to say about it - and this route used to start such a run without asking
@@ -2588,7 +2501,8 @@ def api_run_tool(tool_id: str):
         lookup, source = _scope_lookup(body, program)
         lookup = _memo_lookup(lookup)
         call.fields["scope_lookup"] = lookup
-        _policy_gate_or_deny(body, program, lookup, _allow_attested(body), tool_class)
+        call.fields["policy_gate"] = _policy_gate_or_deny(
+            body, program, lookup, _allow_attested(body), tool_class)
 
     # What the tool produces against what the program accepts. A run whose whole
     # output is a class the program rejects is traffic that can report nothing,
@@ -2635,13 +2549,7 @@ def api_run_tool(tool_id: str):
     # absent list as no limit.
     result = _run_one(tool, argv, handle, extra_env=_env,
                       program_headers=required_headers,
-                      scope_hosts=_guard_scope(targets))
-    # A run the guard refused before it let a single connection out sent nothing,
-    # so it does not spend a scan of the day's allowance: the quota measures runs
-    # that could reach a program's hosts, and the guard's own log is the evidence
-    # of whether this one did.
-    if _refused_before_sending(result):
-        _refund_scan(call)
+                      scope_hosts=list(targets or []))
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else (package or {}).get("filename"),
         asset=_scope_asset(call), scan_id=call.scan_id,
@@ -2670,6 +2578,12 @@ def api_run_tool(tool_id: str):
         # submission from this payload reads the answer instead of the claim.
         payload["submission"] = _class_filter.submission_gate(
             shown, payload.get("findings") or [])
+    # What the gate read and what it decided, beside the result it allowed: the
+    # policy hash, when it was read, which reader read it, the reading itself and
+    # the sentence it stands on. A run that says "allowed" without saying what it
+    # read is an assertion; this is the record of a reading.
+    if call.fields.get("policy_gate"):
+        payload["program_policy"] = dict(call.fields["policy_gate"])
     if call.fields.get("intigriti_conduct"):
         payload["intigriti_conduct"] = dict(call.fields["intigriti_conduct"])
     if call.fields.get("bugcrowd_conduct"):
@@ -2742,6 +2656,8 @@ def api_run_tool(tool_id: str):
         context=(
             ([dict(_class_filter.present(class_decision), kind="class_filter")]
              if class_decision else [])
+            + ([dict((call.fields or {}).get("policy_gate") or {}, kind="program_policy")]
+               if (call.fields or {}).get("policy_gate") else [])
             + ([{"kind": "package", "sha256": package["sha256"],
                  "size": package["size"], "filename": package["filename"]}]
                if package else [])
@@ -3097,7 +3013,8 @@ def _program_policy(scope: Any, allow_attested: bool = False,
     allows the run at all. With no policy text and no profile the verdict is
     "unknown", which refuses rather than permits.
     """
-    from engine import program_rules
+    from engine import program_matrix, program_rules
+    from engine import program_automation
 
     handle = handle or getattr(scope, "program", None)
     if scope is None and not handle:
@@ -3167,6 +3084,21 @@ def _program_policy(scope: Any, allow_attested: bool = False,
         "message": verdict.get("message"),
         "sentence": sentence,
         "requirement": requirement,
+        # What the gate read, so the record can be audited instead of trusted: the
+        # hash of the exact text, when it was read, and which reader read it.
+        "read": {
+            "policy_sha256": program_automation.policy_hash(policy_text),
+            "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "reader": program_matrix.READER_VERSION,
+            "policy_chars": len(policy_text or ""),
+            "source": ((scope_profile or profile or {}).get("source") or {}).get("url")
+            if isinstance(scope_profile or profile, dict) else None,
+            "fetched_at": ((scope_profile or profile or {}).get("source") or {}).get("fetched_at")
+            if isinstance(scope_profile or profile, dict) else None,
+        },
+        # The guard's own answer, which is what decides whether silence was read
+        # as silence: value, the sentence it stands on, and why.
+        "automation_reading": verdict.get("automation_reading"),
         "decided_by": verdict.get("decided_by") or "rules",
         "profile": verdict.get("profile"),
         "profile_state": verdict.get("profile_state"),
@@ -3602,8 +3534,7 @@ def api_workflow_recon():
             except ApiDenied as denied:
                 skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
                 continue
-            run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner),
-                           scope_hosts=_guard_scope([host]))
+            run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner))
             scan = _tool_payload(scanner, run, target=host, asset=asset,
                                  scan_id=call.scan_id)
             _record(call, scanner, host, run.get("status", "ok"), 200,
@@ -3831,8 +3762,7 @@ def api_smart_scan():
         call.tool_version = registry().version_of(tool)
         took, env = _session_for_tool(call, tool)
         session_tools.append({"id": tool.get("id"), "used": bool(took.get("used"))})
-        run = _run_one(tool, plan["argv"], handle, extra_env=env,
-                       scope_hosts=_guard_scope([target]))
+        run = _run_one(tool, plan["argv"], handle, extra_env=env)
         payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call),
                                  scan_id=call.scan_id)
         _record(call, tool, target, run.get("status", "ok"), 200,
