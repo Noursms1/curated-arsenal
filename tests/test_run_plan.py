@@ -11,6 +11,7 @@ to accept has not been seen to fire.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import tempfile
@@ -1313,3 +1314,71 @@ def test_the_generated_plan_round_trips_through_disk_unchanged(tmp_path, monkeyp
         "the sidecar names %s and the generated plan that loads beside it hashes to %s"
         % (sidecar["plan_sha256"], loaded["plan_sha256"]))
     assert len(loaded["steps"]) == loaded["denominators"]["samples"] > 1
+
+
+# --------------------------------------------------------------------------
+# The canonical form, pinned
+# --------------------------------------------------------------------------
+# A known document, the exact bytes `canonical()` must produce for it, and the hash of
+# those bytes. Every rule in the docstring has a place in this text:
+#
+#   sorted keys, at every depth      "a" < "big" < "ctl" < "nested" < "z", and inside
+#                                    "nested", "alpha" < "beta"
+#   no whitespace between tokens     `,` and `:` with nothing after them
+#   UTF-8 characters, not escapes    "é", "β" and "→" appear as themselves
+#   control characters are escaped   the 0x01 in "ctl" is the six characters \u0001
+#   integers only, written in full   -1, 0 and a thirty-digit integer, no exponent
+#   true, false, null                the only literals
+#
+# If any of that changes, this test fails here rather than every hash in the project
+# changing silently and every approval in the record becoming unverifiable.
+CANONICAL_FIXTURE = {
+    "a": [1, 0, -1, True, False, None],
+    "big": 123456789012345678901234567890,
+    "ctl": "a\u0001b",
+    "nested": {"beta": "β", "alpha": "é"},
+    "z": "a→b",
+}
+CANONICAL_TEXT = ('{"a":[1,0,-1,true,false,null],"big":123456789012345678901234567890,'
+                  '"ctl":"a\\u0001b","nested":{"alpha":"é","beta":"β"},"z":"a→b"}')
+CANONICAL_SHA256 = "a6ee7260185ce710fdec2469adf85a0eaf4436422a4d4dfb6609b13cbb3d6b07"
+
+
+def test_the_canonical_form_is_pinned_by_a_known_document():
+    """The bytes, not just the hash: a changed escaping rule is a change to every hash in
+    the project, and this names which rule moved."""
+    assert run_plan.canonical(CANONICAL_FIXTURE) == CANONICAL_TEXT
+    # The hash is of the literal text, not of whatever the code happens to produce: this
+    # line recomputes it from the pinned bytes, so the two literals check each other.
+    assert hashlib.sha256(CANONICAL_TEXT.encode("utf-8")).hexdigest() == CANONICAL_SHA256
+    assert run_plan.plan_hash(CANONICAL_FIXTURE) == CANONICAL_SHA256
+
+
+def test_the_simplest_document_hashes_to_its_pinned_value():
+    """One key, one value, one hash. A reader reimplementing the form has a second, tiny
+    case to check against, and a change to the form cannot hide in a large document."""
+    assert run_plan.canonical({"k": "v"}) == '{"k":"v"}'
+    assert run_plan.plan_hash({"k": "v"}) == (
+        "666c1aa02e8068c6d5cc1d3295009432c16790bec28ec8ce119d0d1a18d61319")
+
+
+def test_the_hash_field_itself_is_outside_the_hash():
+    """`plan_sha256` is removed before hashing, so the same content seals to the same hash
+    however many times it is sealed - and a document carrying a different hash for the same
+    content is a document that was edited."""
+    once = run_plan.seal(dict(CANONICAL_FIXTURE))
+    twice = run_plan.seal(dict(once))
+    assert once == twice
+    assert run_plan.plan_hash(once) == CANONICAL_SHA256
+    assert run_plan.plan_hash(twice) == CANONICAL_SHA256
+
+
+@pytest.mark.parametrize("value", [0.0, -0.0, 1.5, float("nan"), float("inf")])
+def test_no_float_has_a_canonical_form_negative_zero_included(value):
+    """Negative zero is the case worth naming: it compares equal to 0 and prints as -0.0,
+    so a form that accepted it would carry two spellings of one value into a hash. It is
+    refused like every other float rather than normalised to 0, because normalising is a
+    rule a reader has to know and cannot see in the document."""
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.canonical({"n": value})
+    assert refused.value.code == "canonical_number"
