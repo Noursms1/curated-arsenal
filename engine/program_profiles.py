@@ -259,6 +259,18 @@ def unreadable_reason(profile: Optional[Dict[str, Any]]) -> Optional[str]:
     return None
 
 
+# A sentence that is about automation says so. The words are the ones a policy
+# uses when it means automated testing; "traffic" and "requests per second" are
+# deliberately absent, because a policy can set a rate without ever saying
+# whether a tool may run, and that is the silence this field exists to keep.
+_ADDRESSES_AUTOMATION = re.compile(r"(?i)automat|scanner|scanning|rate limit|tool")
+
+
+def _addresses_automation(quote: Optional[str]) -> bool:
+    """Whether a quoted sentence says anything about automated testing at all."""
+    return bool(quote and _ADDRESSES_AUTOMATION.search(str(quote)))
+
+
 def permission_attaches_to_automation(quote: Optional[str]) -> Optional[bool]:
     """Whether the permission in a sentence is a permission for automated testing.
 
@@ -320,6 +332,15 @@ def automation_state(profile: Optional[Dict[str, Any]]) -> Optional[str]:
         for section in (entry.get("section"), automation_section(profile)):
             if section_is_prohibitive(body, section):
                 return AUTOMATION_FORBIDDEN
+    if state == AUTOMATION_ALLOWED and not _addresses_automation(entry.get("quote")):
+        # A recorded `allowed` has to stand on a sentence that is about
+        # automation. Robinhood and Wolt are the live cases: their automation
+        # quote is a request-header instruction, and their own note says the
+        # policy "states no prohibition" - which is silence, not permission. A
+        # header instruction is a real requirement and it is not an answer to
+        # whether a scanner may run, so the state is silence and the gate sends
+        # it to a person.
+        return AUTOMATION_NOT_STATED
     return state
 
 
@@ -340,7 +361,13 @@ def automation_verdict(profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, 
     section = automation_section(profile)
     verdict: Dict[str, Any] = {
         "state": state,
-        "status": "blocked" if state == AUTOMATION_FORBIDDEN else "allowed",
+        # `not_prohibited_in_snapshot` is not a permission and it is not a
+        # prohibition: its own message says a run needs a decision rather than an
+        # assumption. It resolves to "unstated", which the route refuses, instead
+        # of to "allowed", which starts the run.
+        "status": ("blocked" if state == AUTOMATION_FORBIDDEN
+                   else "unstated" if state == AUTOMATION_NOT_PROHIBITED
+                   else "allowed"),
         "needs_validation": state in (AUTOMATION_NEEDS_VALIDATION, AUTOMATION_NOT_PROHIBITED),
         "quote": quote,
         "section": section,
