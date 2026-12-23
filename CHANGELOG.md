@@ -9,6 +9,28 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### A run that observed the same thing proposes nothing
+`8cc76f5` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_record_same.py`,
+`engine/proof_pack.py`, `tests/test_proof_pack.py`, `docs/PROOF-PACK.md`.
+
+Keeping the screens with the record bounded one run and not the history: every run
+writes a new `produced_at` and run URL, so every run proposed a record and about
+1.03 MiB of screens, and a hundred runs would leave a hundred mebibytes of emulator
+screenshots behind for a sample that never changed.
+
+The proposal step now compares first. `engine/proof_pack.same_observations()` takes
+out what only says when and where the run happened - `produced_at`,
+`probe_seconds`, the run URL - and if what remains is equal the run proposes
+nothing and leaves the committed record and screens in place. The comparison is on
+the record and never on the image bytes: an outcome that changed, a marker that
+moved, a capture that did not happen or one recorded at another point all count,
+while the capture's recorded size does not, because it is a property of the image
+and an emulator clock drawn into the status bar changes it without changing what the
+run observed. `scripts/proof_pack_record_same.py` answers 0, 1 or 2 for the shell,
+and anything but 0 is proposed, so a record that cannot be read is reviewed rather
+than skipped.
+
+
 ### The screen a declared link reached is part of the record that carries its answer
 `f8d757a` - `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`,
 `docs/PROOF-PACK.md`.
