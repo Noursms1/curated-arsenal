@@ -21,6 +21,16 @@
       "date": "2026-12-23",
       "evidence": "run 2026-12-23 00:34, 00:35 and 01:10 UTC against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com, no host outside those three touched. Before the posture rule: 3 findings entered, 0 validated, 3 not_validated, 3 requests. After it, by default: 3 entered, 0 judged, 3 could_not_validate (posture_unknown), 0 requests, because neither snapchat nor epicgames has a posture that was read. With the operator's explicit override recorded: 3 judged, 0 validated, 1 not_validated (the redirect: 'the Location names help.sketchfab.com, the same host the request went to: the payload was carried in the query and the browser went nowhere'), 2 could_not_validate (no_comparable_evidence: a boolean-differential names no value to compare), 1 request used.",
       "status": "run by hand; not in CI"
+    },
+    {
+      "id": "benchmark_report",
+      "file": "benchmark_report.py",
+      "problem": "docs/BENCHMARK.md carried numbers a person produced once, the run at 7a79049 on 2026-12-22. Nothing re-measured them, so a change to a control, to a fixture or to a tool moved recall and coverage in the code and left the document saying what it said before. A number that only exists because someone typed it is a claim about a measurement, not a measurement.",
+      "input": "engine/controls.py (the controls and their negative twins), docs/TOOL-MATRIX.md (the per-tool rows the run schedules from), and the tool scripts in data/scripts that the controls are pointed at. Nothing is typed into the document by hand.",
+      "output": "a verdict, and the difference when there is one. --check measures every fixture, renders the document this tree would publish into a temporary file, reads the numbers out of that render and out of the committed docs/BENCHMARK.md, and exits non-zero naming every number or per-tool row that moved. It writes no file in the repository.",
+      "date": "2026-12-23",
+      "evidence": "the comparison itself. A run on a tree whose controls have not moved prints ok and exits 0; the same command on the tree at a9b1241 measures 19 true positives, 14 true negatives, 1 test run failure and 4 cannot_determine, which is what the live part of docs/BENCHMARK.md states, and then refuses the document on 9 rows because its header and two tables still carry the oldest run embedded inside it.",
+      "status": "run by hand: python3 hunt-scripts/benchmark_report.py --check --timeout 45"
     }
   ]
 }
