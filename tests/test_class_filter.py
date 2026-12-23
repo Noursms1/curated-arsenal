@@ -40,10 +40,19 @@ def test_case_1_a_tool_whose_only_output_is_rejected_is_filtered_with_its_quote(
     assert "Missing security headers" in decision["quote"]
 
 
-def test_case_2_mixed_output_passes_and_the_rejected_part_is_suppressed_and_recorded():
+def test_case_2_mixed_output_passes_and_the_rejected_classes_are_recorded():
+    """The findings are kept, and the classes the program excludes are named.
+
+    Nothing filters a finding by class today, so the decision says what happened:
+    the run proceeded, the findings were stored in full, and findings from these
+    classes must not be submitted here.
+    """
     decision = class_filter.decide("mixed_scanner", REJECTED, DECLARED)
     assert decision["decision"] == class_filter.PARTIAL
-    assert decision["suppressed"] == ["missing_security_header"]
+    assert decision["program_excluded_classes"] == ["missing_security_header"]
+    assert "suppressed" not in decision
+    assert "not filtered by class" in decision["reason"]
+    assert "must not be submitted" in decision["reason"]
     assert "exposed_file" in decision["classes"]
 
 
@@ -174,3 +183,44 @@ def test_every_declaration_names_a_known_class_or_no_finding_at_all():
     package_row = declarations["tools"]["apk_surface"]
     assert package_row["action"] == "local_file_read"
     assert set(package_row["output_classes"]) <= known
+
+
+def test_a_record_that_says_suppressed_is_read_as_excluded_classes_with_a_warning():
+    """The old key claimed something the pipeline never did, and history is not rewritten.
+
+    A stored record is evidence of what that build said, so the mapping happens
+    on read: the classes appear under the name that states what happened, and the
+    record says it was written by an older build.
+    """
+    legacy = {"decision": class_filter.PARTIAL, "tool": "mixed_scanner",
+              "classes": ["missing_security_header", "exposed_file"],
+              "suppressed": ["missing_security_header"], "quote": "a quote"}
+    shown = class_filter.present(legacy)
+    assert shown["program_excluded_classes"] == ["missing_security_header"]
+    assert "suppressed" not in shown
+    assert shown["legacy_record"] is True
+    assert "no finding was ever filtered by class" in shown["legacy_warning"]
+    # A record written after the change is presented unchanged.
+    current = class_filter.decide("mixed_scanner", REJECTED, DECLARED)
+    assert class_filter.present(current) == current
+
+
+def test_the_submission_gate_stops_findings_that_cannot_be_shown_to_be_outside():
+    """A warning is not a gate. Keeping the finding is right; sending it is not."""
+    decision = class_filter.decide("mixed_scanner", REJECTED, DECLARED)
+    assert decision["decision"] == class_filter.PARTIAL
+    unclassed = class_filter.submission_gate(decision, [{"title": "a header gap"}])
+    assert unclassed["allowed"] is False
+    assert unclassed["blocked"] == ["missing_security_header"]
+    assert "carry no class id" in unclassed["reason"]
+    # A finding classed as the excluded class is still stopped.
+    assert class_filter.submission_gate(
+        decision, [{"class": "missing_security_header"}])["allowed"] is False
+    # A finding classed as the part the program keeps is allowed through.
+    assert class_filter.submission_gate(
+        decision, [{"class": "exposed_file"}])["allowed"] is True
+    # Nothing to submit is not a block.
+    assert class_filter.submission_gate(decision, [])["allowed"] is True
+    # A decision that excludes nothing never blocks.
+    assert class_filter.submission_gate(
+        class_filter.decide("clean_scanner", REJECTED, DECLARED), [{"title": "x"}])["allowed"] is True

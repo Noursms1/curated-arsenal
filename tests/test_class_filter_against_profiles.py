@@ -78,7 +78,7 @@ def test_an_unmapped_row_does_not_suppress_a_real_finding():
     exposed_file is a file that is not. Mapping one onto the other would suppress it."""
     decision = class_filter.decide("env_scanner", ROWS, DECLARED)
     assert decision["decision"] == class_filter.PASSES
-    assert decision["suppressed"] == []
+    assert decision["program_excluded_classes"] == []
 
 
 def test_the_wave_row_passes_and_carries_its_coverage():
