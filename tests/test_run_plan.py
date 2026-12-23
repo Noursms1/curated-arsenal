@@ -1154,3 +1154,44 @@ def test_a_refusal_is_read_from_the_guard_log_and_not_from_the_sample_reason(tmp
     assert run_evidence.network_attempts([sample]) == 1
 
 
+
+
+def test_publishing_with_the_mandate_the_run_holds_does_not_claim_the_approval_twice(tmp_path):
+    """The first complete run of the success path found this: the CLI authorised, measured,
+    then authorised again to publish, and the second call found its own claim on the one-run
+    approval and refused the run it had just made.
+
+    The claim is taken once, by the run that owns it. A command that authorised before it
+    measured hands that mandate to the publish step.
+    """
+    plan = _plan()
+    run_evidence.approve(plan, "Nour", words="go", directory=str(tmp_path))
+    stored = tmp_path / "plan.json"
+    stored.write_text(json.dumps(plan), encoding="utf-8")
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    destination = tmp_path / "BENCHMARK.md"
+    outcome = benchmark.publish_run(_results(), str(stored),
+                                    path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+                                    destination=str(destination), directory=str(tmp_path),
+                                    evidence_root=str(tmp_path), mandate=mandate)
+    assert destination.is_file()
+    assert outcome["actual"]["state"] == run_evidence.COMPLETED
+    assert outcome["actual"]["approval_sha256"] == mandate["approval"]["approval_sha256"]
+
+
+def test_a_mandate_taken_for_another_plan_is_refused(tmp_path):
+    """Handing over a mandate does not widen it: it names the plan it was taken for."""
+    plan = _plan()
+    run_evidence.approve(plan, "Nour", words="go", directory=str(tmp_path))
+    stored = tmp_path / "plan.json"
+    stored.write_text(json.dumps(plan), encoding="utf-8")
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    other = _plan(dataset="controls-v1")
+    mandate["approval"]["plan_sha256"] = other["plan_sha256"]
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        benchmark.publish_run(_results(), str(stored),
+                              path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+                              destination=str(tmp_path / "BENCHMARK.md"),
+                              directory=str(tmp_path), evidence_root=str(tmp_path),
+                              mandate=mandate)
+    assert refused.value.code == "approval_scope"

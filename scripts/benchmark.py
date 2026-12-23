@@ -168,7 +168,8 @@ def _append_provenance(path, provenance):
 
 def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, root=None,
                 directory=None, resume_from=None, decision=None, decision_by=None,
-                tree_before=None, stopped=None, evidence_root=None, temp_files=None):
+                tree_before=None, stopped=None, evidence_root=None, temp_files=None,
+                mandate=None):
     """Publish a measured run, but only from a plan the run matched.
 
     The order is the point, and it is the order the contract states: the plan and the
@@ -177,6 +178,12 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     the plan and the record are committed beside the report, and only then is the report
     moved into place and a receipt written. Any state but `completed` leaves
     `docs/BENCHMARK.md` byte for byte as it was.
+
+    `mandate` is the authorisation the run already holds, when it holds one. A one-run
+    approval is claimed by the first authorise() that takes it, so a command that
+    authorised before it measured must hand that mandate here: a second authorise() in the
+    same process finds its own claim and refuses the run it just made. The claim is taken
+    once, by the run that owns it.
     """
     from engine import run_evidence
 
@@ -187,15 +194,24 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     plan = run_plan.load(plan_path, root=base)
 
     previous = None
-    mandate = None
+    # `mandate` is the caller's when it holds one: it is a parameter, never reset here, or the
+    # run's own claim would be forgotten and taken a second time.
     if resume_from:
         previous = run_evidence.find_actual(plan["plan_sha256"], resume_from, directory)
         if previous is None:
             raise run_evidence.EvidenceError(
                 "no_such_run", "there is no execution record %s for plan %s"
                 % (resume_from, plan["plan_sha256"][:12]))
-    else:
+    elif mandate is None:
+        # Nothing was authorised before this call, so this is where the claim is taken.
         mandate = run_evidence.authorise(plan, directory=directory)
+    elif (mandate.get("approval") or {}).get("plan_sha256") not in (None, plan.get("plan_sha256")):
+        # A mandate that names another plan is not an authorisation for this one.
+        raise run_evidence.EvidenceError(
+            "approval_scope",
+            "the mandate this run holds was taken for plan %s and this is plan %s"
+            % (str((mandate.get("approval") or {}).get("plan_sha256"))[:12],
+               str(plan.get("plan_sha256"))[:12]))
 
     samples = samples_from(results)
     run_id = run_evidence.new_run_id()
@@ -782,7 +798,7 @@ def main(argv=None):
                                   directory=args.plan_dir, resume_from=args.resume,
                                   decision=args.decision, decision_by=args.decision_by,
                                   tree_before=tree_before, stopped=stopped,
-                                  temp_files=temp_files)
+                                  temp_files=temp_files, mandate=mandate)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
