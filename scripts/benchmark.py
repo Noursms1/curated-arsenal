@@ -190,7 +190,10 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     judged = [entry.get("connections") for entry in results.values() if entry.get("sides")]
     connections = None if any(value is None for value in judged) else sum(judged)
     common = dict(samples=samples, requests=len(samples), connections=connections,
-                  temp_files=temp_files if temp_files is not None else controls.written_files(),
+                  # The run passes what controls.remove_written_files() returned: what was
+                  # written, what was removed, what would not go. A caller that says nothing
+                  # leaves the record empty rather than claiming a cleanup it did not do.
+                  temp_files=temp_files,
                   network_attempts=run_evidence.network_attempts(samples),
                   writes=writes, tree=tree, stopped=stopped, root=base,
                   directory=directory, run_id=run_id)

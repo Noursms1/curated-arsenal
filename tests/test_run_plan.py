@@ -916,3 +916,53 @@ def test_a_run_blocked_before_work_is_not_a_failed_guard_for_having_no_samples(t
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.BLOCKED_MISSING_INPUT
     assert actual["reason"]["code"] == "input_missing"
+
+
+def test_fixture_files_left_behind_refuse_the_write(tmp_path):
+    """Cleanup that did not happen is a deviation in the record, not housekeeping."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 temp_files={"written": ["/tmp/a", "/tmp/b"],
+                                             "removed": ["/tmp/a"], "failed": []},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "fixture_files_left"
+
+
+def test_fixture_files_all_removed_publish(tmp_path):
+    """The pass face: written and removed, and the run is not refused for it."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 temp_files={"written": ["/tmp/a"], "removed": ["/tmp/a"],
+                                             "failed": []},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.COMPLETED
+
+
+def test_a_fixture_file_that_would_not_go_refuses_the_write(tmp_path):
+    """A deletion that failed is named, with the path."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 temp_files={"written": ["/tmp/a"], "removed": [],
+                                             "failed": [{"path": "/tmp/a", "why": "permission denied"}]},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "fixture_files_left"
+    assert "/tmp/a" in actual["reason"]["detail"]
+
+
+def test_the_plan_declares_what_each_stage_writes(monkeypatch):
+    """Plan generation, approval and the run each write their own files, and plan.json twice."""
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    stages = plan["stage_writes"]
+    assert stages["plan generation"] == ["docs/runs/<plan>/plan.json"]
+    assert stages["approval"] == ["docs/runs/<plan>/approval.json"]
+    assert "docs/BENCHMARK.md" in stages["run"]
+    assert "docs/runs/<plan>/plan.json" in stages["run"]
+    assert "twice" in stages["note"]
+    run_paths = [entry["path"] for entry in plan["writes"]]
+    assert run_paths == stages["run"]

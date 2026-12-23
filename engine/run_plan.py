@@ -111,6 +111,10 @@ STOP_CONDITIONS = (
     {"code": "request_count_drift", "action": "refuse_write",
      "detail": "the number of requests the run made is not the number the plan expected, "
                "found after the measurement completed: the run pauses for a decision"},
+    {"code": "fixture_files_left", "action": "refuse_write",
+     "detail": "the fixture files the run wrote outside the tree were not all removed, or the "
+               "run cannot say which were: a run that leaves files behind says so in its record "
+               "rather than cleaning up quietly"},
     {"code": "request_count_stop", "action": "stop",
      "detail": "the executor stopped the run because the request count had already gone "
                "past what the plan expected, so the samples did not complete and a decision "
@@ -469,6 +473,18 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         # the person who gave it before the run starts, so it is published beside the record
         # but it is not one of the run's writes: a permitted list that includes an input
         # would authorise the run to write a decision it never made.
+        # What is written at each stage, because "the run's writes" is not the whole story:
+        # the plan is written when it is made and copied again when the run publishes, the
+        # approval is written by the person who approves, and only the rest is the run's.
+        "stage_writes": {
+            "plan generation": ["docs/runs/<plan>/plan.json"],
+            "approval": ["docs/runs/<plan>/approval.json"],
+            "run": ["docs/BENCHMARK.md", "docs/runs/<plan>/plan.json",
+                    "docs/runs/<plan>/actual-<run>.json",
+                    "docs/runs/<plan>/receipt-<run>.json"],
+            "note": "plan.json is written twice: once by the plan generator and again by the "
+                    "publishing run, which copies the plan it ran under beside the record",
+        },
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual-<run>.json", "kind": "execution record"},

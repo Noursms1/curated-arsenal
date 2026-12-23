@@ -607,6 +607,22 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
                     "%s was written and the plan permits %s"
                     % (entry.get("path"), ", ".join(sorted(permitted)) or "nothing"))
 
+    temp = actual.get("temp_files") or {}
+    if temp:
+        written = list(temp.get("written") or [])
+        removed = list(temp.get("removed") or [])
+        failed = list(temp.get("failed") or [])
+        left = [path for path in written if path not in removed]
+        if failed or left:
+            # Cleanup that did not happen is a fact about the run, not housekeeping. A run
+            # that left files in the temp directory has written outside the tree and cannot
+            # show it removed them, so it does not publish.
+            deviate("fixture_files_left", "refuse_write",
+                    "%d fixture file(s) were written outside the tree and %d were not removed%s"
+                    % (len(written), len(left),
+                       (": " + ", ".join(str(item.get("path")) for item in failed))[:200]
+                       if failed else ""))
+
     scan = actual.get("secrets") or {}
     if scan.get("findings"):
         deviate("secret_value_found", "refuse_write",
