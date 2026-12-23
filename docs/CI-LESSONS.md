@@ -30,6 +30,30 @@ the request path` is a refusal where the request is made, so nothing reaches the
 | 4 | a package whose native code the device cannot map | reported in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
 | 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
 
+## How the five map to the checks
+
+Each lesson owns one check function and no lesson owns two. What differs is who runs
+it, so the five lessons do not produce five automatic gates:
+
+| lesson | the check | who runs it | what it does there |
+| --- | --- | --- | --- |
+| 1 | `scan_workflow_text` | CI, in `tests/test_preflight.py` | refuses |
+| 2 | `push_series` | a person, `scripts/preflight.py push-gate` | refuses |
+| 3 | `token_permission` | a person, `scripts/preflight.py token` | refuses |
+| 4 | `abi_run_path` | a person, `scripts/preflight.py apk-abi` | refuses |
+| 4 | the same check, read by `scripts/grab_launch_probe.sh` | the emulator job | reports, and does not fail the job |
+| 5 | `identity_state` | the request path, `app._hackerone_handle` | refuses |
+
+Read off that table: two lessons are enforced with nobody in the loop, lesson 1 in CI
+and lesson 5 in the request path; three are enforced only when a person runs the
+command, lessons 2, 3 and 4; and one of those three, lesson 4, also has a place in a
+job where it reports and stops nothing. So the count is five checks in five functions,
+five places that refuse (one for each lesson), and one more place that only reports.
+`scripts/preflight.py` is one command with five subcommands, one per lesson, which is
+the only place the numbers can look like more than they are: running the command is
+running the check, and running it without a token or without the deployment's handle
+answers `unknown` rather than ok.
+
 ## 1. The emulator action runs its `script:` one line at a time
 
 **What happened.** A loop written inline in the `script:` input of
