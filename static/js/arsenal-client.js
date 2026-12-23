@@ -584,16 +584,96 @@
             .replace(/"/g, "&quot;");
     }
 
-    function renderSettings(containerId, options) {
+    /* One matcher for the search box, used by the rows and by the sentence an
+     * empty list shows, so the sentence cannot describe a different set from
+     * the one the rows came from. */
+    const programMatchesQuery = function (program, query) {
+        if (!query) {
+            return true;
+        }
+        const name = String(program.name || "").toLowerCase();
+        const handle = String(program.handle || "").toLowerCase();
+        return name.indexOf(query) !== -1 || handle.indexOf(query) !== -1;
+    };
+
+    /* What an empty list says. A program the automation filter hides is present,
+     * and "No program matches" reads as if it were not: that was the sentence
+     * shown for a program whose policy is not stated about automated testing,
+     * which is the one case where the reader most needs to be told the program is
+     * there and what is standing between them and it. */
+    const programEmptyMessage = function (programs, query, filterOn) {
+        const searched = programs.filter(function (program) {
+            return programMatchesQuery(program, query);
+        });
+        const hidden = filterOn
+            ? searched.filter(function (program) {
+                  return program.automation !== "permitted";
+              })
+            : [];
+        if (!programs.length) {
+            return "HackerOne returned no programs for this account.";
+        }
+        if (hidden.length) {
+            const byBadge = {};
+            hidden.forEach(function (program) {
+                const state = program.automation || "not_stated";
+                const label =
+                    program.automation_label ||
+                    "automation: " + String(state).replace(/_/g, " ");
+                byBadge[label] = (byBadge[label] || 0) + 1;
+            });
+            const badges = Object.keys(byBadge)
+                .sort()
+                .map(function (label) {
+                    return label + " (" + byBadge[label] + ")";
+                })
+                .join(", ");
+            const handles = hidden
+                .slice(0, 3)
+                .map(function (program) {
+                    return String(program.handle || "");
+                })
+                .join(", ");
+            const more = hidden.length > 3 ? " and " + (hidden.length - 3) + " more" : "";
+            const lead = query
+                ? searched.length +
+                  (searched.length === 1 ? " program matches " : " programs match ") +
+                  esc(query)
+                : searched.length +
+                  (searched.length === 1 ? " program is" : " programs are") +
+                  " in the list";
+            return (
+                lead +
+                ", and the automation filter hides " +
+                (hidden.length === searched.length
+                    ? "all of them"
+                    : hidden.length + " of them") +
+                ": " +
+                esc(handles) +
+                more +
+                " (" +
+                esc(badges) +
+                "). The filter shows only programs whose policy was read and permits " +
+                "automation, so a program whose policy does not say so is hidden rather " +
+                "than absent; opening a program reads its policy."
+            );
+        }
+        return (
+            "No program matches " +
+            esc(query) +
+            "." +
+            (filterOn
+                ? " The automation filter is on as well, and it shows only programs" +
+                  " whose policy was read and permits automation."
+                : "")
+        );
+    };
+
+    function renderSettings(containerId) {
         const container = document.getElementById(containerId);
         if (!container) {
             return;
         }
-        /* The attested switch is a real choice only where a scan can run with no
-         * program named: a selected program is strict, and the workbench scanners
-         * always name one. A panel that cannot honour the switch asks for it to be
-         * left out rather than showing a control that does nothing. */
-        const offerAttested = !options || options.attested !== false;
         container.innerHTML =
             '<div class="h1-settings">' +
             '<h3>Arsenal API key</h3>' +
@@ -636,10 +716,8 @@
             "Opening a program reads it.</p>" +
             '<div class="program-list" id="h1-program-list"></div>' +
             '<span id="h1-programs-status" class="h1-status"></span>' +
-            (offerAttested
-                ? '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
-                  "Allow a scan HackerOne did not verify, recorded as attested</label>"
-                : "") +
+            '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
+            "Allow a scan HackerOne did not verify, recorded as attested</label>" +
             '<div id="h1-program-detail"></div>' +
             "</div>" +
             '<h3>Intigriti</h3>' +
@@ -1106,25 +1184,18 @@
                 return;
             }
             const onlyPermitted = document.getElementById("h1-only-permitted");
+            const filterOn = Boolean(onlyPermitted && onlyPermitted.checked);
             const query = (programSearch.value || "").trim().toLowerCase();
             const rows = allPrograms.filter(function (program) {
-                const name = String(program.name || "").toLowerCase();
-                const handle = String(program.handle || "").toLowerCase();
-                if (query && name.indexOf(query) === -1 && handle.indexOf(query) === -1) {
+                if (!programMatchesQuery(program, query)) {
                     return false;
                 }
-                if (onlyPermitted && onlyPermitted.checked) {
-                    return program.automation === "permitted";
-                }
-                return true;
+                return !filterOn || program.automation === "permitted";
             });
             if (!rows.length) {
                 list.innerHTML =
-                    '<p class="program-empty">No program matches. ' +
-                    (onlyPermitted && onlyPermitted.checked
-                        ? "Only programs whose policy was read and permits automation are shown; " +
-                          "the rest are not stated yet."
-                        : "") +
+                    '<p class="program-empty">' +
+                    esc(programEmptyMessage(allPrograms, query, filterOn)) +
                     "</p>";
                 return;
             }
@@ -2601,6 +2672,8 @@
         clearKey: clearKey,
         hackeroneCredentials: hackeroneCredentials,
         hackeroneHeaders: hackeroneHeaders,
+        attestedAllowed: attestedAllowed,
+        programEmptyMessage: programEmptyMessage,
         setHackeroneCredentials: setHackeroneCredentials,
         clearHackeroneCredentials: clearHackeroneCredentials,
         intigritiAttestation: intigritiAttestation,
