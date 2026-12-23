@@ -174,3 +174,17 @@ The probe's own verdict is `cannot_determine`, and that is the honest label for 
 screenshot shows a state, not a decision. The conclusion that this carrier is closed
 rests on three things together - the router's extractor list, the native path list, and
 this run where the app opened and did nothing.
+
+## What the af_dp run needs before it can be composed
+
+A OneLink long URL is `https://{subdomain}.onelink.me/{templateId}?{parameters}`. The
+app carries the subdomain in its own config (`capitalcom.onelink.me`, in `res/Wn.xml`)
+but **not** the template id: the string `onelink` does not appear anywhere in the
+JavaScript bundle, and the DEX literals carry only the AppsFlyer SDK's own internals
+(`onelinkScheme`, `onelinkDomain`, `onelinkVersion`, and the 6.8.2 version strings).
+There is no template id in the APK to read.
+
+So the run needs one real Capital.com OneLink from outside the app - any campaign or
+referral link of theirs is enough, because the template id is the first path segment.
+That is a copy of a link from one of their emails, not a credential, and it is the one
+thing standing between this page and an executable test.
