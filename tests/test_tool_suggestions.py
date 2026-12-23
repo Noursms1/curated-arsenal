@@ -423,7 +423,11 @@ def test_two_programs_in_sequence_agree_across_card_panel_and_run(client, auth, 
     assert "Automated tools" in first["rules"]["message"]
 
     second = card(client, auth, "prog-b")
-    assert second["rules"]["status"] == "allowed", second["rules"]
+    # This policy never mentions automated tools, so it says nothing about them.
+    # It is not a prohibition and it is not a permission: the card, the panel and
+    # the run all have to say the same "we could not determine permission", which
+    # is the agreement this test exists to check.
+    assert second["rules"]["status"] == "unknown", second["rules"]
     assert second["policy"] and "Automated tools" not in second["policy"]
 
     panel = h1_panel(

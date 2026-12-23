@@ -70,7 +70,10 @@ def test_a_quote_that_is_not_in_its_policy_is_a_problem():
 
 def test_a_reading_that_refuses_twice_is_a_problem():
     record = json.loads(json.dumps(RECORDS[0]))
-    record["readings"][0]["outcome"] = "refused"
+    # Flip whichever branch is currently the permitting one: the records are
+    # ordered by program, and the first one states its refusal first, so a fixed
+    # index flipped a refusal into a refusal and the check never ran.
+    record["readings"][1]["outcome"] = "refused"
     problems = refusals.problems(record)
     assert any("permit and one has to refuse" in problem for problem in problems), problems
 
