@@ -27,6 +27,9 @@ set -uo pipefail
 : "${SAMPLE_PACKAGE:=com.northwind.tickets}"
 : "${SAMPLE_COMPONENT:=.share.ShareReceiverActivity}"
 OUT=${SAMPLE_RUN_OUT:-${RUNNER_TEMP:-/tmp}/proof-pack-sample-run}
+# The name the workflow uploads this directory as. A capture in the record points
+# at it rather than carrying the picture, so the two must be the same string.
+SCREENS_ARTIFACT=${SCREENS_ARTIFACT:-proof-pack-sample-run}
 mkdir -p "$OUT"
 
 # Installed here rather than by the survey: `--probe` mode sends one intent to an
@@ -49,6 +52,7 @@ python3 engine/mobile_intent_survey.py \
   --probe-action android.intent.action.SEND \
   --probe-data "northwind://share" \
   --declared \
+  --screens-artifact "$SCREENS_ARTIFACT" \
   --out "$OUT" \
   --mode offline
 rc=$?
