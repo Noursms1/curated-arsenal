@@ -3602,7 +3602,8 @@ def api_workflow_recon():
             except ApiDenied as denied:
                 skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
                 continue
-            run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner))
+            run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner),
+                           scope_hosts=_guard_scope([host]))
             scan = _tool_payload(scanner, run, target=host, asset=asset,
                                  scan_id=call.scan_id)
             _record(call, scanner, host, run.get("status", "ok"), 200,
@@ -3830,7 +3831,8 @@ def api_smart_scan():
         call.tool_version = registry().version_of(tool)
         took, env = _session_for_tool(call, tool)
         session_tools.append({"id": tool.get("id"), "used": bool(took.get("used"))})
-        run = _run_one(tool, plan["argv"], handle, extra_env=env)
+        run = _run_one(tool, plan["argv"], handle, extra_env=env,
+                       scope_hosts=_guard_scope([target]))
         payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call),
                                  scan_id=call.scan_id)
         _record(call, tool, target, run.get("status", "ok"), 200,
