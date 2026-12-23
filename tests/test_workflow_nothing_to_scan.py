@@ -12,7 +12,15 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
+
 from conftest import PROGRAM, SCOPE_HOST, patch_recon_run, recon_outcomes, recon_report
+
+
+@pytest.fixture(autouse=True)
+def _identification_answer(policy_read_named_nothing):
+    """Every run in this file starts; the gate has its own tests elsewhere."""
+    return policy_read_named_nothing
 
 
 def _nothing_found(monkeypatch, **kwargs):
