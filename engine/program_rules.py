@@ -191,19 +191,22 @@ def check(
                 }
         generic["decided_by"] = "rules"
         return generic
-    if profile is None or tool != CLASS_AUTOMATED:
+    if tool not in (CLASS_AUTOMATED, CLASS_OFFLINE):
         generic["decided_by"] = "rules"
         return generic
 
-    verdict = program_profiles.automation_verdict(profile)
+    verdict = program_profiles.automation_verdict(profile) if profile is not None else None
     if verdict is None:
-        # The profile has no automation posture (or says the policy is silent),
-        # so the patterns are the only reading there is. Say so rather than
-        # presenting a keyword hit as the program's own settled rule.
-        generic["decided_by"] = "rules"
-        generic["profile_silent"] = True
-        generic["profile"] = profile.get("handle")
-        return generic
+        # No profile, or a profile that says the policy is silent about
+        # automation. The keyword reader is the only reading there is, and what
+        # it says about silence is the whole question: `allowed` from the keyword
+        # reader means no prohibition was found, which is not a program saying
+        # yes. The guard that decides this is program_matrix.automation_reading,
+        # the same one the matrix has always used, called here rather than copied
+        # so the two surfaces cannot drift into answering the same text
+        # differently.
+        return _with_silence_guard(generic, policy, handle,
+                                   profile.get("handle") if profile else None)
 
     decided: Dict[str, Any] = {
         "status": verdict["status"],
@@ -332,6 +335,62 @@ def _floor(decided: Dict[str, Any], verdict: Dict[str, Any]) -> Dict[str, Any]:
         decided["needs_validation"] = True
         decided["requirement"] = verdict.get("quote")
     return decided
+
+
+# The status a silent or unreadable policy resolves to. It is "unknown" on
+# purpose: the route refuses anything that is not "allowed" unless the caller
+# attests, so this is the word that stops a run rather than the word that starts
+# one. `reason` names which reading produced it.
+SILENCE_STATUS = "unknown"
+
+_SILENCE_MESSAGES = {
+    "unstated": (
+        "This program's policy was read and does not say whether automated testing is "
+        "allowed. Silence is not permission, so the run is refused until a person decides "
+        "it%s"),
+    "manual": (
+        "This program's policy restricts something without saying whether automated "
+        "testing is allowed, so whether a run may start is a question for a person and not "
+        "a reading of this text%s"),
+}
+
+
+def _with_silence_guard(generic: Dict[str, Any], policy: Optional[str],
+                        handle: Optional[str],
+                        profile_handle: Optional[str] = None) -> Dict[str, Any]:
+    """A keyword verdict, put through the guard that refuses to read silence as a yes.
+
+    The generic reader returns `allowed` when it finds no prohibition. That is a
+    fact about the patterns, not about the program: a policy that never mentions
+    automation produces no prohibition for the patterns to find. The guard turns
+    that into a refusal, and only a policy that mentions automation and states no
+    prohibition stays allowed.
+    """
+    from . import program_matrix
+
+    reading = program_matrix.automation_reading(policy, generic, handle=handle)
+    generic["decided_by"] = "rules"
+    generic["profile_silent"] = True
+    generic["profile"] = profile_handle
+    generic["automation_reading"] = reading
+    if reading["value"] == "allowed":
+        return generic
+    if generic.get("status") == "blocked":
+        # A prohibition the reader found stands, whatever it is about. Refusing is
+        # the safe direction, and the reading travels beside it so a surface that
+        # wants to distinguish "bans scanners" from "bans something else" can.
+        return generic
+    if generic.get("status") == "unknown":
+        # Already refusing, with words of its own about there being no text.
+        return generic
+    quote = reading.get("quote")
+    detail = (': "%s"' % quote) if quote else ""
+    generic.update(
+        status=SILENCE_STATUS,
+        reason="policy_%s" % reading["value"],
+        message=_SILENCE_MESSAGES.get(reading["value"], _SILENCE_MESSAGES["unstated"]) % detail,
+    )
+    return generic
 
 
 def _generic_check(

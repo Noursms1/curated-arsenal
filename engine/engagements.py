@@ -682,10 +682,21 @@ class EngagementStore:
         if rules["status"] == "blocked":
             raise ScopeDenied("program_rule_forbidden", rules["message"])
         if rules["status"] == "unknown":
+            # The refusal carries the reading's own words when there are any: a
+            # policy that was read and is silent about automation is a different
+            # fact from a program that published no text, and the sentence the
+            # caller sees has to say which one it was.
+            # Only a reading of text this run had can replace the sentence: when
+            # there was no text at all, the reader's own words say that, and the
+            # caller is told the rule could not be checked rather than that a
+            # policy was read and was silent.
+            detail = (rules.get("message")
+                      if str(rules.get("reason") or "").startswith("policy_") else None)
             raise ScopeDenied(
                 "program_rules_unavailable",
-                "This program published no rule text, so whether an automated tool is "
-                "allowed could not be checked. Nothing was run.",
+                detail
+                or ("This program published no rule text, so whether an automated tool is "
+                    "allowed could not be checked. Nothing was run."),
             )
 
         return Authorization(
