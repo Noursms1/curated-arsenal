@@ -2,11 +2,19 @@
 """The finding model: one shape every tool's output lands in, and one report block."""
 from __future__ import annotations
 
+import pytest
+
 from engine import findings
 
 
 ASSET = {"program": "alpha", "type": "exact", "value": "alpha.test"}
 TOOL = {"id": "http_security_header_scanner", "version": "1.2"}
+
+
+@pytest.fixture(autouse=True)
+def _identification_answer(policy_read_named_nothing):
+    """The run starts; the identification gate has its own tests elsewhere."""
+    return policy_read_named_nothing
 
 
 def _finding(**overrides):
