@@ -1247,18 +1247,26 @@ def _run_profile(body: Dict[str, Any], program: str, scope: Any, source: str):
     return program_profiles.get_profile(program)
 
 
-def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source: str) -> Dict[str, str]:
+def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source: str,
+                 program: Optional[str] = None) -> Dict[str, str]:
     """The identification headers every request in this run must carry.
 
     A header the run cannot form is a refusal, not a run that goes out
     unidentified: the program asked to be able to tell this traffic apart.
+
+    A program can have an identification record without a policy profile - the
+    header it asks for is one fact, and the policy is a reading of everything
+    else - and that record is what closes this run. A program with neither still
+    sends no header on this path, which is the behaviour it had before: this
+    route has never refused a program it knows nothing about, and the single-tool
+    route is the one that does.
     """
     from engine import program_profiles
 
-    if not profile:
+    if not profile and program_profiles.identification_record(program) is None:
         return {}
     block = program_profiles.required_headers(
-        profile, handle=_identification_handle(body, source)
+        profile, handle=_identification_handle(body, source), program=program
     )
     if block.get("problems"):
         raise ApiDenied(
@@ -1335,6 +1343,7 @@ def _record(
     verdict: Any,
     hackerone_handle: Optional[str] = None,
     program_headers: Optional[Dict[str, str]] = None,
+    identification: Optional[str] = None,
 ) -> None:
     """Write the run record for one tool run.
 
@@ -1382,6 +1391,9 @@ def _record(
             # By value where the value is the identification, by name and a
             # digest where the value is a credential.
             "program_headers": program_headers_module.record_safe(program_headers),
+            # Which identification state the run was in, in one sentence: the
+            # four are different facts and an empty header list says none of them.
+            "identification": identification,
             # The scope, class and time the middle verdict is about travel with
             # the word, so a record that says no finding in the checked scope can
             # still say which scope.
@@ -2383,13 +2395,14 @@ def api_run_tool(tool_id: str):
     # HackerOne handle alone, so the same program received an identified
     # pipeline run and an unidentified single-tool run.
     required_headers: Dict[str, str] = {}
+    identification_note: Optional[str] = None
     if targets:
         profile, _program_record = _program_profile(body, program)
         # The handle arrives with the request and the profile keeps the
         # placeholder, so the value is rendered here. A header the run cannot
         # form is a refusal, not a run that goes out unidentified: the program
         # asked to be able to tell this traffic from an attack.
-        header_block = program_profiles.required_headers(profile, handle=handle)
+        header_block = program_profiles.required_headers(profile, handle=handle, program=program)
         if header_block["problems"]:
             raise ApiDenied(
                 "scope_denied",
@@ -2400,6 +2413,7 @@ def api_run_tool(tool_id: str):
                  "problems": header_block["problems"]},
             )
         required_headers = dict(header_block["headers"])
+        identification_note = program_profiles.identification_note(header_block)
     _attach_session(call, body, targets[0] if targets else None, tool)
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
@@ -2433,7 +2447,12 @@ def api_run_tool(tool_id: str):
             % (package["size"], package["sha256"]))
     _record(call, tool, targets[0] if targets else (package or {}).get("filename"),
             result.get("status", "ok"), 200,
-            payload["verdict"], handle, program_headers=required_headers)
+            payload["verdict"], handle, program_headers=required_headers,
+            identification=identification_note)
+    if identification_note:
+        # The reader of the result sees which of the four identification states
+        # this run was in, rather than inferring it from an empty header list.
+        payload["identification"] = identification_note
     if class_decision:
         payload["class_filter"] = class_decision
     if call.fields.get("intigriti_conduct"):
@@ -3295,7 +3314,7 @@ def api_workflow_recon():
     # required identification goes on them too: a run that skipped it would be
     # traffic the program asked not to receive.
     run_profile = _run_profile(body, program, scope, source)
-    run_headers = _run_headers(run_profile, body, source)
+    run_headers = _run_headers(run_profile, body, source, program=program)
     report = recon.run(
         target,
         program=program,
@@ -3480,7 +3499,7 @@ def api_recon():
     max_hosts = max(1, min(max_hosts, 50))
 
     run_profile = _run_profile(body, program, scope, source)
-    run_headers = _run_headers(run_profile, body, source)
+    run_headers = _run_headers(run_profile, body, source, program=program)
     report = recon.run(
         target,
         program=program,
@@ -4477,7 +4496,12 @@ def _validation_headers(call, body: Dict[str, Any]) -> Tuple[Dict[str, str], str
     except ApiDenied:
         return {}, "unavailable"
     if not profile:
-        return {}, "no_profile"
+        record = program_profiles.identification_record(program)
+        if record is None:
+            return {}, "no_profile"
+        block = program_profiles.required_headers(
+            None, handle=_hackerone_handle(body), program=program)
+        return dict(block.get("headers") or {}), "program"
     gate = pipeline.gate_for(profile, handle=_hackerone_handle(body))
     headers = dict(gate.get("required_headers") or {})
     return headers, "program"

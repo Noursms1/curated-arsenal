@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### An identification header comes from a record, and a program is no longer refused for a header it never asked for
+`4146fc8` - on `main` by merge from `fix/program-identification-record`.
+
+The single-tool route refused every program without a profile with "this program
+requires a header this run cannot form". Nothing had read a requirement: the only
+sources of a required header were a hand-written profile and Intigriti's
+structured field. A program whose policy says nothing about identification was
+therefore refused for a header it never asked for, and could not be run at all.
+
+The header a program asks for is now its own record, keyed by the program handle
+in `config/program_identification.json`, and seeded only where the program's
+policy states it: CLEAR and Epic Games, both `X-Bug-Bounty: HackerOne-nsmso1`.
+Automattic is not seeded: its policy states no identification requirement, and the
+`X-tumblr-user` line is a scope instruction telling a researcher how to recognise
+a blog.
+
+A run is in one of four states and its record says which: the policy states a
+requirement and the header was sent; the requirement is recorded outside a profile
+and the header was sent; the policy was read and asks for none, so none is sent;
+or the policy has not been read, in which case the run is refused and the refusal
+says identification was not established rather than that the program requires a
+header. A requirement that is recorded and cannot be formed still refuses, and
+the refusal names both files a requirement can be recorded in.
+
 ### Every key declares what it may spend, and a null ceiling is gone
 `60ad132` - on `main` by merge from `feat/explicit-key-limits`.
 

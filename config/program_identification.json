@@ -1,0 +1,24 @@
+{
+  "_comment": "The identification header a program asks a researcher to send, for a program whose policy nobody has read into config/program_profiles.json. A record here is not a profile and does not pretend to be one: it carries no quote, no automation posture and no rate, and the generic rules keep deciding those exactly as they did. A program with neither a record nor a profile still refuses the run rather than sending it unidentified, and a record never adds a header the program did not ask for. The value may be written as it is here, or as \"<username>\" to be rendered from the run's own handle.",
+  "version": 1,
+  "programs": {
+    "clear": {
+      "handle": "clear",
+      "aliases": ["CLEAR", "Clear"],
+      "name": "CLEAR",
+      "headers": {
+        "X-Bug-Bounty": "HackerOne-nsmso1"
+      },
+      "note": "CLEAR's policy states the requirement: \"Any web traffic sent to CLEAR assets as part of testing must contain the following header: X-Bug-Bounty: HackerOne-<username>\", and says the username is the researcher's HackerOne username. Read 2026-12-23 from the program's published policy page (mirrored at https://ooosec.com/programs/clear). The value is written rather than left as a placeholder so a run whose request carries no handle still sends the header the program requires."
+    },
+    "epicgames": {
+      "handle": "epicgames",
+      "aliases": ["Epic", "Epic Games", "epic"],
+      "name": "Epic Games",
+      "headers": {
+        "X-Bug-Bounty": "HackerOne-nsmso1"
+      },
+      "note": "Epic's policy states the requirement: \"Where applicable, you should use the following custom HTTP header during testing: X-Bug-Bounty: Hackerone-<username> to differentiate your requests from those from normal users.\" Read 2026-12-23 from the saved policy text in cases/raw/epicgames-policy.txt, line 33. The value is written rather than left as a placeholder so a run whose request carries no handle still sends the header."
+    }
+  }
+}
