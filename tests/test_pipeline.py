@@ -102,7 +102,7 @@ def test_a_program_with_no_profile_at_all_is_refused_before_anything_is_planned(
                             detection_only=False)
     assert planned["gate"]["status"] == "blocked"
     assert planned["gate"].get("reason") == "program_header_unreadable"
-    assert "no profile to read the required headers from" in " ".join(
+    assert "no profile or record exists for this program" in " ".join(
         planned["gate"].get("header_problems") or [])
     assert planned.get("checks") == []
 

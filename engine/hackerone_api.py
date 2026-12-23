@@ -731,17 +731,24 @@ def _program_record(handle: str, username: str, token: str, timeout: int) -> Dic
 
 
 def fetch_program_detail(
-    handle: str, username: str, token: str, *, timeout: int = TIMEOUT_SECONDS
+    handle: str, username: str, token: str, *, timeout: int = TIMEOUT_SECONDS,
+    fresh: bool = False,
 ) -> Dict[str, Any]:
     """One program: its own fields, its structured scope, its exclusions.
 
     `policy` is the program's prose rules as written. Nothing here parses them
     into rules, and there is no rate-limit field in the API to parse.
+
+    `fresh` skips this module's read cache. A panel may show a five-minute-old
+    reading; a run that will cite the policy it acted on cannot, because the
+    snapshot it records has to be the text that was read for that run and not
+    the text something else read earlier.
     """
     key = "%s|program|%s" % (username.strip().lower(), handle)
-    cached = CACHE.get(key)
-    if cached is not None:
-        return cached  # type: ignore[return-value]
+    if not fresh:
+        cached = CACHE.get(key)
+        if cached is not None:
+            return cached  # type: ignore[return-value]
 
     base = API_ROOT + PROGRAMS_PATH + "/" + handle
     # The program's own record is a convenience: its name, state and policy. The

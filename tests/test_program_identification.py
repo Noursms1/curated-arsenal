@@ -201,3 +201,127 @@ def test_a_profile_that_does_not_answer_the_question_is_its_own_state():
     note = program_profiles.identification_note(block)
     assert note == program_profiles.IDENTIFICATION_UNANSWERED
     assert "does not answer" in note
+
+
+# ------------------------- the policy read for the run, not a cached reading
+def _detail(policy, item, **extra):
+    record = {
+        "handle": "automattic",
+        "name": "Automattic",
+        "policy": policy,
+        "brief": {"items": [item]},
+        "assets": [],
+        "exclusions": [],
+        "policy_source": "program",
+    }
+    record.update(extra)
+    return record
+
+
+def test_a_policy_read_for_the_run_that_names_nothing_is_not_an_unknown(monkeypatch):
+    """The badge's own reading, taken again at run time, is the gate's answer."""
+    import app as A
+    from engine import hackerone_api, program_automation
+
+    calls = []
+
+    def fetch(handle, username, token, **kwargs):
+        calls.append((handle, kwargs))
+        return _detail("Automattic's policy, which says nothing about headers.",
+                       {"id": "required_identification", "state": "not_stated", "quotes": []})
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_detail", fetch)
+    monkeypatch.setattr(A, "_require_hackerone_credentials", lambda: ("someone", "token"))
+
+    block = A._identification_from_policy("automattic", "hackerone", "nsmso1")
+    assert block["state"] == program_profiles.STATE_POLICY_READ_SILENT
+    assert block["headers"] == {} and block["problems"] == []
+    assert calls and calls[0][1].get("fresh") is True, "the run read the module's cache"
+    digest = program_automation.policy_hash(
+        program_automation.policy_text(policy="Automattic's policy, which says nothing about headers."))
+    assert block["snapshot"]["sha256"] == digest
+    note = program_profiles.identification_note(block)
+    assert note.startswith("no identification requirement in the program's policy")
+    assert digest in note
+
+
+def test_a_policy_that_names_a_header_refuses_and_says_the_value_needs_a_record(monkeypatch):
+    import app as A
+    from engine import hackerone_api
+
+    monkeypatch.setattr(
+        hackerone_api, "fetch_program_detail",
+        lambda *a, **k: _detail(
+            "Any traffic must carry X-Bug-Bounty: HackerOne-<username>.",
+            {"id": "required_identification", "state": "stated",
+             "quote": "X-Bug-Bounty: HackerOne-<username>", "quotes": ["X-Bug-Bounty: HackerOne-<username>"]}))
+    monkeypatch.setattr(A, "_require_hackerone_credentials", lambda: ("someone", "token"))
+
+    block = A._identification_from_policy("automattic", "hackerone", None)
+    assert block["state"] == program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE
+    assert block["headers"] == {}
+    assert "config/program_identification.json" in block["problems"][0]
+    assert block["quotes"] == ["X-Bug-Bounty: HackerOne-<username>"]
+
+
+def test_a_read_that_fails_refuses_with_its_reason_and_never_falls_back(monkeypatch):
+    import app as A
+    from engine import hackerone_api
+
+    def boom(*a, **k):
+        raise hackerone_api.HackerOneUnavailable("HackerOne could not be reached")
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_detail", boom)
+    monkeypatch.setattr(A, "_require_hackerone_credentials", lambda: ("someone", "token"))
+
+    block = A._identification_from_policy("automattic", "hackerone", None)
+    assert block["state"] == program_profiles.STATE_POLICY_READ_FAILED
+    assert block["headers"] == {}
+    assert "could not be reached" in block["problems"][0]
+    assert "not established" in program_profiles.identification_note(block)
+
+
+def test_a_program_that_publishes_no_policy_refuses_rather_than_proceeding(monkeypatch):
+    import app as A
+    from engine import hackerone_api
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_detail",
+                        lambda *a, **k: _detail(None, {"id": "required_identification"}))
+    monkeypatch.setattr(A, "_require_hackerone_credentials", lambda: ("someone", "token"))
+
+    block = A._identification_from_policy("automattic", "hackerone", None)
+    assert block["state"] == program_profiles.STATE_POLICY_READ_FAILED
+    assert "no policy text" in block["problems"][0]
+
+
+def test_the_refusal_words_the_two_cases_differently():
+    """A requirement that could not be formed is not the same as a gap in this run."""
+    import app as A
+
+    required = A._identification_denied({
+        "headers": {}, "problems": ["the header 'X-Bug-Bounty' names your username"],
+        "state": program_profiles.STATE_POLICY_REQUIRES})
+    assert "requires a header this run cannot form" in required.message
+
+    unread = A._identification_denied({
+        "headers": {}, "problems": ["no profile or record exists for this program"],
+        "state": program_profiles.STATE_POLICY_NOT_READ})
+    assert "identification was not established" in unread.message
+    assert "requires a header" not in unread.message
+    assert unread.detail["identification_state"] == program_profiles.STATE_POLICY_NOT_READ
+
+
+def test_every_identification_state_is_a_different_sentence():
+    states = [
+        program_profiles.STATE_POLICY_STATES_NONE,
+        program_profiles.STATE_POLICY_REQUIRES,
+        program_profiles.STATE_IDENTIFICATION_RECORDED,
+        program_profiles.STATE_POLICY_NOT_READ,
+        program_profiles.STATE_IDENTIFICATION_UNANSWERED,
+        program_profiles.STATE_POLICY_READ_SILENT,
+        program_profiles.STATE_POLICY_READ_FAILED,
+        program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE,
+    ]
+    notes = [program_profiles.identification_note({"state": state, "snapshot": {"sha256": "x"},
+                                                   "problems": ["why"]}) for state in states]
+    assert len(set(notes)) == len(states), notes
