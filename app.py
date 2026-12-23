@@ -5288,6 +5288,50 @@ def api_admin_suspend(caller_id: str):
     return call.respond(result={"caller": caller}, headers=NO_STORE)
 
 
+@app.route("/api/admin/requests/<request_id>", methods=["DELETE"])
+@admin_route()
+def api_admin_delete_request(request_id: str):
+    """Delete one access request, decided or pending. The person goes with it.
+
+    A record of the deletion stays: the time, the actor and the kind of object,
+    never the name, the address or an id. A request that is not there answers
+    404, so a second delete says so plainly instead of looking like a failure.
+    """
+    call = current_call()
+    try:
+        result = access().delete_request(request_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result=result, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>", methods=["DELETE"])
+@admin_route()
+def api_admin_delete_caller(caller_id: str):
+    """Delete one caller. Its key is revoked in the same save, never after."""
+    call = current_call()
+    try:
+        result = access().delete_caller(caller_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result=result, headers=NO_STORE)
+
+
+@app.route("/api/admin/deletions", methods=["GET"])
+@admin_route()
+def api_admin_deletions():
+    """What deletions left behind: when, who, and the kind of object. Nothing else."""
+    call = current_call()
+    try:
+        deletions = access().list_deletions()
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={"deletions": deletions, "total": len(deletions)},
+        headers=NO_STORE,
+    )
+
+
 @app.route("/api/admin/history", methods=["GET"])
 @admin_route()
 def api_admin_history():

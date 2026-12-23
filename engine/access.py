@@ -25,6 +25,13 @@ the first admin action writes it.
 A request is not an approval. ``submit_request`` appends a pending record and
 nothing else: no key, no caller, no scan. ``approve`` is the only thing that
 creates a caller, and the plaintext key exists once, in its return value.
+
+Deletion is the way back out. ``delete_request`` and ``delete_caller`` remove
+the record itself - the name, the address, the use case, the hash - and leave a
+record that a deletion happened: when, who did it, and what kind of object it
+was. A caller's key is revoked in the same save that removes the caller, so
+there is no moment, and no failure path, in which the record is gone and its
+key still resolves.
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from . import audit
 from . import contract
 from .keys import hash_key
 from .plans import PlanCatalogue
@@ -51,6 +59,12 @@ REQUEST_APPROVED = "approved"
 REQUEST_REJECTED = "rejected"
 REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
 
+# Who a deletion record names as the actor. The admin surface has one identity,
+# the holder of the admin secret, and nothing narrower to record: there is no
+# account behind it, and the address hash is not kept in a deletion record.
+DELETION_ACTOR = "admin"
+DELETION_KINDS = ("request", "caller")
+
 STATE_VERSION = 2
 STATE_PATH_ENV = "ARSENAL_STATE_PATH"
 STATE_URL_ENV = "ARSENAL_STATE_URL"
@@ -64,6 +78,7 @@ STORE_TIMEOUT_SECONDS = 5
 MIN_KEY_LENGTH = 24
 TOUCH_SECONDS = 60
 MAX_REQUESTS = 500
+MAX_DELETIONS = 200
 MAX_PENDING_PER_ADDRESS = 5
 MAX_NAME = 120
 MAX_EMAIL = 254
@@ -398,8 +413,24 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
         )
     revoked = [str(item).strip().lower() for item in (payload.get("revoked_digests") or [])
                if isinstance(item, str) and str(item).strip()]
+    deletions: List[Dict[str, Any]] = []
+    for entry in payload.get("deletions") or []:
+        if not isinstance(entry, dict):
+            continue
+        at = str(entry.get("at") or "").strip()
+        if not at:
+            continue
+        kind = str(entry.get("object") or "").strip().lower()
+        deletions.append(
+            {
+                "id": str(entry.get("id") or "").strip() or new_id("del_"),
+                "at": at,
+                "actor": str(entry.get("actor") or "").strip() or DELETION_ACTOR,
+                "object": kind if kind in DELETION_KINDS else "unknown",
+            }
+        )
     return {"version": STATE_VERSION, "callers": callers, "requests": requests,
-            "revoked_digests": revoked}
+            "revoked_digests": revoked, "deletions": deletions}
 
 
 class AccessControl:
@@ -515,11 +546,13 @@ class AccessControl:
                     "origin": "baseline",
                 }
             )
-        return {"version": STATE_VERSION, "callers": callers, "requests": []}
+        return {"version": STATE_VERSION, "callers": callers, "requests": [],
+                "revoked_digests": [], "deletions": []}
 
     def _save(self, state: Dict[str, Any]) -> None:
         state["version"] = STATE_VERSION
         state["requests"] = _trim_requests(state.get("requests") or [])
+        state["deletions"] = _trim_deletions(state.get("deletions") or [])
         try:
             self.store.save_doc(state)
         except StateUnavailable as exc:
@@ -926,6 +959,106 @@ class AccessControl:
         self._save(state)
         return dict(request)
 
+    # ------------------------------------------------------------ deletion
+    def _tombstone(self, state: Dict[str, Any], object_kind: str,
+                   actor: Optional[str]) -> Dict[str, Any]:
+        """The record a deletion leaves: when, who, and what kind of object.
+
+        Three facts, and deliberately nothing else. Not the object's id, because
+        an id is the thread that leads back to the person the delete was asked
+        to remove; not the label, the name, the address or the key.
+        """
+        record = {
+            "id": new_id("del_"),
+            "at": _now(),
+            "actor": str(actor or "").strip() or DELETION_ACTOR,
+            "object": object_kind,
+        }
+        state.setdefault("deletions", []).append(record)
+        return record
+
+    def delete_request(self, request_id: str, actor: Optional[str] = None) -> Dict[str, Any]:
+        """Remove one access request, whatever its status, and leave a record of it.
+
+        The name, the address, the use case and the address hash go with the
+        record. A request that is not there answers 404 rather than a failure:
+        deleting a record twice is not an error worth a 500.
+        """
+        state = self._state()
+        if not any(item["id"] == request_id for item in state["requests"]):
+            raise AccessError(
+                "No such request.",
+                code="not_found",
+                http_status=404,
+                reason="request_not_found",
+            )
+        state["requests"] = [item for item in state["requests"] if item["id"] != request_id]
+        deletion = self._tombstone(state, "request", actor)
+        self._save(state)
+        audit.record_admin_action(action="delete", actor=deletion["actor"],
+                                  object_kind="request")
+        return {"deleted": True, "object": "request", "deletion": deletion}
+
+    def delete_caller(self, ident: str, actor: Optional[str] = None) -> Dict[str, Any]:
+        """Revoke the caller's key and remove the caller, in one save.
+
+        The key is revoked before the record goes, in the same write: the digest
+        joins the revoked set and the caller leaves the document together, so
+        there is no moment and no half-failure in which the caller is gone and
+        its key still resolves. A caller whose key is live is therefore not
+        refused - it is revoked and deleted, and the answer says the key was
+        revoked.
+
+        A caller that comes from the committed key file is refused. Its key is
+        in the file, so deleting the runtime record would leave the key working
+        and the caller back on the next read; that is the one delete that could
+        leave a live key behind, and it is the one that is not offered.
+        """
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError(
+                "No such caller.",
+                code="not_found",
+                http_status=404,
+                reason="caller_not_found",
+            )
+        in_file = record.get("origin") == "baseline" or any(
+            entry["label"] == record["label"] for entry in self.baseline_entries()
+        )
+        if in_file:
+            raise AccessError(
+                "%s is issued from config/api_keys.json, not from the admin view. "
+                "Deleting it here would leave the file's key working; revoke it with "
+                "scripts/add_key.py and commit." % record["label"],
+                http_status=409,
+                reason="caller_in_baseline",
+            )
+        digest = str(record.get("sha256") or "").strip().lower()
+        revoked = [item for item in (state.get("revoked_digests") or []) if item]
+        if digest and digest not in revoked:
+            revoked.append(digest)
+        state["revoked_digests"] = revoked
+        state["callers"] = [item for item in state["callers"] if item["id"] != record["id"]]
+        deletion = self._tombstone(state, "caller", actor)
+        self._save(state)
+        audit.record_admin_action(action="delete", actor=deletion["actor"],
+                                  object_kind="caller")
+        return {
+            "deleted": True,
+            "object": "caller",
+            "key_revoked": bool(digest),
+            "deletion": deletion,
+        }
+
+    def list_deletions(self) -> List[Dict[str, Any]]:
+        """What deletions left behind, newest first: when, who, what kind.
+
+        Newest first by the order they were written, not by the clock: two
+        deletions inside the same millisecond must still have a fixed order.
+        """
+        return list(reversed(self._state().get("deletions") or []))
+
     # ------------------------------------------------------------ reporting
     def summary(self) -> Dict[str, Any]:
         """What /api/health may say about access: no caller, no hash, no email."""
@@ -938,6 +1071,14 @@ class AccessControl:
 
 def _newest_first(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(items, key=lambda item: item.get("created_at") or "", reverse=True)
+
+
+def _trim_deletions(deletions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Keep the newest MAX_DELETIONS records. A deletion record is small and permanent."""
+    if len(deletions) <= MAX_DELETIONS:
+        return deletions
+    ordered = sorted(deletions, key=lambda item: item.get("at") or "")
+    return ordered[-MAX_DELETIONS:]
 
 
 def _trim_requests(requests: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

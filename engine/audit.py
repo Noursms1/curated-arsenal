@@ -11,6 +11,9 @@ know, gets a refusal before anything is written, because a durable record that
 says a run happened without saying whether anything was examined is the record
 this project cannot afford to keep.
 
+The same file also keeps the record of what an admin route changed in the
+access layer, one line per action (``record_admin_action``).
+
 Two sinks, because a serverless filesystem is read-only:
 
   * one JSON line on stderr, which Vercel keeps in Runtime Logs;
@@ -28,9 +31,15 @@ import sys
 import threading
 from typing import Any, Dict, Optional
 
+from engine import contract
 from engine import verdict as verdict_model
 
 RUN_LOG_ENV = "ARSENAL_RUN_LOG"
+ADMIN_LOG_ENV = "ARSENAL_ADMIN_LOG"
+
+# The kinds of object an admin route may delete. A closed set, so a record that
+# names something else is a bug rather than a new kind of object.
+DELETABLE_KINDS = ("request", "caller")
 
 _LOCK = threading.Lock()
 
@@ -81,12 +90,53 @@ def record_run(
     if extra:
         for name, value in extra.items():
             record.setdefault(name, value)
+    _write(record, RUN_LOG_ENV)
+    return record
+
+
+def record_admin_action(
+    *,
+    action: str,
+    actor: str,
+    object_kind: str,
+    outcome: str = "done",
+    reason: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Write one line for an admin action that changed the access layer.
+
+    The line carries the time, the action, who did it, what kind of object it
+    was done to and how it ended. It deliberately carries nothing else: no
+    object id, no label, no name, no address, no key. A deletion record that
+    said what was deleted would keep exactly the data the deletion was asked to
+    remove, and an id is the thread back to the person.
+
+    Recording never raises: the change has already been saved when this is
+    called, and a lost log line must not turn a successful deletion into an
+    error the operator would retry.
+    """
+    if object_kind not in DELETABLE_KINDS:
+        object_kind = "unknown"
+    record: Dict[str, Any] = {
+        "at": contract.isoformat(contract.utc_now()),
+        "action": action,
+        "actor": actor,
+        "object": object_kind,
+        "outcome": outcome,
+    }
+    if reason:
+        record["reason"] = reason
+    _write(record, ADMIN_LOG_ENV)
+    return record
+
+
+def _write(record: Dict[str, Any], path_env: str) -> None:
+    """One JSON line to stderr, and to the file named by path_env when there is one."""
     line = json.dumps(record, ensure_ascii=False, sort_keys=True)
     try:
         print(line, file=sys.stderr, flush=True)
-    except Exception:  # noqa: BLE001 - recording must never break a run
+    except Exception:  # noqa: BLE001 - recording must never break the caller
         pass
-    path = os.environ.get(RUN_LOG_ENV, "").strip()
+    path = os.environ.get(path_env, "").strip()
     if path:
         try:
             with _LOCK:
@@ -97,4 +147,3 @@ def record_run(
                     handle.write(line + "\n")
         except OSError:
             pass
-    return record
