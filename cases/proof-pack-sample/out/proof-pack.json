@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-23T18:51:45Z",
+ "generated_at": "2026-12-23T19:23:49Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -148,8 +148,8 @@
  },
  "coverage": {
   "library_classes": 16,
-  "mapped": 10,
-  "needs_variant": 7,
+  "mapped": 14,
+  "needs_variant": 9,
   "unmapped": [
    {
     "class": "android_insecure_build",
@@ -167,30 +167,6 @@
     "candidates": [
      "insecure_os_firmware.over_permissioned_credentials_on_storage"
     ]
-   },
-   {
-    "class": "cross_site_scripting",
-    "refusal_code": "vrt_class_unmapped",
-    "why": "the class map has no row for this class",
-    "candidates": []
-   },
-   {
-    "class": "sql_injection",
-    "refusal_code": "vrt_class_unmapped",
-    "why": "the class map has no row for this class",
-    "candidates": []
-   },
-   {
-    "class": "server_side_request_forgery",
-    "refusal_code": "vrt_class_unmapped",
-    "why": "the class map has no row for this class",
-    "candidates": []
-   },
-   {
-    "class": "graphql_introspection_exposed",
-    "refusal_code": "vrt_class_unmapped",
-    "why": "the class map has no row for this class",
-    "candidates": []
    }
   ],
   "taxonomy": {
@@ -202,7 +178,7 @@
   },
   "read_at": "2026-12-22",
   "refusal_code": "vrt_class_unmapped",
-  "sentence": "10 of the library's 16 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 7 of those need a variant chosen before a priority exists. 6 are refused: `android_insecure_build`, `android_dangerous_permission`, `cross_site_scripting`, `sql_injection`, `server_side_request_forgery`, `graphql_introspection_exposed`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22."
+  "sentence": "14 of the library's 16 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 9 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22."
  },
  "findings": [
   {
@@ -404,7 +380,7 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51411111638",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51417644721",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
@@ -545,10 +521,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51411111638",
-  "commit": "9e26d6cf79a5c01dd5d4130570ee07c28a62ebbc",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51417644721",
+  "commit": "5aadbcf95d2dbe7e8096134891f2be80d1f07d2d",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-23T18:51:45Z",
+  "produced_at": "2026-12-23T19:23:49Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -703,7 +679,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-23T18:51:45Z",
+  "when": "2026-12-23T19:23:49Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -712,20 +688,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.00017248999998287218
+    "seconds": 0.00026601700000128403
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 12.35,
+    "seconds": 14.356,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.2550361920000057
+    "seconds": 0.4080953829999885
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.2581450570000072
+    "seconds": 0.41249329200002194
    },
    {
     "phase": "human review",
@@ -738,7 +714,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 12.863353738999995
+  "total_seconds": 15.176854692000012
  },
  "gaps": [
   {

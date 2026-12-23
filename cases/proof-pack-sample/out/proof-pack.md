@@ -43,14 +43,14 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 
 A finding is filed under an entry in the taxonomy the receiving platform uses. The class library is what this build can describe, and this is the mapping between them, computed from the class map and checked against the vendored taxonomy rather than remembered.
 
-10 of the library's 16 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 7 of those need a variant chosen before a priority exists. 6 are refused: `android_insecure_build`, `android_dangerous_permission`, `cross_site_scripting`, `sql_injection`, `server_side_request_forgery`, `graphql_introspection_exposed`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22.
+14 of the library's 16 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 9 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22.
 
 | | |
 | --- | --- |
 | library classes | 16 |
-| mapped to an entry | 10 |
-| of those, needing a variant chosen first | 7 |
-| refused, the taxonomy does not describe them | 6 |
+| mapped to an entry | 14 |
+| of those, needing a variant chosen first | 9 |
+| refused, the taxonomy does not describe them | 2 |
 | taxonomy | Bugcrowd Vulnerability Rating Taxonomy 1.19.1, released 2026-07-08 |
 | taxonomy file sha256 | `de0ef852121210635be0f1571160d78253e51136fedd0cc92d5635804682a821` |
 | mapping read against the taxonomy | 2026-12-22 |
@@ -59,10 +59,6 @@ These classes are refused rather than pushed into the nearest heading, because a
 
 - `android_insecure_build`: `vrt_class_unmapped`. The taxonomy has no entry for a package built debuggable or allowing cleartext: the nearest entries are about backup being enabled and about cleartext traffic between a client and a server, and neither describes a build flag in a manifest. Forcing it would file the finding under a heading a triager has to correct. Candidates a person can choose from: `mobile_security_misconfiguration.auto_backup_allowed_by_default`, `insecure_data_transport.cleartext_transmission_of_sensitive_data`.
 - `android_dangerous_permission`: `vrt_class_unmapped`. No entry describes a package's requested permissions. The one entry that reads like it, Over-Permissioned Credentials on Storage (P2), is about credentials sitting on storage with more access than they need, which is a different subject with a different impact. Candidates a person can choose from: `insecure_os_firmware.over_permissioned_credentials_on_storage`.
-- `cross_site_scripting`: `vrt_class_unmapped`. The class map has no row for this class.
-- `sql_injection`: `vrt_class_unmapped`. The class map has no row for this class.
-- `server_side_request_forgery`: `vrt_class_unmapped`. The class map has no row for this class.
-- `graphql_introspection_exposed`: `vrt_class_unmapped`. The class map has no row for this class.
 
 ## The artefact
 
@@ -292,7 +288,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-23T18:51:45Z |
+| when | 2026-12-23T19:23:49Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -306,14 +302,14 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | phase | seconds | measured |
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.000 | yes |
-| local run (one intent from the harness on an emulator) | 12.350 | yes |
-| pipeline run (three readers over the build) | 0.255 | yes |
-| pack assembly and verdicts | 0.258 | yes |
+| local run (one intent from the harness on an emulator) | 14.356 | yes |
+| pipeline run (three readers over the build) | 0.408 | yes |
+| pack assembly and verdicts | 0.412 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 12.863 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 15.177 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -325,6 +321,6 @@ A tool verdict says what happened in one run. It is not a verdict about the app,
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51411111638` at commit `9e26d6cf79a5c01dd5d4130570ee07c28a62ebbc`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51417644721` at commit `5aadbcf95d2dbe7e8096134891f2be80d1f07d2d`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
 
-Produced 2026-12-23T18:51:45Z.
+Produced 2026-12-23T19:23:49Z.
