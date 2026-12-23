@@ -76,6 +76,11 @@
       "module": "scripts/verify_tools.py",
       "reachable_from_run": false,
       "decision": "operator script, run by hand"
+    },
+    {
+      "module": "engine/observation/loop.py",
+      "reachable_from_run": false,
+      "decision": "no reachable caller today: the observation route that will call it does not exist yet. When it lands, this row moves to reachable_from_run true with the route named"
     }
   ]
 }

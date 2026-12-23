@@ -110,6 +110,7 @@ def test_the_known_unguarded_list_is_a_snapshot():
         "engine/hackerone_submit.py",
         "engine/redirects.py",
         "engine/replay.py",
+        "engine/observation/loop.py",
         "engine/surface.py",
         "engine/takeover.py",
         "engine/sources/archive.py",
