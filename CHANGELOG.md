@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### A pipeline run reaches only the host it was authorised for
+`f43ec32` - on `main` by merge from `fix/pipeline-guard-scope`.
+
+`api_smart_scan` and the recon workflow's step-2 scan called `_run_one` with no
+scope list, and an absent list means the scope guard is never installed in the
+child at all: a tool started by either route could reach any host on the network
+while the run record said it was checked against a program's scope. Each run now
+gets the host it was authorised for, which is the rule the single-tool route
+already follows. A pipeline tool that follows a redirect to another host is
+refused, even when the same program lists that host; that is the narrow reading,
+chosen deliberately over handing the guard every host the program lists.
+
+The recon chain's step 1 is not covered by this: `api_workflow_recon` calls
+`recon.run` in the app's own process, where a child-process guard cannot reach.
+That needs its own mechanism, not a patch to this one.
+
 ### A run is checked against the host its argument names, and a refusal that sent nothing costs nothing
 - on `main` by merge from `fix/guard-scope-reads-the-host`.
 
