@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The record points at the screens instead of carrying them
+`560f547` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`,
+`scripts/proof_pack_generated_changes.py`, `.github/workflows/proof-pack-sample.yml`,
+`tests/test_mobile_intent_survey.py`, `tests/test_proof_pack.py`, `docs/PROOF-PACK.md`.
+
+Keeping the pictures beside the record cost about a megabyte of emulator
+screenshots per run for a sample that does not change, and the history kept every
+one. So the record now points instead: each capture carries the run artifact's name
+and its own path inside it, and the run is named once in `source.run` rather than in
+every capture. Nothing under `evidence/screens` is copied into the tree, and the
+generated-path allowlist no longer admits it.
+
+A pointer that expires silently would be the same failure as a missing file, so the
+record carries a `screens` block that says the pictures are not in the repository,
+that GitHub deletes a run's artifacts after the retention period, and that when that
+happens the capture entries still state what was taken, at which point and how large,
+with no verdict resting on the image. The pack says the same thing on its own page.
+
+The capture's runner path is gone rather than relabelled: it read as something a
+reader could open, and it was never that. What a reader loses against the version
+that kept the files is the pixels; a clone carries the statement of each capture and
+not the picture.
+
+
 ### A run that observed the same thing proposes nothing
 `8cc76f5` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_record_same.py`,
 `engine/proof_pack.py`, `tests/test_proof_pack.py`, `docs/PROOF-PACK.md`.
