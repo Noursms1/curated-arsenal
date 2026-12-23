@@ -58,6 +58,12 @@ badge hashes that. HackerOne, which feeds the cache, publishes three of the four
 parts: it has no separate rules-of-engagement field and no FAQ, and the missing
 parts are named in the `pdqcomprivate` decision record rather than faked.
 
+The hash is built from the parts each platform actually publishes, not from a fixed
+five. A program whose platform gains a field, or a reader that assembles one more,
+gets a different hash for the same unchanged policy - so "the hash changed" here
+means "the input changed", and it is not evidence that the program rewrote
+anything.
+
 **The hash input changed, so cached badges keyed to the old hash miss.** Until each
 program's policy is read again, its row reads `not stated`. That is the safe
 direction - a miss never shows a permission - and it is not a regression: the list
