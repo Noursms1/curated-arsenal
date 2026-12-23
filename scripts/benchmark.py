@@ -205,13 +205,11 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     elif mandate is None:
         # Nothing was authorised before this call, so this is where the claim is taken.
         mandate = run_evidence.authorise(plan, directory=directory)
-    elif (mandate.get("approval") or {}).get("plan_sha256") not in (None, plan.get("plan_sha256")):
-        # A mandate that names another plan is not an authorisation for this one.
-        raise run_evidence.EvidenceError(
-            "approval_scope",
-            "the mandate this run holds was taken for plan %s and this is plan %s"
-            % (str((mandate.get("approval") or {}).get("plan_sha256"))[:12],
-               str(plan.get("plan_sha256"))[:12]))
+    else:
+        # The mandate is checked as what it is: a hash over the approval, the plan, the claim
+        # and the attempt. A mandate edited, taken for another plan, or naming a claim that
+        # was given back is refused here, before anything is written.
+        run_evidence.verify_mandate(plan, mandate, directory)
 
     samples = samples_from(results)
     run_id = run_evidence.new_run_id()
@@ -305,7 +303,7 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
                 handle.write(payload)
 
     receipt = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
-                                   root=base, directory=directory)
+                                   root=base, directory=directory, mandate=mandate)
     return {"plan": plan, "approval": (mandate or {}).get("approval") or {}, "actual": actual,
             "written": receipt}
 
@@ -748,6 +746,15 @@ def main(argv=None):
             return 1
         plan = run_plan.load(args.plan)
         try:
+            # One measurement at a time in this directory. A second run against the same
+            # fixture server and the same temp directory produces failures that belong to
+            # neither, so it does not start at all. Taken before authorise, so a run that is
+            # refused by the lock consumes no approval.
+            lock = run_evidence.acquire_run_lock(args.plan_dir)
+        except run_evidence.EvidenceError as exc:
+            print("refused: %s" % exc, file=sys.stderr)
+            return 1
+        try:
             if args.resume:
                 previous = run_evidence.find_actual(plan["plan_sha256"], args.resume,
                                                     args.plan_dir)
@@ -772,6 +779,7 @@ def main(argv=None):
                       file=sys.stderr)
                 return 1
             print("refused: %s" % exc, file=sys.stderr)
+            run_evidence.release_run_lock(lock)
             return 1
         tree_before = run_plan.tree_snapshot()
         # The plan pins the timeout; a run at a different one is a different run.
@@ -800,11 +808,22 @@ def main(argv=None):
                                   tree_before=tree_before, stopped=stopped,
                                   temp_files=temp_files, mandate=mandate)
         except run_evidence.EvidenceError as exc:
+            # The attempt is recorded with the code that ended it, so a cancelled measurement
+            # is a fact in the ledger and not a silence that leaves the approval looking free.
+            run_evidence.finish_attempt((mandate or {}).get("attempt"), "refused",
+                                        "%s: %s" % (exc.code, exc.detail),
+                                        directory=args.plan_dir)
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
+            if args.write:
+                run_evidence.release_run_lock(lock)
             return 1
         print("wrote %s (%s, run %s)" % (REPORT, outcome["written"]["published_sha256"][:12],
                                          outcome["actual"]["run_id"]))
+    if args.write:
+        # The lock belongs to this run and to nothing else: it goes when the run ends,
+        # published, refused or stopped.
+        run_evidence.release_run_lock(lock)
     return 0
 
 

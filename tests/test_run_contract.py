@@ -132,17 +132,32 @@ def test_the_guard_refuses_a_missing_named_secret_before_any_work(tmp_path):
     assert "ARSENAL_CONTRACT_TEST_SECRET" in refused.value.detail
 
 
-def test_the_guard_refuses_a_second_run_on_a_claimed_approval(tmp_path):
-    """Two runs holding one one-run approval: exactly one of them gets it."""
+def test_the_guard_refuses_a_second_measurement_on_a_spent_approval(tmp_path):
+    """One approval, one measurement: the second is a second decision, and a release is not
+    a refund.
+
+    The approval is spent when the first measurement starts. Handing the claim back is an
+    audited act that frees the directory, not a way to measure again with the same words:
+    otherwise a run could be repeated until a result looked good and only one published.
+    """
     plan = _approved(tmp_path)
     first = run_evidence.authorise(plan, directory=str(tmp_path))
     assert first["reservation"] and os.path.isfile(first["reservation"])
+    assert first["attempt_id"].startswith("attempt-")
     with pytest.raises(run_evidence.EvidenceError) as refused:
         run_evidence.authorise(plan, directory=str(tmp_path))
-    assert refused.value.code == "approval_in_use"
-    # And a run that never started gives the claim back.
-    run_evidence.release(first)
-    assert run_evidence.authorise(plan, directory=str(tmp_path))["reservation"]
+    assert refused.value.code == "approval_used"
+    assert first["attempt_id"] in refused.value.detail
+    # The release frees the claim and records itself. It does not free the approval.
+    released = run_evidence.release(first, by="Nour", reason="the command timed out",
+                                    directory=str(tmp_path))
+    assert released["released"] == [first["reservation"]]
+    assert not os.path.isfile(first["reservation"])
+    assert released["attempt"]["state"] == "cancelled"
+    assert released["attempt"]["released_by"] == "Nour"
+    with pytest.raises(run_evidence.EvidenceError) as again:
+        run_evidence.authorise(plan, directory=str(tmp_path))
+    assert again.value.code == "approval_used"
 
 
 # --------------------------------------------------------------------------
@@ -295,13 +310,31 @@ def test_a_run_that_exceeded_its_budget_is_a_failed_guard_named_scope_exceeded(t
     assert actual["reason"]["code"] == "scope_exceeded"
 
 
-def test_a_claim_left_by_a_dead_run_is_released_by_name(tmp_path):
-    """The recovery for a process that died between the claim and its record."""
+def test_a_claim_left_by_a_dead_run_is_released_by_name_and_the_release_is_recorded(tmp_path):
+    """The recovery for a process that died between the claim and its record.
+
+    The claim goes so the directory is usable again, and the ledger keeps who released it,
+    when, and why. A release with no person or no reason is refused: a silent release is the
+    back door that would make an approval reusable.
+    """
     plan = _approved(tmp_path)
     mandate = run_evidence.authorise(plan, directory=str(tmp_path))
     assert os.path.isfile(mandate["reservation"])
-    assert run_evidence.release_claim(plan, directory=str(tmp_path)) == [mandate["reservation"]]
-    assert run_evidence.authorise(plan, directory=str(tmp_path))["reservation"]
+    with pytest.raises(run_evidence.EvidenceError) as anonymous:
+        run_evidence.release(mandate, reason="the process died", directory=str(tmp_path))
+    assert anonymous.value.code == "release_reason"
+    with pytest.raises(run_evidence.EvidenceError) as unreasoned:
+        run_evidence.release(mandate, by="Nour", directory=str(tmp_path))
+    assert unreasoned.value.code == "release_reason"
+    released = run_evidence.release(mandate, by="Nour", reason="the process died",
+                                    directory=str(tmp_path))
+    assert released["released"] == [mandate["reservation"]]
+    recorded = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                        plan["plan_sha256"], str(tmp_path))
+    assert recorded["state"] == "cancelled"
+    assert recorded["released_by"] == "Nour"
+    assert "the process died" in recorded["reason"]
+    assert recorded["finished_at"]
 
 
 def test_a_template_approval_is_not_claimed_so_it_is_not_locked_to_one_run(tmp_path):

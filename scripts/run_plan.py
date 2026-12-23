@@ -91,9 +91,12 @@ def main(argv=None):
     actuals_cmd = sub.add_parser("actuals", help="every execution record for a plan")
     actuals_cmd.add_argument("plan")
 
-    release_cmd = sub.add_parser("release", help="remove a claim left by a run that died "
-                                                "before it wrote its record")
+    release_cmd = sub.add_parser("release", help="give a claim back, as a recorded act")
     release_cmd.add_argument("plan")
+    release_cmd.add_argument("--by", required=True,
+                             help="who released it; the record names them")
+    release_cmd.add_argument("--reason", required=True,
+                             help="why; the record carries it")
 
     check_cmd = sub.add_parser("check", help="does every published report have a receipt "
                                              "that matches it")
@@ -181,14 +184,37 @@ def main(argv=None):
         except run_plan.PlanError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             return 1
-        removed = run_evidence.release_claim(plan, directory=args.plan_dir)
+        approval = run_evidence.load_approval(plan["plan_sha256"], args.plan_dir) or {}
+        attempt = run_evidence.attempt_for(approval.get("approval_sha256"),
+                                           plan["plan_sha256"], args.plan_dir)
+        mandate = {
+            "approval": approval,
+            "plan_sha256": plan["plan_sha256"],
+            "reservation": run_evidence.claim_path(plan, approval, args.plan_dir),
+            "attempt": attempt,
+            "attempt_id": (attempt or {}).get("attempt_id"),
+        }
+        try:
+            outcome = run_evidence.release(mandate, by=args.by, reason=args.reason,
+                                           directory=args.plan_dir)
+        except run_evidence.EvidenceError as exc:
+            print("refused: %s" % exc, file=sys.stderr)
+            return 1
+        lock = run_evidence.release_run_lock(directory=args.plan_dir)
         if args.json:
-            print(json.dumps({"released": removed}, indent=2))
-        elif removed:
-            print("released  %s" % ", ".join(removed))
+            print(json.dumps({"released": outcome["released"], "lock": lock,
+                              "attempt": outcome["attempt"]}, indent=2))
         else:
-            print("nothing to release: no claim is held for plan %s"
-                  % plan["plan_sha256"][:12])
+            if outcome["released"]:
+                print("released  %s" % ", ".join(outcome["released"]))
+            else:
+                print("no claim is held for plan %s" % plan["plan_sha256"][:12])
+            if lock:
+                print("released  %s" % ", ".join(lock))
+            recorded = outcome.get("attempt") or {}
+            print("recorded  %s: %s (%s)" % (recorded.get("attempt_id"), recorded.get("state"),
+                                             recorded.get("reason")))
+            print("the approval stays spent: the next measurement needs a new approval")
         return 0
 
     if args.command == "check":

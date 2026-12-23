@@ -150,15 +150,40 @@ refused. The claim is removed when the execution record is written. A process th
 between the two leaves the claim, and the next attempt says so instead of reusing the
 approval. *Refused by* `approval_in_use`.
 
-**G6.** A run that never started gives its claim back (`release()`). A run that started
-keeps it, because its record is what spends the approval.
+**G6.** An approval is spent when a measurement **starts**, not when one publishes. The
+moment `authorise()` succeeds, the attempt is recorded in the plan's ledger
+(`attempts/attempt-<id>.json`) with its start, its pid and the approval it spends. Every
+attempt ends with a state and a reason: `published`, `refused` (with the code that refused
+it), `blocked` (an input that had not arrived) or `cancelled`. A second measurement against
+a spent approval is refused as `approval_used`, and the refusal names the attempt that spent
+it. The reason is the owner's: if a claim could be handed back and the approval used again,
+a measurement could be repeated until a result looked good and only the last one published.
 
-**G6a.** A claim whose process is gone is removed by name: `scripts/run_plan.py release
-<plan>` removes the claim and says which one. The recovery is a person's action, not a
-timeout: an approval a dead process still holds is a decision to take, not a race to win.
+**G6a.** Giving a claim back is an audited act, not a refund. `scripts/run_plan.py release
+<plan> --by <who> --reason <why>` removes the claim so the directory is usable again and
+records who released it, when and why in the attempt. The approval stays spent. A release
+with no person or no reason is refused as `release_reason`, because a silent release is the
+back door G6 closes.
 
-**G6b.** A template is never claimed. A template approval is good for repeated runs until
-it expires, so it is not locked to one, and `one_run` is the only scope that is claimed.
+**G6b.** A template is never claimed and is not spent by an attempt. A template approval is
+good for repeated runs until it expires, so `one_run` is the only scope with a claim, a
+ledger entry that spends it, and the refusals above.
+
+**G6c.** One measurement at a time in a plan directory. `acquire_run_lock()` takes a lock
+file beside the plans, before `authorise()`, so a run that is locked out consumes no
+approval. A second measurement while one is live is refused as `run_in_progress` and the
+refusal names the holder's pid, its attempt and its start. Two measurements against one
+fixture server, one temp directory and one machine produce failures that belong to neither,
+so while interference is possible no failure is interpretable and no number is publishable.
+A lock whose process is gone is still a person's decision: the refusal says so and names the
+command that releases it.
+
+**G6d.** The mandate is not an object two functions pass to each other. It is the approval
+hash, the plan hash, the claim path and the attempt id, hashed together
+(`mandate_sha256`). Publication checks that hash and the attempt behind it, and refuses
+`mandate_edited`, `approval_scope`, `approval_expired`, `approval_released`,
+`attempt_unrecorded` or `approval_used` - so a mandate that was edited, taken for another
+plan, expired, given back, never recorded, or already spent does not publish.
 
 **G7.** The network mode is a limit, not a label. `disabled` is an empty scope, which
 refuses every connection; `scoped` requires a scope.

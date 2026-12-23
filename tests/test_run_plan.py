@@ -1187,7 +1187,12 @@ def test_a_mandate_taken_for_another_plan_is_refused(tmp_path):
     stored.write_text(json.dumps(plan), encoding="utf-8")
     mandate = run_evidence.authorise(plan, directory=str(tmp_path))
     other = _plan(dataset="controls-v1")
-    mandate["approval"]["plan_sha256"] = other["plan_sha256"]
+    # A mandate that is internally consistent and still names another plan: the hash is
+    # recomputed, so this is not caught as an edit. It is caught as what it is.
+    mandate["plan_sha256"] = other["plan_sha256"]
+    mandate["mandate_sha256"] = run_evidence.mandate_sha256(
+        mandate["approval"]["approval_sha256"], other["plan_sha256"],
+        mandate["reservation"], mandate["attempt_id"])
     with pytest.raises(run_evidence.EvidenceError) as refused:
         benchmark.publish_run(_results(), str(stored),
                               path=os.path.join(ROOT, "docs", "BENCHMARK.md"),

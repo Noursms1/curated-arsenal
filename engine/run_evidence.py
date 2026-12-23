@@ -257,11 +257,291 @@ def _reserve(plan: Dict[str, Any], approval: Dict[str, Any],
     return target
 
 
-def release(mandate: Dict[str, Any]) -> None:
-    """Give back a claim when the run did not start. A run that started keeps it."""
-    path = (mandate or {}).get("reservation")
+# --------------------------------------------------------------------------
+# The attempts ledger: an approval is spent when a measurement starts
+# --------------------------------------------------------------------------
+# An approval is good for one measurement, and it is spent at the start of that measurement
+# rather than at the publication. The reason is the one the owner gave: if a claim could be
+# handed back and the approval used again, a measurement could be repeated until a result
+# looked good and only the last one published. So every attempt leaves a record - its start,
+# its end, and why it ended - and an approval that has an attempt against it is spent,
+# whether that attempt published, refused or was cancelled.
+ATTEMPT_STATES = ("started", "published", "refused", "cancelled", "blocked")
+
+
+def attempts_dir(plan_sha256: str, directory: Optional[str] = None) -> str:
+    return os.path.join(run_plan.directory_for(plan_sha256, directory), "attempts")
+
+
+def attempts(plan_sha256: str, directory: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Every attempt this plan has made, oldest first, from the records themselves."""
+    folder = attempts_dir(plan_sha256, directory)
+    found: List[Dict[str, Any]] = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                entry = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            found.append(entry)
+    return found
+
+
+def attempt_for(approval_sha256: Optional[str], plan_sha256: str,
+                directory: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The attempt that spent this approval, or None when it is unspent."""
+    for entry in attempts(plan_sha256, directory):
+        if str(entry.get("approval_sha256") or "") == str(approval_sha256 or ""):
+            return entry
+    return None
+
+
+def _write_attempt(attempt: Dict[str, Any], directory: Optional[str] = None) -> str:
+    folder = attempts_dir(attempt["plan_sha256"], directory)
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "%s.json" % attempt["attempt_id"])
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(attempt, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return target
+
+
+def begin_attempt(plan: Dict[str, Any], mandate: Dict[str, Any],
+                  directory: Optional[str] = None) -> Dict[str, Any]:
+    """Record the start of a measurement. This is where the approval is spent.
+
+    Called by `authorise()` once everything the plan claims has been checked, so a run
+    refused before the measurement consumes nothing and a run that starts consumes the
+    approval whatever happens next.
+    """
+    approval = (mandate or {}).get("approval") or {}
+    approval_sha256 = approval.get("approval_sha256")
+    spent = attempt_for(approval_sha256, plan["plan_sha256"], directory)
+    if spent and approval.get("scope") == "one_run":
+        raise EvidenceError(
+            "approval_used",
+            "this approval was good for one measurement and attempt %s started at %s and ended "
+            "%s%s. A second measurement is a second decision: approve again, against the same "
+            "plan" % (spent.get("attempt_id"), spent.get("started_at"),
+                      spent.get("state"),
+                      (" (%s)" % spent["reason"]) if spent.get("reason") else ""))
+    attempt = {
+        "attempt_id": "attempt-" + uuid.uuid4().hex[:16],
+        "plan_sha256": plan["plan_sha256"],
+        "approval_sha256": approval_sha256,
+        "approval_scope": approval.get("scope"),
+        "started_at": _stamp(),
+        "finished_at": None,
+        "pid": os.getpid(),
+        "state": "started",
+        "reason": None,
+        "claim": (mandate or {}).get("reservation"),
+        "released_by": None,
+        "released_at": None,
+    }
+    _write_attempt(attempt, directory)
+    return attempt
+
+
+def finish_attempt(attempt: Optional[Dict[str, Any]], outcome: str, reason: Optional[str] = None,
+                   directory: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Record how an attempt ended, published or not. Idempotent on the published state."""
+    if not attempt:
+        return None
+    if outcome not in ATTEMPT_STATES:
+        raise EvidenceError("attempt_state",
+                            "%r is not one of %s" % (outcome, ", ".join(ATTEMPT_STATES)))
+    updated = dict(attempt)
+    updated["state"] = outcome
+    updated["finished_at"] = _stamp()
+    updated["reason"] = reason
+    _write_attempt(updated, directory)
+    return updated
+
+
+def mandate_sha256(approval_sha256: Optional[str], plan_sha256: Optional[str],
+                   reservation: Optional[str], attempt_id: Optional[str]) -> str:
+    """The mandate as one hash: the approval, the plan, the claim and the attempt.
+
+    A mandate is not an object passed between two functions that happen to trust each other.
+    It is these four facts, and the hash is what a later step checks, so a mandate that was
+    edited, or belongs to another plan, or names a claim that was given back, is refused
+    rather than believed.
+    """
+    return hashlib.sha256(run_plan.canonical({
+        "approval_sha256": str(approval_sha256 or ""),
+        "plan_sha256": str(plan_sha256 or ""),
+        "reservation": str(reservation or ""),
+        "attempt_id": str(attempt_id or ""),
+    }).encode("utf-8")).hexdigest()
+
+
+def verify_mandate(plan: Dict[str, Any], mandate: Dict[str, Any],
+                   directory: Optional[str] = None,
+                   now: Optional[str] = None) -> Dict[str, Any]:
+    """Check that a mandate is still the authorisation it claims to be.
+
+    Four refusals, each its own code: a mandate edited after it was issued, a mandate taken
+    for another plan, a claim that was given back, and an attempt that is not the one this
+    mandate names or that has already ended. Publication happens only on the claim that was
+    taken at the start of this measurement.
+    """
+    mandate = mandate or {}
+    approval = mandate.get("approval") or {}
+    expected = mandate_sha256(approval.get("approval_sha256"), mandate.get("plan_sha256"),
+                              mandate.get("reservation"), mandate.get("attempt_id"))
+    if str(mandate.get("mandate_sha256") or "") != expected:
+        raise EvidenceError(
+            "mandate_edited",
+            "the mandate does not hash to its own approval, plan, claim and attempt, so it is "
+            "not the authorisation that was taken")
+    if str(mandate.get("plan_sha256") or "") != str(plan.get("plan_sha256") or ""):
+        raise EvidenceError(
+            "approval_scope",
+            "the mandate this run holds was taken for plan %s and this is plan %s"
+            % (str(mandate.get("plan_sha256"))[:12], str(plan.get("plan_sha256"))[:12]))
+    if approval.get("scope") == "template" and approval.get("expires_at"):
+        if str(approval["expires_at"]) < _stamp(now):
+            raise EvidenceError(
+                "approval_expired",
+                "the template approval expired at %s and it is %s"
+                % (approval["expires_at"], _stamp(now)))
+    attempt = attempt_for(approval.get("approval_sha256"), plan["plan_sha256"], directory)
+    if attempt is None:
+        raise EvidenceError(
+            "attempt_unrecorded",
+            "no attempt is recorded against this approval, so this mandate names a measurement "
+            "the ledger never saw")
+    if attempt.get("attempt_id") != mandate.get("attempt_id"):
+        raise EvidenceError(
+            "approval_used",
+            "this approval was spent by attempt %s and this mandate names %s"
+            % (attempt.get("attempt_id"), mandate.get("attempt_id")))
+    if attempt.get("released_at") or attempt.get("state") == "cancelled":
+        raise EvidenceError(
+            "approval_released",
+            "attempt %s was given back at %s (%s), so this approval is spent and the run it "
+            "belonged to cannot publish. A released claim is an audited act, not a reusable "
+            "approval" % (attempt.get("attempt_id"), attempt.get("released_at") or
+                          attempt.get("finished_at"), attempt.get("reason")))
+    if attempt.get("state") != "started":
+        raise EvidenceError(
+            "approval_used",
+            "attempt %s already ended %s%s, so its claim cannot publish twice"
+            % (attempt.get("attempt_id"), attempt.get("state"),
+               (" (%s)" % attempt["reason"]) if attempt.get("reason") else ""))
+    return attempt
+
+
+def release(mandate: Dict[str, Any], by: Optional[str] = None, reason: Optional[str] = None,
+            directory: Optional[str] = None) -> Dict[str, Any]:
+    """Give a claim back, as a recorded act. The approval stays spent.
+
+    The claim file is removed so a dead run does not block the directory forever, but the
+    attempt record keeps who released it and why, and the approval is not reusable: the next
+    measurement needs a new approval. A release without a person and a reason is refused,
+    because a silent release is the back door this ledger exists to close.
+    """
+    if not str(by or "").strip():
+        raise EvidenceError("release_reason",
+                            "a claim is released by a person, and the record names them")
+    if not str(reason or "").strip():
+        raise EvidenceError("release_reason",
+                            "a claim is released for a reason, and the record carries it")
+    mandate = mandate or {}
+    path = mandate.get("reservation")
+    removed = []
     if path and os.path.isfile(path):
         os.remove(path)
+        removed.append(path)
+    attempt = (mandate.get("attempt") or None)
+    if attempt is None:
+        attempt = attempt_for((mandate.get("approval") or {}).get("approval_sha256"),
+                              str(mandate.get("plan_sha256") or ""), directory)
+    recorded = finish_attempt(attempt, "cancelled",
+                              "released by %s: %s" % (str(by).strip(), str(reason).strip()),
+                              directory) if attempt else None
+    if recorded:
+        recorded["released_by"] = str(by).strip()
+        recorded["released_at"] = _stamp()
+        _write_attempt(recorded, directory)
+    return {"released": removed, "attempt": recorded}
+
+
+LOCK_NAME = "benchmark.lock"
+
+
+def lock_path(directory: Optional[str] = None) -> str:
+    """Where one measurement at a time is enforced, for every plan in this directory.
+
+    A second measurement while one is live is not a slower run, it is an uninterpretable one:
+    two processes against the same fixture server, the same temp directory and the same
+    machine produce failures that belong to neither. So the lock is per plan directory and
+    not per plan, and a live holder refuses the second run before it measures anything.
+    """
+    return os.path.join(run_plan.plan_directory(directory), LOCK_NAME)
+
+
+def _pid_alive(pid) -> bool:
+    try:
+        number = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if number <= 0:
+        return False
+    try:
+        os.kill(number, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def acquire_run_lock(directory=None, attempt_id=None) -> str:
+    """Take the measurement lock, or refuse because another measurement holds it."""
+    target = lock_path(directory)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    try:
+        handle = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        holder = {}
+        try:
+            with open(target, encoding="utf-8") as reader:
+                holder = json.load(reader)
+        except (OSError, ValueError):
+            holder = {}
+        alive = _pid_alive(holder.get("pid"))
+        raise EvidenceError(
+            "run_in_progress",
+            "another measurement holds this directory: pid %s, attempt %s, started %s, and its "
+            "process is %s. Two measurements at once produce failures that belong to neither, "
+            "so this one does not start%s"
+            % (holder.get("pid"), holder.get("attempt_id"), holder.get("started_at"),
+               "still running" if alive else "gone",
+               "" if alive else ". Release the lock with scripts/run_plan.py release, which "
+                                 "records who released it and why"))
+    with os.fdopen(handle, "w", encoding="utf-8") as writer:
+        json.dump({"pid": os.getpid(), "attempt_id": attempt_id,
+                   "started_at": _stamp()}, writer, sort_keys=True)
+        writer.write("\n")
+    return target
+
+
+def release_run_lock(path=None, directory=None):
+    """Give the measurement lock back. Called by the run that took it, in a finally."""
+    target = path or lock_path(directory)
+    if target and os.path.isfile(target):
+        os.remove(target)
+        return [target]
+    return []
 
 
 def claim_path(plan: Dict[str, Any], approval: Dict[str, Any],
@@ -406,6 +686,15 @@ def authorise(plan: Dict[str, Any], directory: Optional[str] = None,
                 "approval_used",
                 "this approval was good for one run and run %s already used it. A second run is "
                 "a second decision: approve again, against the same plan" % used[0].get("run_id"))
+        spent = attempt_for(approval.get("approval_sha256"), digest, directory)
+        if spent:
+            raise EvidenceError(
+                "approval_used",
+                "this approval was spent when attempt %s started at %s and ended %s%s. An "
+                "approval is spent at the start of a measurement, not at its publication, so a "
+                "cancelled attempt still costs a decision"
+                % (spent.get("attempt_id"), spent.get("started_at"), spent.get("state"),
+                   (" (%s)" % spent["reason"]) if spent.get("reason") else ""))
 
     # The plan against the tree, before anything runs. `compare()` repeats these after the
     # work, because a change during the run is a different fact from a change before it.
@@ -452,8 +741,14 @@ def authorise(plan: Dict[str, Any], directory: Optional[str] = None,
                             "environment: %s. The names are the plan's; the values are never in "
                             "it" % ", ".join(missing))
     reservation = _reserve(plan, approval, directory)
-    return {"approval": approval, "reservation": reservation, "plan_sha256": digest,
-            "checked_at": now}
+    mandate = {"approval": approval, "reservation": reservation, "plan_sha256": digest,
+               "checked_at": now}
+    attempt = begin_attempt(plan, mandate, directory)
+    mandate["attempt_id"] = attempt["attempt_id"]
+    mandate["attempt"] = attempt
+    mandate["mandate_sha256"] = mandate_sha256(approval.get("approval_sha256"), digest,
+                                               reservation, attempt["attempt_id"])
+    return mandate
 
 
 # --------------------------------------------------------------------------
@@ -956,7 +1251,8 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
 
 def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
             path: str, destination: Optional[str] = None, root: Optional[str] = None,
-            directory: Optional[str] = None) -> Dict[str, Any]:
+            directory: Optional[str] = None,
+            mandate: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Move the rendered output into place, then write the receipt that says it happened.
 
     The execution record says the publication is `pending`, because before the move that
@@ -970,6 +1266,10 @@ def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
     a test renders the report somewhere else.
     """
     base = os.path.abspath(root or run_plan.ROOT)
+    # The claim this run took at the start is checked again here, at the last moment before
+    # anything moves: a claim given back, an approval that expired, or a mandate naming an
+    # attempt that already ended does not publish.
+    attempt = verify_mandate(plan, mandate, directory) if mandate is not None else None
     if actual.get("state") != COMPLETED:
         raise EvidenceError(
             "not_published",
@@ -1001,4 +1301,8 @@ def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(receipt, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    # The attempt ends here, and only a publication ends it this way: everything else that
+    # reaches the ledger says refused, blocked or cancelled, with its reason.
+    finish_attempt(attempt, "published", "receipt %s" % receipt["receipt_sha256"][:12],
+                   directory)
     return receipt

@@ -137,6 +137,22 @@ STOP_CONDITIONS = (
      "detail": "the executor stopped the run because the request count had already gone "
                "past what the plan expected, so the samples did not complete and a decision "
                "cannot complete them afterwards"},
+    {"code": "approval_used", "action": "stop",
+     "detail": "the approval was spent when a measurement started, so a second measurement "
+               "against it is a second decision"},
+    {"code": "approval_released", "action": "stop",
+     "detail": "the claim the run held was given back, so this approval cannot publish: a "
+               "release is an audited act and the approval stays spent"},
+    {"code": "mandate_edited", "action": "stop",
+     "detail": "the mandate does not hash to its own approval, plan, claim and attempt"},
+    {"code": "attempt_unrecorded", "action": "stop",
+     "detail": "no attempt is recorded against this approval, so the mandate names a "
+               "measurement the ledger never saw"},
+    {"code": "run_in_progress", "action": "stop",
+     "detail": "another measurement holds this directory, and two at once produce failures "
+               "that belong to neither"},
+    {"code": "release_reason", "action": "stop",
+     "detail": "a claim is released by a named person for a stated reason, or not at all"},
     {"code": "sample_incomplete", "action": "stop",
      "detail": "a sample crashed, timed out or produced no report, so it measured nothing: "
                "an incomplete sample is not a negative and not a confirmed zero, and no "
