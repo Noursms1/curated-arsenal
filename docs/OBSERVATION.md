@@ -148,6 +148,23 @@ perfectly and shows that the signature still fails.
    `cannot_determine`, never a clean target. A contradiction is only a
    contradiction when the reproduction said in advance what would contradict it.
 
+### The class constrains the observation
+
+A class is not a label on an observation; it decides which observations can
+evidence it (`engine/observation/classes.py`). An open redirect is the `Location`
+header or the redirect status, never a marker in a body; a missing security header
+is a header that is absent. A matcher outside the class's list is refused when the
+reproduction is built, before anything runs.
+
+Where a class cannot tell its own positive from an unrelated page, one
+observation supports nothing: a 200 with HTML is every page, and an exposed file
+is a 200 whose body differs from the same path with a value that must not exist.
+Those classes need a control run - the same request with a benign value - recorded
+in the same evidence set. Without one the verdict stays `cannot_determine` with
+`control_absent`; with a control that matches too it stays `cannot_determine` with
+`control_matched`. A class with no rule in the table cannot support anything,
+because nobody has said what would evidence it.
+
 ### Which programs can run it
 
 Of the eleven profiles in `config/program_profiles.json`, four refuse the loop

@@ -155,7 +155,8 @@ def revise(previous: Dict[str, Any], *, observation: Dict[str, Any],
         contradiction = None
     else:
         state = CANNOT_DETERMINE
-        reason = "observation_absent"
+        named = (observation or {}).get("reason")
+        reason = named if reasons.known(named) else "observation_absent"
         link = _link(run, evidence)
         contradiction = None
 
