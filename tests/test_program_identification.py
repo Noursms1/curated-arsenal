@@ -325,3 +325,46 @@ def test_every_identification_state_is_a_different_sentence():
     notes = [program_profiles.identification_note({"state": state, "snapshot": {"sha256": "x"},
                                                    "problems": ["why"]}) for state in states]
     assert len(set(notes)) == len(states), notes
+
+
+# ---------------------------------------- the recon routes follow the same rule
+def test_the_recon_route_refuses_when_nothing_read_the_policy(client, auth):
+    """No policy read, no record, no profile: the run does not go out unidentified."""
+    from conftest import PROGRAM, SCOPE_HOST
+
+    response = client.post("/api/workflow/recon",
+                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    assert response.status_code == 403, response.get_data(as_text=True)
+    detail = response.get_json()["error"]["detail"]
+    # This fixture's program is reached through HackerOne and the test deployment
+    # carries no key, so the read was attempted and could not happen: that is a
+    # failed read, not an unread program, and the two are different states.
+    assert detail["identification_state"] == program_profiles.STATE_POLICY_READ_FAILED
+    assert "could not be read for this run" in detail["problems"][0]
+    assert "identification was not established" in response.get_json()["error"]["message"]
+    assert "requires a header" not in response.get_json()["error"]["message"]
+
+
+def test_an_engagement_that_carries_a_policy_is_read_like_any_other(monkeypatch):
+    """The document the run is authorised by is a policy read for that run."""
+    import app as A
+
+    text = "Rules of engagement. Nothing here asks for an identification header."
+    monkeypatch.setattr(A, "_policy_from_engagement", lambda program: text)
+    block = A._identification_from_policy("test-program", "engagement", None)
+    assert block["state"] == program_profiles.STATE_POLICY_READ_SILENT
+    assert block["headers"] == {} and block["problems"] == []
+    assert block["snapshot"]["sha256"]
+    assert "engagement" in block["snapshot"]["source"]
+    assert "no identification requirement" in program_profiles.identification_note(block)
+
+
+def test_an_engagement_that_names_a_header_refuses(monkeypatch):
+    import app as A
+
+    text = "All testing traffic must carry X-Bug-Bounty: HackerOne-<username>."
+    monkeypatch.setattr(A, "_policy_from_engagement", lambda program: text)
+    block = A._identification_from_policy("test-program", "engagement", None)
+    assert block["state"] == program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE
+    assert block["headers"] == {}
+    assert "config/program_identification.json" in block["problems"][0]
