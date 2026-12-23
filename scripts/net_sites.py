@@ -59,6 +59,7 @@ KNOWN_UNGUARDED = {
     "engine/hackerone_submit.py": "submits a report to the platform API",
     "engine/redirects.py": "in-process scanner",
     "engine/replay.py": "in-process replay",
+    "engine/observation/loop.py": "the observation loop: one read-only request the caller authorised",
     "engine/surface.py": "in-process scanner",
     "engine/takeover.py": "in-process scanner",
     "engine/sources/archive.py": "discovery source",
