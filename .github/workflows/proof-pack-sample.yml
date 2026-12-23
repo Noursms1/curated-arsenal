@@ -188,12 +188,12 @@ jobs:
         # it: the observation is the evidence the verdicts rest on, and evidence
         # that only exists on a runner nobody can read is not evidence.
         #
-        # The screens travel with it, at the paths the record names. Those paths
-        # are relative to the directory the record sits in, so a copy of
-        # `evidence/screens` beside it makes every one of them resolve; without
-        # this the record says a screen was captured, with its size, and a reader
-        # of the branch cannot open it. The directory is emptied first so the tree
-        # carries the newest run's screens rather than one set per run.
+        # The screens are not copied with it. They stay in the run's uploaded
+        # artifact and the record points at them: the artifact name and each
+        # capture's path inside it, with the run URL the record already carries.
+        # A picture in the tree costs about a megabyte per run for a sample that
+        # does not change, and the pointer says where it is and what happens when
+        # GitHub deletes it.
         if: always()
         run: |
           set -euo pipefail
@@ -201,12 +201,6 @@ jobs:
           if [ -f "$RUNNER_TEMP/proof-pack-sample-run/observation.json" ]; then
             cp "$RUNNER_TEMP/proof-pack-sample-run/observation.json" \
                cases/proof-pack-sample/local-run/observation.json
-          fi
-          rm -rf cases/proof-pack-sample/local-run/evidence/screens
-          if [ -d "$RUNNER_TEMP/proof-pack-sample-run/evidence/screens" ]; then
-            mkdir -p cases/proof-pack-sample/local-run/evidence
-            cp -R "$RUNNER_TEMP/proof-pack-sample-run/evidence/screens" \
-                  cases/proof-pack-sample/local-run/evidence/screens
           fi
 
       - name: Build the pack from the record the run wrote
@@ -352,7 +346,6 @@ jobs:
           git read-tree "$parent"
           git add -- cases/proof-pack-sample/sample.apk cases/proof-pack-sample/signed.json \
                      cases/proof-pack-sample/local-run/observation.json \
-                     cases/proof-pack-sample/local-run/evidence/screens \
                      cases/proof-pack-sample/out
           tree=$(git write-tree)
           if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
