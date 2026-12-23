@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### The proof run sends what the app declares, not only the intent a person typed
+`a4af6ea` - `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`,
+`scripts/proof_pack_sample_run.sh`, `docs/PROOF-PACK.md`, `docs/MOBILE-PROOF.md`.
+
+Probe mode takes `--declared`: the manifest of the delivered build is read by the
+reader the Android surface tools already share, and every action and data pair the
+probed component declares is sent through the same zero-permission harness, capped
+at eight with the links past the cap listed rather than dropped. A link the device
+reports as not exported is recorded `not_attempted` with its reason and is not
+reachable, so a link nobody could send cannot read as a pass; a component exported
+behind a permission is still sent, because the platform refusing an unprivileged
+caller is an observation.
+
+The same pass records the log filtered to the target's own pids beside the
+whole-device log, the target's failed outbound attempts (`outbound_attempts()`
+existed and only the survey ever called it), and the files under the app's external
+directories before and after the run, with `/data/data/<package>` recorded as not
+read because `run-as` needs a debuggable build.
+
+`probe` keeps its shape, so the pack and the sample's drift check read what they
+read before; the new material is `probe.declared`. Probe mode also renders its own
+page now: it was rendered as a survey, which printed `package None` over an empty
+component table.
+
 ### What was observed before `cfbe523` landed
 `cfbe523` - written after that commit was pushed, as its own commit, rather than
 back-dated into it.
