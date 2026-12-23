@@ -38,7 +38,8 @@ PRESENT = "docs/RUN-PLAN.md"  # a file that is in this tree, so its hash can be 
 def _step(identity=None, side="positive"):
     identity = identity or {"served": "/reflect?q=1"}
     return {"kind": "measure_control", "tool": "xss_reflected", "side": side,
-            "expect": run_plan.EXPECT[side], "input": identity, "timeout_s": 45}
+            "expect": run_plan.EXPECT[side], "input": identity, "timeout_s": 45,
+            "expects_connection": "served" in identity}
 
 
 def _plan(steps=None):
@@ -64,8 +65,8 @@ def _plan(steps=None):
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
-                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
-                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -73,7 +74,8 @@ def _plan(steps=None):
 
 
 def _samples(count=1):
-    return [{"tool": "xss_reflected", "side": "positive", "state": "true positive"}][:count]
+    return [{"tool": "xss_reflected", "side": "positive", "state": "true positive",
+             "connections": 1}][:count]
 
 
 def _results():
@@ -122,7 +124,11 @@ def test_a_blocked_run_resumes_when_the_input_arrives_unchanged(tmp_path):
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     blocked = _blocked_record(plan, approval)
 
-    resumed = run_evidence.resume(plan, blocked, samples=_samples(1), requests=1,
+    # This plan's sample reads a file and never reaches the fixture server, so its sample
+    # carries no connection and the plan says it should not.
+    samples = [{"tool": "xss_reflected", "side": "positive", "state": "true positive",
+                "connections": 0}]
+    resumed = run_evidence.resume(plan, blocked, samples=samples, requests=1,
                                   directory=str(tmp_path), root=ROOT)
     assert resumed["state"] == run_evidence.COMPLETED
     assert resumed["resumed_from"] == blocked["run_id"]
@@ -148,6 +154,7 @@ def test_a_connection_outside_the_scope_pauses_rather_than_passing(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
+                "connections": 0,
                 "detail": "'example.test' is not in this run scope, so the request was not sent"}]
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)

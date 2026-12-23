@@ -559,24 +559,32 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
                 % (network.get("expected_requests"), network.get("request_unit"),
                    actual.get("requests")))
 
-    floor = network.get("expected_connections")
-    # A floor of zero asks nothing of the run: there is no connection the plan says must
-    # happen, so an unknown count is not a failure. Any floor above zero is a claim, and a
-    # run that cannot show it met the claim does not publish.
-    if isinstance(floor, int) and floor > 0:
-        judged = actual.get("connections")
-        if judged is None:
-            # A child that wrote no log leaves the count unknown. Unknown is not a pass:
-            # a run that cannot say how many connections its guard judged has not shown
-            # that its samples reached the fixture server at all.
-            deviate("connections_unknown", "refuse_write",
-                    "no child reported the connections its guard judged, so the plan's floor "
-                    "of %d cannot be checked; the record states the count as unknown" % floor)
-        elif judged < floor:
-            deviate("connections_below_floor", "stop",
-                    "the plan's floor is %d judged connections, one per served sample, and the "
-                    "run's children judged %d: fewer connections than served samples is a run "
-                    "that did not reach what it measured" % (floor, judged))
+    # Per sample, not a total. A total can pass while one sample the plan says must reach the
+    # fixture server judged nothing and another made an extra attempt: the broken sample hides
+    # behind the spare one. So each sample is checked against what the plan said about it, and
+    # the total is derived afterwards for a reader, never used as the test.
+    expected = {(str(step.get("tool")), str(step.get("side"))): bool(step.get("expects_connection"))
+                for step in plan.get("steps") or []}
+    for sample in actual.get("samples") or []:
+        key = (str(sample.get("tool")), str(sample.get("side")))
+        if key not in expected:
+            continue
+        if str(sample.get("state")) == "test run failure":
+            # A sample that failed to run did not claim to have reached anything. Demanding a
+            # connection from it would charge the same fact twice: it is already recorded as a
+            # test run failure, and what failed is what the record says failed.
+            continue
+        judged = sample.get("connections")
+        if expected[key] and not judged:
+            deviate("sample_no_connection", "stop",
+                    "%s %s is a sample the plan says reaches the fixture server and its guard "
+                    "judged %s connection(s), so it did not do the work it is reported as having "
+                    "done" % (key[0], key[1],
+                              "no" if judged is None else judged))
+        elif not expected[key] and judged:
+            deviate("unexpected_connection", "refuse_write",
+                    "%s %s is a sample the plan says does not reach the fixture server and its "
+                    "guard judged %d connection(s)" % (key[0], key[1], judged))
 
     stopped = actual.get("stopped") or {}
     if stopped.get("code"):

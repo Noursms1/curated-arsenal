@@ -47,6 +47,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,7 +85,10 @@ CODE_PATHS = (
 # two faces of its test - not by accepting whatever a caller sends.
 STEP_FIELDS = {
     "measure_control": {
-        "required": ("tool", "side", "expect", "input", "timeout_s"),
+        # expects_connection is required, not optional: a plan that does not say which
+        # samples reach the fixture server cannot tell a tool that never got there from one
+        # that was never meant to go.
+        "required": ("tool", "side", "expect", "input", "timeout_s", "expects_connection"),
         "optional": (),
     },
 }
@@ -111,6 +115,16 @@ STOP_CONDITIONS = (
     {"code": "request_count_drift", "action": "refuse_write",
      "detail": "the number of requests the run made is not the number the plan expected, "
                "found after the measurement completed: the run pauses for a decision"},
+    {"code": "plan_copy_changed", "action": "refuse_write",
+     "detail": "the plan copy the run would write beside the record is not byte-identical to "
+               "the approved plan, so publishing would replace the artifact the approval is "
+               "bound to"},
+    {"code": "sample_no_connection", "action": "stop",
+     "detail": "a sample the plan says must reach the fixture server judged no connection at "
+               "all, so it did not do the work it is reported as having done"},
+    {"code": "unexpected_connection", "action": "refuse_write",
+     "detail": "a sample the plan says does not reach the fixture server judged a connection, "
+               "so what the run reports about that sample is not what the plan authorised"},
     {"code": "fixture_files_left", "action": "refuse_write",
      "detail": "the fixture files the run wrote outside the tree were not all removed, or the "
                "run cannot say which were: a run that leaves files behind says so in its record "
@@ -431,14 +445,15 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
                     % (tool, ", ".join(declared)))
             continue  # a tool with no fixture is not a sample, and the plan says so below
         steps.append({"kind": "measure_control", "tool": tool, "side": "positive",
-                      "expect": EXPECT["positive"], "input": positive, "timeout_s": timeout})
+                      "expect": EXPECT["positive"], "input": positive, "timeout_s": timeout,
+                      "expects_connection": "served" in positive})
         twins = controls.NEGATIVE_TWINS.get(tool) or ()
         if isinstance(twins, str):
             twins = (twins,)
         for path in twins:
             steps.append({"kind": "measure_control", "tool": tool, "side": "negative",
                           "expect": EXPECT["negative"], "input": {"served": path},
-                          "timeout_s": timeout})
+                          "timeout_s": timeout, "expects_connection": True})
 
     positives = sum(1 for step in steps if step["side"] == "positive")
     negatives = sum(1 for step in steps if step["side"] == "negative")
@@ -491,10 +506,17 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
                    {"path": "docs/runs/<plan>/receipt-<run>.json", "kind": "receipt"}],
         "temp_files": {
             "kind": "fixture files the run writes outside the tree, for a tool to read",
+            "path": tempfile.gettempdir(),
             "inline": sum(1 for step in steps if "inline" in (step.get("input") or {})),
             "copied": sum(1 for step in steps if "path" in (step.get("input") or {})),
-            "where": "the system temporary directory",
-            "deleted": "at the end of the run, by the run; the record says how many went",
+            "count": sum(1 for step in steps
+                         if "inline" in (step.get("input") or {})
+                         or "path" in (step.get("input") or {})),
+            "deleted": True,
+            "deleted_by": "the run, after the measurement and before it publishes",
+            "recorded": "the execution record's temp_files carries what was written, what was "
+                        "removed and what would not go; files left behind are fixture_files_left "
+                        "and refuse the write",
         },
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in STOP_CONDITIONS],
@@ -613,6 +635,11 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
         timeout = step.get("timeout_s")
         if not isinstance(timeout, int) or timeout <= 0:
             bad("timeout", "%s carries timeout_s %r" % (where, timeout))
+        if not isinstance(step.get("expects_connection"), bool):
+            bad("expects_connection",
+                "%s does not say whether its sample is expected to open a connection, so a "
+                "sample that never reached the fixture server cannot be told from one that "
+                "was not supposed to" % where)
         identity = step.get("input") or {}
         if not isinstance(identity, dict) or not ({"served"} & set(identity) or
                                                   {"path", "sha256"} <= set(identity) or

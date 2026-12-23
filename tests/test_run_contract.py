@@ -34,7 +34,8 @@ benchmark = _load("benchmark_contract", "scripts/benchmark.py")
 def _step(identity=None, side="positive"):
     identity = identity or {"served": "/reflect?q=1"}
     return {"kind": "measure_control", "tool": "xss_reflected", "side": side,
-            "expect": run_plan.EXPECT[side], "input": identity, "timeout_s": 45}
+            "expect": run_plan.EXPECT[side], "input": identity, "timeout_s": 45,
+            "expects_connection": "served" in identity}
 
 
 def _plan(steps=None, **overrides):
@@ -60,8 +61,8 @@ def _plan(steps=None, **overrides):
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
-                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
-                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -76,7 +77,8 @@ def _approved(tmp_path, **overrides):
 
 
 def _samples():
-    return [{"tool": "xss_reflected", "side": "positive", "state": "true positive"}]
+    return [{"tool": "xss_reflected", "side": "positive", "state": "true positive",
+             "connections": 1}]
 
 
 # --------------------------------------------------------------------------
@@ -182,7 +184,8 @@ def test_a_published_report_carries_its_plan_and_its_record(tmp_path, monkeypatc
     destination = tmp_path / "BENCHMARK.md"
     outcome = benchmark.publish_run(
         {"xss_reflected": {"version": "1", "status": "green", "sides": 2,
-                           "positive_state": benchmark.TP, "negative_states": []}},
+                           "positive_state": benchmark.TP, "positive_connections": 1,
+                           "negative_states": [], "negative_connections": []}},
         str(stored), path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
         destination=str(destination), directory=str(tmp_path), evidence_root=str(tmp_path))
     assert outcome["actual"]["state"] == run_evidence.COMPLETED
@@ -326,7 +329,8 @@ def test_a_receipt_that_does_not_match_the_report_is_a_finding(tmp_path):
     destination = tmp_path / "BENCHMARK.md"
     benchmark.publish_run(
         {"xss_reflected": {"version": "1", "status": "green", "sides": 2,
-                           "positive_state": benchmark.TP, "negative_states": []}},
+                           "positive_state": benchmark.TP, "positive_connections": 1,
+                           "negative_states": [], "negative_connections": []}},
         str(stored), path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
         destination=str(destination), directory=str(tmp_path), evidence_root=str(tmp_path))
     assert run_evidence.chain(plan, directory=str(tmp_path), root=str(tmp_path)) == []
