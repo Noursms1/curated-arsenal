@@ -2146,6 +2146,41 @@ def operator_settings():
     return render_template("settings.html")
 
 
+_CLAIMS_DOC = {"loaded": False, "doc": None}
+
+
+def claims_register():
+    """data/interface_claims.json, read once: what is behind each number the pages show."""
+    if not _CLAIMS_DOC["loaded"]:
+        _CLAIMS_DOC["loaded"] = True
+        try:
+            with open(os.path.join(BASE_DIR, "data", "interface_claims.json"),
+                      "r", encoding="utf-8") as handle:
+                _CLAIMS_DOC["doc"] = json.load(handle)
+        except (OSError, ValueError):
+            _CLAIMS_DOC["doc"] = None
+    return _CLAIMS_DOC["doc"]
+
+
+def metrics_unproven(tool):
+    """Whether this tool's radar is the recorded debt rather than a measurement.
+
+    The label is driven by the register, not written into the template: when a
+    vector gets a real provenance the group stops saying `none` and the label
+    goes away on its own.
+    """
+    doc = claims_register()
+    if not doc:
+        return False
+    vector = (tool or {}).get("metrics") or {}
+    if not vector:
+        return False
+    for group in (doc.get("inventory") or {}).get("tool_metrics", {}).get("groups") or []:
+        if group.get("vector") == vector:
+            return group.get("state") == "none"
+    return False
+
+
 @app.route("/tool/<tool_id>")
 def tool_detail(tool_id: str):
     tool = registry().get(tool_id)
@@ -2165,6 +2200,7 @@ def tool_detail(tool_id: str):
         tool=tool,
         review=review_content,
         tool_version=registry().version_of(tool),
+        metrics_unproven=metrics_unproven(tool),
     )
 
 

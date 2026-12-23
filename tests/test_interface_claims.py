@@ -15,6 +15,7 @@ import copy
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -312,3 +313,37 @@ def test_the_command_exits_one_when_a_record_gains_an_unregistered_number(tmp_pa
 
 def test_the_command_exits_two_when_the_registry_cannot_be_read(tmp_path):
     assert register_module.main(["--tools", str(tmp_path / "missing.json")]) == 2
+
+
+# --------------------------------------------------------------------------
+# The build, seen to fail: the step CI runs, against a tree that gained a number
+# --------------------------------------------------------------------------
+REGISTER_SCRIPT = os.path.join(ROOT, "hunt-scripts", "interface_claims_register.py")
+
+
+def _run_register(*args):
+    return subprocess.run([sys.executable, REGISTER_SCRIPT, *args],
+                          cwd=ROOT, capture_output=True, text=True)
+
+
+def test_the_command_the_workflow_runs_passes_the_committed_tree():
+    completed = _run_register()
+    assert completed.returncode == 0, completed.stderr
+    assert "170 carrying a metrics vector" in completed.stdout
+
+
+def test_the_build_fails_when_a_new_number_arrives_without_provenance(tmp_path):
+    """A new unsourced number, through the exact command the workflow runs: exit 1.
+
+    Not a unit test of the checker: this writes a tools.json that gained one
+    record carrying a vector no group covers, runs the CI step against it, and
+    reads the status the build would read.
+    """
+    payload = {"tools": _with_new_record(
+        metrics={"Accuracy": 9, "Coverage": 1, "Ease of Use": 2, "Speed": 3, "Stealth": 4})}
+    path = tmp_path / "tools.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    completed = _run_register("--tools", str(path))
+    assert completed.returncode == 1, completed.stdout
+    # Exact, not a substring: a renamed or disabled rule must not read as this one.
+    assert "REFUSED  unregistered_number  a_new_tool" in completed.stderr, completed.stderr

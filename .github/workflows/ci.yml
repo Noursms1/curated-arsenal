@@ -82,6 +82,12 @@ jobs:
           python -m pytest -q --ignore=tests/test_security_lab_container.py \
             --junitxml="$RUNNER_TEMP/junit.xml"
 
+      - name: The interface-claims registry refuses a new number
+        # A registry, not a gate: green while the 276 recorded numbers sit at `none`,
+        # exit 1 the moment a number arrives without provenance. tests/test_interface_claims.py
+        # runs this same command against a tools.json that gained one, and reads its exit.
+        run: python hunt-scripts/interface_claims_register.py
+
       - name: Test totals
         # pytest's totals line does not reliably reach the captured step output, and
         # a gate that says a job failed without saying how many tests ran is a weak

@@ -32,6 +32,13 @@
             
             <div class="chart-box">
                 <h3>Capabilities</h3>
+                {% if metrics_unproven %}
+                <p class="claim-label">
+                    Not measured. These five numbers come from this tool's record,
+                    not from a test.
+                    <a href="https://github.com/Noursms1/curated-arsenal/blob/main/docs/INTERFACE-CLAIMS.md">What is behind them</a>
+                </p>
+                {% endif %}
                 <canvas id="radarChart"></canvas>
             </div>
 
