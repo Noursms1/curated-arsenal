@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### Extraction reads every source the page carries, and says what it did not read
+- on `main` by merge from `fix/extraction-reads-every-source`.
+
+Two fetched JavaScript bundles, 45,992 and 901,331 bytes, named no api or gateway
+host at all, while the same page's HTML carried nine references to one host in
+body attributes (`data-esiurl`, `data-validate-basket`,
+`data-search-suggestion-endpoint`). Extraction read `href`, `src`, `action` and
+the bundles, so that page came back with no surface - and nothing in the report
+said the hosts were sitting in HTML the run had already fetched.
+
+The endpoint step now reads the page's attributes (every attribute, not three of
+them), its inline scripts, the JSON it embeds, its forms, its web app manifest and
+its bundles. Each source's coverage is recorded by bytes, by state and by how many
+references and hosts it named, and the step carries `coverage`,
+`coverage_complete` and `bytes_read`, so a reader can see what was looked at.
+
+Nothing found while a source did not answer is `cannot_determine` with the sources
+named, not `empty`. A page that names no host and a run that could not look are
+different facts, and the second one is not a clean result.
+
 ### A pipeline run reaches only the host it was authorised for
 `f43ec32` - on `main` by merge from `fix/pipeline-guard-scope`.
 
@@ -46,7 +66,6 @@ inside it, so it is in a `finally` now. And a run the guard refused before it le
 single connection out still spent a scan of the day's allowance, while the message
 said nothing was sent: the ledger can now give that one case back, decided from the
 guard's own log, and a run that got even one connection out is charged as before.
->>>>>>> theirs
 
 ### The recon routes read the policy too, so a run never goes out unidentified
 `5b7caba` - on `main` by merge from `fix/recon-reads-the-policy`.
