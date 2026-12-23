@@ -61,7 +61,7 @@ DEFAULT_PLAN_DIR = os.path.join(ROOT, "docs", "runs")
 # The dataset version the benchmark's fixtures belong to. It is named here so the plan
 # and the script that measures share one value: two copies drift, and a drift is the
 # failure this whole module exists to make visible.
-BENCHMARK_DATASET = "controls-v2"
+BENCHMARK_DATASET = "controls-v3"
 
 NETWORK_MODES = ("disabled", "local_only", "scoped")
 SIDES = ("positive", "negative")

@@ -141,6 +141,34 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "the control answers /latest/meta-data/ the way a metadata service does, so a "
                "working check finds the document it looks for",
     },
+    # The batch that had no control at all. Each one now has a fixture it must
+    # fire on and a twin it must stay silent on, so its silence is a measurement
+    # rather than an assumption about a tool nobody had pointed at anything.
+    "bypass_403": {
+        "path": "/deny-bypassable",
+        "expect": "found",
+        "why": "the page refuses everyone except a request carrying the header a "
+               "misconfigured proxy trusts, which is the bypass this check reports",
+    },
+    "integer_overflow_v62": {
+        "fixture_path": "tests/fixtures/solidity/overflow_0_7.sol",
+        "expect": "found",
+        "why": "the contract does arithmetic on a caller-supplied value with no bounds "
+               "check, on a compiler version that does not check it either",
+    },
+    "smart_contract_scanner_reentrancy_intege": {
+        "fixture_path": "tests/fixtures/solidity/reentrant.sol",
+        "expect": "found",
+        "why": "the contract calls out to the caller before it writes the balance, "
+               "which is the reentrancy this check reports",
+    },
+    "file_signature_verifier": {
+        "fixture_path": "tests/fixtures/file_signature/elf-named-pdf.pdf",
+        "expect": "found",
+        "why": "the bytes are an ELF executable and the name promises a PDF, which is "
+               "the mismatch this check reports: an executable opened by the program "
+               "that trusts the name",
+    },
     # Offline tools take a value, not a URL: their control is a fixture whose
     # answer is known, and the marker says what a working tool must print.
     "multi_decoder_v2": {
@@ -211,7 +239,43 @@ def _graphql_answer(query: str) -> str:
 class _Handler(BaseHTTPRequestHandler):
     server_version = "control/1.0"
 
+    def _clean_host_answers_nothing(self) -> bool:
+        """True when this request went to the clean host, which serves nothing.
+
+        Every method goes through here, not only GET: a GraphQL probe and a
+        metadata probe are POSTs and GETs, and a clean host that answered either
+        would be the positive control wearing a different port.
+
+        One exception, and it is the difference between a negative and a check
+        that did not run: a POST to /graphql is answered with the typename probe
+        and no schema. An introspection check has to find an endpoint before it
+        can report that introspection is closed; a host that 404s the probe leaves
+        it `cannot_determine`, which is not the same answer as clean.
+        """
+        if not getattr(self.server, "clean", False):
+            return False
+        if self.command == "POST" and urlsplit(self.path).path == "/graphql":
+            length = int(self.headers.get("Content-Length") or 0)
+            if length:
+                self.rfile.read(length)
+            body = json.dumps({"data": {"__typename": "Query"}})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body.encode())))
+            self.end_headers()
+            self.wfile.write(body.encode())
+            return True
+        body = "<html><body>nothing is served here</body></html>"
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body.encode())))
+        self.end_headers()
+        self.wfile.write(body.encode())
+        return True
+
     def do_GET(self):  # noqa: N802 - the base class names it
+        if self._clean_host_answers_nothing():
+            return
         parts = urlsplit(self.path)
         query = parse_qs(parts.query)
         value = (query.get("q") or [""])[0] or (query.get("url") or [""])[0]
@@ -350,6 +414,13 @@ class _Handler(BaseHTTPRequestHandler):
             body = ("<html><body>fetched %s\n"
                     "role-name: control-instance-role\n"
                     "secret-access-key: AKIAIOSFODNN7CONTROL</body></html>" % target)
+        elif parts.path == "/fetch-safe":
+            # The negative twin for an SSRF probe: the page takes the same
+            # parameter and fetches nothing, so a check that reports a fetch here
+            # is reporting something that did not happen. The positive twin beside
+            # it (/fetch) fetches whatever it is handed.
+            body = ("<html><body>this page echoed %s and fetched nothing</body></html>"
+                    % value)
         elif parts.path.startswith("/api/items"):
             if parts.path.rstrip("/") == "/api/items":
                 # The tool reads a top-level list of objects carrying an id.
@@ -472,22 +543,34 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):  # noqa: N802
+        if self._clean_host_answers_nothing():
+            return
         self._method_answer()
 
     def do_PUT(self):  # noqa: N802
+        if self._clean_host_answers_nothing():
+            return
         self._method_answer()
 
     def do_DELETE(self):  # noqa: N802
+        if self._clean_host_answers_nothing():
+            return
         self._method_answer()
 
     def do_PATCH(self):  # noqa: N802
+        if self._clean_host_answers_nothing():
+            return
         self._method_answer()
 
     def do_TRACE(self):  # noqa: N802
+        if self._clean_host_answers_nothing():
+            return
         self._method_answer()
 
     def do_POST(self):  # noqa: N802 - the base class names it
         """A GraphQL endpoint answers introspection, which is a POST."""
+        if self._clean_host_answers_nothing():
+            return
         parts = urlsplit(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         query = self.rfile.read(length).decode("utf-8", "replace") if length else ""
@@ -549,9 +632,13 @@ class _Server:
 
     _lock = threading.Lock()
     _instance: Optional["_Server"] = None
+    # A clean server answers nothing at all; it exists as the negative host for
+    # the checks that ask a question about the host rather than a path.
+    clean = False
 
     def __init__(self) -> None:
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        self.httpd.clean = self.clean
         # The stored-XSS control keeps what it was given, so the next read shows it.
         self.httpd.stored_value = ""
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
@@ -567,6 +654,26 @@ class _Server:
 
     def url(self, path: str) -> str:
         return "http://127.0.0.1:%d%s" % (self.port, path)
+
+
+class _CleanServer(_Server):
+    """A second server with nothing on it, for the checks whose twin is a host.
+
+    A metadata-service probe and a GraphQL introspection probe both ask their
+    question of whatever host they are pointed at, and both read absolute paths
+    from that host: a path prefix on the positive server does not move them, so a
+    twin there measures nothing. The negative has to be a second host that answers
+    nothing, which is this one.
+    """
+
+    _lock = threading.Lock()
+    _instance: Optional["_CleanServer"] = None
+    clean = True
+
+
+def clean_url(path: str = "/") -> str:
+    """A path on the clean host: the same question with nothing answering it."""
+    return _CleanServer.get().url(path)
 
 
 # What one control run may cost in requests. A probe that multiplies - a payload
@@ -690,6 +797,12 @@ def fixture_for(tool_id: str) -> Optional[str]:
         return None
     if "fixture_suffix" not in spec:
         return spec["fixture"]
+    # A fixture that is a file has to live inside the sandbox the tool runs in:
+    # the runner refuses an argv path outside it, so a file written to the system
+    # temp directory turned every fixture-path control into a test run failure
+    # instead of a measurement. The suffix branch writes it where the tool runs,
+    # and the cache is keyed by the work directory for the same reason the
+    # `fixture_path` branch keys it that way.
     from engine import runner as runner_model
 
     # The suffix branch writes its fixture where the tool runs, not into the system
@@ -747,6 +860,34 @@ NEGATIVE_TWINS: Dict[str, str] = {
     "idor_test": "/deny",
     "graphql_security_scanner_introspection_f": "/graphql-closed",
     "sql_injection_error_based_time_based_boo": "/clean?q=1",
+    # The two-sided entries added for the tools whose control was one-sided: each
+    # twin is the same question with the condition absent, and each one is
+    # declared here rather than in a test so the benchmark measures it too.
+    "ssrf_fetch_probe": "/fetch-safe?url=http://127.0.0.1/",
+    "url_extractor": {"fixture": "a sample file with no link in it\n",
+                      "fixture_suffix": ".txt"},
+    "multi_decoder_v2": {"fixture": "just some words, nothing encoded"},
+    "taint_flow": {"fixture_path": "tests/fixtures/taint_flow/safe.py"},
+    "apk_surface": {"fixture_path": "tests/fixtures/apk_surface/clean.apk"},
+    "dex_code": {"fixture_path": "tests/fixtures/dex_code/clean.apk"},
+    # The twins for the batch that had no control: the same question with the
+    # condition absent.
+    "bypass_403": "/deny",
+    "integer_overflow_v62": {"fixture_path": "tests/fixtures/solidity/overflow_0_8.sol"},
+    "smart_contract_scanner_reentrancy_intege": {
+        "fixture_path": "tests/fixtures/solidity/reentrancy_fixed.sol"},
+    "file_signature_verifier": {
+        "fixture_path": "tests/fixtures/file_signature/elf-named-elf.elf"},
+}
+
+
+# The checks whose twin is a whole host rather than a path: they read absolute
+# paths from whatever they are pointed at, so a path prefix on the positive server
+# leaves them on the positive server. Declared separately so the difference is
+# visible instead of hidden in a path that looks like the others.
+NEGATIVE_HOSTS: Dict[str, str] = {
+    "gql_assessor": "/",
+    "cloud_metadata_ssrf_tester_aws_gcp_azure": "/",
 }
 
 
@@ -757,15 +898,39 @@ def negatives_for(tool_id: str) -> List[str]:
     well-configured HTML page, the same headers on a JSON answer, two cookies that
     are both flagged. A twin that repeats the first adds a row to the count and
     nothing to what the count can support.
+
+    A twin is either a path on the control server or, for a tool whose control is
+    a file, a second fixture. The second fixture is written into the same sandbox
+    the tool runs in, for the same reason the positive one is.
     """
-    paths = NEGATIVE_TWINS.get(tool_id) or ()
-    if isinstance(paths, str):
-        paths = (paths,)
-    base = url_for(tool_id)
-    if not base or not paths:
+    raw = NEGATIVE_TWINS.get(tool_id)
+    # A single twin may be a path, a fixture spec, or a tuple of either. It is
+    # wrapped before it is iterated: a string is a sequence, and iterating one
+    # turned a single twin into one sample per character.
+    twins = [] if raw is None else ([raw] if isinstance(raw, (str, dict)) else list(raw))
+    host = NEGATIVE_HOSTS.get(tool_id)
+    if host:
+        twins.append({"clean_host": host})
+    if not twins:
         return []
-    parts = urlsplit(base)
-    return ["%s://%s%s" % (parts.scheme, parts.netloc, path) for path in paths]
+    base = url_for(tool_id)
+    parts = urlsplit(base) if base else None
+    out: List[str] = []
+    for index, twin in enumerate(twins):
+        if isinstance(twin, dict):
+            if "clean_host" in twin:
+                out.append(clean_url(twin["clean_host"]))
+            else:
+                # A negative fixture gets its own directory: a tool that scans the
+                # folder it is given would otherwise read the positive fixture beside
+                # it and the twin would measure the wrong file.
+                out.append(_write_fixture(tool_id, twin, "negative-%d" % index,
+                                          subdir="negative"))
+            continue
+        if parts is None:
+            continue
+        out.append("%s://%s%s" % (parts.scheme, parts.netloc, twin))
+    return out
 
 
 def negative_for(tool_id: str) -> Optional[str]:
@@ -806,6 +971,8 @@ SPECIAL_ARGV: Dict[str, Any] = {
     # A file-based check takes its fixture by path, and prints the report as JSON.
     "apk_surface": lambda target: ["--apk", target, "--json"],
     "dex_code": lambda target: ["--apk", target, "--json"],
+    # A contract check that reads a local source file names the flag it wants.
+    "smart_contract_scanner_reentrancy_intege": lambda target: ["--source", target],
 }
 
 

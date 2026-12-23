@@ -442,6 +442,14 @@ APK_PACKAGE = "test.example.fixture"
 # reader takes both, and the binary form has its own sample in
 # tests/test_apk_static_carryover.py. This one is text so the fixture stays
 # readable and the ground truth stays obvious.
+CLEAN_APK_MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.clean">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<application android:debuggable="false" android:allowBackup="false">
+<activity android:name=".Main" android:exported="false"/>
+</application></manifest>"""
+
+
 APK_MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="test.example.fixture" android:versionName="1.0" android:versionCode="1">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
@@ -1208,3 +1216,25 @@ def build_code_apk(planted=True, corrupt=None, with_code=True):
     truth["members"] = [name for name, _, _ in members]
     truth["dex"] = {"classes.dex": dex}
     return buffer.getvalue(), truth
+
+
+def build_clean_container():
+    """An APK with nothing in it to find: a closed manifest and benign code.
+
+    The other side of `apk_surface`'s control. The planted container declares a
+    debuggable application and an exported activity, and this one declares
+    neither, so a check that reports either here is reporting the shape of a
+    container rather than the condition it was built to find.
+    """
+    dex = build_dex(["com.example.clean.Main", "hello"], ["Lcom/example/clean/Main;"])
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, payload in (("AndroidManifest.xml", CLEAN_APK_MANIFEST.encode("utf-8")),
+                              ("classes.dex", dex)):
+            # A fixed timestamp, so the committed fixture is the bytes the builder
+            # writes on any day. A zip carries the time it was written, and a
+            # fixture that changes when it is rebuilt cannot be asserted against.
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, payload)
+    return buffer.getvalue()
