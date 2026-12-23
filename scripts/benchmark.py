@@ -69,6 +69,20 @@ def versions():
     return {tool["id"]: tool.get("version") or "?" for tool in tools}
 
 
+GUARD_MARKERS = ("is not in this run scope", "has no scope", "OutOfScope")
+
+
+def _connection_refused(detail) -> bool:
+    """Whether a sample failed because the scope guard refused its connection.
+
+    That is not a broken tool: it is a decision waiting to be taken, and the two are told
+    apart by the guard's own words in the reason, which is the same evidence
+    run_evidence.network_attempts() counts.
+    """
+    text = str(detail or "")
+    return any(marker in text for marker in GUARD_MARKERS)
+
+
 def samples_from(results):
     """Every sample the run accounted for, with the state it ended in.
 
@@ -84,11 +98,15 @@ def samples_from(results):
             samples.append({"tool": tool_id, "side": "positive",
                             "state": entry["positive_state"],
                             "connections": entry.get("positive_connections"),
+                            "connection_refused": _connection_refused(
+                                entry.get("positive_reason")),
                             "detail": entry.get("positive_reason") or ""})
         for index, state in enumerate(entry.get("negative_states") or ()):
             counts = entry.get("negative_connections") or []
             samples.append({"tool": tool_id, "side": "negative", "state": state,
                             "connections": counts[index] if index < len(counts) else None,
+                            "connection_refused": _connection_refused(
+                                entry.get("negative_reason")),
                             "detail": entry.get("negative_reason") or ""})
     return samples
 
