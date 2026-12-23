@@ -29,7 +29,7 @@ refuses, and the row says so rather than borrowing the word enforced.
 | # | the failure | status | where it fires |
 | --- | --- | --- | --- |
 | 1 | a loop written inline in a workflow `script:` | enforced in CI | `engine.preflight.scan_workflow_text`, over this repository's own workflows |
-| 2 | a push that joins a busy concurrency group | a preflight a person runs | `engine.preflight.push_series`, `scripts/preflight.py push-gate` |
+| 2 | a push that joins a busy concurrency group | enforced in CI | `engine.preflight.push_series` and `scripts/preflight.py push-gate`; since `4bad77a` the group key itself, refused by `tests/test_ci_concurrency.py` |
 | 3 | a token without the permission the workflow path needs | a preflight a person runs, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
 | 4 | a package whose native code the device cannot map | reported in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
 | 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
@@ -44,23 +44,23 @@ who runs it, so the lessons do not produce that many automatic gates:
 | lesson | the check | who runs it | what it does there |
 | --- | --- | --- | --- |
 | 1 | `scan_workflow_text` | CI, in `tests/test_preflight.py` | refuses |
-| 2 | `push_series` | a person, `scripts/preflight.py push-gate` | refuses |
+| 2 | `push_series`, and since `4bad77a` the group key itself | a person, `scripts/preflight.py push-gate`; CI, `tests/test_ci_concurrency.py` | refuses |
 | 3 | `token_permission` | a person, `scripts/preflight.py token` | refuses |
 | 4 | `abi_run_path` | a person, `scripts/preflight.py apk-abi` | refuses |
 | 4 | the same check, read by `scripts/grab_launch_probe.sh` | the emulator job | reports, and does not fail the job |
 | 5 | `identity_state` | the request path, `app._hackerone_handle` | refuses |
 | 6 | none: the command is the suite itself | a person, `python3 scripts/presubmit.py` | refuses locally, and nothing makes a push run it |
 
-Read off that table: two lessons are enforced with nobody in the loop, lesson 1 in CI
-and lesson 5 in the request path; three are enforced only when a person runs the
-command, lessons 2, 3 and 4; one of those three, lesson 4, also has a place in a job
-where it reports and stops nothing; and lesson 6 has no check at all, only a command.
-So the count is five check functions for six lessons, five places that refuse (one for
-each of the first five), one more place that only reports, and one lesson with nothing
-behind it but the command. `scripts/preflight.py` is one command with five
-subcommands, one per lesson, which is the only place the numbers can look like more
-than they are: running the command is running the check, and running it without a
-token or without the deployment's handle answers `unknown` rather than ok.
+Read off that table: three lessons are enforced with nobody in the loop, lesson 1 in CI,
+lesson 2 by the guard on the group key, and lesson 5 in the request path; two are
+enforced only when a person runs the command, lessons 3 and 4; one of those two, lesson
+4, also has a place in a job where it reports and stops nothing; and lesson 6 has no
+check at all, only a command. So the count is five check functions for six lessons, five
+places that refuse, one more place that only reports, and one lesson with nothing behind
+it but the command. `scripts/preflight.py` is one command with five subcommands, one per
+lesson, which is the only place the numbers can look like more than they are: running the
+command is running the check, and running it without a token or without the deployment's
+handle answers `unknown` rather than ok.
 
 ## 1. The emulator action runs its `script:` one line at a time
 
@@ -102,14 +102,27 @@ group, and a newly queued run cancels the one already pending whether or not
 `cancel-in-progress` is set. So with three pushes the middle commit is discarded either
 way. The group cannot be made to keep every commit without either giving every commit
 its own group - which removes the supersede behaviour branches rely on and multiplies
-runner minutes - or serialising the pushes themselves.
+runner minutes, so it belongs on the default branch and not on a branch - or serialising
+the pushes themselves. Both were eventually done; the change that did the first is in
+`4bad77a`, below.
 
 **The check.** `push_series` reads the runs for the ref and refuses while any of them
 is queued or in progress, naming each run and its head SHA, and says to wait. The push
 that follows then starts a series of one, and no verdict is discarded. This is the
-"serialise pushes" half of the lesson, and it changes nothing about how runs are
-grouped, so the workflow is left alone. The preflight is only as good as the token it
-reads with: without one it says `unknown`, not ok.
+"serialise pushes" half of the lesson, and on its own it changes nothing about how runs
+are grouped. The preflight is only as good as the token it reads with: without one it
+says `unknown`, not ok.
+
+**The other half, and why the row is enforced in CI.** `4bad77a` changed the group key
+so that on the default branch it carries the commit, which makes every commit on `main`
+its own group: nothing waits behind anything, and no push can take another commit's
+verdict away. A branch keeps one group per ref, because there the newer commit really
+does supersede. `tests/test_ci_concurrency.py` refuses a constant `cancel-in-progress`,
+which is the setting that looked like a fix and was not one, and it was written for
+`fb25357`: queued at 06:40:07 and cancelled sixteen seconds later by the next push, with
+no jobs and no failure. So the gate below is the second half of this lesson rather than
+the whole of it, and the row's status is `enforced in CI` because that test fails if the
+key is flattened back to a ref.
 
 **Where it fires.** `tests/test_preflight.py`: a queued run refuses the push and the
 refusal names its URL, a running run refuses too, a finished series is accepted, and an
@@ -122,9 +135,8 @@ that commit's run
 (`https://github.com/Noursms1/curated-arsenal/actions/runs/50956515126`) was cancelled,
 and the next run was already for the commit after it. The tree was tested on `bcd5c87`,
 whose only change is the changelog line that names `2500766`, and that CI run was
-green. This section happening to the section is the case for leaving the gate as a
-command a person runs: the check that would have refused that push is the one nobody
-had run yet.
+green. This section happening to the section is why the gate exists as well as the group
+key: the check that would have refused that push is the one nobody had run yet.
 
 ## 3. A fine-grained token without the permission the workflow path needs
 
@@ -220,9 +232,9 @@ reads `config/program_brief.json` and `static/css/style.css`, and the same burst
 both, which is why the selection could not have caught it. A second merge landed at
 09:13, three minutes after that run concluded and before anyone had read it, and its run
 was red too (`https://github.com/Noursms1/curated-arsenal/actions/runs/51273696946`).
-The file passes at today's `main`; neither it nor `engine/program_brief.py` was changed
-since, so the fix came from somewhere else in the tree, which is the same fact from the
-other side.
+The file passes when it is run alone at `08c735b`; in the suite it fails. That is the
+entry in one line: the file was green on its own and red in the tree, and a run of that
+file would have told the pusher it was fine.
 
 **Why the selection is the risk.** A run of the files a change touches is a measurement
 of those files. The suite is a measurement of the tree, and the tree moves when anything
@@ -240,6 +252,15 @@ the tool but the insistence on it.
 not a check: the command exists, nothing refuses a push that skipped it, and CI cannot
 refuse the push that produced the red, because CI runs after the push. The column says
 `a rule` and not `enforced`.
+
+**Half the rule is not the rule.** Before a push the question is not only whether a run
+is queued but what the last one concluded. On 2026-12-23 at 09:29 a push went to `main`
+because nothing was queued and nothing was running; the two runs before it were red
+(https://github.com/Noursms1/curated-arsenal/actions/runs/51271760400 and
+https://github.com/Noursms1/curated-arsenal/actions/runs/51273696946) and nobody had read
+them. That push then went red for a reason that had nothing to do with it, which is a
+verdict that teaches nobody anything. Queue-clear is not main-healthy: read the last
+conclusion as well as the queue, and do not add to a red head.
 
 **What wiring it would take, and why it is not wired.** Two candidates, neither built:
 
