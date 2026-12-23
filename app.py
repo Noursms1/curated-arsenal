@@ -2569,7 +2569,13 @@ def api_run_tool(tool_id: str):
         # this run was in, rather than inferring it from an empty header list.
         payload["identification"] = identification_note
     if class_decision:
-        payload["class_filter"] = class_decision
+        from engine import class_filter as _class_filter
+        shown = _class_filter.present(class_decision)
+        payload["class_filter"] = shown
+        # The gate travels with the result, so a screen that composes a
+        # submission from this payload reads the answer instead of the claim.
+        payload["submission"] = _class_filter.submission_gate(
+            shown, payload.get("findings") or [])
     if call.fields.get("intigriti_conduct"):
         payload["intigriti_conduct"] = dict(call.fields["intigriti_conduct"])
     if call.fields.get("bugcrowd_conduct"):
@@ -2640,7 +2646,8 @@ def api_run_tool(tool_id: str):
                            else "no_exit_code"}),
         skip_if_empty=not package,
         context=(
-            ([dict(class_decision, kind="class_filter")] if class_decision else [])
+            ([dict(_class_filter.present(class_decision), kind="class_filter")]
+             if class_decision else [])
             + ([{"kind": "package", "sha256": package["sha256"],
                  "size": package["size"], "filename": package["filename"]}]
                if package else [])
@@ -5028,6 +5035,32 @@ def api_history_target():
     )
 
 
+def _present_class_context(run: Dict[str, Any]) -> Dict[str, Any]:
+    """Every stored class decision, read through the current mapping.
+
+    A record written before 2026-12-23 says `suppressed`, and nothing ever
+    filtered a finding by class. Reading it back unchanged would keep that claim
+    alive in the history view and in the export, so the decision is mapped here
+    and marked as a legacy record with the warning that goes with it.
+    """
+    if not isinstance(run, dict):
+        return run
+    context = run.get("context")
+    if not isinstance(context, list):
+        return run
+    from engine import class_filter
+
+    mapped = []
+    for entry in context:
+        if isinstance(entry, dict) and entry.get("kind") == "class_filter":
+            entry = dict(entry, kind="class_filter")
+            presented = class_filter.present({k: v for k, v in entry.items()
+                                              if k != "kind"})
+            entry = dict(presented, kind="class_filter")
+        mapped.append(entry)
+    return dict(run, context=mapped)
+
+
 @app.route("/api/history/run/<run_id>", methods=["GET"])
 @tool_route(engagements, keys, access, costly=False)
 def api_history_run(run_id: str):
@@ -5036,7 +5069,7 @@ def api_history_run(run_id: str):
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404,
                         {"run_id": run_id})
-    return call.respond(result={"run": run})
+    return call.respond(result={"run": _present_class_context(run)})
 
 
 @app.route("/api/history/run/<run_id>/export", methods=["GET"])

@@ -204,6 +204,24 @@ def compose(report: Dict[str, Any], *, username: str = "") -> Dict[str, Any]:
     }
 
 
+def submission_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Why this report may not be sent, when its run says so.
+
+    A report composed from a run carries that run's class decision. Where the
+    program excludes a class and the findings cannot be shown to be outside it,
+    this is the last place before the network, so it refuses here rather than
+    trusting the screen that composed the text.
+    """
+    decision = report.get("class_filter")
+    if not isinstance(decision, dict):
+        return None
+    from . import class_filter
+
+    findings = report.get("findings") or report.get("evidence") or []
+    gate = class_filter.submission_gate(decision, findings)
+    return None if gate.get("allowed") else gate
+
+
 def send(report: Dict[str, Any], *, username: str, token: str,
          timeout: int = 30) -> Dict[str, Any]:
     """One POST, one attempt. The caller has already shown the text and said send.
@@ -212,6 +230,10 @@ def send(report: Dict[str, Any], *, username: str, token: str,
     report twice, and a duplicate is worse than a failure. What came back is
     returned as it arrived, so the caller can read it and decide.
     """
+    refusal = submission_refusal(report)
+    if refusal:
+        return {"sent": False, "status": 0, "refused": True,
+                "reason": refusal["reason"], "blocked_classes": refusal["blocked"]}
     import requests
 
     issues = problems(report)

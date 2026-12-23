@@ -343,7 +343,12 @@ def test_a_program_that_rejects_one_class_keeps_the_rest(client, auth, policy_al
     assert response.status_code == 200, response.get_data(as_text=True)
     body = response.get_json()["result"]
     assert body["class_filter"]["decision"] == class_filter.PARTIAL
-    assert body["class_filter"]["suppressed"] == ["hardcoded_secret"]
+    assert body["class_filter"]["program_excluded_classes"] == ["hardcoded_secret"]
+    assert "suppressed" not in body["class_filter"]
+    # The gate travels with the result: these findings carry no class id, so a
+    # submission composed from this payload is stopped until they do.
+    assert body["submission"]["allowed"] is False
+    assert body["submission"]["blocked"] == ["hardcoded_secret"]
 
 
 def test_a_program_that_rejects_every_declared_class_refuses_the_run(client, auth,
