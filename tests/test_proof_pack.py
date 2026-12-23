@@ -644,7 +644,13 @@ def test_the_pack_shows_the_limit_of_the_mapping_inside_the_document():
     assert coverage_at != -1 and artefact_at != -1
     assert coverage_at < artefact_at
     section = rendered[coverage_at:artefact_at]
-    assert "library classes | 12" in section
+    # The denominator is the library's own size, not a number written here: the
+    # pack exists to show a reader what this build can and cannot file, so a
+    # class added to the library has to move this line and nothing else.
+    from engine import class_library  # noqa: PLC0415 - the repository supplies this module
+
+    assert "library classes | %d" % len(class_library.CLASSES) in section
+    assert "library classes | 12" not in section
     assert "android_insecure_build" in section
     assert "android_dangerous_permission" in section
     assert proof_pack.VRT_UNMAPPED in section
