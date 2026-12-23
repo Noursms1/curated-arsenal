@@ -25,9 +25,18 @@ the first admin action writes it.
 A request is not an approval. ``submit_request`` appends a pending record and
 nothing else: no key, no caller, no scan. ``approve`` is the only thing that
 creates a caller, and the plaintext key exists once, in its return value.
+
+Every caller carries three explicit numbers (``engine.limits``): a per-minute
+rate, a daily quota and a concurrency ceiling. They come from the plan, unless the
+key declares its own or holds an active exception. A change to any of them is
+written to the same document as the change itself, in an append-only list of
+events, so a number that moved can be read back with what it was before, what it
+became and why. Two keys that name the same ``account`` are one caller for every
+ceiling in this file: issuing another key is not a way around a limit.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -37,7 +46,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import contract
+from . import contract, limits
 from .keys import hash_key
 from .plans import PlanCatalogue
 
@@ -51,7 +60,27 @@ REQUEST_APPROVED = "approved"
 REQUEST_REJECTED = "rejected"
 REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
 
-STATE_VERSION = 2
+STATE_VERSION = 3
+MAX_EVENTS = 500
+
+# The actions the event list records. A closed set: an event a reader cannot look
+# up is a line in an audit trail that answers no question.
+EVENT_PLAN_CHANGED = "plan_changed"
+EVENT_LIMITS_DECLARED = "limits_declared"
+EVENT_LIMITS_CLEARED = "limits_cleared"
+EVENT_EXCEPTION_GRANTED = "exception_granted"
+EVENT_APPROVED = "caller_approved"
+EVENT_SUSPENDED = "caller_suspended"
+EVENT_REACTIVATED = "caller_reactivated"
+EVENT_KEY_REISSUED = "key_reissued"
+EVENT_ACTIONS = (EVENT_PLAN_CHANGED, EVENT_LIMITS_DECLARED, EVENT_LIMITS_CLEARED,
+                 EVENT_EXCEPTION_GRANTED, EVENT_APPROVED, EVENT_SUSPENDED,
+                 EVENT_REACTIVATED, EVENT_KEY_REISSUED)
+
+# The plans whose committed declaration was a null ceiling. The migration gives every
+# key that was on one of them an explicit number, because "null meant the deployment's
+# own limit" is exactly the undefined meaning this build removed.
+LEGACY_NULL_PLANS = ("free",)
 STATE_PATH_ENV = "ARSENAL_STATE_PATH"
 STATE_URL_ENV = "ARSENAL_STATE_URL"
 STATE_TOKEN_ENV = "ARSENAL_STATE_TOKEN"
@@ -113,18 +142,35 @@ class Caller:
     last_used_at: Optional[str] = None
     note: Optional[str] = None
     origin: str = "state"
+    account: Optional[str] = None
+    expires_at: Optional[str] = None
+    declared: Optional[Dict[str, Any]] = None
+    exception: Optional[Dict[str, Any]] = None
+
+    @property
+    def account_id(self) -> str:
+        """The identity every ceiling in this build counts against.
+
+        Two keys that name the same account are one caller for the rate, the quota
+        and the concurrency ceiling. A key with no account of its own is its own.
+        """
+        return self.account or self.id
 
     def public(self) -> Dict[str, Any]:
         """What an admin view may see: everything but the hash."""
         return {
             "id": self.id,
             "label": self.label,
+            "account": self.account_id,
             "plan": self.plan,
             "status": self.status,
             "created_at": self.created_at,
             "last_used_at": self.last_used_at,
             "note": self.note,
             "origin": self.origin,
+            "expires_at": self.expires_at,
+            "declared": self.declared,
+            "exception": self.exception,
         }
 
 
@@ -372,6 +418,13 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "created_at": entry.get("created_at"),
                 "note": entry.get("note"),
                 "origin": entry.get("origin") or "state",
+                "account": str(entry.get("account") or "").strip() or None,
+                "expires_at": entry.get("expires_at"),
+                "declared": entry.get("declared") if isinstance(entry.get("declared"), dict) else None,
+                "limits": entry.get("limits") if isinstance(entry.get("limits"), dict) else None,
+                # A legacy record carried the ceiling at the top level. It is kept so
+                # the migration can see the null it was written with and say so.
+                "rate_limit_per_minute": entry.get("rate_limit_per_minute"),
             }
         )
     requests: List[Dict[str, Any]] = []
@@ -398,8 +451,28 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
         )
     revoked = [str(item).strip().lower() for item in (payload.get("revoked_digests") or [])
                if isinstance(item, str) and str(item).strip()]
+    events: List[Dict[str, Any]] = []
+    for entry in payload.get("events") or []:
+        if not isinstance(entry, dict):
+            continue
+        action = str(entry.get("action") or "").strip()
+        if action not in EVENT_ACTIONS:
+            continue
+        events.append(
+            {
+                "id": entry.get("id"),
+                "at": entry.get("at"),
+                "action": action,
+                "caller": entry.get("caller"),
+                "caller_id": entry.get("caller_id"),
+                "before": entry.get("before"),
+                "after": entry.get("after"),
+                "reason": entry.get("reason"),
+                "actor": entry.get("actor") or "system",
+            }
+        )
     return {"version": STATE_VERSION, "callers": callers, "requests": requests,
-            "revoked_digests": revoked}
+            "revoked_digests": revoked, "events": events[-MAX_EVENTS:]}
 
 
 class AccessControl:
@@ -478,6 +551,8 @@ class AccessControl:
                         "note": entry.get("note"),
                         "plan": str(entry.get("plan") or "").strip().lower() or None,
                         "status": str(entry.get("status") or "").strip().lower() or None,
+                        "account": str(entry.get("account") or "").strip() or None,
+                        "expires_at": entry.get("expires_at"),
                     }
                 )
             self._baseline_cache[path] = (mtime, entries)
@@ -513,9 +588,12 @@ class AccessControl:
                     "created_at": entry["created_at"],
                     "note": entry["note"],
                     "origin": "baseline",
+                    "account": entry.get("account"),
+                    "expires_at": entry.get("expires_at"),
                 }
             )
-        return {"version": STATE_VERSION, "callers": callers, "requests": []}
+        return {"version": STATE_VERSION, "callers": callers, "requests": [],
+                "revoked_digests": [], "events": []}
 
     def _save(self, state: Dict[str, Any]) -> None:
         state["version"] = STATE_VERSION
@@ -543,6 +621,10 @@ class AccessControl:
             last_used_at=last_used,
             note=record.get("note"),
             origin=record.get("origin") or "state",
+            account=record.get("account") or None,
+            expires_at=record.get("expires_at") or None,
+            declared=record.get("declared") if isinstance(record.get("declared"), dict) else None,
+            exception=record.get("limits") if isinstance(record.get("limits"), dict) else None,
         )
 
     def _revoked_digests(self) -> List[str]:
@@ -600,6 +682,8 @@ class AccessControl:
                 "created_at": entry["created_at"],
                 "note": entry["note"],
                 "origin": "baseline",
+                "account": entry.get("account"),
+                "expires_at": entry.get("expires_at"),
             }
         if record is None:
             return None
@@ -636,11 +720,59 @@ class AccessControl:
                 http_status=403,
                 reason="caller_" + caller.status,
             )
+        if caller.expires_at and _is_past(caller.expires_at):
+            raise AccessError(
+                "This key expired on %s." % caller.expires_at,
+                code="unauthorized",
+                http_status=403,
+                reason="caller_expired",
+            )
         self._touch(caller)
         return caller
 
     def plan_limit(self, caller: Caller) -> Optional[int]:
         return self.plans.limit_for(caller.plan)
+
+    def limits_for(self, caller: Caller, now=None) -> Dict[str, Any]:
+        """The three numbers in force for this caller, and where each layer came from.
+
+        One function answers this for the settings panel and for the admin view, so
+        the two cannot disagree about what a key is allowed. A stored layer that
+        cannot be read as numbers is skipped rather than allowed to refuse every
+        request: the plan's numbers are always numbers, and they are the floor.
+        """
+        plan_record = self.plans.record_for(caller.plan) or dict(self.plans.plans[0])
+        numbers: Dict[str, Any] = {}
+        for exception, declared in ((caller.exception, caller.declared),
+                                    (None, caller.declared),
+                                    (None, None)):
+            try:
+                numbers = limits.resolve(plan_record, exception=exception,
+                                         declared=declared, now=now)
+                break
+            except limits.LimitError:
+                continue
+        numbers["key_expires_at"] = caller.expires_at
+        return numbers
+
+    def describe(self, caller: Caller, now=None) -> Dict[str, Any]:
+        """The caller row both surfaces show: identity, plan, numbers, expiry."""
+        row = caller.public()
+        numbers = self.limits_for(caller, now=now)
+        row.update(
+            {
+                "plan_label": numbers.get("plan_label"),
+                "rate_limit_per_minute": numbers.get("rate_limit_per_minute"),
+                "daily_quota": numbers.get("daily_quota"),
+                "max_concurrency": numbers.get("max_concurrency"),
+                "limits_source": numbers.get("source"),
+                "limits_expires_at": numbers.get("expires_at"),
+                "key_expires_at": caller.expires_at,
+                "exception_expired": bool(numbers.get("exception_expired")),
+                "declared_reason": numbers.get("declared_reason"),
+            }
+        )
+        return row
 
     def _last_used_for(self, caller_id: str) -> Optional[str]:
         try:
@@ -683,12 +815,16 @@ class AccessControl:
                 "created_at": entry["created_at"],
                 "note": entry["note"],
                 "origin": "baseline",
+                "account": entry.get("account"),
+                "expires_at": entry.get("expires_at"),
             }
-            rows[record["label"]] = self._caller_from(record, last_used.get(caller_id)).public()
+            rows[record["label"]] = self.describe(
+                self._caller_from(record, last_used.get(caller_id))
+            )
         for record in state["callers"]:
-            rows[record["label"]] = self._caller_from(
-                record, last_used.get(record["id"])
-            ).public()
+            rows[record["label"]] = self.describe(
+                self._caller_from(record, last_used.get(record["id"]))
+            )
         ordered = sorted(
             rows.values(),
             key=lambda row: (row.get("created_at") or "", row["label"]),
@@ -711,6 +847,8 @@ class AccessControl:
                     "created_at": entry["created_at"],
                     "note": entry["note"],
                     "origin": "baseline",
+                    "account": entry.get("account"),
+                    "expires_at": entry.get("expires_at"),
                 }
         return None
 
@@ -728,7 +866,7 @@ class AccessControl:
         else:
             state["callers"].append(record)
         self._save(state)
-        return self._caller_from(record, self._last_used_for(record["id"])).public()
+        return self.describe(self._caller_from(record, self._last_used_for(record["id"])))
 
     def reissue(self, ident: str) -> Tuple[Dict[str, Any], str]:
         """Mint a new key for an existing caller, and stop the old one resolving.
@@ -762,8 +900,13 @@ class AccessControl:
                 break
         else:
             state["callers"].append(record)
+        _append_event(state, action=EVENT_KEY_REISSUED, record=record,
+                      before={"key": "the previous key"}, after={"key": "a new key"},
+                      reason="a key was re-issued for this caller; the previous one stops "
+                             "resolving on its next request",
+                      actor="admin")
         self._save(state)
-        return self._caller_from(record, None).public(), plaintext
+        return self.describe(self._caller_from(record, None)), plaintext
 
     def set_plan(self, ident: str, plan: Any) -> Dict[str, Any]:
         normalised = self.plans.normalise(plan)
@@ -774,10 +917,43 @@ class AccessControl:
                 http_status=400,
                 reason="unknown_plan",
             )
-        return self._update_caller(ident, plan=normalised)
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
+        before = str(record.get("plan") or "").strip() or None
+        row = self._update_caller(ident, plan=normalised)
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is not None:
+            _append_event(state, action=EVENT_PLAN_CHANGED, record=record,
+                          before={"plan": before},
+                          after={"plan": normalised,
+                                 "rate_limit_per_minute": row.get("rate_limit_per_minute"),
+                                 "daily_quota": row.get("daily_quota"),
+                                 "max_concurrency": row.get("max_concurrency")},
+                          reason="the plan decides the numbers this key runs under",
+                          actor="admin")
+            self._save(state)
+        return row
 
     def suspend(self, ident: str) -> Dict[str, Any]:
-        return self._update_caller(ident, status=STATUS_SUSPENDED)
+        row = self._update_caller(ident, status=STATUS_SUSPENDED)
+        self._record_event(ident, EVENT_SUSPENDED,
+                           before={"status": STATUS_ACTIVE}, after={"status": STATUS_SUSPENDED},
+                           reason="refuses this key on its next request")
+        return row
+
+    def _record_event(self, ident: str, action: str, *, before=None, after=None,
+                      reason: str = "", actor: str = "admin") -> None:
+        """Append one event to the same document the change was written to."""
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            return
+        _append_event(state, action=action, record=record, before=before, after=after,
+                      reason=reason, actor=actor)
+        self._save(state)
 
     def reactivate(self, ident: str) -> Dict[str, Any]:
         state = self._state()
@@ -792,7 +968,116 @@ class AccessControl:
                     http_status=409,
                     reason="revoked_in_file",
                 )
-        return self._update_caller(ident, status=STATUS_ACTIVE)
+        row = self._update_caller(ident, status=STATUS_ACTIVE)
+        self._record_event(ident, EVENT_REACTIVATED,
+                           before={"status": STATUS_SUSPENDED}, after={"status": STATUS_ACTIVE},
+                           reason="the caller may present its key again")
+        return row
+
+    # ------------------------------------------------------------ limits
+    def set_limits(self, ident: str, payload: Any, actor: str = "admin") -> Dict[str, Any]:
+        """Declare temporary numbers for one caller, with a reason and an end date.
+
+        This is the only way to give a key more than its plan's numbers, and it is
+        temporary by construction: the numbers, a sentence saying why, and the day it
+        stops applying. A null in any field is refused, because an exception with an
+        unset ceiling would be the same undefined limit it was meant to replace.
+        """
+        declared = limits.validate_exception(payload)
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
+        before = record.get("limits") if isinstance(record.get("limits"), dict) else None
+        record["limits"] = declared
+        record.setdefault("origin", "state")
+        _put_record(state, record)
+        _append_event(state, action=EVENT_EXCEPTION_GRANTED, record=record, before=before,
+                      after=declared, reason=declared["reason"], actor=actor)
+        self._save(state)
+        return self.describe(self._caller_from(record, self._last_used_for(record["id"])))
+
+    def clear_limits(self, ident: str, reason: str = "", actor: str = "admin") -> Dict[str, Any]:
+        """Drop an exception. The plan's numbers are in force again on the next request."""
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
+        before = record.pop("limits", None)
+        if before is None:
+            raise AccessError("That caller holds no exception.", http_status=409,
+                              reason="no_exception")
+        record.setdefault("origin", "state")
+        _put_record(state, record)
+        _append_event(state, action=EVENT_LIMITS_CLEARED, record=record, before=before,
+                      after={"source": limits.SOURCE_PLAN},
+                      reason=reason or "the exception was withdrawn", actor=actor)
+        self._save(state)
+        return self.describe(self._caller_from(record, self._last_used_for(record["id"])))
+
+    def events(self, limit: int = 100) -> List[Dict[str, Any]]:
+        """The newest events first. What changed, from what, to what, and why."""
+        state = self._state()
+        events = list(state.get("events") or [])
+        return list(reversed(events))[:max(1, int(limit))]
+
+    def migrate_null_limits(self, now=None) -> Dict[str, Any]:
+        """Give every key that carried a null ceiling an explicit number, and say so.
+
+        Two shapes are converted: a record that stored a null in its numbers, and a
+        record on a plan whose committed declaration was null (``LEGACY_NULL_PLANS``),
+        which is every key that was on the free plan when this build shipped. Each
+        conversion writes an event naming the caller, the numbers before and after and
+        the reason. A second run finds nothing to convert and writes nothing.
+        """
+        moment = now or limits.utcnow()
+        state = self._state()
+        changed: List[Dict[str, Any]] = []
+        for record in state["callers"]:
+            plan_id = self.plans.normalise(record.get("plan")) or self.plans.default_id
+            plan_record = self.plans.record_for(plan_id) or dict(self.plans.plans[0])
+            numbers = {name: int(plan_record[name]) for name in limits.FIELDS}
+            declared = record.get("declared") if isinstance(record.get("declared"), dict) else None
+            exception = record.get("limits") if isinstance(record.get("limits"), dict) else None
+            nulls: List[str] = []
+            if declared is not None:
+                nulls = [name for name in limits.FIELDS if declared.get(name) is None]
+            elif exception is not None:
+                nulls = [name for name in limits.FIELDS if exception.get(name) is None]
+            elif record.get("rate_limit_per_minute", "absent") is None:
+                nulls = ["rate_limit_per_minute"]
+            elif declared is None and exception is None and plan_id in LEGACY_NULL_PLANS:
+                nulls = list(limits.FIELDS)
+            if not nulls:
+                continue
+            if exception is not None and nulls:
+                record.pop("limits", None)
+            record["declared"] = dict(
+                numbers,
+                reason=(
+                    "This key's ceiling was null: %s declared no number, and null has no "
+                    "defined meaning, so the numbers are written down explicitly (%d requests "
+                    "a minute, %d costly operations a day, %d at a time)."
+                    % (plan_id, numbers["rate_limit_per_minute"], numbers["daily_quota"],
+                       numbers["max_concurrency"])
+                ),
+                since=limits.format_utc(moment),
+                source="migration",
+            )
+            record.pop("rate_limit_per_minute", None)
+            record.setdefault("origin", "state")
+            _put_record(state, record)
+            before = {name: None for name in limits.FIELDS}
+            _append_event(state, action=EVENT_LIMITS_DECLARED, record=record, before=before,
+                          after=numbers,
+                          reason="a null ceiling has no defined meaning; the number is now "
+                                 "written down",
+                          actor="system")
+            changed.append({"caller": record["label"], "caller_id": record["id"],
+                            "before": before, "after": numbers})
+        if changed:
+            self._save(state)
+        return {"changed": changed, "count": len(changed)}
 
     # ------------------------------------------------------------ requests
     def submit_request(
@@ -855,6 +1140,8 @@ class AccessControl:
         label: Optional[str] = None,
         plan: Optional[str] = None,
         note: Optional[str] = None,
+        expires_at: Optional[str] = None,
+        account: Optional[str] = None,
     ) -> Tuple[Dict[str, Any], str]:
         """Turn a pending request into a caller and return its key, once."""
         plan_id = self.plans.normalise(plan or self.plans.default_id)
@@ -888,6 +1175,12 @@ class AccessControl:
                 http_status=409,
                 reason="label_taken",
             )
+        expiry = None
+        if expires_at is not None:
+            try:
+                expiry = limits.parse_end_date(expires_at)
+            except limits.LimitError as exc:
+                raise AccessError(str(exc), http_status=400, reason="invalid_expiry")
         plaintext = secrets.token_urlsafe(32)
         caller = {
             "id": new_id("cal_"),
@@ -898,6 +1191,8 @@ class AccessControl:
             "created_at": _now(),
             "note": note or ("approved from request %s" % request_id),
             "origin": "state",
+            "account": str(account or "").strip() or None,
+            "expires_at": expiry,
         }
         state["callers"].append(caller)
         request.update(
@@ -908,8 +1203,12 @@ class AccessControl:
                 "caller_id": caller["id"],
             }
         )
+        _append_event(state, action=EVENT_APPROVED, record=caller, before=None,
+                      after={"plan": plan_id, "expires_at": expiry},
+                      reason="a request was approved and one key was issued, shown once",
+                      actor="admin")
         self._save(state)
-        return self._caller_from(caller, None).public(), plaintext
+        return self.describe(self._caller_from(caller, None)), plaintext
 
     def reject(self, request_id: str, note: Optional[str] = None) -> Dict[str, Any]:
         state = self._state()
@@ -934,6 +1233,62 @@ class AccessControl:
         except Exception:  # noqa: BLE001 - a broken store must not break health
             kind = "unavailable"
         return {"state_store": kind, "plans": self.plans.summary()}
+
+
+def _is_past(value: Any, now=None) -> bool:
+    """Whether a recorded expiry has passed. An unreadable one counts as passed.
+
+    Fail closed: an expiry nobody can read is not evidence that the key may still be
+    used, and a key that outlives its end date because of a typo is the failure this
+    check exists to prevent.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return True
+    text = value.strip()
+    moment = now or limits.utcnow()
+    try:
+        # An expiry is a day: a key that ends on the 24th works through the 24th, UTC,
+        # which is the same calendar the quota resets on.
+        return datetime.date.fromisoformat(text[:10]) < moment.astimezone(limits.UTC).date()
+    except ValueError:
+        return True
+
+
+def _put_record(state: Dict[str, Any], record: Dict[str, Any]) -> None:
+    """Write one caller record into the document, replacing it where it already sits."""
+    for index, existing in enumerate(state["callers"]):
+        if existing["id"] == record["id"]:
+            state["callers"][index] = record
+            return
+    state["callers"].append(record)
+
+
+def _append_event(state: Dict[str, Any], *, action: str, record: Dict[str, Any],
+                  before: Any = None, after: Any = None, reason: str = "",
+                  actor: str = "admin") -> Dict[str, Any]:
+    """One line in the append-only event list, in the same document as the change.
+
+    Written before the document is saved, so a change and its record land together or
+    not at all: an audit line about a change that was never saved, or a change with no
+    line, would each be worse than the write failing outright.
+    """
+    if action not in EVENT_ACTIONS:
+        raise ValueError("unknown event action %r" % (action,))
+    event = {
+        "id": new_id("evt_"),
+        "at": _now(),
+        "action": action,
+        "caller": record.get("label"),
+        "caller_id": record.get("id"),
+        "before": before,
+        "after": after,
+        "reason": reason,
+        "actor": actor,
+    }
+    events = state.setdefault("events", [])
+    events.append(event)
+    del events[:-MAX_EVENTS]
+    return event
 
 
 def _newest_first(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

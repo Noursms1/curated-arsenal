@@ -81,7 +81,9 @@ runs: a misconfigured deploy is closed, not open.
 | `scope_denied` | 403 | target not in the stored scope, or not in the declared entry |
 | `tool_not_found` | 404 | no such tool or endpoint |
 | `tool_file_missing` | 404 | the registry points at a missing script |
-| `rate_limited` | 429 | caller or program limit reached; `Retry-After` is set |
+| `rate_limited` | 429 | the per-minute ceiling is reached; `Retry-After` is set |
+| `quota_exhausted` | 429 | the day's costly operations are spent; `Retry-After` is the UTC reset |
+| `concurrency_limited` | 429 | this key already has its ceiling of costly operations running |
 | `dependency_missing` | 500 | a Python package is absent; the name is in `detail.package` |
 | `package_too_large` | 413 | the package is over this deployment's cap; `detail.cap_bytes`, `detail.body_ceiling_bytes` and `detail.cap_env` say which number to raise |
 | `upload_deadline_exceeded` | 408 | the upload did not finish inside `ARSENAL_UPLOAD_DEADLINE_SECONDS`; `detail.bytes_received` says how far it got |
@@ -519,7 +521,11 @@ counted per address. Every admin response is `Cache-Control: no-store`.
 | `POST /api/sessions` | save one: the server fetches the verification URL with the material and once without it before anything is sealed (see docs/SESSIONS.md) |
 | `DELETE /api/sessions?label=` | delete one by its label as listed; a query parameter, because a label may contain spaces |
 | `GET /api/admin/requests` | pending first, newest first, with counts |
-| `GET /api/admin/callers` | label, plan, status, created, last used, origin. Never a hash |
+| `GET /api/admin/callers` | label, plan, the three numbers, what is left of today's quota, expiry, status, created, last used, origin. Never a hash |
+| `POST /api/admin/callers/<id>/limits` | the three integers, a reason and an end date: a temporary exception |
+| `POST /api/admin/callers/<id>/limits/clear` | drops the exception |
+| `GET /api/admin/events` | what changed about a key, from what to what, and why |
+| `POST /api/admin/limits/migrate` | converts a null ceiling to an explicit number, and records it |
 | `POST /api/admin/requests/<id>/approve` | `{"label", "plan"}`: creates the caller, returns the key once |
 | `POST /api/admin/requests/<id>/reject` | `{"note"}`: closes a request without issuing anything |
 | `POST /api/admin/callers/<id>/plan` | `{"plan"}`: moves a caller between plans |
@@ -538,9 +544,53 @@ The approval response is the only place a plaintext key exists:
 ```
 
 A suspended caller presenting a valid key gets `403` `unauthorized` with reason
-`caller_suspended` on its next request; no deploy is involved. A plan that sets
-`rate_limit_per_minute` replaces the deployment's per-caller ceiling for that
-caller, and a program's own limit is still applied after it.
+`caller_suspended` on its next request, and an expired one gets
+`caller_expired`; no deploy is involved. A program's own limit is applied after
+the key's and still wins.
+
+## What a key may spend
+
+Every plan in `config/plans.json` declares three positive integers, and a file
+that declares a null is refused when it is read: null is not "no limit" and not
+a hidden default, so the catalogue falls back to the free numbers and says so in
+`load_error`.
+
+| plan | per minute | costly operations a day | at a time |
+| --- | --- | --- | --- |
+| free | 10 | 100 | 1 |
+| pro | 60 | 1000 | 3 |
+| team | 120 | 5000 | 5 |
+
+- The per-minute ceiling counts every authenticated request, cheap or costly, in
+  two buckets at the same number: the key, and the caller behind it. A second
+  key that names the same `account` does not add a window.
+- The daily quota counts costly operations only: a route that runs a tool or a
+  scan. A sign-in check (`/api/whoami`), a settings read, a history read or a
+  platform lookup spends none of it.
+- A costly operation spends the quota when it starts, even if it then fails. A
+  request refused before it starts spends nothing.
+- The concurrency ceiling is enforced by refusing, not queueing: the second
+  invocation over the ceiling gets `429 concurrency_limited` and is never run in
+  parallel with the first. The slot comes back on success, on failure, on
+  timeout, and by lease expiry if the process holding it never returns.
+- The quota day is the UTC calendar day. A refusal names the latest moment the
+  caller may come back - the window opening, the quota reset, or whichever is
+  later - in `retry_after_seconds`, `retry_at` and the `Retry-After` header, and
+  lists every blocking cause with its own time in `detail.blocking`.
+
+`GET /api/whoami` answers with the numbers in force for the presented key
+(`plan`, `rate_limit_per_minute`, `daily_quota`, `max_concurrency`,
+`limits_source`), what is left of today's quota (`quota.limit`, `used`,
+`remaining`, `resets_at`, `resets_in_seconds`) and the key's expiry. It is the
+same answer the admin view shows for that caller.
+
+An exception is temporary and explicit: `POST /api/admin/callers/<id>/limits`
+takes the three integers, a `reason` of at least ten characters and an
+`expires_at` date no more than ninety days out. A null in any field is refused.
+`POST /api/admin/callers/<id>/limits/clear` drops it. Both are written to the
+event list, which `GET /api/admin/events` reads newest first, and
+`POST /api/admin/limits/migrate` converts any key still carrying a null ceiling
+to an explicit number, recording what it changed and why.
 
 `GET /api/health` reports `access.state_store` (`file` or `redis`) and the plan
 list, and no caller, hash or email.

@@ -6,11 +6,14 @@ a paid tier is a configuration change and not a migration: add an entry to the
 file, deploy, and every caller can be moved onto it from the admin view. What a
 tier costs and how it is paid for are not part of this build.
 
-Each plan may set rate_limit_per_minute. Unset (null) means "whatever the
-deployment allows" (ARSENAL_RATE_LIMIT_PER_MINUTE), which is why the plans that
-ship today change nothing until a tier sets a ceiling of its own. A plan ceiling
-never relaxes a program's own limit: that comes from the engagement file or
-from HackerOne, and it is applied after this one.
+Every plan declares three positive integers, and there is no unset value: a
+per-minute rate, a daily quota for costly operations, and a concurrency ceiling.
+Null used to mean "whatever the deployment allows", which is a sentence a caller
+cannot plan around and a reader cannot test; it is now refused when the file is
+read, so the only numbers in force are ones written down. A plan ceiling never
+relaxes a program's own limit: that comes from the engagement file or from
+HackerOne, and it is applied after this one. What the numbers mean, and how an
+exception is declared, is in `engine.limits`.
 
 Each plan also says whether it is a subscription. That flag is what
 `engine.entitlement` reads to answer whether a capability in the paid layer is
@@ -20,8 +23,10 @@ tier the owner has decided to sell, not a caller who has been charged. It
 defaults to false, so a plan added without the flag is not silently sold.
 
 A broken or missing plans file does not lock anyone out. The catalogue falls
-back to a single free plan with no ceiling of its own, and admin changes that
-name a plan are refused, because the set of valid plans cannot be read.
+back to a single free plan that declares the most restrictive numbers this build
+ships, and admin changes that name a plan are refused, because the set of valid
+plans cannot be read. A plan that declares a null, or a number below one, is a
+broken file: the fallback is the numbers, never the null.
 """
 from __future__ import annotations
 
@@ -31,12 +36,19 @@ import re
 import threading
 from typing import Any, Dict, List, Optional
 
+from . import limits
+
 PLANS_FILE = os.path.join("config", "plans.json")
 PLAN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
-# What the app uses when the file cannot be read: one plan, no ceiling.
-FALLBACK_PLAN = {"id": "free", "label": "Free", "rate_limit_per_minute": None,
-                 "subscription": False}
+# What the app uses when the file cannot be read: one plan, the free numbers.
+# It declares them rather than leaving them unset, because an unset ceiling is the
+# value this build refuses: a fallback with no numbers would be the same defect
+# wearing a different name.
+FALLBACK_PLAN = dict(
+    {"id": "free", "label": "Free", "subscription": False},
+    **limits.FALLBACK_NUMBERS
+)
 
 
 class PlanCatalogue:
@@ -90,14 +102,13 @@ class PlanCatalogue:
             if plan_id in seen:
                 raise ValueError("duplicate plan id: %s" % plan_id)
             seen.add(plan_id)
-            ceiling = entry.get("rate_limit_per_minute")
-            if ceiling is not None:
+            numbers = {}
+            for name in limits.FIELDS:
                 try:
-                    ceiling = int(ceiling)
-                except (TypeError, ValueError):
-                    raise ValueError("plan %s has a non-numeric rate limit" % plan_id)
-                if ceiling < 1:
-                    raise ValueError("plan %s has a rate limit below 1" % plan_id)
+                    numbers[name] = limits.positive_int(entry.get(name), name,
+                                                        "plan %s" % plan_id)
+                except limits.LimitError as exc:
+                    raise ValueError(str(exc))
             subscription = entry.get("subscription", False)
             if not isinstance(subscription, bool):
                 raise ValueError("plan %s has a non-boolean subscription flag" % plan_id)
@@ -105,7 +116,9 @@ class PlanCatalogue:
                 {
                     "id": plan_id,
                     "label": str(entry.get("label") or plan_id.title()),
-                    "rate_limit_per_minute": ceiling,
+                    "rate_limit_per_minute": numbers["rate_limit_per_minute"],
+                    "daily_quota": numbers["daily_quota"],
+                    "max_concurrency": numbers["max_concurrency"],
                     "subscription": subscription,
                     "description": entry.get("description"),
                 }
@@ -166,12 +179,23 @@ class PlanCatalogue:
         return bool(record and record.get("subscription"))
 
     def limit_for(self, plan_id: Any) -> Optional[int]:
-        """The per-caller ceiling this plan sets, or None to use the deployment's."""
+        """The per-minute ceiling this plan sets, or None for an id this build lacks.
+
+        Every plan that exists declares a number; the None case is an unknown plan,
+        which is a refusal elsewhere rather than a ceiling to fall back to.
+        """
         normalised = self.normalise(plan_id)
         for plan in self.plans:
             if plan["id"] == normalised:
                 return plan["rate_limit_per_minute"]
         return None
+
+    def numbers_for(self, plan_id: Any) -> Optional[Dict[str, int]]:
+        """The three numbers this plan declares, or None when it does not exist."""
+        record = self.record_for(plan_id)
+        if record is None:
+            return None
+        return {name: int(record[name]) for name in limits.FIELDS}
 
     def summary(self) -> Dict[str, Any]:
         return {
@@ -181,6 +205,8 @@ class PlanCatalogue:
                     "id": plan["id"],
                     "label": plan["label"],
                     "rate_limit_per_minute": plan["rate_limit_per_minute"],
+                    "daily_quota": plan["daily_quota"],
+                    "max_concurrency": plan["max_concurrency"],
                     "subscription": plan["subscription"],
                 }
                 for plan in self.plans

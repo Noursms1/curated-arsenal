@@ -1,27 +1,33 @@
 {
-  "version": 1,
+  "version": 2,
   "default": "free",
   "plans": [
     {
       "id": "free",
       "label": "Free",
-      "rate_limit_per_minute": null,
+      "rate_limit_per_minute": 10,
+      "daily_quota": 100,
+      "max_concurrency": 1,
       "subscription": false,
-      "description": "Default for an approved caller. Uses the deployment's own per-caller limit. Not a subscription, so the policy and authorisation service is not granted on it."
+      "description": "Default for an approved caller. Ten requests a minute, one hundred costly operations a day, one at a time. Not a subscription, so the policy and authorisation service is not granted on it."
     },
     {
       "id": "pro",
       "label": "Pro",
       "rate_limit_per_minute": 60,
+      "daily_quota": 1000,
+      "max_concurrency": 3,
       "subscription": true,
-      "description": "A subscription: the policy and authorisation service, the run record and the settlement record. A higher per-caller ceiling. Program limits still apply on top."
+      "description": "A subscription: the policy and authorisation service, the run record and the settlement record. Sixty requests a minute, a thousand costly operations a day, three at a time. Program limits still apply on top."
     },
     {
       "id": "team",
       "label": "Team",
       "rate_limit_per_minute": 120,
+      "daily_quota": 5000,
+      "max_concurrency": 5,
       "subscription": true,
-      "description": "A subscription with the highest ceiling this build ships. Program limits still apply on top."
+      "description": "A subscription with the highest numbers this build ships: a hundred and twenty requests a minute, five thousand costly operations a day, five at a time. Program limits still apply on top."
     }
   ]
 }

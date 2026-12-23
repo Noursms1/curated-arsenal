@@ -54,11 +54,21 @@ caller's next call rather than at the next deploy. The refusal is `403`
 `unauthorized` with reason `caller_suspended`. Reactivating reverses it.
 
 A plan is a string from `config/plans.json`, defaulting to the file's `default`.
-Moving a caller is `POST /api/admin/callers/<id>/plan`. A plan may set
-`rate_limit_per_minute`; when it does, that replaces the deployment's per-caller
-ceiling for that caller. A program's own limit is applied after it and still
-wins, so a plan can never widen what a program allows. Adding a paid tier is an
-entry in that file; payment is not part of this build.
+Moving a caller is `POST /api/admin/callers/<id>/plan`. Every plan declares three
+positive integers: a per-minute rate, a daily quota for costly operations and a
+concurrency ceiling. A null is refused when the file is read, and the fallback
+for a file that cannot be read declares the free numbers rather than no ceiling.
+A program's own limit is applied after these and still wins, so a plan can never
+widen what a program allows. Adding a paid tier is an entry in that file;
+payment is not part of this build.
+
+The numbers are resolved in one place (`engine.limits`), in this order: an active
+exception, the numbers a key declared for itself (the migration writes these),
+then the plan's. `engine.quota` keeps the day's counter in the same state store
+under a key of its own, and holds the concurrency slots in the process. Every
+change to a key's numbers - a plan move, an exception, a migration - is appended
+to the event list in the same document, so the change and its record land
+together or not at all.
 
 ## The store
 

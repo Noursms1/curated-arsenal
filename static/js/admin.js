@@ -203,12 +203,52 @@
         });
     }
 
+    /* What this key may spend, beside the plan that sets it. The numbers come from the
+     * same answer the holder sees in /settings, so the operator and the holder cannot
+     * be looking at two different ceilings. */
+    function limitsCell(caller) {
+        var cell = document.createElement('td');
+        var numbers = [];
+        if (caller.rate_limit_per_minute) {
+            numbers.push(caller.rate_limit_per_minute + '/min');
+        }
+        if (caller.daily_quota) {
+            numbers.push(caller.daily_quota + '/day');
+        }
+        if (caller.max_concurrency) {
+            numbers.push(caller.max_concurrency === 1
+                ? 'one at a time' : caller.max_concurrency + ' at a time');
+        }
+        var quota = caller.quota || null;
+        if (quota) {
+            numbers.push(quota.remaining + ' left');
+        }
+        cell.textContent = numbers.join(' \u00b7 ');
+        var notes = [];
+        if (quota && quota.resets_at) {
+            notes.push('resets ' + quota.resets_at);
+        }
+        if (caller.limits_source === 'exception' && caller.limits_expires_at) {
+            notes.push('exception until ' + caller.limits_expires_at);
+        }
+        if (caller.key_expires_at) {
+            notes.push('key expires ' + caller.key_expires_at);
+        } else {
+            notes.push('no expiry');
+        }
+        var line = document.createElement('div');
+        line.className = 'access-muted';
+        line.textContent = notes.join(' \u00b7 ');
+        cell.appendChild(line);
+        return cell;
+    }
+
     function renderCallers(callers) {
         callersBody.innerHTML = '';
         if (!callers.length) {
             var empty = document.createElement('tr');
             textCell(empty, 'No callers yet.', 'access-muted');
-            empty.firstChild.colSpan = 7;
+            empty.firstChild.colSpan = 8;
             callersBody.appendChild(empty);
             return;
         }
@@ -219,6 +259,7 @@
             var select = planSelect(caller.plan);
             planCell.appendChild(select);
             row.appendChild(planCell);
+            row.appendChild(limitsCell(caller));
             // The word the owner acts on. "Suspended" reads as temporary; what it does is
             // refuse the key on its next request, which is a revocation in everything but name.
             textCell(row, caller.status === 'suspended' ? 'revoked' : caller.status,

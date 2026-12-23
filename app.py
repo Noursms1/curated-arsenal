@@ -44,6 +44,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model,
                     billing as billing_model, first_result as first_result_model,
+                    limits as limits_model, quota as quota_model,
                     usage as usage_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
@@ -79,6 +80,23 @@ ACCESS = AccessControl(
     key_store_factory=lambda: keys(),
 )
 NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _migrate_limits_once() -> None:
+    """Convert any key that carried a null ceiling, once per process, best effort.
+
+    A deployment whose store cannot be read at boot must still boot: the migration
+    then happens on the first admin call that touches the state, or from
+    `POST /api/admin/limits/migrate`. Nothing here is allowed to raise into an
+    import, because a failed migration must not stop the app from answering.
+    """
+    try:
+        ACCESS.migrate_null_limits()
+    except Exception:  # noqa: BLE001 - see the docstring
+        pass
+
+
+_migrate_limits_once()
 
 # A run whose input is a file rather than a host carries that file in the request
 # body. The field the arguments name it with is a placeholder: the caller writes
@@ -2205,7 +2223,7 @@ def tool_detail(tool_id: str):
 
 
 @app.route("/download/<tool_id>")
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def download_tool(tool_id: str):
     tool = registry().get(tool_id)
     if not tool:
@@ -2219,7 +2237,7 @@ def download_tool(tool_id: str):
 
 # ---------------------------------------------------------------- engagements
 @app.route("/api/engagements", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_list_engagements():
     call = current_call()
     store = engagements()
@@ -2232,7 +2250,7 @@ def api_list_engagements():
 
 
 @app.route("/api/engagements/<program>", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_get_engagement(program: str):
     call = current_call()
     try:
@@ -2278,7 +2296,7 @@ def api_skills():
 
 
 @app.route("/api/run_tool/<tool_id>", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_run_tool(tool_id: str):
     call = current_call()
     tool, aliased_from = registry().resolve(tool_id)
@@ -2912,7 +2930,7 @@ def _program_policy(scope: Any, allow_attested: bool = False,
 
 
 @app.route("/api/tool_suggestions", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_tool_suggestions():
     """Which tools fit this target, and what the run gate would do with each.
 
@@ -3209,7 +3227,7 @@ def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[
 
 
 @app.route("/api/workflow/recon", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_workflow_recon():
     """Auto Recon: the recon chain first, then a scan of the hosts it found alive.
 
@@ -3400,7 +3418,7 @@ def api_workflow_recon():
 
 
 @app.route("/api/recon", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_recon():
     """The recon chain: subdomains, DNS, endpoints, technology, and the network.
 
@@ -3511,7 +3529,7 @@ def api_recon():
 
 
 @app.route("/api/smart_scan", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_smart_scan():
     call = current_call()
     body = _json_body()
@@ -3624,7 +3642,7 @@ def api_smart_scan():
 
 
 @app.route("/api/simulate/<tool_id>", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_simulate(tool_id: str):
     call = current_call()
     tool = registry().get(tool_id)
@@ -3679,18 +3697,49 @@ def api_chat(tool_id: str):
     return call.respond(result={"reply": reply})
 
 
-@app.route("/api/whoami", methods=["GET"])
-@tool_route(engagements, keys, access)
-def api_whoami():
-    """A cheap check that a presented key is real, for the settings panel.
+def _limits_view(call: ApiCall) -> Dict[str, Any]:
+    """What one key is allowed, and what is left. One function, two surfaces.
 
-    The key gate has already run, so reaching this line means the key is known
-    and active. It returns the label only, never the hash.
+    The settings panel and the admin view both read this, so the number a holder is
+    shown and the number the operator is shown cannot drift apart.
+    """
+    numbers = call.numbers or {}
+    quota_status = None
+    if numbers:
+        try:
+            quota_status = quota_model.QUOTA.status(call.account_id, numbers["daily_quota"])
+        except Exception:  # noqa: BLE001 - a counter that cannot be read is not a refusal
+            quota_status = None
+    return {
+        "key_label": call.key_label,
+        "active": True,
+        "account": call.account_id,
+        "plan": numbers.get("plan"),
+        "plan_label": numbers.get("plan_label"),
+        "rate_limit_per_minute": numbers.get("rate_limit_per_minute"),
+        "daily_quota": numbers.get("daily_quota"),
+        "max_concurrency": numbers.get("max_concurrency"),
+        "limits_source": numbers.get("source"),
+        "limits_expires_at": numbers.get("expires_at"),
+        "key_expires_at": numbers.get("key_expires_at"),
+        "quota": quota_status,
+    }
+
+
+@app.route("/api/whoami", methods=["GET"])
+@tool_route(engagements, keys, access, costly=False)
+def api_whoami():
+    """A cheap check that a presented key is real, and what it is allowed.
+
+    The key gate has already run, so reaching this line means the key is known and
+    active. It answers with the label, the plan, the three numbers this key runs
+    under, what is left of today's quota, when that quota resets and when the key
+    expires: the same numbers the admin view shows, from the same function. It
+    never returns the hash, and it never spends the costly quota - a sign-in check
+    is not a scan.
     """
     call = current_call()
-    return call.respond(
-        result={"key_label": call.key_label, "active": True},
-    )
+    return call.respond(result=_limits_view(call))
 
 
 def _automation_store():
@@ -3764,7 +3813,7 @@ def _remember_program_badge(handle: str, result: Dict[str, Any]) -> None:
 
 
 @app.route("/api/hackerone/programs", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_hackerone_programs():
     """The programs this account can work on, mapped defensively.
 
@@ -3785,7 +3834,7 @@ def api_hackerone_programs():
 
 
 @app.route("/api/hackerone/programs/<handle>/scope", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_hackerone_program_scope(handle: str):
     """One program: its own fields, its structured scope, its exclusions."""
     from engine import hackerone_api
@@ -3801,7 +3850,7 @@ def api_hackerone_program_scope(handle: str):
 
 
 @app.route("/api/hackerone/check", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_hackerone_check():
     """Ask HackerOne who the supplied credentials belong to.
 
@@ -3842,7 +3891,7 @@ def api_hackerone_check():
 
 
 @app.route("/api/intigriti/programs", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_intigriti_programs():
     """The programs this Intigriti account can see, mapped defensively.
 
@@ -3862,7 +3911,7 @@ def api_intigriti_programs():
 
 
 @app.route("/api/intigriti/programs/<program_id>", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_intigriti_program(program_id: str):
     """One program: its scope, its rules of engagement, and what they enforce.
 
@@ -3956,7 +4005,7 @@ def api_intigriti_program(program_id: str):
 
 
 @app.route("/api/intigriti/activities", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_intigriti_activities():
     """Scope and rules-of-engagement changes, with the versions to re-fetch."""
     from engine import intigriti_api
@@ -3978,7 +4027,7 @@ def api_intigriti_activities():
 
 
 @app.route("/api/intigriti/submission", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_intigriti_submission():
     """One finding, written as the submission Intigriti's form asks for.
 
@@ -4028,7 +4077,7 @@ def api_intigriti_submission():
 
 
 @app.route("/api/intigriti/check", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_intigriti_check():
     """Ask Intigriti whether this token is real.
 
@@ -4053,7 +4102,7 @@ def api_intigriti_check():
 
 
 @app.route("/api/bugcrowd/engagements", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_bugcrowd_engagements():
     """The engagements this Bugcrowd account can take part in.
 
@@ -4073,7 +4122,7 @@ def api_bugcrowd_engagements():
 
 
 @app.route("/api/bugcrowd/engagements/<engagement_id>", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_bugcrowd_engagement(engagement_id: str):
     """One engagement: its scope, its brief, and what they enforce.
 
@@ -4136,7 +4185,7 @@ def api_bugcrowd_engagement(engagement_id: str):
 
 
 @app.route("/api/bugcrowd/submissions", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_bugcrowd_submissions():
     """This account's own submissions, with the state and severity filters.
 
@@ -4179,7 +4228,7 @@ def api_bugcrowd_submissions():
 
 
 @app.route("/api/bugcrowd/submissions/<submission_id>", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_bugcrowd_submission(submission_id: str):
     """One submission, including the VRT entry the platform holds for it."""
     from engine import bugcrowd_api
@@ -4492,7 +4541,7 @@ def _validation_stage(call, body: Dict[str, Any], findings: List[Dict[str, Any]]
 
 
 @app.route("/api/sessions", methods=["GET", "POST", "DELETE"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_sessions():
     """The sessions this deployment holds: labels here, material never.
 
@@ -4544,7 +4593,7 @@ def api_sessions():
 
 
 @app.route("/api/sessions/<path:label>", methods=["DELETE"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_session_delete(label: str):
     """The path form, kept for anything that already calls it.
 
@@ -4583,7 +4632,7 @@ def _delete_session(call, store, label: str):
 
 
 @app.route("/api/artefacts", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_artefact_upload():
     """Receive an artefact: hash it, store it, and do nothing else with it.
 
@@ -4619,7 +4668,7 @@ def api_artefact_upload():
 
 
 @app.route("/api/artefacts/<artefact_id>/identity", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_artefact_identity(artefact_id: str):
     """Read the stored copy's identity, under caps, as its own step.
 
@@ -4648,7 +4697,7 @@ def api_artefact_identity(artefact_id: str):
 
 
 @app.route("/api/artefacts/<artefact_id>/bind", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_artefact_bind(artefact_id: str):
     """Decide whether this artefact may reach an environment for this program.
 
@@ -4678,7 +4727,7 @@ def api_artefact_bind(artefact_id: str):
 
 
 @app.route("/api/artefacts/<artefact_id>/fetch", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_artefact_fetch(artefact_id: str):
     """Issue the short-lived signed URL the execution host fetches the bytes from."""
     call = current_call()
@@ -4715,7 +4764,7 @@ def api_artefact_content(artefact_id: str):
 
 
 @app.route("/api/validate/findings", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_validate_findings():
     call = current_call()
     body = _json_body()
@@ -4737,7 +4786,7 @@ def api_validate_findings():
 
 
 @app.route("/api/validate/run/<run_id>", methods=["POST"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=True)
 def api_validate_run(run_id: str):
     call = current_call()
     body = _json_body()
@@ -4764,7 +4813,7 @@ def api_validate_run(run_id: str):
 
 
 @app.route("/api/history", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_history():
     call = current_call()
     program = (request.args.get("program") or "").strip() or None
@@ -4784,7 +4833,7 @@ def api_history():
 
 
 @app.route("/api/history/target", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_history_target():
     call = current_call()
     target = (request.args.get("target") or "").strip()
@@ -4812,7 +4861,7 @@ def api_history_target():
 
 
 @app.route("/api/history/run/<run_id>", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_history_run(run_id: str):
     call = current_call()
     run = history_book().run(run_id, owner=_owner_of(call))
@@ -4823,7 +4872,7 @@ def api_history_run(run_id: str):
 
 
 @app.route("/api/history/run/<run_id>/export", methods=["GET"])
-@tool_route(engagements, keys, access)
+@tool_route(engagements, keys, access, costly=False)
 def api_history_export(run_id: str):
     call = current_call()
     run = history_book().run(run_id, owner=_owner_of(call))
@@ -5190,6 +5239,16 @@ def api_admin_callers():
         callers = access().list_callers()
     except AccessError as exc:
         raise _access_denied(exc)
+    # The numbers are on every row already; what is left of today's quota is one
+    # read of the ledger for the whole page, not one per caller.
+    wanted = {row["account"]: row["daily_quota"] for row in callers
+              if row.get("account") and row.get("daily_quota")}
+    try:
+        statuses = quota_model.QUOTA.statuses(wanted)
+    except Exception:  # noqa: BLE001 - the page still lists keys without the counter
+        statuses = {}
+    for row in callers:
+        row["quota"] = statuses.get(row.get("account") or "")
     return call.respond(
         result={
             "callers": callers,
@@ -5212,6 +5271,8 @@ def api_admin_approve(request_id: str):
             body.get("label"),
             body.get("plan"),
             body.get("note"),
+            expires_at=body.get("expires_at"),
+            account=body.get("account"),
         )
     except AccessError as exc:
         raise _access_denied(exc)
@@ -5251,6 +5312,72 @@ def api_admin_set_plan(caller_id: str):
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>/limits", methods=["POST"])
+@admin_route()
+def api_admin_set_limits(caller_id: str):
+    """Declare temporary numbers for one caller: three integers, a reason, an end date.
+
+    The only way to give a key more than its plan's numbers, and it is temporary by
+    construction. A null in any field is refused, and the change is written to the
+    event list with what it replaced.
+    """
+    call = current_call()
+    body = _json_body()
+    try:
+        caller = access().set_limits(caller_id, body)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    except limits_model.LimitError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_limits"})
+    return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/callers/<caller_id>/limits/clear", methods=["POST"])
+@admin_route()
+def api_admin_clear_limits(caller_id: str):
+    """Drop an exception; the plan's numbers are in force on the next request."""
+    call = current_call()
+    body = _json_body()
+    try:
+        caller = access().clear_limits(caller_id, str(body.get("reason") or ""))
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/events", methods=["GET"])
+@admin_route()
+def api_admin_events():
+    """What changed about a key, from what to what, and why. Newest first."""
+    call = current_call()
+    try:
+        limit = int(request.args.get("limit") or 100)
+    except (TypeError, ValueError):
+        limit = 100
+    try:
+        events = access().events(limit)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result={"events": events, "count": len(events)}, headers=NO_STORE)
+
+
+@app.route("/api/admin/limits/migrate", methods=["POST"])
+@admin_route()
+def api_admin_migrate_limits():
+    """Give every key that carried a null ceiling an explicit number, and say so.
+
+    Runs once on a deploy that can read its store; this route is how the operator
+    sees what it did, or runs it again after a state document was restored from an
+    older copy. It is idempotent: a second run converts nothing.
+    """
+    call = current_call()
+    try:
+        result = access().migrate_null_limits()
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(result=result, headers=NO_STORE)
 
 
 @app.route("/api/admin/callers/<caller_id>/reissue", methods=["POST"])
