@@ -831,6 +831,14 @@ def verify_fixtures(plan: Dict[str, Any], root: Optional[str] = None) -> List[Di
             from engine import controls
 
             spec = controls.CONTROLS.get(step.get("tool")) or {}
+            if step.get("side") == "negative":
+                # A twin can be a second inline fixture, and it is a different value from
+                # the positive one by design. Recomputing the positive's content for a
+                # negative sample compares the twin against the wrong string and reports a
+                # changed fixture that never changed.
+                twin = controls.NEGATIVE_TWINS.get(step.get("tool"))
+                if isinstance(twin, dict) and "fixture" in twin:
+                    spec = twin
             content = spec.get("fixture")
             now = (hashlib.sha256(content.encode("utf-8")).hexdigest()
                    if isinstance(content, str) else None)
