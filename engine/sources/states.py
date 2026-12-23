@@ -13,7 +13,9 @@ engine.sources returns a SourceOutcome, and its state is one of four values:
                     DNS failure, connection error, TLS error, a timeout, a 5xx,
                     or a credential this deployment does not hold
 
-Only "empty" is a fact about the target. "blocked" and "could_not_ask" are
+Only "empty" is a fact about the target. A step whose sources did not all
+answer is not empty either: engine.sources.endpoints records that case as
+`cannot_determine` and names the sources that did not answer. "blocked" and "could_not_ask" are
 facts about us or about the provider, and a step assembled from them says so
 instead of reporting a clean zero.
 """
