@@ -11,7 +11,7 @@ Five cases, and the last two are not about output at all:
   1. every output class the tool produces is rejected  -> filtered, with the
      quote that names the class;
   2. some rejected, some not                          -> passes, the rejected
-     part is suppressed from the report, and the suppression is recorded;
+     classes are recorded as program-excluded, and the findings are kept;
   3. a class nobody has mapped to a profile row       -> a decision is required
      and the run waits, because a missing mapping is a hole and silence in its
      place would read as permission;
@@ -153,7 +153,7 @@ def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
                        "%r cannot be cleared against it: an unindexed row is a question for "
                        "a person, not a pass" % (cov["unindexed"], cov["rows"], tool_id)),
             "classes": decision.get("classes") or [],
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": None,
             "override": None,
             "coverage": cov,
@@ -178,7 +178,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "reason": ("no output classes are declared for %r, so whether its result can "
                        "be reported against this program is not known" % tool_id),
             "classes": [],
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": None,
             "override": None,
         }
@@ -191,7 +191,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "reason": ("the action %r is prohibited by this program, whatever its output "
                        "class looks like" % action),
             "classes": sorted(row.get("output_classes") or []),
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": None,
             "override": None,
         }
@@ -206,7 +206,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
                            "emits no findings, so what it produces is not decided"
                            % (tool_id, ", ".join(sorted(classes)))),
                 "classes": classes,
-                "suppressed": [],
+                "program_excluded_classes": [],
                 "quote": None,
                 "override": None,
             }
@@ -216,7 +216,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "reason": ("it declares no finding class: what it produces is an inventory or a "
                        "record, so there is nothing here for this program's list to reject"),
             "classes": [],
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": None,
             "override": None,
             "emits_no_findings": True,
@@ -227,7 +227,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "tool": tool_id,
             "reason": "the declaration for %r names no output classes" % tool_id,
             "classes": [],
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": None,
             "override": None,
         }
@@ -239,7 +239,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "tool": tool_id,
             "reason": ("these classes map to no profile row: %s" % ", ".join(sorted(unknown))),
             "classes": classes,
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": None,
             "override": None,
         }
@@ -248,7 +248,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
     kept = [name for name in classes if name not in rejected]
     if not rejected_here:
         return {"decision": PASSES, "tool": tool_id, "reason": "no rejected class",
-                "classes": classes, "suppressed": [], "quote": None, "override": None}
+                "classes": classes, "program_excluded_classes": [], "quote": None, "override": None}
 
     honoured = check_override(override, tool_id, rejected_here[0]) if override else None
     if honoured and honoured["ok"]:
@@ -257,18 +257,24 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "tool": tool_id,
             "reason": "an override names the impact this run is looking for",
             "classes": classes,
-            "suppressed": [],
+            "program_excluded_classes": [],
             "quote": rejected[rejected_here[0]].get("quote"),
             "override": honoured,
         }
     if kept:
+        # `program_excluded_classes`, not "unpayable": a program may accept the
+        # class without paying a bounty, or reject the submission outright, so a
+        # word about payment would claim more than the row says. This name states
+        # what happened and nothing else.
         return {
             "decision": PARTIAL,
             "tool": tool_id,
-            "reason": ("part of this tool's output is a class this program rejects, so "
-                       "that part is suppressed and the rest is reported"),
+            "reason": ("the run proceeded and the findings were stored in full; they were "
+                       "not filtered by class because a finding carries no class id; "
+                       "findings from these classes must not be submitted to this "
+                       "program: %s" % ", ".join(sorted(rejected_here))),
             "classes": classes,
-            "suppressed": rejected_here,
+            "program_excluded_classes": rejected_here,
             "quote": rejected[rejected_here[0]].get("quote"),
             "override": honoured,
         }
@@ -320,3 +326,68 @@ def check_override(override: Optional[Dict[str, Any]], tool_id: str,
         problems.append("the override does not point at the class row it overrode (class_row)")
     return {"ok": not problems, "problems": problems,
             "scope": scope or None, "class_row": override.get("class_row")}
+
+def present(decision: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The decision as a reader should see it, whoever wrote the record.
+
+    Records written before 2026-12-23 carry `suppressed`, and that key made a
+    claim this pipeline never kept: nothing filtered a finding by class. Reading
+    one back as a suppression that took place would keep the lie alive in every
+    display that trusts the record, so the key is mapped here, at read time,
+    and the record says it was written by an older build. History is not
+    rewritten: the stored record is evidence of what that build said.
+    """
+    if not isinstance(decision, dict):
+        return decision
+    shown = dict(decision)
+    legacy = shown.pop("suppressed", None)
+    if legacy is not None and "program_excluded_classes" not in shown:
+        shown["program_excluded_classes"] = list(legacy or [])
+        shown["legacy_record"] = True
+        shown["legacy_warning"] = (
+            "this record was written before the pipeline stopped claiming suppression: "
+            "the classes below were recorded as excluded, and no finding was ever "
+            "filtered by class, so the findings in this record include them")
+    return shown
+
+
+def submission_gate(decision: Optional[Dict[str, Any]],
+                    findings: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Whether findings from this run may be submitted to this program as they are.
+
+    A warning is not a gate. Where a program excludes a class, findings that do
+    not carry a class id cannot be shown to be outside it, so they stop here
+    until the class is assigned by hand or comes from the tool. Keeping them in
+    the record is right; sending them to the program is the danger.
+    """
+    if not isinstance(decision, dict):
+        return {"allowed": True, "blocked": [], "reason": None}
+    excluded = [str(name) for name in (decision.get("program_excluded_classes")
+                                       or decision.get("suppressed") or [])]
+    if decision.get("decision") != PARTIAL or not excluded:
+        return {"allowed": True, "blocked": [], "reason": None}
+    rows = [row for row in (findings or []) if isinstance(row, dict)]
+    if not rows:
+        return {"allowed": True, "blocked": [], "reason": None}
+    unclassed = [row for row in rows if not str(row.get("class") or "").strip()]
+    if unclassed:
+        return {
+            "allowed": False,
+            "blocked": excluded,
+            "reason": ("%d finding(s) from this run carry no class id, and this program "
+                       "excludes %s: assign the class to each finding, or run a tool whose "
+                       "output is not partly excluded, before submitting"
+                       % (len(unclassed), ", ".join(sorted(excluded)))),
+        }
+    offending = [row for row in rows
+                 if str(row.get("class") or "").strip().lower() in
+                 {name.lower() for name in excluded}]
+    if offending:
+        return {
+            "allowed": False,
+            "blocked": excluded,
+            "reason": ("%d finding(s) are classed as %s, which this program excludes: "
+                       "remove them from the submission and keep them in the record"
+                       % (len(offending), ", ".join(sorted(excluded)))),
+        }
+    return {"allowed": True, "blocked": [], "reason": None}
