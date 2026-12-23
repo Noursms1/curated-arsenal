@@ -545,6 +545,7 @@ def plan(
     detection_only: bool = True,
     script_for: Optional[Any] = None,
     classes: Optional[Sequence[Dict[str, Any]]] = None,
+    allow_unstated_posture: bool = False,
 ) -> Dict[str, Any]:
     """What the pipeline would run, and why, before it runs anything.
 
@@ -594,6 +595,10 @@ def plan(
         # re-read the rules from somewhere else could disagree with the gate that
         # let the run start.
         "profile": profile,
+        # The operator's explicit consent to run where the posture was never read.
+        # The validation stage asks the same question the gate did, so it needs the
+        # same answer rather than a second one invented for it.
+        "allow_unstated_posture": bool(allow_unstated_posture),
         "limits": limits,
         "rate": rate,
         "headers": dict(gate.get("required_headers") or {}),
@@ -1253,6 +1258,7 @@ def _validation_stage(
         rate_seconds=rate,
         max_requests=remaining,
         sleep=sleeper or time.sleep,
+        allow_unstated=bool(planned.get("allow_unstated_posture")),
     )
     summary["stage"] = "run"
     summary["request_budget"] = remaining

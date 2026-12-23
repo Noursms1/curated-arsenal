@@ -3445,6 +3445,9 @@ def api_recon():
                                         pipeline.DEFAULT_CHECK_TIMEOUT),
             per_host_per_minute=_pipeline_rate(body),
             max_requests=_pipeline_requests(body),
+            # The consent the gate needed to let this run start travels to the
+            # stage, so validation does not take a permission the run did not.
+            allow_unstated_posture=_allow_attested(body),
         )
         if body.get("pipeline_plan"):
             # The plan before anything runs: the cap, the concurrency and the
@@ -4383,9 +4386,14 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
         rate_seconds=float(rate_seconds),
         max_requests=int(max_requests),
         headers=headers,
+        # The same consent the run itself needed: a program whose posture was never
+        # read sends nothing unless the operator said so, and the summary records
+        # which of the two it was.
+        allow_unstated=_allow_attested(body),
     )
     summary["summary"] = validation.summary_line(summary)
     summary["stage"] = stage
+    summary["posture_override_source"] = "request" if summary.get("posture_override") else None
     summary["policy_source"] = policy_source
     summary["headers_source"] = headers_source
     if policy_read_at:

@@ -24,7 +24,7 @@ is not a pass.
 
 Date: 2026-12-23
 
-Evidence: run 2026-12-23 00:34 UTC and again at 00:35 UTC after the confirmation predicate was fixed, against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com: 3 findings entered the gate, 0 came out validated, 3 not_validated, 3 requests used in each run, and no host outside the three the case records name was touched. The redirect finding is what the fix changes: before it the gate said 'the response no longer carries "open redirect through the return_to parameter (//evil.com)"', a description no answer can carry; after it the gate says 'the Location names help.sketchfab.com, the same host the request went to: the payload was carried in the query and the browser went nowhere', which is the withdrawal note in the gate's own words. The two SQLi findings still come out not_validated with the first kind of sentence, which is the defect the next change fixes.
+Evidence: run 2026-12-23 00:34, 00:35 and 01:10 UTC against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com, no host outside those three touched. Before the posture rule: 3 findings entered, 0 validated, 3 not_validated, 3 requests. After it, by default: 3 entered, 0 judged, 3 could_not_validate (posture_unknown), 0 requests, because neither snapchat nor epicgames has a posture that was read. With the operator's explicit override recorded: 3 judged, 0 validated, 1 not_validated (the redirect: 'the Location names help.sketchfab.com, the same host the request went to: the payload was carried in the query and the browser went nowhere'), 2 could_not_validate (no_comparable_evidence: a boolean-differential names no value to compare), 1 request used.
 """
 from __future__ import annotations
 
@@ -140,6 +140,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true",
                         help="print what would be sent and send nothing")
+    parser.add_argument("--allow-unstated-posture", action="store_true",
+                        help="the operator's explicit consent to re-issue where the "
+                             "program's posture was never read; recorded as an override")
     parser.add_argument("--rate", type=float, default=validation.DEFAULT_RATE_SECONDS)
     parser.add_argument("--max-requests", type=int, default=len(CASES))
     args = parser.parse_args()
@@ -165,6 +168,7 @@ def main() -> int:
         policy=None,
         rate_seconds=args.rate,
         max_requests=args.max_requests,
+        allow_unstated=args.allow_unstated_posture,
     )
     for finding in results:
         state = finding.get("validation") or {}
@@ -179,6 +183,8 @@ def main() -> int:
     print("policy posture: %s (%s)" % (summary.get("policy_status"),
                                        summary.get("policy_message") or "no rule text"))
     print("requests used: %d of %d" % (summary.get("requests_used"), summary.get("max_requests")))
+    if summary.get("posture_override"):
+        print("posture override: taken by the operator, not read from a program")
     return 0 if summary.get("total") == len(rebuilt) else 2
 
 

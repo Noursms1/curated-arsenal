@@ -40,7 +40,7 @@ PRESENT = {"status_code": 200, "text": "content-security-policy: default-src 'se
 
 def test_a_still_missing_header_is_validated_and_keeps_the_pair():
     send = _sender(ABSENT)
-    result, summary = validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    result, summary = validation.validate_findings([_finding()], send=send, rate_seconds=0, allow_unstated=True)
     only = result[0]
     assert only["validation"]["state"] == "validated"
     assert only["submittable"] is True
@@ -52,7 +52,7 @@ def test_a_still_missing_header_is_validated_and_keeps_the_pair():
 
 def test_a_condition_that_is_gone_is_not_validated():
     send = _sender(PRESENT)
-    result, _ = validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([_finding()], send=send, rate_seconds=0, allow_unstated=True)
     only = result[0]
     assert only["validation"]["state"] == "not_validated"
     assert only["submittable"] is False
@@ -64,7 +64,7 @@ def test_a_class_a_get_cannot_confirm_and_no_request_is_not_re_issued():
     send = _sender(ABSENT)
     finding = _finding(title="Object id 1 is readable", kind="idor", detail="object 1",
                        request=None, target="https://in-scope.test/")
-    result, summary = validation.validate_findings([finding], send=send, rate_seconds=0)
+    result, summary = validation.validate_findings([finding], send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["state"] == "could_not_validate"
     assert result[0]["validation"]["reason"] == validation.NO_REQUEST
     assert send.calls == []
@@ -75,7 +75,7 @@ def test_a_missing_header_with_no_recorded_request_is_re_issued_as_a_get_of_the_
     """The tool records no request, but the target it read is the request."""
     send = _sender(ABSENT)
     result, summary = validation.validate_findings(
-        [_finding(request=None)], send=send, rate_seconds=0)
+        [_finding(request=None)], send=send, rate_seconds=0, allow_unstated=True)
     assert send.calls[0]["method"] == "GET"
     assert send.calls[0]["url"] == "https://in-scope.test/"
     assert result[0]["validation"]["state"] == "validated"
@@ -85,7 +85,7 @@ def test_a_missing_header_with_no_recorded_request_is_re_issued_as_a_get_of_the_
 def test_a_header_that_is_now_present_is_not_validated():
     """Reading for the sentence about its absence would call a fixed issue live."""
     send = _sender(PRESENT)
-    result, _ = validation.validate_findings([_finding(request=None)], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([_finding(request=None)], send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["state"] == "not_validated"
     assert "content-security-policy" in result[0]["validation"]["detail"].lower()
 
@@ -95,7 +95,7 @@ def test_a_forbidden_program_means_no_requests_at_all():
     forbidden = "Do not use automated tools or scanners. Reports produced that way will be closed."
     result, summary = validation.validate_findings(
         [_finding(), _finding(title="Missing HSTS", kind="missing-hsts", detail="hsts")],
-        policy=forbidden, send=send, rate_seconds=0)
+        policy=forbidden, send=send, rate_seconds=0, allow_unstated=True)
     assert send.calls == []
     assert all(item["validation"]["reason"] == validation.PROGRAM_PROHIBITS for item in result)
     assert all(item["submittable"] is False for item in result)
@@ -105,7 +105,7 @@ def test_a_forbidden_program_means_no_requests_at_all():
 
 def test_a_refused_target_is_could_not_validate_with_the_reason():
     send = _sender({"refused": True, "reason": "ConnectionError: name resolution failed"})
-    result, _ = validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([_finding()], send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["reason"] == validation.TARGET_REFUSED
     assert "name resolution" in result[0]["validation"]["detail"]
 
@@ -114,7 +114,7 @@ def test_a_blind_class_is_never_re_issued():
     send = _sender(ABSENT)
     result, _ = validation.validate_findings(
         [_finding(title="Blind SSRF in the importer", kind="blind_ssrf", detail="importer")],
-        send=send, rate_seconds=0)
+        send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["reason"] == validation.CLASS_NOT_CONFIRMABLE
     assert send.calls == []
 
@@ -123,7 +123,7 @@ def test_a_recorded_fact_is_not_re_issued():
     send = _sender(ABSENT)
     result, _ = validation.validate_findings(
         [_finding(title="120 hosts under example.test", kind="subdomain", detail="120 hosts")],
-        send=send, rate_seconds=0)
+        send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["reason"] == validation.CLASS_NOT_CONFIRMABLE
     assert send.calls == []
 
@@ -132,7 +132,7 @@ def test_the_cap_stops_the_requests():
     send = _sender(ABSENT)
     items = [_finding(detail="csp-%d" % index, kind="missing-header") for index in range(4)]
     result, summary = validation.validate_findings(
-        items, send=send, rate_seconds=0, max_requests=2)
+        items, send=send, rate_seconds=0, max_requests=2, allow_unstated=True)
     assert summary["requests_used"] == 2
     assert len(send.calls) == 2
     reasons = [item["validation"].get("reason") for item in result]
@@ -143,13 +143,14 @@ def test_the_rate_is_waited_between_requests():
     waited = []
     send = _sender(ABSENT)
     items = [_finding(detail="csp-%d" % index) for index in range(3)]
-    validation.validate_findings(items, send=send, rate_seconds=1.0, sleep=waited.append)
+    validation.validate_findings(items, send=send, rate_seconds=1.0,
+                               sleep=waited.append, allow_unstated=True)
     assert waited == [1.0, 1.0]
 
 
 def test_only_the_recorded_request_is_ever_sent():
     send = _sender(ABSENT)
-    validation.validate_findings([_finding()], send=send, rate_seconds=0)
+    validation.validate_findings([_finding()], send=send, rate_seconds=0, allow_unstated=True)
     sent = send.calls[0]
     assert sent["method"] == "GET"
     assert sent["url"] == "https://in-scope.test/"
@@ -158,7 +159,7 @@ def test_only_the_recorded_request_is_ever_sent():
 
 
 def test_the_report_block_says_the_state():
-    result, _ = validation.validate_findings([_finding()], send=_sender(ABSENT), rate_seconds=0)
+    result, _ = validation.validate_findings([_finding()], send=_sender(ABSENT), rate_seconds=0, allow_unstated=True)
     block = result[0]["report_block"]
     assert "- Validation: validated" in block
     assert "**Not submittable" not in block
@@ -176,7 +177,7 @@ def test_a_present_marker_that_is_still_present_is_validated():
                        evidence=[findings.evidence("output", "header", "server: nginx/1.18.0")])
     send = _sender({"status_code": 200, "text": "server: nginx/1.18.0",
                     "excerpt": "server: nginx/1.18.0"})
-    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["state"] == "validated"
 
 
@@ -187,7 +188,7 @@ def test_the_route_validates_a_list_and_needs_the_key(client, auth, monkeypatch)
     from engine import validation as module
 
     monkeypatch.setattr(module, "_default_send", lambda request: ABSENT)
-    body = {"findings": [_finding()], "rate_seconds": 0}
+    body = {"findings": [_finding()], "rate_seconds": 0, "allow_attested": True}
     response = client.post("/api/validate/findings", json=body, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
@@ -220,7 +221,7 @@ def test_the_route_validates_a_kept_run(client, auth, monkeypatch):
 
     monkeypatch.setattr(module, "_default_send", lambda request: ABSENT)
     response = client.post("/api/validate/run/%s" % run_id,
-                           json={"rate_seconds": 0}, headers=auth)
+                           json={"rate_seconds": 0, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert result["findings"][0]["validation"]["state"] == "validated"
@@ -369,7 +370,7 @@ def test_a_run_keeps_the_policy_it_stood_on_and_its_validation_uses_it(
     # needed, and no request sent, because the policy forbids it.
     _blocking_sender(monkeypatch)
     response = client.post("/api/validate/run/%s" % run["run_id"],
-                           json={"rate_seconds": 0}, headers=auth)
+                           json={"rate_seconds": 0, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     summary = response.get_json()["result"]["validation"]
     assert summary["policy_source"] == "run"
@@ -479,7 +480,7 @@ def test_the_scan_hands_back_its_run_id_and_the_states_stick(client, auth, monke
 
     _blocking_sender(monkeypatch)
     response = client.post("/api/validate/run/%s" % run_id,
-                           json={"rate_seconds": 0}, headers=auth)
+                           json={"rate_seconds": 0, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     assert response.get_json()["result"]["run_id"] == run_id
 
@@ -545,7 +546,7 @@ def test_a_reflected_payload_is_what_confirms_the_finding():
     finding = _tool_finding(REFLECTED)
     send = _sender({"status_code": 200, "text": "<html><script>alert(1)</script>",
                     "excerpt": "HTTP/1.1 200 OK"})
-    result, summary = validation.validate_findings([finding], send=send, rate_seconds=0)
+    result, summary = validation.validate_findings([finding], send=send, rate_seconds=0, allow_unstated=True)
     only = result[0]
     assert only["validation"]["state"] == "validated", only["validation"]
     assert only["submittable"] is True
@@ -557,7 +558,7 @@ def test_a_payload_that_no_longer_comes_back_is_not_validated():
     finding = _tool_finding(REFLECTED)
     send = _sender({"status_code": 200, "text": "<html>&lt;script&gt;alert(1)&lt;/script&gt;",
                     "excerpt": "HTTP/1.1 200 OK"})
-    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["state"] == "not_validated"
     assert "no longer carries" in result[0]["validation"]["detail"]
 
@@ -568,7 +569,7 @@ def test_the_program_headers_go_out_with_the_re_issue():
     send = _sender({"status_code": 200, "text": "<script>alert(1)</script>",
                     "excerpt": "HTTP/1.1 200 OK"})
     result, summary = validation.validate_findings(
-        [finding], send=send, rate_seconds=0,
+        [finding], send=send, rate_seconds=0, allow_unstated=True,
         headers={"User-Agent": "arsenal/1.0 researcher@example.test"})
     assert send.calls[0]["headers"]["User-Agent"] == "arsenal/1.0 researcher@example.test"
     assert summary["headers_sent"] == ["User-Agent"]
@@ -580,7 +581,7 @@ def test_a_validated_finding_keeps_the_bytes_that_proved_it():
     finding = _tool_finding(REFLECTED)
     send = _sender({"status_code": 200, "text": "<html><script>alert(1)</script>",
                     "excerpt": "HTTP/1.1 200 OK\nServer: nginx\n\n<html><script>alert(1)</script>"})
-    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0, allow_unstated=True)
     proof = result[0]["proof"]
     assert proof["request_method"] == "GET"
     assert proof["request_url"].startswith("https://in-scope.test/search?q=")
@@ -595,7 +596,7 @@ def test_a_re_issue_that_answers_differently_is_not_the_same_exchange():
         "response", "the first observation", "HTTP/1.1 200 OK\nserver: nginx\n\nhello")])
     send = _sender({"status_code": 404, "text": "not found",
                     "excerpt": "HTTP/1.1 404 Not Found\n\nnot found"})
-    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0)
+    result, _ = validation.validate_findings([finding], send=send, rate_seconds=0, allow_unstated=True)
     assert result[0]["validation"]["state"] == "not_validated"
     assert "not the same exchange" in result[0]["validation"]["detail"]
     assert result[0]["submittable"] is False

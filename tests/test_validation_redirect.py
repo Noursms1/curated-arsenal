@@ -52,7 +52,7 @@ def _sender(answer):
 
 def _validate(answer):
     result, summary = validation.validate_findings(
-        [_finding()], send=_sender(answer), rate_seconds=0)
+        [_finding()], send=_sender(answer), rate_seconds=0, allow_unstated=True)
     return result[0], summary
 
 

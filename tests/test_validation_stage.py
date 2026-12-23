@@ -30,6 +30,11 @@ FORBIDDEN = {"handle": "acme", "name": "Acme",
              "automation": {"state": "forbidden",
                             "quote": "Automated scanning is not permitted.",
                             "section": "Rules"}}
+ALLOWED = dict(NO_HEADER, **{
+    "handle": "acme", "name": "Acme",
+    "automation": {"state": "allowed",
+                   "quote": "Automated scanning of the in-scope assets is permitted.",
+                   "section": "Rules"}})
 
 PAYLOAD = "<script>alert(1)</script>"
 FINDING = {
@@ -64,7 +69,8 @@ def _report(entries=None):
 
 
 def _plan(**kwargs):
-    kwargs.setdefault("profile", NO_HEADER)
+    kwargs.setdefault("profile", ALLOWED)
+    kwargs.setdefault("allow_unstated_posture", True)
     return pipeline.plan(_report(), TOOLS, contracts=CONTRACTS, detection_only=False,
                          **kwargs)
 
@@ -150,8 +156,9 @@ def test_a_forbidden_program_gets_no_validation_request_and_says_so():
 # ------------------------------------------------------ the run's own limits
 def test_the_stage_spends_only_what_the_run_has_left_of_its_cap():
     send = _sender(STILL_REFLECTED)
-    planned = {"limits": {"per_host_per_minute": 4}, "profile": NO_HEADER,
-               "headers": {}, "gate": {"status": "allowed"}}
+    planned = {"limits": {"per_host_per_minute": 4}, "profile": ALLOWED,
+               "headers": {}, "gate": {"status": "allowed"},
+               "allow_unstated_posture": True}
     validated, summary = pipeline._validation_stage(
         planned, [_one_finding()], requests_sent=10, request_cap=10,
         send=send, sleeper=lambda seconds: None)
@@ -163,8 +170,9 @@ def test_the_stage_spends_only_what_the_run_has_left_of_its_cap():
 def test_the_stage_never_sends_faster_than_the_run_was_planned_to():
     """One request a second is the floor; the run's rate is the ceiling."""
     slept = []
-    planned = {"limits": {"per_host_per_minute": 2}, "profile": NO_HEADER,
-               "headers": {}, "gate": {"status": "allowed"}}
+    planned = {"limits": {"per_host_per_minute": 2}, "profile": ALLOWED,
+               "headers": {}, "gate": {"status": "allowed"},
+               "allow_unstated_posture": True}
     pipeline._validation_stage(planned, [_one_finding(), dict(_one_finding(), id="b")],
                                requests_sent=0, request_cap=10,
                                send=_sender(GONE), sleeper=slept.append)
@@ -174,8 +182,9 @@ def test_the_stage_never_sends_faster_than_the_run_was_planned_to():
 def test_a_suspended_run_sends_no_validation_request():
     """The stop condition is the run's, and it outlives the checks it stopped."""
     send = _sender(STILL_REFLECTED)
-    planned = {"limits": {"per_host_per_minute": 4}, "profile": NO_HEADER,
-               "headers": {}, "gate": {"status": "allowed"}}
+    planned = {"limits": {"per_host_per_minute": 4}, "profile": ALLOWED,
+               "headers": {}, "gate": {"status": "allowed"},
+               "allow_unstated_posture": True}
     validated, summary = pipeline._validation_stage(
         planned, [_one_finding()], requests_sent=3, request_cap=10,
         halted={"signal": "the target answered slower than its baseline"},
@@ -198,7 +207,8 @@ def _scan(client, auth, monkeypatch, answer):
     monkeypatch.setattr(runner, "run_tool", fake_run)
     monkeypatch.setattr(validation, "_default_send", lambda request: answer)
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM,
+                                 "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     return response.get_json()["result"]
 

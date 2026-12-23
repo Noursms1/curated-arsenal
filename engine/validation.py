@@ -41,13 +41,14 @@ STATES = (VALIDATED, NOT_VALIDATED, COULD_NOT_VALIDATE)
 NO_REQUEST = "no_reproducible_request"
 TARGET_REFUSED = "target_refused"
 PROGRAM_PROHIBITS = "program_prohibits"
+POSTURE_UNKNOWN = "posture_unknown"
 CLASS_NOT_CONFIRMABLE = "class_not_confirmable"
 NO_COMPARABLE_EVIDENCE = "no_comparable_evidence"
 CAP_REACHED = "cap_reached"
 MANUAL_REPLAY = "manual_replay"
 
-REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, CLASS_NOT_CONFIRMABLE,
-           NO_COMPARABLE_EVIDENCE, CAP_REACHED, MANUAL_REPLAY)
+REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, POSTURE_UNKNOWN,
+           CLASS_NOT_CONFIRMABLE, NO_COMPARABLE_EVIDENCE, CAP_REACHED, MANUAL_REPLAY)
 
 # A re-issue is a second send of the same request, so it obeys the same method rule as
 # a replay: a read-only method goes on its own, anything else waits for a person.
@@ -537,6 +538,7 @@ def validate_findings(
     sleep: Callable[[float], None] = time.sleep,
     rules: Optional[Dict[str, Any]] = None,
     headers: Optional[Dict[str, str]] = None,
+    allow_unstated: bool = False,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Give every finding a validation state, and summarise the run.
 
@@ -545,13 +547,27 @@ def validate_findings(
     requires on every request: a re-issue without them is a request the program
     asked not to receive, and its refusal would be read as the finding being
     gone.
+
+    A program whose posture on automated testing was never read gets no request,
+    for the same reason the badge never reads a rate field as a permission: not
+    read is not permitted. `allow_unstated` is the operator saying so explicitly,
+    and the summary records that the override was taken rather than a policy.
     """
     send = send or _default_send
     program_headers = {str(name): str(value)
                        for name, value in (headers or {}).items() if str(name or "").strip()}
+    # The operator's consent covers the re-issue the same way it covered the run:
+    # a permission that was read once and may have moved, or none that could be
+    # read at all, runs only when it was given, and the summary says so.
     verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED,
-                                  rules=rules, profile=profile, handle=handle)
+                                  rules=rules, profile=profile, handle=handle,
+                                  allow_attested=allow_unstated)
     prohibited = verdict.get("status") == "blocked"
+    # Not read is not permitted. A program nobody profiled, and whose policy text
+    # could not be read, is a program whose permission nobody has; re-issuing a
+    # finding there is a request made on the operator's authority alone.
+    unstated = verdict.get("status") in (None, "unknown") and not allow_unstated
+    override_taken = bool(allow_unstated and verdict.get("status") in (None, "unknown"))
 
     used = 0
     validated = not_validated = could_not = 0
@@ -562,6 +578,13 @@ def validate_findings(
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=PROGRAM_PROHIBITS,
                                   detail=verdict.get("message") or
                                   "The program's rules forbid automated requests."))
+            could_not += 1
+            continue
+        if unstated:
+            results.append(_apply(finding, COULD_NOT_VALIDATE, reason=POSTURE_UNKNOWN,
+                                  detail=verdict.get("message") or
+                                  ("The program's posture on automated testing was never read, "
+                                   "so nothing was re-issued.")))
             could_not += 1
             continue
         if kind in FACT_KINDS:
@@ -680,6 +703,8 @@ def validate_findings(
         "rate_seconds": rate_seconds,
         "headers_sent": sorted(program_headers),
         "program_prohibits": prohibited,
+        "posture_unstated": unstated,
+        "posture_override": override_taken,
         "policy_status": verdict.get("status"),
         "policy_message": verdict.get("message"),
     }
@@ -699,4 +724,7 @@ def summary_line(summary: Dict[str, Any]) -> str:
     line = ", ".join(parts) + "."
     if summary.get("program_prohibits"):
         line += " The program forbids automated requests, so nothing was re-issued."
+    if summary.get("posture_unstated"):
+        line += (" The program's posture on automated testing was never read, so nothing "
+                 "was re-issued.")
     return line
