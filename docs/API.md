@@ -525,6 +525,9 @@ counted per address. Every admin response is `Cache-Control: no-store`.
 | `POST /api/admin/callers/<id>/plan` | `{"plan"}`: moves a caller between plans |
 | `POST /api/admin/callers/<id>/suspend` | refuses that caller's next request |
 | `POST /api/admin/callers/<id>/reactivate` | undoes a suspension |
+| `DELETE /api/admin/requests/<id>` | removes a request, whatever its status; a deletion record stays |
+| `DELETE /api/admin/callers/<id>` | revokes that caller's key and removes the caller, in one save |
+| `GET /api/admin/deletions` | when, who, and the kind of object deleted. Never a name, an address or an id |
 
 The approval response is the only place a plaintext key exists:
 
