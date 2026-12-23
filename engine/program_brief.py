@@ -78,6 +78,12 @@ HEADLINES = {
         "under this program's policy"
     ),
     "not_stated": "not stated in this program's policy",
+    # The policy names automation and refuses something around it - a report, a
+    # submission - without saying whether a scan may run.
+    "refusal": (
+        "not stated for scanning: the policy refuses something automated output "
+        "produces, which is not the same as forbidding the scan"
+    ),
     "stated": "the policy states it",
 }
 
@@ -351,13 +357,17 @@ def _automated_item(
         refused = [entry for entry in (requirement or []) + (allowed or [])
                    if _in_refusal(patterns, entry.get("quote"))]
         if refused:
-            # A permission quoted out of a sentence that refuses something is not
-            # a permission. The sentence is kept as the quote, so the card shows
-            # why: "reports from automated tools without verifying them will
-            # immediately disqualify the report" is a restriction on what
-            # automation may produce, not leave to automate.
+            # A permission quoted out of a sentence that refuses something is not a
+            # permission, and it is not a prohibition on scanning either. Dropbox
+            # writes "sending reports from automated tools without verifying them
+            # will immediately disqualify the report": the sentence refuses the
+            # submission, says nothing about whether a scan may run, and sets a
+            # 5 requests/sec limit. Reading that as "scanning is forbidden" is the
+            # mirror of the rate-field trap, and the honest answer is that this
+            # policy does not say. The sentence is kept as the quote so the card
+            # shows what it does say.
             item = _item("automated_scanning", refused)
-            item.update(state="forbidden", headline=HEADLINES["forbidden"], open=True,
+            item.update(state="not_stated", headline=HEADLINES["refusal"], open=True,
                         refusal=True)
             return item
     if requirement:
