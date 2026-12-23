@@ -22,6 +22,10 @@ planted cases, and no exploitation path has been demonstrated yet.
 | `authorization_two_account` | h1_weakness Insecure Direct Object Reference (IDOR), owasp_wstg WSTG-ATHZ-04, owasp_api API1:2023 Broken Object Level Authorization | yes | yes | **no** | yes | yes | **lead** |
 | `missing_security_header` | h1_weakness Misconfiguration, owasp_wstg WSTG-CONF-07 | yes | yes | **no** | yes | yes | **lead** |
 | `source_authorization_gap` | h1_weakness Insecure Direct Object Reference (IDOR), owasp_wstg WSTG-ATHZ-04 | yes | yes | **no** | yes | yes | **lead** |
+| `cross_site_scripting` | cwe CWE-79, owasp_wstg WSTG-INPV-01 | yes | yes | **no** | yes | yes | **lead** |
+| `sql_injection` | cwe CWE-89, owasp_wstg WSTG-INPV-05 | yes | yes | **no** | yes | yes | **lead** |
+| `server_side_request_forgery` | cwe CWE-918, owasp_wstg WSTG-INPV-19 | yes | yes | **no** | yes | yes | **lead** |
+| `graphql_introspection_exposed` | cwe CWE-200, owasp_wstg WSTG-APIT-01 | yes | yes | **no** | yes | yes | **lead** |
 
 ## What is missing, class by class
 
@@ -36,6 +40,10 @@ planted cases, and no exploitation path has been demonstrated yet.
 ## Recorded limitations
 
 - **source_authorization_gap** - the check is static: it cannot see authorization that lives in a concern, in a parent controller's before_action, or inside a policy scope, so every record it produces is a lead by construction and a count of hits is not a result
+- **cross_site_scripting** - exploitation: the payload has to execute in a browser context the victim can be sent to; a reflected echo on its own is a lead, and self-XSS is not this class because the victim would be scripting their own session
+- **sql_injection** - exploitation: a boolean or time difference that is stable across repeats and a query shown to change with it; an error message alone is information disclosure
+- **server_side_request_forgery** - exploitation: the server reaching an address the caller cannot reach directly; a blind callback shows the fetch but not what came back
+- **graphql_introspection_exposed** - exploitation: the schema alone is a lead, and it becomes this class only where it names a mutation or field that answers without a session
 
 ## The taxonomy mappings are unverified, on purpose
 
