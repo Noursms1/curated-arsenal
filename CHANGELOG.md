@@ -34,6 +34,69 @@ help.sketchfab.com, the same host the request went to, so the payload was carrie
 the query and the browser went nowhere). Without the override all three are
 `could_not_validate` with `posture_unknown` and no request is sent.
 
+### A tool page is as wide as the phone it is on
+`65d8182` - `templates/tool_detail.html`, `static/css/style.css`.
+
+Every tool page laid out at 980px and was shrunk to fit a phone, because the page
+had no viewport meta - the reason the key fields were hard to find. With the meta
+added the page was still 468px wide inside a 390 viewport: `1fr` is
+`minmax(auto, 1fr)`, so the grid track kept its content's min-content width. The
+narrow rule is now `minmax(0, 1fr)` with `min-width: 0` on the children, the radar
+canvas capped at 100%, and long code and terminal lines wrapped. Measured at 320,
+390 and 1280: `scrollWidth` equals `innerWidth` at all three.
+
+### One policy assembly, one hash
+`4ac1595` - `engine/program_automation.py`, `app.py`,
+`tests/test_program_automation.py`.
+
+The badge cached a hash of the prose policy alone, while the collection run hashed
+its own assembly of in-scope, out-of-scope, rules of engagement and FAQ text, so the
+two could never be compared. `policy_text()` now joins the prose policy, every
+in-scope text, every out-of-scope text, the rules-of-engagement description and each
+FAQ question with its answer, a blank line between, UTF-8 with replacement, and the
+badge hashes that. HackerOne, which feeds the cache, publishes three of the four
+parts: it has no separate rules-of-engagement field and no FAQ, and the missing
+parts are named in the `pdqcomprivate` decision record rather than faked.
+
+### The claims check is a registry, the debt is visible where the numbers are
+`9909ee1`, `f994530` - `app.py`, `templates/tool_detail.html`,
+`templates/workbench.html`, `static/css/style.css`, `.github/workflows/ci.yml`,
+`hunt-scripts/interface_claims_register.py`, `data/interface_claims.json`,
+`docs/INTERFACE-CLAIMS.md`, `tests/test_interface_claims.py`.
+
+It classified the numbers that exist and did not fail the build on them, so calling
+it a gate was wrong: main is green with 276 numbers at `none`. It is a registry. The
+tool page prints "Not measured. These five numbers come from this tool's record, not
+from a test" under the radar, driven by the register, so the label goes when a vector
+earns a provenance. CI runs the register as its own step, and a test runs that exact
+command against a `tools.json` that gained one unsourced record and reads exit 1;
+with the rule renamed the test goes red, which is how it was shown to fire. The
+register also stopped claiming the confidence score orders the tool listing - it
+does not; it only picks the canonical tool in a group - and the workbench says so
+where the tool list is.
+
+### A bare scanning prohibition is forbidden, and the decision carries its history
+`8a20422` - `config/program_brief.json`, `tests/test_program_automation.py`.
+
+"Scanning is strictly prohibited." names no automation, so the parse left it `not
+stated` and the call was the owner's. He made it: it forbids automated scanning. The
+record says what changed and why: classified `not_stated` before, the phrase set had
+no bare scanning prohibition, the gap is closed by adding
+`scanning is (strictly) prohibited|forbidden`, and the classification changes because
+the rule changed, not because the text did. It says nothing about rate and nothing
+about manual testing, and neither is inferred. Prohibitions found on the 115-row
+export go from 24 of 25 to 25 of 25.
+
+### A permission is not taken from a sentence that refuses something
+`3c968bc` - `config/program_brief.json`, `engine/program_brief.py`,
+`tests/test_program_automation.py`.
+
+Dropbox writes "sending reports from automated tools without verifying them will
+immediately disqualify the report". The words name automated tools, the sentence
+refuses what they produce, and the parse read it as a permission - the rate-field
+trap one level down. A `refusal_context` phrase family marks a sentence that
+disqualifies, rejects or declines, and a permission or a validation requirement
+quoted out of one is `forbidden`, with the refusal sentence kept as the quote.
 ### A program whose posture was never read gets no validation request
 `8706f9a` - `engine/validation.py`, `engine/pipeline.py`, `app.py`,
 `tests/test_validation.py`, `tests/test_validation_posture.py`,
