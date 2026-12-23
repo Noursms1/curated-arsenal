@@ -1013,3 +1013,36 @@ def test_a_plan_copy_that_is_not_the_approved_plan_refuses_the_write(tmp_path):
                               destination=str(tmp_path / "BENCHMARK.md"),
                               directory=str(tmp_path), evidence_root=str(tmp_path))
     assert refused.value.code == "plan_copy_changed"
+
+
+def test_a_crashed_sample_stops_the_run_even_though_it_also_failed_to_execute(tmp_path):
+    """The carve-out is only for a scope decision, never for a tool that broke.
+
+    Excluding a sample because it failed would change the denominator after seeing the
+    result. A crash is a result: it is recorded, and the sample is still asked whether it
+    reached the fixture server, which it did not.
+    """
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": "xss_reflected", "side": "positive", "state": "test run failure",
+                  "connections": 0, "connection_refused": False,
+                  "detail": "no JSON report (exit 1, stderr 'Traceback')"}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "sample_no_connection"
+
+
+def test_a_scope_refused_sample_is_not_asked_for_a_connection_and_pauses(tmp_path):
+    """The other half of the split: a refused connection waits for a decision."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": "xss_reflected", "side": "positive", "state": "test run failure",
+                  "connections": 0, "connection_refused": True,
+                  "detail": "'example.test' is not in this run scope, so the request was not sent"}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 network_attempts=1, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
+    assert actual["reason"]["code"] == "scope_drift"

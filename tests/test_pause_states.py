@@ -154,7 +154,7 @@ def test_a_connection_outside_the_scope_pauses_rather_than_passing(tmp_path):
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
-                "connections": 0,
+                "connections": 0, "connection_refused": True,
                 "detail": "'example.test' is not in this run scope, so the request was not sent"}]
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)

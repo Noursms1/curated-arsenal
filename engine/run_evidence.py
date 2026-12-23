@@ -569,10 +569,10 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
         key = (str(sample.get("tool")), str(sample.get("side")))
         if key not in expected:
             continue
-        if str(sample.get("state")) == "test run failure":
-            # A sample that failed to run did not claim to have reached anything. Demanding a
-            # connection from it would charge the same fact twice: it is already recorded as a
-            # test run failure, and what failed is what the record says failed.
+        if sample.get("connection_refused"):
+            # A connection the scope guard refused is a decision waiting to be taken, not a
+            # broken tool: it is scope_drift, which pauses. It is not asked for a connection
+            # until that decision is taken.
             continue
         judged = sample.get("connections")
         if expected[key] and not judged:
