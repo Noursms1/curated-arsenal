@@ -428,6 +428,20 @@ def verify_fixtures(plan: Dict[str, Any], root: Optional[str] = None) -> List[Di
     checked = []
     for step in plan.get("steps") or []:
         identity = step.get("input") or {}
+        if "inline" in identity:
+            # A fixture that is the value itself, written into a temp file by the runner.
+            # There is no file in the tree to hash, so it is recomputed from the control
+            # the plan names, the same way the file case is re-read from the tree.
+            from engine import controls
+
+            spec = controls.CONTROLS.get(step.get("tool")) or {}
+            content = spec.get("fixture")
+            now = (hashlib.sha256(content.encode("utf-8")).hexdigest()
+                   if isinstance(content, str) else None)
+            checked.append({"path": "inline fixture for %s" % step.get("tool"),
+                            "approved": identity.get("inline"), "now": now,
+                            "matches": now == identity.get("inline")})
+            continue
         if "path" not in identity:
             continue
         path = os.path.join(base, str(identity["path"]))

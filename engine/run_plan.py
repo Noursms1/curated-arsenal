@@ -343,6 +343,16 @@ def _input_for(root: str, tool: str, spec: Dict[str, Any]) -> Optional[Dict[str,
         return {"path": spec["fixture_path"], "sha256": file_hash(path)}
     if "path" in spec:
         return {"served": spec["path"]}
+    if "fixture" in spec:
+        # A fixture that is the value itself: the runner writes it into a temp file, with
+        # `fixture_suffix` when the tool only reads a path. Its identity is the content the
+        # run writes, so a change to that string is a change to what was approved, and the
+        # suffix is part of it because it decides what the tool is handed.
+        content = spec["fixture"]
+        if not isinstance(content, str):
+            return None
+        return {"inline": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+                "suffix": spec.get("fixture_suffix") or ""}
     return None
 
 
@@ -393,6 +403,18 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
             continue
         positive = _input_for(base, tool, spec)
         if positive is None:
+            # A tool with no fixture is not a sample. A tool whose fixture the builder
+            # could not express is a sample that would vanish from the plan and still run,
+            # which is the defect that produced the wrong table: it refuses instead, with
+            # the same force as a fixture no row schedules.
+            declared = [key for key in ("fixture", "fixture_path", "path") if key in spec]
+            if declared:
+                raise PlanError(
+                    "fixture_not_expressible",
+                    "%s declares a fixture (%s) that this plan cannot express as a sample, so "
+                    "a run built from this plan would measure it and not account for it. Fix "
+                    "the builder - do not measure around it."
+                    % (tool, ", ".join(declared)))
             continue  # a tool with no fixture is not a sample, and the plan says so below
         steps.append({"kind": "measure_control", "tool": tool, "side": "positive",
                       "expect": EXPECT["positive"], "input": positive, "timeout_s": timeout})
@@ -546,12 +568,17 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
             bad("timeout", "%s carries timeout_s %r" % (where, timeout))
         identity = step.get("input") or {}
         if not isinstance(identity, dict) or not ({"served"} & set(identity) or
-                                                  {"path", "sha256"} <= set(identity)):
-            bad("input", "%s names an input that is neither a served path nor a file with a "
-                         "sha256" % where)
+                                                  {"path", "sha256"} <= set(identity) or
+                                                  {"inline"} & set(identity)):
+            bad("input", "%s names an input that is neither a served path, a file with a "
+                         "sha256, nor inline content with one" % where)
         else:
             if "sha256" in identity and not re.match(r"^[0-9a-f]{64}$", str(identity["sha256"])):
                 bad("input_hash", "%s carries a malformed sha256" % where)
+            if "inline" in identity and not re.match(r"^[0-9a-f]{64}$", str(identity["inline"])):
+                bad("input_hash", "%s carries a malformed inline hash" % where)
+            if "inline" in identity and set(identity) - {"inline", "suffix"}:
+                bad("input", "%s names inline content and other input fields beside it" % where)
             if "path" in identity and (os.path.isabs(str(identity["path"])) or
                                        ".." in str(identity["path"]).split("/")):
                 bad("input_path", "%s names %r, which is outside the tree"

@@ -485,3 +485,64 @@ def test_the_command_line_plans_approves_and_verifies(monkeypatch, tmp_path, cap
     assert run_plan_cli.main(["--plan-dir", str(tmp_path), "actuals",
                               str(tmp_path / "plan.json")]) == 0
     assert "no execution record" in capsys.readouterr().out
+
+
+def test_an_inline_fixture_is_a_sample_with_the_content_it_writes(monkeypatch):
+    """The two controls whose fixture is the value itself, not a file or a served route.
+
+    multi_decoder_v2 and url_extractor ran in the measurement and were absent from the
+    plan, so a plan built from this repository authorised 36 samples for a run that
+    measures 38. A fixture the builder could not express is a sample it dropped.
+    """
+    import hashlib
+
+    from engine import controls
+
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    steps = {step["tool"]: step for step in plan["steps"] if step["side"] == "positive"}
+    for tool in ("multi_decoder_v2", "url_extractor"):
+        assert tool in steps, "%s ran in the measurement and is not a sample in the plan" % tool
+        content = controls.CONTROLS[tool]["fixture"]
+        assert steps[tool]["input"]["inline"] == hashlib.sha256(content.encode("utf-8")).hexdigest()
+        assert steps[tool]["input"]["suffix"] == (controls.CONTROLS[tool].get("fixture_suffix") or "")
+    # And the plan's own count now matches what the measurement produces.
+    assert plan["denominators"]["positives"] == sum(
+        1 for step in plan["steps"] if step["side"] == "positive")
+
+
+def test_a_fixture_the_builder_cannot_express_refuses_the_plan(monkeypatch):
+    """The other face: it refuses instead of vanishing.
+
+    Forcing the builder to fail on one control's fixture must stop the plan, the same way
+    a fixture with no matrix row does, and it must name the control.
+    """
+    real = run_plan._input_for
+
+    def fails_for_one(root, tool, spec):
+        return None if tool == "url_extractor" else real(root, tool, spec)
+
+    monkeypatch.setattr(run_plan, "_input_for", fails_for_one)
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.build_benchmark_plan(root=ROOT)
+    assert refused.value.code == "fixture_not_expressible"
+    assert "url_extractor" in refused.value.detail
+
+
+def test_an_inline_fixture_that_changed_is_caught_after_the_run(monkeypatch):
+    """verify_fixtures re-checks the content, not only the file fixtures."""
+    from engine import controls, run_evidence
+
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    checked = [entry for entry in run_evidence.verify_fixtures(plan, ROOT)
+               if entry["path"].startswith("inline fixture")]
+    assert checked, "no inline fixture was verified at all"
+    assert all(entry["matches"] for entry in checked)
+    spec = dict(controls.CONTROLS["url_extractor"])
+    monkeypatch.setitem(controls.CONTROLS, "url_extractor",
+                        dict(spec, fixture="a different fixture entirely\n"))
+    changed = [entry for entry in run_evidence.verify_fixtures(plan, ROOT)
+               if entry["path"] == "inline fixture for url_extractor"]
+    assert changed and changed[0]["matches"] is False
