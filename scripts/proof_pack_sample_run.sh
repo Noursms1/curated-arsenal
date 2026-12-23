@@ -43,6 +43,16 @@ for apk in "$SAMPLE_APK" "$HARNESS_APK"; do
   fi
 done
 
+# When the artifact is deleted, from the repository's retention setting and this
+# run's own creation time. A refused call prints nothing and the record says unknown;
+# a guessed default would put a date in the record that nothing stands behind.
+screens_expiry=$(python3 scripts/proof_pack_screens_expiry.py 2>>"$OUT/expiry.log" || true)
+if [ -n "$screens_expiry" ]; then
+  echo "the run artifact expires on $screens_expiry"
+else
+  echo "the run artifact's expiry is unknown: see expiry.log"
+fi
+
 probe_started=$(date +%s.%N)
 python3 engine/mobile_intent_survey.py \
   --target "$SAMPLE_PACKAGE" \
@@ -53,6 +63,7 @@ python3 engine/mobile_intent_survey.py \
   --probe-data "northwind://share" \
   --declared \
   --screens-artifact "$SCREENS_ARTIFACT" \
+  ${screens_expiry:+--screens-expiry "$screens_expiry"} \
   --out "$OUT" \
   --mode offline
 rc=$?
