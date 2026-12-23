@@ -47,8 +47,9 @@ def _summary(plan):
                  % (denominators.get("positives"), denominators.get("negatives"),
                     denominators.get("samples")))
     network = plan.get("network") or {}
-    lines.append("network   %s, scope %s, %s %s expected"
+    lines.append("network   %s, scope %s, fixtures declared at %s, %s %s expected"
                  % (network.get("mode"), ", ".join(network.get("scope") or []) or "none",
+                    ", ".join(network.get("expected_hosts") or []) or "none",
                     network.get("expected_requests"), network.get("request_unit")))
     lines.append("writes    %s" % ", ".join(str(entry.get("path"))
                                             for entry in plan.get("writes") or []))

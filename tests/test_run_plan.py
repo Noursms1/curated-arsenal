@@ -20,7 +20,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-from engine import run_evidence, run_plan  # noqa: E402
+from engine import net_guard, run_evidence, run_plan  # noqa: E402
 
 
 def _load(name, relative):
@@ -65,6 +65,7 @@ def _plan(steps=None, **overrides):
         "denominators": {"positives": positives, "negatives": negatives,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_hosts": ["127.0.0.1"],
                     "expected_connections": 0,
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
@@ -377,8 +378,9 @@ def test_a_secret_shaped_value_in_the_output_refuses_publication(tmp_path):
 
 def test_a_network_attempt_in_disabled_mode_stops_the_run(tmp_path):
     """A request in disabled mode is recorded, not ignored."""
-    plan = _plan(network={"mode": "disabled", "scope": [], "expected_requests": 2,
-                          "request_unit": "tool_invocation", "expected_connections": 0})
+    plan = _plan(network={"mode": "disabled", "scope": [], "expected_hosts": ["127.0.0.1"],
+                          "expected_requests": 2, "request_unit": "tool_invocation",
+                          "expected_connections": 0})
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
                 "detail": "'example.test' is not in this run scope, so the request was not sent"},
@@ -682,6 +684,7 @@ def test_a_plan_nobody_approved_has_no_approval_file_and_no_record(tmp_path):
 # --------------------------------------------------------------------------
 def _floor_plan(floor):
     return _plan(network={"mode": "local_only", "scope": ["127.0.0.1"],
+                          "expected_hosts": ["127.0.0.1"],
                           "expected_requests": 2, "request_unit": "tool_invocation",
                           "expected_connections": floor})
 
@@ -1015,34 +1018,139 @@ def test_a_plan_copy_that_is_not_the_approved_plan_refuses_the_write(tmp_path):
     assert refused.value.code == "plan_copy_changed"
 
 
-def test_a_crashed_sample_stops_the_run_even_though_it_also_failed_to_execute(tmp_path):
-    """The carve-out is only for a scope decision, never for a tool that broke.
+def _refused(cause, host="127.0.0.1", reason="the guard refused it"):
+    """One refusal as the guard records it: verdict, cause and words."""
+    return {"host": host, "port": 8000, "claimed_host": None, "cause": cause,
+            "reason": reason}
 
-    Excluding a sample because it failed would change the denominator after seeing the
-    result. A crash is a result: it is recorded, and the sample is still asked whether it
-    reached the fixture server, which it did not.
+
+def test_a_crashed_sample_stops_the_run_and_is_not_read_as_a_negative(tmp_path):
+    """A tool that broke measured nothing, and the stop says so.
+
+    It is not a negative and not a confirmed zero: a sample that crashed after it connected
+    would otherwise pass the connection check and publish as a sample that found nothing.
     """
     plan = _floor_plan(2)
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = _samples(2)
     samples[0] = {"tool": "xss_reflected", "side": "positive", "state": "test run failure",
-                  "connections": 0, "connection_refused": False,
+                  "connections": 0, "refusals": [],
                   "detail": "no JSON report (exit 1, stderr 'Traceback')"}
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD
-    assert actual["reason"]["code"] == "sample_no_connection"
+    assert actual["reason"]["code"] == "sample_incomplete"
+    assert "xss_reflected" in actual["reason"]["detail"]
 
 
-def test_a_scope_refused_sample_is_not_asked_for_a_connection_and_pauses(tmp_path):
-    """The other half of the split: a refused connection waits for a decision."""
+def test_a_crash_after_a_connection_still_stops_the_run_for_incompleteness(tmp_path):
+    """The connection check passes and the run still does not publish.
+
+    The sample did reach the fixture server, so nothing about its connection is wrong. What
+    is wrong is that it produced no result, and the code says that and not connection.
+    """
     plan = _floor_plan(2)
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = _samples(2)
     samples[0] = {"tool": "xss_reflected", "side": "positive", "state": "test run failure",
-                  "connections": 0, "connection_refused": True,
+                  "connections": 1, "refusals": [],
+                  "detail": "timed out after 45 seconds"}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "sample_incomplete"
+    codes = {item["code"] for item in actual["deviations"]}
+    assert "sample_no_connection" not in codes
+
+
+def test_a_crashed_expected_zero_sample_is_incomplete_not_confirmed_zero(tmp_path):
+    """The five expected-zero samples are not exempt: a crash there is still no measurement."""
+    plan = _one_expected_zero_plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = [{"tool": "xss_reflected", "side": "positive", "state": "true positive",
+                "connections": 1, "refusals": [], "detail": ""},
+               {"tool": "xss_reflected", "side": "negative", "state": "test run failure",
+                "connections": 0, "refusals": [], "detail": "no JSON report (exit 2)"}]
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "sample_incomplete"
+    assert "negative" in actual["reason"]["detail"]
+
+
+def test_a_target_the_plan_declares_but_does_not_scope_pauses_for_a_decision(tmp_path):
+    """The plan contradicts itself: its fixture goes somewhere its own scope excludes.
+
+    Nothing left the scope. A person says which side to correct, so this pauses.
+    """
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": "xss_reflected", "side": "positive", "state": "test run failure",
+                  "connections": 0,
+                  "refusals": [_refused(net_guard.UNDECLARED_TARGET,
+                                        reason="'127.0.0.1' is the target this run's plan "
+                                               "declares for its fixture and it is not in the "
+                                               "plan's own scope (10.0.0.5)")],
+                  "detail": "'127.0.0.1' is not in this run scope, so the request was not sent"}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
+                                 network_undeclared=1, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
+    assert actual["reason"]["code"] == "scope_drift"
+
+
+def test_an_attempt_outside_the_approved_scope_stops_the_run(tmp_path):
+    """Something tried to leave the scope it was given. The guard blocked it; the run stops.
+
+    This is not the pause: no decision taken afterwards makes an attempt that already
+    happened authorised.
+    """
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": "xss_reflected", "side": "positive", "state": "test run failure",
+                  "connections": 0,
+                  "refusals": [_refused(net_guard.OUTSIDE_APPROVED_SCOPE, host="example.test",
+                                        reason="an attempt to reach 'example.test' was made "
+                                               "and it is outside the approved scope")],
                   "detail": "'example.test' is not in this run scope, so the request was not sent"}
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)
-    assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
-    assert actual["reason"]["code"] == "scope_drift"
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "network_attempted"
+    codes = {item["code"] for item in actual["deviations"]}
+    assert "scope_drift" not in codes
+
+
+def test_a_refusal_is_read_from_the_guard_log_and_not_from_the_sample_reason(tmp_path):
+    """The field that decides is measured, not written.
+
+    A sample whose reason repeats the guard's words but whose guard log shows no refusal is
+    a tool making a claim, and it gets no exemption. The reverse - a refusal the guard
+    recorded and a reason that says nothing - is still a refusal, because the guard is the
+    party that decided.
+    """
+    claimed = {"xss_reflected": {
+        "status": "active", "version": "?", "sides": 1,
+        "positive": "http://127.0.0.1:1/reflect", "negatives": [],
+        "positive_state": "test run failure", "positive_connections": 0,
+        "positive_refusals": [],
+        "positive_reason": "'example.test' is not in this run scope, so the request was not "
+                           "sent (OutOfScope)"}}
+    sample = benchmark.samples_from(claimed)[0]
+    assert sample["refusals"] == [], (
+        "a tool's own words were taken as the guard's verdict: %r" % (sample,))
+    assert run_evidence.undeclared_targets([sample]) == 0
+    assert run_evidence.network_attempts([sample]) == 0
+
+    recorded = {"xss_reflected": {
+        "status": "active", "version": "?", "sides": 1,
+        "positive": "http://127.0.0.1:1/reflect", "negatives": [],
+        "positive_state": "test run failure", "positive_connections": 0,
+        "positive_refusals": [_refused(net_guard.OUTSIDE_APPROVED_SCOPE)],
+        "positive_reason": "no JSON report (exit 1)"}}
+    sample = benchmark.samples_from(recorded)[0]
+    assert sample["refusals"], "the guard's own refusal was not carried into the sample"
+    assert run_evidence.network_attempts([sample]) == 1
+
+

@@ -57,6 +57,7 @@ def _plan(steps=None, **overrides):
         "denominators": {"positives": positives, "negatives": negatives,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_hosts": ["127.0.0.1"],
                     "expected_connections": 0,
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
@@ -266,9 +267,10 @@ def test_the_run_stops_before_it_exceeds_the_request_budget(monkeypatch):
     request, rather than pausing for a decision after it has gone out."""
     calls = {"n": 0}
 
-    def fake_run_one(tool_id, target, timeout, scope_hosts=None):
+    def fake_run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
         calls["n"] += 1
-        return {"state": "reported", "fired": True, "findings": 1}
+        return {"state": "reported", "fired": True, "findings": 1,
+                "connections": 1, "refusals": []}
 
     monkeypatch.setattr(benchmark, "run_one", fake_run_one)
     monkeypatch.setattr(benchmark, "matrix_rows",

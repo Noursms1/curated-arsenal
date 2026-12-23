@@ -55,6 +55,12 @@ FAILED_GUARD = "failed_guard"
 
 STATES = (COMPLETED, PAUSED_NEEDS_DECISION, BLOCKED_MISSING_INPUT, FAILED_GUARD)
 
+# The sample state that means "measured nothing": the tool crashed, timed out, could not be
+# started, or produced no report. It is the benchmark's own name for it, repeated here
+# because this module decides what it costs a run, and it decides it on the state the record
+# carries rather than on a sentence about the failure.
+INCOMPLETE_STATE = "test run failure"
+
 # What a reader does next, per state. A state without a resume step is a run that has
 # quietly stopped being anyone's responsibility.
 RESUME = {
@@ -83,12 +89,6 @@ def new_run_id() -> str:
     """A name for one execution. Two runs of one plan are two records, never one."""
     return "run-%s" % uuid.uuid4().hex[:12]
 
-
-# What the scope guard says when it refuses a connection. A sample that carries this in
-# its reason is a recorded network attempt, not a tool that found nothing.
-GUARD_MARKERS = ("is not in this run scope", "has no scope", "OutOfScope")
-
-
 def scan_for_secrets(text: str) -> List[str]:
     """Credential-shaped strings in output that is about to be published.
 
@@ -99,10 +99,40 @@ def scan_for_secrets(text: str) -> List[str]:
     return [prefix for prefix in run_plan.SECRET_PREFIXES if prefix in (text or "")]
 
 
+def _refusals(sample: Dict[str, Any], cause: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The connections this sample's own guard refused, optionally of one cause.
+
+    Read from the guard's record of the attempt - its verdict, its cause and its words -
+    and never from the sample's own reason or from a flag a writer could set. A sample
+    whose tool says "refused" is a tool making a claim; this is the party that decided.
+    """
+    entries = sample.get("refusals")
+    if not isinstance(entries, list):
+        return []
+    return [entry for entry in entries
+            if isinstance(entry, dict) and (cause is None or entry.get("cause") == cause)]
+
+
 def network_attempts(samples: Sequence[Dict[str, Any]]) -> int:
-    """Samples whose reason is the scope guard refusing a connection."""
-    return sum(1 for sample in samples
-               if any(marker in str(sample.get("detail") or "") for marker in GUARD_MARKERS))
+    """Refused connections where something tried to reach a host the plan never named.
+
+    Counted from the guard's own entries, per attempt. This is the stop: the attempt left the
+    scope it was given, and a decision taken afterwards does not make it authorised.
+    """
+    from . import net_guard
+
+    return sum(len(_refusals(sample, net_guard.OUTSIDE_APPROVED_SCOPE)) for sample in samples)
+
+
+def undeclared_targets(samples: Sequence[Dict[str, Any]]) -> int:
+    """Refused connections where the plan's own declared target was not in its own scope.
+
+    The plan contradicts itself here, and a person can say which side is right: this is the
+    pause. Counted from the same guard entries, by the cause the guard wrote.
+    """
+    from . import net_guard
+
+    return sum(len(_refusals(sample, net_guard.UNDECLARED_TARGET)) for sample in samples)
 
 
 def records_dir(plan_sha256: str, directory: Optional[str] = None,
@@ -541,16 +571,27 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
                     % (denominators.get(name), name, counts.get(name)))
 
     network = plan.get("network") or {}
-    attempts = (actual.get("network") or {}).get("attempts")
-    if network.get("mode") == "disabled" and attempts:
+    attempts = (actual.get("network") or {}).get("attempts") or 0
+    undeclared = (actual.get("network") or {}).get("undeclared_target") or 0
+    if attempts:
+        # An attempt to leave the scope that was given. It happened, and no decision taken
+        # afterwards makes it authorised, so this stops the run in either mode: a disabled
+        # network and a local_only one are both a statement about where this run may go.
         deviate("network_attempted", "stop",
-                "the plan's network mode is disabled and the run attempted %s connection(s); "
-                "each attempt is recorded, not ignored" % attempts)
-    elif attempts:
+                "the run attempted %s connection(s) outside the scope the plan named (%s) and "
+                "the guard blocked %s; the attempt is recorded rather than authorised after "
+                "the fact" % (attempts, ", ".join(network.get("scope") or []) or "none",
+                               "it" if attempts == 1 else "them"))
+    if undeclared:
+        # A different fact: the host the plan declares for its own fixture is not in the
+        # scope the same plan declares. Nothing left the scope, the plan disagrees with
+        # itself, and a person can settle which side is right.
         deviate("scope_drift", "pause",
-                "the run attempted %s connection(s) outside the scope the plan named (%s); "
-                "the guard refused them, and the record keeps the attempts"
-                % (attempts, ", ".join(network.get("scope") or []) or "none"))
+                "%s connection(s) were refused because the plan's own declared target (%s) is "
+                "not in the plan's own scope (%s): the plan disagrees with itself, no "
+                "connection was made, and the decision is which of the two to correct"
+                % (undeclared, ", ".join(network.get("expected_hosts") or []) or "none",
+                   ", ".join(network.get("scope") or []) or "none"))
 
     if network.get("mode") != "disabled" and network.get("expected_requests") != (
             actual.get("requests") or 0):
@@ -565,14 +606,29 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
     # the total is derived afterwards for a reader, never used as the test.
     expected = {(str(step.get("tool")), str(step.get("side"))): bool(step.get("expects_connection"))
                 for step in plan.get("steps") or []}
+    expected_incomplete = {(str(step.get("tool")), str(step.get("side")))
+                           for step in plan.get("steps") or []
+                           if step.get("expects_incomplete")}
     for sample in actual.get("samples") or []:
         key = (str(sample.get("tool")), str(sample.get("side")))
         if key not in expected:
             continue
-        if sample.get("connection_refused"):
-            # A connection the scope guard refused is a decision waiting to be taken, not a
-            # broken tool: it is scope_drift, which pauses. It is not asked for a connection
-            # until that decision is taken.
+        # Three different facts, three codes, and none inferred from another. A refusal is the
+        # guard's own record of why this sample did not do its work, so it is read first: the
+        # failure a refusal causes is the refusal, not an independent crash. Its cause is named
+        # above - the pause for a plan that contradicts itself, the stop for an attempt outside
+        # the scope - and the sample is not asked about a connection until that is settled.
+        if _refusals(sample):
+            continue
+        # An incomplete sample measured nothing: a crash, a timeout or a missing report is not
+        # a negative and not a confirmed zero, so it is not asked for a connection either. The
+        # stop says it was incomplete, which is what it was.
+        if sample.get("state") == INCOMPLETE_STATE and key not in expected_incomplete:
+            deviate("sample_incomplete", "stop",
+                    "%s %s crashed, timed out or produced no report (%s), so it measured "
+                    "nothing: it is not a negative and not a confirmed zero, and a decision "
+                    "does not complete it after the run"
+                    % (key[0], key[1], str(sample.get("detail") or "no reason recorded")[:200]))
             continue
         judged = sample.get("connections")
         if expected[key] and not judged:
@@ -800,6 +856,7 @@ def decide(plan: Dict[str, Any], actual: Dict[str, Any], decision: str, decided_
 
 def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[Dict[str, Any]],
            requests: int, connections: Optional[int] = None, network_attempts: int = 0,
+           network_undeclared: int = 0,
            writes: Optional[Sequence[Dict[str, str]]] = None,
            secrets_findings: Optional[Sequence[str]] = None,
            tree: Optional[Dict[str, Any]] = None,
@@ -861,7 +918,11 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
         # stated rather than read as zero, because zero is a claim about the run.
         "connections": connections,
         "network": {"mode": (plan.get("network") or {}).get("mode"),
-                    "attempts": network_attempts},
+                    "attempts": network_attempts,
+                    # Refusals that were the plan's own declared target missing from its own
+                    # scope. A different fact from an attempt outside the scope, and the
+                    # record keeps them apart so neither is inferred from the other.
+                    "undeclared_target": network_undeclared},
         "tree": tree or {},
         "writes": list(writes or []),
         "publication": {"status": "pending"},

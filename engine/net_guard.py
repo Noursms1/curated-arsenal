@@ -43,6 +43,9 @@ SCOPE_ENV = "ARSENAL_SCOPE_HOSTS"
 # Where a child writes the connections it judged, so the run that started it can count
 # decisions instead of counting its own calls.
 LOG_ENV = "ARSENAL_GUARD_LOG"
+# The hosts the run's own plan declares its fixtures reach. Read to name a refusal, never to
+# allow one: declaring a target must not widen a scope.
+EXPECTED_ENV = "ARSENAL_EXPECTED_HOSTS"
 ALLOWLIST_ENV = "ARSENAL_NET_ALLOWLIST"
 ALLOWLIST_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                               "config", "net_allowlist.json")
@@ -198,6 +201,20 @@ NOT_ALLOWED = "not_allowed"
 
 LOCAL_AUTHORISED_ENV = "ARSENAL_LOCALHOST_AUTHORISED"
 
+# Why a refusal happened, in the guard's own record. Two refusals a reader must never
+# confuse: the plan's own declared target turning out not to be in the plan's own scope,
+# where the plan disagrees with itself and a person can settle which side is right; and an
+# attempt to reach a host the plan never named, where the attempt happened and no decision
+# taken afterwards makes it authorised.
+UNDECLARED_TARGET = "intended_target_not_declared"
+OUTSIDE_APPROVED_SCOPE = "outside_approved_scope"
+REFUSAL_CAUSES = (UNDECLARED_TARGET, OUTSIDE_APPROVED_SCOPE)
+
+
+# The plan's declared targets for this process, beside the scope the patch was installed
+# with. Only `_refusal_cause` reads it.
+_EXPECTED: Dict[str, Any] = {"entries": []}
+
 
 def _is_localhost(name: str) -> bool:
     """A loopback destination: the literal name, or any address in 127/8 or ::1."""
@@ -298,19 +315,56 @@ def reset_connections() -> None:
     """Forget the log. A run calls this once, before its first request."""
     del _CONNECTIONS[:]
 
+
+def expected_hosts() -> List[str]:
+    """The hosts this process's plan declares its fixtures reach."""
+    return list(_EXPECTED["entries"] or [])
+
+
+def _refusal_cause(name: str, expected: Optional[Sequence[str]] = None) -> str:
+    """Which refusal this was, from the facts the guard holds.
+
+    Not a judgement about intent, and not a field a caller may set: the question is whether
+    the host that was just refused is one the plan declared its fixtures would reach. When it
+    is, the plan's scope and the plan's fixture disagree about the same run, and a person can
+    settle which is right. When it is not, something tried to leave the scope it was given.
+    The expected list is read only here - it never permits a connection - so a plan cannot
+    widen its own scope by declaring a target.
+    """
+    names = {normalise(item) for item in _entries(expected if expected is not None
+                                                  else _EXPECTED["entries"])}
+    return UNDECLARED_TARGET if normalise(name) in names else OUTSIDE_APPROVED_SCOPE
+
+
+def _refusal_words(name: str, cause: str, entries: Sequence[str]) -> str:
+    """The refusal in words, so the cause is readable and not only a label."""
+    scope = ", ".join(_entries(entries)) or "nothing"
+    if cause == UNDECLARED_TARGET:
+        return ("%r is the target this run's plan declares for its fixture and it is not in "
+                "the plan's own scope (%s): the plan disagrees with itself, and no connection "
+                "was made" % (name, scope))
+    return ("an attempt to reach %r was made and it is outside the approved scope (%s), so it "
+            "was blocked; the attempt is recorded, and a decision taken afterwards does not "
+            "make it authorised" % (name, scope))
+
+
 def check(host: Any, port: Optional[int], entries: Sequence[str],
           allowlist: Sequence[str], claimed_host: Optional[str] = None,
-          authorised: Optional[Any] = None) -> None:
+          authorised: Optional[Any] = None,
+          expected: Optional[Sequence[str]] = None) -> None:
     """Judge one connection, log the verdict, and raise unless it is allowed."""
     name = normalise(host)
     try:
         _check(name, port, entries, allowlist, claimed_host, authorised)
     except OutOfScope as exc:
+        cause = _refusal_cause(name, expected)
         _CONNECTIONS.append({"host": name, "port": port, "claimed_host": claimed_host,
-                             "verdict": "refused", "reason": str(exc)})
+                             "verdict": "refused", "cause": cause,
+                             "reason": "%s (%s)" % (_refusal_words(name, cause, entries),
+                                                     exc)})
         raise
     _CONNECTIONS.append({"host": name, "port": port, "claimed_host": claimed_host,
-                         "verdict": "allowed", "reason": None})
+                         "verdict": "allowed", "cause": None, "reason": None})
 
 
 def _check(name: str, port: Optional[int], entries: Sequence[str],
@@ -450,13 +504,20 @@ def _active(installed: Sequence[str]) -> List[str]:
 
 
 def install(entries: Optional[Sequence[str]] = None,
-            allowlist: Optional[Sequence[str]] = None) -> bool:
+            allowlist: Optional[Sequence[str]] = None,
+            expected: Optional[Sequence[str]] = None) -> bool:
     """Patch http.client so an out-of-scope connection never leaves.
 
     Idempotent, like the header patch beside it: one install per process, and a
     second call keeps the first list, because a run has one scope.
+
+    `expected` is the set of hosts the plan says its fixtures reach. It is kept for naming a
+    refusal and for nothing else: it is never consulted to decide whether a connection is
+    allowed.
     """
     allowed = list(entries if entries is not None else parse_entries(os.environ.get(SCOPE_ENV)))
+    _EXPECTED["entries"] = _entries(expected if expected is not None
+                                     else parse_entries(os.environ.get(EXPECTED_ENV)))
     _CEILING["entries"] = list(allowed) if allowed else None
     names = list(allowlist if allowlist is not None else load_allowlist())
     try:
@@ -471,7 +532,8 @@ def install(entries: Optional[Sequence[str]] = None,
 
     def connect(self):
         claimed = getattr(self, "_arsenal_claimed_host", None)
-        check(self.host, self.port, _active(allowed), names, claimed_host=claimed)
+        check(self.host, self.port, _active(allowed), names, claimed_host=claimed,
+              expected=_EXPECTED["entries"])
         return original_connect(self)
 
     def putheader(self, header, *values):
@@ -505,7 +567,8 @@ def install(entries: Optional[Sequence[str]] = None,
 
         def guarded_connect(self, original=original):
             check(self.host, self.port, _active(allowed), names,
-                  claimed_host=getattr(self, "_arsenal_claimed_host", None))
+                  claimed_host=getattr(self, "_arsenal_claimed_host", None),
+                  expected=_EXPECTED["entries"])
             return original(self)
 
         guarded_connect._arsenal_net_guard = True
@@ -513,13 +576,22 @@ def install(entries: Optional[Sequence[str]] = None,
     return True
 
 
-def env_for(entries: Optional[Sequence[str]] = None) -> Dict[str, str]:
+def env_for(entries: Optional[Sequence[str]] = None,
+            expected: Optional[Sequence[str]] = None) -> Dict[str, str]:
     """The environment a child needs so the bootstrap installs this guard."""
     if entries is None:
         return {}
     wanted = [str(item) for item in entries if str(item or "").strip()]
+    env = {}
     if not wanted:
         # An empty list is still a list: it is the fail-closed case, and it is
         # sent rather than omitted so the child cannot mistake it for no run.
-        return {SCOPE_ENV: "[]"}
-    return {SCOPE_ENV: json.dumps(wanted, sort_keys=True)}
+        env[SCOPE_ENV] = "[]"
+    else:
+        env[SCOPE_ENV] = json.dumps(wanted, sort_keys=True)
+    if expected is not None:
+        # Sent beside the scope so a refusal can name its cause. Absent means "the plan
+        # declared no target", which is a fact rather than a missing value.
+        env[EXPECTED_ENV] = json.dumps([str(item) for item in expected
+                                        if str(item or "").strip()], sort_keys=True)
+    return env

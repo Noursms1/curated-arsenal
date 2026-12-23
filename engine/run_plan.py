@@ -48,11 +48,12 @@ import os
 import re
 import subprocess
 import tempfile
+import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-PLAN_VERSION = 2
+PLAN_VERSION = 3
 SCHEMA = "run-plan/2"
 PLAN_DIR_ENV = "ARSENAL_RUN_PLANS"
 DEFAULT_PLAN_DIR = os.path.join(ROOT, "docs", "runs")
@@ -89,7 +90,10 @@ STEP_FIELDS = {
         # samples reach the fixture server cannot tell a tool that never got there from one
         # that was never meant to go.
         "required": ("tool", "side", "expect", "input", "timeout_s", "expects_connection"),
-        "optional": (),
+        # expects_incomplete, when a plan sets it, says up front that this sample is
+        # expected not to produce a result. It defaults to false, so a crash is an
+        # incomplete sample and stops the run unless the plan said beforehand that it would.
+        "optional": ("expects_incomplete",),
     },
 }
 
@@ -133,6 +137,10 @@ STOP_CONDITIONS = (
      "detail": "the executor stopped the run because the request count had already gone "
                "past what the plan expected, so the samples did not complete and a decision "
                "cannot complete them afterwards"},
+    {"code": "sample_incomplete", "action": "stop",
+     "detail": "a sample crashed, timed out or produced no report, so it measured nothing: "
+               "an incomplete sample is not a negative and not a confirmed zero, and no "
+               "decision completes it after the run"},
 )
 
 # A value shaped like a credential, never a name. The plan has no field for a value, so
@@ -355,6 +363,28 @@ def is_ancestor(root: str, sha: str) -> bool:
     return result.returncode == 0
 
 
+def _fixture_hosts(steps: Sequence[Dict[str, Any]]) -> List[str]:
+    """The hosts this plan's fixtures reach, read from the URLs the run will use.
+
+    Computed from the same `controls.url_for` the run calls, so the plan declares where its
+    own samples go rather than where someone believed they go. A sample whose input is a
+    file reaches no host and contributes none.
+    """
+    from . import controls
+
+    hosts = set()
+    for step in steps:
+        if "served" not in (step.get("input") or {}):
+            continue
+        url = controls.url_for(str(step.get("tool") or ""))
+        if not url:
+            continue
+        host = urllib.parse.urlsplit(url).hostname
+        if host:
+            hosts.add(host)
+    return sorted(hosts)
+
+
 def _input_for(root: str, tool: str, spec: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The identity of what a tool is pointed at: a served path, or a file and its hash.
 
@@ -475,6 +505,14 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation",
+                    # The hosts this plan declares its own fixtures reach, taken from the URLs
+                    # the run will actually use. A refusal can then say which of two things
+                    # happened: the plan's declared target turned out not to be in the plan's
+                    # scope (the plan disagrees with itself, and a person settles it), or
+                    # something tried to reach a host the plan never named (the attempt
+                    # happened, and no later decision makes it authorised). Without this list
+                    # the two are one fact, and the wrong one pauses a run that should stop.
+                    "expected_hosts": _fixture_hosts(steps),
                     # A floor, not an exact count: every served sample must reach the fixture
                     # server at least once, so a run that did its work cannot judge fewer
                     # connections than served samples. More is legitimate - a retry, a tool
@@ -640,6 +678,11 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
                 "%s does not say whether its sample is expected to open a connection, so a "
                 "sample that never reached the fixture server cannot be told from one that "
                 "was not supposed to" % where)
+        if "expects_incomplete" in step and not isinstance(step.get("expects_incomplete"), bool):
+            bad("expects_incomplete",
+                "%s carries expects_incomplete %r, which is not a yes or a no: a sample is "
+                "expected to produce a result unless the plan says beforehand that it is not"
+                % (where, step.get("expects_incomplete")))
         identity = step.get("input") or {}
         if not isinstance(identity, dict) or not ({"served"} & set(identity) or
                                                   {"path", "sha256"} <= set(identity) or
@@ -691,6 +734,12 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
             "judged none cannot be told from a run that judged what it should")
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
+    hosts = network.get("expected_hosts")
+    if not isinstance(hosts, list) or any(not str(item or "").strip() for item in hosts):
+        bad("expected_hosts",
+            "the plan does not list the hosts its own fixtures reach, so a refused connection "
+            "cannot be told between the plan contradicting itself and an attempt outside the "
+            "approved scope - one pauses and the other stops, and the record has to say which")
 
     writes = document.get("writes")
     if not isinstance(writes, list) or not writes:

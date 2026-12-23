@@ -69,18 +69,21 @@ def versions():
     return {tool["id"]: tool.get("version") or "?" for tool in tools}
 
 
-GUARD_MARKERS = ("is not in this run scope", "has no scope", "OutOfScope")
+def _refusals(run) -> list:
+    """The connections the guard refused for this sample, as the guard recorded them.
 
-
-def _connection_refused(detail) -> bool:
-    """Whether a sample failed because the scope guard refused its connection.
-
-    That is not a broken tool: it is a decision waiting to be taken, and the two are told
-    apart by the guard's own words in the reason, which is the same evidence
-    run_evidence.network_attempts() counts.
+    Read from the child's own guard log - verdict, cause and words - and never from the
+    sample's reason text or from a flag a writer could set. A tool, or this file, saying a
+    connection was refused is a claim; the guard's record of the attempt is the measurement.
     """
-    text = str(detail or "")
-    return any(marker in text for marker in GUARD_MARKERS)
+    entries = run.get("guard")
+    if not isinstance(entries, list):
+        return []
+    return [{"host": entry.get("host"), "port": entry.get("port"),
+             "claimed_host": entry.get("claimed_host"),
+             "cause": entry.get("cause"), "reason": entry.get("reason")}
+            for entry in entries
+            if isinstance(entry, dict) and entry.get("verdict") == "refused"]
 
 
 def samples_from(results):
@@ -98,15 +101,14 @@ def samples_from(results):
             samples.append({"tool": tool_id, "side": "positive",
                             "state": entry["positive_state"],
                             "connections": entry.get("positive_connections"),
-                            "connection_refused": _connection_refused(
-                                entry.get("positive_reason")),
+                            "refusals": entry.get("positive_refusals") or [],
                             "detail": entry.get("positive_reason") or ""})
         for index, state in enumerate(entry.get("negative_states") or ()):
             counts = entry.get("negative_connections") or []
+            refusals = entry.get("negative_refusals") or []
             samples.append({"tool": tool_id, "side": "negative", "state": state,
                             "connections": counts[index] if index < len(counts) else None,
-                            "connection_refused": _connection_refused(
-                                entry.get("negative_reason")),
+                            "refusals": refusals[index] if index < len(refusals) else [],
                             "detail": entry.get("negative_reason") or ""})
     return samples
 
@@ -117,6 +119,16 @@ def plan_scope(plan):
     if network.get("mode") == "disabled":
         return []
     return [str(host) for host in network.get("scope") or []]
+
+
+def plan_expected_hosts(plan):
+    """The hosts a plan declares its own fixtures reach, for naming a refusal.
+
+    Read from the plan rather than from the fixtures at run time: the value that decides how
+    a refusal is read is one the approval covered, and it is in the hash.
+    """
+    network = (plan or {}).get("network") or {}
+    return [str(host) for host in network.get("expected_hosts") or []]
 
 
 def blocked_before_work(plan, reason, path=REPORT, root=None, directory=None):
@@ -216,6 +228,7 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
                   # leaves the record empty rather than claiming a cleanup it did not do.
                   temp_files=temp_files,
                   network_attempts=run_evidence.network_attempts(samples),
+                  network_undeclared=run_evidence.undeclared_targets(samples),
                   writes=writes, tree=tree, stopped=stopped, root=base,
                   directory=directory, run_id=run_id)
     if previous is not None:
@@ -281,33 +294,41 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
             "written": receipt}
 
 
-def run_one(tool_id, target, timeout, scope_hosts=None):
-    """One tool, one fixture: the classification, or the reason there is none."""
+def run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
+    """One tool, one fixture: the classification, or the reason there is none.
+
+    Every result carries the connections this sample's own guard judged and the ones it
+    refused, so the run reads the refusal from the party that decided it.
+    """
     script = os.path.join(ROOT, "data", "scripts", "%s.py" % tool_id)
     if not os.path.isfile(script):
-        return {"state": FAILED, "reason": "the script is not in this deployment"}
+        return {"state": FAILED, "reason": "the script is not in this deployment",
+                "connections": None, "refusals": []}
     argv = controls.SPECIAL_ARGV.get(tool_id)
     argv = argv(target) if callable(argv) else [target]
     try:
-        run = runner.run_tool(script, argv, timeout=timeout, scope_hosts=scope_hosts)
+        run = runner.run_tool(script, argv, timeout=timeout, scope_hosts=scope_hosts,
+                              expected_hosts=expected_hosts)
     except Exception as exc:  # noqa: BLE001 - a tool that cannot be started is a failure, not a verdict
-        return {"state": FAILED, "reason": "the run raised %s: %s" % (type(exc).__name__, exc)}
+        return {"state": FAILED, "reason": "the run raised %s: %s" % (type(exc).__name__, exc),
+                "connections": None, "refusals": []}
+    guard = {"connections": run.get("connections"), "refusals": _refusals(run)}
     text = (run.get("stdout") or "").strip()
     try:
         payload = json.loads(text) if text else None
     except ValueError:
         payload = None
     if not isinstance(payload, dict):
-        return {"state": FAILED,
-                "reason": "no JSON report (exit %s, stderr %r)"
-                          % (run.get("exit_code"), (run.get("stderr") or "")[-100:])}
+        return dict(guard, state=FAILED,
+                    reason="no JSON report (exit %s, stderr %r)"
+                          % (run.get("exit_code"), (run.get("stderr") or "")[-100:]))
     if str(payload.get("status") or "") == "not_checked":
         diagnostics = payload.get("diagnostics") or [{}]
-        return {"state": CANNOT,
-                "reason": payload.get("error") or (diagnostics[0] or {}).get("message")
-                          or "the tool reported not_checked"}
-    return {"state": "reported", "fired": bool(payload.get("findings")),
-            "findings": len(payload.get("findings") or [])}
+        return dict(guard, state=CANNOT,
+                    reason=payload.get("error") or (diagnostics[0] or {}).get("message")
+                          or "the tool reported not_checked")
+    return dict(guard, state="reported", fired=bool(payload.get("findings")),
+                findings=len(payload.get("findings") or []))
 
 
 class BudgetExceeded(Exception):
@@ -319,13 +340,17 @@ class BudgetExceeded(Exception):
         self.results = results or {}
 
 
-def measure(timeout=45, scope_hosts=None, budget=None):
+def measure(timeout=45, scope_hosts=None, expected_hosts=None, budget=None):
     """Every scheduled control, both sides, under the scope the plan authorises.
 
     `scope_hosts` is passed to the runner, which installs the scope guard in the child.
     A plan whose network mode is `local_only` reaches the fixture server and nothing
     else; `disabled` is an empty list, which refuses every connection rather than
     granting every one.
+
+    `expected_hosts` is the set the plan declares its own fixtures reach. It is passed to the
+    same guard so a refusal can say which of two refusals it was, and it never widens the
+    scope.
 
     `budget` is the number of tool invocations the plan expects. The run stops before the
     invocation that would exceed it, rather than pausing after the requests have gone out:
@@ -354,9 +379,11 @@ def measure(timeout=45, scope_hosts=None, budget=None):
                 "the plan authorised %d tool invocations and the schedule has more: the run "
                 "stopped before the next one" % budget, results)
         invocations += 1
-        pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts)
+        pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts,
+                      expected_hosts=expected_hosts)
         judged.append(pos.get("connections"))
         entry["positive_connections"] = pos.get("connections")
+        entry["positive_refusals"] = pos.get("refusals") or []
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
             entry["positive_findings"] = pos["findings"]
@@ -372,9 +399,11 @@ def measure(timeout=45, scope_hosts=None, budget=None):
                     "the plan authorised %d tool invocations and the schedule has more: the run "
                     "stopped before the next one" % budget, results)
             invocations += 1
-            neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts)
+            neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts,
+                          expected_hosts=expected_hosts)
             judged.append(neg.get("connections"))
             entry.setdefault("negative_connections", []).append(neg.get("connections"))
+            entry.setdefault("negative_refusals", []).append(neg.get("refusals") or [])
             if neg["state"] == "reported":
                 entry["negative_states"].append(FP if neg["fired"] else TN)
             else:
@@ -736,6 +765,7 @@ def main(argv=None):
 
     try:
         results = measure(timeout=timeout, scope_hosts=plan_scope(plan) if plan else None,
+                          expected_hosts=plan_expected_hosts(plan) if plan else None,
                           budget=(plan or {}).get("network", {}).get("expected_requests")
                           if plan else None)
     except BudgetExceeded as exc:

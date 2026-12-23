@@ -20,7 +20,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-from engine import run_evidence, run_plan  # noqa: E402
+from engine import net_guard, run_evidence, run_plan  # noqa: E402
 
 
 def _load(name, relative):
@@ -61,6 +61,7 @@ def _plan(steps=None):
         "denominators": {"positives": positives, "negatives": negatives,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_hosts": ["127.0.0.1"],
                     "expected_connections": 0,
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
@@ -149,15 +150,18 @@ def test_a_blocked_run_is_a_new_plan_when_the_input_arrives_with_a_different_has
     assert "new plan" in run_evidence.can_resume(blocked, inputs_changed=True)["needs"]
 
 
-def test_a_connection_outside_the_scope_pauses_rather_than_passing(tmp_path):
-    """A refused connection is a scope deviation, and the decision about it is a person's."""
+def test_a_plan_whose_own_target_is_outside_its_own_scope_pauses(tmp_path):
+    """A refusal that is the plan contradicting itself is a decision, and it is a person's."""
     plan = _plan()
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
-                "connections": 0, "connection_refused": True,
-                "detail": "'example.test' is not in this run scope, so the request was not sent"}]
+                "connections": 0,
+                "refusals": [{"host": "127.0.0.1", "port": 8000, "claimed_host": None,
+                              "cause": net_guard.UNDECLARED_TARGET,
+                              "reason": "the plan's declared target is not in the plan's scope"}],
+                "detail": "'127.0.0.1' is not in this run scope, so the request was not sent"}]
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
-                                 network_attempts=1, directory=str(tmp_path), root=ROOT)
+                                 network_undeclared=1, directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
     assert actual["reason"]["code"] == "scope_drift"
     assert "example.test" not in json.dumps(actual["reason"]), (

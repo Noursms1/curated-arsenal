@@ -183,9 +183,32 @@ before the run and after it, and any file that changed outside the permitted pat
 the guard. A declared write list alone cannot catch a write nobody declared; the snapshot
 can. *Refused by* `write_outside_permitted`.
 
-**A5.** A connection the scope guard refused is recorded as an attempt, not ignored. In
-`disabled` mode it stops the run; in a scoped mode it pauses it, because the decision about
-the scope is a person's. *Refused by* `network_attempted`, `scope_drift`.
+**A5.** A refusal is read from the scope guard's own log, per attempt: the verdict, the cause
+and the words are the guard's record, written by the process that made the decision. A
+sample's reason, or a flag a writer sets, is a claim and never an exemption. The guard names
+two causes, and they are two different facts:
+
+  * *the plan contradicts itself.* The host the plan declares for its own fixture is not in
+the scope the same plan declares. Nothing left the scope, no connection was made, and a
+person says which side to correct. This pauses. *Refused by* `scope_drift`.
+  * *an attempt outside the approved scope.* Something tried to reach a host the plan never
+named, and the guard blocked it. The attempt happened, and no decision taken afterwards
+makes it authorised. This stops, in `disabled` mode and in a scoped mode alike. *Refused by*
+`network_attempted`.
+
+A sample carrying either refusal is not asked for a connection until that is settled: its
+cause is already named, and asking twice reports one fact as two.
+
+**A5a.** A sample that crashed, timed out or produced no report is incomplete, not a
+negative. It measured nothing: it is not a miss and not a confirmed zero, so publication
+stops even when its connection check passed. The stop names the sample. *Refused by*
+`sample_incomplete`. A plan may declare `expects_incomplete` on a step it knows will not
+produce a result; that declaration is made before the run, not after seeing the failure.
+
+**A5b.** Three causes, three codes, and none inferred from another: no connection, an
+attempt outside the scope, and an incomplete sample. A sample with a refusal is judged by
+its refusal; a sample with no refusal that produced nothing is incomplete; a sample that ran
+and judged no connection is asked about its connection.
 
 **A6.** A value shaped like a credential in the plan or in the rendered output refuses the
 run, and nothing is redacted. A redaction that runs after publication is the same secret

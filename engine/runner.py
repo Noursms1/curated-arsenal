@@ -287,10 +287,20 @@ def _guard_connections(path: str) -> Optional[int]:
     None is not zero: a child that wrote no log is a fact the record states, and reading it
     as "no connections" would turn a missing count into a passing one.
     """
+    entries = _guard_entries(path)
+    return None if entries is None else len(entries)
+
+
+def _guard_entries(path: str) -> Optional[List[Dict[str, Any]]]:
+    """The child's own record of every connection it judged, or None when it wrote none.
+
+    The entries are returned, not only their count, because the verdict and the cause of
+    each are the guard's measurements: a run that asked the tool, or the sample writer,
+    whether its connection was refused would be reading the party under test.
+    """
     from . import net_guard
 
-    entries = net_guard.read_connections(path)
-    return None if entries is None else len(entries)
+    return net_guard.read_connections(path)
 
 
 def prepare_header_bootstrap(
@@ -299,6 +309,7 @@ def prepare_header_bootstrap(
     engine_dir: Optional[str] = None,
     program_headers: Optional[Dict[str, str]] = None,
     scope_hosts: Optional[Sequence[str]] = None,
+    expected_hosts: Optional[Sequence[str]] = None,
 ) -> Dict[str, str]:
     """Make the child add the headers this run must send, before it runs.
 
@@ -333,6 +344,11 @@ def prepare_header_bootstrap(
             # an absent list must never read as "no limit".
             env[net_guard.SCOPE_ENV] = json.dumps(
                 [str(item) for item in (scope_hosts or [])], sort_keys=True)
+            if expected_hosts is not None:
+                # The hosts the plan declares its fixtures reach. The child uses them to
+                # name a refusal, never to allow one.
+                env[net_guard.EXPECTED_ENV] = json.dumps(
+                    [str(item) for item in (expected_hosts or [])], sort_keys=True)
             # The child writes the connections it judged here, on exit. The run reads it
             # before this directory is removed, so the count comes from the process that
             # made the decisions.
@@ -528,6 +544,7 @@ def run_tool(
     hackerone_handle: Optional[str] = None,
     program_headers: Optional[Dict[str, str]] = None,
     scope_hosts: Optional[Sequence[str]] = None,
+    expected_hosts: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """Run one tool and return a structured result. Never raises for tool failure.
 
@@ -535,6 +552,9 @@ def run_tool(
     scope guard in the child (engine.net_guard). An empty list is not the same as
     passing nothing: it refuses every connection, which is what a run with no
     readable scope must do.
+
+    `expected_hosts` is the set the plan declares its fixtures reach, sent so a refusal can
+    say which of the two refusals it was. It never widens the scope.
     """
     sandbox = work_dir()
     started = time.monotonic()
@@ -589,7 +609,7 @@ def run_tool(
         env_extra.update(
             prepare_header_bootstrap(
                 bootstrap, hackerone_handle, program_headers=program_headers,
-                scope_hosts=scope_hosts
+                scope_hosts=scope_hosts, expected_hosts=expected_hosts
             )
         )
         env_extra.update(oast.tool_env())
@@ -607,6 +627,8 @@ def run_tool(
                 errors="replace",
             )
             result["connections"] = _guard_connections(
+                os.path.join(bootstrap, GUARD_LOG_NAME))
+            result["guard"] = _guard_entries(
                 os.path.join(bootstrap, GUARD_LOG_NAME))
         except subprocess.TimeoutExpired:
             result.update(
