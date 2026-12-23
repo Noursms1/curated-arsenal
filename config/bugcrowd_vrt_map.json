@@ -23,7 +23,12 @@
         "sensitive_data_exposure.disclosure_of_secrets.pii_leakage_exposure"
       ],
       "choose": [
-        {"when": {"secrets_found": true}, "vrt_id": "sensitive_data_exposure.disclosure_of_secrets.for_publicly_accessible_asset"}
+        {
+          "when": {
+            "secrets_found": true
+          },
+          "vrt_id": "sensitive_data_exposure.disclosure_of_secrets.for_publicly_accessible_asset"
+        }
       ],
       "why": "an exposed version-control or environment file is a disclosure of secrets, and which variant it is depends on what the file actually carried: a public asset with live credentials is P1, a file with nothing in it is P5. The finding has to say which, and 'secrets_found' is the one field that settles it."
     },
@@ -121,6 +126,34 @@
         "broken_access_control.privilege_escalation"
       ],
       "why": "a policy rule that lets a subject read a property alone is an access-control finding, and the taxonomy has no entry of its own for it: Broken Access Control (BAC) is the category, and which entry under it depends on what the rule actually let through. The category carries no priority, so the report says varies until the variant is chosen."
+    },
+    "cross_site_scripting": {
+      "state": "needs_variant",
+      "vrt_id": "cross_site_scripting_xss",
+      "variants": [
+        "cross_site_scripting_xss.reflected.non_self",
+        "cross_site_scripting_xss.stored.non_admin_to_anyone"
+      ],
+      "why": "the taxonomy names the finding as Cross-Site Scripting (XSS), and the variant is what carries the priority: reflected to a non-self victim is P3 and stored from a non-privileged user to anyone is P2. Self-XSS sits under the same parent at P5 and is not this class, which is why the class carries both variants rather than one baseline."
+    },
+    "sql_injection": {
+      "state": "mapped",
+      "vrt_id": "server_side_injection.sql_injection",
+      "why": "the taxonomy names the finding itself, Server-Side Injection > SQL Injection, baseline P1, with no children, so the priority the report carries is the entry's own."
+    },
+    "server_side_request_forgery": {
+      "state": "needs_variant",
+      "vrt_id": "server_security_misconfiguration.server_side_request_forgery_ssrf",
+      "variants": [
+        "server_security_misconfiguration.server_side_request_forgery_ssrf.internal_data_exposure",
+        "server_security_misconfiguration.server_side_request_forgery_ssrf.external_low_impact"
+      ],
+      "why": "the taxonomy names the finding and puts the severity in the variant: internal data exposure is P3 and an external low-impact fetch is P5. The class covers both because the same check produces them, and the report cannot state a priority until the variant is picked."
+    },
+    "graphql_introspection_exposed": {
+      "state": "mapped",
+      "vrt_id": "sensitive_data_exposure.graphql_introspection_enabled",
+      "why": "the taxonomy names the finding itself, Sensitive Data Exposure > GraphQL Introspection Enabled, baseline P5 with no children. The low priority matches the class's own acceptance note: introspection alone is informative at most programs unless the schema exposes an unauthorised path."
     }
   }
 }
