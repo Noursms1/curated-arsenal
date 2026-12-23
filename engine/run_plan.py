@@ -338,6 +338,9 @@ def snapshot_diff(before: Dict[str, str], after: Dict[str, str],
     return changed
 
 
+# The generation time, beside the plan and outside the hash. Named once, here.
+GENERATED_NAME = "generated.json"
+
 PLAN_PLACEHOLDER = "<plan>"
 RUN_PLACEHOLDER = "<run>"
 
@@ -938,6 +941,18 @@ def save(document: Dict[str, Any], directory: Optional[str] = None,
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(document, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    # The generation time is written here, by the one function that puts a plan on disk, and
+    # not by whichever command happened to call it: a caller that saves a plan records when
+    # that content was generated, and a caller that only builds one in memory has nothing on
+    # disk to date. Written once, so it is the first generation of this content.
+    generated = os.path.join(os.path.dirname(target), GENERATED_NAME)
+    if not os.path.isfile(generated):
+        with open(generated, "w", encoding="utf-8") as handle:
+            json.dump({"plan_sha256": digest,
+                       "generated_at": datetime.datetime.now(
+                           datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+                      handle, indent=2, sort_keys=True)
+            handle.write("\n")
     return target
 
 

@@ -1246,3 +1246,24 @@ def test_the_generation_time_is_recorded_beside_the_plan_and_not_in_it(tmp_path,
     assert record["plan_sha256"] == plan["plan_sha256"]
     assert record["generated_at"]
     assert "created_at" not in plan
+
+
+def test_the_sidecar_is_written_by_save_so_every_path_that_stores_a_plan_dates_it(tmp_path,
+                                                                                monkeypatch):
+    """Not the CLI's private habit: the one function that writes a plan on disk dates it.
+
+    A programmatic caller that saves gets the record; a caller that only builds a plan in
+    memory has nothing on disk and dates nothing. The first generation of a hash keeps its
+    time, so saving the same plan again does not rewrite it.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    stored = run_plan.save(plan, directory=str(tmp_path))
+    sidecar = os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME)
+    assert os.path.isfile(sidecar)
+    first = json.load(open(sidecar, encoding="utf-8"))
+    assert first["plan_sha256"] == plan["plan_sha256"]
+    assert first["generated_at"]
+    run_plan.save(plan, directory=str(tmp_path))
+    assert json.load(open(sidecar, encoding="utf-8")) == first, (
+        "saving the same plan again rewrote the generation time")

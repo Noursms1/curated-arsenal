@@ -116,17 +116,9 @@ def main(argv=None):
             print("refused: %s" % exc, file=sys.stderr)
             return 1
         stored = run_plan.save(plan, directory=args.plan_dir)
-        # The generation time is a fact about the file, not about the plan: it lives beside the
-        # plan and the hash does not cover it. Written once, so it records when this content
-        # was first generated rather than when it was last looked at.
-        generated = os.path.join(os.path.dirname(stored), "generated.json")
-        if not os.path.isfile(generated):
-            with open(generated, "w", encoding="utf-8") as handle:
-                json.dump({"plan_sha256": plan["plan_sha256"],
-                           "generated_at": datetime.datetime.now(
-                               datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-                          handle, indent=2, sort_keys=True)
-                handle.write("\n")
+        # generated.json is written by run_plan.save(), the one function that puts a plan on
+        # disk, so every path that saves a plan records when it was generated.
+        generated = os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME)
         if args.out:
             with open(args.out, "w", encoding="utf-8") as handle:
                 json.dump(plan, handle, indent=2, sort_keys=True)
