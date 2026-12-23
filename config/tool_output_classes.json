@@ -90,6 +90,160 @@
         "hardcoded_secret"
       ],
       "why": "it reads one file on disk and sends nothing. What it produces that is a class of its own is a credential compiled into the app and the method that loads it; the API inventory beside it - a process started, a class loaded at run time, a reflection call - names a family a review starts from and not a finding, because whether it is reachable with data an attacker controls is a proof this tool does not make."
+    },
+    "xss_reflected": {
+      "action": "read",
+      "output_classes": [
+        "cross_site_scripting"
+      ],
+      "why": "sends one payload per request and reads the response that comes back: what it produces is the scripting class when the payload returns unencoded, and nothing when the application filters or encodes it. A reflected echo is the class, not a demonstration of impact, which the exploitation half of the record still has to show"
+    },
+    "xss_stored": {
+      "action": "read",
+      "output_classes": [
+        "cross_site_scripting"
+      ],
+      "why": "submits one payload through a form and re-reads the page that serves it: what it produces is the scripting class when the payload comes back from the application's own storage, and nothing when it does not"
+    },
+    "sql_injection_error_based_time_based_boo": {
+      "action": "read",
+      "output_classes": [
+        "sql_injection"
+      ],
+      "why": "sends one quote in a parameter and compares the response against a noise baseline over repeated requests: it produces the injection class when the difference is stable, and an error message alone is information disclosure rather than this class"
+    },
+    "target_secret_exposure": {
+      "action": "read",
+      "output_classes": [
+        "hardcoded_secret"
+      ],
+      "why": "reads a page and the bundles it serves for a credential-shaped value, with provenance for each value: it produces the credential class for a secret of the program's own, and a third-party key is a different thing the library does not name"
+    },
+    "open_redirect_advanced_30_bypass_payload": {
+      "action": "read",
+      "output_classes": [
+        "open_redirect"
+      ],
+      "why": "asks one redirect parameter for another host and reads the Location header: it names the redirect class and no other, and an unchanged Location produces no class at all"
+    },
+    "gql_assessor": {
+      "action": "read",
+      "output_classes": [
+        "graphql_introspection_exposed"
+      ],
+      "why": "asks an endpoint for its schema with one introspection query: it produces the introspection class when the schema comes back, and the schema on its own is a lead rather than an impact"
+    },
+    "ssrf_fetch_probe": {
+      "action": "read",
+      "output_classes": [
+        "server_side_request_forgery"
+      ],
+      "why": "points one URL parameter at an address the server was not given and reads whether it fetched it: it produces the fetch class, and a blind callback alone leaves the exploitation half unproven"
+    },
+    "jwt_decoder": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "decodes a token's header and payload and checks a signature when a secret is supplied: the output is the token's own contents, and it claims nothing about them"
+    },
+    "elf_surface": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "lists an Android native binary's exported symbols, imports and strings: the output is the binary's surface, not a claim about it"
+    },
+    "macho_surface": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "lists an iOS binary's classes, selectors, dylibs and strings: the output is the binary's surface, not a claim about it"
+    },
+    "security_lab": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "runs six read-only readers over one file and records what each returned: the output is what the file contains, with no finding attached to it"
+    },
+    "bundle_extract": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "recovers the endpoints a compiled JavaScript bundle reaches, with the reference chain and byte offset for each: an inventory of calls, not a claim that any of them is wrong"
+    },
+    "sourcemap_recover": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "recovers a bundle's original sources from the map it ships, after checking the map against itself: the output is the sources, and it names no weakness"
+    },
+    "string_table_decode": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "recovers an obfuscated bundle's string table and the decoder that indexes it: the output is the strings and the rotation, not a finding about them"
+    },
+    "binding_map": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "recovers the binding sites a compiled front-end bundle reads, with a code location for each: a map of where values come from, not a claim about them"
+    },
+    "password_hash_identifier_hashcat_hash_mo": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "identifies a hash's format and names the matching Hashcat mode: the output is the identification, and the tool never claims the hash is weak"
+    },
+    "password_strength_analyzer": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "scores one password with zxcvbn and entropy: the output is the score, about a value the caller supplied rather than about the program"
+    },
+    "cidr_subnet_calculator": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "does subnet arithmetic on a range the caller gives it: the output is the arithmetic"
+    },
+    "url_extractor": {
+      "action": "local_file_read",
+      "emits_no_findings": true,
+      "why": "pulls URLs out of a file or stdin: the output is the list"
+    },
+    "tcp_connect_scanner": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "connects to a list of ports on one host and records which accepted: the output is which ports answered, with no severity and no claim that an open port is a vulnerability"
+    },
+    "ip_geolocation_lookup": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "looks up one IP's geolocation on a public API: the output is the record the API returned"
+    },
+    "gas_price_analyzer": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "reads current gas prices from a public API: the output is the price, about the chain rather than about a program"
+    },
+    "is_contract_checker": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "asks a public JSON-RPC endpoint whether an address holds contract code: the output is yes or no"
+    },
+    "crtsh": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "pulls subdomains for a domain from certificate transparency logs: the output is the names, and a name that appears there is not a finding"
+    },
+    "subdomain_archive_fetcher": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "lists a domain's historical URLs from the Wayback CDX API and extracts the hosts: the output is the list"
+    },
+    "subenum1": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan: the output is the names, gathered from public sources"
+    },
+    "passive_enum": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "classifies a wildcard's hosts from certificate transparency, DNS and one request to each host's root: the output is the classification of hosts that exist, not a claim about any of them"
+    },
+    "scope_read": {
+      "action": "read",
+      "emits_no_findings": true,
+      "why": "reads a program's saved scope pages and policy text and writes one JSON artefact: the output is the program's own words, which is the opposite of a finding"
     }
   },
   "version": 1
