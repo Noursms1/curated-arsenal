@@ -14,12 +14,18 @@ suite cannot see, and its exit codes keep the third answer honest: `0` every che
 said ok, `1` something refused, `2` nothing refused but something could not be
 established here. An `unknown` is never a pass.
 
+The status column says which of three things a row is. `enforced in CI` is a test that
+fails on the input, so a regression cannot reach `main`. `a preflight a person runs`
+is a check nothing runs for you: no job inside a run can refuse the push that cancels
+that run, so the refusal has to happen before the push, in the shell. `enforced in the
+request path` is a refusal where the request is made, so nothing reaches the wire.
+
 | # | the failure | status | where it fires |
 | --- | --- | --- | --- |
-| 1 | a loop written inline in a workflow `script:` | enforced | `engine.preflight.scan_workflow_text`, in CI over this repository's own workflows |
-| 2 | a push that joins a busy concurrency group | enforced as a preflight | `engine.preflight.push_series`, `scripts/preflight.py push-gate` |
-| 3 | a token without the permission the workflow path needs | enforced as a preflight, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
-| 4 | a package whose native code the device cannot map | enforced as a preflight, and read by the launch probe | `engine.preflight.abi_run_path` |
+| 1 | a loop written inline in a workflow `script:` | enforced in CI | `engine.preflight.scan_workflow_text`, over this repository's own workflows |
+| 2 | a push that joins a busy concurrency group | a preflight a person runs | `engine.preflight.push_series`, `scripts/preflight.py push-gate` |
+| 3 | a token without the permission the workflow path needs | a preflight a person runs, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
+| 4 | a package whose native code the device cannot map | enforced in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
 | 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
 
 ## 1. The emulator action runs its `script:` one line at a time
@@ -75,6 +81,16 @@ reads with: without one it says `unknown`, not ok.
 refusal names its URL, a running run refuses too, a finished series is accepted, and an
 unreadable series is `unknown`. `fetch_runs` reduces `refs/heads/main` to the branch
 name the API filters on, so a caller can pass either.
+
+**This record's own first landing.** The commit that first carried it, `2500766`,
+reached `main` with no run of its own. It landed 43 seconds after the commit before it;
+that commit's run
+(`https://github.com/Noursms1/curated-arsenal/actions/runs/50956515126`) was cancelled,
+and the next run was already for the commit after it. The tree was tested on `bcd5c87`,
+whose only change is the changelog line that names `2500766`, and that CI run was
+green. This section happening to the section is the case for leaving the gate as a
+command a person runs: the check that would have refused that push is the one nobody
+had run yet.
 
 ## 3. A fine-grained token without the permission the workflow path needs
 
