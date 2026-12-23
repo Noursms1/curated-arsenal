@@ -246,3 +246,38 @@ def test_the_three_steps_compose_on_one_claim(monkeypatch, tmp_path):
     attempt = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
                                        plan["plan_sha256"], str(tmp_path))
     assert attempt["state"] == "published"
+
+
+def test_a_claim_without_an_attempt_is_still_refused(tmp_path):
+    """The narrow race the claim file still covers: it exists and the ledger entry does not."""
+    plan, _stored = _approved(tmp_path)
+    claim = run_evidence.claim_path(plan, run_evidence.load_approval(plan["plan_sha256"],
+                                                                     str(tmp_path)),
+                                    str(tmp_path))
+    os.makedirs(os.path.dirname(claim), exist_ok=True)
+    open(claim, "w", encoding="utf-8").write("2026-12-23T00:00:00Z\n")
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.authorise(plan, directory=str(tmp_path))
+    assert refused.value.code == "approval_in_use"
+
+
+def test_a_mandate_for_an_attempt_the_ledger_never_saw_does_not_publish(tmp_path):
+    """A hand-made mandate names an attempt; the ledger is what says the attempt existed."""
+    import shutil
+
+    plan, stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    shutil.rmtree(run_evidence.attempts_dir(plan["plan_sha256"], str(tmp_path)))
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        _publish(tmp_path, stored, mandate)
+    assert refused.value.code == "attempt_unrecorded"
+
+
+def test_an_attempt_cannot_end_in_a_state_that_is_not_one(tmp_path):
+    """The ledger's states are closed: an attempt ends published, refused, blocked or cancelled."""
+    plan, _stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.finish_attempt(mandate["attempt"], "looked fine",
+                                    "no reason", directory=str(tmp_path))
+    assert refused.value.code == "attempt_state"
