@@ -39,6 +39,23 @@ def _defined(name, texts):
     return False
 
 
+def test_the_run_button_is_re_enabled_on_every_way_out_of_a_run():
+    """A refusal returns from inside the try, so a re-enable after the try never ran.
+
+    After a refused run the RUN button stayed disabled with no message and did not
+    come back when both fields were retyped; only a page reload brought it back.
+    Every way out of runTool - a result, a refusal, a thrown error - passes through
+    the finally, and nothing else may touch the button's disabled state.
+    """
+    page = open("templates/tool_detail.html", encoding="utf-8").read()
+    start = page.index("async function runTool()")
+    body = page[start:page.index("\n        }", start)]
+    assert body.count("btn.disabled = false") == 1
+    finally_at = body.find("finally")
+    assert finally_at != -1, "the button's re-enable is not in a finally"
+    assert body.index("btn.disabled = false") > finally_at
+
+
 def test_every_inline_handler_is_defined():
     texts = _sources()
     missing = []

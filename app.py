@@ -587,6 +587,60 @@ def _targets_in(argv: List[str]) -> List[str]:
     return targets
 
 
+def _guard_scope(targets: List[str]) -> List[str]:
+    """The hosts a run may reach, read from the arguments as hosts.
+
+    The scope guard compares the host a socket went to with an entry in this
+    list, so every entry has to be a host. The route used to pass the arguments
+    themselves, and an argument written as a URL never equalled the host it
+    names: `https://api.tumblr.com` is not `api.tumblr.com`, so a target the
+    program's own scope lists was refused as out of scope after the scope check
+    had just accepted it. The reading here is the one the scope check already
+    made (engine.scope.extract_host), so the guard and the check that admitted
+    the run agree about which host this is.
+    """
+    hosts: List[str] = []
+    for target in targets or []:
+        try:
+            host = extract_host(target)
+        except ScopeError:
+            continue
+        if host and host not in hosts:
+            hosts.append(host)
+    return hosts
+
+
+def _refused_before_sending(result: Dict[str, Any]) -> bool:
+    """Whether the scope guard refused every connection this run judged.
+
+    Read from the guard's log, which is the process that made the decisions, and
+    not from the tool's own account of itself. A run that wrote no log, judged
+    nothing, or got even one connection out is not this case and is charged like
+    any other.
+    """
+    entries = result.get("guard")
+    if not isinstance(entries, list) or not entries:
+        return False
+    return all(isinstance(entry, dict) and entry.get("verdict") == "refused"
+               for entry in entries)
+
+
+def _refund_scan(call) -> None:
+    """Give back the scan this call spent, because nothing was sent.
+
+    A counter that cannot be corrected is not a reason to fail a run whose result
+    is already in hand, so a refusal here is swallowed and the charge stands.
+    """
+    if not getattr(call, "quota_status", None):
+        return
+    try:
+        refunded = quota_model.QUOTA.refund(call.account_id, call.numbers["daily_quota"])
+    except Exception:  # noqa: BLE001 - a refund must never turn a run into an error
+        return
+    if refunded:
+        call.quota_status = refunded
+
+
 def _refuse_unverifiable_arguments(argv: List[str], targets: List[str]) -> None:
     """A selected program leaves no room for an argument we cannot check.
 
@@ -2581,7 +2635,13 @@ def api_run_tool(tool_id: str):
     # absent list as no limit.
     result = _run_one(tool, argv, handle, extra_env=_env,
                       program_headers=required_headers,
-                      scope_hosts=list(targets or []))
+                      scope_hosts=_guard_scope(targets))
+    # A run the guard refused before it let a single connection out sent nothing,
+    # so it does not spend a scan of the day's allowance: the quota measures runs
+    # that could reach a program's hosts, and the guard's own log is the evidence
+    # of whether this one did.
+    if _refused_before_sending(result):
+        _refund_scan(call)
     payload = _tool_payload(
         tool, result, target=targets[0] if targets else (package or {}).get("filename"),
         asset=_scope_asset(call), scan_id=call.scan_id,

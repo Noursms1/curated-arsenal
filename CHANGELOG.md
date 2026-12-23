@@ -9,6 +9,29 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### A run is checked against the host its argument names, and a refusal that sent nothing costs nothing
+- on `main` by merge from `fix/guard-scope-reads-the-host`.
+
+A single-tool run on `https://api.tumblr.com` under `automattic` was refused with
+"Not checked: 'api.tumblr.com' is not in this run scope, so the request was not
+sent", while the program card listed that asset as a URL, bounty eligible and
+submission eligible. The scope check had accepted the target; the scope guard
+refused it one step later. The guard compares hosts, and the route handed it the
+argument as typed: `https://api.tumblr.com` is not `api.tumblr.com`. The guard now
+receives the host, read with the same `extract_host` the scope check uses, so a URL
+argument and a bare host give one entry and one decision. The guard's own contract
+is unchanged: its entries are hosts, and it was never given the program's assets -
+it is given the targets this run names.
+
+Two smaller defects from the same run, both on the tool page. After a refused run
+the RUN button stayed disabled with no message and did not come back when both
+fields were retyped: the re-enable sat after the `try`, and the refusal returns from
+inside it, so it is in a `finally` now. And a run the guard refused before it let a
+single connection out still spent a scan of the day's allowance, while the message
+said nothing was sent: the ledger can now give that one case back, decided from the
+guard's own log, and a run that got even one connection out is charged as before.
+>>>>>>> theirs
+
 ### The recon routes read the policy too, so a run never goes out unidentified
 `5b7caba` - on `main` by merge from `fix/recon-reads-the-policy`.
 
