@@ -122,7 +122,7 @@ def test_the_loop_stores_the_response_and_the_verdict_pins_it(tmp_path, monkeypa
     profile = {"handle": "pct-nsm", "automation": {"state": "allowed"},
                "identification": {"state": "not_stated"}, "ineligible": []}
     rep = loop.reproduction(submission_id="sub-ev", program="pct-nsm",
-                            target="https://in-scope.test/", class_id="exposed_file",
+                            target="https://in-scope.test/", class_id="hardcoded_secret",
                             claim="the page answers with HTML",
                             observed_when={"kind": "body_contains", "value": "<!DOCTYPE html>"})
     previous = claims.first("sub-ev", pins=pins.collect(entry="pct-nsm",
